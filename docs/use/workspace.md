@@ -125,6 +125,19 @@ A team's recipe keeps its work in one copy until you press **Take in** on the **
 
 *A team's work waits under **Ready to take in** until you press **Take in**.*
 
+### Trying several agents' work together
+
+Each agent's copy is checked on its own; two agents' work can still break each other once both are in.
+While the work of two or more of its agents waits for your Take in - on their cards, or kept in their
+copies - and the project has a test command of its own, the Orchestrator of an API model can try them
+together first (**try_changes_together**): KOLONİ brings their changes, in the order it names them,
+into a temporary copy of the project - as Take in would, a file two of them changed merged line by
+line - and runs the project's tests there. It answers "green", "red" (with the end of what failed),
+"conflict" (which file, and whose lines clash - nothing is resolved and no test runs) or "not
+complete". Your project, the agents' copies and their cards stay as they were: Take in is still yours,
+card by card, and the temporary copy is removed every time. See
+[Built-in tools](../tools/built-in.md).
+
 ## Branches
 
 The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open

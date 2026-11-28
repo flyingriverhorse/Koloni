@@ -264,8 +264,65 @@ READS_AS_ORDERS = (
     "pass for another's words): nothing was suggested"
 )
 
+# Before Take in: whether two or more agents' work waiting for it also works together
+# (`TogetherMixin`, `app.agent.together`).
+TRY_TOGETHER_SCHEMA = _fn(
+    "try_changes_together",
+    "Before the user's Take in, try whether the work two or more of your agents of this turn left "
+    "waiting - each in its own working copy, not in the project yet - also works together. KOLONİ "
+    "brings their changes, in the order you give, into a temporary copy of the project, file by "
+    "file as Take in would (a file two of them changed is merged line by line), and runs the "
+    "project's own test commands there. The project and the agents' copies are not changed, "
+    "nothing is taken in, and the temporary copy is removed. The first line of the answer is "
+    "`TOGETHER: green`, `TOGETHER: red`, `TOGETHER: conflict` (two of them changed the same lines "
+    "of a file: named, nothing resolved, no test run) or `TOGETHER: not complete`.",
+    {
+        "agents": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Two or more of your agents with work waiting, by name as spawn_agent's "
+            'answer gave it ("Coder 2"), in the order their changes are brought in.',
+        }
+    },
+    ["agents"],
+)
+
+# After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.ci_checks`).
+WAIT_FOR_CI_SCHEMA = _fn(
+    "wait_for_ci",
+    "Wait for GitHub's checks of a pull request of this project and be told what they say - what "
+    "KOLONİ cannot run here (end-to-end tests, other systems and Python versions, steps with "
+    "secrets). KOLONİ asks GitHub every 30 seconds until no check is pending, at most 30 minutes; "
+    "you take no step meanwhile. The first line of the answer is `CI: green`, `CI: red` (then the "
+    "end of the failed jobs' logs, and what KOLONİ read of the failures), `CI: still running` (the "
+    "wait's minutes are over: what finished so far) or `CI: none`. Call it after a push of a "
+    "branch whose pull request is open.",
+    {
+        "pull_request": {
+            "type": "integer",
+            "description": "Optional: the pull request's number; else the one of the branch the "
+            "project is on.",
+        },
+        "timeout_minutes": {
+            "type": "integer",
+            "description": "Optional: how long to wait, 1 to 30 minutes (30 when not given).",
+        },
+    },
+    [],
+)
+
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
-LEAD_TOOLS = frozenset({"update_plan", "ask_advisor", "note_decision", "git", "suggest_preference"})
+LEAD_TOOLS = frozenset(
+    {
+        "update_plan",
+        "ask_advisor",
+        "note_decision",
+        "git",
+        "suggest_preference",
+        "try_changes_together",
+        "wait_for_ci",
+    }
+)
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
 AT_WORK_TOOLS = frozenset({"stop_agent", "agents_at_work"}) | LEAD_TOOLS
 # Why one of the tools above is refused where they are not offered (`LeadToolsMixin._at_work_open`).

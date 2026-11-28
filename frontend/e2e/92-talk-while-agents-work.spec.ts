@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, setProject } from './helpers'
+import { OWN, openFreshConversation, setProject, steps } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 /** The project's files and what each holds: the same before and after, as nothing of the Coder reached it. */
@@ -47,10 +47,14 @@ test('92: Send now into the open turn, the line over the chat, and Stop on one a
     .locator('.react-flow__node-agent')
     .filter({ has: page.locator('.node-title', { hasText: /^Coder$/ }) })
   await coder.getByRole('button', { name: 'Stop Coder' }).click()
+  await expect(chat.getByText('Coder is stopped; I will not open it again.')).toBeVisible()
+  // The turn ends on that answer, and a finished turn folds its steps (0.1.5) - the note with them: read once it is
+  // folded, opened (under load the turn ended before the note was looked for, and it was hidden in the fold).
+  await expect(chat.locator('details.turn-steps > summary')).toHaveText(/^Completed \d+ steps/)
+  await steps(chat)
   await expect(
     chat.getByText('You stopped Coder. Its work so far is kept for your Take in; nothing of it is in the project.'),
   ).toBeVisible()
-  await expect(chat.getByText('Coder is stopped; I will not open it again.')).toBeVisible()
   await expect(line).toBeHidden()
   expect(files()).toEqual(before)
   const snap = await (await page.request.get(`/api/conversations/${id}`)).json()

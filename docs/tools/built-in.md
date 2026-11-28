@@ -81,8 +81,10 @@ what the agent may read: a secret, hidden in the output, is never found.
 The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of its work
 now - the tests, the type and style checks, the Reviewer and the live try, as the turn's end runs
 them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`.
-Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer is no fix
-round, and the turn's end still runs its own checks. See
+Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
+which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
+like the environment rather than the code. It is no fix round, and the turn's end still runs its
+own checks. See
 [Checks on asking](../use/checked.md#checks-on-asking).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
@@ -115,8 +117,66 @@ installed and the origin is on GitHub; see [Source Control](../use/source-contro
 None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
+The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
+more of its agents waits for your **Take in** (on its card, or kept in its copy) and the project has
+a test command of its own - the one you set on the project map, or one KOLONİ saved. Before you
+take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
+temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
+the order given - file by file as Take in brings it, a file two of them changed merged line by line;
+what Take in leaves out or refuses (a file holding a secret given in the turn, a link out of the
+copy) is not brought, and named - and runs the project's test commands there, as `run_checks` runs
+them (never a guess; a saved one no **Always** rule covers, or one that would run a program an agent
+wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
+the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
+nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
+brought, a file that could not be read, a command not run). It never writes
+to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
+after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
+command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your
+project's work, nor do the turn's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
+is not tried: a branch goes in by its merge. See
+[Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
+
 A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md).
+
+### Waiting for GitHub's checks
+
+The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
+the project's origin is on github.com - not in an Away job or a To-do task's turn, not in a turn that
+works in a copy, not to a sub-agent, and not to a CLI Orchestrator (how long a CLI lets one tool call
+run is not measured yet). KOLONİ's own checks run your tests here; GitHub's checks run what it cannot:
+end-to-end tests, other systems and Python versions, steps with secrets. After a push it waits for the
+checks of a pull request - the number it gives, else the open one whose head is the branch the project
+is on - with your own `gh`: KOLONİ asks GitHub itself every 30 seconds, the Orchestrator takes no step
+meanwhile, and **Stop** ends the wait at once. It waits at most 30 minutes (`timeout_minutes`: 1 to 30)
+and until:
+
+- the pull request's head is the commit its branch has here - right after a push GitHub may still
+  show the previous push's checks (if it is still another commit after two minutes, the answer says
+  so plainly: the push was not taken yet, or not made);
+- no check is pending;
+- a green is not too early: at least a minute after the wait began (a quick check such as SonarCloud
+  may be listed alone at first), and - where the project has GitHub Actions workflows that run on
+  pull requests (`.github/workflows/*.yml`) - once one of their jobs is listed.
+
+A message you send while it waits (**Send now**) ends the wait at once: the Orchestrator answers you,
+and may call it again. Its answer starts with:
+
+- `CI: green` - every check passed or was skipped;
+- `CI: red` - one failed or was cancelled: for at most two failed GitHub Actions jobs, what KOLONİ read
+  of their failing tests and the end of their failed steps' log (4,000 characters);
+- `CI: still running` - the 30 minutes (or the time given) are over, you wrote, or the pull request's
+  head is not the branch's commit: what has finished so far, and why on the next line;
+- `CI: none` - GitHub reports no check for the pull request (said only after a minute: right after a
+  push GitHub may not list its checks yet);
+
+then a line a check (name · workflow · result · how long it ran), at most 30. Where `gh` is not logged
+in, the origin is not the repository `gh` opens pull requests on, or the branch has no open pull
+request, it says so. Everything GitHub says is data: masked as a command's output is (the checks'
+names too), fenced, marked where it reads like orders - and the chat warns you then, as it does for a
+pull request's comments. It only reads - no card, no judge. On red the Orchestrator may fix what
+failed and push again: that push goes through the **git** tool and is asked about as any push is.
 
 ## Big files
 

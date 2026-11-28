@@ -423,6 +423,10 @@ provider than the Orchestrator's). Its `git` tool is held as a command is - its 
 `pr_comments` only read (the second with your own `gh`), its other actions go by your level; see
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
+Its `try_changes_together` changes nothing in the project either, but runs the project's own test
+commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them: a saved one no
+**Always** rule covers waits on its card below Full auto, and so does one that would run a program an
+agent wrote, as any command there would.
 
 Whether opening a sub-agent asks first is set under Settings › This project › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card at Ask before changes when

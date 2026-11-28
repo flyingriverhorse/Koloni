@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import ci_commands, finish_tests, injection, proof, test_found
+from app import ci_commands, finish_tests, injection, ledger, proof, test_found
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.commands import is_allowed, rules_here
@@ -221,6 +221,7 @@ class FoundMixin:
                     Command.run_id == ctx.run_id,
                     Command.status == "exited",
                     Command.exit_code.is_not(None),
+                    ledger.on_the_work(),  # (a run aside is no agent's in its work)
                 )
                 .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
             ):

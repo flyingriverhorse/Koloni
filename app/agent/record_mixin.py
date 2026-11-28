@@ -5,6 +5,7 @@ and the next turn that waits - `RecordMixin`.
 
 import asyncio
 import contextlib
+import json
 import logging
 import re
 from pathlib import Path
@@ -384,10 +385,11 @@ class RecordMixin:
         clis = self._git_clis.get(run_id, {})
         cli = next(iter(clis.values())) if len(clis) == 1 else None
         reports = list(self._git_said.get(run_id, []))
+        own = self._switched_by_tool(run_id)
 
         def note() -> str | None:
             after = git.where(root)
-            return None if after is None else git.turn_note(root, before, after, cli, reports)
+            return None if after is None else git.turn_note(root, before, after, cli, reports, own)
 
         said = await asyncio.to_thread(note)
         if said is None:
@@ -398,6 +400,32 @@ class RecordMixin:
             session.commit()
             payload = message_out(message)
         self.bus.emit(cid, run_id, "message.completed", payload)
+
+    def _switched_by_tool(self: "AgentRunner", run_id: str) -> set[str]:
+        """The branch KOLONİ's own `git` tool last switched the project to in the turn, by its
+        calls on record (`GitToolMixin._git_branch`: one that succeeded did switch) - an earlier
+        switch of its is no report of a later one back to that branch. A switch by a command of an
+        agent's own (`git switch` in a shell), or by a CLI's own tool of that name, is on no such
+        call. Nothing where they cannot be read: the turn's git line is said all the same."""
+        try:
+            with self._factory() as session:
+                rows = session.scalars(
+                    select(ToolCall.arguments)
+                    .where(
+                        ToolCall.run_id == run_id,
+                        ToolCall.name == "git",
+                        ToolCall.origin == "koloni",
+                        ToolCall.status == "succeeded",
+                    )
+                    .order_by(ToolCall.seq.desc())
+                ).all()
+            for arguments in rows:
+                args = json.loads(arguments)
+                if isinstance(args, dict) and args.get("action") == "branch":
+                    return {str(args.get("name"))}
+        except Exception as exc:  # (a deep JSON, the database: none of them is a report then)
+            log.warning("run %s: the git tool's calls were not read: %r", run_id, exc)
+        return set()
 
     def _finish(
         self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None

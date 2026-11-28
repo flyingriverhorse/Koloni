@@ -59,9 +59,13 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   made by a command are not recorded". In a git project such commands count only where git lists
   a file written since the first of them began, or one committed during the turn, and the line
   names them ("… did not record: gen.py - python gen_it.py"): a `python main.py` that only
-  answered changes nothing. A tracked test file such a command deleted is said "Test removed", as
-  one deleted on record is. A turn whose commands only read or ran tests is still a turn that
-  changed nothing.
+  answered changes nothing. The command named is the first of the turn that may have written, with
+  how many more there were ("calc.py - git switch feat/halve (+1 more command)"). Of what the
+  Orchestrator's [git tool](source-control.md#the-orchestrators-git-tool) did, only what changes
+  the project's files counts - a switch to a branch that was there, a pull, a stash -, not a new branch,
+  staging, a commit, a fetch, a push or a pull request. A tracked test file such a command deleted
+  is said "Test removed", as one deleted on record is. A turn whose commands only read or ran tests
+  is still a turn that changed nothing.
 - Where the work now is: in the project, or in the Orchestrator's own working copy (a team's
   branch, or a job while you're away). Work that waits in **Ready for you** is not part of it.
 - Once, after the turn's work is in: the agents run only the tests near their change while
@@ -258,6 +262,19 @@ The Orchestrator is told that the tests failed, with the end of their output, an
 what fails, by itself or with an agent that writes code. It is told never to delete or skip a
 test to make it pass. Then KOLONİ runs the tests again.
 
+Before that end of the output it is told what KOLONİ read of the failures, where the tests are
+pytest's or Playwright's: each failing test on a line of its own - its id, where it failed
+(`tests/test_math.py:6`, `at tests/login.spec.ts:8:39`) and its failing assertion as the runner
+printed it (`assert 2 == 3`, `Expected string: "Ada"` / `Received string: "Guest"`) - at most 10,
+then "+N more failing tests, not shown". A test that failed and also broke at its teardown is
+listed twice, its error as `ERROR …`. Where a failing test's own error looks like the environment
+rather than the code - a port the tests need is taken (`[Errno 98] Address already in use`,
+`EADDRINUSE`), Playwright's browsers are not installed - it says "Looks like the environment rather
+than the code" and lists that test first. An assertion's words, what a test prints, and a module
+of the project itself that is missing are the code, never the environment. What it read is fenced
+as data apart from the end of the output, KOLONİ's own words outside both. Another runner's failing
+tests are not read: the end of its output names them.
+
 How often is **Settings › This project › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:
 
@@ -309,7 +326,9 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   copy of the work with each file the turn changed written back byte for byte as it was. Tests that fail there
   too were failing before: "1 were failing before this turn, 1 new". Only the new ones go back,
   and the Orchestrator is told the others are not its to fix. The copy is deleted after, its
-  linked folders (`.venv`, `node_modules`) let go of first, never emptied.
+  linked folders (`.venv`, `node_modules`) let go of first, never emptied. A run there is KOLONİ's
+  run aside: the turn's end never takes it for a run of the work, nor
+  does any later look at the turn's tests.
 - **A lint, format or type check failing before.** A line such as `ruff format --check .`,
   `ruff check .`, `eslint .`, `mypy app` or `tsc --noEmit` - from your CI or your own - that fails
   only on files the turn did not change (by the file each finding names: `old.py:1:3`, "Would
@@ -875,7 +894,8 @@ work or tells you. It never assumes the condition holds.
   complete`, whatever the tests printed. The Checked lines and where the work stands in git ("At
   commit 3c4d5e6 on main; not committed: a.py.") follow fenced, as data - a test's summary or a
   file's name says what it likes, each on one line of its own. A red answer adds what KOLONİ would
-  send back at the end, the failing output marked as data.
+  send back at the end, the failing output marked as data - with what it read of the failing
+  tests and the environment ([When the tests fail](#when-the-tests-fail)).
 - **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; no
   line failed, even one failing before this turn; none was not run or still running; the Reviewer
   does not hold; no test was deleted or loosened. Anything else that is not red is not complete:
@@ -1075,7 +1095,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Tests failed: `command` - `summary` | Any other exit code, or an exit code of 0 with a failure counted in its output. |
 | – Tests ran none: `command` collected no test | The runner found no test: pytest's or unittest's exit code 5, "Ran 0 tests", jest's "No tests found", vitest's "No test files found". This is not a pass. |
 | – Tests skipped only: `command` - `summary` | Every test it found was skipped. This is not a pass. |
-| – Tests could not start: `why` | The program was not found, the command could not start, or KOLONİ's check itself broke. Nothing is sent back. |
+| – Tests could not start: `why` | The program was not found, the command could not start, or KOLONİ's check itself broke. Nothing is sent back. A run whose runner counted tests started, whatever a test printed ("command not found" in an assertion): it passed or failed. |
 | – Tests not run: `why` | It was declined on its card, the web is off and it reaches the internet, you stopped it while the answer waited for it, or the turn ended first. |
 | – Tests timed out / not waited for | It did not end in time. This is neither a pass nor a failure. |
 | ✓ Related tests passed: `command` `files` - `summary` | The tests related to the changed files passed. The whole suite runs after them. |
@@ -1105,7 +1125,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
 | – No review: changes made by a command are not recorded | The turn's only change was a command's: there is no diff for a Reviewer to read. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A file git tracks changed while one of KOLONİ's own runs went on - by the run, or by you meanwhile. **Put back** (your click) restores each still as the run left it. |
-| – A command of this turn may have changed files KOLONİ did not record: `files` - `command` | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The tests ran on them. |
+| – A command of this turn may have changed files KOLONİ did not record: `files` - `command` (+2 more commands) | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The first such command of the turn is named, with how many more there were. The tests ran on them. |
 | – Review not run: `why` | It could not look: it failed, it was refused, or the turn's token limit was reached. |
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
 | – No review: After a change is Tests only / the tests still fail / the recipe's own Review step looked it over | Why no Reviewer looked. |

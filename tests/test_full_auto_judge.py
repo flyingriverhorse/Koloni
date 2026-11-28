@@ -59,20 +59,20 @@ def go(client, project_dir, content="add a CSV export", **more):
     return begin(client, project_dir, content, check="ask", **more)
 
 
-def waiting(client, cid):
+def waiting(client, cid, seconds=5.0):
     """The one command of the chat that waits on its card, once there is one."""
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()
         return [one for one in snap["commands"] if one["status"] == "proposed"]
 
-    (asked,) = until(proposed, scaled(5))
+    (asked,) = until(proposed, scaled(seconds))
     return asked
 
 
-def card(client, cid, decide="reject", **body):
+def card(client, cid, decide="reject", seconds=5.0, **body):
     """The command that waits on its card, decided (`decide`: reject, approve with `body`)."""
-    asked = waiting(client, cid)
+    asked = waiting(client, cid, seconds)
     path = f"/api/commands/{asked['id']}/{decide}"
     assert client.post(path, json=body, headers=OWN).status_code == 200
     return asked
@@ -1051,8 +1051,11 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
         [Script([])] * 5,
     )
     _, cid, run_id = go(client, project_dir)
-    card(client, cid)  # (the giant line: too long to look at - turned down)
-    wait_run(client, cid, run_id)
+    # Each long line costs its checks seconds of CPU (`commands.harms`, shlex over and over): its
+    # card came in 4.9 s and the turn ended 13 s later alone here; on a CI runner, measuring
+    # coverage, the turn went past 80 s. What it sends the judge is tested here, not how fast.
+    card(client, cid, seconds=20)  # (the giant line: too long to look at - turned down)
+    wait_run(client, cid, run_id, timeout=60)
     (prompt,) = (one[0]["content"] for one in judge.calls)
     assert "GGGG" not in prompt and prompt.count(" …cut") == 4 and len(prompt) < 6000
 
