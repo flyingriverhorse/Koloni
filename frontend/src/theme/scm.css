@@ -282,10 +282,13 @@
 }
 
 /* A file's diff the bar opened, wide in the Workspace (FilesWindow's useWide): over the canvas only - from the open
-   chat's column, whose message box stays in sight, to the bar (the stage ends there). Expand, the user's own, keeps
-   the whole stage. */
-.chat:not(.chat-closed) ~ .view-panel-scm {
-  left: calc(var(--chat-w) + 14px);
+   chat's column, whose message box stays in sight, to the bar (the stage ends there) - where that leaves it some 420 px:
+   beside a 420 px chat and the 400 px bar, from a 1380 px window (measured: e2e/k-source-control). In a narrower window
+   it covers the whole stage, the chat too, as Expand - the user's own - does. */
+@media (min-width: 1380px) {
+  .chat:not(.chat-closed) ~ .view-panel-scm {
+    left: calc(var(--chat-w) + 14px);
+  }
 }
 
 /* GRAPH: one commit a row, 24 px high - its lanes drawn, its subject, who, and the branches and tags at it. */

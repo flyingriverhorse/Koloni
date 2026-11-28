@@ -49,7 +49,9 @@ Click a file - its name, or anywhere on its row but its buttons - to see its dif
 [Workspace](workspace.md) on the Canvas, wide - over the canvas, as an editor opens a diff in its main area: from
 the open chat's column to the bar, so that the chat and its message box stay in sight (**Shrink workspace** puts
 the window back as it was; **Expand workspace**, your own, takes the whole stage) - from **Staged changes** what the
-commit would change, from **Changes** what is not staged yet. It opens on one tab of its own - "calc.py (Staged)",
+commit would change, from **Changes** what is not staged yet. In a window narrower than 1380 px, where that would
+leave the diff too little room, it covers the chat too. The Workspace's files are folded at first, so that the code
+has the window: **Show files** at its left edge brings them back. It opens on one tab of its own - "calc.py (Staged)",
 "calc.py (Changes)" - which the next file you click takes over, titled with the file's path, the side, the branch
 and, where the row says so, the last agent on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The
 row is marked as the one open. The diff follows what moves your repository, the bar open or not: it is read again

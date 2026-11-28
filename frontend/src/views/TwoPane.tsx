@@ -56,6 +56,8 @@ interface Props {
   onFolder(key: string, open: boolean): void
   /** Above the tree, under its title. */
   head?: ReactNode
+  /** The files hidden at first, as in a narrow window, till the user shows them (Source Control's diff). */
+  folded?: boolean
   children: ReactNode
 }
 
@@ -184,11 +186,13 @@ export function TwoPane({
   isOpen,
   onFolder,
   head,
+  folded = false,
   children,
 }: Props) {
   const box = useWidth()
   const tree = useRef<HTMLDivElement>(null)
-  const narrow = (box.width ?? Infinity) < NARROW
+  // (hidden at first in a narrow window, or where asked to be: `folded`)
+  const hiddenFirst = (box.width ?? Infinity) < NARROW || folded
   // Hidden or shown by the user; till then, as wide as the window allows.
   const [shown, setShown] = useState<boolean | null>(null)
   // The button pressed goes with what it hid or showed: the focus goes to the other one.
@@ -199,7 +203,7 @@ export function TwoPane({
     toggled.current = true
     setShown(yes)
   }
-  const open = shown ?? !narrow
+  const open = shown ?? !hiddenFirst
   const [width, setWidth] = useState(() =>
     stored(`koloni-${name}-files-width`, WIDTH, read => typeof read === 'number' && read >= LEAST && read < 2000),
   )

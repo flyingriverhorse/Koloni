@@ -184,3 +184,18 @@ it('opens wide, over the canvas, as an editor opens a diff in its main area - Sh
   act(() => useScm.setState({ diff: null }))
   expect(window).not.toHaveClass('view-panel-wide')
 })
+
+it('opens with its files folded - the code has the window - a button away; a window opened another way has them in sight', async () => {
+  const { rerender } = render(<FilesWindow key="the bar's diff" {...props()} />)
+  await screen.findByText(/new line of/)
+  expect(screen.queryByRole('tree')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Show files' }))
+  expect(screen.getByRole('tree')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Hide files' })).toHaveFocus()
+  // The Workspace's own Expand, on the bar's diff: as it was.
+  rerender(<FilesWindow key="expanded" {...props({ expanded: true })} />)
+  expect(await screen.findByRole('tree')).toBeInTheDocument()
+  // Opened on nothing of the bar's: as it was.
+  rerender(<FilesWindow key="another way" {...props({ at: { key: null, n: 2 } })} />)
+  expect(screen.getByRole('tree')).toBeInTheDocument()
+})

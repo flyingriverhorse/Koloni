@@ -31,7 +31,8 @@ export function useDraft(projectId: string, actions: Actions) {
     useScm.setState(s => ({ draft: { ...NONE, ...(s.draft?.of === projectId && s.draft), ...part, of: projectId } }))
   const commit = (how: How = {}) =>
     actions.commit({ message, amend: !!how.amend, signoff, hooks: !noHooks }, () => {
-      put({ message: '' })
+      // (made after the page went to another project: that one's draft is not this commit's to empty)
+      if (useScm.getState().draft?.of === projectId) put({ message: '' })
       if (how.push) actions.sync('push')
     })
   return {

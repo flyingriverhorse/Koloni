@@ -217,6 +217,13 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   expect(diffRight).toBeLessThanOrEqual(barLeft)
   expect(diffRight).toBeGreaterThanOrEqual(barLeft - 16)
   expect(diffBox?.width).toBeGreaterThan(barBox?.width as number)
+  // Its files folded, a button away: the code has the window - the diff's own pane over 400 px. Shown, and hidden again.
+  await expect(workspace.getByRole('tree')).toHaveCount(0)
+  expect((await workspace.locator('.changes-body').boundingBox())?.width).toBeGreaterThan(400)
+  await workspace.getByRole('button', { name: 'Show files' }).click()
+  await expect(workspace.getByRole('tree')).toBeVisible()
+  await workspace.getByRole('button', { name: 'Hide files' }).click()
+  await expect(workspace.getByRole('tree')).toHaveCount(0)
   await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
   // (a secret's row, clicked past its name: nothing - the diff open stays hello.py's)
   const envRow = changes.getByRole('listitem').filter({ hasText: '.env' })
@@ -285,18 +292,38 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   }
   await composer.fill('')
   await expect(openTabs.getByRole('tab', { name: 'hello.py (Staged)' })).toBeVisible()
-  // In a narrower window the bar closes as a diff opens; the diff keeps clear of the message box there too - and the
-  // bar, opened again, has the message written in it.
+  // In a window too narrow for some 420 px of diff beside the chat (under 1380 px: theme/scm.css) the diff covers the
+  // whole stage, the chat too, as before 0.1.11's bar - 14 px in from each side. Under 1200 px the bar closes as a diff
+  // opens; opened again, it has the message written in it.
+  const stage = page.locator('.stage')
+  const coversStage = async () => {
+    const [diff, all] = [await workspace.boundingBox(), await stage.boundingBox()]
+    expect(Math.abs((diff?.x as number) - (all?.x as number) - 14)).toBeLessThanOrEqual(1)
+    expect(Math.abs((diff?.width as number) - ((all?.width as number) - 28))).toBeLessThanOrEqual(1)
+  }
+  const besideChat = async () => {
+    const [diff, chat] = [await workspace.boundingBox(), await page.locator('.chat').boundingBox()]
+    expect((diff?.x as number) - ((chat?.x as number) + (chat?.width as number))).toBeGreaterThanOrEqual(0)
+    return diff?.width as number
+  }
+  // (either side of 1380, the bar open beside the page: 420 px or so beside a 420 px chat, else the whole stage)
+  await page.setViewportSize({ width: 1380, height: 900 })
+  const at1380 = await besideChat()
+  expect(at1380).toBeGreaterThanOrEqual(415)
+  expect(await composer.evaluate(uncovered)).toBe(true)
+  await page.setViewportSize({ width: 1370, height: 900 })
+  await coversStage()
   await page.setViewportSize({ width: 1100, height: 900 })
   await stagedHello.click()
   await expect(bar).toHaveCount(0)
   await expect(workspace.locator('.changes-body')).toContainText("print('hi there')", READ)
-  const [narrowDiff, narrowBox] = [await workspace.boundingBox(), await composer.boundingBox()]
-  expect(narrowDiff?.x).toBeGreaterThanOrEqual((narrowBox?.x as number) + (narrowBox?.width as number))
-  expect(await composer.evaluate(uncovered)).toBe(true)
+  await coversStage()
+  await page.setViewportSize({ width: 700, height: 800 })
+  await coversStage()
   await page.setViewportSize({ width: 1440, height: 900 })
   await strip.getByRole('button', { name: /^Source Control/ }).click()
   await expect(message).toHaveValue('Say hi there')
+  expect(await besideChat()).toBeGreaterThan(400)
   // Its ✕ closes it, the focus back on its row; so does Esc in the Workspace, which it closes.
   await workspace.getByRole('button', { name: 'Close the diff' }).click()
   await expect(stagedHello).toBeFocused()

@@ -696,6 +696,8 @@ export function FilesWindow({
         isOpen={pane.isOpen}
         onFolder={pane.onFolder}
         head={paneHead()}
+        // (the bar's diff, wide: its code has the window, the files a button away - as in a narrow window)
+        folded={expanded === 'scm'}
       >
         {right()}
       </TwoPane>

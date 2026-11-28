@@ -655,6 +655,22 @@ describe('the Source Control bar', () => {
     expect(useScm.getState().draft).toBeNull()
   })
 
+  it("leaves another project's draft as it is where a commit made before the switch answers after it", async () => {
+    shown()
+    let made: (answer: unknown) => void = () => {}
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(resolve => (made = resolve)))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'For p1')
+    await userEvent.click(screen.getByRole('button', { name: 'Commit 1 staged' }))
+    cleanup()
+    useScm.setState({ open: true, git: top(), gitOf: 'p2' })
+    render(<SourceControl projectId="p2" />)
+    const message = await screen.findByRole('textbox', { name: 'Commit message' })
+    await userEvent.type(message, 'For p2')
+    await act(async () => made({ commit: 'abc123', busy: null }))
+    expect(useScm.getState().draft).toEqual({ of: 'p2', message: 'For p2', signoff: false, noHooks: false })
+    expect(message).toHaveValue('For p2')
+  })
+
   it.each([
     ['publish', 'feat/halve is not on origin yet. Publish it there? It leaves this machine.', 'Publish'],
     ['elsewhere', 'Push feat/halve to develop on origin? A plain git push would not send it there.', 'Push there'],
