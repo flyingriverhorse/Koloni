@@ -151,7 +151,7 @@ every job:
   words in this project (Full auto's judge is off)". With no judge model that may be asked just then
   (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
   nothing else reads your words for it. What you write while it reads - a **Send now** "Actually,
-  don't." a few seconds into its 20 to 90 second request, a task you edit - is read too: KOLONİ
+  don't." while its request is under way (it may take up to 90 seconds on a CLI), a task you edit - is read too: KOLONİ
   gathers your words again once it answers, and where they changed, nothing goes up ("your words
   changed while KOLONİ's judge was reading them"); it is not asked again. A turn you stopped (Stop,
   then Go away) or that failed is no word of yours either: its "push it" is not read - say it again,

@@ -905,8 +905,8 @@ same holds in the chat you went away from, while you're away. A plain chat has n
 
 ### What you write while the judge reads
 
-The judge takes 20 to 90 seconds to answer, and you may write meanwhile - a **Send now** "Don't." a
-few seconds in, a rule saved on the Memory page, a task edited. Since 0.1.11 KOLONİ gathers your words
+The judge may take up to 20 seconds to answer (90 on a CLI), and you may write meanwhile - a **Send
+now** "Don't." a few seconds in, a rule saved on the Memory page, a task edited. Since 0.1.11 KOLONİ gathers your words
 again once the judge answers, on each of the three questions that read them, and acts on an answer
 only where they are still what it was shown:
 
