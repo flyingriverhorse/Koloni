@@ -5,6 +5,7 @@ and the next turn that waits - `RecordMixin`.
 
 import asyncio
 import contextlib
+import json
 import logging
 import re
 from pathlib import Path
@@ -384,10 +385,11 @@ class RecordMixin:
         clis = self._git_clis.get(run_id, {})
         cli = next(iter(clis.values())) if len(clis) == 1 else None
         reports = list(self._git_said.get(run_id, []))
+        own = self._switched_by_tool(run_id)
 
         def note() -> str | None:
             after = git.where(root)
-            return None if after is None else git.turn_note(root, before, after, cli, reports)
+            return None if after is None else git.turn_note(root, before, after, cli, reports, own)
 
         said = await asyncio.to_thread(note)
         if said is None:
@@ -398,6 +400,28 @@ class RecordMixin:
             session.commit()
             payload = message_out(message)
         self.bus.emit(cid, run_id, "message.completed", payload)
+
+    def _switched_by_tool(self: "AgentRunner", run_id: str) -> set[str]:
+        """The branches KOLONİ's own `git` tool switched the project to in the turn, by its calls
+        on record (`GitToolMixin._git_branch`: one that succeeded did switch). A switch by a
+        command of an agent's own (`git switch` in a shell) is on no such call."""
+        found: set[str] = set()
+        with self._factory() as session:
+            rows = session.scalars(
+                select(ToolCall.arguments).where(
+                    ToolCall.run_id == run_id,
+                    ToolCall.name == "git",
+                    ToolCall.status == "succeeded",
+                )
+            ).all()
+        for arguments in rows:
+            try:
+                args = json.loads(arguments)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(args, dict) and args.get("action") == "branch":
+                found.add(str(args.get("name")))
+        return found
 
     def _finish(
         self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None

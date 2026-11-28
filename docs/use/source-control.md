@@ -138,7 +138,10 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 `status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
-command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
+command does, with what git said - each secret KOLONİ knows masked. A branch the tool switched the
+project to is said at the turn's end - "… switched the project to branch feat/halve during this turn
+(it was on main)." - and its call is the report: "Not reported." follows only a switch made past the
+tool, by a command (`git switch` in a shell) that no agent reported. What a commit's hooks, a pull or a
 push run is given the environment a command gets: none of the secret variables you did not pass - but
 a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you

@@ -15,6 +15,7 @@ import pytest
 from app import git
 from app.agent import git_prompt
 from tests.conftest import Gate
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
@@ -177,6 +178,13 @@ def test_a_branch_switch_is_said_with_the_cli_and_not_reported(tmp_path):
     assert git.turn_note(tmp_path, BEFORE, after, None, said) == (
         "The project was switched to branch fix-login during this turn (it was on main)."
     )
+    # A switch KOLONİ's own `git` tool made on an agent's call: the call is the report.
+    assert git.turn_note(tmp_path, BEFORE, after, "Claude Code", [], ["fix-login"]) == (
+        "Claude Code switched the project to branch fix-login during this turn (it was on main)."
+    )
+    assert git.turn_note(tmp_path, BEFORE, after, "Claude Code", [], ["other"]).endswith(
+        "Not reported."
+    )
 
 
 def test_a_new_worktree_is_said_and_what_was_said_but_not_seen(tmp_path):
@@ -262,6 +270,69 @@ def test_a_turn_that_switches_the_branch_is_said_in_the_chat_with_what_the_cli_s
     ]["id"]
     wait_run(client, cid, run_id)
     assert "switched the project" not in str(model.calls[-1])
+
+
+def git_lines(client, cid):
+    """The chat's lines of KOLONİ's about git, once the turn's is there (said after its end)."""
+
+    def said():
+        messages = client.get(f"/api/conversations/{cid}").json()["messages"]
+        return [m["content"] for m in messages if m["role"] == "git"]
+
+    return until(said)
+
+
+def with_the_git_tool(make_client, repo, steps):
+    """A turn of an Orchestrator that is a CLI seeing KOLONİ's tools, at Full auto."""
+    client, model = make_client(steps)
+    model.command = "claude"
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert client.patch(
+        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}
+    ).is_success
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    return client, cid, run_id
+
+
+def test_a_switch_made_by_koloni_s_own_git_tool_is_reported_by_its_call(
+    make_client, wait_run, repo
+):
+    made = step(call("git", {"action": "branch", "name": "fix-login", "new": True}, "g1"))
+    client, cid, run_id = with_the_git_tool(make_client, repo, [made, text("done")])
+    snap = wait_run(client, cid, run_id)
+    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("git", "succeeded")], snap
+    assert run(repo, "branch", "--show-current") == "fix-login"
+    assert git_lines(client, cid) == [
+        "Local switched the project to branch fix-login during this turn (it was on main)."
+    ]
+
+
+def test_a_switch_past_the_git_tool_s_own_is_still_not_reported(make_client, wait_run, repo):
+    # (The tool made fix-login; its call for a branch that is not there failed, and a command of
+    # the agent's own made that one and switched to it, unsaid.)
+    held = Gate()
+    client, cid, run_id = with_the_git_tool(
+        make_client,
+        repo,
+        [
+            step(call("git", {"action": "branch", "name": "fix-login", "new": True}, "g1")),
+            step(call("git", {"action": "branch", "name": "other"}, "g2")),
+            held.step(text("done")),
+        ],
+    )
+    held.wait_partial()
+    run(repo, "switch", "-q", "-c", "other")
+    held.release()
+    snap = wait_run(client, cid, run_id)
+    assert sorted(t["status"] for t in snap["tool_calls"]) == ["failed", "succeeded"], snap
+    assert git_lines(client, cid) == [
+        "Local switched the project to branch other during this turn (it was on main). "
+        "Not reported."
+    ]
 
 
 # --- a working copy as its work goes on -----------------------------------------------------
