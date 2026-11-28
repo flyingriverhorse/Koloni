@@ -715,8 +715,8 @@ REWRITTEN = (
 FETCH_FIRST = "origin's {into} holds commits this repository has not fetched: fetch first"
 
 
-def push_address(project: Path) -> str:
-    """Where a push to origin goes, as git resolves it now - its pushurl, and a pushInsteadOf or
+def push_address(project: Path, remote: str = "origin") -> str:
+    """Where a push to `remote` goes, as git resolves it now - its pushurl, and a pushInsteadOf or
     insteadOf of any scope of the user's config, applied (`git remote get-url --push --all`). ""
     where there is none, more than one (a push goes to each) or one git would read as an option."""
     try:
@@ -731,7 +731,7 @@ def push_address(project: Path) -> str:
         "get-url",
         "--push",
         "--all",
-        "origin",
+        remote,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
     )
@@ -812,6 +812,19 @@ def _origin_holds(project: Path, git: str, url: str) -> tuple[dict[str, str], se
         if len(words) == 3 and words[1] == "commit"
     }
     return listed, here
+
+
+def remote_held(project: Path, remote: str) -> set[str]:
+    """The commits `remote` holds that this repository has, as the remote itself says them where a
+    push to it goes (`_origin_holds`: never a remote-tracking ref, which anything in the repository
+    may write). Network: only for what was asked about. Refused where that address cannot be read
+    (none, or more than one) or the remote does not answer - fails closed."""
+    git, _folder = core.repository(project)
+    if not (url := core.push_address(project, remote)):
+        raise core.Refused(
+            f"where a push to {remote} goes could not be read: none, or more than one"
+        )
+    return core._origin_holds(project, git, url)[1]
 
 
 def _origin_held(project: Path, git: str) -> set[str]:

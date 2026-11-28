@@ -509,6 +509,34 @@ def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_sen
     assert _secret_in_push(repo, git.target(repo)) == [".env"]
 
 
+def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    """`refs/remotes/<remote>/*` is the repository's own file - a script may write one at HEAD, and
+    the look before the card then reads nothing to send. Approved, the push asks the remote itself
+    what it holds (`ls-remote`) and reads what it lacks: the secret is found, nothing is sent."""
+    run(repo, "switch", "-q", "-c", "feat")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a secret")
+    run(repo, "update-ref", "refs/remotes/origin/x", "HEAD")
+    assert _secret_in_push(repo, git.target(repo)) == []  # (the forged look, before the card)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert ".env" in told(model, 1) and "secret" in told(model, 1)
+    assert "feat" not in run(origin, "branch", "--list")
+    # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
+    run(repo, "push", "-q", "origin", "feat")
+    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")) == []
+
+
 def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(
     make_client,
     wait_run,
