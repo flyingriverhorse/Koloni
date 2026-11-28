@@ -26,19 +26,25 @@ def _refs(decorated: str, remotes: set[str]) -> list[str]:
     """What points at a commit, by short names, from git's full ones (`--decorate=full`, parted
     by ", " - a ref's name holds no space): a branch `main`, a remote's `origin/main`, a tag
     `tag: v1`, and `HEAD` where HEAD is there. A branch named as one of `remotes`' would be
-    (`origin/main`), or `HEAD`, is named as git tells it apart - `heads/origin/main` -, never as
-    the remote's or as HEAD; a remote's `HEAD` is none of its branches. Anything else git says
-    there (a stash, `grafted` of a shallow copy) is left out."""
+    (`origin/main`, `foo/bar/main` of a remote `foo/bar`), as `HEAD`, or as one told apart so
+    (`heads/x`), is named as git tells it apart - `heads/origin/main`, `heads/heads/x` -, never as
+    the remote's, as HEAD or as another branch; a remote's own `HEAD` (`origin/HEAD`) is none of
+    its branches - `origin/feature/HEAD` is one. Anything else git says there (a stash,
+    `grafted` of a shallow copy) is left out."""
     found: list[str] = []
     for one in decorated.split(", "):
         head, _, ref = one.rpartition("HEAD -> ")
         if one == "HEAD" or head or one.startswith("HEAD -> "):
             found.append("HEAD")
         name = ref.partition("/")[2].partition("/")[2]  # (past refs/<kind>/)
+        owner, _, last = name.rpartition("/")
         if ref.startswith("refs/heads/"):
-            odd = name == "HEAD" or "/" in name and name.partition("/")[0] in remotes
+            odd = name == "HEAD" or name.startswith("heads/")
+            odd = odd or any(name.startswith(f"{remote}/") for remote in remotes)
             found.append(f"heads/{name}" if odd else name)
-        elif ref.startswith("refs/remotes/") and name.rpartition("/")[2] != "HEAD":
+        elif ref.startswith("refs/remotes/") and not (
+            last == "HEAD" and (owner in remotes or "/" not in owner)
+        ):
             found.append(name)
         elif ref.startswith("tag: refs/tags/"):
             found.append("tag: " + ref.removeprefix("tag: refs/tags/"))

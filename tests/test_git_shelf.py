@@ -320,6 +320,137 @@ def test_what_is_in_dot_koloni_is_never_set_aside(repo):
     assert (repo / "notes.md").read_bytes() == b"written since\n" and len(git.stashes(repo)) == 1
 
 
+def as_it_is(repo) -> tuple:
+    """The index, the folder and the stash list, as they are: a refusal leaves each as it was."""
+    folder = sorted(
+        (str(path.relative_to(repo)), path.read_bytes())
+        for path in repo.rglob("*")
+        if path.is_file() and ".git" not in path.relative_to(repo).parts
+    )
+    return run(repo, "ls-files", "-s"), folder, [one["sha"] for one in git.stashes(repo)]
+
+
+def test_a_staged_change_of_dot_koloni_makes_the_stash_wait(repo):
+    """A stash's trees are made of the whole index: a staged `.koloni/` change would go into it,
+    and come back over KOLONİ's own later. The stash waits until it is unstaged - a rename out of
+    the folder too -, and nothing is changed meanwhile."""
+    (repo / ".koloni").mkdir()
+    (repo / ".koloni" / "settings.json").write_bytes(b"{}\n")
+    (repo / ".koloni" / "rules.md").write_bytes(b"rules\n")
+    run(repo, "add", ".koloni")
+    run(repo, "commit", "-q", "-m", "settings")
+    (repo / ".koloni" / "settings.json").write_bytes(b'{"mine": 1}\n')
+    run(repo, "add", ".koloni/settings.json")
+    (repo / "a.txt").write_bytes(b"changed\n")
+    before = as_it_is(repo)
+    said = refused(git.stash_put, repo, "m")
+    assert said.startswith(git.KOLONI_STAGED) and ".koloni/settings.json" in said
+    assert as_it_is(repo) == before
+    run(repo, "restore", "--staged", ".koloni/settings.json")
+    run(repo, "mv", ".koloni/rules.md", "rules.md")
+    before = as_it_is(repo)
+    said = refused(git.stash_put, repo, "m", untracked=True)
+    assert said.startswith(git.KOLONI_STAGED) and ".koloni/rules.md" in said
+    assert as_it_is(repo) == before
+    run(repo, "mv", "rules.md", ".koloni/rules.md")
+    run(repo, "restore", "--staged", ".koloni/rules.md")
+    git.stash_put(repo, "m")  # (unstaged, it stays as it is - and the rest is set aside)
+    assert (repo / ".koloni" / "settings.json").read_bytes() == b'{"mine": 1}\n'
+    assert (repo / "a.txt").read_bytes() == b"a\n" and len(git.stashes(repo)) == 1
+
+
+def test_a_stash_that_holds_anything_of_dot_koloni_is_not_brought_back(repo):
+    """KOLONİ does not write its own folder from a stash, whoever made it (`git stash -u` of the
+    user's): an apply or a pop of one that holds a `.koloni/` file - changed, or new - is the
+    user's to do with git, and nothing of it is applied."""
+    (repo / ".koloni").mkdir()
+    (repo / ".koloni" / "settings.json").write_bytes(b"{}\n")
+    run(repo, "add", ".koloni")
+    run(repo, "commit", "-q", "-m", "settings")
+    (repo / ".koloni" / "settings.json").write_bytes(b'{"theirs": 1}\n')
+    (repo / "a.txt").write_bytes(b"changed\n")
+    run(repo, "stash", "push", "-q", "-m", "outside")
+    (repo / ".koloni" / "recipes").mkdir()
+    (repo / ".koloni" / "recipes" / "x.md").write_bytes(b"from the stash\n")
+    run(repo, "stash", "push", "-q", "-u", "-m", "outside, new files")
+    new_files, tracked = (one["sha"] for one in git.stashes(repo))
+    before = as_it_is(repo)
+    for sha, path in ((tracked, ".koloni/settings.json"), (new_files, ".koloni/recipes/x.md")):
+        for pop in (False, True):
+            said = refused(git.stash_apply, repo, sha, pop=pop)
+            assert said.startswith(git.KOLONI_HELD) and path in said
+            assert as_it_is(repo) == before
+
+
+def test_a_repository_that_says_whitespace_is_an_error_still_has_its_stash(repo, monkeypatch):
+    """git sets a stash's changes back by `git apply` (its pathspec's way): a repository's
+    `apply.whitespace=error` met a committed line's trailing space there, after the stash was
+    made. And where git fails after it made one, that is said: it is in the list, and the folder
+    still holds the changes."""
+    (repo / "ws.txt").write_bytes(b"one  \nthree\r\nfour\n")
+    run(repo, "add", "ws.txt")
+    run(repo, "commit", "-q", "-m", "ws")
+    run(repo, "config", "apply.whitespace", "error")
+    (repo / "ws.txt").write_bytes(b"one  \nchanged \t\r\nfour  \nfive\n")
+    git.stash_put(repo, "mine")
+    assert run(repo, "status", "--porcelain") == "" and len(git.stashes(repo)) == 1
+    (repo / "ws.txt").write_bytes(b"one  \nchanged \t\r\nfour  \nfive\n")
+    stash = git._stash
+
+    def as_the_repository_says(project, exe, *args, **more):
+        if "push" in args:  # (the repository's word over KOLONİ's: git fails after the stash)
+            at = args.index("stash")
+            args = (*args[:at], "-c", "apply.whitespace=error", *args[at:])
+        return stash(project, exe, *args, **more)
+
+    monkeypatch.setattr(git, "_stash", as_the_repository_says)
+    said = refused(git.stash_put, repo, "again")
+    assert git.STASH_MADE in said and "whitespace" in said
+    assert len(git.stashes(repo)) == 2
+    assert (repo / "ws.txt").read_bytes() == b"one  \nchanged \t\r\nfour  \nfive\n"
+
+
+def test_dot_koloni_as_a_file_stays_and_no_stash_is_said_to_be_made_where_git_made_none(
+    repo, monkeypatch
+):
+    (repo / ".koloni").write_bytes(b"a file\n")
+    run(repo, "add", ".koloni")
+    run(repo, "commit", "-q", "-m", "a file of that name")
+    (repo / ".koloni").write_bytes(b"a file, changed\n")
+    before = as_it_is(repo)
+    said = refused(git.stash_put, repo, "m")
+    assert said.startswith(git.NOTHING_TO_STASH) and git.KOLONI_STAYS in said
+    assert as_it_is(repo) == before
+    (repo / "a.txt").write_bytes(b"changed\n")
+    stash = git._stash
+    monkeypatch.setattr(  # (git answers "No local changes to save", and makes none)
+        git,
+        "_stash",
+        lambda project, exe, *args, **more: (
+            (0, b"No local changes to save\n", b"")
+            if "push" in args
+            else stash(project, exe, *args, **more)
+        ),
+    )
+    assert refused(git.stash_put, repo, "m").startswith(git.NO_STASH_MADE)
+
+
+def test_literal_pathspecs_in_the_environment_do_not_break_a_stash(repo, monkeypatch):
+    """`GIT_LITERAL_PATHSPECS=1` where KOLONİ runs would read KOLONİ's own pathspec as a file's
+    name: none would match, and with new files git would say there was nothing to set aside."""
+    monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")
+    (repo / ".koloni").mkdir()
+    (repo / ".koloni" / "rules.md").write_bytes(b"my rules\n")
+    (repo / "a.txt").write_bytes(b"changed\n")
+    git.stash_put(repo, "tracked")
+    (repo / "b.txt").write_bytes(b"changed\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+    git.stash_put(repo, "new files too", untracked=True)
+    assert len(git.stashes(repo)) == 2 and not (repo / "new.txt").exists()
+    assert (repo / ".koloni" / "rules.md").read_bytes() == b"my rules\n"
+    assert (repo / "a.txt").read_bytes() == b"a\n" and (repo / "b.txt").read_bytes() == b"b\n"
+
+
 def test_a_repository_of_sha_256_ids_has_its_stashes(tmp_path, repo):
     fresh = tmp_path / "sha256"
     made = subprocess.run(

@@ -66,6 +66,12 @@ IN_A_COPY = (
 NOT_PLAIN = "a branch or a remote of that name is pushed by the user themselves, in Source Control"
 MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"
 WENT_WRONG = "KOLONİ could not do it: an error of its own, on its log"
+# Why the tool's stash waits for an agent at work (the bar's own words say "wait for the turn to
+# end" - to the Orchestrator of that very turn): what it can do of it.
+STASH_WAITS = (
+    "{who} is at work, and its work is in the project's folder: try the stash once {who} has "
+    "finished - or stop {who} first, if you opened it"
+)
 # A remote's plain name.
 _REMOTE = re.compile(r"[A-Za-z0-9_][\w.-]*")
 ACTIONS = (
@@ -97,6 +103,12 @@ _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 def _line(*words: str) -> str:
     """The command line an action stands for, each word quoted where it has to be."""
     return shlex.join(words)
+
+
+def _waits_for_agents(action: str, line: str) -> bool:
+    """Whether an action waits while agents work in the project: a stash takes changed files out
+    of the folder, or brings some back - a drop touches none (as the bar's)."""
+    return action == "stash" and not line.startswith("git stash drop ")
 
 
 def _subject(message: str) -> str:
@@ -236,6 +248,9 @@ class GitToolMixin:
             line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
+        # (nobody is asked for a yes that would be refused - looked at again as it is done)
+        if _waits_for_agents(action, line) and (why := self._git_busy(ctx)):
+            raise ToolError(why)
         allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
         if not allowed:
             return "denied", said
@@ -281,10 +296,7 @@ class GitToolMixin:
             # the secrets KOLONİ knows, the values of the environment's secret variables and of
             # what the project passes its commands)
             async with held:
-                # (a stash takes changed files out of the folder - a drop touches none: not under
-                # another agent's work, as the bar's is not)
-                busy = action == "stash" and not line.startswith("git stash drop ")
-                if busy and (why := self._git_busy(ctx)):
+                if _waits_for_agents(action, line) and (why := self._git_busy(ctx)):
                     raise git.Refused(why)
                 said = await asyncio.to_thread(do)
             code, done = 0, stories.masked(said, passed)
@@ -304,9 +316,10 @@ class GitToolMixin:
         return ("succeeded" if code == 0 else "failed"), done
 
     def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """Why the project's files are not to be set aside now, in the bar's words (`branch_held`,
-        as its stash reads it): an agent at work in a turn of the project - this one's too, but
-        the Orchestrator itself -, a Take in that waits. None for none."""
+        """Why the project's files are not to be set aside now (`branch_held`, as the bar's stash
+        reads it): an agent at work in a turn of the project - this one's too, but the
+        Orchestrator itself - (`STASH_WAITS`), a Take in that waits (in the bar's words). None for
+        none."""
         with self._factory() as session:
             project_id = session.scalar(
                 select(Conversation.project_id).where(Conversation.id == ctx.cid)
@@ -314,7 +327,10 @@ class GitToolMixin:
             held = project_id and branch_held(
                 session, project_id, ctx.run_id, but_agent=ctx.agent_id
             )
-        return held[1] if held else None
+        if not held:
+            return None
+        who, why = held
+        return STASH_WAITS.format(who=who) if why.startswith(f"{who} is at work") else why
 
     def _git_passed(self: "AgentRunner", ctx: Ctx) -> str | None:
         """The secret variables the project passes its commands, by name (`Project.pass_env`)."""

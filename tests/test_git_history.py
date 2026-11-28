@@ -143,6 +143,29 @@ def test_a_branch_named_as_a_remote_s_or_as_head_cannot_pass_for_one(repo):
     assert sorted(oldest["refs"]) == ["heads/HEAD", "heads/origin/main", "heads/up/x"]
 
 
+def test_no_two_refs_share_a_label_and_a_remote_s_branch_named_head_keeps_its_own(repo):
+    """A remote's name may hold a slash (`foo/bar`): a branch named as its branch would be is told
+    apart all the same. A branch named as a told-apart one (`heads/origin/main`) is told apart in
+    turn, as git tells it (`heads/heads/origin/main`). Only a remote's own HEAD is no label: a
+    remote's branch `feature/HEAD` is one."""
+    old = run(repo, "rev-parse", "HEAD")
+    new = commit(repo, "b.txt")
+    run(repo, "remote", "add", "foo/bar", str(repo.parent / "nowhere.git"))  # (never reached)
+    run(repo, "update-ref", "refs/remotes/foo/bar/main", new)
+    run(repo, "symbolic-ref", "refs/remotes/foo/bar/HEAD", "refs/remotes/foo/bar/main")
+    run(repo, "update-ref", "refs/remotes/origin/feature/HEAD", new)
+    run(repo, "branch", "foo/bar/main", old)
+    run(repo, "branch", "origin/main", old)
+    run(repo, "branch", "heads/origin/main", old)
+    newest, oldest = git.log(repo)
+    assert sorted(newest["refs"]) == ["HEAD", "foo/bar/main", "main", "origin/feature/HEAD"]
+    assert sorted(oldest["refs"]) == [
+        "heads/foo/bar/main",
+        "heads/heads/origin/main",
+        "heads/origin/main",
+    ]
+
+
 def test_the_history_is_read_in_utf_8_whatever_the_repository_says(repo):
     commit(repo, "b.txt", "Bir değişiklik")
     run(repo, "config", "i18n.logOutputEncoding", "UTF-16")

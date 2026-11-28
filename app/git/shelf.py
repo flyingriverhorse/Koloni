@@ -19,6 +19,18 @@ PARTLY_BACK = (
 )
 BACK_NOT_DROPPED = "it is back in the folder, but the stash was not dropped"
 KOLONI_STAYS = "not set aside, as nothing in .koloni/ is - KOLONİ's own, it stays as it is"
+KOLONI_STAGED = (
+    "nothing was set aside: a change in .koloni/ is staged, and a stash would take it along - "
+    "unstage it first (KOLONİ's own folder stays as it is)"
+)
+KOLONI_HELD = (
+    "not brought back: this stash holds files in .koloni/, KOLONİ's own folder, which KOLONİ "
+    "does not write from a stash - it is yours to apply with git yourself"
+)
+STASH_MADE = (
+    "a stash was made all the same - it is in the list - and the folder still holds the changes"
+)
+NO_STASH_MADE = "nothing was set aside: git made no stash"
 STASH_MESSAGE = 200
 MOST_STASHES = 100
 # What a stash KOLONİ makes never holds: KOLONİ's own folder (`:/`-rooted, any case).
@@ -66,14 +78,25 @@ def stashes(project: Path) -> list[dict] | None:
 def _stash(project: Path, git: str, *args: str, seconds: float | None = None):
     """`git stash ...` in the project, as `_in` runs git - but for its telling git that every
     pathspec is literal: stash has pathspecs of its own (":/", the whole tree, for the new files
-    of `--include-untracked`), and read literally they name nothing. The one pathspec given here
-    is KOLONİ's own (`NOT_KOLONI`); a stash is named by its place, found from its commit
-    (`_nth`)."""
+    of `--include-untracked`), and read literally they name nothing - nor where the environment
+    says so (`GIT_LITERAL_PATHSPECS`). The pathspecs given here are KOLONİ's own (`NOT_KOLONI`,
+    `_koloni_in`); a stash is named by its place, found from its commit (`_nth`)."""
     return core.run(
         [git, "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", *args],
         project,
         core.SHORT_SECONDS if seconds is None else seconds,
+        GIT_LITERAL_PATHSPECS="0",
     )
+
+
+def _koloni_in(project: Path, git: str, *args: str) -> list[str]:
+    """What of `.koloni` - KOLONİ's own folder, or a file of that name; `:/`-rooted, any case - a
+    git command that lists paths (`-z`) names, run as `_stash` runs one. Refused where it fails:
+    nothing is taken for none."""
+    code, out, err = core._stash(project, git, *args, "--", ":(top,icase).koloni")
+    if code != 0:
+        raise core.Refused(f"git {args[0]} failed: {core._text(out, err)[-core.TAIL :]}")
+    return core._listed(out)
 
 
 def _nth(project: Path, git: str, sha: str) -> tuple[str, dict[str, str]]:
@@ -99,23 +122,40 @@ def stash_put(
     files too where `untracked` - the folder is then as the last commit has it, but for
     `.koloni/`: KOLONİ's own is never set aside (`NOT_KOLONI`), and what of it stays is said
     (`KOLONI_STAYS`). `message`: one line of the user's for the list. What git said. Refused
-    where there is nothing else to set aside, or by git in its words. `no_hooks`: as `stage`'s."""
+    where there is nothing else to set aside, where a change of `.koloni/` is staged (a stash's
+    trees are made of the whole index: it would go in - `KOLONI_STAGED`), where git made no
+    stash, or by git in its words - and where it failed after it made one, that is said
+    (`STASH_MADE`). `no_hooks`: as `stage`'s."""
     said = " ".join(message.split())[: core.STASH_MESSAGE]
     git, _folder = core.repository(project)
     seen = core.state(project)
     if seen is None:
         raise core.Refused(core.NO_ANSWER_HERE)
+    # (read from the index itself: `state` leaves some of KOLONİ's own paths out, and a rename's
+    # other side counts too)
+    staged = core._koloni_in(project, git, "diff", "--cached", "--name-only", "--no-renames", "-z")
+    if staged:
+        raise core.Refused(f"{core.KOLONI_STAGED}: {', '.join(staged)[:500]}")
     lists = ("staged", "changed", "conflicted", *(["untracked"] if untracked else []))
     paths = [one["path"] for name in lists for one in seen[name]]
-    stays = sorted({path for path in paths if path.casefold().startswith(".koloni/")})
+    stays = sorted({path for path in paths if path.casefold().partition("/")[0] == ".koloni"})
     stayed = f"\n{core.KOLONI_STAYS}: {', '.join(stays)[:500]}" if stays else ""
     if len(stays) == len(set(paths)):
         raise core.Refused(core.NOTHING_TO_STASH + stayed)
+
+    def held() -> int:  # (how many stashes there are: one more where git made one)
+        listed = core._in(project, git, "stash", "list", *core.READ_PLAIN, "--format=%H")
+        return len(listed[1].split())
+
+    before = held()
     with core._hookless(no_hooks) as hooks:
         code, out, err = core._stash(
             project,
             git,
             *hooks,
+            # (git sets the changes back with `git apply`: a repository's `apply.whitespace=error`
+            # would fail it on a line of the last commit's, after the stash was made)
+            *("-c", "apply.whitespace=nowarn"),
             "stash",
             "push",
             *(["--include-untracked"] if untracked else []),
@@ -124,9 +164,12 @@ def stash_put(
             core.NOT_KOLONI,
             seconds=core.COMMIT_SECONDS,
         )
+    words, made = core._text(out, err)[-core.TAIL :], held() > before
     if code != 0:
-        raise core.Refused(f"git stash failed: {core._text(out, err)[-core.TAIL :]}")
-    return core._text(out, err)[-core.TAIL :] + stayed
+        raise core.Refused(f"git stash failed: {words}" + (f"\n{core.STASH_MADE}" if made else ""))
+    if not made:  # (git said "No local changes to save", in its words)
+        raise core.Refused(f"{core.NO_STASH_MADE}: {words}{stayed}")
+    return words + stayed
 
 
 def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | None = None) -> str:
@@ -136,9 +179,17 @@ def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | Non
     a file in the way - part of it may be in the folder, the stash is kept, `state` lists the
     files in conflict, and that is said (`PARTLY_BACK`) with git's words. Refused where there is
     no such stash any more - and, popped, where it went back on but was not dropped
-    (`BACK_NOT_DROPPED`). `no_hooks`: as `stage`'s, for the drop too."""
+    (`BACK_NOT_DROPPED`). Refused, nothing of it applied, where it holds anything of `.koloni/`,
+    whoever made it (`KOLONI_HELD`). `no_hooks`: as `stage`'s, for the drop too."""
     git, _folder = core.repository(project)
     core._nth(project, git, sha)  # (a stash still: not any commit of that id)
+    # (what it would write there: its change of the files git tracks, and the new files it holds)
+    listing = ("diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "--no-renames", "-z")
+    found = core._koloni_in(project, git, *listing, f"{sha}^1", sha)
+    if core._in(project, git, "rev-parse", "-q", "--verify", f"{sha}^3")[0] == 0:
+        found += core._koloni_in(project, git, *listing, f"{sha}^3")
+    if found:
+        raise core.Refused(f"{core.KOLONI_HELD}: {', '.join(sorted(set(found)))[:500]}")
     with core._hookless(no_hooks) as hooks:
         code, out, err = core._stash(
             project, git, *hooks, "stash", "apply", sha, seconds=core.COMMIT_SECONDS

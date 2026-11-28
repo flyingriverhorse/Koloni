@@ -644,13 +644,18 @@ from app.git.secrets import (  # noqa: E402, F401
 )
 from app.git.shelf import (  # noqa: E402, F401
     BACK_NOT_DROPPED,
+    KOLONI_HELD,
+    KOLONI_STAGED,
     KOLONI_STAYS,
     MOST_STASHES,
+    NO_STASH_MADE,
     NO_SUCH_STASH,
     NOT_KOLONI,
     NOTHING_TO_STASH,
     PARTLY_BACK,
+    STASH_MADE,
     STASH_MESSAGE,
+    _koloni_in,
     _nth,
     _stash,
     stash_apply,

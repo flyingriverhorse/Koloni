@@ -111,8 +111,9 @@ thrown away, and just drops the row where it was not.
 
 Under **More**, **Stash changes** sets aside what changed (`git stash`): the folder is then as the last
 commit has it. **Stash, with new files** takes the new files too. Neither takes anything in
-`.koloni/` - KOLONİ's own folder stays as it is, and the bar says what of it was left. A stash never
-leaves your machine.
+`.koloni/` - KOLONİ's own folder stays as it is, and the bar says what of it was left. While a change
+in `.koloni/` is staged, the stash waits: git makes a stash of the whole index, so it would go in -
+unstage it first. A stash never leaves your machine.
 
 While there are stashes, the bar lists them under **Stashes**, newest first, each with what git or you
 said of it:
@@ -122,11 +123,14 @@ said of it:
   a file of yours that stands where a new file of the stash would come back stays as it is, and the
   stash is kept. A pop that went on but could not drop the stash says so: "it is back in the folder,
   but the stash was not dropped".
+- A stash that holds anything in `.koloni/` - one made with `git stash` outside KOLONİ - is not
+  brought back, by **Apply** or **Pop**: KOLONİ does not write its own folder from a stash. That one
+  is yours to apply with git yourself; nothing of it is applied.
 - **Drop** asks first: what the stash holds is gone for good.
 
 A stash is brought back or dropped as the commit it is, not by its place in the list - so a list that
 moved since you looked cannot make it another one. Stashing and bringing back wait while an agent works
-in the project.
+in the project or a finished copy waits for your **Take in**.
 
 ## Secrets
 
@@ -182,9 +186,14 @@ wrote (a pull that brings a `.claude/settings.json`) is put back until you say w
 after a command.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
-writes a ref: a `reference-transaction` hook would run) - and never sets aside anything in `.koloni/`.
-As the bar's, it does not set aside or bring back while another agent works in the project, one of
-the Orchestrator's own too: it is told who is at work, in the bar's words.
+writes a ref: a `reference-transaction` hook would run) - and never sets aside or brings back anything
+in `.koloni/`. Your repository's `filter` programs (clean and smudge) and merge drivers do run, as at
+its `stage`. As the bar's, it does not set aside or bring back while another agent works in the
+project, one of the Orchestrator's own too, or while a finished copy waits for your **Take in** - and
+it says so before any card is shown, so you are not asked for a yes that would be refused. The
+Orchestrator is told who is at work, that its work is in the project's folder, and to try the stash
+once that agent has finished or to stop it first. A `drop` is done all the same: it takes no file out
+of the folder.
 
 The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
 task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the

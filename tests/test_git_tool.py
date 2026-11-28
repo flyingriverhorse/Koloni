@@ -15,6 +15,7 @@ from app.agent.git_tool_mixin import (
     IN_A_COPY,
     MOVED,
     NOT_PLAIN,
+    STASH_WAITS,
     THE_USERS,
     WENT_WRONG,
     _secret_in_push,
@@ -862,30 +863,41 @@ def test_the_tool_s_pop_and_drop_run_no_hook_of_the_repository(
     repo,  # noqa: F811
     tmp_path,
 ):
-    """A drop writes a ref: a `reference-transaction` hook would run at it, unasked at Full auto."""
-    for said in ("first\n", "second\n"):
-        (repo / "a.txt").write_text(said)
-        git.stash_put(repo, said.strip())
-    second, first = (one["sha"] for one in git.stashes(repo))
+    """A pop and a drop of the last stash write a ref - the list's goes: a `reference-transaction`
+    hook runs at each, and would run unasked at Full auto."""
     ran = tmp_path / "hook-ran.txt"
     hook = repo / ".git" / "hooks" / "reference-transaction"
     hook.parent.mkdir(exist_ok=True)
     hook.write_bytes(f'#!/bin/sh\necho "$1" >> "{ran.as_posix()}"\n'.encode())
     hook.chmod(0o755)
+
+    def stashed(said: str) -> str:
+        (repo / "a.txt").write_text(said)
+        git.stash_put(repo, said.strip())
+        ran.unlink(missing_ok=True)  # (the user's own stash runs their hooks)
+        (only,) = git.stashes(repo)
+        return only["sha"]
+
+    git.stash_apply(repo, stashed("mine\n"), pop=True)
+    assert ran.exists()  # (the hook is there, and runs at the user's own pop of the last one)
+    run(repo, "checkout", "--", "a.txt")
+    first = stashed("first\n")
     client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stash", "what": "pop", "stash": first[:12]},
-            {"action": "stash", "what": "drop", "stash": second[:12]},
-        ),
+        make_client, repo, acts({"action": "stash", "what": "pop", "stash": first[:12]})
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert git.stashes(repo) == [] and (repo / "a.txt").read_text() == "first\n"
+    assert not ran.exists(), ran.read_text()
+    run(repo, "checkout", "--", "a.txt")
+    second = stashed("second\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stash", "what": "drop", "stash": second[:12]})
     )
     card = wait_status(client, cid, "waiting_approval")["commands"][-1]
     client.post(f"/api/commands/{card['id']}/approve", json={})
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 2) == f"Dropped {second[:12]}.", commands(client)
-    assert git.stashes(repo) == [] and (repo / "a.txt").read_text() == "first\n"
-    assert not ran.exists(), ran.read_text()
+    assert told(model, 1) == f"Dropped {second[:12]}.", commands(client)
+    assert git.stashes(repo) == [] and not ran.exists(), ran.read_text()
 
 
 def test_the_tool_s_stash_is_not_made_under_an_agent_s_work_in_the_project(
@@ -894,29 +906,94 @@ def test_the_tool_s_stash_is_not_made_under_an_agent_s_work_in_the_project(
     repo,  # noqa: F811
 ):
     """A stash takes the changed files out of the folder: not while another agent - of this very
-    turn too - works there, as the bar's stash is not; said in the bar's words."""
-    from app.db.models import Agent
-
+    turn too - works there, as the bar's stash is not. Looked at again as it is done: one that
+    began while its card waited. The Orchestrator is told what it can do of it."""
     (repo / "a.txt").write_text("half-done work\n")
     client, model, cid, run_id = setup(
         make_client, repo, acts({"action": "stash", "what": "save"}), permission_mode="ask"
     )
     card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    coder = Agent(
-        run_id=run_id, role_name="Coder", name="Coder", tools=[], depth=1, status="running"
-    )
-    with client.app.state.session_factory() as session:
-        session.add(coder)
-        session.commit()
-        coder_id = coder.id
+    coder_id = at_work(client, run_id)
     client.post(f"/api/commands/{card['id']}/approve", json={})
     until(lambda: len(model.calls_of["Lead"]) > 1)
-    assert told(model, 1) == "Coder is at work — wait for the turn to end"
+    assert told(model, 1) == STASH_WAITS.format(who="Coder")
     assert (repo / "a.txt").read_text() == "half-done work\n" and git.stashes(repo) == []
-    with client.app.state.session_factory() as session:  # (its work is over: the turn may end)
-        session.get_one(Agent, coder_id).status = "completed"
-        session.commit()
+    at_work(client, run_id, over=coder_id)
     wait_run(client, cid, run_id)
+
+
+def at_work(client, run_id, over: str | None = None) -> str:
+    """A Coder at work in the turn (its id) - or, `over`, that one's work over: the turn may end."""
+    from app.db.models import Agent
+
+    with client.app.state.session_factory() as session:
+        if over:
+            session.get_one(Agent, over).status = "completed"
+            session.commit()
+            return over
+        coder = Agent(
+            run_id=run_id, role_name="Coder", name="Coder", tools=[], depth=1, status="running"
+        )
+        session.add(coder)
+        session.commit()
+        return coder.id
+
+
+def test_under_an_agent_s_work_a_stash_is_refused_before_its_card_and_a_drop_is_not(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """The user is not asked for a yes that would then be refused. A drop takes no file out of
+    the folder: it is done while an agent works, as the bar's is."""
+    (repo / "a.txt").write_text("set aside\n")
+    git.stash_put(repo, "drop me")
+    (only,) = git.stashes(repo)
+    (repo / "a.txt").write_text("half-done work\n")
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new.txt"]},
+            {"action": "stash", "what": "save"},
+            {"action": "stash", "what": "drop", "stash": only["sha"][:12]},
+        ),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    coder_id = at_work(client, run_id)
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    until(lambda: any(line.startswith("git stash drop ") for line, *_ in commands(client)))
+    assert told(model, 2) == f"error: {STASH_WAITS.format(who='Coder')}"
+    assert not any(line.startswith("git stash push") for line, *_ in commands(client))
+    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    until(lambda: len(model.calls_of["Lead"]) > 3)
+    assert told(model, 3) == f"Dropped {only['sha'][:12]}."
+    assert git.stashes(repo) == [] and (repo / "a.txt").read_text() == "half-done work\n"
+    at_work(client, run_id, over=coder_id)
+    wait_run(client, cid, run_id)
+
+
+def test_the_tool_s_stash_holds_the_project_s_one_way_in_as_a_switch_does(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """No turn starts, and no click of the bar's is done, while the tool sets work aside."""
+    (repo / "a.txt").write_text("my work\n")
+    held, put = [], git.stash_put
+
+    def looked(*args, **more):
+        held.append(any(lock.locked() for lock in client.app.state.runner._switching.values()))
+        return put(*args, **more)
+
+    monkeypatch.setattr(git, "stash_put", looked)
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "stash", "what": "save"}))
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert held == [True] and len(git.stashes(repo)) == 1
 
 
 # --- log ---------------------------------------------------------------------------------------
