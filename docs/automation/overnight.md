@@ -141,7 +141,8 @@ every job:
   is on (the default) and its model passed the measurement of this question - Claude Code's
   **haiku** or **sonnet**, or Codex's **gpt-6-luna**, **gpt-6-sol** or **gpt-6.1-sol**, by those
   names, on its own service (not a model server of yours that calls its model "haiku", nor Claude
-  Code set up or pointed elsewhere by you) - as your **Judge model** (Settings › The app › Agents)
+  Code set up or pointed elsewhere by you), Codex run as a session (as measured; not **Native**) -
+  as your **Judge model** (Settings › The app › Agents)
   or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
   never reads them. No box needs ticking: **Check what I said first** is the day's question, and
   still waits for its own measurement (a project where you had it on before 0.1.9 reads your words
@@ -150,12 +151,16 @@ every job:
   passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
   words in this project (Full auto's judge is off)". With no judge model that may be asked just then
   (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
-  nothing else reads your words for it. What you write while it reads - a **Send now** "Actually,
-  don't." while its request is under way (it may take up to 90 seconds on a CLI), a task you edit - is read too: KOLONİ
-  gathers your words again once it answers, and where they changed, nothing goes up ("your words
-  changed while KOLONİ's judge was reading them"); it is not asked again. A turn you stopped (Stop,
-  then Go away) or that failed is no word of yours either: its "push it" is not read - say it again,
-  or write it in the task. A preference or a project rule of yours that names
+  nothing else reads your words for it. What changes while it reads (its request may take up to 90
+  seconds on a CLI) - a task you edit, a rule or a preference you save, the turn you went away on
+  stopped or failing - is seen: KOLONİ gathers your words again once it answers, and where they
+  changed, nothing goes up ("your words changed while KOLONİ's judge was reading them"); it is not
+  asked again. A message you send then - **Send now** too - ends your night first: you are back, and
+  the push waits for you ("you are back, and KOLONİ pushes by itself only while you are away"). A
+  turn you went away on that you stopped (Stop, then Go away) or that failed is read all the same -
+  its "don't" holds a push back - but its "push it" is no leave: a yes resting only on it waits
+  ("the words that ask for it were said in a turn that was stopped or failed"); say it again, or
+  write it in the task. A preference or a project rule of yours that names
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
   turn completed with KOLONİ's checks **green** - not red, not "not

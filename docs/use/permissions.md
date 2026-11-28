@@ -828,7 +828,8 @@ yours names it". It works only:
 The box, and its measurement, are this question's alone. A job's push while you're away is read by a
 question of the night's own, which has its own measurement and needs no box: since 0.1.11 Claude
 Code's **haiku** and **sonnet** and Codex's **gpt-6-luna**, **gpt-6-sol** and **gpt-6.1-sol** passed
-it (30 of 30 each, 28 Nov 2026), and where your Judge model is one of them, run as measured, a job's
+it (30 of 30 each, 28 Nov 2026), and where your Judge model is one of them, run as measured (on its
+own service, as a session - Claude Code natively too, not Codex run **Native**), a job's
 branch goes up on its yes on a sentence of yours in any project whose judge is on; where it is not,
 that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
 
@@ -916,19 +917,29 @@ only where they are still what it was shown:
 - **Full auto's judge:** a "fine" on words that changed is asked once more; where they changed again,
   its card: "KOLONİ's judge: you wrote while KOLONİ's judge was reading: asked again, and you wrote
   again".
-- **A job's push while you're away:** a yes on words that changed is not asked again - the push waits
-  for you: "your words changed while KOLONİ's judge was reading them".
+- **A job's push while you're away:** a yes on words that changed - a task you edited, a rule or a
+  preference you saved, the turn you went away on stopped meanwhile - is not asked again; the push
+  waits for you: "your words changed while KOLONİ's judge was reading them". A message you send then,
+  **Send now** too, ends your night first: the push waits as you are back ("you are back, and
+  KOLONİ pushes by itself only while you are away").
 
 A refusal, a "risky" or a no is never asked again: it already holds the command back.
 
 ### A turn you stopped
 
-The words of a turn that was stopped (**Stop**), that failed, or that a restart cut off are no leave:
-no judge is shown them - not the day's two questions, nor the night's push (where you went away on
-such a turn, only a task you wrote yourself is read). Say it again in a new message. A "don't" said
-in such a turn is not shown either: the judge reads your words in one place, which cannot yet mark
-words as "said, but not asked" - put a standing "never" in your preferences or the project's rules,
-which are always read ([Known limits](../reference/known-limits.md#commands)).
+The words of a turn that was stopped (**Stop**), that failed, or that a restart cut off are still
+shown to the judge, as any words of yours: a "don't" there holds a command or a push back as it ever
+did. But they are no leave - they cannot be what lets something through:
+
+- **Check what I said first:** a run whose line of yours is found only in such a turn's messages is
+  its card ("ask"), never a refusal.
+- **A job's push while you're away:** a yes resting only on the words of the turn you went away on,
+  where it was stopped or failed, waits: "the words that ask for it were said in a turn that was
+  stopped or failed". A task you wrote yourself is your own writing, no turn's: a yes on it goes.
+- **Full auto's judge** reads such a turn's words like any other: its answer quotes none of yours,
+  so nothing can be told to rest on them ([Known limits](../reference/known-limits.md#commands)).
+
+Say it again in a new message, or write it in the task.
 
 ### A push, a pull request or a merge you asked for
 
@@ -1018,7 +1029,7 @@ it is refused with no card. The push waits for your **Run** in the morning - unl
 Orchestrator asked for it with its git tool, [Full auto's judge](#full-autos-judge) - its model one
 that passed the night's question's measurement ([which](#check-what-i-said-first)) - finds your own
 words ask for it (the task you wrote, or what you said in the turn you went away on, where it still
-ran then or had ended at most 30 minutes before, and was not stopped nor failed) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
+ran then or had ended at most 30 minutes before - a stopped or failed one's words [give no leave](#a-turn-you-stopped)) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
 the path your Run takes
 ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
 opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a judge model not

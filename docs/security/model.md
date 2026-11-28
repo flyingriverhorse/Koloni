@@ -126,8 +126,9 @@ yours) and what you said in the half hour before you went away - that turn alone
 newest first. The judge is [Full auto's judge](../use/permissions.md#full-autos-judge)'s model,
 asked a question of the night's own (did you ask for this work to be pushed, or a pull request
 opened, once it is done?) only where that model passed this question's measurement - Claude Code's
-haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol, on its own service, as your Judge
-model or the Fast tier's first, never a stand-in for one that is down - in any project whose judge
+haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol, on its own service and as a session
+(Codex run Native is asked another way, never measured), as your Judge model or the Fast tier's
+first, never a stand-in for one that is down - in any project whose judge
 is on (or, as before, one on the choice from before 0.1.9): it reads those words alone -
 never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
 words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
@@ -139,12 +140,13 @@ What a wrong yes sends is only the job's own new `koloni/…` branch on your ori
 never main - and, where the job asked for one, the pull request a wrong yes to that question opens
 for it. With the judge off or not to be asked, the push waits - no pattern
 reads your words in its place -, and a rule or a preference that names a push or a pull request
-holds it back whichever way it reads. Your words are gathered again once the judge answers: a
-"don't" you send while it reads, or a task you edit then, holds the push back - as it holds back
-the day's two questions, which ask once more. A turn you stopped or that failed is no word of
-yours for any judge - neither its "push it" nor, today, its "don't" (the judge reads your words in
-one place, which cannot yet mark them "said, but not asked"): a "never" that must hold belongs in
-your preferences or the project's rules. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
+holds it back whichever way it reads. Your words are gathered again once the judge answers: a task
+you edit or a rule you save while it reads holds the push back ("your words changed while KOLONİ's
+judge was reading them"), and a message you send then ends your night first, so the push waits for
+you; by day such a change makes the check of your words and Full auto's judge ask once more. A
+turn you stopped or that failed is still read - its "don't" holds back - but is no leave: no push,
+and no command on Check what I said first, rests on its words alone; Full auto's judge, whose
+answer quotes none of yours, reads them like any other. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
 green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, one it
 saved or one it guessed -, and a test run executes the project's test code, which an agent may have

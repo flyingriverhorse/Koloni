@@ -318,11 +318,13 @@ messages.
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local
       git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
-- The words of a turn you stopped, that failed or that a restart cut off are shown to no judge
-  (since 0.1.11): a "push it" there is no leave - and a "don't" there is not shown either, since the
-  judge reads your words in one place, which cannot yet mark them "said, but not asked" (that needs a
-  new wording and its own measurement). A "never" that must hold belongs in your preferences or the
-  project's rules, which are always read. [More](../use/permissions.md#a-turn-you-stopped).
+- The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
+  any of yours - a "don't" there holds back -, but since 0.1.11 no run or push rests on them alone
+  (Check what I said first gives its card, a job's push waits). Full auto's judge reads a stopped
+  turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
+  rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
+  a budget reached): its words are no leave all the same - say them again.
+  [More](../use/permissions.md#a-turn-you-stopped).
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
   KOLONİ then acts on it: a word sent between that second look and the command's start - or, at
   night, while the push itself goes up - is read by the next judge asked, not by this one.
@@ -410,18 +412,25 @@ messages.
   night's own - answers yes, quoting words of yours. Since 0.1.11 that works in any project with
   Full auto's judge on, where the model asked - your Judge model, or else the Fast tier's first,
   never one asked because yours is down - is one that passed this question's measurement (Claude
-  Code's haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol), run on its own service;
+  Code's haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol), run on its own service
+  and as it was measured - as a session; Claude Code run **Native** too (its answer with no tools is a
+  session's), Codex run **Native** not (it would be asked through another framing, never measured);
   and, as before, in a project where you had turned Check what I said first on before 0.1.9, its box
   still ticked, with any model. Elsewhere, or with the judge not
   to be asked just then (the turn's token limit, no room, no answer in time), the push waits for
   your Run - nothing else reads your words for it. A model is known by the name its provider's list
-  gives it: KOLONİ tells "its own service" by the provider having no address of yours, no setup of
-  your own, and none of Claude Code's variables that point it elsewhere (`ANTHROPIC_BASE_URL` and
-  the like). Codex's own ways of pointing it at another service are not known to KOLONİ: a Codex you
-  set up to answer from elsewhere under one of those names is taken for the model measured. What is read: the task you wrote yourself (title and detail, not its criteria)
+  gives it, not by which model answered: KOLONİ tells "its own service" by the provider having no
+  address of yours, no setup of your own, and none of Claude Code's variables that point it
+  elsewhere (`ANTHROPIC_BASE_URL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`
+  and the like). A CLI's own program set on its provider (another `claude` or `codex` executable) is
+  not looked at. Codex's own ways of pointing it at another service - its settings, or a variable
+  such as `OPENAI_BASE_URL`, which is not known to be honoured and is not looked at - are not known
+  to KOLONİ: a Codex you set up to answer from elsewhere under one of those names is taken for the
+  model measured. What is read: the task you wrote yourself (title and detail, not its criteria)
   and what you said in the half hour before you went away - the turn you went away on, where it
-  still ran or had ended at most 30 minutes before, and was not stopped nor failed, never an older
-  one of the chat. Words longer
+  still ran or had ended at most 30 minutes before, never an older one of the chat (a turn of it
+  that was stopped or failed is read, but no yes rests on it alone: "the words that ask for it were
+  said in a turn that was stopped or failed"). Words longer
   than 4,000 characters together are not read: the push waits. A rule or a preference that names a
   push or a pull request holds it back whichever way it reads - "Always push when done." too. So
   does web switched off on the Tools page.
