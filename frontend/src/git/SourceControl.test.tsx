@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { GitEntry, GitState, GitStatus } from '../api/types'
 import { SourceControl } from './SourceControl'
-import { letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
+import { OPEN_CANVAS, letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
 import { useApp } from '../state/store'
 import { agent, convState } from '../test-fixtures'
 
@@ -595,7 +595,12 @@ describe('what the bar opens on the canvas', () => {
     async (name, opened) => {
       for (const narrow of [true, false]) {
         const pressed = within(await bar(narrow)).getByRole('button', { name })
+        // (from any page: the Canvas is asked for, where the inspector and the Workspace are)
+        const canvas = vi.fn()
+        window.addEventListener(OPEN_CANVAS, canvas)
         await userEvent.click(pressed)
+        window.removeEventListener(OPEN_CANVAS, canvas)
+        expect(canvas).toHaveBeenCalledTimes(1)
         opened()
         expect(useScm.getState().open).toBe(!narrow)
         expect(screen.queryAllByRole('complementary', { name: 'Source control' })).toHaveLength(narrow ? 0 : 1)

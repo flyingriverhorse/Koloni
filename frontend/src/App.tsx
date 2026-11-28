@@ -46,6 +46,7 @@ import { RunStatus } from './shell/RunStatus'
 import { Toasts } from './shell/Toasts'
 import { TopBar } from './shell/TopBar'
 import { SourceControl } from './git/SourceControl'
+import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
@@ -405,6 +406,15 @@ export function App() {
     }
     window.addEventListener(OPEN_DECISIONS, open)
     return () => window.removeEventListener(OPEN_DECISIONS, open)
+  }, [])
+  // What Source Control opens on the canvas (Take in…, Look, See changes) is seen from any page: the Canvas first.
+  useEffect(() => {
+    const open = () => {
+      setView('canvas')
+      setSettingsOpen(false)
+    }
+    window.addEventListener(OPEN_CANVAS, open)
+    return () => window.removeEventListener(OPEN_CANVAS, open)
   }, [])
   useEffect(() => {
     if (view === 'ready') return

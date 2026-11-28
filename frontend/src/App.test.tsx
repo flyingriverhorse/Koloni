@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { OPEN_TODO } from './chat/TodoCards'
+import { OPEN_CANVAS } from './git/scm'
 import { greeting } from './ready/nightText'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
@@ -197,6 +198,21 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   await userEvent.click(rail('Chats'))
   expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   expect(rail('Chats')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('what Source Control opens on the canvas brings the Canvas page: from another page, and from under Settings (0.1.11)', async () => {
+  render(<App />)
+  expect(await screen.findByRole('button', { name: 'Folder: demo' })).toBeInTheDocument()
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Chats'))
+  expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'false')
+  act(() => void window.dispatchEvent(new Event(OPEN_CANVAS)))
+  expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(rail('Settings'))
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
+  act(() => void window.dispatchEvent(new Event(OPEN_CANVAS)))
+  expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+  expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('with no folder and no chat KOLONİ opens on the canvas, not on a setup page: the folder button says "No folder", there is no gear, and To-do asks for a folder', async () => {

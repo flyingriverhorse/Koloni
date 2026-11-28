@@ -9,6 +9,7 @@ import { SECTIONS, gitRows, type Row } from '../shell/gitMap'
 import { useApp } from '../state/store'
 import { BranchPicker } from './BranchPicker'
 import {
+  OPEN_CANVAS,
   letterOf,
   listed,
   movedKey,
@@ -69,14 +70,14 @@ const OVER_THE_PAGE = '(max-width: 1199px)'
  * Before the bar opens something on the canvas - the inspector, the Workspace: where the bar lies over the page, it
  * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the strip's button,
  * as a panel gives it back to what opened it (`usePanel`), not lost with the button pressed.
- * shortcut: from a page other than the Canvas nothing shows - the inspector and the Workspace are the canvas's, and
- * the bar has no way to the Canvas page (App's own `show`); give it one if that is missed.
+ * The inspector and the Workspace are the canvas's: from another page the Canvas is asked for first (`OPEN_CANVAS`).
  */
 function makeWay(open: () => void) {
   if (window.matchMedia?.(OVER_THE_PAGE).matches) {
     useScm.getState().setOpen(false)
     document.querySelector<HTMLElement>('.scm-strip button')?.focus()
   }
+  window.dispatchEvent(new Event(OPEN_CANVAS))
   open()
 }
 

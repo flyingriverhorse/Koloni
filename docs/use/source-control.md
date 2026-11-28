@@ -8,7 +8,7 @@ bar's **✕**, to close it. It stays open as you move between pages, and is reme
 strip, and the bar with it, is only there where the project's folder is the top folder of a git repository.
 In a narrow window the bar lies over the page; the strip keeps its place. There a button of the bar that opens
 something on the Canvas - **See changes**, **Take in…**, **Look** - closes the bar first, so that what it
-opens is in sight. What these open is on the Canvas page: from another page, go to the Canvas to see it.
+opens is in sight. What these open is on the Canvas page: from another page they take you there.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.

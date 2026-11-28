@@ -44,6 +44,9 @@ export const useScm = create<Scm>()(set => ({
 }))
 
 /** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
+/** Asked of the app by what the bar opens on the canvas (the inspector, the Workspace): the Canvas page shown. */
+export const OPEN_CANVAS = 'koloni:open-canvas'
+
 export const useGit = (projectId: string) => useScm(s => (s.gitOf === projectId ? s.git : null))
 
 // The branch last read, of which project: only another one after it, in the same project, is a switch - not the first

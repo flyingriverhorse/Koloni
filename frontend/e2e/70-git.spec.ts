@@ -103,7 +103,8 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     /^Agents’ copies · this chat2Coder · working · Coder 2 · finished/,
     READ,
   )
-  await expect(others.locator('summary')).toHaveText('Other branches2docs · spike')
+  // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
+  await expect(others.locator('summary')).toHaveText(/^Other branches2(docs · spike|spike · docs)$/)
   await expect(map.locator('.git-row').first()).toBeHidden()
   await copies.locator('summary').click()
   await others.locator('summary').click()
