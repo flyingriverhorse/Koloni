@@ -4,7 +4,6 @@ delete or a stop by name in the folder the list asked of too - `RiskJudgeMixin`.
 
 import asyncio
 import hashlib
-import json
 import logging
 import os
 import re
@@ -84,6 +83,8 @@ NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
+# (nod a: its "fine" was to words of yours that changed while it read them - asked once more)
+WORDS_MOVED_RISK = "you wrote while KOLONİ's judge was reading: asked again, and you wrote again"
 LATE = "it did not answer in time"
 UNREAD = "its answer could not be read"
 FAILED = "it could not be asked"
@@ -924,21 +925,20 @@ class RiskJudgeMixin:
         key: tuple[str, ...] | None,
         record: dict,
         takes: bool = False,
+        again: bool = False,
     ) -> tuple[str, dict | None]:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, K3: its "fine" never kept) -, what it reads masked (`raw.hidden`); a
         "fine" whose program changed while it was asked is a card. Where no model can be asked
         (`NO_MODEL`: fails closed) or one may not be asked now (`_risk_no_room`), its card - said
-        once a turn in the chat."""
+        once a turn in the chat. Nod a (0.1.11): a "fine" runs nothing where the user's words,
+        gathered again once it answered, are not those it was shown (`_words_still`) - it is asked
+        once more of the words now (`again`), and where they changed again, its card
+        (`WORDS_MOVED_RISK`)."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            # (A job's: the chat the user went away from - never its task's own words.)
-            night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
-            said = self._users_words(
-                session, night.conversation_id if night else ctx.cid, project.rules
-            )
-            digest = hashlib.sha256(json.dumps(said, sort_keys=True).encode()).hexdigest()
+            said, digest = self._words_read(session, ctx, project)
             full = (*key, digest) if key else None
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
@@ -970,6 +970,10 @@ class RiskJudgeMixin:
         got, failed = await self._risk_asks(ctx, asking, mode, asked)
         if got is None:
             return CARD.format(why=failed), {**record, "why": failed}
+        if got["verdict"] == "fine" and not self._words_still(ctx, digest):
+            if again:  # (as a card it could not look for: "looked" False, never kept)
+                return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
+            return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, again=True)
         # ("looked": the model's own verdict on the line as it is - the one record a Run on its card
         # may keep the line for: `risk_judge.kept`)
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}

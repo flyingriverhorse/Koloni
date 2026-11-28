@@ -197,9 +197,13 @@ class JudgeMixin:
         cwd: str | None,
         reason: str,
         asked_anyway: bool,
+        again: bool = False,
     ) -> tuple[str, dict | None]:
         """`_judged`'s work, which may raise. ☾ Away: in a job too, its chat at Full auto
-        (`_away_full_auto`) - its check reads the chat the user went away from."""
+        (`_away_full_auto`) - its check reads the chat the user went away from. Nod a (0.1.11): a
+        run is acted on only where the user's words, gathered again once it answered, are those it
+        was shown (`_words_still`) - else it is asked once more of the words now (`again`), and
+        where they changed again, (reason, None): the list's own card."""
         line, job = with_cwd(command, cwd), ctx.run_id in self._away_jobs
         if (
             not reason
@@ -223,16 +227,8 @@ class JudgeMixin:
                 return reason, None
             if (asks := self._judge_model(session, ctx, conversation, project)) is None:
                 return reason, None
-            # (A job's: the chat the user went away from - never its task's own words.)
-            night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
-            texts = self._users_words(
-                session, night.conversation_id if night else ctx.cid, project.rules
-            )
-            key = (
-                command.strip(),
-                cwd,
-                hashlib.sha256(json.dumps(texts, sort_keys=True).encode()).hexdigest(),
-            )
+            texts, digest = self._words_read(session, ctx, project)
+            key = (command.strip(), cwd, digest)
             if key in (cache := self._judge_cache.setdefault(ctx.run_id, {})):
                 return self._judgement(ctx, reason, cache[key])
             if (picked := asks()) is None:
@@ -252,7 +248,13 @@ class JudgeMixin:
             return bool(cards.mentioned([one], command, cwd))
 
         got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd)
-        cache[key] = self._this_turns_word(ctx, command, got)
+        record = self._this_turns_word(ctx, command, got)
+        # (nod a: a "don't" sent while it read is never passed over by a run on the words before)
+        if (record or {}).get("verdict") == "run" and not self._words_still(ctx, digest):
+            if again:
+                return reason, None
+            return await self._judging(ctx, command, cwd, reason, asked_anyway, again=True)
+        cache[key] = record
         return self._judgement(ctx, reason, cache[key])
 
     def _judge_model(
@@ -330,6 +332,25 @@ class JudgeMixin:
         if ctx.run_id not in self._away_jobs and away.gone_from(session, ctx.cid) is None:
             return False
         return harm_class(line, True) != "soft" or not only_deletes(line)
+
+    def _words_read(
+        self: "AgentRunner", session, ctx: Ctx, project: Project
+    ) -> tuple[dict[str, list[str]], str]:
+        """What a judge reads of the user's words in `ctx`'s turn (`_users_words`, the project's
+        rules as saved; a job's: the chat the user went away from - never its task's own words),
+        and their digest. The check of words' and Full auto's judge's."""
+        night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
+        cid = night.conversation_id if night else ctx.cid
+        texts = self._users_words(session, cid, project.rules)
+        return texts, hashlib.sha256(json.dumps(texts, sort_keys=True).encode()).hexdigest()
+
+    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
+        """Nod a (0.1.11): whether the user's words of `ctx`'s turn, gathered again once a judge
+        answered - the project's rules read anew -, are still those `digest` was taken of (a
+        "Don't." sent in the 20-90 s it read is never passed over); False where they cannot be."""
+        with self._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            return project is not None and self._words_read(session, ctx, project)[1] == digest
 
     @staticmethod
     def _users_words(session, cid: str, rules: str | None) -> dict[str, list[str]]:

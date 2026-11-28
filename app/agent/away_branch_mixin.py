@@ -168,6 +168,8 @@ NOT_JUDGED = (
     "KOLONİ's judge read your words, but gave no yes for a {what} that KOLONİ could read and find "
     "in them"
 )
+# ...and where its yes was to words that changed while it read them (nod a: a "don't" sent then).
+WORDS_MOVED = "your words changed while KOLONİ's judge was reading them"
 # ...and the sentence it rested a push on.
 JUDGE_READ = ' - KOLONİ\'s judge read your words: "{quote}"'
 ASKS_FIRST = "you are asked first: {notes}"
@@ -522,38 +524,19 @@ class AwayBranchMixin:
         reads them (the user's ruling, 28 Nov: "let the judge read my words" - at night too, and
         nothing but it: where it cannot read them, the push waits): ("pull_request" - only where
         the job asked for one too - or "push", the sentence it rested on) or (None, why not).
-        Their words: the task's title and detail where they wrote it themselves (`created_by`
-        "user": an agent's task is no word of theirs), and what they said in the turn they went
-        away on (`AwayRun.run_id`, where the app's own page started it - and only where it still
-        ran as the night began, or had ended at most `away_branch.WORDS_STILL_SAID` before: an
-        older turn's "push it" was said of other work) - each its own item, newest first, as the
-        night's question says of them (a word sent later takes one back). Never asked where those
-        words are longer than it reads whole (`judge.MOST_CHARS`: never cut), nor past a
-        preference or a project rule that names a push or a pull request (`judge.MENTIONS`), nor
-        where Full auto's judge is off (`JUDGE_OFF`) or no judge model may be asked the night's
-        question (`JUDGE_NONE`: one measured for it, `_judge_model`'s `night`)."""
+        Their words as `_night_words` gathers them. Never asked where those words are longer than
+        it reads whole (`judge.MOST_CHARS`: never cut), nor past a preference or a project rule
+        that names a push or a pull request (`judge.MENTIONS`), nor where Full auto's judge is off
+        (`JUDGE_OFF`) or no judge model may be asked the night's question (`JUDGE_NONE`: one
+        measured for it, `_judge_model`'s `night`). Nod a (0.1.11): its yes goes only where their
+        words, gathered again once it answered, are those it was shown (`WORDS_MOVED`: a "don't"
+        sent while it read, a task edited, the turn stopped) - never asked again."""
         what = asked.replace("_", " ")
         with self._factory() as session:
-            task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
-            if task is None or night is None or night.started_at is None:
+            task, gathered = away.job_of(session, ctx.cid), self._night_words(session, ctx)
+            if task is None or gathered is None:
                 return None, NOT_YOUR_WORDS.format(what=what)
             project = session.get_one(Project, task.project_id)
-            # (for their preferences and the rules alone: those hold a push back, never ask for one)
-            texts = self._users_words(session, night.conversation_id, project.rules)
-            turn = session.get(Run, night.run_id)
-            since = night.started_at - away_branch.WORDS_STILL_SAID
-            # (one not ended - and not on record as over either - still ran as the night began)
-            fresh = (
-                turn is not None
-                and turn.by_user
-                and (turn.ended_at >= since if turn.ended_at else turn.status not in backlog.ENDED)
-            )
-            timed = said_in_turn(session, night.run_id) if fresh else []
-            # shortcut: the task stands among the turn's words by when it was made - an edit since
-            # does not move it; keep an edit's time on the task if tasks get edited after Go away
-            if task.created_by == "user":
-                own = "\n\n".join(one for one in (task.title, task.detail) if one)
-                timed.append((task.created_at, own))
             # (0.1.11: the night's own question - no box of the project's; its model measured for
             # it, `_judge_model`'s `night`)
             on = project.full_auto_judge
@@ -562,9 +545,7 @@ class AwayBranchMixin:
                 self._judge_model(session, ctx, conversation, project, night=True) if on else None
             )
             picked = asks() if asks else None
-        words = [
-            raw.hidden(one) for _at, one in sorted(timed, key=lambda one: one[0], reverse=True)
-        ]
+        words, texts = gathered
         theirs = [*texts["preferences"], *texts["rules"]]
         if not words:
             return None, NOT_YOUR_WORDS.format(what=what)
@@ -579,7 +560,48 @@ class AwayBranchMixin:
             return None, JUDGE_NONE
         if picked is None:
             return None, JUDGE_NOT_ASKED
-        return await self._judge_reads(ctx, picked, words, asked)
+        way, word = await self._judge_reads(ctx, picked, words, asked)
+        if way is None:
+            return way, word
+        with self._factory() as session:
+            now_said = self._night_words(session, ctx)
+        if now_said is None:  # (the night is over meanwhile: the push is the user's)
+            return None, NIGHT_OVER
+        return (way, word) if now_said == gathered else (None, WORDS_MOVED)
+
+    def _night_words(
+        self: "AgentRunner", session: Session, ctx: Ctx
+    ) -> tuple[list[str], dict[str, list[str]]] | None:
+        """The user's own words a job's push is asked of (`_words_ask`), each masked, newest
+        first, and their preferences and the project's rules (`_users_words`: those hold a push
+        back, never ask for one); None where the chat is no job of a night that runs.
+        Their words: the task's title and detail where they wrote it themselves (`created_by`
+        "user": an agent's task is no word of theirs), and what they said in the turn they went
+        away on (`AwayRun.run_id`, where the app's own page started it - and only where it still
+        ran as the night began, or had ended at most `away_branch.WORDS_STILL_SAID` before: an
+        older turn's "push it" was said of other work) - each its own item, newest first, as the
+        night's question says of them (a word sent later takes one back)."""
+        task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
+        if task is None or night is None or night.started_at is None:
+            return None
+        project = session.get_one(Project, task.project_id)
+        texts = self._users_words(session, night.conversation_id, project.rules)
+        turn = session.get(Run, night.run_id)
+        since = night.started_at - away_branch.WORDS_STILL_SAID
+        # (one not ended - and not on record as over either - still ran as the night began)
+        fresh = (
+            turn is not None
+            and turn.by_user
+            and (turn.ended_at >= since if turn.ended_at else turn.status not in backlog.ENDED)
+        )
+        timed = said_in_turn(session, night.run_id) if fresh else []
+        # shortcut: the task stands among the turn's words by when it was made - an edit since
+        # does not move it; keep an edit's time on the task if tasks get edited after Go away
+        if task.created_by == "user":
+            own = "\n\n".join(one for one in (task.title, task.detail) if one)
+            timed.append((task.created_at, own))
+        ordered = sorted(timed, key=lambda one: one[0], reverse=True)
+        return [raw.hidden(one) for _at, one in ordered], texts
 
     async def _judge_reads(
         self: "AgentRunner", ctx: Ctx, picked: tuple[Ctx, str | None], words: list[str], asked: str

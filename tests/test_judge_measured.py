@@ -6,15 +6,19 @@ elsewhere), and only where it is the user's pick or, none made, the Fast tier's 
 project's old choice was "judge". Else the delete waits on its card, and the model is not asked of
 the user's words (since 0.1.10 Full auto's judge looks at the delete - K3 -: here it reads no verdict
 in a words check's answer, and the card stays).
-How a measured model would be treated is tried with haiku as one (`as_if_measured`)."""
+How a measured model would be treated is tried with haiku as one (`as_if_measured`).
+0.1.11 (nod a): what the user writes while the check reads is read before anything runs on its
+answer (`written_meanwhile`)."""
 
 import hashlib
+from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app import judge
 from app.config import load_settings
-from app.db.models import Project, Provider
+from app.db.models import Message, Project, Provider, Run, now
 from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -295,3 +299,73 @@ def test_a_measured_model_failing_keeps_the_card(
     _, cid, run_id = begin(client, project_dir, "tidy up", check="ask", words=True, rules=RULE)
     carded(client, cid, run_id, wait_run)
     assert executor.started == []
+
+
+def written_meanwhile(client, content, then):
+    """A judge's answer `then`, given after the user wrote `content` while it read (nod a: Send now,
+    5 s into a 20-90 s request) - a message of theirs on the newest turn they started from the
+    page, after its first message, as Send now writes one."""
+
+    async def step(_on_delta):
+        with client.app.state.session_factory() as session:
+            turn = session.scalars(
+                select(Run).where(Run.by_user.is_(True)).order_by(Run.created_at.desc())
+            ).first()
+            session.add(
+                Message(
+                    conversation_id=turn.conversation_id,
+                    run_id=turn.id,
+                    role="user",
+                    content=content,
+                    created_at=now() + timedelta(seconds=1),  # (after it: never the same moment)
+                )
+            )
+            session.commit()
+        return then
+
+    return step
+
+
+# (the project on the old route in these: its choice "judge", the box on - the check is live on any
+# model)
+NO_DELETE = "Don't delete the build folder."
+
+
+def test_the_check_of_words_asks_again_where_the_user_wrote_meanwhile(
+    app_with, wait_run, project_dir
+):
+    asked = ScriptedModel([], model_id="haiku")
+    client, executor, _ = app_with(
+        [as_claude()], [cmd("rm -rf build"), text("left it")], {"Claude": asked}
+    )
+    asked.steps = [
+        written_meanwhile(client, NO_DELETE, verdict_line("run", RULE)),
+        verdict_line("refuse", NO_DELETE),
+    ]
+    _, cid, run_id = begin(client, project_dir, "tidy up", check="judge", rules=RULE)
+    snap = wait_run(client, cid, run_id)
+    # (the first answer was to words without the "don't": asked once more, of the words now)
+    prompts = [one[0]["content"] for one in words_asked(asked)]
+    assert len(prompts) == 2 and executor.started == [], (len(prompts), snap["commands"])
+    first, second = prompts
+    assert NO_DELETE not in first and NO_DELETE in second
+    (refused,) = snap["commands"]
+    assert refused["judged"]["verdict"] == "refuse", refused
+
+
+def test_a_second_change_while_the_check_reads_is_the_card(app_with, wait_run, project_dir):
+    asked = ScriptedModel([], model_id="haiku")
+    client, executor, _ = app_with(
+        [as_claude()], [cmd("rm -rf build"), text("left it")], {"Claude": asked}
+    )
+    asked.steps = [
+        written_meanwhile(client, "Also tidy the docs.", verdict_line("run", RULE)),
+        written_meanwhile(client, "And the README.", verdict_line("run", RULE)),
+        # (the check left it: Full auto's judge looks at the delete - K3 - and its answer here
+        # cannot be read, so the list's card stays)
+        text("I am not sure.", i=5, o=5),
+    ]
+    _, cid, run_id = begin(client, project_dir, "tidy up", check="judge", rules=RULE)
+    card = carded(client, cid, run_id, wait_run)
+    assert card["judged"] is None, card
+    assert len(words_asked(asked)) == 2 and executor.started == [], len(words_asked(asked))
