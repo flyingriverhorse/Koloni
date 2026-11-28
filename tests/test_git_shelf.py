@@ -127,6 +127,15 @@ def test_a_folder_that_is_no_repository_has_no_stashes(tmp_path):
     assert git.stashes(tmp_path) is None
 
 
+def test_a_row_that_is_no_stash_ends_the_list(repo, monkeypatch):
+    """What git wrote is read as the format asked for: a row whose id is none (a program's words
+    on the output) is not a stash, and nothing after it is trusted."""
+    one, other = "a" * 40, "b" * 64
+    rows = f"{one}\x1f1\x1fone\0gpg: Signature made\x1f2\x1ftwo\0{other}\x1f3\x1fthree\0"
+    monkeypatch.setattr(git, "_said", lambda *args, **more: rows)
+    assert [(found["sha"], found["message"]) for found in git.stashes(repo)] == [(one, "one")]
+
+
 def test_a_stash_is_brought_back_by_its_commit_whatever_came_meanwhile(repo, monkeypatch):
     """Between the look and the deed another stash came: the one asked for is the one that
     comes back, not the one that now stands in its place."""
