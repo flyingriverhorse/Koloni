@@ -258,6 +258,17 @@ The Orchestrator is told that the tests failed, with the end of their output, an
 what fails, by itself or with an agent that writes code. It is told never to delete or skip a
 test to make it pass. Then KOLONİ runs the tests again.
 
+Before that end of the output it is told what KOLONİ read of the failures, where the tests are
+pytest's or Playwright's: each failing test on a line of its own - its id, where it failed
+(`tests/test_math.py:6`, `at tests/login.spec.ts:8:39`) and its failing assertion as the runner
+printed it (`assert 2 == 3`, `Expected string: "Ada"` / `Received string: "Guest"`) - at most 10,
+then "+N more". Where the failure looks like the environment rather than the code, it says so
+with the line that shows it: "Looks like the environment rather than the code - a port the tests
+need is taken: Error: listen EADDRINUSE: address already in use :::3000", or Playwright's
+browsers not installed. A module of the project itself that is missing is the code, not the
+environment.
+Another runner's failing tests are not read: the end of its output names them.
+
 How often is **Settings › This project › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:
 
@@ -875,7 +886,8 @@ work or tells you. It never assumes the condition holds.
   complete`, whatever the tests printed. The Checked lines and where the work stands in git ("At
   commit 3c4d5e6 on main; not committed: a.py.") follow fenced, as data - a test's summary or a
   file's name says what it likes, each on one line of its own. A red answer adds what KOLONİ would
-  send back at the end, the failing output marked as data.
+  send back at the end, the failing output marked as data - with what it read of the failing
+  tests and the environment ([When the tests fail](#when-the-tests-fail)).
 - **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; no
   line failed, even one failing before this turn; none was not run or still running; the Reviewer
   does not hold; no test was deleted or loosened. Anything else that is not red is not complete:
