@@ -490,7 +490,7 @@ def test_a_line_started_in_the_same_clock_tick_after_a_pass_unmakes_it(factory):
         assert proof.fresh(s, "r", "lead", RUN, proof.last_change(s, "r")) is None
 
 
-def agent_ran(s, command, at, seq, cwd="."):
+def agent_ran(s, command, at, seq, cwd=".", tool="run_command", origin="koloni"):
     """A command an agent ran by its tool call (KOLONİ's own runs have none)."""
     call = ToolCall(
         run_id="r",
@@ -498,7 +498,8 @@ def agent_ran(s, command, at, seq, cwd="."):
         message_id="m",
         seq=seq,
         provider_call_id=f"call_{seq}",
-        name="run_command",
+        name=tool,
+        origin=origin,
         arguments=json.dumps({"command": command}),
     )
     s.add(call)
@@ -552,6 +553,48 @@ def test_unrecorded_names_the_first_writer_how_many_more_and_its_start(factory, 
         said, since = proof.unrecorded(s, "r", {"lead"}, str(project))
         assert said == f"python gen.py {'x' * 105}… (+3 more commands)"
         assert since == at - timedelta(seconds=41)
+
+
+def test_unrecorded_leaves_out_what_the_git_tool_did_that_wrote_no_file(factory, tmp_path):
+    # (Its lines are KOLONİ's own: "data.json - git switch -c feat/x (+4 more commands)" named
+    # actions that wrote no file of the project.)
+    at, project = now(), tmp_path / "project"
+
+    def tool_did(line, ago, seq, **how):
+        agent_ran(s, line, at - timedelta(seconds=ago), seq, **{"tool": "git", **how})
+
+    with factory() as s:
+        tool_did("git switch -c feat/x", 60, 0)
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) is None
+        agent_ran(s, "python gen.py", at - timedelta(seconds=50), 1)
+        for seq, line in enumerate(
+            (
+                "git add -- gen.py",
+                "git restore --staged -- gen.py",
+                "git commit -m 'Add gen'",
+                "git fetch",
+                "git push -u origin feat/x",
+                "gh pr create --head feat/x --base main '--title=Add gen'",
+            ),
+            2,
+        ):
+            tool_did(line, 50 - seq, seq)
+        gen = at - timedelta(seconds=51)
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) == ("python gen.py", gen)
+        # A switch to a branch that was there and a pull rewrite the project's files: counted.
+        tool_did("git switch main", 20, 8)
+        tool_did("git pull --ff-only", 19, 9)
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) == (
+            "python gen.py (+2 more commands)",
+            gen,
+        )
+        # So is such a line by a command of the agent's own, or by a CLI's own tool of that name.
+        agent_ran(s, "git switch -c feat/y", at - timedelta(seconds=10), 10)
+        tool_did("git push", 9, 11, origin="cli")
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) == (
+            "python gen.py (+4 more commands)",
+            gen,
+        )
 
 
 @pytest.mark.skipif(__import__("shutil").which("git") is None, reason="git is not installed")
