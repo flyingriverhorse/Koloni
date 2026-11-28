@@ -4,6 +4,7 @@ its noted decisions, a pull request's feedback and checks - `LeadToolsMixin` (0.
 turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
+import contextlib
 import logging
 import os
 from pathlib import Path
@@ -130,7 +131,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         if name == "try_changes_together":
             return await self._try_together(ctx, args)
         if name == "wait_for_ci":
-            return await self._wait_for_ci(ctx, args)
+            return await self._wait_for_ci(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -209,20 +210,25 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
     def _wait_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether wait_for_ci is this agent's: the Orchestrator of an API model at its own work, in
         a turn the user watches (not an Away job nor a To-do task's: no push waits there, and no
-        one waits for the answer), where gh is installed and the project's origin is on GitHub
+        one waits for the answer), not one that works in a copy (the project's repository is not
+        its own: `IN_A_COPY`), where gh is installed and the project's origin is on GitHub
         (`_git_start`) - the same all through the turn.
         shortcut: not a CLI's - its tool's time limit is not measured for a 30-minute wait; offer it
         there once each CLI's is."""
         return (
             self._background_offered(ctx)
             and self._answer_waits(ctx)
+            and self._works_in(ctx) is None
             and bool(self._on_github.get(ctx.run_id))
         )
 
-    async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+    async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """wait_for_ci: GitHub's checks of a pull request waited for and read (`ci_checks.waited`).
         Only an int reaches gh from the model; refused, with why, where it is not offered or gh,
-        GitHub or the pull request is not there. The turn's Stop ends the wait and its gh."""
+        GitHub or the pull request is not there. While it waits the Orchestrator's place is free
+        (`_handing_over`, as `_held_for_work`) and a word of the user's ends the wait: its next
+        step answers it. What GitHub says that reads like orders warns the user, as pr_comments'
+        does. The turn's Stop ends the wait and its gh."""
         if not self._wait_ci_offered(ctx):
             raise ToolError(CI_NOT_HERE)
         number, minutes = args.get("pull_request"), args.get("timeout_minutes")
@@ -232,10 +238,22 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             raise ToolError("timeout_minutes: whole minutes, 1 to 30")
         most = ci_checks.MOST_MINUTES
         minutes = most if minutes is None else min(max(minutes, 1), most)
+
+        async def nap(seconds: float) -> bool:
+            if not self._word_in(ctx):  # (looked at and armed with nothing awaited between)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._word_comes(ctx), seconds)
+            return self._word_in(ctx)
+
         try:
-            return await ci_checks.waited(Path(ctx.root or "."), number, minutes)
+            async with self._handing_over(ctx):
+                text, said = await ci_checks.waited(Path(ctx.root or "."), number, minutes, nap)
+                if self._word_in(ctx):  # (before its wait ends: it takes no place)
+                    self._listening.add(ctx.agent_id)  # (its next step answers the word)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
+        self._orders(ctx, "web", "a pull request's checks", said, call_id)
+        return text
 
     # --- Task 9: ask_advisor ---------------------------------------------------------------
 

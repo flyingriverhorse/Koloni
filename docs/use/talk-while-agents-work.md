@@ -238,4 +238,5 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
 - **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
   after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
   the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself
-  every 30 seconds. See [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).
+  every 30 seconds. A message you send meanwhile ends the wait: it answers you first. See
+  [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).
