@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, LINK, OWN } from './helpers'
+import { contrasts, level, LINK, OWN } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -165,4 +165,73 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
     'aria-pressed',
     'false',
   )
+})
+
+// The Orchestrator's git tool, on a repository of its own beside the bar's.
+const TOOL_REPO = `${REPO}-tool`
+const toolGit = (...args: string[]) =>
+  execFileSync('git', args, {
+    cwd: TOOL_REPO,
+    env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+    stdio: 'pipe',
+  })
+    .toString()
+    .trim()
+
+test('the Orchestrator’s git tool: each action a card with the line KOLONİ wrote; a push to main is yours to refuse', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  for (const folder of [TOOL_REPO, `${TOOL_REPO}-origin.git`]) rmSync(folder, { recursive: true, force: true })
+  mkdirSync(TOOL_REPO, { recursive: true })
+  writeFileSync(empty, '')
+  writeFileSync(path.join(TOOL_REPO, 'hello.py'), "print('hi')\n")
+  toolGit('init', '-q', '-b', 'main')
+  toolGit('config', 'user.name', 'e2e')
+  toolGit('config', 'user.email', 'e2e@example.com')
+  toolGit('config', 'commit.gpgsign', 'false')
+  toolGit('add', '-A')
+  toolGit('commit', '-q', '-m', 'first')
+  toolGit('init', '-q', '--bare', '-b', 'main', `${TOOL_REPO}-origin.git`)
+  toolGit('remote', 'add', 'origin', `${TOOL_REPO}-origin.git`)
+  toolGit('push', '-q', '-u', 'origin', 'main')
+  writeFileSync(path.join(TOOL_REPO, 'hello.py'), "print('hi there')\n")
+
+  const made = await page.request.post('/api/projects', { data: { root_path: TOOL_REPO }, headers: OWN })
+  expect(made.ok()).toBe(true)
+  const pid = (await made.json()).id
+  const chatMade = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
+  const cid = (await chatMade.json()).id
+  expect((await page.request.patch(`/api/projects/${pid}`, { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(
+    true,
+  )
+  expect(
+    (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
+  ).toBe(true)
+  await page.goto('about:blank')
+  await page.goto(LINK)
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  await level(page, 'ask')
+  await page.getByLabel('Message', { exact: true }).fill('k-git-araci: commit what changed and push it')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+
+  // At Ask each action that changes something waits on a card, with the command line KOLONİ wrote for it.
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const WAIT = { timeout: 20_000 }
+  await expect(chat.getByText('git add -- hello.py').first()).toBeVisible(WAIT)
+  expect(toolGit('diff', '--cached', '--name-only')).toBe('') // (nothing is done before the yes)
+  await chat.getByRole('button', { name: 'Run once' }).click()
+  await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
+  await chat.getByRole('button', { name: 'Run once' }).click()
+  // The push would go to main: asked about, and refused here.
+  await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
+  expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
+  await chat.getByRole('button', { name: 'Reject' }).click()
+  await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
+  expect(toolGit('rev-parse', 'origin/main')).toBe(toolGit('rev-parse', 'HEAD~1'))
+  expect(
+    execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
+      .toString()
+      .trim(),
+  ).toBe(toolGit('rev-parse', 'HEAD~1'))
 })
