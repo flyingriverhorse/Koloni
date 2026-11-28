@@ -47,7 +47,16 @@ record = {
 
 
 def save() -> None:
-    Path(plan["record"]).write_text(json.dumps(record), encoding="utf-8")
+    # Whole or not at all (as fake_copilot_headless.py): a reader never meets it half-written.
+    kept = Path(plan["record"])
+    writing = kept.with_name(f"{kept.name}.{os.getpid()}.writing")
+    writing.write_text(json.dumps(record), encoding="utf-8")
+    for _ in range(100):
+        try:
+            os.replace(writing, kept)
+            return
+        except PermissionError:  # (on Windows: read just then)
+            time.sleep(0.01)
 
 
 def emit(kind: str, data: dict | None = None, **top) -> None:
