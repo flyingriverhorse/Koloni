@@ -23,13 +23,15 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import away, failures, injection, ledger, proof, proof_before, proof_related, recipe_run
+from app import away, injection, recipe_run
 from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
+from app.checked import failures, ledger, proof, proof_before, proof_related
+from app.checked.proof import Change, Row, TestRun
 from app.commands import web_off_reason
 from app.db.models import (
     Agent,
@@ -43,7 +45,6 @@ from app.db.models import (
     now,
 )
 from app.model_client import ToolCallRequest
-from app.proof import Change, Row, TestRun
 from app.roles import title_of
 from app.serialize import message_out
 from app.team import quoted

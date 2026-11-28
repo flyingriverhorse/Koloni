@@ -96,7 +96,7 @@ def test_update_writes_the_list_then_checks_and_a_bad_line_is_an_error_not_a_tra
 
 def test_the_files_checked_are_the_sources_git_holds_but_no_generated_one():
     found = size.sources(size.ROOT)
-    assert "scripts/check_file_size.py" in found and "app/ledger.py" in found
+    assert "scripts/check_file_size.py" in found and "app/checked/ledger.py" in found
     assert "frontend/src/api/generated.ts" not in found
     assert all(path.endswith((".py", ".ts", ".tsx")) for path in found)
     assert not [path for path in found if path.startswith(("frontend/e2e/", "alembic/", "docs/"))]

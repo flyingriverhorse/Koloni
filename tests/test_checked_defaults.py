@@ -4,7 +4,7 @@ work - a project that never changed them has them off, one ticked on keeps them.
 
 import pytest
 
-from app import proof
+from app.checked import proof
 from app.db.models import Conversation, Project
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from tests.keyed import OWN

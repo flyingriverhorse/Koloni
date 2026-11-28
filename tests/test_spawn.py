@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.ledger import NO_CHANGE
+from app.checked.ledger import NO_CHANGE
 from app.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.roles import BUILTIN_ROLES, effective_tools
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel

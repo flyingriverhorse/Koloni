@@ -4,7 +4,7 @@ ceiling, or at the turn's token limit, and says why. A number of rounds, 1 to 10
 
 import pytest
 
-from app import proof
+from app.checked import proof
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

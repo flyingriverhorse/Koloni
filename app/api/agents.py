@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import away, proof, raw
+from app import away, raw
 from app import memory as kept
 from app.agent import (
     AGENT_TERMINAL,
@@ -19,6 +19,7 @@ from app.agent import (
 from app.agent.limits_mixin import STEPS_FLAG, app_steps
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.changes import in_copy
+from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.model_client import ModelUnavailable
 from app.providers import EXPERIMENTAL_FLAG

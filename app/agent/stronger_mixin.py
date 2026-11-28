@@ -16,13 +16,14 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import copies, injection, proof, proof_before, recipe_run
+from app import copies, injection, recipe_run
 from app.agent.ctx import Ctx
 from app.api.usage import over_limit, over_month
+from app.checked import proof, proof_before
+from app.checked.proof import Row
+from app.checked.proof_related import PYTEST_FILES
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Provider, now
 from app.model_client import ToolCallRequest
-from app.proof import Row
-from app.proof_related import PYTEST_FILES
 from app.roles import effective_tools, find_role
 from app.serialize import merge_out
 from app.team import TIERS, tier_of, would_run

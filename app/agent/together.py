@@ -20,8 +20,8 @@ from app.agent.merge import (
     _held,
     _secret_in,
 )
-from app.checks_now import DATA, _one_line
-from app.proof import ICONS, Row
+from app.checked.checks_now import DATA, _one_line
+from app.checked.proof import ICONS, Row
 from app.workspace import MAX_WRITE_BYTES, write_bytes
 
 CONFLICT = "conflict"

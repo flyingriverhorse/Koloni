@@ -287,7 +287,7 @@ TRY_TOGETHER_SCHEMA = _fn(
     ["agents"],
 )
 
-# After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.ci_checks`).
+# After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.checked.ci_checks`).
 WAIT_FOR_CI_SCHEMA = _fn(
     "wait_for_ci",
     "Wait for GitHub's checks of a pull request of this project and be told what they say - what "

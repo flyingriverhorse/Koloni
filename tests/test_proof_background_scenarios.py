@@ -10,8 +10,8 @@ import time
 
 import pytest
 
-from app import proof
 from app.agent import proof_later_mixin
+from app.checked import proof
 from app.db.models import Message
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor

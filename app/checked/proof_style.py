@@ -18,9 +18,9 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from app import proof
+from app.checked import proof
+from app.checked.proof import Row, row
 from app.commands import _program
-from app.proof import Row, row
 from app.workspace import WorkspaceError, sha256_text
 
 STYLE = "style"
@@ -334,7 +334,7 @@ def tsc_setting(root: Path, rel: str, read: set[str] | None) -> str | None:
 def _json_config(path: Path) -> dict | None:
     """A tsconfig as tsc reads it - with comments, trailing commas and a BOM -, None: not one."""
     # Here, not at the top: proof_kinds imports browser → command_runner → this module.
-    from app.proof_kinds import _json
+    from app.checked.proof_kinds import _json
 
     try:
         found, said = _json(_read(path).removeprefix("\ufeff"), "tsconfig.json")

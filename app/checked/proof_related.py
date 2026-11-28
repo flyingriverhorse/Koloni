@@ -16,7 +16,7 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from app.proof import NO_TESTS, TestRun, kind_of
+from app.checked.proof import NO_TESTS, TestRun, kind_of
 
 # A file name put on the command line as it is - nothing for sh or PowerShell to read otherwise:
 # plain ASCII parts, none that starts with a dot (no `..`, no hidden folder). (A changed file's
@@ -519,7 +519,7 @@ class Own(NamedTuple):
 
 
 def is_test_file(path: str) -> bool:
-    from app.proof_before import TEST_FILE
+    from app.checked.proof_before import TEST_FILE
 
     return bool(TEST_FILE.search(path) or _MORE_TESTS.search(path))
 

@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from pathlib import Path
 
-from app import ledger
+from app.checked import ledger
 
 # A bug-fix turn, by the user's words (S7; or a Bugfix recipe of the turn).
 BUGFIX = re.compile(

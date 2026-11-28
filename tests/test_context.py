@@ -3,7 +3,6 @@
 import httpx2
 import pytest
 
-from app import ledger
 from app.agent import (
     ANSWER_PREFIX,
     SUMMARY_STUCK,
@@ -14,6 +13,7 @@ from app.agent import (
     _summarised,
     _Summary,
 )
+from app.checked import ledger
 from app.config import load_settings
 from app.main import create_app
 from app.model_client import ModelUnavailable, OpenAICompatClient, StepResult

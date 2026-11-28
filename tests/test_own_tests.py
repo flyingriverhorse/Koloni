@@ -10,8 +10,8 @@ import pytest
 from alembic import command as alembic
 
 from app.agent import CHECK_PRESS_RUN
-from app.proof import TestRun as Run  # (not Test*: pytest would collect it)
-from app.proof_related import NO_OWN_TESTS, own_tests
+from app.checked.proof import TestRun as Run  # (not Test*: pytest would collect it)
+from app.checked.proof_related import NO_OWN_TESTS, own_tests
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -260,7 +260,7 @@ def test_a_package_json_the_copy_changed_runs_none_of_its_scripts(tmp_path):
 
 
 def test_test_files_of_more_languages_are_its_own_tests(tmp_path):
-    from app.proof_related import is_test_file
+    from app.checked.proof_related import is_test_file
 
     for one in ("src/FooTest.java", "FooTests.cs", "tests/it.rs", "a_spec.rb", "b_test.rb"):
         assert is_test_file(one), one
@@ -282,7 +282,7 @@ def test_a_test_file_pytest_is_named_runs_whatever_a_parent_testpaths_says(tmp_p
 def test_the_whole_projects_no_test_stops_the_guess(monkeypatch):
     from types import SimpleNamespace
 
-    from app import proof
+    from app.checked import proof
 
     monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "pytest -q")
     project = SimpleNamespace(root_path="x", test_commands={"./": ""}, tests_found={})

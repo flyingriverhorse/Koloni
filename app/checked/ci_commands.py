@@ -17,7 +17,7 @@ from typing import NamedTuple
 
 import yaml  # pyrefly: ignore[untyped-import]  # (no stubs here)
 
-from app import ledger
+from app.checked import ledger
 from app.commands import is_plain
 
 WORKFLOWS = ".github/workflows"

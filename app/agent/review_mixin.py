@@ -19,13 +19,15 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, select
 
-from app import ci_commands, injection, project_map, proof, test_found
+from app import injection, project_map
 from app.agent import merge
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import BEFORE_THE_WORK, CUT_SHORT, MAX_REVIEW_DIFF
 from app.agent.stronger_mixin import _cancelled_outside
 from app.agent.summary import _blocking, _findings, fence
+from app.checked import ci_commands, proof, test_found
+from app.checked.proof import Row
 from app.commands import (
     is_allowed,
     is_exactly,
@@ -38,7 +40,6 @@ from app.commands import (
 )
 from app.db.models import Agent, Conversation, Message, now
 from app.model_client import ToolCallRequest
-from app.proof import Row
 from app.roles import BROWSER, READ, effective_tools, shown_name
 from app.tools import PlannedCommand, ToolError
 

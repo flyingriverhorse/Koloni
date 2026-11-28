@@ -18,7 +18,8 @@ from typing import Literal, NamedTuple, NotRequired, TypedDict
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import finish_tests, git, ledger, project_map, test_found
+from app import git, project_map
+from app.checked import finish_tests, ledger, test_found
 from app.code_map import PYTHON, SCRIPT, tested
 from app.commands import only_reads, only_searches, plain
 from app.db.models import (
@@ -915,7 +916,7 @@ def after_change_of(session: Session, conversation: Conversation, run: Run | Non
 
 
 # S5c (plan decision 16): what the end gate checks, part by part - the project's tests, the
-# Reviewer's look, each kind of work a turn wrote (`app.proof_kinds.WRITTEN`: S5b's pages, "ui";
+# Reviewer's look, each kind of work a turn wrote (`proof_kinds.WRITTEN`: S5b's pages, "ui";
 # 0.1.7's config files, shell scripts and code style and types, "config", "scripts" and
 # "style").
 PARTS = ("tests", "review", "docs", "diagram", "data", "slides", "ui", "config", "scripts", "style")

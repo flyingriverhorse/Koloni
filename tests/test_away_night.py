@@ -10,9 +10,10 @@ from unittest import mock
 import pytest
 from sqlalchemy import event
 
-from app import away_night, decisions, injection, proof, raw
+from app import away_night, decisions, injection, raw
 from app.agent.kinds_mixin import NOT_REACHED
 from app.agent.try_mixin import NO_DEV, NOT_TRIED
+from app.checked import proof
 from app.commands import web_off_reason
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Merge, Message, Question, Run

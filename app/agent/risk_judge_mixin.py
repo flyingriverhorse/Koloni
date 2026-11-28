@@ -14,20 +14,10 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import (
-    away,
-    commands,
-    ledger,
-    project_map,
-    proof,
-    proof_style,
-    push_judge,
-    raw,
-    risk_judge,
-    secret_set,
-)
+from app import away, commands, project_map, push_judge, raw, risk_judge, secret_set
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.checked import ledger, proof, proof_style
 from app.command_runner import _planted
 from app.commands import (
     _BLOCKS,

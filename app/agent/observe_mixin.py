@@ -31,6 +31,7 @@ from app.agent.merge import (
 )
 from app.agent.words import AGENT_TERMINAL, ANSWER_PREFIX, IN_THE_PROJECT, UNFINISHED
 from app.changes import DELETED_SHA
+from app.checked.proof import PROOF_CALL
 from app.commands import (
     MAX_STORED_OUTPUT,
     RECALL_HINT,
@@ -42,7 +43,6 @@ from app.commands import (
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.extensions import mcp_client
 from app.model_client import ToolCallRequest
-from app.proof import PROOF_CALL
 from app.serialize import command_event, command_out, file_change_out
 from app.team import quoted
 from app.workspace import secret_in_project, sha256_text, unified_diff

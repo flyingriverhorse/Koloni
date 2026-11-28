@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from app import proof
+from app.checked import proof
 from app.commands import web_off_reason
 from app.db.models import Project
 from app.db.turn_models import Flag

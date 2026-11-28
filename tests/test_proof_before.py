@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 
-from app import proof_before
+from app.checked import proof_before
 
 
 def test_failed_ids_pytest_vitest_jest():
@@ -361,8 +361,8 @@ def test_a_file_the_turn_changed_anywhere_in_the_output_makes_it_the_turns(tmp_p
 def test_a_count_left_failing_is_said_as_fewer_tests_never_as_failing_ones():
     # (R, CL-345: the work held for fewer tests, or more skipped, said so - not "its tests
     # still fail", and Fix it's words by the row's code)
-    from app import proof
     from app.agent import stronger_mixin
+    from app.checked import proof
 
     passed = proof.row("tests", "passed", "Tests passed: pytest -q - 45 passed", "pytest -q")
     fewer = proof.row("tests", "failed", "Tests went from 48 to 45 (3 removed)", "pytest -q")

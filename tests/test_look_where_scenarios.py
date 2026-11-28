@@ -439,7 +439,7 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     from app.agent.ctx import Ctx
     from app.agent.proof_later_mixin import Check, Slots
     from app.agent.proof_mixin import Proof
-    from app.proof import TestRun
+    from app.checked.proof import TestRun
 
     client, _model = make_client([])
     runner = client.app.state.runner

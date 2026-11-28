@@ -174,11 +174,11 @@ class Project(Base):
     # (0162), read only for `after_change_from_off`: `after_change` holds the setting now.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # Kanıtlı bitiş: after a turn that changed code, "check" (Test and review: the tests, and a
-    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`app.proof`).
+    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`proof`).
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
     # S3 (0165, plan decisions 14a and 19): how often the end check sends work back - failing
     # tests and a Reviewer's blocking findings, one count a turn - 1 to 10; None (0171, the
-    # default): until it passes, while each round makes progress (`app.proof.UNTIL_CEILING`).
+    # default): until it passes, while each round makes progress (`proof.UNTIL_CEILING`).
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
     # S11 (0169, decisions 18, 19): Then a stronger model - the fix rounds spent with a test
     # still failing (or a blocking finding left), the next stronger tier tries; off: the work
@@ -193,7 +193,7 @@ class Project(Base):
     # workflow file (its hash) asks again. None: none found yet.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
     # S5a (0167): which kinds of work KOLONİ checks after a turn wrote them - {kind: on} for
-    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`app.proof_kinds.KINDS`),
+    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`proof_kinds.KINDS`),
     # S5b's "ui"; a kind left out is on, with no migration - but `proof.OFF_UNLESS_TICKED` (0.1.10:
     # "ui", and "test", A test for the change), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
@@ -810,7 +810,7 @@ class Agent(Base):
     # a lead, or a CLI whose reads are not seen (`app.handoff.rediscovery`).
     rediscovery: Mapped[int | None] = mapped_column(Integer, default=None)
     # L1: a sub-agent whose role writes finished with no file change on record
-    # (`app.ledger.changed_nothing`). None: not judged so - every other agent.
+    # (`app.checked.ledger.changed_nothing`). None: not judged so - every other agent.
     changed_nothing: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # K-devir-1: the ended agents of the project whose work its briefing carried ("Earlier
     # on this", `app.handoff.earlier_on`): their ids. None: nothing was carried.

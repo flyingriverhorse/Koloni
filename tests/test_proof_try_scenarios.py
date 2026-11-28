@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from app import proof_try
 from app.agent import try_mixin
 from app.agent.kinds_mixin import KindsMixin
+from app.checked import proof_try
 from app.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write

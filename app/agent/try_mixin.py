@@ -18,14 +18,15 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import injection, proof, proof_try
+from app import injection
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.spawn_mixin import BEFORE_THE_WORK
 from app.agent.summary import _blocking
+from app.checked import proof, proof_try
+from app.checked.proof import Row
 from app.db.models import Command, Message, Role, now
 from app.model_client import ToolCallRequest
-from app.proof import Row
 from app.roles import tools_off
 from app.tools import ToolError
 from app.workspace import Workspace

@@ -6,9 +6,9 @@ import pytest
 
 from app import commands, risk_judge
 from app.agent import _command_names
+from app.checked.proof import may_write
 from app.commands import _looks_only, only_reads, only_searches, reaches_network, web_off_reason
 from app.project_view import standing
-from app.proof import may_write
 from app.read_edges import globs_an_option
 from tests.fakes import Script
 from tests.keyed import OWN

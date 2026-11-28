@@ -3,7 +3,7 @@ failed, it says so with those failing lines - Fix it stays under the newest turn
 turn undone, nor where the chat's checks are off now; and a change made after a run that saw none
 of the turn's own on record is said untested. A fake model and a scripted executor."""
 
-from app import proof
+from app.checked import proof
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

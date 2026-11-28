@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from app import ledger
+from app.checked import ledger
 from app.workspace import SCRATCH
 
 # A report this big is not read (a project's whole coverage, its every file).

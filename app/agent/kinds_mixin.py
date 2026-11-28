@@ -19,10 +19,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import browser, injection, koloni, ledger, proof, proof_kinds, proof_style
+from app import browser, injection, koloni
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_mixin import NO_CHANGE_SEEN, SLOT_BUSY
 from app.agent.review_mixin import COPY_BUSY
+from app.checked import ledger, proof, proof_kinds, proof_style
+from app.checked.proof import Change, Row
 from app.db.models import (
     Agent,
     Command,
@@ -35,7 +37,6 @@ from app.db.models import (
 )
 from app.executors.host import NO_COPY_PATH
 from app.model_client import ToolCallRequest
-from app.proof import Change, Row
 from app.tools import ToolError
 from app.workspace import Workspace
 

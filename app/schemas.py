@@ -87,7 +87,7 @@ WhenAway = Literal["waits", "lead"]
 FullAutoCheck = Literal["ask", "judge"]
 # Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
 JudgeRisky = Literal["refuse", "ask"]
-# Kanıtlı bitiş (`app.proof.AFTER_CHANGE`): shown as Test and review, Tests only, Nothing.
+# Kanıtlı bitiş (`app.checked.proof.AFTER_CHANGE`): shown as Test and review, Tests only, Nothing.
 AfterChange = Literal["check", "tests", "nothing"]
 # S10: Test and review changes, for one chat; None (not sent as such) the project's.
 ChatAfterChange = Literal["off", "on"]
@@ -255,7 +255,7 @@ class ProjectOut(Out):
     spawn_max_agents: int
     spawn_max_parallel: int
     discussion_budget: int | None
-    # Kanıtlı bitiş: what KOLONİ checks after a turn that changed code (`app.proof`).
+    # Kanıtlı bitiş: what KOLONİ checks after a turn that changed code (`app.checked.proof`).
     after_change: AfterChange
     # S3: how often the end check sends work back a turn - tests and the Reviewer's findings;
     # null: until it passes (k-canli-016, the default).
@@ -265,7 +265,7 @@ class ProjectOut(Out):
     # S5a: Check by kind of work - {kind: on}; left out: on, but `proof.OFF_UNLESS_TICKED`.
     check_kinds: dict[str, bool] = {}
     # S3: a change this big is read by the Reviewer (lines added and removed, files: of code,
-    # config and screens) - `proof.BIG_LINES` / `BIG_FILES` (app.proof imports what imports this
+    # config and screens) - `proof.BIG_LINES` / `BIG_FILES` (proof imports what imports this
     # module: the same numbers, held equal by a test), said where After a change is chosen.
     review_lines: int = 80
     review_files: int = 3
@@ -868,7 +868,7 @@ class CheckedRow(BaseModel):
     merge_id: str | None = None
     question: str | None = None
     # S11: why a stronger model's rounds were no pass, on a "stronger" or "rounds" row Fix it
-    # reads (`app.proof.Reason`) - or (P) "on_hold" on a "not_taken" row a look still holds,
+    # reads (`app.checked.proof.Reason`) - or (P) "on_hold" on a "not_taken" row a look still holds,
     # "kinds" on the closing row or the "not_taken" row of a kind's check that still fails;
     # None on any other, and on one kept before it was said.
     reason: (

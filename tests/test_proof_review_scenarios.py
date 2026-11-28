@@ -8,9 +8,10 @@ import json
 
 import pytest
 
-from app import injection, proof
+from app import injection
 from app.agent import review_mixin
 from app.agent.review_mixin import REFUTE
+from app.checked import proof
 from app.db.models import Role
 from app.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
@@ -983,7 +984,7 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
     a line that is not plain is never named for the Reviewer to run."""
     from types import SimpleNamespace
 
-    from app import ci_commands
+    from app.checked import ci_commands
     from app.db.models import Project
     from app.tools import ToolError, Workspace, plan_command
 

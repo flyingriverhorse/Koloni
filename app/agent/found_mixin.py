@@ -15,12 +15,13 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import ci_commands, finish_tests, injection, ledger, proof, test_found
+from app import injection
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.checked import ci_commands, finish_tests, ledger, proof, test_found
+from app.checked.proof import Row, TestRun
 from app.commands import is_allowed, rules_here
 from app.db.models import Command, Conversation, Project, now
-from app.proof import Row, TestRun
 from app.providers import ask_once
 from app.roles import LEAD, find_role
 from app.team import asked_how_hard, would_run

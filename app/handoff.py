@@ -16,8 +16,9 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import git, injection, ledger, raw
+from app import git, injection, raw
 from app import memory as kept
+from app.checked import ledger
 from app.db.models import (
     Agent,
     Command,

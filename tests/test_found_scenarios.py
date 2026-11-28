@@ -8,8 +8,8 @@ from dataclasses import replace
 
 import pytest
 
-from app import proof
 from app.agent import found_mixin
+from app.checked import proof
 from app.db.models import Project
 from app.model_client import StepResult
 from tests.fakes import Script, ScriptedExecutor
@@ -666,7 +666,7 @@ def test_a_save_sets_its_own_folder_alone_and_never_over_one_made_meanwhile(
     from types import SimpleNamespace
 
     from app.agent.memory_mixin import MemoryMixin
-    from app.proof import TestRun
+    from app.checked.proof import TestRun
 
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]

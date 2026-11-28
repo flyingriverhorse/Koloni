@@ -7,8 +7,9 @@ import sys
 
 import pytest
 
-from app import git_looks, injection, proof
-from app.checks_now import (
+from app import git_looks, injection
+from app.checked import proof
+from app.checked.checks_now import (
     DATA,
     GREEN,
     NOT_COMPLETE,

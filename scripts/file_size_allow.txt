@@ -14,7 +14,7 @@
 2950 app/knowledge.py
 2013 app/memory.py
 5710 app/model_native.py
-1984 app/proof_kinds.py
+1984 app/checked/proof_kinds.py
 4645 app/schemas.py
 1642 app/tools.py
 1520 frontend/src/agents/RecipesTab.tsx

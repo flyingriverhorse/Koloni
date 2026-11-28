@@ -32,7 +32,8 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from pathlib import Path
 
-from app import checks_now, failures, git, injection
+from app import git, injection
+from app.checked import checks_now, failures
 from app.commands import OutputMask
 
 POLL_SECONDS = 30.0  # between two reads of the checks

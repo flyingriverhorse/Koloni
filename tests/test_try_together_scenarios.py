@@ -13,12 +13,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import copies, failures, handoff, ledger, proof
+from app import copies, handoff
 from app.agent import together
 from app.agent.merge import _as_branch
 from app.agent.proof_later_mixin import YOU_STOPPED
 from app.agent.together import NO_RUN, WHERE
 from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
+from app.checked import failures, ledger, proof
 from app.db.models import Agent, Project
 from app.model_client import StepResult, ToolCallRequest, provider_call_id
 from app.tools_at_work import NOT_OPEN

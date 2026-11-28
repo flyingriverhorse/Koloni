@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import proof
+from app.checked import proof
 from app.db.models import (
     Agent,
     Command,

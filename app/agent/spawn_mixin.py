@@ -25,7 +25,6 @@ from app import (
     injection,
     knowledge,
     knows,
-    ledger,
     project_map,
     project_notes,
     recipe_run,
@@ -72,6 +71,8 @@ from app.agent.words import (
     UNCHECKED,
 )
 from app.api.usage import over_month, past_its_limit
+from app.checked import ledger
+from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -91,7 +92,6 @@ from app.db.models import (
 from app.limits import another_account, has_room
 from app.limits import window as limit_window
 from app.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
-from app.proof import PROOF_CALL
 from app.providers import (
     TIERS,
     NotListed,

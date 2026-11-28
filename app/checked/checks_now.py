@@ -7,7 +7,7 @@ reads: git's looks, running no program the repository names."""
 from pathlib import Path
 
 from app import git, injection
-from app.proof import ICONS, Row
+from app.checked.proof import ICONS, Row
 
 GREEN, RED, NOT_COMPLETE = "green", "red", "not complete"
 NOTHING_TO_CHECK = (

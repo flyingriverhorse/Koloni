@@ -14,7 +14,6 @@ from sqlalchemy import func, literal_column, select
 
 from app import (
     advisor,
-    ci_checks,
     git,
     injection,
     masking,
@@ -30,6 +29,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.judge_mixin import words_of_the_turn
 from app.agent.proof_mixin import Proof
 from app.agent.together_mixin import TogetherMixin
+from app.checked import ci_checks
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
 from app.model_client import OwnStop

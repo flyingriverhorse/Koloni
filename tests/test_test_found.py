@@ -8,8 +8,8 @@ import sys
 
 import pytest
 
-from app import finish_tests, test_found
-from app.test_found import Counts
+from app.checked import finish_tests, test_found
+from app.checked.test_found import Counts
 
 
 @pytest.mark.parametrize(

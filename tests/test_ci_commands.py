@@ -3,7 +3,7 @@ Actions workflows - never an e2e step, an expression, a secret or an install."""
 
 import asyncio
 
-from app import ci_commands
+from app.checked import ci_commands
 
 FLOW = """
 name: CI

@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from app import proof
 from app.agent import proof_mixin
 from app.agent.proof_mixin import PROOF_CALL, TESTS_FAILED_LEAD
+from app.checked import proof
 from app.model_anthropic import to_anthropic
 from app.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled

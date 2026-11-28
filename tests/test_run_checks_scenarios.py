@@ -11,7 +11,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import proof
 from app.agent import AgentRunner
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import PROOF_CALL, Proof
@@ -19,7 +18,8 @@ from app.agent.review_mixin import REVIEWERS, ReviewMixin
 from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.try_mixin import TryMixin
 from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
-from app.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
+from app.checked import proof
+from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
 from app.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor

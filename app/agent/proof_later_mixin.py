@@ -23,11 +23,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import proof, proof_related
 from app.agent.ctx import Ctx
 from app.agent.merge import Written, _digest
+from app.checked import proof, proof_related
+from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, FileChange, Merge, Message, Run, now
-from app.proof import Row, TestRun
 from app.serialize import message_out
 
 if TYPE_CHECKING:

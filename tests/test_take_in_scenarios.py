@@ -446,7 +446,7 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again
 
 def guessed(monkeypatch, project_dir):
     """KOLONİ's guess of the project's test command (`RUNS`) - none of the user's on its map."""
-    from app import proof
+    from app.checked import proof
 
     monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: RUNS)
 

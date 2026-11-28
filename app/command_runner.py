@@ -14,8 +14,9 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.exc import IntegrityError
 
-from app import ledger, project_map, proof, proof_style, push_judge, risk_judge
+from app import project_map, push_judge, risk_judge
 from app.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
+from app.checked import ledger, proof, proof_style
 from app.commands import (
     _INTERPRETER,
     MAX_STORED_OUTPUT,

@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, copies, git, koloni, ledger, project_view, proof, recipe_run, web
+from app import away, copies, git, koloni, project_view, recipe_run, web
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -35,6 +35,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
 )
+from app.checked import ledger, proof
 from app.commands import PATCH, names_standing, writes_git_config
 from app.db.models import (
     Agent,

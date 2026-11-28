@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from app import proof, proof_style
 from app.cards import PLANTED, PLANTED_READ
+from app.checked import proof, proof_style
 from app.executors import host
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -588,7 +588,7 @@ def test_a_part_test_that_does_not_run_this_turn_does_not_stand_for_the_tool(
     whole project's `ruff check .` on the map does not run this pass - so ruff is not said to be
     run by the project's own check, and runs. (0.1.7: no check command that runs alone - the
     by-part chain's skip is approved CI.)"""
-    from app import ci_commands
+    from app.checked import ci_commands
     from app.db.models import Project
     from tests.test_ci_commands import write as workflow
 
@@ -653,7 +653,7 @@ def test_a_long_line_is_read_in_time_linear_in_its_length(line):
     near 64x the time."""
     tool = "tsc" if "TS1" in line else "eslint" if line.startswith(" ") else "mypy"
     probe = (
-        "import sys, time\nfrom pathlib import Path\nfrom app import proof_style\n"
+        "import sys, time\nfrom pathlib import Path\nfrom app.checked import proof_style\n"
         "line, tool = sys.argv[1], sys.argv[2]\n"
         "def took(text):\n    t = time.perf_counter()\n"
         "    for _ in range(20):\n        proof_style.problems(tool, text, Path('.'), '.')\n"
@@ -665,7 +665,7 @@ def test_a_long_line_is_read_in_time_linear_in_its_length(line):
         capture_output=True,
         text=True,
         timeout=60,
-        cwd=Path(proof_style.__file__).parents[1],
+        cwd=Path(proof_style.__file__).parents[2],
         check=False,
     )
     short, long = map(float, done.stdout.split())
@@ -788,7 +788,7 @@ def test_tsc_runs_where_its_tsconfig_checks_files_and_is_told_to_write_nothing(
 @pytest.mark.parametrize("end", ["\r", "\u2028", "\u2029"])
 def test_a_line_comment_in_a_tsconfig_ends_where_tsc_ends_it(end):
     # (the review's: a `//` comment ended by CR or a line separator hid what came after it)
-    from app.proof_kinds import _json
+    from app.checked.proof_kinds import _json
 
     text = '{"o": { // x' + end + '"composite": true,' + "\n" + '"strict": true}}'
     found, _said = _json(text, "tsconfig.json")
@@ -1871,7 +1871,7 @@ def test_a_file_too_large_to_compare_in_time_is_not_judged_and_never_passes(tmp_
 
 GROWTH = """
 import sys, time
-from app.proof import changed_lines
+from app.checked.proof import changed_lines
 lines, spread = int(sys.argv[1]), sys.argv[2] == "spread"
 if spread:  # (every line its own, every 7th changed: anchored, exact)
     before = "".join(f"x{n} = {n}\\n" for n in range(lines))

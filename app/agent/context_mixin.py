@@ -25,10 +25,8 @@ from app import (
     knowledge,
     knows,
     koloni,
-    ledger,
     models_dev,
     project_notes,
-    proof,
     record,
 )
 from app import memory as kept
@@ -58,6 +56,7 @@ from app.agent.words import (
     NEAR_TESTS,
     UNFINISHED,
 )
+from app.checked import ledger, proof
 from app.commands import recallable
 from app.db.models import (
     Agent,

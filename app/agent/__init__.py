@@ -71,17 +71,12 @@ from app import (
     knowledge,
     knows,
     koloni,
-    ledger,
     project_map,
     project_view,
-    proof,
-    proof_before,
-    proof_related,
     raw,
     recipe_run,
     signs,
     team_requests,
-    test_found,
     views,
     web,
 )
@@ -343,6 +338,7 @@ from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
 from app.changes import DELETED_SHA, apply_change
+from app.checked import ledger, proof, proof_before, proof_related, test_found
 from app.claims import Claims, place
 from app.command_runner import CARRY_ON as CARRY_ON
 from app.command_runner import REJECTED as REJECTED

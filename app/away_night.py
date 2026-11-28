@@ -10,9 +10,9 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
+from app.checked.proof import TESTS_OFF
 from app.db.away_models import Parked
 from app.db.models import AwayRun, BacklogTask, Message, Run
-from app.proof import TESTS_OFF
 from app.schemas_decisions import Decision
 
 # A Checked note's rows that say a check was not done (`proof.row`), by their kind and state: any

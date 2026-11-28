@@ -15,11 +15,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import checks_now
 from app.agent.ctx import Ctx
 from app.agent.proof_mixin import Proof
 from app.agent.status_tool_mixin import StatusToolMixin
 from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
+from app.checked import checks_now
 from app.db.models import Message, ToolCall
 from app.tools import ToolError, _fn
 

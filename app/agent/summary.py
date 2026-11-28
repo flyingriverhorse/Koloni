@@ -15,8 +15,9 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import attachments, ledger
+from app import attachments
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
+from app.checked import ledger
 from app.commands import RECALL_HINT
 from app.db.models import Agent, Flag, ToolCall
 

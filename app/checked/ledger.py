@@ -17,9 +17,9 @@ from typing import NamedTuple
 from sqlalchemy import literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
+from app.checked.finish_tests import command_of, did_not_start
 from app.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
 from app.db.models import Agent, Command, FileChange, Merge, Project, ShownFile, ToolCall
-from app.finish_tests import command_of, did_not_start
 from app.workspace import in_scratch, unified_diff
 
 HEAD = (
@@ -723,7 +723,7 @@ def _covers(paths: list[str], one: Command, other: Command) -> bool:
     """Whether a pass by paths really ran tests (its runner counted some) and every test the failed
     run names failing (`failing_named`) is in a file under one of them; False where it names none
     or one with no file (go's `TestX`, jest's suite)."""
-    from app.test_found import counts  # (here: test_found imports this module)
+    from app.checked.test_found import counts  # (here: test_found imports this module)
 
     counted = counts(one.output, one.command)
     named = failing_named(tail(other.output))
@@ -769,7 +769,7 @@ def _ran_none(one: Command, test: _Test) -> bool:
     not found, `finish_tests.did_not_start`); pytest's exit 4 (no such file or option) or 5 (none
     collected or all deselected); its runner's summary counting none passed and none failed
     (`test_found.counts`), or, with none, saying it ran none (`_NONE_RAN`)."""
-    from app.test_found import counts  # (here: test_found imports this module)
+    from app.checked.test_found import counts  # (here: test_found imports this module)
 
     counted = counts(one.output, one.command)
     return (
@@ -1034,7 +1034,7 @@ def _ran_tests(one: Command, own: Collection[str]) -> bool:
     really ran tests: its runner counted some passed or failed; with no count known, an exit code
     and output (the project's own line: its exit code alone) - never one that ran none or never
     started (`did_not_start`)."""
-    from app.test_found import counts  # (here: test_found imports this module)
+    from app.checked.test_found import counts  # (here: test_found imports this module)
 
     test = _test_of(one.command)
     mine = " ".join(one.command.split()) in own
@@ -1073,7 +1073,7 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> set[st
     user's check command and parts' tests, those KOLONİ saved, else one its files name
     (`finish_tests.command_of`); None where none is known, or the run changed only documents,
     data or slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
-    from app.proof import needs_tests  # (here: proof imports this module)
+    from app.checked.proof import needs_tests  # (here: proof imports this module)
 
     if project is None:
         return None
@@ -1253,7 +1253,7 @@ def changed_nothing(session: Session, agent_id: str) -> bool:
 
 def _changed(session: Session, run_id: str, ids: Collection[str]) -> bool:
     """`changed_nothing`'s look at one turn of these agents: its records of files and commands."""
-    from app.proof import may_write  # (here: proof imports this module)
+    from app.checked.proof import may_write  # (here: proof imports this module)
 
     paths = session.scalars(
         select(FileChange.path).where(

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from app import proof, proof_kinds
-from app.proof_kinds import check_scripts
+from app.checked import proof, proof_kinds
+from app.checked.proof_kinds import check_scripts
 from app.workspace import WorkspaceError
 from tests.conftest import scaled
 from tests.fakes import ScriptedExecutor

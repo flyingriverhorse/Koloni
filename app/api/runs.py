@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import away, ci_commands
+from app import away
 from app.agent import TERMINAL
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS
 from app.api.conversations import new_turn, queue_or_start
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
+from app.checked import ci_commands
 from app.db.models import Conversation, Message, Run, now, project_of
 from app.schemas import (
     BoardPostIn,

@@ -47,6 +47,7 @@ from app.agent.words import (
     WORD_MAYBE_UNREAD,
     YOU_STOPPED,
 )
+from app.checked.proof import PROOF_CALL
 from app.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.commands import OutputMask
 from app.db.models import (
@@ -65,7 +66,6 @@ from app.db.models import (
 )
 from app.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.model_client import OwnStop, ToolCallRequest
-from app.proof import PROOF_CALL
 from app.serialize import message_out, run_out
 from app.team import quoted
 from app.tools import ToolError, parse_arguments

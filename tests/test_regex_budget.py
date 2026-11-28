@@ -7,9 +7,10 @@ import time
 
 import pytest
 
-from app import commands, ledger, proof_before
+from app import commands
 from app.agent import review_mixin, stronger_mixin
-from app.test_found import counts
+from app.checked import ledger, proof_before
+from app.checked.test_found import counts
 
 BUDGET_MS = 50  # (before: 443 ms for `$(date` and 25 spaces, doubling per 2; the others 0.1-2 s)
 LONG = 20_000
