@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Board, Limits, Provider } from '../api/types'
@@ -131,13 +131,16 @@ test('a window at 90% or more is told as near its limit; a stale one, or one of 
     />,
   )
   await screen.findByRole('button', { name: /^Plan use: Claude Code 91%/ })
-  expect(onNear).toHaveBeenLastCalledWith([
-    {
-      key: 'k five_hour',
-      resets_at: '2026-10-25T18:10:00Z',
-      text: expect.stringMatching(/^Claude Code is near its limit: 91% of 5 hours used, resets /),
-    },
-  ])
+  // (the button shows before the effect that tells onNear has run: wait for the call, not the button)
+  await waitFor(() =>
+    expect(onNear).toHaveBeenLastCalledWith([
+      {
+        key: 'k five_hour',
+        resets_at: '2026-10-25T18:10:00Z',
+        text: expect.stringMatching(/^Claude Code is near its limit: 91% of 5 hours used, resets /),
+      },
+    ]),
+  )
 })
 
 test('near its limit is said in a toast once for each time its window resets, and Open goes to Usage', async () => {
