@@ -157,12 +157,12 @@ def _texts(seen: dict) -> str:
 
 def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[str]:
     """The secrets by their names in what a push would send: the files its commits touch that
-    the remote has not. `held`: the commits the remote itself says it holds (`git.remote_held`,
-    asked once the push may go) - what none of them holds. None, the early look before anyone
-    is asked (no network): as the repository's remote-tracking refs say it (`<remote>/<to>..HEAD`;
-    of a branch not there yet as git knows it - one to publish, a first push to the remote for
-    pushes - what no branch of that remote holds). Those refs are files anything in the
-    repository may write: only the remote's own word lets a push go."""
+    the remote has not. `held`: the commits the remote itself says it holds that are here
+    (`git.remote_held`, asked once the push may go) - what none of them holds. None, the early
+    look before anyone is asked (no network): as the repository's remote-tracking refs say it
+    (`<remote>/<to>..HEAD`; of a branch not there yet as git knows it - one to publish, a first
+    push to the remote for pushes - what no branch of that remote holds). Those refs are files
+    anything in the repository may write: only the remote's own word lets a push go."""
     exe, _folder = git.repository(root)
     ref = f"refs/remotes/{to['remote']}/{to['to']}"
     known = held is None and git._in(root, exe, "rev-parse", "-q", "--verify", ref)[0] == 0
@@ -177,8 +177,9 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     # itself, a secret taken along while it was resolved; without it a merge shows no file)
     # (the remote's commits on stdin: a remote of many branches is no command line's length)
     nots = "".join(f"^{sha}\n" for sha in sorted(held or ())).encode()
+    # (no commit-graph file: anything in the repository may write one, as a ref)
     code, out, said = git._fed(
-        root, exe, nots, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
+        root, exe, nots, *git.NO_GRAPH, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
     )
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
@@ -186,6 +187,10 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     return sorted(name for name in names if is_secret(name))
 
 
+FETCH_FIRST = (
+    "the remote holds commits not fetched here, and what the push would send cannot be told from "
+    "them: fetch first, then push"
+)
 FILTER_ASKS = "git may run the filter {} as it does this: your git settings name it for files here"
 FILTER_NOW = "a filter is named for files here now: git may run it - call the action again"
 
@@ -616,8 +621,12 @@ class GitToolMixin:
             # card waited sends nothing - and what it would send is looked at again)
             if git.target(root) != to or self._git_head(root) != head:
                 raise git.Refused(MOVED)
-            # (against what the remote itself says it holds, not the repository's refs of it)
-            if secret := _secret_in_push(root, to, git.remote_held(root, to["remote"])):
+            # (against what the remote itself says it holds, not the repository's refs of it - and
+            # where it holds commits not fetched here, what it sends cannot be told from those)
+            listed, here = git.remote_held(root, to["remote"])
+            if secret := _secret_in_push(root, to, here):
+                if listed - here:
+                    raise git.Refused(FETCH_FIRST)
                 raise git.Refused(
                     f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
                     f": {THE_USERS}"

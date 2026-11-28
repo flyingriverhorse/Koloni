@@ -534,7 +534,59 @@ def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
     assert "feat" not in run(origin, "branch", "--list")
     # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
     run(repo, "push", "-q", "origin", "feat")
-    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")) == []
+    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")[1]) == []
+
+
+def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """The remote's branch moved on and was not fetched here: none of its commits is known, so what
+    the push sends cannot be told from what the remote has held all along (an old `.env` on main).
+    The push asks for a fetch first, not "a secret" of the remote's own - and goes once fetched."""
+    (repo / ".env").write_text("OLD=1\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "an old .env, on the remote for years")
+    run(repo, "push", "-q", "origin", "main")
+    other = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(other))
+    (other / "b.txt").write_text("b\n")
+    run(other, "add", "b.txt")
+    run(
+        other,
+        "-c",
+        "user.name=Other",
+        "-c",
+        "user.email=o@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "theirs",
+    )
+    run(other, "push", "-q", "origin", "main")
+    run(repo, "switch", "-q", "-c", "harmless")
+    (repo / "c.txt").write_text("c\n")
+    run(repo, "add", "c.txt")
+    run(repo, "commit", "-q", "-m", "mine")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "push", "publish": True},
+            {"action": "fetch"},
+            {"action": "push", "publish": True},
+        ),
+        permission_mode="ask",
+    )
+    for _card in range(3):
+        snap = wait_status(client, cid, "waiting_approval")
+        client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert "fetch first" in told(model, 1) and ".env" not in told(model, 1)
+    assert run(origin, "rev-parse", "harmless") == run(repo, "rev-parse", "HEAD")
 
 
 def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(

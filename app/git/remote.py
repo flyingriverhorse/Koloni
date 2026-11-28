@@ -814,17 +814,19 @@ def _origin_holds(project: Path, git: str, url: str) -> tuple[dict[str, str], se
     return listed, here
 
 
-def remote_held(project: Path, remote: str) -> set[str]:
-    """The commits `remote` holds that this repository has, as the remote itself says them where a
-    push to it goes (`_origin_holds`: never a remote-tracking ref, which anything in the repository
-    may write). Network: only for what was asked about. Refused where that address cannot be read
-    (none, or more than one) or the remote does not answer - fails closed."""
+def remote_held(project: Path, remote: str) -> tuple[set[str], set[str]]:
+    """The commits `remote`'s branches are at, and of those the ones this repository has, as the
+    remote itself says them where a push to it goes (`_origin_holds`: never a remote-tracking ref,
+    which anything in the repository may write). Network: only for what was asked about. Refused
+    where that address cannot be read (none, or more than one) or the remote does not answer -
+    fails closed."""
     git, _folder = core.repository(project)
     if not (url := core.push_address(project, remote)):
         raise core.Refused(
             f"where a push to {remote} goes could not be read: none, or more than one"
         )
-    return core._origin_holds(project, git, url)[1]
+    listed, here = core._origin_holds(project, git, url)
+    return set(listed.values()), here
 
 
 def _origin_held(project: Path, git: str) -> set[str]:
