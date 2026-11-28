@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from app import browser
 from app.checked import proof_kinds
+from app.toolbox import browser
 from app.workspace import Workspace
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
@@ -629,7 +629,7 @@ async def test_a_page_that_crashes_its_tab_is_said_and_the_next_is_read(tmp_path
 # its bounds made small there to reach them: AGENTS.md, bombs)
 CHILD = """
 import json, sys, time
-from app import browser; from app.checked import proof_kinds
+from app.checked import proof_kinds; from app.toolbox import browser
 browser.A11Y_STYLES, browser.A11Y_LISTED = 50, 5
 read = json.loads(sys.stdin.read())
 started = time.perf_counter()
@@ -920,7 +920,7 @@ async def test_the_real_chrome_read_holds_against_what_a_page_does_to_it(tmp_pat
 ROUND = """
 import asyncio, json, sys
 from pathlib import Path
-from app import browser
+from app.toolbox import browser
 from app.workspace import Workspace
 browser.START_WAIT, browser.LOAD_WAIT = 120.0, 40.0
 root = Path(sys.argv[1])
@@ -1171,7 +1171,7 @@ async def test_the_real_chrome_reads_the_fourth_reviews_pages(tmp_path, monkeypa
 TIMED = """
 import asyncio, json, sys, time
 from pathlib import Path
-from app import browser
+from app.toolbox import browser
 from app.workspace import Workspace
 browser.START_WAIT, browser.LOAD_WAIT = 120.0, 40.0
 root = Path(sys.argv[1])
@@ -1331,7 +1331,7 @@ async def test_the_real_chrome_reads_the_second_sessions_pages(tmp_path, monkeyp
 LATE = """
 import asyncio, json, sys
 from pathlib import Path
-from app import browser; from app.checked import proof_kinds
+from app.checked import proof_kinds; from app.toolbox import browser
 from app.workspace import Workspace
 browser.START_WAIT, browser.LOAD_WAIT = 120.0, 40.0
 proof_kinds.PAGES_SECONDS = 600

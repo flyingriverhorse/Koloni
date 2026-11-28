@@ -428,7 +428,7 @@ def before():
     import json
     from pathlib import Path
 
-    from app.tools import OPENED_TOGETHER, spawn_schema
+    from app.toolbox.tools import OPENED_TOGETHER, spawn_schema
 
     was = json.loads(
         Path(__file__).with_name("tool_schemas_before_team.json").read_text(encoding="utf-8")
@@ -543,7 +543,7 @@ def test_the_guide_is_described_without_address_or_key_and_with_the_note_as_data
 def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
     import json
 
-    from app.tools import DISCUSS_SCHEMA, message_schema, spawn_schema, tool_schemas_for
+    from app.toolbox.tools import DISCUSS_SCHEMA, message_schema, spawn_schema, tool_schemas_for
 
     was = before()
     same = lambda a, b: json.dumps(a, ensure_ascii=False) == json.dumps(b, ensure_ascii=False)  # noqa: E731
@@ -557,7 +557,7 @@ def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
 
 def test_with_a_guide_spawn_agent_lists_it_and_takes_a_provider_and_a_model():
     from app.team import describe, guide
-    from app.tools import spawn_schema
+    from app.toolbox.tools import spawn_schema
 
     was = before()["spawn_agent"]["function"]
     team = guide([row("Local", default_model="qwen")])

@@ -6,7 +6,7 @@ import threading
 import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from app import web
+from app.toolbox import web
 
 BODIES = {
     "/gzip": ("gzip", gzip.compress(b"hello " * 10)),

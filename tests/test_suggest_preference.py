@@ -10,7 +10,7 @@ import pytest
 from app import memory as kept
 from app import preference_words
 from app.db.models import Message, UserPreferences
-from app.tools_at_work import NOT_OPEN, NOT_SAID, SUGGESTED_FULL
+from app.toolbox.tools_at_work import NOT_OPEN, NOT_SAID, SUGGESTED_FULL
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN

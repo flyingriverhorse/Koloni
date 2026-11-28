@@ -3,7 +3,7 @@ whether in the background, and what each last said: masked, cut, quoted, marked 
 like orders. Only this turn's agents at work; only the Orchestrator's."""
 
 from app import injection
-from app.tools_at_work import AT_WORK_NONE
+from app.toolbox.tools_at_work import AT_WORK_NONE
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text

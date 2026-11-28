@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import attachments, browser, koloni, project_files, views
+from app import attachments, koloni, project_files, views
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.words import (
@@ -25,7 +25,8 @@ from app.agent.words import (
 )
 from app.commands import web_rules_here
 from app.db.models import AllowedWeb, BacklogTask, Conversation, ShownFile, WebRequest
-from app.tools import ToolError
+from app.toolbox import browser
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace, WorkspaceError, is_secret
 
 if TYPE_CHECKING:
@@ -71,7 +72,7 @@ def _number(args: dict, key: str) -> float | None:
 
 
 class BrowserMixin:
-    # --- the agent's own browser (slice 51, `app.browser`) -----------------------------
+    # --- the agent's own browser (slice 51, `app.toolbox.browser`) -----------------------------
 
     async def _browser(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict

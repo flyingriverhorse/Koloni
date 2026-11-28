@@ -21,7 +21,7 @@ if "cache_read" not in {field.name for field in dataclasses.fields(StepResult)}:
 
 from app.model_anthropic import AnthropicClient  # noqa: E402
 from app.model_client import OpenAICompatClient  # noqa: E402
-from app.tools import TOOL_SCHEMAS  # noqa: E402
+from app.toolbox.tools import TOOL_SCHEMAS  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_model_anthropic import HISTORY, events  # noqa: E402
 from tests.test_spawn import begin, call, step  # noqa: E402

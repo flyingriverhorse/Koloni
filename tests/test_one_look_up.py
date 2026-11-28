@@ -10,7 +10,7 @@ import pytest
 
 from app import knows
 from app.agent import AgentRunner
-from app.tools import LOOKUP_SCHEMA, RECALL_SCHEMA, ToolError
+from app.toolbox.tools import LOOKUP_SCHEMA, RECALL_SCHEMA, ToolError
 
 
 def _names(schemas):

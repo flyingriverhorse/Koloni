@@ -24,7 +24,7 @@ from app.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
 from app.model_session import SessionStop
 from app.project_view import ProjectView
 from app.serialize import message_out
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

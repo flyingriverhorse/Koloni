@@ -10,11 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import attachments, git, git_issues, injection, project_files, web
+from app import attachments, git, injection, project_files
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
 from app.schemas import AttachmentOut, AttachmentTextOut
 from app.serialize import attachment_out
+from app.toolbox import git_issues, web
 from app.views import HEADERS, Refused
 
 router = APIRouter(prefix="/api", tags=["attachments"])

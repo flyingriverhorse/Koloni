@@ -53,12 +53,13 @@ from urllib.robotparser import RobotFileParser
 
 from sqlalchemy.orm import Session
 
-from app import attachments, git, koloni, models_dev, project_files, views, web, workspace
+from app import attachments, git, koloni, models_dev, project_files, views, workspace
 from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.project_view import UNREAD_FOLDERS
 from app.providers import mode_of
 from app.recipes import file_name
+from app.toolbox import web
 from app.views import Refused
 from app.workspace import SKIP_DIRS
 

@@ -24,8 +24,9 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from app import knowledge, koloni, project_files, web
+from app import knowledge, koloni, project_files
 from app.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
+from app.toolbox import web
 from app.views import Refused
 
 WHERE = f"{knowledge.FOLDER}/code"  # in `.koloni/`: `knowledge.folder_of` a code knowledge

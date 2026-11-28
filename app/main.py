@@ -36,7 +36,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backup as backups
-from app import copies, earlier, models_dev, raw, secret_set, web
+from app import copies, earlier, models_dev, raw, secret_set
 from app.agent import (
     AgentRunner,
     recover_copies,
@@ -109,6 +109,7 @@ from app.model_client import ModelClient
 from app.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.providers import Providers, search_apis, search_clients, seed_providers
 from app.roles import seed_builtin_roles
+from app.toolbox import web
 from app.views import VIEWER_HEADERS
 
 

@@ -9,10 +9,11 @@ from itertools import chain, zip_longest
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import code_map, knowledge, koloni, web
+from app import code_map, knowledge, koloni
 from app.db.models import ProjectKnowledge, Role
 from app.roles import LOOKUP
-from app.tools import LOOKUP_SCHEMA, RECALL_SCHEMA
+from app.toolbox import web
+from app.toolbox.tools import LOOKUP_SCHEMA, RECALL_SCHEMA
 
 FULL, MAP_MODE = "full", "map"
 MAP = (

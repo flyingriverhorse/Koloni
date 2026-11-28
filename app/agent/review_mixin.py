@@ -41,7 +41,7 @@ from app.commands import (
 from app.db.models import Agent, Conversation, Message, now
 from app.model_client import ToolCallRequest
 from app.roles import BROWSER, READ, effective_tools, shown_name
-from app.tools import PlannedCommand, ToolError
+from app.toolbox.tools import PlannedCommand, ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

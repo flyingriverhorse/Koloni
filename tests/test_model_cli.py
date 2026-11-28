@@ -21,7 +21,7 @@ from app.model_cli import (
     parse_step,
 )
 from app.model_client import ModelUnavailable, OwnStop
-from app.tools import TOOL_SCHEMAS
+from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio
 

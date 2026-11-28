@@ -1279,7 +1279,7 @@ class CodexCliClient(CliStepClient):
         return count_of(usage.get("cached_input_tokens")), None
 
 
-# --- a CLI asked to search the web (`app.web.cli_search`) -----------------------------------
+# --- a CLI asked to search the web (`web.cli_search`) -----------------------------------
 
 SEARCH_PROMPT = (
     "Search the web for the query on the last line, with your web search tool, and answer "

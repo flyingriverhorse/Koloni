@@ -22,7 +22,7 @@ from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNK
 from app.checked import failures, ledger, proof
 from app.db.models import Agent, Project
 from app.model_client import StepResult, ToolCallRequest, provider_call_id
-from app.tools_at_work import NOT_OPEN
+from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_spawn import bg

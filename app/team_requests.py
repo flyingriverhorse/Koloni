@@ -36,7 +36,7 @@ from app.db.models import (
 from app.model_client import ToolCallRequest
 from app.roles import title_of
 from app.team import quoted
-from app.tools import ToolError, _fn
+from app.toolbox.tools import ToolError, _fn
 from app.views import Refused
 from app.workspace import in_scratch
 

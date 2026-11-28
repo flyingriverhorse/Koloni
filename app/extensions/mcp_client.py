@@ -28,11 +28,12 @@ from pathlib import Path, PureWindowsPath
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import raw, web
+from app import raw
 from app.db.models import Conversation, Project
 from app.model_cli import CMD_ACTS_ON, ERROR_CHARS, MAX_SHIM_LINE, CliStepClient, complaints
 from app.model_client import OwnStop
 from app.model_session import PREFIX, PROTOCOLS
+from app.toolbox import web
 from app.workspace import far_or_device, never
 
 # A server's name: part of every name its tools are offered under, and their start (some

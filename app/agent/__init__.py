@@ -60,9 +60,7 @@ from sqlalchemy.orm import Session
 from app import (
     away,
     away_branch,
-    browser,
     copies,
-    diagram,
     disposable,
     evolve,
     git,
@@ -75,10 +73,8 @@ from app import (
     project_view,
     raw,
     recipe_run,
-    signs,
     team_requests,
     views,
-    web,
 )
 from app import memory as kept
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
@@ -419,7 +415,8 @@ from app.schemas import (
 from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
 from app.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
-from app.tools import (
+from app.toolbox import browser, diagram, signs, web
+from app.toolbox.tools import (
     BACKLOG_TOOLS,
     BROWSER_TOOLS,
     MAX_WHY_CHARS,
@@ -435,8 +432,8 @@ from app.tools import (
     plan_write,
     run_read_tool,
 )
-from app.tools import who_line as who_line
-from app.tools_at_work import AT_WORK_TOOLS
+from app.toolbox.tools import who_line as who_line
+from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -1324,7 +1321,7 @@ class AgentRunner(
         self._budget_told: set[str] = set()
         # project id -> when its month was last added up for that, and what it then said
         self._budget_read: dict[str, tuple[float, str]] = {}
-        # agent id -> what was counted of its own tool calls in its turn (`app.signs`),
+        # agent id -> what was counted of its own tool calls in its turn (`app.toolbox.signs`),
         # and, in a turn nobody watches, why its work is to end once the calls of the
         # step it is at have run (a CLI's: at once)
         self._counts: dict[str, signs.Counts] = {}
@@ -9730,7 +9727,7 @@ class AgentRunner(
             f"conflict: {path} changed on disk since it was read; read it again before editing",
         )
 
-    # --- a draw.io diagram as a picture (K-drawio, `app.diagram`) ------------------------
+    # --- a draw.io diagram as a picture (K-drawio, `app.toolbox.diagram`) ------------------------
 
     def _diagram_text(self, ws: Workspace, path: str) -> tuple[str, str]:
         """A draw.io file of the project an agent named, by its path there and what it holds."""

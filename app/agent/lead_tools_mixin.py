@@ -12,16 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app import (
-    advisor,
-    git,
-    injection,
-    masking,
-    model_native,
-    pr_feedback,
-    preference_words,
-    push_judge,
-)
+from app import git, injection, masking, model_native, preference_words, push_judge
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
@@ -37,8 +28,9 @@ from app.providers import ask_once
 from app.roles import LEAD, find_role
 from app.serialize import message_out
 from app.team import quoted, would_run
-from app.tools import ToolError
-from app.tools_at_work import (
+from app.toolbox import advisor, pr_feedback
+from app.toolbox.tools import ToolError
+from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,

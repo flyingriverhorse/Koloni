@@ -14,7 +14,7 @@ from app import command_wait
 from app.command_wait import UNTIL_MOST, WAIT_MOST, until_of, waited
 from app.db.models import Command
 from app.model_client import StepResult, ToolCallRequest
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_command import later, on, row_id

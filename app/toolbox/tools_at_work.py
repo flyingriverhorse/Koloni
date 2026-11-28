@@ -2,7 +2,7 @@
 run_command's `background`, and the tools of the Orchestrator while its agents work. `app.tools`
 offers them (`TalkMixin._offered`); their properties come with their slices."""
 
-from app.tools import _fn
+from app.toolbox.tools import _fn
 
 # D1: spawn_agent's, offered to an API Orchestrator only (`AtWorkMixin._background_offered`).
 SPAWN_BACKGROUND_PROPERTY = {
@@ -84,7 +84,7 @@ UPDATE_PLAN_SCHEMA = _fn(
 )
 PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
 
-# Task 9: a second model's advice (`LeadToolsMixin._ask_advisor`, `app.advisor`).
+# Task 9: a second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
 ASK_ADVISOR_SCHEMA = _fn(
     "ask_advisor",
     "Ask a second model for advice on a hard choice. It sees your summary and question, your "

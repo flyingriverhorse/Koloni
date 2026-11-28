@@ -7,7 +7,7 @@ import pytest
 
 from app.model_anthropic import AnthropicClient, to_anthropic
 from app.model_client import ModelUnavailable
-from app.tools import TOOL_SCHEMAS
+from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio
 

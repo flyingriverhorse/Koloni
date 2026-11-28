@@ -1456,7 +1456,7 @@ class AgySearch(_Searches, AgyClient):
     stopped at the first thing that is not a search (`_not_searching`). Used only where
     the project lets agy search (`search_agy`)."""
 
-    held_to_search = False  # `app.web.cli_search`: asked only where the project says so
+    held_to_search = False  # `app.toolbox.web.cli_search`: asked only where the project says so
 
     def __init__(self, executable=None, model=None, timeout: float = 900.0, **more):
         super().__init__(executable, model, timeout, reads=True, **more)  # never the flag

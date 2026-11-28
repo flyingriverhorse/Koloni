@@ -34,10 +34,10 @@ from urllib.parse import SplitResult, unquote, urlsplit
 
 import websockets
 
-from app import web
 from app.command_runner import port_of
 from app.executors.host import SUSPENDED, ProcessCommand, _job_for, command_env
 from app.koloni import SCRATCH
+from app.toolbox import web
 from app.workspace import Workspace, WorkspaceError, is_secret
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"

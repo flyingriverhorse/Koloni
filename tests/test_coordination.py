@@ -35,7 +35,7 @@ from app.commands import (
 from app.commands import _readings as readings
 from app.commands import _reasons as reasons
 from app.db.models import Agent
-from app.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
+from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd

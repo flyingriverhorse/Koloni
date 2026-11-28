@@ -27,7 +27,7 @@ from app.model_client import ToolCallRequest
 from app.model_native import ClaudeNativeClient
 from app.roles import can_change_things, shown_name
 from app.team import only_in_project, reads_only
-from app.tools import MAX_LINE_CHARS
+from app.toolbox.tools import MAX_LINE_CHARS
 from app.workspace import Workspace, WorkspaceError, never
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe

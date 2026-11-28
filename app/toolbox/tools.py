@@ -256,7 +256,7 @@ BROWSER_SCHEMAS = [
 ]
 BROWSER_TOOLS = tuple(schema["function"]["name"] for schema in BROWSER_SCHEMAS)
 TOOL_SCHEMAS += BROWSER_SCHEMAS
-# K-drawio: a draw.io diagram of the project as a picture beside it (`app.diagram`).
+# K-drawio: a draw.io diagram of the project as a picture beside it (`app.toolbox.diagram`).
 TOOL_SCHEMAS.append(
     _fn(
         "diagram_image",

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import browser, injection, koloni
+from app import injection, koloni
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_mixin import NO_CHANGE_SEEN, SLOT_BUSY
 from app.agent.review_mixin import COPY_BUSY
@@ -37,7 +37,8 @@ from app.db.models import (
 )
 from app.executors.host import NO_COPY_PATH
 from app.model_client import ToolCallRequest
-from app.tools import ToolError
+from app.toolbox import browser
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 
 log = logging.getLogger(__name__)

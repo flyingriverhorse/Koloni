@@ -14,9 +14,10 @@ from datetime import datetime, time, timedelta, tzinfo
 
 from sqlalchemy import select
 
-from app import away, web
+from app import away
 from app.agent import announce
 from app.db.models import AwayRun, Project, now
+from app.toolbox import web
 
 # The server's own log: what goes wrong at a look, with nobody there to see it.
 log = logging.getLogger("uvicorn.error")

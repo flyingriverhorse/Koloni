@@ -15,7 +15,7 @@ from app.config import load_settings
 from app.db.models import Command
 from app.main import create_app
 from app.model_client import StepResult, ToolCallRequest
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

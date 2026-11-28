@@ -25,7 +25,7 @@ from app.schemas import (
 from app.schemas_at_work import PostMessageOut, RunSpentOut
 from app.serialize import conversation_out, message_out, run_out
 from app.todo import backlog
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 

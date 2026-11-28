@@ -333,7 +333,7 @@ def test_a_looks_command_runs_only_where_what_it_writes_can_be_put_back():
 
     from app.agent.ctx import Ctx
     from app.agent.review_mixin import ReviewMixin
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     look = Ctx("r", "c", "x", "look", "Reviewer", (), 1, parent_id="lead")
     with pytest.raises(ToolError, match="could not read the copy"):
@@ -506,7 +506,7 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
 
     from app import copies
     from app.agent.proof_mixin import SLOT_BUSY, ProofMixin
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     project, runtime = tmp_path / "proj", tmp_path / "rt"
     project.mkdir()

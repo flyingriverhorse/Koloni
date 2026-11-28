@@ -44,11 +44,11 @@ from xml.parsers import expat
 import yaml  # pyrefly: ignore[untyped-import]  # (no stubs here)
 import yaml.reader  # pyrefly: ignore[untyped-import]  # (no stubs here)
 
-from app import browser
 from app.checked import ci_commands
 from app.checked.proof import Row, row
 from app.executors.host import SUSPENDED, _pwsh
 from app.executors.winjob import Job, resume
+from app.toolbox import browser
 from app.workspace import Outside, Workspace, WorkspaceError, secret_in_project, secret_named
 
 log = logging.getLogger(__name__)

@@ -48,7 +48,7 @@ from app.model_client import ToolCallRequest
 from app.roles import title_of
 from app.serialize import message_out
 from app.team import quoted
-from app.tools import MAX_TIMEOUT, ToolError
+from app.toolbox.tools import MAX_TIMEOUT, ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
 
 if TYPE_CHECKING:

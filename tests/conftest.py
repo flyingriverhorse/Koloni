@@ -107,7 +107,7 @@ def user_data_of_the_test(tmp_path, monkeypatch):
 def no_search_is_waited_for(monkeypatch):
     """A built-in search that was told to wait in one test is not left alone in the next:
     that wait is kept for the whole process (`app.web`)."""
-    from app import web
+    from app.toolbox import web
 
     monkeypatch.setattr(web, "_ddg_waits_until", 0.0)
 
@@ -393,7 +393,7 @@ def google_is_never_reached(monkeypatch):
     no sound; a test that needs another answer puts in its own."""
     import httpx2
 
-    from app import speech
+    from app.toolbox import speech
 
     answer = httpx2.MockTransport(lambda request: httpx2.Response(200, json={"models": []}))
     monkeypatch.setattr(speech, "_transport", answer)

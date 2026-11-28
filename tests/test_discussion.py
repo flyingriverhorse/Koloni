@@ -11,7 +11,7 @@ from alembic import command
 from app.config import load_settings
 from app.main import create_app
 from app.model_client import ModelUnavailable
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

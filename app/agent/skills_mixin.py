@@ -16,7 +16,7 @@ from app.commands import web_off_reason
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.roles import find_role, is_team_lead, tools_off
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
 if TYPE_CHECKING:

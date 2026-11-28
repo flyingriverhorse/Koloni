@@ -4,11 +4,11 @@ page, and stays here: no answer, error or log carries it."""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 
-from app import speech
 from app.api.deps import require_own_origin
 from app.api.providers import _key
 from app.db.models import Flag
 from app.schemas import GeminiSayIn, GeminiVoiceIn, GeminiVoiceOut
+from app.toolbox import speech
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 

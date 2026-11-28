@@ -488,7 +488,7 @@ def test_a_refused_message_leaves_the_sender_at_work(
     make_client, wait_run, project_dir, monkeypatch
 ):
     from app import agent as agent_module
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     g = Gate()
     checks = []

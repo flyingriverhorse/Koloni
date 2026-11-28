@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-import app.web
+import app.toolbox.web
 from app.db.models import Agent
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
@@ -23,8 +23,8 @@ FOUND = {"what": "a finding", "kind": "code", "role": None, "blocking": True}
 @pytest.fixture
 def shown(monkeypatch):
     said: list = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, text: said.append((title, text)))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, text: said.append((title, text)))
     return said
 
 
@@ -111,7 +111,7 @@ def test_the_notice_counts_findings_and_says_a_stop_or_a_failure(
             time.sleep(0.3)
         shown.append((title, said))
 
-    monkeypatch.setattr(app.web, "desktop", slow_first)
+    monkeypatch.setattr(app.toolbox.web, "desktop", slow_first)
     gate = Gate()
     client, _model = make_client({"Lead": [gate.step(text("done"))]})
     name, cid, run_id = begin(client, project_dir)

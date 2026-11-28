@@ -20,7 +20,7 @@ from app.config import load_settings
 from app.db.models import Agent, Run, Topic, now
 from app.main import create_app
 from app.todo import topics
-from app.tools import earlier_line
+from app.toolbox.tools import earlier_line
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text

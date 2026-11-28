@@ -35,8 +35,8 @@ from app.main import create_app
 from app.model_native import CodexNativeClient
 from app.model_session import ClaudeSessionClient
 from app.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
-from app.tools import OPENED_TOGETHER, SERVING_TOOLS
-from app.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
+from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
+from app.toolbox.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -1655,7 +1655,7 @@ def test_every_role_has_the_memory_tools_and_they_are_no_work():
     assert set(NEW_TOOLS) <= NOT_WORK
     for name, spec in BUILTIN_ROLES.items():
         assert spec.tools[-2:] == NEW_TOOLS, name
-    from app.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
+    from app.toolbox.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
 
     assert list(REMEMBER_SCHEMA["function"]["parameters"]["properties"]) == [
         "text",

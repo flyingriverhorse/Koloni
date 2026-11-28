@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app import away, recipe_run, signs
+from app import away, recipe_run
 from app.agent.cards import _goes_on, _steps_of_chain
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow
 from app.agent.words import (
@@ -46,6 +46,7 @@ from app.model_client import ModelClient, OwnStop
 from app.providers import works_with_own_tools
 from app.roles import find_role, shown_name
 from app.serialize import question_out
+from app.toolbox import signs
 from app.workspace import standing_asks
 
 if TYPE_CHECKING:

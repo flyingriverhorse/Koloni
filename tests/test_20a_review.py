@@ -6,7 +6,7 @@ import ssl
 import pytest
 from sqlalchemy import select
 
-import app.web as web
+import app.toolbox.web as web
 from app.agent import recover_interrupted
 from app.config import load_settings
 from app.db.models import Event, ToolCall, WebRequest

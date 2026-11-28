@@ -71,7 +71,7 @@ def told(name: str, page: str) -> str | None:
     return None
 
 
-# Pages accessibility (0.1.7): what `app.browser._A11Y` reads in a page, from a test page's own
+# Pages accessibility (0.1.7): what `browser._A11Y` reads in a page, from a test page's own
 # inline styles alone - an image with no text for it, a control with no name, each text's colour
 # over the backgrounds of the elements it is in up to the first opaque one - none, with a
 # positioned layer drawn before it (an absolute or fixed one with a background, an absolute
@@ -393,7 +393,7 @@ def evaluate(expression: str) -> object:
         )
     if name == "unmark":
         return None
-    # K-drawio (`app.diagram.draw`): the viewer's scripts, then the picture it draws.
+    # K-drawio (`app.toolbox.diagram.draw`): the viewer's scripts, then the picture it draws.
     if name == "script":
         return None
     if name == "drawio":

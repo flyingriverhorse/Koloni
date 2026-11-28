@@ -52,7 +52,7 @@ from app.schemas import RecipeAgents, RecipeGraph
 from app.serialize import board_post_out, message_out
 from app.team import guide, quoted
 from app.todo import backlog, stories, topics
-from app.tools import (
+from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
     CAN,

@@ -37,7 +37,7 @@ from app.commands import held_back, web_off_reason
 from app.db.models import Command, Conversation, Project, now
 from app.project_view import standing as standing_files
 from app.todo import stories
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import is_secret
 
 if TYPE_CHECKING:

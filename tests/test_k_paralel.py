@@ -1008,7 +1008,7 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
     # Tester, whose report nobody was waiting for: the turn ended and cut it. Here the Lead's
     # wait for its Coder is lost on the way (as nothing waited for that Tester).
     from app.agent.words import TURN_ANSWERED
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     a = Gate()
     answer = tmp_path / "answer"

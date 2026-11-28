@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-import app.web
+import app.toolbox.web
 from app.agent import recover_interrupted, slots_mixin
 from app.config import load_settings
 from app.db.models import Agent, Command, Conversation, FileChange, Project, Run, WebRequest
@@ -1310,7 +1310,7 @@ def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays
     make_client, wait_run, project_dir, monkeypatch
 ):
     net = Net(monkeypatch, {"example.com/a": (200, "text/plain", "ok")})
-    answer, on_its_way = app.web.raw, threading.Event()
+    answer, on_its_way = app.toolbox.web.raw, threading.Event()
 
     async def raw(method, url, *more):
         if url.endswith("/hangs"):
@@ -1318,7 +1318,7 @@ def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays
             await asyncio.Event().wait()
         return await answer(method, url, *more)
 
-    monkeypatch.setattr(app.web, "raw", raw)
+    monkeypatch.setattr(app.toolbox.web, "raw", raw)
     client, _model = make_client(
         {
             "Lead": [

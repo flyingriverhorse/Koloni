@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import web
 from app.api import day as day_api
 from app.api import projects as projects_api
 from app.api.board import waiting_in
 from app.clock import local_day
 from app.db.models import FileChange
 from app.model_client import ModelUnavailable
+from app.toolbox import web
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, began, turn

@@ -29,7 +29,7 @@ from app.db.models import Agent, Conversation, Merge, Message, Project, Run, Too
 from app.roles import LOOKUP, find_role
 from app.serialize import message_out
 from app.todo.stories import YOU
-from app.tools import ToolError, parse_arguments
+from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError
 
 if TYPE_CHECKING:

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import copies, knows, web
+from app import copies, knows
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
@@ -40,7 +40,8 @@ from app.extensions import mcp_client
 from app.roles import LEAD, find_role, pickable
 from app.serialize import allowed_web_out, conversation_out, web_request_out
 from app.team import quoted
-from app.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
+from app.toolbox import web
+from app.toolbox.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
 from app.workspace import (
     LINKED_ELSEWHERE,
     SECRET_CARD,
@@ -76,7 +77,7 @@ OF_THE_PROJECT = (
 
 
 class OutsideMixin:
-    # --- the web tools (`app.web`) ---------------------------------------------
+    # --- the web tools (`app.toolbox.web`) ---------------------------------------------
 
     async def _web(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict

@@ -15,7 +15,7 @@ from alembic import command
 
 from app.config import REPO_ROOT, load_settings, mcp_base
 from app.extensions import mcp_client
-from app.tools import MAX_QUESTION_CHARS
+from app.toolbox.tools import MAX_QUESTION_CHARS
 from app.workspace import _kept_out, not_a_project
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

@@ -16,7 +16,7 @@ from alembic import command
 from app import copies, model_native, workspace
 from app.commands import search_reason, secret_files
 from app.config import REPO_ROOT
-from app.tools import ToolError, plan_write
+from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, not_a_project, opened
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write

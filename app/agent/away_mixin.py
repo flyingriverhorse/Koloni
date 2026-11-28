@@ -54,7 +54,7 @@ from app.roles import LEAD, title_of
 from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
 from app.todo import backlog
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 
 if TYPE_CHECKING:

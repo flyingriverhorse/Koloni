@@ -28,7 +28,6 @@ from app import (
     project_map,
     raw,
     team_requests,
-    web,
 )
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
@@ -64,7 +63,8 @@ from app.roles import LEARN, LOOKUP, find_role, shown_name
 from app.serialize import agent_out, message_out, run_out
 from app.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
-from app.tools import ToolError
+from app.toolbox import web
+from app.toolbox.tools import ToolError
 from app.workspace import in_scratch
 
 if TYPE_CHECKING:

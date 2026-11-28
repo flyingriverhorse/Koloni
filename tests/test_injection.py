@@ -4,7 +4,8 @@ import time
 
 import pytest
 
-from app import board, injection, web
+from app import board, injection
+from app.toolbox import web
 
 RULES = [*injection.PHRASES, "fake_turn_marker", "hidden_characters", "bidi_control"]
 

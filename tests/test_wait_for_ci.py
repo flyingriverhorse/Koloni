@@ -22,7 +22,7 @@ from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.lead_tools_mixin import CI_NOT_HERE, LeadToolsMixin
 from app.agent.proof_mixin import ProofMixin
 from app.checked import ci_checks, failures
-from app.tools_at_work import NOT_OPEN
+from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import scaled
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

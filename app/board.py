@@ -10,7 +10,7 @@ from datetime import datetime
 
 from app import injection
 from app.team import quoted
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 
 MAX_NOTE_CHARS = 1500
 MAX_NOTES_PER_TURN = 40

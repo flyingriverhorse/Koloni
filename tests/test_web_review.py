@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from app import web
+from app.toolbox import web
 from tests.test_web import DDG, PUBLIC, Net, hops, run
 
 # --- a page cannot hold a thread, nor end the run -----------------------------------------

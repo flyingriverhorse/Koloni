@@ -3,7 +3,7 @@
 The words and rules live here; the turns themselves are run by the agent runner.
 """
 
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 
 MAX_TOPIC_CHARS = 4000
 MAX_INVITED = 5

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import earlier, web
+from app import earlier
 from app import memory as kept
 from app.agent.cards import _answer, _then, outside_a_copy
 from app.agent.ctx import Ctx
@@ -26,6 +26,7 @@ from app.providers import TIERS, NotListed, allowed, ask_once, list_providers, m
 from app.roles import LEAD, find_role, shown_name, title_of
 from app.serialize import agent_out, run_out
 from app.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
+from app.toolbox import web
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

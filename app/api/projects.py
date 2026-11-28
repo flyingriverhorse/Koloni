@@ -12,9 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import (
     copy_git,
-    diagram,
     git,
-    git_issues,
     handoff,
     knowledge,
     knows,
@@ -23,7 +21,6 @@ from app import (
     project_map,
     shared,
     views,
-    web,
 )
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
@@ -70,6 +67,7 @@ from app.schemas import (
     SharedPathIn,
 )
 from app.serialize import allowed_command_out, allowed_web_out, tell_chats
+from app.toolbox import diagram, git_issues, web
 from app.workspace import Workspace, WorkspaceError, far_or_device, listed_folder, not_a_project
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])

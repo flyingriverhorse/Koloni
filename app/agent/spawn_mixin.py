@@ -142,7 +142,7 @@ from app.team import (
 )
 from app.team import find as find_entry
 from app.todo import topics
-from app.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
+from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

@@ -10,7 +10,8 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
-from app import knowledge, web
+from app import knowledge
+from app.toolbox import web
 from tests.test_experts_scenarios import SITE, asker, known
 
 MD = "text/markdown"

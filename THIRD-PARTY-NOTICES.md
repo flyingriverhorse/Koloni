@@ -2441,7 +2441,7 @@ _No copyright line in the licence file._
 
 - Licence: `Apache-2.0` (github.com/herdrdev/herdr)
 - Apache-2.0: no NOTICE file in the package.
-- The macOS notice command shape in `app/web.py` (`_desktop_argv`: terminal-notifier, else `/usr/bin/osascript` with the words as `on run argv` arguments) follows herdr's (github.com/herdrdev/herdr, Apache-2.0); no file of it is shipped. Its licence is the Apache-2.0 text under Licence texts.
+- The macOS notice command shape in `app/toolbox/web.py` (`_desktop_argv`: terminal-notifier, else `/usr/bin/osascript` with the words as `on run argv` arguments) follows herdr's (github.com/herdrdev/herdr, Apache-2.0); no file of it is shipped. Its licence is the Apache-2.0 text under Licence texts.
 
 ## Licence texts
 

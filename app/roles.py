@@ -16,7 +16,7 @@ WRITE = ("write_file", "edit_file")
 # What alters files or runs commands.
 CHANGES = (*WRITE, "run_command")
 # What reaches outside this machine: a search and a request, which can be asked about, and
-# a notification, which goes only where the user said (`app.web`).
+# a notification, which goes only where the user said (`app.toolbox.web`).
 WEB = ("web_search", "http_request")
 # Slice 51: a headless browser of the agent's own, on this machine's previews alone; it runs
 # unasked (it cannot reach out), so a role is given it or not (the Tools tab).

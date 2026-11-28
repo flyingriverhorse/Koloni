@@ -35,7 +35,7 @@ UNKNOWN_MAX_TOKENS = 8192
 MAX_MODEL_PAGES = 5
 MODELS_SECONDS = 10.0
 CUT = "[cut off at the output limit]"
-# A web search through the API's own search tool (`app.web.api_search`): the tool as it
+# A web search through the API's own search tool (`app.toolbox.web.api_search`): the tool as it
 # is now, and the one a model from before it knows.
 SEARCH_TOOLS = ("web_search_20260209", "web_search_20250305")
 SEARCH_TOKENS = 2048

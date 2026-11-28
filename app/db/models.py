@@ -773,7 +773,7 @@ class Agent(Base):
     # project because that is too big to copy ("too_big") or could not be copied
     # ("failed"). None: in the project, like the lead.
     copy: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # The last of what was counted of its own tool calls (`app.signs`): {"kind", "count",
+    # The last of what was counted of its own tool calls (`app.toolbox.signs`): {"kind", "count",
     # "text"}. Kept once counted; None: nothing was.
     sign: Mapped[dict | None] = mapped_column(JSON, default=None)
     # When it last took a model step or a tool of its started or ended. None: neither yet.

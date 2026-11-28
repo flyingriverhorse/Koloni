@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Callable
 
 from app.db.models import Command
-from app.tools import ToolError, _fn
+from app.toolbox.tools import ToolError, _fn
 
 UNTIL_MOST = 200  # characters of the text waited for
 WAIT_MOST = 120  # seconds a call waits at most

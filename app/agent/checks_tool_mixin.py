@@ -21,7 +21,7 @@ from app.agent.status_tool_mixin import StatusToolMixin
 from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
 from app.checked import checks_now
 from app.db.models import Message, ToolCall
-from app.tools import ToolError, _fn
+from app.toolbox.tools import ToolError, _fn
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

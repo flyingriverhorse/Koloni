@@ -7,8 +7,8 @@ import os
 import time
 
 from app import record as kept
-from app import signs
 from app.model_client import StepResult
+from app.toolbox import signs
 from tests.test_chat_flow import text
 from tests.test_observer_scenarios import SAME_FAILURE, agent, miss, record, spawn, told, watched
 from tests.test_session_agent import session_app, start  # noqa: F401 - a fixture

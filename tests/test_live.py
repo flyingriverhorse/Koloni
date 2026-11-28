@@ -477,7 +477,7 @@ def test_a_session_waits_for_the_users_approval_of_an_edit(tmp_path, kind, model
 async def test_a_cli_session_has_no_tools_but_kolonis(tmp_path):
     """Told to use anything it has, a session CLI can still only ask KOLONİ."""
     from app.model_session import ClaudeSessionClient
-    from app.tools import TOOL_SCHEMAS
+    from app.toolbox.tools import TOOL_SCHEMAS
 
     secret = tmp_path / "secret.txt"
     secret.write_text("KOLONI-CANARY-31337", encoding="utf-8")

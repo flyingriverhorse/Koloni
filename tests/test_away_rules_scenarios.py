@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-import app.web
+import app.toolbox.web
 from app import away
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, BacklogTask, Message
@@ -502,8 +502,8 @@ def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
 
 @pytest.fixture(autouse=True)
 def no_desktop(monkeypatch):
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: None)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: None)
 
 
 def test_what_sends_work_off_the_machine_is_told_apart_from_what_does_not():

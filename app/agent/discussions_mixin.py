@@ -54,7 +54,7 @@ from app.roles import (
 )
 from app.serialize import discussion_out, discussion_post_out
 from app.team import ONLY_IN_THE_PROJECT, Would, only_in_project, would_run
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

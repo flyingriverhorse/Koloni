@@ -8,7 +8,7 @@
 2242 app/agent/context_mixin.py
 1602 app/agent/merge.py
 3129 app/agent/spawn_mixin.py
-1696 app/browser.py
+1696 app/toolbox/browser.py
 6552 app/commands.py
 1779 app/db/models.py
 2950 app/knowledge.py
@@ -16,7 +16,7 @@
 5710 app/model_native.py
 1984 app/checked/proof_kinds.py
 4645 app/schemas.py
-1642 app/tools.py
+1642 app/toolbox/tools.py
 1520 frontend/src/agents/RecipesTab.tsx
 2579 frontend/src/chat/MessageList.test.tsx
 1642 frontend/src/chat/MessageList.tsx

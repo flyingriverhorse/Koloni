@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from app import web
+from app.toolbox import web
 
 PUBLIC = "93.184.216.34"
 

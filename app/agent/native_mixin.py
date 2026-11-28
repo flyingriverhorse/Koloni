@@ -60,7 +60,7 @@ from app.project_view import ProjectView
 from app.project_view import standing as standing_files
 from app.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
 from app.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
-from app.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, opened
 
 if TYPE_CHECKING:

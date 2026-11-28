@@ -513,7 +513,8 @@ def _pages(project_dir, parts: dict[str, str], listed: list[str]):
     """Its folder as a learning leaves it: the guide, the pages read (framed) and their names."""
     import json
 
-    from app import knowledge, web
+    from app import knowledge
+    from app.toolbox import web
 
     kept = project_dir / ".koloni" / "knowledge" / "pay"
     (kept / "pages").mkdir(parents=True)

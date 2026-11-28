@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-import app.web
+import app.toolbox.web
 from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.main import create_app
@@ -491,8 +491,8 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
         await asyncio.Event().wait()
 
     # (No test touches the network: the name and the request are stood in for.)
-    monkeypatch.setattr(app.web, "resolve", lambda host: ["93.184.216.34"])
-    monkeypatch.setattr(app.web, "raw", hangs)
+    monkeypatch.setattr(app.toolbox.web, "resolve", lambda host: ["93.184.216.34"])
+    monkeypatch.setattr(app.toolbox.web, "raw", hangs)
     client, provider, _ = session_app(
         [
             {"send": "http_request", "args": {"method": "GET", "url": "https://example.com/x"}},

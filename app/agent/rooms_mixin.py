@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy import literal_column, select, text
 from sqlalchemy.orm import Session
 
-from app import knowledge, knows, web
+from app import knowledge, knows
 from app import memory as kept
 from app.agent.ctx import Ctx
 from app.agent.words import LEADS_LATER
@@ -46,7 +46,8 @@ from app.serialize import (
     message_out,
     role_out,
 )
-from app.tools import ToolError
+from app.toolbox import web
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

@@ -19,10 +19,11 @@ import re
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import injection, memory, project_files, web
+from app import injection, memory, project_files
 from app.db.models import Agent, FileChange, NotesOffer, Project, now
 from app.team import quoted
 from app.todo import stories
+from app.toolbox import web
 from app.views import Refused
 from app.workspace import in_scratch, secret_in_project
 

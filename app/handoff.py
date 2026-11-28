@@ -34,7 +34,7 @@ from app.model_native import CLAUDE_WRITES
 from app.record import TURNED_DOWN
 from app.roles import shown_name
 from app.team import quoted
-from app.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import in_scratch, unified_diff
 
 DAYS = 30  # an agent that ended longer ago is not handed on

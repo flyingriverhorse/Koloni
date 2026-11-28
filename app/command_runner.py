@@ -54,7 +54,7 @@ from app.db.models import (
 )
 from app.executors.base import Executor, StartError
 from app.serialize import allowed_command_out, command_event, command_out
-from app.tools import MAX_TIMEOUT, ToolError, plan_command
+from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
 from app.workspace import Workspace
 
 FLUSH_SECONDS = 0.5

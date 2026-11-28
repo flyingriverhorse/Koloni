@@ -13,11 +13,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.web
-from app import signs
+import app.toolbox.web
 from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
+from app.toolbox import signs
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog import setup as backlog_setup
@@ -217,8 +217,8 @@ def test_the_card_that_it_seems_stuck_is_told_on_the_desktop(
     make_client, wait_run, project_dir, monkeypatch
 ):
     shown = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append(said))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
     client, _model = make_client([*circles(LOOP), *circles(LOOP, LOOP), text("never said")])
     client.headers.update(OWN)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]

@@ -34,7 +34,7 @@ from app.db.models import (
     Run,
     ToolCall,
 )
-from app.tools import MAX_TIMEOUT
+from app.toolbox.tools import MAX_TIMEOUT
 from app.workspace import in_scratch, is_secret, secret_in_project, unified_diff
 
 # KOLONİ's own end-of-turn test run: its call's id starts so (`ProofMixin`).

@@ -1241,7 +1241,7 @@ def to_assess(task: BacklogTask, turn: str, changes) -> str:
     """The task, its turn as `AgentRunner._turn_in_words` says it and the changes taken
     into the project in it (`handoff.diffs`) - or a night job's, kept in its copy - as the
     Scout is given them: in quotes."""
-    from app import handoff  # (imported where it is used: it pulls in app.tools, which reads this)
+    from app import handoff  # (imported where it is used: it pulls in tools, which reads this)
 
     kept = [one for one in changes if one.status == "in_copy"]
     taken = [one for one in changes if one.status != "in_copy"]

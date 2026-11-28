@@ -50,7 +50,7 @@ MADE = frozenset({"html", "svg", "image", "pdf", "docx", "xlsx", "pptx", "drawio
 # the most entries a look after a command walks (as many as a copy holds: `copies.MAX_FILES`).
 MOST_MADE = 200
 MOST_WALKED = 20_000
-# K-drawio: a draw.io diagram, drawn in a frame of the vendored viewer (`app.diagram`); by the
+# K-drawio: a draw.io diagram, drawn in a frame of the vendored viewer (`diagram`); by the
 # end of its name, one of them two suffixes long.
 DIAGRAMS = (".drawio.xml", ".drawio", ".dio")
 # What a file is served as - said here, not guessed: Windows' registry can name .js and .css

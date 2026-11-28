@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 from app import (
     attachments,
     board,
-    browser,
     catalog,
     earlier,
     handoff,
@@ -79,7 +78,8 @@ from app.providers import ask_once, list_providers
 from app.roles import LEAD, LEARN, find_role, shown_name, tools_off
 from app.team import asked_how_hard, guide, quoted, would_run
 from app.todo import backlog, stories, topics
-from app.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
+from app.toolbox import browser
+from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.workspace import WorkspaceError, in_scratch, never
 
 if TYPE_CHECKING:

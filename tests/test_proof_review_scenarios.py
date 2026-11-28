@@ -428,7 +428,7 @@ def test_at_auto_edit_the_read_only_look_asks_no_card(make_client, wait_run, pro
 def test_a_reviewer_on_a_cli_with_its_own_tools_is_never_opened_nor_moved_onto_one(client):
     from types import SimpleNamespace
 
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     runner = client.app.state.runner
     cli = SimpleNamespace(name="claude", kind="claude_cli", mode="native")
@@ -986,7 +986,7 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
 
     from app.checked import ci_commands
     from app.db.models import Project
-    from app.tools import ToolError, Workspace, plan_command
+    from app.toolbox.tools import ToolError, Workspace, plan_command
 
     for folder in ("web", "api", "lib", ".koloni", ".ssh"):
         (project_dir / folder).mkdir(exist_ok=True)

@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from app import browser, injection
+from app import injection
+from app.toolbox import browser
 from app.workspace import Workspace
 from tests.conftest import scaled
 from tests.test_attachment_agents import seeing

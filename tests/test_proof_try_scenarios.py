@@ -428,7 +428,7 @@ def test_the_dev_server_is_the_nearest_package_jsons_dev_else_start(tmp_path):
 async def test_the_testers_browser_loads_from_its_preview_alone(tmp_path, served):  # noqa: F811
     # (What a page loads by itself too: another of this machine's pages or a project file is not
     # the preview it tries - review of S5b.)
-    from app import browser
+    from app.toolbox import browser
     from app.workspace import Workspace
 
     page = tmp_path / "other.html"

@@ -28,7 +28,7 @@ from app.checked.proof import Row
 from app.db.models import Command, Message, Role, now
 from app.model_client import ToolCallRequest
 from app.roles import tools_off
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 
 if TYPE_CHECKING:

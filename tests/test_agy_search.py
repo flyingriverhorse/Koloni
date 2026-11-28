@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-import app.web
+import app.toolbox.web
 from app import model_cli
 from app.model_agy import AgySearch
 from app.model_cli import SEARCH_PROMPT
@@ -19,7 +19,7 @@ from tests.test_chat_flow import text
 from tests.test_spawn import step
 from tests.test_web_tool_scenarios import ORIGIN, Net, go, results, search, setup
 
-CLI_SEARCH = app.web.cli_search
+CLI_SEARCH = app.toolbox.web.cli_search
 
 FOUND = '{"results": [{"title": "T", "url": "https://e.org/", "snippet": "s"}]}'
 SEARCH = {
@@ -136,13 +136,15 @@ asked: list[str] = []
 @pytest.mark.anyio
 async def test_agy_is_asked_to_search_only_where_the_project_lets_it(monkeypatch):
     asked.clear()
-    monkeypatch.setattr(app.web, "searchers", lambda: [Stand("agy", held=False), Stand("codex")])
-    assert (await app.web.cli_search("q"))[0]["title"] == "codex" and asked == ["codex"]
-    assert (await app.web.cli_search("q", agy=True))[0]["title"] == "agy"
+    monkeypatch.setattr(
+        app.toolbox.web, "searchers", lambda: [Stand("agy", held=False), Stand("codex")]
+    )
+    assert (await app.toolbox.web.cli_search("q"))[0]["title"] == "codex" and asked == ["codex"]
+    assert (await app.toolbox.web.cli_search("q", agy=True))[0]["title"] == "agy"
     # and the whole search, as an agent's tool makes it
-    monkeypatch.setattr(app.web, "_duckduckgo", lambda query: _none())
-    assert "agy.org" not in await app.web.search("q", None, "cli")
-    assert "agy.org" in await app.web.search("q", None, "cli", agy=True)
+    monkeypatch.setattr(app.toolbox.web, "_duckduckgo", lambda query: _none())
+    assert "agy.org" not in await app.toolbox.web.search("q", None, "cli")
+    assert "agy.org" in await app.toolbox.web.search("q", None, "cli", agy=True)
     # it is an AgySearch that is passed over: the one `search_clients` gives
     assert AgySearch.held_to_search is False
 
@@ -166,7 +168,7 @@ def test_an_agents_search_hands_agy_the_query_only_where_its_project_lets_it(
 ):
     asked.clear()
     Net(monkeypatch, {"duckduckgo.com": (202, "text/html", "<html>are you a robot</html>")})
-    monkeypatch.setattr(app.web, "cli_search", CLI_SEARCH)  # the real one, not the stand-in
+    monkeypatch.setattr(app.toolbox.web, "cli_search", CLI_SEARCH)  # the real one, not the stand-in
     client, _model, _pid, cid = setup(
         make_client,
         project_dir,
@@ -174,7 +176,7 @@ def test_an_agents_search_hands_agy_the_query_only_where_its_project_lets_it(
         project={"search_order": "cli", "search_agy": allowed},
     )
     # (after the app is made: it sets its own)
-    monkeypatch.setattr(app.web, "searchers", lambda: [Stand("agy", held=False)])
+    monkeypatch.setattr(app.toolbox.web, "searchers", lambda: [Stand("agy", held=False)])
     snap = wait_run(client, cid, go(client, cid)["id"])
     ((status, said),) = results(snap, "web_search")
     assert asked == (["agy"] if allowed else [])

@@ -11,7 +11,8 @@ import sys
 
 import pytest
 
-from app import git, injection, pr_feedback
+from app import git, injection
+from app.toolbox import pr_feedback
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
