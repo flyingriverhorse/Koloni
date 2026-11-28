@@ -3582,12 +3582,11 @@ def _as_word(text: str) -> str:
     return _as_read(text).replace("\\", "")
 
 
-# ...but from inside it `.koloni` is the folder above, reached with no `..` by a line that
-# learns where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
-# shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as
-# the rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path
-# built from pieces is not from the project's folder either: `names_standing`);
-# K-yazma-denetimi ends it.
+# ...but from inside it `.koloni` is the folder above, reached with no `..` by a line that learns
+# where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
+# shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as the
+# rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path built
+# from pieces is not from the project's folder either: `names_standing`); K-yazma-denetimi ends it.
 # (`parents` not after a `-`: pathlib's `.parents[0]`, not `mkdir --parents`.)
 _WHERE = re.compile(
     r"\.[?*\[]|(?<!\w)(?i:pwd|oldpwd|cwd|getcwd|dirname|parent|location|gl"

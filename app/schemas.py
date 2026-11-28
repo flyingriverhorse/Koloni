@@ -996,14 +996,13 @@ class FileChangeOut(BaseModel):
     tool_call_id: str | None
     path: str
     kind: Literal["create", "modify", "delete"]
-    # "in_copy": made in the agent's working copy; not in the project (yet).
-    # "discarded": it never reached the project and nobody said no - its copy was thrown
-    # away without anybody deciding (Stop, or a turn nobody watched), or the user said
-    # yes and the turn ended before it was made (Stop, a restart); "rejected" is the
-    # user's own no. "approved": the user's yes is there and its agent waits for a
-    # place among the agents at work before it is made. "merged": made in the agent's
-    # working copy to a file the project changed too - what the project got of it is
-    # the one change that joins the two (a record of its own, which can be reverted).
+    # "in_copy": made in the agent's working copy; not in the project (yet). "discarded": it never
+    # reached the project and nobody said no - its copy was thrown away without anybody deciding
+    # (Stop, or a turn nobody watched), or the user said yes and the turn ended before it was made
+    # (Stop, a restart); "rejected" is the user's own no. "approved": the user's yes is there and
+    # its agent waits for a place among the agents at work before it is made. "merged": made in the
+    # agent's working copy to a file the project changed too - what the project got of it is the one
+    # change that joins the two (a record of its own, which can be reverted).
     status: Literal[
         "proposed",
         "approved",
@@ -1153,11 +1152,10 @@ class UndoOut(BaseModel):
     note: str | None = None
 
 
-# "approved": the user said yes, and its agent waits for a place among the agents at work
-# before the command runs. "rejected" is the user's own no (or nobody decided before the
-# turn ended). "interrupted": cut short - one that ran (a restart, a CLI that never
-# reported its end), or, with no `started_at`, one the user said yes to whose turn ended
-# before it started.
+# "approved": the user said yes, and its agent waits for a place among the agents at work before the
+# command runs. "rejected" is the user's own no (or nobody decided before the turn ended).
+# "interrupted": cut short - one that ran (a restart, a CLI that never reported its end), or, with
+# no `started_at`, one the user said yes to whose turn ended before it started.
 CommandStatus = Literal[
     "proposed",
     "approved",

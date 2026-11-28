@@ -853,9 +853,8 @@ _TOML_SKIP = re.compile(
 # A TOML key of over MOST_DEPTH dotted parts - each part a table deeper; looked for in the text as
 # it is too, so no string the scan misreads hides one (a string of as many dots is not read).
 _DOTTED = re.compile(rf"(?:\.[^.=\n\[\]{{}},]*){{{MOST_DEPTH}}}")
-# JSON with comments (tsconfig.json, VS Code's): its comments left out, then its trailing commas -
-# a comment between one and its bracket too - its lines kept where they were, its strings as
-# they are.
+# JSON with comments (tsconfig.json, VS Code's): its comments left out, then its trailing commas - a
+# comment between one and its bracket too - its lines kept where they were, its strings as they are.
 _JSONC = re.compile(rf"({_QUOTED})|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?(?:\*/|\Z)")
 _TRAILING = re.compile(rf"({_QUOTED})|,(?=\s*[}}\]])")
 # (Python reads them; JSON has none, and a strict reader - npm's, JSON.parse - breaks on them.)

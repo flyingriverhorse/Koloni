@@ -112,8 +112,7 @@ def _is_research(source: str) -> bool:
     return source.startswith(RESEARCH)
 
 
-# K-bilgi 8: the project's code, scanned with no model (`app.code_map`) - its knowledge's only
-# source.
+# K-bilgi 8: the project's code, scanned with no model (`code_map`) - its knowledge's only source.
 CODE = "code:"
 
 
@@ -1453,8 +1452,7 @@ def _keep(
             target = new.joinpath(*parts[:-1], f"{parts[-1]}.md")
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                # (By the scan's own rules again: a local folder's path made a link since is not
-                # followed.)
+                # (By the scan's rules again: a local folder's path linked since is not followed.)
                 target.write_bytes(project_files.bytes_of(clone, rel, code_map.MAX_BYTES))
             except Refused as exc:
                 unkept.append((rel, web._line(str(exc), 100)))

@@ -383,8 +383,7 @@ def asked_as(tool: str, args: dict) -> list[tuple[str, dict]] | str:
     if tool in (*AGY_RUNS, AGY_INPUT):
         line = args.get("Input" if tool == AGY_INPUT else "CommandLine")
         cwd = _named(args, "cwd")[:1]
-        # (Review: two names that end in "cwd" - `FakeCwd` before `Cwd` - and which one it runs
-        # in is not known.)
+        # (Review: two names end in "cwd" (`FakeCwd` before `Cwd`); which it runs in is unknown.)
         if sum((WORDS.findall(key) or [""])[-1].lower() == "cwd" for key in args) > 1:
             return CANNOT_TELL
         # (Its run_command's BypassSandbox, REA R18: a reason, so a card at every level.)
@@ -648,13 +647,12 @@ class AgyClient(CodexNativeClient):
         level: str | None = None,
         keep: bool = False,
     ) -> SessionResult:
-        # shortcut: agy is not given `also` - no folder option of its is known (not tried
-        # against the real CLI); it starts in the project alone. Give them once one is.
-        # Nor `denied`: its sandbox cannot write to the project (K-agy-bypass). Nor
-        # `skills` as its own (nor `skills_told`): they are in its instructions.
-        # In a working copy, git there looks no higher than the copies' folder and runs no hook
-        # of the repository (`git_env`); the secret variables the user passes (`pass_env`) go in
-        # too.
+        # shortcut: agy is not given `also` - no folder option of its is known (not tried against
+        # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
+        # sandbox cannot write to the project (K-agy-bypass). Nor `skills` as its own (nor
+        # `skills_told`): they are in its instructions.
+        # In a working copy, git there looks no higher than the copies' folder and runs no hook of
+        # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
         env = {**self._inherited(pass_env), **(planted or {})}
         if git_env:
             env = {**env, **git_env(env)}
@@ -1192,10 +1190,9 @@ class AgyClient(CodexNativeClient):
             ]
             items: list[dict]
             if runs and (not failed or not self.reads):
-                # A command that ran - also one that failed, when it had leave for
-                # everything: there, no error is read as a refusal. Measured: the command
-                # line is "CommandLine". Without one, "command"; without either, its
-                # parameters as they came rather than a guess.
+                # A command that ran - also one that failed, when it had leave for everything:
+                # there, no error is read as a refusal. Measured: the command line is "CommandLine".
+                # Without one, "command"; without either, its parameters as they came, not a guess.
                 line = next(
                     (
                         given[named]
@@ -1215,10 +1212,9 @@ class AgyClient(CodexNativeClient):
                     }
                 ]
                 if self.reads and not failed:
-                    # B-317 (R110): agy 1.4.x put a command it refused reading only down as
-                    # done. Refused if its output begins with the measured words (what a
-                    # command prints can hold them further on), or its result names it among
-                    # the actions it denied; else it ran.
+                    # B-317 (R110): agy 1.4.x put a command it refused reading only down as done.
+                    # Refused if its output begins with the measured words (what a command prints
+                    # can hold them further on), or its result names it as denied; else it ran.
                     # shortcut: R110's stream was not kept, so this shape is a guess; capture
                     # one and keep it in tests/agy_streams.
                     denied = {**closed("denied"), "error": {"message": output or NAMED_DENIED}}
@@ -1296,9 +1292,8 @@ def _own_name(step: dict, name: str, index: object, numbered: bool, hooked: _Hoo
         # Natively a wrapper is KOLONİ's tool only as its hook judged it at that step
         # (B-318), never by what its stream says it was given; any other name is itself.
         return name if name != WRAPS else hooked.kolonis.get(f"agy_{index}", "") if numbered else ""
-    # (shortcut: reading only there is no hook; that its stream gives the wrapper
-    # the parameters it was given is not measured - if not, it is on record as
-    # agy's own call and not counted.)
+    # (shortcut: reading only there is no hook; that its stream gives the wrapper the parameters it
+    # was given is not measured - if not, it is on record as agy's own call and not counted.)
     return unwrapped(name, _dict(_dict(step.get("tool_info")).get("parameters")))
 
 
@@ -1376,8 +1371,7 @@ def _settled(
         if _dict(action).get("action") == "command"
     )
     left, items = named - refusals, []
-    # Those that ended in an error first, as before B-317; those said to be done get
-    # what is left.
+    # Those that ended in an error first, as before B-317; those said to be done get what is left.
     for held in (waiting, said_done):
         refused = left >= len(held)
         left -= len(held) if refused else 0

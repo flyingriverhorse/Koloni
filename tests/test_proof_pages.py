@@ -524,8 +524,7 @@ async def test_a_page_still_changing_is_not_judged_and_one_with_no_root_is_said(
     changed = "accessibility not judged at {} px for what changed after it loaded - {}"
     assert rows == [
         ("ui", "passed", f"grows.html: no console errors at {ALL} px"),
-        # (one at the first read, two at the second: the one both found fails, the other is not
-        # judged)
+        # (one at the 1st read, two at the 2nd: the one both found fails, the other is not judged)
         ("ui", "failed", f"grows.html: 1 images without alt text at {ALL} px - late.png"),
         ("ui", "note", "grows.html: " + changed.format(ALL, "images without alt text")),
         ("ui", "passed", f"late.html: no console errors at {ALL} px"),

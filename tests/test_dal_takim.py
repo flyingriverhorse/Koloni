@@ -2419,8 +2419,7 @@ def test_another_branch_of_the_same_name_since_is_not_opened_again(repo, runtime
 
 def test_a_branch_whose_worktree_folder_was_deleted_by_hand_is_opened_again(repo, runtime):
     first = stopped_on(repo, runtime)
-    # (In KOLONİ's copies folder: a record of one elsewhere is the user's, never removed for it -
-    # test_coordination.)
+    # (In KOLONİ's copies folder: one on record elsewhere is the user's, kept - test_coordination.)
     gone = copies.folders(runtime)[0] / "gone" / "tree"
     run(repo, "worktree", "add", str(gone), "koloni/x")
     shutil.rmtree(gone.parent)  # (git's record of it stays)

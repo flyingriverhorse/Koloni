@@ -99,8 +99,7 @@ CHECK_PRESS_RUN = "below Full auto it runs only when you say: press Run the test
 CHECK_PRESS_RUN_WAS = CHECK_PRESS_RUN.replace("before you Take in", "before you Apply")
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
-# shortcut: one git each (`git.branch_diffs`); one `git diff` split by file if a branch of
-# hundreds of files is met.
+# shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
 MOST_BRANCH_DIFFS = 30
 
 # Of a merged file, which lines are the project's is told up to this many lines a side:
@@ -926,8 +925,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 if not fresh:
                     return False  # all it held is in the project
             except Exception:
-                # Whatever is wrong with this one copy, the app starts: it is kept, and
-                # is only to discard.
+                # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
                 copy = None
             # One that says what it was made from - readable or not - was not thrown
             # away (`copies.forget`): it stays, whatever is on record of it. Only a copy
@@ -1328,10 +1326,9 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
                 FileChange.status.in_(("proposed", "approved")),
             )
         ):
-            # A crash between writing the file and recording it leaves the change
-            # "proposed" although it is on disk: say what is true. One the user had said
-            # yes to and that was never made is "discarded", not their no - and when
-            # they said it stays.
+            # A crash between writing the file and recording it leaves the change "proposed"
+            # although it is on disk: say what is true. One the user had said yes to and that was
+            # never made is "discarded", not their no - and when they said it stays.
             change.status = (
                 "applied"
                 if _is_on_disk(session, change)
