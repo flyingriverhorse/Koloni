@@ -661,9 +661,13 @@ def test_after_a_drop_only_an_open_starts_a_new_browser(
 
 @REAL
 @pytest.mark.anyio
-async def test_the_real_chrome_ends_when_a_page_drops_its_connection(tmp_path, closed_server):
+async def test_the_real_chrome_ends_when_a_page_drops_its_connection(
+    tmp_path, closed_server, monkeypatch
+):
     """Re-review HIGH 1: a console message over max_size dropped the connection; the page's
     POST to a closed port went through afterwards."""
+    # (Its open waits its whole LOAD_WAIT for a page that drops the connection: 43 s at 40.)
+    monkeypatch.setattr(browser, "LOAD_WAIT", 10.0)
     port, asked = closed_server
 
     class Huge(http.server.BaseHTTPRequestHandler):
@@ -750,8 +754,9 @@ async def test_the_real_chrome_guards_a_sandboxed_frame_and_answers_a_click_that
         assert (await one.click_at(*await one.point("#b", None, None, None))).startswith(
             "clicked #b"
         )
-        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s)
-        assert asyncio.get_running_loop().time() - started < scaled(5)
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
+        # wait - 50 s on Windows CI - stays under what a held click takes)
+        assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
         assert "the page tried to open a window; it was closed" in one.refused()
     finally:
         await one.close()
@@ -817,8 +822,9 @@ async def test_the_real_chrome_dismisses_a_dialog_and_answers_at_once(tmp_path):
             "clicked #b"
         )
         assert (await one.read()).startswith("file:")  # (not held by the dialog)
-        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s)
-        assert asyncio.get_running_loop().time() - started < scaled(5)
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
+        # wait - 50 s on Windows CI - stays under what a held click takes)
+        assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
         assert "the page showed a dialog: clicked it; it was dismissed" in one.refused()
     finally:
         await one.close()

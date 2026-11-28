@@ -1593,8 +1593,7 @@ class CodexNativeClient(CliStepClient):
         turn_id: object = None  # its turn's, while it runs: what a steer is sent into
         deliveries = Deliveries()  # (C2: what is steered into it, till each is settled)
         numbers = itertools.count(4)  # (1 to 3: its start and its turn's)
-        # Its thread's size (its last request's input) and window, as it last said them.
-        size: dict[str, object] = {"used": None, "window": None}
+        size: dict[str, object] = {"used": None, "window": None}  # (its last input; window)
         marks = {"compacted": False, "outran": False}  # (its own summary, unread; Codex L2)
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
@@ -1921,7 +1920,8 @@ class CodexNativeClient(CliStepClient):
             if commentary and not spoke:  # pyrefly: ignore[redundant-condition]  # (set in `read`)
                 await on_text(commentary)
 
-            # L2: a call at work as its turn ended (ending its CLI takes seconds) or now: waited for
+            # L2: read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
+            # bridge brings after turn/completed and over before the CLI ends is seen by neither.
             marks["outran"] = marks["outran"] or outlived()
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
