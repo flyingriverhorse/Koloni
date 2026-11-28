@@ -329,6 +329,23 @@ button.scm-path:not(:disabled) {
   cursor: pointer;
 }
 
+/* The whole row opens the diff, as an editor's does: the name's button reaches over it (its focus ring stays on the
+   name); the row's buttons and what has a title of its own lie over that. */
+.scm-row {
+  position: relative;
+}
+
+button.scm-path:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.scm-row > .scm-act,
+.scm-row > [title]:not(.scm-path) {
+  position: relative;
+}
+
 button.scm-path:not(:disabled):hover,
 button.scm-path[aria-current='true'] {
   color: var(--accent);

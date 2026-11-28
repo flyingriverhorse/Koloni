@@ -174,9 +174,12 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await bar.locator('.scm-commit summary').click()
 
   // One file's diff opens in the Workspace on the canvas - wider than the bar, on the side of its list, titled with the
-  // path, the side and the branch - its row marked as the one open. A secret's is never asked for.
+  // path, the side and the branch - its row marked as the one open. A click anywhere on the row past its name opens it
+  // too, as an editor's row does. A secret's is never asked for.
   const hello = changes.getByRole('button', { name: 'hello.py', exact: true })
-  await hello.click()
+  const helloRow = changes.getByRole('listitem').filter({ hasText: 'hello.py' })
+  const rowBox = await helloRow.boundingBox()
+  await helloRow.click({ position: { x: Math.round((rowBox?.width ?? 0) * 0.55), y: 10 } })
   const workspace = page.getByRole('region', { name: 'Workspace' })
   const openTabs = workspace.getByRole('tablist', { name: 'Open files' })
   await expect(openTabs.getByRole('tab', { name: 'hello.py (Changes)' })).toHaveAttribute('aria-selected', 'true')
@@ -187,6 +190,12 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   const [diffBox, barBox] = [await workspace.boundingBox(), await bar.boundingBox()]
   expect(diffBox?.width).toBeGreaterThan(barBox?.width as number)
   await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
+  // (a secret's row, clicked past its name: nothing - the diff open stays hello.py's)
+  const envRow = changes.getByRole('listitem').filter({ hasText: '.env' })
+  const envBox = await envRow.boundingBox()
+  await envRow.click({ position: { x: Math.round((envBox?.width ?? 0) * 0.7), y: 10 } })
+  await expect(openTabs.getByRole('tab')).toHaveText(['hello.py (Changes)'])
+  await expect(hello).toHaveAttribute('aria-current', 'true')
 
   // A row's buttons are out of sight till the row is pointed at or holds the focus (the one open: in sight); the
   // letters and the list's own buttons always.

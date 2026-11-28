@@ -44,7 +44,8 @@ Beside a file, "Coder · 22:16" names the last agent whose change of it KOLONİ 
 into the project, and when. It is not a claim about what is in the file now: you, or a command, may
 have changed it since. A file no agent's change reached has no name beside it.
 
-Click a file's name to see its diff in the [Workspace](workspace.md) on the Canvas, as an editor opens it
+Click a file - its name, or anywhere on its row but its buttons - to see its diff in the
+[Workspace](workspace.md) on the Canvas, as an editor opens it
 beside its Source Control: from **Staged changes** what the commit would change, from **Changes** what is not
 staged yet. It opens on one tab of its own - "calc.py (Staged)", "calc.py (Changes)" - which the next file you
 click takes over, titled with the file's path, the side, the branch and, where the row says so, the last agent

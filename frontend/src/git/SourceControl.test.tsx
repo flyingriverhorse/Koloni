@@ -816,6 +816,14 @@ describe('what the bar opens on the canvas', () => {
   }
 
   it.each([
+    // (a file's name: its diff, on the Workspace's tab of the bar's diff)
+    [
+      'calc.py',
+      () => {
+        expect(useApp.getState()).toMatchObject({ filesOpen: true, filesAt: { key: SCM_DIFF } })
+        expect(useScm.getState().diff?.path).toBe('calc.py')
+      },
+    ],
     ['See changes', () => expect(useApp.getState().filesOpen).toBe(true)],
     ['Take in…', () => expect(useApp.getState().selectedNodeId).toBe('agent:docs')],
     ['Look', () => expect(useApp.getState().filesRef).toBe('refs/heads/feature')],
