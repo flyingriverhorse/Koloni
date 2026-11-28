@@ -5,7 +5,7 @@ is pending or the wait's minutes are over; on red it reads the end of at most MO
 jobs' logs. gh is started with fixed arguments - a pull request's number, the branch's name git
 gave, a job's id read as digits - never a model's words, never through a shell; the turn's Stop
 kills it (`_gh`). Everything GitHub says is data: fenced, masked, marked where it reads like orders.
-Measured 28 Nov 2026 (gh 2.91.0): `gh pr checks N --json name,state,bucket,workflow,link,
+Measured by the main session (gh 2.91.0): `gh pr checks N --json name,state,bucket,workflow,link,
 startedAt,completedAt` gives a JSON list, `bucket` one of pass / fail / pending / skipping /
 cancel; it exits 8 while a check is pending; "no checks reported on the '<branch>' branch" where
 there are none. An Actions job links to `https://github.com/<o>/<r>/actions/runs/<run>/job/<job>`;
@@ -53,8 +53,8 @@ FIX = (
     "about as always - then call wait_for_ci again."
 )
 NO_PR = (
-    "no pull request of the branch {branch} on {repo}: give its number, or open one (the git "
-    "tool's pull_request)"
+    "no open pull request of the branch {branch} on {repo}: give its number, or open one (the "
+    "git tool's pull_request)"
 )
 ODD_BRANCH = "the project's branch has a name gh is not given: give the pull request's number"
 LOG = "The end of the failed steps' log of row {row} above:"
@@ -233,15 +233,20 @@ def answer(
 
 
 async def _of_branch(project: Path, repo: str) -> int:
-    """The number of the pull request of the branch the project is on. Refused, with why."""
+    """The number of the open pull request of the branch the project is on (gh may name a closed
+    or merged one of it: not taken). Refused, with why."""
     branch = (await asyncio.to_thread(git.target, project))["branch"]
     if not _BRANCH.fullmatch(branch):
         raise git.Refused(ODD_BRANCH)
-    code, out, _said = await _gh(project, "pr", "view", branch, f"--repo={repo}", "--json=number")
+    code, out, _said = await _gh(
+        project, "pr", "view", branch, f"--repo={repo}", "--json=number,state"
+    )
     try:
-        number = json.loads(out.decode("utf-8", "replace")).get("number") if code == 0 else None
-    except (ValueError, AttributeError):
-        number = None
+        found = json.loads(out.decode("utf-8", "replace")) if code == 0 else None
+    except ValueError:
+        found = None
+    is_open = isinstance(found, dict) and found.get("state") == "OPEN"
+    number = found.get("number") if is_open and isinstance(found, dict) else None
     if type(number) is not int:
         raise git.Refused(NO_PR.format(branch=branch, repo=repo))
     return number

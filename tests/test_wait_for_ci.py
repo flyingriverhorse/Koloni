@@ -40,7 +40,8 @@ if args[:2] == ["repo", "view"]:
     sys.exit(0)
 if args[:2] == ["pr", "view"]:
     if os.environ.get("FAKE_PR"):
-        print(json.dumps({"number": int(os.environ["FAKE_PR"])}))
+        state = os.environ.get("FAKE_PR_STATE", "OPEN")
+        print(json.dumps({"number": int(os.environ["FAKE_PR"]), "state": state}))
         sys.exit(0)
     sys.stderr.write("no pull requests found for branch\\n")
     sys.exit(1)
@@ -263,7 +264,9 @@ def test_pending_twice_then_green_of_the_branchs_pull_request(make_client, wait_
     asked = [one for one in seen if one[:2] == ["pr", "checks"]]
     assert asked == [["pr", "checks", "7", "--repo=owner/repo", f"--json={ci_checks.FIELDS}"]] * 3
     (branch,) = [one for one in seen if one[:2] == ["pr", "view"]]
-    assert branch[3:] == ["--repo=owner/repo", "--json=number"] and not branch[2].startswith("-")
+    assert branch[3:] == ["--repo=owner/repo", "--json=number,state"] and not branch[2].startswith(
+        "-"
+    )
     assert not [one for one in seen if one[0] == "run"]
     assert all(offered(model))
 
@@ -327,7 +330,7 @@ def test_stop_ends_the_wait_at_once(make_client, wait_run, gh, repo, monkeypatch
         deadline = time.monotonic() + scaled(10)
         while True:
             size = beat.stat().st_size
-            time.sleep(0.3)
+            time.sleep(scaled(0.3))
             if beat.stat().st_size == size:
                 break
             assert time.monotonic() < deadline, "gh still runs"
@@ -351,11 +354,45 @@ def test_anything_but_an_int_is_refused_before_gh(make_client, wait_run, gh, rep
     assert not [one for one in calls(gh.log) if one[0] in ("pr", "run")]
 
 
-def test_no_pull_request_of_the_branch_is_said(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
-    monkeypatch.delenv("FAKE_PR")
+@pytest.mark.parametrize("state", [None, "MERGED", "CLOSED"])
+def test_no_open_pull_request_of_the_branch_is_said(
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+    state,
+):
+    if state is None:
+        monkeypatch.delenv("FAKE_PR")
+    else:  # (an old one of the branch: its checks say nothing of this push)
+        monkeypatch.setenv("FAKE_PR_STATE", state)
     _model, told = waited(make_client, wait_run, repo, {})
-    assert told.startswith("error: no pull request of the branch ") and "owner/repo" in told
+    assert told.startswith("error: no open pull request of the branch ") and "owner/repo" in told
     assert not [one for one in calls(gh.log) if one[:2] == ["pr", "checks"]]
+
+
+def test_a_branch_name_gh_is_not_given_is_refused_before_gh(make_client, wait_run, gh, repo):  # noqa: F811
+    subprocess.run(["git", "switch", "-q", "-c", "feat(x)"], cwd=repo, check=True)
+    _model, told = waited(make_client, wait_run, repo, {})
+    assert told == f"error: {ci_checks.ODD_BRANCH}"
+    assert not [one for one in calls(gh.log) if one[0] in ("pr", "run")]
+
+
+def test_checks_listed_late_are_waited_for(make_client, wait_run, gh, repo):  # noqa: F811
+    gh.answer((0, []), (0, GREEN))  # (right after a push: none listed yet)
+    _model, told = waited(make_client, wait_run, repo, {"pull_request": 7})
+    assert told.startswith(ci_checks.GREEN)
+
+
+def test_none_once_none_is_listed_for_a_while(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(ci_checks, "NONE_SECONDS", 0.0)
+    gh.answer((0, []))
+    _model, told = waited(make_client, wait_run, repo, {"pull_request": 8})
+    assert (
+        told
+        == f"{ci_checks.NONE} - pull request #8 of owner/repo.\nGitHub reports no check for it."
+    )
 
 
 # --- where it is offered -----------------------------------------------------------------------

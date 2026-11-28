@@ -156,10 +156,11 @@ starts with:
 - `CI: red` - one failed or was cancelled: for at most two failed GitHub Actions jobs, what KOLONİ read
   of their failing tests and the end of their failed steps' log (4,000 characters);
 - `CI: still running` - the 30 minutes (or the time given) are over: what has finished so far;
-- `CI: none` - GitHub reports no check for the pull request;
+- `CI: none` - GitHub reports no check for the pull request (said only after a minute: right after a
+  push GitHub may not list its checks yet);
 
 then a line a check (name · workflow · result · how long it ran), at most 30. Where `gh` is not logged
-in, the origin is not the repository `gh` opens pull requests on, or the branch has no pull request, it
+in, the origin is not the repository `gh` opens pull requests on, or the branch has no open pull request, it
 says so. Everything GitHub says is data: masked as a command's output is, fenced, marked where it reads
 like orders. It only reads - no card, no judge. On red the Orchestrator may fix what failed and push
 again: that push goes through the **git** tool and is asked about as any push is.
