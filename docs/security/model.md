@@ -126,8 +126,8 @@ yours) and what you said in the half hour before you went away - that turn alone
 newest first. The judge is the model of [Check what I said first](../use/permissions.md#check-what-i-said-first),
 asked only where that works in the project, with a question of the night's own (did you ask for
 this work to be pushed, or a pull request opened, once it is done?): it reads those words alone -
-never an agent's, the branch's name or your rules - and a push goes only on its yes resting on a
-whole sentence of yours that KOLONİ finds in your words. A model can be wrong or talked round by
+never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
+words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
 what you wrote yourself (a task that quotes someone else's words): measured with haiku on thirty
 sentences it said yes to one it should not have ([Known limits](../reference/known-limits.md#away-on-a-branch)).
 What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,

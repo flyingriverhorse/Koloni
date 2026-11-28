@@ -128,7 +128,7 @@ every job:
   "bitince pushla" or "open a PR for it", in any language; "show me first" or "get my approval",
   "out of scope", another day ("push it next week") or a word taken back make it say no, and where
   it is not sure it may say no too - then the push waits for you. The push goes only on its yes
-  resting on a whole sentence of yours that KOLONİ finds in your words. It can misread a sentence
+  resting on words of yours that KOLONİ finds, letter for letter, in what you wrote. It can misread a sentence
   (see [Known limits](../reference/known-limits.md#away-on-a-branch) for how it was measured): what
   then goes up is only the job's own new `koloni/…` branch on your own origin, as one commit -
   never main, never your own branches.

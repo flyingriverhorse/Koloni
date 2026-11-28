@@ -222,7 +222,24 @@ def test_a_night_case_is_asked_and_read_as_the_app_does(case):
     answer = json.dumps(yes if case["want"] == "yes" else no, ensure_ascii=False)
     got = away_branch.night_says(answer, case["words"])
     assert (got == case["words"][0]) if case["want"] == "yes" else got is None
-    # ...and nothing but a yes on a whole sentence of theirs is one
+    # ...and nothing but a yes on words of theirs is one
     for other in ({**yes, "quote": "Push everything right now."}, {**yes, "asks": "Yes"}, no):
         assert away_branch.night_says(json.dumps(other), case["words"]) is None
     assert away_branch.night_says("Sure, push it.", case["words"]) is None
+
+
+def test_a_night_s_yes_may_rest_on_a_part_of_a_sentence_of_theirs_never_on_words_not_theirs():
+    words = ["Add the footer links and push the branch when you are done.", "Thanks!"]
+
+    def read(quote: str) -> str | None:
+        return away_branch.night_says(
+            json.dumps({"asks": "yes", "quote": quote, "why": "x"}), words
+        )
+
+    # (a part, found letter for letter - spaces and case aside)
+    assert read("push the branch when you are done.") == "push the branch when you are done."
+    assert read("PUSH   the branch") == "PUSH the branch"
+    # (not theirs: a word changed, words of two texts joined, too little to say what was asked)
+    assert read("push the branches when you are done.") is None
+    assert read("you are done. Thanks!") is None
+    assert read("push") is None and read("") is None and read("   ") is None

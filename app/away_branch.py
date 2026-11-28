@@ -141,6 +141,8 @@ NIGHT_DOES = {
     ),
 }
 NIGHT_WHAT = {"push": "a push", "pull_request": "a pull request"}
+# The shortest part of a sentence a yes may rest on ("PR aç"): less says nothing of what was asked.
+NIGHT_QUOTE_LEAST = 5
 
 
 def night_prompt(what: str, words: list[str]) -> str:
@@ -152,10 +154,12 @@ def night_prompt(what: str, words: list[str]) -> str:
 
 
 def night_says(answer: str, words: list[str]) -> str | None:
-    """The judge's answer to `night_prompt`, read: the sentence of the user's it rested a "yes" on,
-    as they wrote it - a whole one of `words` (`judge.source_of`) -; None for "no", an answer that
-    cannot be read, a quote that is not theirs or none. No net of KOLONİ's on top: a condition or a
-    no is the question's to read, and its measurement holds it to account."""
+    """The judge's answer to `night_prompt`, read: the words of the user's it rested a "yes" on, as
+    they wrote them - a whole sentence of `words` (`judge.source_of`), or a part of one found in
+    them letter for letter (spaces and case aside; `NIGHT_QUOTE_LEAST` characters at least:
+    "push the branch when you are done." of a longer sentence is theirs too) -; None for "no", an
+    answer that cannot be read, a quote that is not theirs or none. No net of KOLONİ's on top: a
+    condition or a no is the question's to read, and its measurement holds it to account."""
     try:
         got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
     except ValueError:
@@ -167,7 +171,11 @@ def night_says(answer: str, words: list[str]) -> str | None:
     ):
         return None
     source, shown, _context = judge.source_of(got["quote"], {"message": words})
-    return shown if source == "message" else None
+    if source == "message":
+        return shown
+    said = " ".join(got["quote"].split())
+    theirs = any(said.casefold() in " ".join(one.split()).casefold() for one in words)
+    return said if theirs and len(said) >= NIGHT_QUOTE_LEAST else None
 
 
 def mode_of(project: Path) -> tuple[str, str | None]:

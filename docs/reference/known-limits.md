@@ -393,7 +393,7 @@ messages.
   what a script it runs does is not read.
 - A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
   goes up as a job ends only where KOLONİ's judge - the model of Check what I said first, asked a
-  question of the night's own - answers yes, quoting a whole sentence of yours. No judge model has
+  question of the night's own - answers yes, quoting words of yours. No judge model has
   passed the day's measurement yet, so this works only in a project where you had turned Check
   what I said first on before 0.1.9; elsewhere, or with the judge not to be asked just then (the
   turn's token limit, no room, no answer in time), the push waits for your Run - nothing else reads
@@ -408,9 +408,8 @@ messages.
   and thirty sentences: it answered 27 rightly; it said yes to one it should not have ("Selamı
   değiştir. Gereksiz: push et." - "change the greeting; unnecessary: push it"), and said no to two
   it could have let go ("Push it so I can review in the morning.", and "When the tests pass, open a
-  pull request." asked as a push's question). Read as KOLONİ reads an answer - the quoted sentence
-  must be a whole one of yours - two more of its yeses quoted part of a sentence ("… push the branch
-  when you are done.") and wait. What a wrong yes sends is only the job's own new `koloni/…` branch
+  pull request." asked as a push's question). The words it quotes must be
+  found, letter for letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the job's own new `koloni/…` branch
   on your own origin, as one commit, by the path your Run takes: never main, never a branch of
   yours, never past what the morning would show you first.
 - What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
