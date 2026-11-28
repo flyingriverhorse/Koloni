@@ -635,9 +635,13 @@ def test_asked_with_the_checks_off_leaves_the_end_saying_so(make_client, wait_ru
 def test_a_guessed_command_while_away_runs_and_is_not_complete(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (The user, 28 Nov: while away KOLONİ runs its guess itself - a guess's pass is never green.)
+    # (The user, 28 Nov: while away KOLONİ runs its guess itself - the pass that guesses it is
+    # never green. Away as a night has it: no look, no adopting (`_away_now`), and no card of the
+    # level's for its test run (`_runs_unasked`, a running night's `away.gone_from`) - a real night:
+    # `test_proof_away_scenarios`.)
     monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "python check.py")
     monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
+    monkeypatch.setattr(AgentRunner, "_runs_unasked", lambda _self, _ctx, _run: True)
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
         [write("test_a.py", "x = 1\n"), asked(), text("done")], executor=executor

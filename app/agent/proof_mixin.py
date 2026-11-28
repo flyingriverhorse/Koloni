@@ -868,11 +868,13 @@ class ProofMixin:
 
     def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
         """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
-        own command - or any while they are away, in a job or the chat they went away from
-        (`away.gone_from`): nobody is there to answer one, so it runs as at Full auto (the user,
-        28 Nov). What asks at every level still asks - and, below Full auto, a line whose program
-        an agent wrote (W2, `commands.run`'s `planted`), as for the user's own command."""
-        if run.yours or self._away_now(ctx):
+        own command - or any while they are away (`away.gone_from`: the chat they went away from,
+        or a job's while its night runs): nobody is there to answer one, so it runs as at Full
+        auto (the user, 28 Nov). Not `_away_now`: a job still at work after I'm back, and its
+        going-on turn after the morning's decisions, are the user's again. What asks at every
+        level still asks - and, below Full auto, a line whose program an agent wrote (W2,
+        `commands.run`'s `planted`), as for the user's own command."""
+        if run.yours:
             return True
         with self._factory() as session:
             return away.gone_from(session, ctx.cid) is not None

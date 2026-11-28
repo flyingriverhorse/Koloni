@@ -523,8 +523,9 @@ class AwayMixin(AwayBranchMixin):
             return harms(command, not self._full_auto(ctx))
         copy = self._copies.get(self._away_jobs[ctx.run_id])
         # shortcut: a job's agent runs its tests with its own line, judged as any command (R147:
-        # a pipe into a filter no longer asks); have KOLONİ run the project's test command for
-        # it, unasked, if a test line is still seen to make a night's job wait.
+        # a pipe into a filter no longer asks) - KOLONİ's own run of the project's test command
+        # goes with no card of the level's while the night runs (`_runs_unasked`, 28 Nov); point
+        # the agent at run_checks if its own test line is still seen to make a night's job wait.
         return (
             harms(command)
             or runs_another(command)

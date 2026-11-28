@@ -247,19 +247,28 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   **Always run** rule you gave another command's card (`python -m pytest`)
   lets it run without a card in that chat only. **Forget it** forgets that too. At **Full auto**
   it runs by itself.
-- While you're away - a job of **Away**, or the chat you went away from - KOLONİ runs the
-  project's tests itself, with no card of your level, as at **Full auto**: your own command, one
-  it saved, or one it guessed. Nobody is there to answer a card, and a card would hold the job up.
-  A guess's pass is never green: the night KOLONİ guesses a command, the job's checks are "not
-  complete" (its push waits for you); a guess that ran tests is saved, and runs as saved the next
-  time. What it still does not run unasked: a command that reaches the internet while web is off on
-  the Tools page (the section says why), the lines of your CI until you approve them once (**Run
-  these**), a line that asks at every level (it deletes, sends something off this machine, names
-  a secret or `.koloni/`) and - below **Full auto**, as for your own command - a line whose program
-  an agent wrote (`./run.sh` it made that night): those wait for you on a card, and the job with
-  them. (The check before a sub-agent's work is
-  taken in keeps its own rule: [When the tests fail](#when-the-tests-fail).) A To-do task's turn in
-  a chat asks as any turn of that chat does (a chat's To-do queue waits while you're away).
+- While you're away - a job of **Away** while its night runs, or the chat you went away from -
+  KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
+  command, one it saved, or one it guessed. Nobody is there to answer a card, and a card would hold
+  the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
+  that goes on after your decisions in the morning, ask as a turn you watch.
+  The pass that guesses a command is "not complete" - a guess's pass is never green. A guess that
+  ran tests is saved as the project's test command, and the next pass counts it as saved - the
+  same job's end after its `run_checks`, the night's later jobs too -, so those checks can be green.
+  What it still does not run unasked: a command that reaches the internet while web is off on the
+  Tools page (the section says why); the lines of your CI until you approve them once (**Run
+  these**); a line that asks at every level - it deletes, sends something off this machine, names a
+  secret, `.koloni/` or a file that steers later turns, or searches a folder that holds a secret -
+  and, in a job, also one that hands a command to a shell or another program (`cmd /c …`, `bash -c
+  …`, a pipe into anything but a filter), one that installs packages or deletes where the job's copy
+  links your project's dependency folders, one that names your project's own folder from the copy,
+  and,
+  on a job's branch, one that reaches your repository's shared git; and, below **Full auto** as for
+  your own command, a line whose program an agent wrote (`./run.sh` it made that night). Those wait
+  for you on a card, and the job with them. A line that names a place you kept out is refused, not
+  asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
+  fail](#when-the-tests-fail).) A To-do task's turn in a chat asks as any turn of that chat does (a
+  chat's To-do queue waits while you're away).
 
 The run shows in the turn like any command, as KOLONİ's own. The Orchestrator does not see it
 in its history: it is told the result when the tests fail.
