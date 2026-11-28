@@ -4,6 +4,7 @@ push to main asked at every level - and done by Source Control's engine. What no
 secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -508,6 +509,116 @@ def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_sen
     assert _secret_in_push(repo, git.target(repo)) == [".env"]
 
 
+def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    """`refs/remotes/<remote>/*` is the repository's own file - a script may write one at HEAD, and
+    the look before the card then reads nothing to send. Approved, the push asks the remote itself
+    what it holds (`ls-remote`) and reads what it lacks: the secret is found, nothing is sent."""
+    run(repo, "switch", "-q", "-c", "feat")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a secret")
+    run(repo, "update-ref", "refs/remotes/origin/x", "HEAD")
+    assert _secret_in_push(repo, git.target(repo)) == []  # (the forged look, before the card)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert ".env" in told(model, 1) and "secret" in told(model, 1)
+    assert "feat" not in run(origin, "branch", "--list")
+    # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
+    run(repo, "push", "-q", "origin", "feat")
+    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")[1]) == []
+
+
+def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """The remote's branch moved on and was not fetched here: none of its commits is known, so what
+    the push sends cannot be told from what the remote has held all along (an old `.env` on main).
+    The push asks for a fetch first, not "a secret" of the remote's own - and goes once fetched."""
+    (repo / ".env").write_text("OLD=1\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "an old .env, on the remote for years")
+    run(repo, "push", "-q", "origin", "main")
+    other = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(other))
+    (other / "b.txt").write_text("b\n")
+    run(other, "add", "b.txt")
+    run(
+        other,
+        "-c",
+        "user.name=Other",
+        "-c",
+        "user.email=o@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "theirs",
+    )
+    run(other, "push", "-q", "origin", "main")
+    run(repo, "switch", "-q", "-c", "harmless")
+    (repo / "c.txt").write_text("c\n")
+    run(repo, "add", "c.txt")
+    run(repo, "commit", "-q", "-m", "mine")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "push", "publish": True},
+            {"action": "fetch"},
+            {"action": "push", "publish": True},
+        ),
+        permission_mode="ask",
+    )
+    for _card in range(3):
+        snap = wait_status(client, cid, "waiting_approval")
+        client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert "fetch first" in told(model, 1) and ".env" not in told(model, 1)
+    assert run(origin, "rev-parse", "harmless") == run(repo, "rev-parse", "HEAD")
+
+
+def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """A triangular workflow: pulls from origin, pushes to a fork (`remote.pushDefault`) that has
+    never held the branch - what it lacks is read, not a ref that is not there."""
+    fork = tmp_path / "fork.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(fork))
+    run(repo, "remote", "add", "fork", str(fork))
+    run(repo, "config", "remote.pushDefault", "fork")
+    (repo / "clean.txt").write_text("clean\n")
+    run(repo, "add", "clean.txt")
+    run(repo, "commit", "-q", "-m", "clean")
+    to = git.target(repo)
+    assert (to["remote"], to["to"], to["publish"]) == ("fork", "main", False)
+    assert _secret_in_push(repo, to) == []
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git push fork main", "proposed")
+    ]
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a secret")
+    assert _secret_in_push(repo, git.target(repo)) == [".env"]
+
+
 def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
     make_client,
     wait_run,
@@ -600,6 +711,230 @@ def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_ru
         ("exited", 0),
         ("exited", 0),
     ]
+
+
+def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_auto_edit(make_client, wait_run, repo):  # noqa: F811
+    """A clean filter the user's git settings name runs as a file is staged: where a path's
+    attributes (`.gitattributes`, which an agent may write) name one, the stage is asked about -
+    and approved, it runs with the filter, as the user's own `git add` would."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "plain.md").write_text("plain\n")
+    (repo / "new.dat").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["plain.md"]},
+            {"action": "stage", "paths": ["new.dat"]},
+        ),
+        permission_mode="auto_edit",
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- plain.md", "exited"),
+        ("git add -- new.dat", "proposed"),
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert (repo / "filter-ran.txt").exists()
+    assert "new.dat" in run(repo, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.parametrize(("key", "mode"), [("process", "auto_edit"), ("clean", "full_auto")])
+def test_a_filter_s_stage_is_a_card_for_a_process_driver_and_at_full_auto(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    key,
+    mode,
+):
+    """A long-running `process` driver runs on staging as a clean one does; and the card is asked at
+    Full auto too."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "new.dat").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": ["new.dat"]}), permission_mode=mode
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- new.dat", "proposed")
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
+def test_an_unasked_stage_runs_no_filter_on_another_file_git_reads_again(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """`git add` reads again every racily clean file of the index, whatever it adds: late.txt, staged as
+    it was written and named for a filter only afterwards, would go through it as fresh.txt is staged -
+    unasked. The unasked add runs with every filter off; late.txt's entry stays as it was."""
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / "late.txt").write_text("b\n")
+    # (written "in the index's second": a day ahead, so that no write in between settles it)
+    later = (repo / "late.txt").stat().st_mtime + 86_400
+    os.utime(repo / "late.txt", (later, later))
+    run(repo, "add", "late.txt")
+    entry = run(repo, "ls-files", "-s", "late.txt")
+    (repo / ".gitattributes").write_text("late.txt filter=mark\n")
+    (repo / "fresh.txt").write_text("a\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "stage", "paths": ["fresh.txt"]}),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Staged 1: fresh.txt"
+    assert not (repo / "filter-ran.txt").exists()
+    assert run(repo, "ls-files", "-s", "late.txt") == entry
+    assert "fresh.txt" in run(repo, "diff", "--cached", "--name-only").split()
+
+
+def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(
+    repo,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """Where the attributes name a filter between the look and the add (nobody asked about it): the
+    file went in with the filter off - as its raw bytes - so it is taken out again, and refused,
+    saying which of the call's files stayed staged. Where it cannot be taken out, that is said."""
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "new.dat").write_text("new\n")
+    (repo / "plain.md").write_text("plain\n")
+    with pytest.raises(git.Refused, match="not asked about.*new.dat.*staged: plain.md"):
+        git.stage(repo, ["new.dat", "plain.md"], no_hooks=tmp_path / "no-hooks", filters=[])
+    assert not (repo / "filter-ran.txt").exists()
+    assert run(repo, "diff", "--cached", "--name-only").split() == ["plain.md"]
+    real = git.unstage
+
+    def refuses(*args, **more):
+        raise git.Refused("held")
+
+    monkeypatch.setattr(git, "unstage", refuses)
+    with pytest.raises(git.Refused, match="could not be taken out.*new.dat is staged as its raw"):
+        git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=[])
+    monkeypatch.setattr(git, "unstage", real)
+    git.unstage(repo, ["new.dat"], tmp_path / "no-hooks")
+    # (approved for that filter: it runs, as the user's own add would)
+    git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=["mark"])
+    assert (repo / "filter-ran.txt").exists()
+
+
+@pytest.mark.parametrize(
+    ("asked", "attached"),
+    [
+        ({"action": "commit", "message": "More"}, True),
+        ({"action": "stash", "what": "save"}, True),
+        ({"action": "branch", "name": "side", "new": True}, True),
+        ({"action": "commit", "message": "More"}, False),
+    ],
+)
+def test_where_a_filter_is_attached_a_commit_a_stash_and_a_new_branch_are_cards_at_full_auto(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    asked,
+    attached,
+):
+    """git reads the index's files again as it writes the index (a commit, a stash, a new branch):
+    a driver a file of the index is named for may run. Where one is, each is a card at every level,
+    saying so; a driver no file is named for asks nothing."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n" if attached else "")
+    (repo / "x.dat").write_text("x\n")
+    run(repo, "add", "x.dat", ".gitattributes")
+    run(repo, "commit", "-q", "-m", "x")
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    (repo / "filter-ran.txt").unlink(missing_ok=True)
+    client, model, cid, run_id = setup(make_client, repo, acts(asked))
+    if not attached:
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
+        return
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [one["status"] for one in snap["commands"]] == ["proposed"]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_a_switch_where_a_gitattributes_changed_is_a_card_if_it_names_a_filter(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    committed,
+):
+    """A switch to a branch that is there writes its files through the filters their attributes
+    name - attributes an agent may have written into the folder. Where a `.gitattributes` is changed
+    or new there and names a driver for a file, the switch is a card at every level; attributes
+    as committed (Git LFS's) ask nothing."""
+    from tests.test_full_auto_harm import why_asked
+
+    for key in ("clean", "smudge"):
+        run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
+    run(repo, "switch", "-q", "-c", "other")
+    (repo / "a.txt").write_text("two two\n")
+    run(repo, "commit", "-q", "-a", "-m", "two")
+    run(repo, "switch", "-q", "main")
+    (repo / ".gitattributes").write_text("a.txt filter=mark\n")
+    if committed:
+        run(repo, "add", ".gitattributes")
+        run(repo, "commit", "-q", "-m", "attributes")
+    (repo / "filter-ran.txt").unlink(missing_ok=True)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "branch", "name": "other"})
+    )
+    if committed:
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
+        return
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git switch other", "proposed")
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
+def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
+    """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
+    filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off
+    (taking a file out of the index reads none of its bytes)."""
+    run(repo, "switch", "-q", "--orphan", "fresh")
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "x.dat").write_text("x\n")
+    (repo / "y.dat").write_text("y\n")
+    run(repo, "add", "x.dat", "y.dat")
+    (repo / "filter-ran.txt").unlink()
+    # (x.dat as it was, but touched: git reads it again where it looks)
+    later = (repo / "x.dat").stat().st_mtime + 5
+    os.utime(repo / "x.dat", (later, later))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "unstage", "paths": ["y.dat"]}),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Unstaged 1: y.dat"
+    assert not (repo / "filter-ran.txt").exists()
+    assert run(repo, "diff", "--cached", "--name-only").split() == ["x.dat"]
 
 
 def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(

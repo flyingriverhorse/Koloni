@@ -208,6 +208,40 @@ def test_a_diff_is_what_is_staged_or_what_is_not_yet(repo):
     assert "-a\n+staged\n+and more\n" in head
 
 
+def test_a_file_taken_out_of_the_index_and_still_in_the_folder_is_all_added_on_its_new_side(repo):
+    """`git rm --cached`: staged as deleted, and new in the folder - its Changes row's diff is the
+    whole file added (not HEAD's file, which the folder side does not compare with). A tracked
+    file deleted only in the folder still diffs as deleted."""
+    from app import project_files
+
+    run(repo, "rm", "-q", "--cached", "a.txt")
+    seen = git.state(repo)
+    assert ("a.txt", "D") in paths(seen["staged"]) and ("a.txt", "?") in paths(seen["untracked"])
+    assert git.diff(repo, "a.txt", "worktree") is None
+    added = project_files.diff_of(str(repo), "a.txt", "worktree")["diff"].splitlines()
+    assert "+a" in added and "-a" not in added
+    run(repo, "add", "a.txt")
+    (repo / "a.txt").unlink()
+    assert "-a\n" in git.diff(repo, "a.txt", "worktree")
+
+
+def test_a_filter_driver_s_name_is_read_whole_and_a_settings_error_is_no_none(repo, monkeypatch):
+    """`git config -z`: a driver whose name holds a line-like character (a form feed) is found, and
+    turned off for a look; git failing to read its settings (not its "none") refuses."""
+    run(repo, "config", "--global", "filter.a\fb.clean", "cat")
+    (repo / ".gitattributes").write_bytes(b"x.txt filter=a\x0cb\n")
+    (repo / "x.txt").write_text("x\n")
+    assert git.staging_filters(repo, ["x.txt"]) == ["a\fb"]
+    exe, _folder = git.repository(repo)
+    assert "filter.a\fb.clean" in git._no_filters(repo, exe, 15.0).values()
+    real = git._in
+    monkeypatch.setattr(
+        git, "_in", lambda *a, **k: (3, b"", b"bad config") if "config" in a else real(*a, **k)
+    )
+    with pytest.raises(git.Refused, match="filter settings could not be read"):
+        git._no_filters(repo, exe, 15.0)
+
+
 def test_an_untracked_file_has_no_diff_on_either_side(repo):
     (repo / "new.txt").write_bytes(b"new\n")
     assert git.diff(repo, "new.txt", "worktree") is None

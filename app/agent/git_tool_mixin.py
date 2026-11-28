@@ -155,25 +155,91 @@ def _texts(seen: dict) -> str:
     return "\n".join(said)
 
 
-def _secret_in_push(root: Path, to: dict) -> list[str]:
+def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[str]:
     """The secrets by their names in what a push would send: the files its commits touch that
-    the remote has not (`<remote>/<to>..HEAD`; of a branch not there yet, what no branch of that
-    remote holds)."""
+    the remote has not. `held`: the commits the remote itself says it holds that are here
+    (`git.remote_held`, asked once the push may go) - what none of them holds. None, the early
+    look before anyone is asked (no network): as the repository's remote-tracking refs say it
+    (`<remote>/<to>..HEAD`; of a branch not there yet as git knows it - one to publish, a first
+    push to the remote for pushes - what no branch of that remote holds). Those refs are files
+    anything in the repository may write: only the remote's own word lets a push go."""
     exe, _folder = git.repository(root)
+    ref = f"refs/remotes/{to['remote']}/{to['to']}"
+    known = held is None and git._in(root, exe, "rev-parse", "-q", "--verify", ref)[0] == 0
     since = (
-        ["HEAD", "--not", f"--remotes={to['remote']}"]
-        if to["publish"]
-        else [f"refs/remotes/{to['remote']}/{to['to']}..HEAD"]
+        ["HEAD", "--stdin"]
+        if held is not None
+        else [f"{ref}..HEAD"]
+        if known and not to["publish"]
+        else ["HEAD", "--not", f"--remotes={to['remote']}"]
     )
     # (`-c`: of a merge, the files its own commit changed from every parent - one it added by
     # itself, a secret taken along while it was resolved; without it a merge shows no file)
-    code, out, said = git._in(
-        root, exe, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
+    # (the remote's commits on stdin: a remote of many branches is no command line's length)
+    nots = "".join(f"^{sha}\n" for sha in sorted(held or ())).encode()
+    # (no commit-graph file: anything in the repository may write one, as a ref)
+    code, out, said = git._fed(
+        root, exe, nots, *git.NO_GRAPH, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
     )
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
     names = {name for name in out.decode("utf-8", "surrogateescape").split("\0") if name}
     return sorted(name for name in names if is_secret(name))
+
+
+FETCH_FIRST = (
+    "the remote holds commits not fetched here, and what the push would send cannot be told from "
+    "them: fetch first, then push"
+)
+FILTER_ASKS = "git may run the filter {} as it does this: your git settings name it for files here"
+FILTER_NOW = "a filter is named for files here now: git may run it - call the action again"
+
+
+def _filter_asks(root: Path, action: str, args: dict) -> list[str] | None:
+    """The filter drivers an action may run as it writes the index - a commit, a stash set aside,
+    a new branch where the project stands (`git.filters_on_index`). A switch to a branch that
+    is there, a stash brought back and a pull write files through the drivers their attributes
+    name: where a `.gitattributes` in the folder is changed or new (an agent's), what it names
+    for any file. None for an action not read so.
+    shortcut: those three's files take attributes from the other tree or the remote too, which
+    are not read - a committed `.gitattributes` (Git LFS's) asks nothing; read the incoming
+    ones if that bites."""
+    if action == "commit" or (action == "branch" and args.get("new") is True):
+        return git.filters_on_index(root)
+    if action == "stash" and args.get("what") == "save":
+        return git.filters_on_index(root, untracked=args.get("untracked") is True)
+    if action in ("branch", "pull") or (action == "stash" and args.get("what") in ("apply", "pop")):
+        return git.filters_on_index(root, untracked=True) if _attributes_moved(root) else []
+    return None
+
+
+def _attributes_moved(root: Path) -> bool:
+    """Whether a `.gitattributes` of the project is staged, changed, new or in conflict - True
+    where git does not answer."""
+    seen = git.state(root)
+    lists = ("staged", "changed", "untracked", "conflicted")
+    return seen is None or any(
+        one["path"].rpartition("/")[2] == ".gitattributes" for name in lists for one in seen[name]
+    )
+
+
+def _filters_asked(
+    root: Path, action: str, args: dict, planned: tuple[str, bool | str, Callable[[], str]]
+) -> tuple[str, bool | str, Callable[[], str]]:
+    """An action planned, asked about at every level where it may run a filter driver of the
+    user's (`_filter_asks`), its card saying so; where none, looked at again as it is done."""
+    line, always, run = planned
+    if always or (names := _filter_asks(root, action, args)) is None:
+        return planned
+    if names:
+        return line, FILTER_ASKS.format(", ".join(names)), run
+
+    def checked() -> str:
+        if _filter_asks(root, action, args):
+            raise git.Refused(FILTER_NOW)
+        return run()
+
+    return line, False, checked
 
 
 LOG_SHOWN = 30
@@ -368,31 +434,32 @@ class GitToolMixin:
 
     def _git_planned(
         self: "AgentRunner", root: Path, action: str, args: dict
-    ) -> tuple[str, bool, Callable[[], str]]:
+    ) -> tuple[str, bool | str, Callable[[], str]]:
         """What an action is, before anyone is asked: the command line it stands for, whether it
-        is asked about at every level, and what does it. Refused (`git.Refused`, `ToolError`) by
-        what no word opens. Blocking: it reads the repository."""
+        is asked about at every level (a text: why, for its card), and what does it. Refused
+        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository."""
         if action in ("stage", "unstage"):
             return self._git_staging(root, action, args)
         if action == "commit":
-            return self._git_commit(root, args)
+            return _filters_asked(root, action, args, self._git_commit(root, args))
         if action == "branch":
-            return self._git_branch(root, args)
+            return _filters_asked(root, action, args, self._git_branch(root, args))
         if action == "fetch":
             return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
         if action == "pull":
             rebase = args.get("rebase") is True
             how = "--rebase" if rebase else "--ff-only"
-            return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
+            pulled = (_line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled.")
+            return _filters_asked(root, action, args, pulled)
         if action == "pull_request":
             return self._git_pull_request(root, args)
         if action == "stash":
-            return self._git_stash(root, args)
+            return _filters_asked(root, action, args, self._git_stash(root, args))
         return self._git_push(root, args)
 
     def _git_staging(
         self: "AgentRunner", root: Path, action: str, args: dict
-    ) -> tuple[str, bool, Callable[[], str]]:
+    ) -> tuple[str, bool | str, Callable[[], str]]:
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -418,9 +485,19 @@ class GitToolMixin:
                 f"{', '.join(left)[:300]}: {THE_USERS}"
             )
 
+        # A clean or process filter the files' attributes name runs as they are staged - a program
+        # of the user's settings an agent's `.gitattributes` can point at: asked at every level, its
+        # card says why (never staged without it: an LFS file would go in as its whole bytes).
+        # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
+        filters = git.staging_filters(root, take)
+
         def stage() -> str:
+            # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
+            if git.staging_filters(root, take) != filters:
+                raise git.Refused("a filter would run on staging now: call stage again")
             # (`later`: one that became a secret's link meanwhile)
-            later = git.stage(root, take, no_hooks=self.settings.runtime_root / "no-hooks")
+            no_hooks = self.settings.runtime_root / "no-hooks"
+            later = git.stage(root, take, no_hooks=no_hooks, filters=filters)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
             out = [*left, *later]
@@ -431,7 +508,8 @@ class GitToolMixin:
                 else ""
             )
 
-        return _line("git", "add", "--", *take), False, stage
+        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
+        return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
         self: "AgentRunner", root: Path, args: dict
@@ -559,8 +637,16 @@ class GitToolMixin:
             # card waited sends nothing - and what it would send is looked at again)
             if git.target(root) != to or self._git_head(root) != head:
                 raise git.Refused(MOVED)
-            if _secret_in_push(root, to):
-                raise git.Refused(f"the commits to push bring in a secret by its name: {THE_USERS}")
+            # (against what the remote itself says it holds, not the repository's refs of it - and
+            # where it holds commits not fetched here, what it sends cannot be told from those)
+            listed, here = git.remote_held(root, to["remote"])
+            if secret := _secret_in_push(root, to, here):
+                if listed - here:
+                    raise git.Refused(FETCH_FIRST)
+                raise git.Refused(
+                    f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]})"
+                    f": {THE_USERS}"
+                )
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
@@ -626,7 +712,7 @@ class GitToolMixin:
         return _line(*words), False, open_it
 
     async def _git_gate(
-        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool
+        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool | str
     ) -> tuple[bool, str, str]:
         """The command's gate for an action's line, run at the project's top: whether it may be
         done, its command's id, and - where not - what the Orchestrator is told. At Auto-edit a
@@ -638,11 +724,15 @@ class GitToolMixin:
             )
         # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
-        ours = web_off or self._branch_asks(ctx, line, False)
+        ours = (
+            web_off
+            or self._branch_asks(ctx, line, False)
+            or (always if isinstance(always, str) else "")
+        )
         night = ours or self._night_asks(ctx, line, ".", ctx.root)
-        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=always or bool(ours))
+        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, judged), exempt=always or bool(ours)
+            ctx, line, ".", root, (night, judged), exempt=bool(always or ours)
         )
         if night:  # (on its card)
             self._set_call(ctx.cid, call_id, why_asked=night)
@@ -652,7 +742,7 @@ class GitToolMixin:
             ctx.agent_id,
             call_id,
             line,
-            always=always or bool(night),
+            always=bool(always or night),
             reads=mode == "auto_edit" and action in LOCAL,
             web_off=bool(web_off),
             cwd=".",
