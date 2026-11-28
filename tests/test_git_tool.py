@@ -691,6 +691,51 @@ def test_a_filter_s_stage_is_a_card_for_a_process_driver_and_at_full_auto(
     assert not (repo / "filter-ran.txt").exists()
 
 
+def test_an_unasked_stage_runs_no_filter_on_another_file_git_reads_again(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """`git add` reads again every racily clean file of the index, whatever it adds: late.txt, staged as
+    it was written and named for a filter only afterwards, would go through it as fresh.txt is staged -
+    unasked. The unasked add runs with every filter off; late.txt's entry stays as it was."""
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / "late.txt").write_text("b\n")
+    # (written "in the index's second": a day ahead, so that no write in between settles it)
+    later = (repo / "late.txt").stat().st_mtime + 86_400
+    os.utime(repo / "late.txt", (later, later))
+    run(repo, "add", "late.txt")
+    entry = run(repo, "ls-files", "-s", "late.txt")
+    (repo / ".gitattributes").write_text("late.txt filter=mark\n")
+    (repo / "fresh.txt").write_text("a\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "stage", "paths": ["fresh.txt"]}),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Staged 1: fresh.txt"
+    assert not (repo / "filter-ran.txt").exists()
+    assert run(repo, "ls-files", "-s", "late.txt") == entry
+    assert "fresh.txt" in run(repo, "diff", "--cached", "--name-only").split()
+
+
+def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(repo, tmp_path):  # noqa: F811
+    """Where the attributes name a filter between the look and the add (nobody asked about it): the
+    file went in with the filter off - as its raw bytes - so it is taken out again, and refused."""
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "new.dat").write_text("new\n")
+    with pytest.raises(git.Refused, match="not asked about"):
+        git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=[])
+    assert not (repo / "filter-ran.txt").exists()
+    assert "new.dat" not in run(repo, "diff", "--cached", "--name-only")
+    # (approved for that filter: it runs, as the user's own add would)
+    git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=["mark"])
+    assert (repo / "filter-ran.txt").exists()
+
+
 def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
     """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
     filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off

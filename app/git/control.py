@@ -38,6 +38,10 @@ NOTHING_STAGED = "nothing is staged: stage what the commit is to hold first"
 NO_MESSAGE = "a commit needs a message"
 AMEND_PUSHED = "the last commit is on a remote already: changing it would rewrite what others have"
 NO_COMMIT = "there is no commit yet"
+FILTER_NAMED = (
+    "a filter its attributes name now was not asked about (staged without it, it would be its raw "
+    "bytes): not staged - call stage again"
+)
 FIRST_COMMIT = "it is the repository's first commit: there is nothing before it to go back to"
 A_MERGE = "the last commit is a merge: undo it with git itself"
 CHANGED_SINCE = "it changed since you discarded it: KOLONİ will not write over that"
@@ -285,18 +289,34 @@ def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str],
     return paths, {one["path"] for one in entries if one["secret"]}
 
 
-def _only_those(project: Path, git: str, asked: list[str]) -> None:
+def _only_those(
+    project: Path,
+    git: str,
+    asked: list[str],
+    hooks: tuple[str, ...] = (),
+    off: dict[str, str] | None = None,
+) -> None:
     """After an add: nothing under one of the paths asked for is staged - a file that became a
     folder between the look and the add would have brought all that is in it. What it brought
     is taken out again, and the add Refused. (What went out under it - a folder the user put a
-    file in the place of - is the add's own doing, and stays staged.)"""
+    file in the place of - is the add's own doing, and stays staged.) `hooks`, `off`: the add's
+    own (no hook, filters off), for the reset."""
     code, out, _said = core._in(
-        project, git, "diff", "--cached", "--name-only", "-z", "--diff-filter=d", "--no-renames"
+        project,
+        git,
+        "diff",
+        "--cached",
+        "--name-only",
+        "-z",
+        "--diff-filter=d",
+        "--no-renames",
+        seconds=core.SHORT_SECONDS,
+        **(off or {}),
     )
     names = out.decode("utf-8", "surrogateescape").split("\0") if code == 0 else []
     under = [name for name in names if any(name.startswith(f"{path}/") for path in asked)]
     if under:
-        core._done(project, git, "reset", under, "reset", "-q")
+        core._done(project, git, "reset", under, *hooks, "reset", "-q", **(off or {}))
         raise core.Refused(core.BECAME_A_FOLDER)
 
 
@@ -355,21 +375,44 @@ def _filtered(project: Path, git: str, paths: list[str]) -> dict[str, str] | Non
 
 
 def stage(
-    project: Path, paths: list[str], secrets_too: bool = False, no_hooks: Path | None = None
+    project: Path,
+    paths: list[str],
+    secrets_too: bool = False,
+    no_hooks: Path | None = None,
+    filters: list[str] | None = None,
 ) -> list[str]:
     """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
     resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
     through no link. A secret by its name, and a file that has another name elsewhere (a hard
     link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
     asked: the paths left out. `no_hooks`: without the repository's hooks (`_hookless`: a
-    `post-index-change` hook runs at every add) - for a stage nobody was asked about."""
+    `post-index-change` hook runs at every add) - for a stage nobody was asked about.
+    `filters`: the filter drivers that may run (the ones the user was asked about), every other
+    one turned off - git reads again each racily clean file of the index at an add, whatever is
+    added. A file whose attributes name another driver went in as its raw bytes: it is taken out
+    again and the stage Refused. None: the user's own click, with all their filters."""
     take, left = core.sorted_to_stage(project, paths, secrets_too)
-    if take:
-        git, _folder = core.repository(project)
-        with core._hookless(no_hooks) as hooks:
-            core._done(project, git, "add", take, *hooks, "add", "--all")
-        core._only_those(project, git, take)
+    if not take:
+        return left
+    git, _folder = core.repository(project)
+    off = {} if filters is None else core._no_filters(project, git, core.SHORT_SECONDS, filters)
+    with core._hookless(no_hooks) as hooks:
+        core._done(project, git, "add", take, *hooks, "add", "--all", **off)
+        core._only_those(project, git, take, hooks, off)
+    if filters is not None and (raw := core._raw_staged(project, git, take, filters)):
+        core.unstage(project, raw, no_hooks)
+        raise core.Refused(f"{core.FILTER_NAMED}: {', '.join(raw)[:300]}")
     return left
+
+
+def _raw_staged(project: Path, git: str, take: list[str], filters: list[str]) -> list[str]:
+    """Of the paths just staged with only `filters` on, those whose attributes name another driver
+    with a clean or process program - all of them where the attributes cannot be read."""
+    drivers = core._drivers(project, git, core.SHORT_SECONDS, "clean|process") - set(filters)
+    if not drivers:
+        return []
+    named = core._filtered(project, git, take)
+    return take if named is None else [path for path in take if named.get(path) in drivers]
 
 
 def unstage(project: Path, paths: list[str], no_hooks: Path | None = None) -> None:

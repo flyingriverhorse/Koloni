@@ -423,6 +423,7 @@ class GitToolMixin:
         # A clean or process filter the files' attributes name runs as they are staged - a program
         # of the user's settings an agent's `.gitattributes` can point at: asked at every level, its
         # card says why (never staged without it: an LFS file would go in as its whole bytes).
+        # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
         filters = git.staging_filters(root, take)
 
         def stage() -> str:
@@ -430,7 +431,8 @@ class GitToolMixin:
             if git.staging_filters(root, take) != filters:
                 raise git.Refused("a filter would run on staging now: call stage again")
             # (`later`: one that became a secret's link meanwhile)
-            later = git.stage(root, take, no_hooks=self.settings.runtime_root / "no-hooks")
+            no_hooks = self.settings.runtime_root / "no-hooks"
+            later = git.stage(root, take, no_hooks=no_hooks, filters=filters)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
             out = [*left, *later]
