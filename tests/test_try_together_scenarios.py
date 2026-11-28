@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from app import copies
+from app.agent import together
 from app.agent.together import NO_RUN, WHERE
 from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, UNKNOWN
 from app.tools_at_work import NOT_OPEN
@@ -19,8 +21,11 @@ from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import two, write
 from tests.test_copy_scenarios import copies_left
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_git_view import run as git
 from tests.test_parallel import until
 from tests.test_spawn import call, role_id, step
+from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = "http://127.0.0.1:8790"
 TOOL = "try_changes_together"
@@ -163,6 +168,53 @@ def test_two_agents_changed_different_files_green_and_nothing_else_changes(
     taken = next(m for m in snap["merges"] if m["files"][0]["path"] == "a.py")
     assert client.post(f"/api/merges/{taken['id']}/approve").status_code == 200
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "A = 1\n"
+
+
+@needs_git
+def test_in_a_repository_the_copy_is_made_outside_it_and_git_sees_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    settings_env,
+):
+    (repo / "check.py").write_text(check(), encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "the check")
+    before = git(repo, "status", "--porcelain")
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        repo,
+        stops(write("a.py", "A = 1\n")),
+        stops(write("b.py", "B = 2\n")),
+        [step(tried()), text("both go together")],
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: green\n"), said
+    assert git(repo, "status", "--porcelain") == before
+    assert not any("together-" in str(one) for one in repo.rglob("*"))
+    assert (repo / ".venv" / "marker").read_text() == "the project's own"  # (linked, not removed)
+    assert temporary(settings_env) == [] and kept(snap) == ["a.py", "b.py"]
+
+
+def test_a_file_holding_a_secret_of_the_turn_is_not_brought_and_none_left_is_said(
+    tmp_path, project_dir
+):
+    """As Take in refuses it: a file holding a secret given in the turn is not brought - and an
+    agent none of whose work went in is named, its pass not complete (`unbrought`)."""
+    runtime = tmp_path / "runtime"
+    agent = copies.make(project_dir, runtime, "agent")
+    agent.secrets = lambda: ["s3cret-given-on-a-card"]
+    (agent.root / "conf.txt").write_text("key = s3cret-given-on-a-card\n", encoding="utf-8")
+    temporary_copy = copies.make(project_dir, runtime, "together-x")
+    got = together.bring(temporary_copy, agent, "Coder", {})
+    assert got == together.Brought(0, ["conf.txt"], [])
+    assert not (temporary_copy.root / "conf.txt").exists()
+    assert together.unbrought([("Coder", got)]) == ["Coder"]
+    said = together.answer("not complete", [("Coder", got)], [], note="why")
+    assert "Coder: not brought, as Take in would not take them in: conf.txt" in said
+    assert "s3cret" not in said
 
 
 def same_file(make_client, project_dir, first, second, lead_after, **more):
@@ -379,8 +431,11 @@ def test_stop_while_the_tests_run_removes_the_copy(
     snap = wait_run(client, cid, run_id)
     held.release()
     assert snap["runs"][0]["status"] == "cancelled"
-    assert executor.killed and temporary(settings_env) == []
-    assert kept(snap) == ["a.txt", "b.txt"]
+    assert executor.killed and kept(snap) == ["a.txt", "b.txt"]
+    deadline = time.monotonic() + scaled(10)  # (its removal may end after the turn's record)
+    while temporary(settings_env):
+        assert time.monotonic() < deadline, temporary(settings_env)
+        time.sleep(0.02)
 
 
 # --- cards that wait ----------------------------------------------------------------------------
@@ -392,15 +447,21 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     """At Ask, two agents opened in the background each end with their Take in card waiting: the
     Orchestrator, at work meanwhile, tries the two together, and the cards wait on for the user.
     Below Full auto the user's own test command, run where agents wrote programs, waits on its card
-    as any command of KOLONİ's would there (the command gate's)."""
+    as any command of KOLONİ's would there (the command gate's). (An agent's note comes once its
+    card is decided: the Orchestrator meets the two cards at work - here a step held open.)"""
     lead = Gate()
-    client, _model, cid, run_id = kept_two(
+    client, model, cid, run_id = kept_two(
         make_client,
         project_dir,
         [step(write("a.py", "A = 1\n")), text("A done")],
         [step(write("b.py", "B = 2\n")), text("B done")],
-        # (and a step for each agent's note, which comes once its card is decided)
-        [lead.step(step(tried())), text("both go together"), text("one read"), text("two read")],
+        [
+            lead.step(step(call("list_dir", {}, "l"))),
+            step(tried()),
+            text("both go together"),
+            text("one read"),  # (a step for each agent's note, once its card is decided)
+            text("two read"),
+        ],
         mode="ask",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
@@ -412,6 +473,8 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
     ((status, said),) = answers(snap)
     assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said
+    # (offered at the step after both cards came - not before)
+    assert offered(model)[:3] == [False, False, True]
     assert [m["status"] for m in snap["merges"]] == ["pending"] * 2
     assert not (project_dir / "a.py").exists() and temporary(settings_env) == []
     for merge in snap["merges"]:

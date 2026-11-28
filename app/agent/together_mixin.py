@@ -16,8 +16,9 @@ A CLI's tools are fixed at its start: none is offered it.
 shortcut: a branch agent's work on its "Merge into" card goes in by the branch's merge, not file by
 file, and a branch opened again is checked out at its tip - what it committed before is not in its
 files: such an agent is refused, plainly. A branch agent's copy kept for the user is taken in file
-by file, and is tried so. Work left on a branch alone, with no copy, is no work waiting here. Try a
-branch by its merge if that is asked for.
+by file, and is meant to be tried so (loaded as its Take in loads it - not tried by a test yet).
+Work left on a branch alone, with no copy, is no work waiting here. Try a branch by its merge if
+that is asked for.
 """
 
 import asyncio
@@ -203,6 +204,9 @@ class TogetherMixin:
             said = [(agent, got) for (agent, _copy), got in zip(line, brought, strict=True)]
             if any(got.clashes for got in brought):
                 return together.answer(together.CONFLICT, said, [], note=together.NO_RUN)
+            if none := together.unbrought(said):  # (its pass would say nothing of them)
+                why = together.NONE_BROUGHT.format(names=" and ".join(none))
+                return together.answer(checks_now.NOT_COMPLETE, said, [], note=why)
             rows, tail = await self._together_checks(ctx, made)
             if not rows:
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=together.NO_TESTS)
