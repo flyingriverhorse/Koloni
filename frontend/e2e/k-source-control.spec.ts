@@ -22,6 +22,11 @@ const git = (...args: string[]) =>
   })
     .toString()
     .trim()
+/** Whether an element is under nothing: what is at its centre is it, or in it (run in the page). */
+const uncovered = (element: Element) => {
+  const at = element.getBoundingClientRect()
+  return element.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2))
+}
 
 test.beforeAll(() => {
   rmSync(REPO, { recursive: true, force: true })
@@ -193,10 +198,25 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(workspace.locator('.view-where p')).toHaveText('hello.py · Changes · main')
   await expect(hello).toHaveAttribute('aria-current', 'true')
   await expect(bar.locator('.scm-diff')).toHaveCount(0)
-  // (wide, over the canvas - as an editor opens a diff in its main area: at least 1.5 times the bar, the chat open)
-  await expect(page.getByLabel('Message', { exact: true })).toBeAttached()
-  const [diffBox, barBox] = [await workspace.boundingBox(), await bar.boundingBox()]
-  expect(diffBox?.width).toBeGreaterThanOrEqual(1.5 * (barBox?.width as number))
+  // (wide, over the canvas only - as an editor opens a diff in its main area: from the open chat's column to the bar,
+  // the chat's message box in sight and under nothing)
+  const composer = page.getByLabel('Message', { exact: true })
+  await expect(composer).toBeVisible()
+  expect(await composer.evaluate(uncovered)).toBe(true)
+  const [diffBox, barBox, chatBox] = [
+    await workspace.boundingBox(),
+    await bar.boundingBox(),
+    await page.locator('.chat').boundingBox(),
+  ]
+  const [diffLeft, diffRight] = [diffBox?.x as number, (diffBox?.x as number) + (diffBox?.width as number)]
+  const [chatRight, barLeft] = [(chatBox?.x as number) + (chatBox?.width as number), barBox?.x as number]
+  // (all the canvas between the two, less its 14 px margins - at 1440 with the chat 420 and the bar 400 px wide that is
+  // some 480 px: wider than the bar, if not 1.5 times it)
+  expect(diffLeft).toBeGreaterThanOrEqual(chatRight)
+  expect(diffLeft).toBeLessThanOrEqual(chatRight + 16)
+  expect(diffRight).toBeLessThanOrEqual(barLeft)
+  expect(diffRight).toBeGreaterThanOrEqual(barLeft - 16)
+  expect(diffBox?.width).toBeGreaterThan(barBox?.width as number)
   await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
   // (a secret's row, clicked past its name: nothing - the diff open stays hello.py's)
   const envRow = changes.getByRole('listitem').filter({ hasText: '.env' })
@@ -250,6 +270,33 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
     expect(title.filter(piece => piece.ratio < 4.5)).toEqual([])
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // ✎ and Ask Orchestrator, the diff open: the request goes into the chat's message box - in sight, under nothing,
+  // the focus in it.
+  for (const ask of [
+    () => bar.getByRole('button', { name: 'Let the Orchestrator write it from the staged diff' }).click(),
+    () => command('Ask Orchestrator', 'Write the commit message'),
+  ]) {
+    await composer.fill('')
+    await ask()
+    await expect(composer).toBeFocused()
+    await expect(composer).toHaveValue(/^Look at what is staged and commit it/)
+    await expect(composer).toBeVisible()
+    expect(await composer.evaluate(uncovered)).toBe(true)
+  }
+  await composer.fill('')
+  await expect(openTabs.getByRole('tab', { name: 'hello.py (Staged)' })).toBeVisible()
+  // In a narrower window the bar closes as a diff opens; the diff keeps clear of the message box there too - and the
+  // bar, opened again, has the message written in it.
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await stagedHello.click()
+  await expect(bar).toHaveCount(0)
+  await expect(workspace.locator('.changes-body')).toContainText("print('hi there')", READ)
+  const [narrowDiff, narrowBox] = [await workspace.boundingBox(), await composer.boundingBox()]
+  expect(narrowDiff?.x).toBeGreaterThanOrEqual((narrowBox?.x as number) + (narrowBox?.width as number))
+  expect(await composer.evaluate(uncovered)).toBe(true)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await strip.getByRole('button', { name: /^Source Control/ }).click()
+  await expect(message).toHaveValue('Say hi there')
   // Its ✕ closes it, the focus back on its row; so does Esc in the Workspace, which it closes.
   await workspace.getByRole('button', { name: 'Close the diff' }).click()
   await expect(stagedHello).toBeFocused()
@@ -270,9 +317,9 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   expect(git('log', '-1', '--format=%B')).toMatch(/^Signed-off-by: e2e <e2e@example\.com>$/m)
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
-  await expect(bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })).toBeVisible(READ)
-  // The Graph, opened: the branch's last commits, newest first - the one just made on top.
-  await bar.getByRole('group', { name: 'Graph' }).locator('summary').click()
+  await expect(bar.getByRole('button', { name: 'Sync Changes ↑1' })).toBeVisible(READ)
+  // The Graph, open as the bar is: the branch's last commits, newest first - the one just made on top.
+  await expect(bar.getByRole('group', { name: 'Graph' })).toHaveAttribute('open', '')
   const history = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
   await expect(history.first()).toContainText('Say hi there', READ)
   await expect(history.nth(1)).toContainText('first')
@@ -370,7 +417,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   // Sync Changes: made again and one ahead, it pushes - asked once more before main, and sent with the yes.
   await message.fill('Say hi there')
   await message.press('Control+Enter')
-  const sync = bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })
+  const sync = bar.getByRole('button', { name: 'Sync Changes ↑1' })
   await expect(sync).toBeVisible(READ)
   await page.mouse.move(2, 2)
   await page.screenshot({ path: path.join(SHOTS, 'sync-light.png') })
@@ -388,7 +435,8 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
     expect((await bar.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
-  // The remote moves on (another clone pushes): fetched, one behind - Sync pulls it, a plain step forward.
+  // The remote moves on (another clone pushes): fetched, one behind - Sync pulls it, a plain step forward (Sync does one
+  // thing: where the branch were ahead too, the histories would have parted - Pull (rebase) first).
   const other = `${REPO}-other`
   rmSync(other, { recursive: true, force: true })
   const otherGit = (...args: string[]) =>
@@ -407,7 +455,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   otherGit('push', '-q', 'origin', 'main')
   // (the Graph's ⇣)
   await bar.getByRole('button', { name: 'Fetch' }).click()
-  await bar.getByRole('button', { name: 'Sync Changes ↑0 ↓1' }).click({ timeout: READ.timeout })
+  await bar.getByRole('button', { name: 'Sync Changes ↓1' }).click({ timeout: READ.timeout })
   await expect(bar.getByRole('button', { name: 'Commit 0 staged' })).toBeVisible(READ)
   expect(git('log', '-1', '--format=%s')).toBe('From elsewhere')
   expect(existsSync(path.join(REPO, 'later.md'))).toBe(true)
@@ -419,6 +467,22 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await page.getByRole('button', { name: 'Close Source Control' }).click()
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Source Control/ })).toHaveAttribute('aria-pressed', 'false')
+
+  // On a laptop with a touch screen - its mouse hovers, a finger cannot: a row's buttons are in sight wherever any
+  // pointer is coarse, not only where none hovers, so that a finger never taps one unseen. (Chromium emulates touch
+  // with `hover: none` as well, and `any-pointer` not at all apart from it: the page's own rule is read.)
+  const always = await page.evaluate(() =>
+    Array.from(document.styleSheets)
+      .flatMap(sheet => Array.from(sheet.cssRules))
+      .filter(rule => rule instanceof CSSMediaRule)
+      .filter(rule =>
+        Array.from((rule as CSSMediaRule).cssRules).some(
+          one => one.cssText.startsWith('.scm-hover .scm-row .scm-act') && one.cssText.includes('opacity: 1'),
+        ),
+      )
+      .map(rule => (rule as CSSMediaRule).conditionText),
+  )
+  expect(always).toEqual(['(hover: none), (any-pointer: coarse)'])
 })
 
 // The bar as the approved draft shows it (taslak 2, screen 2): a repository with a merged branch, a tag, a stash and
@@ -492,7 +556,7 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
     'calc.pyM',
     'test_more.pytestsA',
   ])
-  // The sections under the lists, in the draft's order; the Graph opened: lanes that part and join, the refs.
+  // The sections under the lists, in the draft's order; the Graph open: lanes that part and join, the refs.
   await expect(bar.locator('details')).toHaveCount(3, READ)
   expect(await bar.locator('details').evaluateAll(all => all.map(one => one.getAttribute('aria-label')))).toEqual([
     'Branches',
@@ -502,7 +566,6 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
   await expect(bar.getByRole('group', { name: 'Stashes' }).locator('summary')).toHaveText(
     /^Stashes1On main: for later$/,
   )
-  await bar.getByRole('group', { name: 'Graph' }).locator('summary').click()
   const commits = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
   await expect(commits.locator('.scm-subject')).toHaveText(
     [

@@ -70,7 +70,16 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "conflicted": [],
         "under_way": None,
         "identity": {"name": "The User", "email": "user@example.com"},
+        "remotes": False,
     }
+
+
+def test_a_repository_has_a_remote_once_git_lists_one(repo, tmp_path):
+    """Where `git remote` lists none, a branch has nowhere to be published (the bar offers no
+    Publish there); a remote added - reached or not - is one."""
+    assert git.state(repo)["remotes"] is False
+    run(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
+    assert git.state(repo)["remotes"] is True
 
 
 def test_each_change_is_in_the_list_it_belongs_to_and_one_staged_then_changed_is_in_both(repo):

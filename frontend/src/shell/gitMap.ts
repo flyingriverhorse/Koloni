@@ -3,11 +3,12 @@ import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 
-/** Where the work is (slice 70; sample A, 7 Nov): below your branch, the open chat's copies, the other branches, and what was said. */
+/** Where the work is (slice 70; sample A, 7 Nov): the open chat's copies, the other branches, and what was said - the
+ *  Source Control bar's sections under its file lists, by these names. */
 export type Section = 'copies' | 'branches' | 'said'
 export const SECTIONS: [Section, string][] = [
-  ['copies', 'Agents’ copies · this chat'],
-  ['branches', 'Other branches'],
+  ['copies', 'Agents’ copies'],
+  ['branches', 'Branches'],
   ['said', 'Said, not seen in git'],
 ]
 

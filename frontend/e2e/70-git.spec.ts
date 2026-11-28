@@ -134,7 +134,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
   await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
   // (The other two as the server lists them, the latest committed to first: spike, or - their commits in one second -
-  // docs, by name; either order, as Other branches above, and each of them once.)
+  // docs, by name; either order, as Branches above, and each of them once.)
   const DOCS = /^docs[0-9a-f]{7} · .* ago$/
   const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
   const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)

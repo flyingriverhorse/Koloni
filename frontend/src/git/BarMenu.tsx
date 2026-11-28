@@ -25,7 +25,10 @@ export function AskMenu({ git }: { git: GitState }) {
   )
 }
 
-/** Fetch, Pull and Push as you would type them, with your credentials and hooks - each with its existing questions. */
+/**
+ * Fetch, Pull and Push as you would type them, with your credentials and hooks - each with its existing questions.
+ * (A fetch reads the remotes whatever HEAD is on: on no branch too, as the Graph's ⇣.)
+ */
 function syncEntries(git: GitState, actions: Actions): Entry[] {
   const none = git.branch ? undefined : 'HEAD is on no branch.'
   const pull = none ?? (git.upstream ? (git.busy ?? undefined) : 'The branch is on no remote yet.')
@@ -33,7 +36,7 @@ function syncEntries(git: GitState, actions: Actions): Entry[] {
   return [
     { name: 'Pull', why: pull, act: () => actions.sync('pull') },
     { name: 'Push', why: none, act: () => actions.sync('push') },
-    { name: 'Fetch', why: none, act: () => actions.sync('fetch') },
+    { name: 'Fetch', act: () => actions.sync('fetch') },
     {
       name: 'Pull (rebase)',
       why: pull ?? (parted ? undefined : "Your commits and the remote's have not parted: Pull steps forward."),

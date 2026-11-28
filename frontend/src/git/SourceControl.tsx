@@ -44,6 +44,10 @@ export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
   // (the top bar's read of git, of this project: no request of the strip's own)
   const changed = useGit(projectId)?.changed
+  // (another project: the commit written for the one before is not this one's)
+  useEffect(() => {
+    if (useScm.getState().draft?.of !== projectId) useScm.setState({ draft: null })
+  }, [projectId])
   if (changed === undefined) return null
   return (
     <>
@@ -74,7 +78,7 @@ type Read = { git: GitState | null } | { failed: string } | null
 /** git's state for the bar, and `reload`; `stamp` moves with each read asked for (an open diff is read again with it). */
 function useGitState(projectId: string) {
   const moved = useApp(s => movedKey(s.conv?.conversation.project_id === projectId ? s.conv : null))
-  // (the project went onto another branch - from a picker, or under Other branches: its files are others)
+  // (the project went onto another branch - from a picker, or under Branches: its files are others)
   const switches = useApp(s => s.gitSwitches)
   const [asked, setAsked] = useState(0)
   const [read, setRead] = useState<Read>(null)
@@ -181,17 +185,10 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
   // (each yes is sent with the place it was asked about: it opens no other)
-  // `after`: once it went well, with what git said - Sync's push after its pull; nothing after a refusal, nor after a
-  // "Not now". `earlier`: what git said of the step before (Sync's pull), kept in sight over what this one says.
-  const sync = (
-    path: 'fetch' | 'pull' | 'push',
-    body: Record<string, boolean | string | null | undefined> = {},
-    after?: (said: string) => void,
-    earlier?: string,
-  ) => {
+  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean | string | null | undefined> = {}) =>
     send<GitSynced>(path, body, answer => {
       const yes = (to: string) => () =>
-        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to }, after, earlier)
+        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
       if (answer.ask === 'publish')
         ask(
           `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
@@ -208,15 +205,8 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         )
       else if (answer.ask === 'protected')
         ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
-      else {
-        const said = [earlier, answer.said || 'Done: git had nothing to say.'].filter(Boolean).join('\n')
-        setNote(said)
-        after?.(said)
-      }
+      else setNote(answer.said || 'Done: git had nothing to say.')
     })
-    // (`send` put away what was said: the step before stays in sight while this one is on its way, or asks)
-    if (earlier) setNote(earlier)
-  }
   return {
     working: working > 0,
     said,
@@ -293,8 +283,8 @@ function Bar({ projectId }: { projectId: string }) {
   const { read, stamp, reload } = useGitState(projectId)
   const confirm = useConfirm()
   const actions = useActions(projectId, reload, confirm.ask)
-  // (the message, sign-off and the hooks: for the box and for ⋯, as long as the bar is open)
-  const draft = useDraft(actions)
+  // (the message, sign-off and the hooks: for the box and for ⋯, while the page is open)
+  const draft = useDraft(projectId, actions)
   // (Show git: the focus to the heading, as a panel takes it as it opens - `usePanel`)
   const heading = useRef<HTMLHeadingElement>(null)
   const focusAsked = useScm(s => s.focusAsked)
@@ -522,13 +512,6 @@ function Branch({ projectId, git }: { projectId: string; git: GitState }) {
   )
 }
 
-/** The bar's names of where the work is, as the draft has them (the top bar's map named them at more length). */
-const TITLES: Record<(typeof SECTIONS)[number][0], string> = {
-  copies: 'Agents’ copies',
-  branches: 'Branches',
-  said: 'Said, not seen in git',
-}
-
 /**
  * Where the work is (slice 70; it was the top bar's map), under the file lists: the open chat's copies, the other
  * branches, and what an agent said that git does not show (right after the branches) - each a section folded until
@@ -543,11 +526,11 @@ function Work({ projectId }: { projectId: string }) {
   const work = gitRows(git, conv)
   return (
     <>
-      {SECTIONS.map(([section]) => {
+      {SECTIONS.map(([section, title]) => {
         const rows = work.filter(row => row.section === section)
         if (rows.length === 0) return null
         return (
-          <WorkSection key={section} title={TITLES[section]} rows={rows}>
+          <WorkSection key={section} title={title} rows={rows}>
             {section === 'branches' && git.switch_blocked && (
               <p className="muted git-note">Can't switch branches now: {git.switch_blocked}.</p>
             )}

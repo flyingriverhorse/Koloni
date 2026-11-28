@@ -1,9 +1,9 @@
 import { PencilSimple } from '@phosphor-icons/react'
 import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import type { GitState } from '../api/types'
-import { commitWays, type Draft } from './commit'
+import { commitWays, tickedWords, type Draft } from './commit'
 import { MenuButton } from './ScmMenu'
-import { askOrchestrator, mainOf, requests, whyNot } from './scm'
+import { OFF_WHY, askOrchestrator, mainOf, requests, whyNot } from './scm'
 import type { Actions } from './SourceControl'
 
 /**
@@ -47,7 +47,7 @@ export function CommitBox({ git, actions, draft }: { git: GitState; actions: Act
           </button>
         )}
       </div>
-      <MainButton git={git} actions={actions} why={why} signoff={draft.signoff} onCommit={() => draft.commit()}>
+      <MainButton git={git} actions={actions} why={why} ticked={tickedWords(draft)} onCommit={() => draft.commit()}>
         <MenuButton
           label="More ways to commit"
           title="Commit and push · amend the last commit · sign off · skip the hooks"
@@ -63,40 +63,41 @@ export function CommitBox({ git, actions, draft }: { git: GitState; actions: Act
 }
 
 /**
- * The one main button, filled: Commit N staged (and "signed off" while that is ticked); with nothing staged, Sync
- * Changes where the branch is ahead or behind, Publish branch where it is on no remote; else Commit, off - why, under
- * it. ▾ beside it (`children`): more ways to commit, whichever it is.
+ * The one main button, filled: Commit N staged (and what is ticked: "· signed off · no hooks"); with nothing staged,
+ * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote; else Commit, off - why,
+ * under it: where the histories have parted, or there is no remote to publish to, that. ▾ beside it (`children`): more
+ * ways to commit, whichever it is.
  */
 function MainButton({
   git,
   actions,
   why,
-  signoff,
+  ticked,
   onCommit,
   children,
 }: {
   git: GitState
   actions: Actions
   why: string | undefined
-  signoff: boolean
+  ticked: string
   onCommit: () => void
   children: ReactNode
 }) {
   const reason = useId()
   const main = mainOf(git)
-  const off = main === 'commit' && why !== undefined
+  const said = main === 'sync' || main === 'publish' ? undefined : main === 'commit' ? why : OFF_WHY[main]
   return (
     <>
       <div className="scm-go">
-        {main === 'commit' && (
+        {main !== 'sync' && main !== 'publish' && (
           <button
             type="button"
             className="btn scm-fill-btn"
-            disabled={actions.working || off}
-            aria-describedby={off ? reason : undefined}
+            disabled={actions.working || said !== undefined}
+            aria-describedby={said !== undefined ? reason : undefined}
             onClick={onCommit}
           >
-            <span aria-hidden>✓ </span>Commit {git.staged.length} staged{signoff && ' · signed off'}
+            <span aria-hidden>✓ </span>Commit {git.staged.length} staged{ticked && ` · ${ticked}`}
           </button>
         )}
         {main === 'sync' && <SyncChanges git={git} actions={actions} />}
@@ -113,9 +114,9 @@ function MainButton({
         )}
         {children}
       </div>
-      {off && (
+      {said !== undefined && (
         <small id={reason} className="muted scm-note">
-          {why}
+          {said}
         </small>
       )}
     </>
@@ -123,23 +124,22 @@ function MainButton({
 }
 
 /**
- * Sync Changes: the existing pull where the branch is behind (a plain step forward), then the existing push where it
- * is ahead - each with its own questions. A pull refused pushes nothing; it waits while an agent works in the project.
+ * Sync Changes: one thing - where the branch is behind, the existing pull (a plain step forward; it waits while an
+ * agent works in the project); where it is ahead, the existing push - each with its own questions. (Where it is both,
+ * the histories have parted: no Sync - ⋯'s Pull (rebase) first.)
  */
 function SyncChanges({ git, actions }: { git: GitState; actions: Actions }) {
-  const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
-  const busy = behind > 0 ? git.busy : null
-  // (what git said of the pull stays in sight over what it says of the push)
-  const push = ahead > 0 ? (said?: string) => actions.sync('push', {}, undefined, said) : undefined
+  const behind = !!git.behind
+  const busy = behind ? git.busy : null
   return (
     <button
       type="button"
       className="btn scm-fill-btn"
       disabled={actions.working || !!busy}
-      title={busy ?? 'git pull --ff-only where it is behind, then git push where it is ahead'}
-      onClick={() => (behind > 0 ? actions.sync('pull', {}, push) : push?.())}
+      title={busy ?? (behind ? 'git pull --ff-only: a plain step forward' : 'git push, with its questions')}
+      onClick={() => actions.sync(behind ? 'pull' : 'push')}
     >
-      Sync Changes ↑{ahead} ↓{behind}
+      Sync Changes {behind ? `↓${git.behind}` : `↑${git.ahead}`}
     </button>
   )
 }

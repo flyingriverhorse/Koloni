@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import type { GitStash, GitState } from '../api/types'
 import type { Entry } from './ScmMenu'
-import { whyNot } from './scm'
+import { useScm, whyNot, type DraftWords } from './scm'
 import type { Actions, Ask } from './SourceControl'
 
 /** How a commit is made from the bar: as it is or amending the last one - and pushed once it is made. */
@@ -14,21 +13,36 @@ export const AMEND_RULE = 'Only while it is on no remote.'
 const amendWhy = (git: GitState, message: string) =>
   git.upstream && git.ahead === 0 ? AMEND_RULE : whyNot(git, message, true)
 
+const NONE: DraftWords = { message: '', signoff: false, noHooks: false }
+
+/** The choices ticked, in the words the main button and ⋯'s ways to commit say them: "signed off · no hooks". */
+export const tickedWords = (draft: DraftWords) =>
+  [draft.signoff && 'signed off', draft.noHooks && 'no hooks'].filter(Boolean).join(' · ')
+
 /**
  * The message and the commit's two choices - sign-off and without the hooks: for every way of committing while they
- * are ticked, as long as the bar is open (as before) - and the commit made with them; once made, the message is
- * emptied, and "and push" is the bar's own push, with its own questions (a "Not now" leaves the commit made).
+ * are ticked - and the commit made with them. Kept in `useScm`, of this project, while the page is open: the bar closed
+ * (in a narrow window a file's diff closes it) and opened again shows them. Once a commit is made the message is
+ * emptied, the ticks stay; "and push" is the bar's own push, with its own questions (a "Not now" leaves the commit made).
  */
-export function useDraft(actions: Actions) {
-  const [message, setMessage] = useState('')
-  const [signoff, setSignoff] = useState(false)
-  const [noHooks, setNoHooks] = useState(false)
+export function useDraft(projectId: string, actions: Actions) {
+  const { message, signoff, noHooks } = useScm(s => (s.draft?.of === projectId ? s.draft : null)) ?? NONE
+  const put = (part: Partial<DraftWords>) =>
+    useScm.setState(s => ({ draft: { ...NONE, ...(s.draft?.of === projectId && s.draft), ...part, of: projectId } }))
   const commit = (how: How = {}) =>
     actions.commit({ message, amend: !!how.amend, signoff, hooks: !noHooks }, () => {
-      setMessage('')
+      put({ message: '' })
       if (how.push) actions.sync('push')
     })
-  return { message, setMessage, signoff, setSignoff, noHooks, setNoHooks, commit }
+  return {
+    message,
+    setMessage: (words: string) => put({ message: words }),
+    signoff,
+    setSignoff: (on: boolean) => put({ signoff: on }),
+    noHooks,
+    setNoHooks: (on: boolean) => put({ noHooks: on }),
+    commit,
+  }
 }
 
 export type Draft = ReturnType<typeof useDraft>
@@ -36,13 +50,16 @@ export type Draft = ReturnType<typeof useDraft>
 /** The ways to commit, each with why it cannot be made now - for ▾ beside the main button, and ⋯'s Commit. */
 export function commitWays(git: GitState, actions: Actions, draft: Draft) {
   const why = whyNot(git, draft.message)
+  // (what is ticked, under each way of committing: it is made so)
+  const ticked = tickedWords(draft) || undefined
   return {
-    commit: { name: 'Commit', why, act: () => draft.commit() } as Entry,
-    push: { name: 'Commit and push', why, act: () => draft.commit({ push: true }) } as Entry,
+    commit: { name: 'Commit', why, ticked, act: () => draft.commit() } as Entry,
+    push: { name: 'Commit and push', why, ticked, act: () => draft.commit({ push: true }) } as Entry,
     amend: {
       name: 'Amend the last commit',
       why: amendWhy(git, draft.message),
       rule: AMEND_RULE,
+      ticked,
       act: () => draft.commit({ amend: true }),
     } as Entry,
     undo: {

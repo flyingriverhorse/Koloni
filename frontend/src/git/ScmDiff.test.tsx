@@ -2,9 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import type { GitStatus } from '../api/types'
 import { useApp } from '../state/store'
+import { convState, fileChange, run } from '../test-fixtures'
 import { FilesWindow } from '../views/FilesWindow'
 import { SCM_DIFF, useScm } from './scm'
+import { SourceControl } from './SourceControl'
 
 type Props = Parameters<typeof FilesWindow>[0]
 const props = (more: Partial<Props> = {}): Props => ({
@@ -27,7 +30,20 @@ const props = (more: Partial<Props> = {}): Props => ({
 const by = { agent: 'Coder', at: '2026-11-27T22:16:00', conversation_id: 'c1' }
 /** The Workspace's open files (not its Files / Changes tabs). */
 const tabs = () => screen.getByRole('tablist', { name: 'Open files' })
+/** The project's git as the top bar read it: what the bar's strip stands on. */
+const top: GitStatus = {
+  branch: 'feat/halve',
+  changed: 1,
+  worktrees: [],
+  branches: [],
+  current: null,
+  switch_blocked: null,
+  reports: [],
+  commit: false,
+}
 let get: ReturnType<typeof vi.spyOn>
+/** How many times the diff was read. */
+const reads = () => get.mock.calls.filter(([path]) => String(path).includes('/changes/diff')).length
 beforeEach(() => {
   localStorage.clear()
   useScm.setState({ diff: { path: 'src/calc.py', side: 'staged', by }, asked: 0 })
@@ -41,7 +57,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  useScm.setState({ diff: null })
+  useScm.setState({ diff: null, open: false, git: null, gitOf: null })
+  useApp.setState({ conv: null })
 })
 
 it("shows the bar's diff in the Workspace: the file's side, titled with its path, the side, the branch and who", async () => {
@@ -54,7 +71,6 @@ it("shows the bar's diff in the Workspace: the file's side, titled with its path
     /^src\/calc\.py · Staged · feat\/halve · Coder · /,
   )
   // Read again with each of the bar's reads (a stage, a commit, Read git again).
-  const reads = () => get.mock.calls.filter(([path]) => String(path).includes('/changes/diff')).length
   const before = reads()
   act(() => useScm.getState().readAgain())
   await waitFor(() => expect(reads()).toBe(before + 1))
@@ -105,12 +121,59 @@ it("closes as the bar says it has nothing left on that side, and as the Workspac
   expect(within(tabs()).queryByRole('tab')).toBeNull()
 })
 
+it.each([
+  ['open', true],
+  ['closed', false],
+])('reads its diff again as git moves under it - a turn ends, a change is applied - the bar %s', async (_, open) => {
+  useScm.setState({ open, git: top, gitOf: 'p' })
+  useApp.setState({ conv: convState({ runs: [run('r1')] }) })
+  render(
+    <>
+      <SourceControl projectId="p" />
+      <FilesWindow {...props()} />
+    </>,
+  )
+  await screen.findByText(/new line of/)
+  expect(screen.queryAllByRole('complementary', { name: 'Source control' })).toHaveLength(open ? 1 : 0)
+  const before = reads()
+  act(() =>
+    useApp.setState({ conv: convState({ runs: [run('r1', 'completed', { ended_at: '2026-11-28T00:00:01Z' })] }) }),
+  )
+  await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  const after = reads()
+  act(() =>
+    useApp.setState({
+      conv: convState({
+        runs: [run('r1', 'completed', { ended_at: '2026-11-28T00:00:01Z' })],
+        fileChanges: [fileChange('f1', 'r1', { path: 'src/calc.py', status: 'applied' })],
+      }),
+    }),
+  )
+  await waitFor(() => expect(reads()).toBeGreaterThan(after))
+})
+
+it('is closed where the Workspace is made anew without it - back from a branch looked at, another chat: no row stays marked', async () => {
+  const { rerender } = render(<FilesWindow key="the chat" {...props()} />)
+  await screen.findByText(/new line of/)
+  expect(useScm.getState().diff).not.toBeNull()
+  // (Look, then Back to the project: a Workspace of the project anew, asked for nothing of the bar's)
+  rerender(<FilesWindow key="back from a branch" {...props({ at: { key: null, n: 2 } })} />)
+  expect(useScm.getState().diff).toBeNull()
+  expect(within(tabs()).queryByRole('tab')).toBeNull()
+})
+
 it('opens wide, over the canvas, as an editor opens a diff in its main area - Shrink puts it back, Expand again', async () => {
   const onExpand = vi.fn()
-  render(<FilesWindow {...props({ onExpand })} />)
+  const { rerender } = render(<FilesWindow {...props({ onExpand })} />)
   const window = screen.getByRole('region', { name: 'Workspace' })
   await screen.findByText(/new line of/)
   expect(window).toHaveClass('view-panel-wide')
+  // (beside the open chat, its message box in sight: theme/scm.css's view-panel-scm - not the Expand's whole stage)
+  expect(window).toHaveClass('view-panel-scm')
+  rerender(<FilesWindow {...props({ onExpand, expanded: true })} />)
+  expect(window).toHaveClass('view-panel-wide')
+  expect(window).not.toHaveClass('view-panel-scm')
+  rerender(<FilesWindow {...props({ onExpand })} />)
   await userEvent.click(screen.getByRole('button', { name: 'Shrink workspace' }))
   expect(window).not.toHaveClass('view-panel-wide')
   await userEvent.click(screen.getByRole('button', { name: 'Expand workspace' }))

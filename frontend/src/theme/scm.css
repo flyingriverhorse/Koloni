@@ -281,6 +281,13 @@
   color: var(--muted);
 }
 
+/* A file's diff the bar opened, wide in the Workspace (FilesWindow's useWide): over the canvas only - from the open
+   chat's column, whose message box stays in sight, to the bar (the stage ends there). Expand, the user's own, keeps
+   the whole stage. */
+.chat:not(.chat-closed) ~ .view-panel-scm {
+  left: calc(var(--chat-w) + 14px);
+}
+
 /* GRAPH: one commit a row, 24 px high - its lanes drawn, its subject, who, and the branches and tags at it. */
 .scm-graph {
   position: relative;
@@ -342,6 +349,12 @@
 .scm-lane-2 {
   stroke: var(--code-keyword);
   fill: var(--code-keyword);
+}
+
+/* A commit in a lane past the third: hollow, beyond them, joined to none (Graph.tsx). */
+.scm-lines .scm-beyond {
+  fill: var(--panel);
+  stroke-width: 1.6;
 }
 
 .scm-subject {
@@ -459,7 +472,8 @@
   opacity: 1;
 }
 
-@media (hover: none) {
+/* (any-pointer: a laptop with a touch screen hovers with its mouse, yet a finger taps what it cannot see) */
+@media (hover: none), (any-pointer: coarse) {
   .scm-hover .scm-row .scm-act {
     opacity: 1;
   }

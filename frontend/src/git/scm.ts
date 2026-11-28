@@ -29,6 +29,15 @@ interface Scm {
   folded: Record<string, boolean>
   /** ⋯'s New branch… or Switch to…: the bar's branch picker opens (on New branch where `naming`), once each. */
   pickAsked: { n: number; naming: boolean } | null
+  /** The commit being written, of one project (`of`) - kept while the page is open, the bar closed and opened again. */
+  draft: ({ of: string } & DraftWords) | null
+}
+
+/** The message and the commit's two choices: sign-off, and without the repository's hooks. */
+export interface DraftWords {
+  message: string
+  signoff: boolean
+  noHooks: boolean
 }
 
 /** Which side of a file a diff of the bar shows: what is staged of it, or what is not staged yet - and in words. */
@@ -64,6 +73,7 @@ export const useScm = create<Scm>()(set => ({
   diff: null,
   folded: {},
   pickAsked: null,
+  draft: null,
 }))
 
 /** Where the bar lies over the page: theme/scm.css's `@media (max-width: 1199px)` line - keep the two in step. */
@@ -122,14 +132,24 @@ export function keepDiff(git: GitState) {
   if (open && !list.some(one => one.path === open.path)) useScm.setState({ diff: null })
 }
 
+/** Why the main button is Commit, off, where nothing staged can be synced or published - said under it. */
+export const OFF_WHY = {
+  // (a pull steps forward only: git refuses histories that parted, and the push would never be sent)
+  parted: "Your commits and the remote's have parted: ⋯ › Pull (rebase), then push.",
+  'no remote': 'This repository has no remote yet.',
+}
+
 /**
  * The main button under the message box: Commit what is staged (or a merge whose conflicts are resolved); with nothing
- * staged, Sync where the branch is ahead of or behind its upstream, Publish where it has none; else Commit, off.
+ * staged, Sync where the branch is ahead of its upstream or behind it - one of the two; both: the histories `parted`
+ * -, Publish where it has no upstream and the repository a remote (`no remote` where it has none); else Commit, off.
  */
-export function mainOf(git: GitState): 'commit' | 'sync' | 'publish' {
+export function mainOf(git: GitState): 'commit' | 'sync' | 'publish' | keyof typeof OFF_WHY {
   if (git.staged.length > 0 || git.under_way === 'a merge') return 'commit'
-  if (git.branch && git.upstream && (git.ahead || git.behind)) return 'sync'
-  return git.branch && !git.upstream && git.born ? 'publish' : 'commit'
+  const apart = git.branch && git.upstream ? [git.ahead, git.behind].filter(Boolean).length : 0
+  if (apart > 0) return apart === 1 ? 'sync' : 'parted'
+  if (!git.branch || git.upstream || !git.born) return 'commit'
+  return git.remotes ? 'publish' : 'no remote'
 }
 
 /** Why a commit - an amend, with `amend` - cannot be made now, in words; undefined where it can. */
@@ -139,10 +159,10 @@ export function whyNot(git: GitState, message: string, amend = false): string | 
   return message.trim() ? undefined : 'Write the message first.'
 }
 
-/** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
 /** Asked of the app by what the bar opens on the canvas (the inspector, the Workspace): the Canvas page shown. */
 export const OPEN_CANVAS = 'koloni:open-canvas'
 
+/** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
 export const useGit = (projectId: string) => useScm(s => (s.gitOf === projectId ? s.git : null))
 
 // The branch last read, of which project: only another one after it, in the same project, is a switch - not the first
@@ -211,13 +231,13 @@ export interface PickRow {
 }
 
 const line = (...parts: (string | number | null | false | undefined)[]) => parts.filter(Boolean).join(' · ')
-/** "a1b2c3d · 2 h ago": a branch's last commit, short - its subject is in the bar, under Other branches. */
+/** "a1b2c3d · 2 h ago": a branch's last commit, short - its subject is in the bar, under Branches. */
 const lastOf = (b: { sha: string | null; last_at: string | null }) =>
   line(b.sha, b.last_at && `${since(b.last_at)} ago`)
 
 /**
  * The picker's rows: the branch the project is on, then the other local ones as git lists them. A remote's branch is
- * not here: nothing switches to one yet (it is under Other branches in the bar, with Look).
+ * not here: nothing switches to one yet (it is under Branches in the bar, with Look).
  */
 export function pickRows(git: GitStatus): PickRow[] {
   const rows: PickRow[] = []

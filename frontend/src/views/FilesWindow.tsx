@@ -108,19 +108,24 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
   }
 }
 
+/** How the window is wide: as asked (Expand), for Source Control's diff, or not. */
+type Wide = 'asked' | 'scm' | false
+
 /**
  * Whether the window is wide: as asked (Expand), or while it shows Source Control's diff - as an editor opens one in
- * its main area -, where Shrink puts it back as it was (and Expand again widens it).
+ * its main area: over the canvas beside the open chat, its message box in sight (theme/scm.css) -, where Shrink puts it
+ * back as it was (and Expand again widens it).
  */
 function useWide(asked: boolean, chosen: string | null, onExpand: () => void) {
   const [shrunk, setShrunk] = useState(false)
   const scm = chosen === SCM_DIFF && !asked
-  return { expanded: asked || (scm && !shrunk), toggle: () => (scm ? setShrunk(!shrunk) : onExpand()) }
+  const expanded: Wide = asked ? 'asked' : scm && !shrunk ? 'scm' : false
+  return { expanded, toggle: () => (scm ? setShrunk(!shrunk) : onExpand()) }
 }
 
 /** The window's class and its place: wide when expanded, else as tall as `height` of the canvas and where it was moved to. */
-const frameOf = (expanded: boolean, moved: boolean, height: number, spot: CSSProperties) => ({
-  className: `view-panel${expanded ? ' view-panel-wide' : ''}${moved ? ' moved' : ''}`,
+const frameOf = (expanded: Wide, moved: boolean, height: number, spot: CSSProperties) => ({
+  className: `view-panel${expanded ? ' view-panel-wide' : ''}${expanded === 'scm' ? ' view-panel-scm' : ''}${moved ? ' moved' : ''}`,
   // (As tall as this share of the canvas less the row it stands on, beside the closed chat: base.css.)
   style: expanded ? undefined : { ['--h' as string]: `${height * 100}%`, ...(moved ? spot : {}) },
 })
@@ -230,6 +235,12 @@ export function FilesWindow({
     else if (tabs.includes(SCM_DIFF)) dropTab(SCM_DIFF)
   }
   scmTab()
+  // Made anew - another chat, a branch looked at or back from it - and not asked for the bar's diff: that diff is on no
+  // tab of it, so it is closed (its row in the bar no longer marked as the one open).
+  const madeFor = useRef(asked.key)
+  useEffect(() => {
+    if (madeFor.current !== SCM_DIFF) useScm.setState({ diff: null })
+  }, [])
 
   // The folders read so far, by their path in the project ('' the root), and when: read again as
   // changes come and are decided, and as it opens - each kept on screen till its new answer comes.

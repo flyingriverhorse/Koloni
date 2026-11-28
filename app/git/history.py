@@ -71,6 +71,8 @@ def log(project: Path, most: int = 50) -> list[dict] | None:
             until,
             "log",
             f"--max-count={most}",
+            # (a child before its parents, whatever their dates say: the Graph's lanes lean on it)
+            "--topo-order",
             *core.READ_PLAIN,
             "--decorate=full",
             "-z",

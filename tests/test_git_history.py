@@ -64,6 +64,26 @@ def test_a_merge_has_both_its_parents(repo):
     assert base in [one["sha"] for one in git.log(repo)]
 
 
+def test_a_commit_comes_before_its_parents_whatever_their_dates(repo, monkeypatch):
+    """A clock set wrong makes a child older than its parent: in git's default order (by date) the
+    parent C of a merged branch's B is listed before B - and the Graph drew a line from B to the
+    bottom. In topological order every child comes before its parents."""
+    base = run(repo, "rev-parse", "HEAD")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-02T00:00:00")
+    parent = commit(repo, "c.txt")
+    run(repo, "switch", "-q", "-c", "side")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2001-01-01T00:00:00")
+    child = commit(repo, "b.txt")
+    run(repo, "switch", "-q", "main")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-03T00:00:00")
+    commit(repo, "a.txt2")
+    run(repo, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
+    order = [one["sha"] for one in git.log(repo)]
+    assert order.index(child) < order.index(parent) < order.index(base), order
+    for at, one in enumerate(git.log(repo)):
+        assert all(order.index(sha) > at for sha in one["parents"]), (at, order)
+
+
 def test_what_a_commit_says_of_itself_is_one_cut_line_of_text(repo):
     """A subject is the repository's words: it may hold the separators, be long, or read like
     anything - it stays the subject of its commit."""

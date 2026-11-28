@@ -6,38 +6,54 @@ import { lanesOf, refKind, type Lanes } from './lanes'
 
 /** How many commits the Graph reads. */
 const HISTORY = 30
-/** The most lanes drawn: one past them is drawn in the last (theme/scm.css colours them, by lane). */
+/** The most lanes drawn (theme/scm.css colours them, by lane). */
 const LANES = 3
 const [STEP, PAD, ROW] = [12, 8, 24]
 
-/** A lane's x; one past the last drawn is drawn in it. */
-const x = (lane: number) => PAD + Math.min(lane, LANES - 1) * STEP
+/** A lane's x; any past the last drawn is one column beyond it. */
+const x = (lane: number) => PAD + Math.min(lane, LANES) * STEP
 const tone = (lane: number) => `scm-lane-${Math.min(lane, LANES - 1)}`
+/** Whether lanes are drawn: a line from or into one past the last would look joined to another - none is drawn. */
+const drawn = (...lanes: number[]) => lanes.every(lane => lane < LANES)
 /** From (x1, y1) down to (x2, y2): straight, or bending from one lane into another. */
 const line = (x1: number, y1: number, x2: number, y2: number) =>
   x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
 
-/** One row's drawing: decoration only - the row's text says everything (`aria-hidden`). */
+/**
+ * One row's drawing: decoration only - the row's text says everything (`aria-hidden`). A commit in a lane past the
+ * last drawn is a hollow dot in the column beyond, with no line.
+ */
 function Lines({ row, wide }: { row: Lanes; wide: number }) {
   const middle = ROW / 2
   return (
     <svg aria-hidden className="scm-lines" width={x(wide) + PAD} height={ROW}>
-      {row.by.map(i => (
-        <path key={`by${i}`} className={tone(i)} d={line(x(i), 0, x(i), ROW)} />
-      ))}
-      {row.up.map(i => (
-        <path key={`up${i}`} className={tone(i)} d={line(x(i), 0, x(row.at), middle)} />
-      ))}
-      {row.down.map(([from, to]) => (
-        <path key={`down${to}`} className={tone(to)} d={line(x(from), middle, x(to), ROW)} />
-      ))}
-      <circle className={tone(row.at)} cx={x(row.at)} cy={middle} r={4.2} />
+      {row.by
+        .filter(i => drawn(i))
+        .map(i => (
+          <path key={`by${i}`} className={tone(i)} d={line(x(i), 0, x(i), ROW)} />
+        ))}
+      {row.up
+        .filter(i => drawn(i, row.at))
+        .map(i => (
+          <path key={`up${i}`} className={tone(i)} d={line(x(i), 0, x(row.at), middle)} />
+        ))}
+      {row.down
+        .filter(lanes => drawn(...lanes))
+        .map(([from, to]) => (
+          <path key={`down${to}`} className={tone(to)} d={line(x(from), middle, x(to), ROW)} />
+        ))}
+      <circle
+        className={drawn(row.at) ? tone(row.at) : `${tone(row.at)} scm-beyond`}
+        cx={x(row.at)}
+        cy={middle}
+        r={4.2}
+      />
     </svg>
   )
 }
 
 /**
- * GRAPH, folded until asked for (it was History): the branch's last commits, newest first, drawn in lanes - each its
+ * GRAPH, open as the bar opens (it was History): the branch's last commits, newest first, drawn in lanes - each its
  * subject, its author and the branches and tags that point at it (HEAD is the first row), its short id and when in its
  * title. Read only; what a commit says of itself is its author's words, shown as text. ⇣ beside it fetches.
  */
@@ -54,7 +70,7 @@ export function Graph({
   working: boolean
   onFetch: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [read, setRead] = useState<GitCommitRow[] | { failed: string } | null>(null)
   useEffect(() => {
     if (!open) return
@@ -69,7 +85,12 @@ export function Graph({
   }, [projectId, open, stamp])
   return (
     <div className="scm-graph">
-      <details className="scm-more scm-work" aria-label="Graph" onToggle={event => setOpen(event.currentTarget.open)}>
+      <details
+        className="scm-more scm-work"
+        aria-label="Graph"
+        open={open}
+        onToggle={event => setOpen(event.currentTarget.open)}
+      >
         <summary>
           <span className="kicker">Graph</span>
         </summary>
