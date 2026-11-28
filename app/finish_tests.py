@@ -18,6 +18,7 @@ NOT_FOUND = (
     "No module named pytest",
 )
 NOT_FOUND_CODES = (127, 9009)
+_NOT_FOUND = re.compile(rf"(?:{'|'.join(map(re.escape, NOT_FOUND))})(?!\w)")  # (a whole word)
 
 
 def command_of(root: str, named: str | None) -> str | None:
@@ -104,6 +105,13 @@ MARKER_TESTS: tuple[Callable[[Path], str | None], ...] = (
 
 
 def did_not_start(code: int | None, output: str) -> bool:
-    """Whether a run that ended says its program was not found: nothing an agent can fix."""
+    """Whether a run that ended says its program was not found: nothing an agent can fix - never
+    one whose runner counted tests that ran (review of inspect_failure: a test's own words may
+    say "command not found"; `No module named pytest_helpers` is a module of the project's)."""
+    from app.test_found import counts  # (here: test_found imports ledger, which imports this)
+
     said = " ".join(output.split())  # (PowerShell wraps its words at the console's width)
-    return code in NOT_FOUND_CODES or any(words in said for words in NOT_FOUND)
+    if code not in NOT_FOUND_CODES and _NOT_FOUND.search(said) is None:
+        return False
+    found = counts(output)  # (only then: most runs say none of it)
+    return found is None or not found.ran
