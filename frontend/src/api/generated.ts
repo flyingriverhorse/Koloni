@@ -7439,6 +7439,22 @@ export interface components {
             worktree: string | null;
         };
         /**
+         * GitByOut
+         * @description The last agent whose change of a file KOLONİ has on record as in the project
+         *     (`handoff.last_on`) - not who wrote what is in it now.
+         */
+        GitByOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Conversation Id */
+            conversation_id: string;
+        };
+        /**
          * GitChangeOut
          * @description A file changed in the working tree and not committed, for the Workspace's Changes tab
          *     (K-degisenler): its path from the project, and git's letter - M, A, D, R (by its new
@@ -7556,6 +7572,7 @@ export interface components {
          *     (a rename), and whether its name is a secret's.
          */
         GitEntryOut: {
+            by?: components["schemas"]["GitByOut"] | null;
             /** Letter */
             letter: string;
             /** Path */

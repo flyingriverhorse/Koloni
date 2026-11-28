@@ -2,6 +2,7 @@ import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phospho
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitCommitted, GitDiscarded, GitEntry, GitState, GitSynced } from '../api/types'
+import { when } from '../canvas/turns'
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
@@ -452,6 +453,14 @@ function Files({
               </button>
               {one.was && <small className="muted">from {one.was}</small>}
               {one.secret && <small className="scm-secret">secret · diff hidden</small>}
+              {one.by && (
+                <small
+                  className="muted"
+                  title={`${one.by.agent} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
+                >
+                  {one.by.agent} · {when(one.by.at)}
+                </small>
+              )}
               <span className="scm-fill" />
               {row(one)}
               <span className={`scm-letter scm-${tone}`} title={words}>

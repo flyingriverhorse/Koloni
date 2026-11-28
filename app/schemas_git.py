@@ -12,6 +12,15 @@ GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 MOST_PATHS = 5000
 
 
+class GitByOut(BaseModel):
+    """The last agent whose change of a file KOLONİ has on record as in the project
+    (`handoff.last_on`) - not who wrote what is in it now."""
+
+    agent: str
+    at: datetime
+    conversation_id: str
+
+
 class GitEntryOut(BaseModel):
     """One file of a list: its path, git's letter for it (M, A, D, R, C, T, U, ?), the name it had
     (a rename), and whether its name is a secret's."""
@@ -20,6 +29,7 @@ class GitEntryOut(BaseModel):
     letter: str
     was: str | None = Field(default=None, validation_alias="from")
     secret: bool
+    by: GitByOut | None = None
 
 
 class GitIdentity(BaseModel):

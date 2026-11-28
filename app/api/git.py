@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import git
+from app import git, handoff
 from app.agent import branch_held
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.git_models import GitDiscard
@@ -83,6 +83,10 @@ def git_state(project_id: str, session: Session = Depends(get_session)):
     seen = git.state(Path(project.root_path))
     if seen is None:
         return None
+    lists = ("staged", "changed", "untracked", "conflicted")
+    by = handoff.last_on(session, project_id, [one["path"] for name in lists for one in seen[name]])
+    for name in lists:
+        seen[name] = [{**one, "by": by.get(one["path"])} for one in seen[name]]
     return {**seen, "busy": _busy(session, project), "discards": _discards(session, project_id)}
 
 

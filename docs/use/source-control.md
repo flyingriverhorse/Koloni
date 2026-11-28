@@ -25,6 +25,10 @@ Each file has one letter: **M** modified, **A** added, **D** deleted, **R** rena
 **U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
 lists. Agents' scratch files and KOLONİ's own files under `.koloni/` are not listed.
 
+Beside a file, "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
+into the project, and when. It is not a claim about what is in the file now: you, or a command, may
+have changed it since. A file no agent's change reached has no name beside it.
+
 Click a file's name to see its diff under it: in **Staged changes** what the commit would change, in
 **Changes** what is not staged yet. A diff over 256 KB, or of a file that is not text, says so instead.
 

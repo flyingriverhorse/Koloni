@@ -12,6 +12,7 @@ const entry = (path: string, letter: string, over: Partial<GitEntry> = {}): GitE
   letter,
   was: null,
   secret: false,
+  by: null,
   ...over,
 })
 
@@ -346,6 +347,19 @@ describe('fetch, pull and push in the bar', () => {
     shown(state({ branch: null, detached: true, upstream: null }))
     expect(await screen.findByText('no branch (detached)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fetch' })).toBeNull()
+  })
+})
+
+describe('who changed a file', () => {
+  it('says the last agent on record beside the file, and nothing where there is none', async () => {
+    const by = { agent: 'Coder', at: '2026-11-27T22:16:00', conversation_id: 'c1' }
+    shown(state({ staged: [entry('calc.py', 'M', { by })] }))
+    const staged = await screen.findByRole('region', { name: 'Staged changes' })
+    expect(within(staged).getByText(/^Coder · /)).toHaveAttribute(
+      'title',
+      expect.stringContaining('the last agent KOLONİ has on record'),
+    )
+    expect(within(screen.getByRole('region', { name: 'Changes' })).queryByText(/ · \d/)).toBeNull()
   })
 })
 

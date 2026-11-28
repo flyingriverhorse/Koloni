@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app import git
 from app.db.git_models import GitDiscard
-from app.db.models import Agent, Run
+from app.db.models import Agent, FileChange, Run
 from tests.test_chat_flow import text
 from tests.test_git_view import run
 from tests.test_migration_0002 import _config
@@ -88,8 +88,12 @@ def test_the_state_is_the_repository_as_the_bar_shows_it(page, repo):
         None,
         None,
     )
-    assert seen["staged"] == [{"path": "hi.py", "letter": "R", "was": "hello.py", "secret": False}]
-    assert seen["changed"] == [{"path": "a.txt", "letter": "M", "was": None, "secret": False}]
+    assert seen["staged"] == [
+        {"path": "hi.py", "letter": "R", "was": "hello.py", "secret": False, "by": None}
+    ]
+    assert seen["changed"] == [
+        {"path": "a.txt", "letter": "M", "was": None, "secret": False, "by": None}
+    ]
     assert [(one["path"], one["secret"]) for one in seen["untracked"]] == [
         (".env", True),
         ("new.txt", False),
@@ -105,6 +109,43 @@ def test_a_project_that_is_no_repository_has_no_state(make_client, tmp_path):
     pid = client.post("/api/projects", json={"root_path": str(tmp_path / "plain")}).json()["id"]
     assert client.get(f"/api/projects/{pid}/git/state").json() is None
     assert client.get("/api/projects/nope/git/state").status_code == 404
+
+
+def test_a_file_says_the_last_agent_on_record_of_changing_it_in_the_project(page, repo, wait_run):
+    client, at = page
+    pid = at.split("/")[3]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}).json()[
+        "run"
+    ]["id"]
+    wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        coder = Agent(
+            run_id=run_id, role_name="Coder", name="Coder 2", tools=[], depth=1, status="completed"
+        )
+        session.add(coder)
+        session.flush()
+        for path, status in (("a.txt", "applied"), ("new.txt", "rejected")):
+            session.add(
+                FileChange(
+                    run_id=run_id,
+                    agent_id=coder.id,
+                    tool_call_id=None,
+                    path=path,
+                    kind="modify",
+                    after_content="x",
+                    after_sha="0" * 64,
+                    status=status,
+                )
+            )
+        session.commit()
+    (repo / "a.txt").write_bytes(b"changed\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+    seen = state(client, at)
+    (changed,) = seen["changed"]
+    assert (changed["by"]["agent"], changed["by"]["conversation_id"]) == ("Coder 2", cid)
+    # (a change that was turned down is not in the project: nobody is named for the file)
+    assert [one["by"] for one in seen["untracked"]] == [None]
 
 
 # --- from the app's own page only --------------------------------------------------------------
