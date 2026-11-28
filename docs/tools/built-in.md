@@ -115,6 +115,22 @@ installed and the origin is on GitHub; see [Source Control](../use/source-contro
 None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
+The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
+more of its agents waits for your **Take in** (on its card, or kept in its copy) and the project has
+a test command of its own - the one you set on the project map, or one KOLONİ saved. Before you
+take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
+temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
+the order given - file by file as Take in brings it, a file two of them changed merged line by line;
+what Take in leaves out or refuses (a secret's file, a link out of the copy) is not brought - and
+runs the project's test commands there, as `run_checks` runs them (never a guess; a saved one no
+**Always** rule covers on its card below Full auto). Its answer starts with `TOGETHER: green`,
+`TOGETHER: red` (with the end of the failing output), `TOGETHER: conflict` (the file and the agents
+whose lines clash: nothing is resolved, no test runs) or `TOGETHER: not complete`. It never writes
+to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
+after an error, and after **Stop** too. An agent on a `koloni/` branch whose **Merge into** card waits
+is not tried: a branch goes in by its merge. See
+[Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
+
 A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md).
 

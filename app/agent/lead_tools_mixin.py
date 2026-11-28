@@ -26,6 +26,7 @@ from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.judge_mixin import words_of_the_turn
+from app.agent.together_mixin import TogetherMixin
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
 from app.model_client import OwnStop
@@ -53,6 +54,7 @@ from app.tools_at_work import (
     SUGGESTED_FULL,
     SUGGESTED_INSTEAD,
     SUGGESTED_MOST,
+    TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
 )
 
@@ -63,7 +65,7 @@ log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
 
 
-class LeadToolsMixin(GitToolMixin):
+class LeadToolsMixin(GitToolMixin, TogetherMixin):
     def _lead_tools_init(self: "AgentRunner") -> None:
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # Task 5: the Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
@@ -91,7 +93,8 @@ class LeadToolsMixin(GitToolMixin):
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn, nor a comparison's side) - each where it
-        is this one's. The same all through a turn: the tools are the prompt cache's first part."""
+        is this one's. The same all through a turn: the tools are the prompt cache's first part -
+        but try_changes_together, offered only while two agents' work waits (`TogetherMixin`)."""
         if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)
             schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
@@ -99,6 +102,8 @@ class LeadToolsMixin(GitToolMixin):
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)  # (the user, 28 Nov)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             schemas.append(GIT_SCHEMA)
+        if self._together_offered(ctx):
+            schemas.append(TRY_TOGETHER_SCHEMA)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
@@ -111,6 +116,8 @@ class LeadToolsMixin(GitToolMixin):
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
+        if name == "try_changes_together":
+            return await self._try_together(ctx, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

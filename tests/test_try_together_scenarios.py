@@ -1,0 +1,448 @@
+"""try_changes_together (0.1.11): before the user's Take in, the Orchestrator tries whether the work
+two or more of its agents left waiting also works together - their changes brought, in the order
+given, into a temporary copy of the project, file by file as Take in brings them, and the project's
+own test commands run there. The project and the agents' copies stay as they were, the temporary
+copy goes in every case, and a clash is named, never resolved."""
+
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from app.agent.together import NO_RUN, WHERE
+from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, UNKNOWN
+from app.tools_at_work import NOT_OPEN
+from tests.conftest import Gate, scaled
+from tests.fakes import Script, ScriptedExecutor
+from tests.test_background_spawn import bg
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import two, write
+from tests.test_copy_scenarios import copies_left
+from tests.test_parallel import until
+from tests.test_spawn import call, role_id, step
+
+ORIGIN = "http://127.0.0.1:8790"
+TOOL = "try_changes_together"
+COMMAND = f"{sys.executable} check.py"
+BASE = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+PASSED = Script(["===== 1 passed in 0.01s =====\n"])
+
+
+def check(wanted=None):
+    """The project's own test command, the user's: it fails where a.txt and b.txt are both there,
+    and where shared.py is there and not `wanted` - each agent's work alone passes it."""
+    return (
+        "import os, sys\n"
+        "both = os.path.exists('a.txt') and os.path.exists('b.txt')\n"
+        f"wanted = {wanted!r}\n"
+        "here = os.path.exists('shared.py')\n"
+        "shared = open('shared.py', encoding='utf-8').read() if here else None\n"
+        "bad = both or (shared is not None and wanted is not None and shared != wanted)\n"
+        "print('FAILED test_together.py::test_both - a and b do not go together' if bad else 'ok')\n"
+        "print('===== 1 failed in 0.01s =====' if bad else '===== 1 passed in 0.01s =====')\n"
+        "sys.exit(1 if bad else 0)\n"
+    )
+
+
+def tried(names=("Coder", "Coder 2"), id="t1"):
+    return call(TOOL, {"agents": list(names)}, id)
+
+
+def stops(*calls):
+    """An agent's steps up to its role's limit (two): it stops with its work kept for Take in."""
+    return [step(one) for one in calls] + [step(call("list_dir", {}, "l"))] * (2 - len(calls))
+
+
+def kept_two(
+    make_client,
+    project_dir,
+    coder,
+    coder2,
+    lead_after,
+    executor=None,
+    parts=None,
+    mode="full_auto",
+    lead_first=None,
+    wanted=None,
+    others=None,
+    **settings,
+):
+    """Two Coders opened at once that each stop at their role's limit of two steps, their work
+    kept for the user's Take in; then the Lead's `lead_after`. The project has `check.py` and the
+    user's test command for its root (`parts`)."""
+    (project_dir / "check.py").write_text(check(wanted), encoding="utf-8")
+    client, model = make_client(
+        {
+            "Lead": [lead_first or two(), *lead_after],
+            "Coder": coder,
+            "Coder 2": coder2,
+            **(others or {}),
+        },
+        executor=executor,
+    )
+    client.headers["Origin"] = ORIGIN
+    assert (
+        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 2}).status_code
+        == 200
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    for path, command in ({"./": COMMAND} if parts is None else parts).items():
+        put = client.put(f"/api/projects/{pid}/map/test", json={"path": path, "command": command})
+        assert put.status_code == 200, put.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {
+        "permission_mode": mode,
+        "spawn_approval": "never",
+        "spawn_max_parallel": 2,
+        **settings,
+    }
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    return client, model, cid, run["id"]
+
+
+def answers(snap):
+    return [(one["status"], one["result"]) for one in snap["tool_calls"] if one["name"] == TOOL]
+
+
+def offered(model, name="Lead"):
+    """Whether each step of the agent `name` was offered the tool."""
+    return [
+        TOOL in [one["function"]["name"] for one in tools or []]
+        for messages, tools in zip(model.calls, model.tool_args, strict=True)
+        if f"Your name here is {name}." in str(messages[0]["content"])
+        or (name == "Lead" and "Your name here is " not in str(messages[0]["content"]))
+    ]
+
+
+def temporary(settings_env):
+    return [one for one in copies_left(settings_env) if one.name.startswith("together-")]
+
+
+def kept(snap):
+    return sorted(f["path"] for m in snap["merges"] if m["status"] == "kept" for f in m["files"])
+
+
+def started(executor):
+    """The folder the scripted executor's first command runs in, once it has started."""
+    deadline = time.monotonic() + scaled(10)
+    while not executor.started:
+        assert time.monotonic() < deadline, "the test command never started"
+        time.sleep(0.02)
+    return executor.started[0][1]
+
+
+# --- green, red, conflict ---------------------------------------------------------------------
+
+
+def test_two_agents_changed_different_files_green_and_nothing_else_changes(
+    make_client, wait_run, project_dir, settings_env
+):
+    client, model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.py", "A = 1\n")),
+        stops(write("b.py", "B = 2\n")),
+        [step(tried()), text("both go together")],
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((status, said),) = answers(snap)
+    assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said
+    assert WHERE in said
+    assert "Coder: 1 file of its work brought in" in said
+    assert "Coder 2: 1 file of its work brought in" in said
+    assert f"Tests passed: {COMMAND} - 1 passed in 0.01s" in said
+    # Not offered before two agents' work waited; offered once it did.
+    assert offered(model)[:2] == [False, True]
+    # The project as it was; each agent's work still kept for its Take in; the copy gone.
+    assert not (project_dir / "a.py").exists() and not (project_dir / "b.py").exists()
+    assert kept(snap) == ["a.py", "b.py"]
+    assert temporary(settings_env) == []
+    taken = next(m for m in snap["merges"] if m["files"][0]["path"] == "a.py")
+    assert client.post(f"/api/merges/{taken['id']}/approve").status_code == 200
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "A = 1\n"
+
+
+def same_file(make_client, project_dir, first, second, lead_after, **more):
+    """Both Coders change shared.py: Coder 2 reads it and writes its own once the Coder's work is
+    kept (KOLONİ holds a file one agent changes from another until then)."""
+    (project_dir / "shared.py").write_text(BASE, encoding="utf-8")
+    gate = Gate()
+    made = kept_two(
+        make_client,
+        project_dir,
+        stops(write("shared.py", first)),
+        [
+            gate.step(step(call("read_file", {"path": "shared.py"}, "r"))),
+            step(write("shared.py", second)),
+        ],
+        lead_after,
+        **more,
+    )
+    until(made[0], made[2], lambda s: kept(s) == ["shared.py"], timeout=10)
+    gate.release()
+    return made
+
+
+def test_different_lines_of_one_file_are_merged_and_tried_so(
+    make_client, wait_run, project_dir, settings_env
+):
+    first, second = BASE.replace("a = 1", "a = 10"), BASE.replace("e = 5", "e = 50")
+    client, _model, cid, run_id = same_file(
+        make_client,
+        project_dir,
+        first,
+        second,
+        [step(tried()), text("merged")],
+        # (the check passes only on the two together: each alone fails it)
+        wanted=first.replace("e = 5", "e = 50"),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: green\n"), said
+    assert "Coder: 1 file" in said and "Coder 2: 1 file" in said
+    assert (project_dir / "shared.py").read_text(encoding="utf-8") == BASE
+    assert kept(snap) == ["shared.py", "shared.py"] and temporary(settings_env) == []
+
+
+def test_the_same_lines_are_a_conflict_named_and_no_test_runs(
+    make_client, wait_run, project_dir, settings_env
+):
+    executor = ScriptedExecutor([])  # (any command started fails the test: none may be)
+    client, _model, cid, run_id = same_file(
+        make_client,
+        project_dir,
+        BASE.replace("a = 1", "a = 10"),
+        BASE.replace("a = 1", "a = 20"),
+        [step(tried()), text("they clash")],
+        executor=executor,
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((status, said),) = answers(snap)
+    assert status == "succeeded" and said.startswith("TOGETHER: conflict\n"), said
+    assert "Conflict in shared.py: Coder and Coder 2 - the same lines changed" in said
+    assert NO_RUN in said and executor.started == []
+    assert (project_dir / "shared.py").read_text(encoding="utf-8") == BASE
+    assert kept(snap) == ["shared.py", "shared.py"] and temporary(settings_env) == []
+
+
+def test_the_order_given_is_the_order_brought_in(make_client, wait_run, project_dir):
+    """A clash is named in the order the work was brought in: the later agent last."""
+    client, _model, cid, run_id = same_file(
+        make_client,
+        project_dir,
+        BASE.replace("a = 1", "a = 10"),
+        BASE.replace("a = 1", "a = 20"),
+        [step(tried(("Coder 2", "Coder"))), text("they clash")],
+        executor=ScriptedExecutor([]),
+    )
+    snap = wait_run(client, cid, run_id)
+    ((_status, said),) = answers(snap)
+    assert "Conflict in shared.py: Coder 2 and Coder - the same lines changed" in said, said
+
+
+def test_together_the_tests_fail_red_with_the_end_of_their_output(
+    make_client, wait_run, project_dir, settings_env
+):
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("they do not go together")],
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: red\n"), said
+    assert f"Tests failed: {COMMAND}" in said
+    tail = said.split("The end of the failing output follows")[1]
+    assert "a and b do not go together" in tail
+    assert temporary(settings_env) == [] and kept(snap) == ["a.txt", "b.txt"]
+
+
+# --- refused, not offered -----------------------------------------------------------------------
+
+
+def test_refused_with_why(make_client, wait_run, project_dir):
+    client, model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        [step(write("b.txt", "B")), step(tried(("Coder", "Coder 2"), "sub"))],
+        [
+            step(call("spawn_agent", {"role": "Tester", "task": "look"}, "s3")),
+            step(
+                tried(("Coder",), "one"),
+                tried(("Coder", "Nobody"), "unknown"),
+                tried(("Coder", "Tester"), "nothing"),
+                tried(("Coder", "Coder"), "twice"),
+            ),
+            text("done"),
+        ],
+        executor=ScriptedExecutor([]),
+        others={"Tester": [text("nothing to change")]},
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = {
+        one["provider_call_id"]: (one["status"], one["result"])
+        for one in snap["tool_calls"]
+        if one["name"] == TOOL
+    }
+    assert said["one"][0] == said["twice"][0] == "failed"
+    assert AGENTS in said["one"][1] and AGENTS in said["twice"][1]
+    assert said["unknown"][0] == "failed"
+    assert UNKNOWN.format(name='"Nobody"') in said["unknown"][1]
+    assert said["nothing"][0] == "failed" and NOTHING.format(name="Tester") in said["nothing"][1]
+    # A sub-agent is never offered it, and is refused it.
+    assert said["sub"][0] == "failed" and NOT_OPEN in said["sub"][1]
+    assert not any(offered(model, "Coder 2"))
+
+
+def test_not_offered_with_one_agents_work_waiting(make_client, wait_run, project_dir):
+    client, model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(call("list_dir", {}, "m")),  # (changed nothing)
+        [step(tried()), text("done")],
+        executor=ScriptedExecutor([]),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert kept(snap) == ["a.txt"] and not any(offered(model))
+    ((status, said),) = answers(snap)
+    assert status == "failed" and NOT_HERE in said
+
+
+def test_not_offered_where_the_project_has_no_test_command_of_its_own(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [text("done")],
+        parts={},
+        executor=ScriptedExecutor([]),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert kept(snap) == ["a.txt", "b.txt"] and not any(offered(model))
+
+
+# --- the temporary copy goes in every case ---------------------------------------------------------
+
+
+def test_a_test_command_that_does_not_start_leaves_no_copy(
+    make_client, wait_run, project_dir, settings_env
+):
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("not complete")],
+        executor=ScriptedExecutor([Script(start_error="no such program")]),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: not complete\n"), said
+    assert temporary(settings_env) == [] and kept(snap) == ["a.txt", "b.txt"]
+
+
+def test_stop_while_the_tests_run_removes_the_copy(
+    make_client, wait_run, project_dir, settings_env
+):
+    held = Gate()
+    executor = ScriptedExecutor([Script(["running\n"], hold=held)])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("never")],
+        executor=executor,
+    )
+    where = started(executor)
+    # (it runs where both agents' work is: the temporary copy)
+    assert "together-" in where
+    assert all((Path(where) / name).is_file() for name in ("a.txt", "b.txt"))
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+    snap = wait_run(client, cid, run_id)
+    held.release()
+    assert snap["runs"][0]["status"] == "cancelled"
+    assert executor.killed and temporary(settings_env) == []
+    assert kept(snap) == ["a.txt", "b.txt"]
+
+
+# --- cards that wait ----------------------------------------------------------------------------
+
+
+def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
+    make_client, wait_run, project_dir, settings_env
+):
+    """At Ask, two agents opened in the background each end with their Take in card waiting: the
+    Orchestrator, at work meanwhile, tries the two together, and the cards wait on for the user.
+    Below Full auto the user's own test command, run where agents wrote programs, waits on its card
+    as any command of KOLONİ's would there (the command gate's)."""
+    lead = Gate()
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        [step(write("a.py", "A = 1\n")), text("A done")],
+        [step(write("b.py", "B = 2\n")), text("B done")],
+        # (and a step for each agent's note, which comes once its card is decided)
+        [lead.step(step(tried())), text("both go together"), text("one read"), text("two read")],
+        mode="ask",
+        lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
+    )
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=10)
+    lead.release()
+    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    (card,) = snap["commands"]
+    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
+    snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
+    ((status, said),) = answers(snap)
+    assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said
+    assert [m["status"] for m in snap["merges"]] == ["pending"] * 2
+    assert not (project_dir / "a.py").exists() and temporary(settings_env) == []
+    for merge in snap["merges"]:
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="proof.fresh takes the together run for the end gate's own: it cannot tell where a run "
+    "was made (the main session's fix, after the merge)",
+)
+@pytest.mark.parametrize("together", ["green", "red"])
+def test_the_turns_end_still_runs_its_own_tests_in_the_project(
+    make_client, wait_run, project_dir, together
+):
+    """The end gate never takes a together run for the work in the project: the Lead changed a
+    file, two agents' work waits, they are tried together, and the turn's end runs the tests again
+    - in the project. A red together run is never the end's "tests failed" (no fix round)."""
+    first = PASSED if together == "green" else Script(["FAILED t.py::t\n1 failed\n"], exit_code=1)
+    executor = ScriptedExecutor([first, PASSED])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(write("lead.py", "L = 1\n", "w9")), step(tried()), text("done")],
+        executor=executor,
+        lead_hands_code=False,
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(executor.started) == 2, executor.started
+    assert "together-" not in executor.started[1][1]
