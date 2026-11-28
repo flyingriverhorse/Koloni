@@ -115,7 +115,8 @@ for a prompt in a terminal, after at most two minutes.
 ## Stage and commit
 
 - **+** on a file stages it, **−** takes it out again. **Stage all except secrets** (the `+` on the
-  **Changes** line) and **Unstage all** do the whole list.
+  **Changes** line) and **Unstage all** do the whole list - past 5,000 files, in pieces one after another
+  (as **Discard all changes** does), with one question for what they answered.
 - Write a message and press **Commit N staged**. The commit is yours: your name and e-mail, your
   repository's hooks.
 - Under **More**: **Sign off** adds a `Signed-off-by` line; **Amend the last commit** changes the last
@@ -209,8 +210,10 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+
+A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
 says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a

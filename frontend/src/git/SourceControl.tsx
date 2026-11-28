@@ -130,10 +130,17 @@ function useGitState(projectId: string) {
 }
 
 type Ask = ReturnType<typeof useConfirm>['ask']
+// The most files one request names (`schemas_git.MOST_PATHS`): a longer list goes in pieces, one after another.
+const MOST_PATHS = 5000
+const pieces = (paths: string[]) =>
+  Array.from({ length: Math.ceil(paths.length / MOST_PATHS) }, (_, at) =>
+    paths.slice(at * MOST_PATHS, (at + 1) * MOST_PATHS),
+  )
 type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: boolean; anyway?: boolean }
 
 /**
- * What the bar's buttons do. Each is one request from the page; git is read again after it, whatever it answered.
+ * What the bar's buttons do. Each is one request from the page (a list past `MOST_PATHS` files: a few, in a row);
+ * git is read again after it, whatever it answered.
  * What the server will not do unasked comes back as an answer, not an error - a secret left out of a stage, a file a
  * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes.
  */
@@ -142,12 +149,11 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
   const [said, setSaid] = useState<string | null>(null)
   // (what git said of a fetch, a pull or a push that went well)
   const [note, setNote] = useState<string | null>(null)
-  const send = <T,>(path: string, body?: unknown, then?: (answer: T) => void) => {
+  const doing = <T,>(work: () => Promise<T>, then?: (answer: T) => void) => {
     setWorking(true)
     setSaid(null)
     setNote(null)
-    api
-      .post<T>(`/projects/${projectId}/git/${path}`, body)
+    work()
       .then(
         answer => then?.(answer),
         error => setSaid(errorText(error)),
@@ -157,28 +163,50 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         reload()
       })
   }
+  const send = <T,>(path: string, body?: unknown, then?: (answer: T) => void) =>
+    doing(() => api.post<T>(`/projects/${projectId}/git/${path}`, body), then)
+  // A list of files, in pieces (`MOST_PATHS`): each answer, and the paths not sent - from the piece `stop` was true of.
+  const inPieces = async <T,>(path: string, paths: string[], body: object, stop = (_answer: T) => false) => {
+    const answers: T[] = []
+    const all = pieces(paths)
+    for (const [at, piece] of all.entries()) {
+      answers.push(await api.post<T>(`/projects/${projectId}/git/${path}`, { paths: piece, ...body }))
+      if (stop(answers[at])) return { answers, rest: all.slice(at).flat() }
+    }
+    return { answers, rest: [] }
+  }
   const stage = (paths: string[], secretsToo = false) =>
-    send<{ left_out: string[] }>('stage', { paths, secrets_too: secretsToo }, ({ left_out: left }) => {
-      if (left.length === 0) return
-      ask(
-        `${names(left)} may hold a secret (by its name, or it is a hard link to a file elsewhere). Once committed, a secret stays in the repository's history. Stage anyway?`,
-        'Stage anyway',
-        () => stage(left, true),
-        'Leave out',
-      )
-    })
-  const discard = (paths: string[], forGood = false) =>
-    send<GitDiscarded>('discard', { paths, for_good: forGood }, done => {
-      if (done.not_kept.length > 0)
+    doing(
+      () => inPieces<{ left_out: string[] }>('stage', paths, { secrets_too: secretsToo }),
+      ({ answers }) => {
+        const left = answers.flatMap(one => one.left_out)
+        if (left.length === 0) return
         ask(
-          `KOLONİ cannot bring ${names(done.not_kept)} back once discarded (too big, a link, a secret, or more at once than it keeps). Discard for good?`,
-          'Discard for good',
-          () => discard(paths, true),
-          'Keep',
+          `${names(left)} may hold a secret (by its name, or it is a hard link to a file elsewhere). Once committed, a secret stays in the repository's history. Stage anyway?`,
+          'Stage anyway',
+          () => stage(left, true),
+          'Leave out',
         )
-      else if (done.stayed.length > 0)
-        setSaid(`${names(done.stayed)} stayed as it is: written meanwhile, or held open by another program.`)
-    })
+      },
+    )
+  // (a piece with what cannot be kept touched nothing: it and the pieces after it wait for the one question)
+  const discard = (paths: string[], forGood = false) =>
+    doing(
+      () => inPieces<GitDiscarded>('discard', paths, { for_good: forGood }, done => done.not_kept.length > 0),
+      ({ answers, rest }) => {
+        const notKept = answers.flatMap(one => one.not_kept)
+        const stayed = answers.flatMap(one => one.stayed)
+        if (stayed.length > 0)
+          setSaid(`${names(stayed)} stayed as it is: written meanwhile, or held open by another program.`)
+        if (notKept.length > 0)
+          ask(
+            `KOLONİ cannot bring ${names(notKept)} back once discarded (too big, a link, a secret, or more at once than it keeps). Discard for good?`,
+            'Discard for good',
+            () => discard(rest, true),
+            'Keep',
+          )
+      },
+    )
   const commit = (body: CommitBody, done: () => void) =>
     send<GitCommitted>('commit', body, answer => {
       if (answer.commit) done()
@@ -223,7 +251,7 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     stage,
     discard,
     commit,
-    unstage: (paths: string[]) => send('unstage', { paths }),
+    unstage: (paths: string[]) => doing(() => inPieces('unstage', paths, {})),
     bringBack: (id: string) => send(`discards/${id}/undo`),
     // Stashes: set aside (the new files too where asked), bring one back, drop one - each by the commit it is.
     stash: (untracked: boolean) => send<GitSynced>('stash', { untracked }, answer => setNote(answer.said || null)),
