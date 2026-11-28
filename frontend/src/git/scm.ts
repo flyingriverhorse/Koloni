@@ -50,6 +50,7 @@ export function letterOf(entry: GitEntry): { letter: string; words: string; tone
 /** "↑2 ↓0 · origin/main" - how far the branch is from its upstream as git knows here; nothing is fetched to say it. */
 export function upstreamLine(git: GitState): string {
   if (!git.upstream) return git.branch ? 'not on a remote yet' : ''
+  if (!git.born) return `${git.upstream} (no commit yet)`
   return git.ahead === null || git.behind === null
     ? `${git.upstream} (gone)`
     : `↑${git.ahead} ↓${git.behind} · ${git.upstream}`

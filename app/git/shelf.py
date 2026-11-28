@@ -17,8 +17,12 @@ PARTLY_BACK = (
     "it did not go back on cleanly - a conflict, or a file in the way: part of it may be in "
     "the folder now, and the stash is kept"
 )
+BACK_NOT_DROPPED = "it is back in the folder, but the stash was not dropped"
+KOLONI_STAYS = "not set aside, as nothing in .koloni/ is - KOLONİ's own, it stays as it is"
 STASH_MESSAGE = 200
 MOST_STASHES = 100
+# What a stash KOLONİ makes never holds: KOLONİ's own folder (`:/`-rooted, any case).
+NOT_KOLONI = ":(exclude,top,icase).koloni"
 
 
 def stashes(project: Path) -> list[dict] | None:
@@ -35,6 +39,7 @@ def stashes(project: Path) -> list[dict] | None:
             "stash",
             "list",
             "-z",
+            *core.READ_PLAIN,
             f"--max-count={core.MOST_STASHES}",
             "--format=%H%x1f%ct%x1f%gs",
         )
@@ -45,6 +50,8 @@ def stashes(project: Path) -> list[dict] | None:
     found = []
     for index, one in enumerate(part for part in listed.split("\0") if part.strip()):
         sha, at, message = (one.strip().split("\x1f") + ["", ""])[:3]
+        if not core.AN_ID.fullmatch(sha):
+            break  # (not a line of this format: nothing after it is trusted)
         found.append(
             {
                 "index": index,
@@ -59,8 +66,9 @@ def stashes(project: Path) -> list[dict] | None:
 def _stash(project: Path, git: str, *args: str, seconds: float | None = None):
     """`git stash ...` in the project, as `_in` runs git - but for its telling git that every
     pathspec is literal: stash has pathspecs of its own (":/", the whole tree, for the new files
-    of `--include-untracked`), and read literally they name nothing. No pathspec is given here:
-    a stash is named by its place, found from its commit (`_nth`)."""
+    of `--include-untracked`), and read literally they name nothing. The one pathspec given here
+    is KOLONİ's own (`NOT_KOLONI`); a stash is named by its place, found from its commit
+    (`_nth`)."""
     return core.run(
         [git, "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", *args],
         project,
@@ -68,32 +76,41 @@ def _stash(project: Path, git: str, *args: str, seconds: float | None = None):
     )
 
 
-def _nth(project: Path, git: str, sha: str) -> str:
-    """The stash that is this commit, as git names it now (`stash@{n}`). Refused where none is:
-    the list moved since it was read."""
-    code, out, _said = core._in(project, git, "stash", "list", "-z", "--format=%H")
-    held = [one.strip() for one in out.decode("ascii", "replace").split("\0") if one.strip()]
+def _nth(project: Path, git: str, sha: str) -> tuple[str, dict[str, str]]:
+    """The stash that is this commit, as git names it now (`stash@{n}`), and what was said of
+    each stash then (`%gs`, by its commit). Refused where none is: the list moved since it was
+    read."""
+    code, out, _said = core._in(
+        project, git, "stash", "list", "-z", *core.READ_PLAIN, "--format=%H%x1f%gs"
+    )
+    rows = [
+        one.strip().split("\x1f", 1) + [""] for one in out.decode("utf-8", "replace").split("\0")
+    ]
+    held = [row[0] for row in rows if row[0]]
     if code != 0 or not sha or sha not in held:
         raise core.Refused(core.NO_SUCH_STASH)
-    return f"stash@{{{held.index(sha)}}}"
+    return f"stash@{{{held.index(sha)}}}", {row[0]: row[1] for row in rows}
 
 
 def stash_put(
     project: Path, message: str = "", untracked: bool = False, no_hooks: Path | None = None
 ) -> str:
     """Set aside what is changed in the folder and the index (`git stash push`), with the new
-    files too where `untracked` - the folder is then as the last commit has it. `message`: one
-    line of the user's for the list. What git said. Refused where there is nothing to set aside,
-    or by git in its words. `no_hooks`: as `stage`'s."""
+    files too where `untracked` - the folder is then as the last commit has it, but for
+    `.koloni/`: KOLONİ's own is never set aside (`NOT_KOLONI`), and what of it stays is said
+    (`KOLONI_STAYS`). `message`: one line of the user's for the list. What git said. Refused
+    where there is nothing else to set aside, or by git in its words. `no_hooks`: as `stage`'s."""
     said = " ".join(message.split())[: core.STASH_MESSAGE]
     git, _folder = core.repository(project)
     seen = core.state(project)
     if seen is None:
         raise core.Refused(core.NO_ANSWER_HERE)
-    if not (seen["staged"] or seen["changed"] or seen["conflicted"]) and not (
-        untracked and seen["untracked"]
-    ):
-        raise core.Refused(core.NOTHING_TO_STASH)
+    lists = ("staged", "changed", "conflicted", *(["untracked"] if untracked else []))
+    paths = [one["path"] for name in lists for one in seen[name]]
+    stays = sorted({path for path in paths if path.casefold().startswith(".koloni/")})
+    stayed = f"\n{core.KOLONI_STAYS}: {', '.join(stays)[:500]}" if stays else ""
+    if len(stays) == len(set(paths)):
+        raise core.Refused(core.NOTHING_TO_STASH + stayed)
     with core._hookless(no_hooks) as hooks:
         code, out, err = core._stash(
             project,
@@ -103,11 +120,13 @@ def stash_put(
             "push",
             *(["--include-untracked"] if untracked else []),
             *([f"--message={said}"] if said else []),
+            "--",
+            core.NOT_KOLONI,
             seconds=core.COMMIT_SECONDS,
         )
     if code != 0:
         raise core.Refused(f"git stash failed: {core._text(out, err)[-core.TAIL :]}")
-    return core._text(out, err)[-core.TAIL :]
+    return core._text(out, err)[-core.TAIL :] + stayed
 
 
 def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | None = None) -> str:
@@ -116,7 +135,8 @@ def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | Non
     drop it once it went on cleanly. What git said. Where it does not go on cleanly - a conflict,
     a file in the way - part of it may be in the folder, the stash is kept, `state` lists the
     files in conflict, and that is said (`PARTLY_BACK`) with git's words. Refused where there is
-    no such stash any more."""
+    no such stash any more - and, popped, where it went back on but was not dropped
+    (`BACK_NOT_DROPPED`). `no_hooks`: as `stage`'s, for the drop too."""
     git, _folder = core.repository(project)
     core._nth(project, git, sha)  # (a stash still: not any commit of that id)
     with core._hookless(no_hooks) as hooks:
@@ -126,21 +146,46 @@ def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | Non
     if code != 0:
         raise core.Refused(f"{core.PARTLY_BACK}:\n{core._text(out, err)[-core.TAIL :]}")
     if pop:
-        core.stash_drop(project, sha)
+        try:
+            core.stash_drop(project, sha, no_hooks)
+        except core.Refused as refused:
+            raise core.Refused(f"{core.BACK_NOT_DROPPED}: {refused}") from None
     return core._text(out, err)[-core.TAIL :]
 
 
-def stash_drop(project: Path, sha: str) -> None:
+def stash_drop(project: Path, sha: str, no_hooks: Path | None = None) -> None:
     """Drop the stash that is commit `sha`: what it holds is gone for good. git drops a stash by
-    its place in the list, which moves as stashes come and go: what it says it dropped is held
-    against `sha`, and another one - a stash that came in the moment between - is put back
-    (`git stash store`) and the drop refused. Refused where there is no such stash any more."""
+    its place in the list, which moves as stashes come and go: the id git says it dropped (on its
+    output; a hook's words go to its errors) is held against `sha`, and another one - a stash that
+    came in the moment between - is put back on top (`git stash store`), with what was said of it,
+    and the drop refused; where it cannot be put back its id is said, to bring it back by. Where
+    git names no id the drop is said to have failed, with git's words: it may be gone. Refused
+    where there is no such stash any more. `no_hooks`: as `stage`'s."""
     git, _folder = core.repository(project)
-    code, out, err = core._stash(project, git, "stash", "drop", core._nth(project, git, sha))
-    said = core._text(out, err)
+    place, said_of = core._nth(project, git, sha)
+    with core._hookless(no_hooks) as hooks:
+        code, out, err = core._stash(project, git, *hooks, "stash", "drop", place)
+        if code != 0:
+            raise core.Refused(f"git stash failed: {core._text(out, err)[-core.TAIL :]}")
+        dropped = core.AN_ID.findall(out.decode("ascii", "replace"))
+        if sha in dropped:
+            return
+        if len(dropped) != 1:
+            raise core.Refused(
+                f"git dropped {place} and did not say which stash that was - read the list "
+                f"again: {core._text(out, err)[-core.TAIL :]}"
+            )
+        (other,) = dropped
+        if other not in said_of:  # (it came after the list was read: its commit says it too)
+            told = core._in(project, git, "log", "-1", *core.READ_PLAIN, "--format=%s", other, "--")
+            said_of[other] = told[1].decode("utf-8", "replace").strip()
+        code, out, err = core._stash(
+            project, git, *hooks, "stash", "store", f"--message={said_of[other]}", other
+        )
     if code != 0:
-        raise core.Refused(f"git stash failed: {said[-core.TAIL :]}")
-    dropped = said.rsplit("(", 1)[-1].split(")", 1)[0].strip()  # "Dropped stash@{0} (<sha>)"
-    if dropped != sha and len(dropped) == len(sha):
-        core._stash(project, git, "stash", "store", "-m", "put back by KOLONI", dropped)
-        raise core.Refused(core.NO_SUCH_STASH)
+        raise core.Refused(
+            f"git dropped another stash, one that came in meanwhile, and could not put it back: "
+            f"it is commit {other} (git stash store {other} brings it back) - "
+            f"{core._text(out, err)[-core.TAIL :]}"
+        )
+    raise core.Refused(core.NO_SUCH_STASH)

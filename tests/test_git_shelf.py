@@ -1,13 +1,26 @@
 """Source Control's stashes (0.1.11, `app.git.shelf`): what is set aside, setting aside, bringing
 back, dropping - a stash named by the commit it is, not by its place in the list. Real git."""
 
+import subprocess
+
 import pytest
+from pydantic import ValidationError
 
 from app import git
+from app.schemas_git import GitStashPickIn
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
 
 pytestmark = needs_git
+
+
+def marker(path, *, writes_to):
+    """A program of the repository's (a hook, a signing program) that only leaves a mark wherever it
+    runs - so a test sees whether it ran, and nothing real is started."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(f'#!/bin/sh\necho ran >> "{writes_to.as_posix()}"\n'.encode())
+    path.chmod(0o755)
+    return writes_to
 
 
 @pytest.fixture
@@ -134,28 +147,189 @@ def test_a_stash_is_brought_back_by_its_commit_whatever_came_meanwhile(repo, mon
     assert (repo / "b.txt").read_bytes() == b"b\n"
 
 
-def test_a_drop_that_hit_another_stash_puts_it_back_and_is_refused(repo, monkeypatch):
-    """git drops by place: where a stash came in the moment between, what was dropped is held
-    against what was asked for - another one is stored back, and nothing is lost."""
-    (repo / "a.txt").write_bytes(b"to drop\n")
-    git.stash_put(repo, "to drop")
-    asked = git.stashes(repo)[0]["sha"]
-    nth = git._nth
+def came_meanwhile(repo, monkeypatch) -> list[str]:
+    """Another stash comes in between the look at the list and the drop: its id, once it came."""
+    came, nth = [], git._nth
 
     def meanwhile(project, exe, sha):
         found = nth(project, exe, sha)
         (repo / "b.txt").write_bytes(b"came meanwhile\n")
         run(repo, "stash", "push", "-q", "-m", "came meanwhile")
+        came.append(run(repo, "rev-parse", "stash@{0}"))
         return found  # (the place it had: another stash stands there now)
 
     monkeypatch.setattr(git, "_nth", meanwhile)
+    return came
+
+
+def test_a_drop_that_hit_another_stash_puts_it_back_and_is_refused(repo, monkeypatch):
+    """git drops by place: where a stash came in the moment between, what was dropped is held
+    against what was asked for - another one is stored back, with what was said of it, and nothing
+    is lost. git's own line is what is read: words in brackets after it change nothing."""
+    (repo / "a.txt").write_bytes(b"to drop\n")
+    git.stash_put(repo, "to drop")
+    asked = git.stashes(repo)[0]["sha"]
+    came_meanwhile(repo, monkeypatch)
+    stash = git._stash
+
+    def with_more_said(project, exe, *args, **more):
+        code, out, err = stash(project, exe, *args, **more)
+        return code, out + (b"(and a word in brackets)\n" if "drop" in args else b""), err
+
+    monkeypatch.setattr(git, "_stash", with_more_said)
     assert refused(git.stash_drop, repo, asked) == git.NO_SUCH_STASH
-    monkeypatch.setattr(git, "_nth", nth)
     held = git.stashes(repo)
     assert asked in [one["sha"] for one in held] and len(held) == 2
-    newer = next(one["sha"] for one in held if one["sha"] != asked)
-    git.stash_apply(repo, newer)
+    # (put back on top, as what it was: not a stash of another name)
+    assert [one["message"] for one in held] == ["On main: came meanwhile", "On main: to drop"]
+    git.stash_apply(repo, held[0]["sha"])
     assert (repo / "b.txt").read_bytes() == b"came meanwhile\n"
+
+
+def test_a_stash_dropped_by_mistake_that_cannot_be_put_back_is_named(repo, monkeypatch):
+    """Where git will not store the other stash again, its commit's id is said: it can still be
+    brought back by it, and nothing is lost unsaid. Where git does not say which one it dropped,
+    the drop is said to have failed, with what git said."""
+    (repo / "a.txt").write_bytes(b"to drop\n")
+    git.stash_put(repo, "to drop")
+    asked = git.stashes(repo)[0]["sha"]
+    came = came_meanwhile(repo, monkeypatch)
+    stash = git._stash
+
+    def no_store(project, exe, *args, **more):
+        if "store" in args:
+            return 1, b"", b"error: cannot lock ref 'refs/stash'"
+        return stash(project, exe, *args, **more)
+
+    monkeypatch.setattr(git, "_stash", no_store)
+    said = refused(git.stash_drop, repo, asked)
+    assert came[0] in said and "cannot lock ref" in said
+    assert [one["sha"] for one in git.stashes(repo)] == [asked]
+    monkeypatch.setattr(git, "_stash", lambda *args, **more: (0, b"Dropped it\n", b""))
+    said = refused(git.stash_drop, repo, asked)
+    assert "Dropped it" in said and said != git.NO_SUCH_STASH
+
+
+def test_a_pop_whose_drop_is_refused_says_it_is_back_and_kept(repo, monkeypatch):
+    (repo / "a.txt").write_bytes(b"set aside\n")
+    git.stash_put(repo, "mine")
+    sha = git.stashes(repo)[0]["sha"]
+    stash = git._stash
+
+    def dropped_meanwhile(project, exe, *args, **more):
+        done = stash(project, exe, *args, **more)
+        if "apply" in args:
+            run(repo, "stash", "drop", "-q")
+        return done
+
+    monkeypatch.setattr(git, "_stash", dropped_meanwhile)
+    said = refused(git.stash_apply, repo, sha, pop=True)
+    assert said.startswith(git.BACK_NOT_DROPPED) and git.NO_SUCH_STASH in said
+    assert (repo / "a.txt").read_bytes() == b"set aside\n"
+
+
+def test_a_pop_and_a_drop_without_the_repository_s_hooks_run_none(repo, tmp_path):
+    """The Orchestrator's tool brings back and drops with none of the repository's hooks (a
+    `reference-transaction` hook runs where the last stash is dropped: the list's ref goes); the
+    user's own click runs theirs."""
+    (repo / "a.txt").write_bytes(b"one\n")
+    git.stash_put(repo, "one")
+    ran = marker(repo / ".git" / "hooks" / "reference-transaction", writes_to=tmp_path / "ran.txt")
+    git.stash_drop(repo, git.stashes(repo)[0]["sha"])
+    assert ran.exists()  # (the hook is there, and runs at such a drop)
+    ran.unlink()
+    no_hooks = tmp_path / "no-hooks"
+    for said in (b"two\n", b"three\n"):
+        (repo / "a.txt").write_bytes(said)
+        git.stash_put(repo, said.decode().strip(), no_hooks=no_hooks)
+        (only,) = git.stashes(repo)
+        if said == b"two\n":
+            git.stash_apply(repo, only["sha"], pop=True, no_hooks=no_hooks)
+            assert (repo / "a.txt").read_bytes() == b"two\n"
+            run(repo, "checkout", "--", "a.txt")
+        else:
+            git.stash_drop(repo, only["sha"], no_hooks)
+    assert git.stashes(repo) == [] and not ran.exists()
+
+
+def test_the_stashes_are_read_with_no_signing_program_run_and_in_utf_8(repo, tmp_path, monkeypatch):
+    """A stash's commit may carry a signature, and the repository's settings may say to show one
+    (`log.showSignature`, with a program of its own) and to write the list in another encoding:
+    the list is read in UTF-8, with no program of the repository's run."""
+    monkeypatch.setenv("GNUPGHOME", str(tmp_path / "gnupg"))  # (no gpg of the user's, ever)
+    ran = marker(tmp_path / "fake-gpg", writes_to=tmp_path / "ran.txt")
+    run(repo, "config", "gpg.program", (tmp_path / "fake-gpg").as_posix())
+    (repo / "a.txt").write_bytes(b"x\n")
+    git.stash_put(repo, "plain")
+    head, _, said = run(repo, "cat-file", "commit", "stash@{0}").partition("\n\n")
+    signature = " -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAd\n -----END PGP SIGNATURE-----"
+    signed = f"{head}\ngpgsig{signature}\n\n{said}\n".encode()
+    made = subprocess.run(
+        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+        cwd=repo,
+        input=signed,
+        capture_output=True,
+        check=True,
+    )
+    sha = made.stdout.decode().strip()
+    run(repo, "stash", "store", "-m", "signed", sha)
+    run(repo, "config", "log.showSignature", "true")
+    subprocess.run(["git", "stash", "list"], cwd=repo, capture_output=True)
+    assert ran.exists()  # (git itself would run it)
+    ran.unlink()
+    run(repo, "config", "i18n.logOutputEncoding", "UTF-16")
+    assert [one["message"] for one in git.stashes(repo)] == ["signed", "On main: plain"]
+    assert git._nth(repo, git.find(), sha)[0] == "stash@{0}"
+    git.stash_drop(repo, sha)
+    assert [one["message"] for one in git.stashes(repo)] == ["On main: plain"]
+    assert not ran.exists()
+
+
+def test_what_is_in_dot_koloni_is_never_set_aside(repo):
+    """KOLONİ's own folder is not touched: a stash KOLONİ makes leaves `.koloni/` as it is - new
+    files and changed ones - and says so. A file that stands where a stash's new file would come
+    back stays as it is, and the stash is kept."""
+    (repo / ".koloni").mkdir()
+    (repo / ".koloni" / "settings.json").write_bytes(b"{}\n")
+    run(repo, "add", ".koloni")
+    run(repo, "commit", "-q", "-m", "settings")
+    (repo / ".koloni" / "settings.json").write_bytes(b'{"mine": 1}\n')
+    (repo / ".koloni" / "rules.md").write_bytes(b"my rules\n")
+    assert refused(git.stash_put, repo, untracked=True).startswith(git.NOTHING_TO_STASH)
+    (repo / "notes.md").write_bytes(b"notes\n")
+    (repo / "a.txt").write_bytes(b"changed\n")
+    said = git.stash_put(repo, untracked=True)
+    assert git.KOLONI_STAYS in said and ".koloni/rules.md" in said
+    assert (repo / ".koloni" / "rules.md").read_bytes() == b"my rules\n"
+    assert (repo / ".koloni" / "settings.json").read_bytes() == b'{"mine": 1}\n'
+    assert not (repo / "notes.md").exists() and (repo / "a.txt").read_bytes() == b"a\n"
+    (only,) = git.stashes(repo)
+    assert run(repo, "show", "--name-only", "--format=", f"{only['sha']}^3") == "notes.md"
+    assert run(repo, "diff", "--name-only", f"{only['sha']}^1", only["sha"]) == "a.txt"
+    (repo / "notes.md").write_bytes(b"written since\n")
+    assert refused(git.stash_apply, repo, only["sha"], pop=True).startswith(git.PARTLY_BACK)
+    assert (repo / "notes.md").read_bytes() == b"written since\n" and len(git.stashes(repo)) == 1
+
+
+def test_a_repository_of_sha_256_ids_has_its_stashes(tmp_path, repo):
+    fresh = tmp_path / "sha256"
+    made = subprocess.run(
+        ["git", "init", "-q", "--object-format=sha256", "-b", "main", str(fresh)],
+        capture_output=True,
+    )
+    if made.returncode != 0:
+        pytest.skip("this git makes no repository of SHA-256 ids")
+    (fresh / "a.txt").write_bytes(b"a\n")
+    repository(fresh)
+    (fresh / "a.txt").write_bytes(b"set aside\n")
+    git.stash_put(fresh, "mine")
+    (only,) = git.stashes(fresh)
+    assert len(only["sha"]) == 64 and GitStashPickIn(sha=only["sha"]).sha == only["sha"]
+    git.stash_apply(fresh, only["sha"], pop=True)
+    assert git.stashes(fresh) == [] and (fresh / "a.txt").read_bytes() == b"set aside\n"
+    for odd in ("a" * 41, "a" * 63, "A" * 64):
+        with pytest.raises(ValidationError):
+            GitStashPickIn(sha=odd)
 
 
 def test_what_is_said_of_a_stash_is_one_cut_line(repo):

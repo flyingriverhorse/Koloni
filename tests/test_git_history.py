@@ -1,6 +1,8 @@
 """Source Control's history (0.1.11, `app.git.history`): the last commits HEAD holds, read only -
 what a commit says of itself shown as one cut line of text. Real git."""
 
+import subprocess
+
 import pytest
 
 from app import git
@@ -121,3 +123,41 @@ def test_a_remote_s_branch_and_a_tag_are_named_by_their_short_names(repo):
     run(repo, "tag", "v0.1")
     run(repo, "stash", "list")  # (no stash: nothing of one among the refs either)
     assert sorted(git.log(repo)[0]["refs"]) == ["HEAD", "main", "origin/main", "tag: v0.1"]
+
+
+def test_a_branch_named_as_a_remote_s_or_as_head_cannot_pass_for_one(repo):
+    """Any command can make a branch `origin/main` or a ref `refs/heads/HEAD`: such a branch is
+    named as git tells it apart (`heads/origin/main`), never as the remote's branch or as HEAD -
+    and what a remote's HEAD points at is no label of its own."""
+    old = run(repo, "rev-parse", "HEAD")
+    new = commit(repo, "b.txt")
+    run(repo, "remote", "add", "up", str(repo.parent / "nowhere.git"))  # (never reached)
+    run(repo, "update-ref", "refs/remotes/origin/main", new)
+    run(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    run(repo, "branch", "origin/main", old)
+    run(repo, "branch", "up/x", old)
+    run(repo, "update-ref", "refs/remotes/HEAD", old)
+    run(repo, "update-ref", "refs/heads/HEAD", old)
+    newest, oldest = git.log(repo)
+    assert sorted(newest["refs"]) == ["HEAD", "main", "origin/main"]
+    assert sorted(oldest["refs"]) == ["heads/HEAD", "heads/origin/main", "heads/up/x"]
+
+
+def test_the_history_is_read_in_utf_8_whatever_the_repository_says(repo):
+    commit(repo, "b.txt", "Bir değişiklik")
+    run(repo, "config", "i18n.logOutputEncoding", "UTF-16")
+    assert [one["subject"] for one in git.log(repo)] == ["Bir değişiklik", "as it was"]
+
+
+def test_a_repository_of_sha_256_ids_has_its_history(tmp_path, repo):
+    fresh = tmp_path / "sha256"
+    made = subprocess.run(
+        ["git", "init", "-q", "--object-format=sha256", "-b", "main", str(fresh)],
+        capture_output=True,
+    )
+    if made.returncode != 0:
+        pytest.skip("this git makes no repository of SHA-256 ids")
+    (fresh / "a.txt").write_bytes(b"a\n")
+    repository(fresh)
+    (only,) = git.log(fresh)
+    assert len(only["sha"]) == 64 and only["refs"] == ["HEAD", "main"]

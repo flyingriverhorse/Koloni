@@ -7858,15 +7858,17 @@ export interface components {
         };
         /**
          * GitStateOut
-         * @description The repository as the Source Control bar shows it (`git.state`). `busy`: why nothing is
-         *     discarded now, and a commit asks first - a turn of the project at work, a Take in that
-         *     waits.
+         * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
+         *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
+         *     the project at work, a Take in that waits.
          */
         GitStateOut: {
             /** Ahead */
             ahead: number | null;
             /** Behind */
             behind: number | null;
+            /** Born */
+            born: boolean;
             /** Branch */
             branch: string | null;
             /** Busy */

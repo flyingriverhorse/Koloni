@@ -67,12 +67,17 @@ AWAY_TOLD = (
 
 
 def branch_held(
-    session: Session, project_id: str, but_run: str | None = None, copies: bool = False
+    session: Session,
+    project_id: str,
+    but_run: str | None = None,
+    copies: bool = False,
+    but_agent: str | None = None,
 ) -> tuple[str, str] | None:
     """K-dallar: whose work a switch of the project's branch would go under, and why in the
     git map's words, with what to do - an agent at work in a turn of the project that is not
-    over (but `but_run`, the asking agent's own: there only one at work in a copy, `copies`),
-    a Take in that waits, or a kept copy. None for none."""
+    over (but `but_run`, the asking agent's own: there only one at work in a copy, `copies`, or
+    any but the asking agent itself, `but_agent`), a Take in that waits, or a kept copy. None
+    for none."""
     runs = (
         select(Run.id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -85,6 +90,8 @@ def branch_held(
             whose_work,
             and_(Agent.run_id == (but_run or ""), Agent.copy["state"].as_string() == "own"),
         )
+    if but_agent:
+        whose_work = or_(whose_work, and_(Agent.run_id == (but_run or ""), Agent.id != but_agent))
     found = session.execute(
         select(Agent.name, Agent.role_name)
         .where(whose_work, Agent.status.not_in(AGENT_TERMINAL))

@@ -28,6 +28,7 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
+from tests.test_proof_background_scenarios import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -855,6 +856,69 @@ def test_a_stash_is_dropped_only_on_a_card_at_full_auto_too_and_by_its_id(
     assert len(git.stashes(repo)) == 1
 
 
+def test_the_tool_s_pop_and_drop_run_no_hook_of_the_repository(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    tmp_path,
+):
+    """A drop writes a ref: a `reference-transaction` hook would run at it, unasked at Full auto."""
+    for said in ("first\n", "second\n"):
+        (repo / "a.txt").write_text(said)
+        git.stash_put(repo, said.strip())
+    second, first = (one["sha"] for one in git.stashes(repo))
+    ran = tmp_path / "hook-ran.txt"
+    hook = repo / ".git" / "hooks" / "reference-transaction"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(f'#!/bin/sh\necho "$1" >> "{ran.as_posix()}"\n'.encode())
+    hook.chmod(0o755)
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stash", "what": "pop", "stash": first[:12]},
+            {"action": "stash", "what": "drop", "stash": second[:12]},
+        ),
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 2) == f"Dropped {second[:12]}.", commands(client)
+    assert git.stashes(repo) == [] and (repo / "a.txt").read_text() == "first\n"
+    assert not ran.exists(), ran.read_text()
+
+
+def test_the_tool_s_stash_is_not_made_under_an_agent_s_work_in_the_project(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """A stash takes the changed files out of the folder: not while another agent - of this very
+    turn too - works there, as the bar's stash is not; said in the bar's words."""
+    from app.db.models import Agent
+
+    (repo / "a.txt").write_text("half-done work\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stash", "what": "save"}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    coder = Agent(
+        run_id=run_id, role_name="Coder", name="Coder", tools=[], depth=1, status="running"
+    )
+    with client.app.state.session_factory() as session:
+        session.add(coder)
+        session.commit()
+        coder_id = coder.id
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    until(lambda: len(model.calls_of["Lead"]) > 1)
+    assert told(model, 1) == "Coder is at work — wait for the turn to end"
+    assert (repo / "a.txt").read_text() == "half-done work\n" and git.stashes(repo) == []
+    with client.app.state.session_factory() as session:  # (its work is over: the turn may end)
+        session.get_one(Agent, coder_id).status = "completed"
+        session.commit()
+    wait_run(client, cid, run_id)
+
+
 # --- log ---------------------------------------------------------------------------------------
 
 
@@ -907,3 +971,8 @@ def test_status_says_an_upstream_that_is_gone_as_the_bar_does(repo):  # noqa: F8
     run(repo, "update-ref", "-d", "refs/remotes/origin/main")
     said = _texts(git.state(repo))
     assert "upstream origin/main (gone)" in said and "None" not in said
+    # (a branch with no commit yet has nothing to count either: said as that, not as gone)
+    run(repo, "switch", "-q", "--orphan", "fresh")
+    run(repo, "config", "branch.fresh.remote", "origin")
+    run(repo, "config", "branch.fresh.merge", "refs/heads/main")
+    assert "On fresh, upstream origin/main (no commit yet)." in _texts(git.state(repo))

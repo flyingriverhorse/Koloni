@@ -545,8 +545,10 @@ from app.git.copies import (  # noqa: E402, F401
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,
+    AN_ID,
     LOG_MOST,
     NAME_MOST,
+    READ_PLAIN,
     SUBJECT_MOST,
     _refs,
     log,
@@ -641,8 +643,11 @@ from app.git.secrets import (  # noqa: E402, F401
     holding,
 )
 from app.git.shelf import (  # noqa: E402, F401
+    BACK_NOT_DROPPED,
+    KOLONI_STAYS,
     MOST_STASHES,
     NO_SUCH_STASH,
+    NOT_KOLONI,
     NOTHING_TO_STASH,
     PARTLY_BACK,
     STASH_MESSAGE,

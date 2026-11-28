@@ -156,7 +156,9 @@ def _entry(path: str, letter: str, was: str | None = None, shown: bool = True) -
 def _branch_line(seen: dict, field: str) -> None:
     """One `# ...` line of `status --porcelain=v2 --branch --show-stash` into `seen`."""
     key, _, value = field.removeprefix("# ").partition(" ")
-    if key == "branch.head":
+    if key == "branch.oid":
+        seen["born"] = value != "(initial)"
+    elif key == "branch.head":
         seen["detached"] = value == "(detached)"
         seen["branch"] = None if seen["detached"] else value
     elif key == "branch.upstream":
@@ -174,6 +176,7 @@ def _parsed(listed: str) -> dict:
     seen: dict = {
         "branch": None,
         "detached": False,
+        "born": True,
         "upstream": None,
         "ahead": None,
         "behind": None,
@@ -213,7 +216,8 @@ def _parsed(listed: str) -> dict:
 
 def state(project: Path) -> dict | None:
     """The repository as the Source Control bar shows it: the branch (None where HEAD is on none:
-    `detached`), its upstream and how far ahead and behind it is as git knows here (nothing is
+    `detached`; `born` False where it has no commit yet - nothing to count against an upstream),
+    its upstream and how far ahead and behind it is as git knows here (nothing is
     fetched), what is staged, changed, untracked and in conflict - each by its path, one letter
     and whether its name is a secret's -, what is under way (a merge, a rebase), how many
     stashes (None: this git does not say), and who the user is to git. Read only, in one

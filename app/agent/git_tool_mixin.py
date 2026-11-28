@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git, git_looks, injection, parked, raw, stories
+from app.agent.away_mixin import branch_held
 from app.agent.ctx import Ctx
 from app.command_runner import refused_by_rule, rejected
 from app.commands import held_back, web_off_reason
@@ -112,6 +113,8 @@ def _texts(seen: dict) -> str:
         + (
             ", on no remote yet"
             if not seen["upstream"]
+            else f", upstream {seen['upstream']} (no commit yet)"
+            if not seen["born"]
             # (as the bar says it: the branch it followed is not there as git knows here)
             else f", upstream {seen['upstream']} (gone)"
             if seen["ahead"] is None or seen["behind"] is None
@@ -257,8 +260,13 @@ class GitToolMixin:
         before = await asyncio.to_thread(standing_files, ctx.root or ".")
         passed = self._git_passed(ctx)
         withheld = self._git_withheld(passed, action)
-        # (a switch holds the project's one way in, as the git map's does: no turn starts under it)
-        held = self.switching(ctx.root or ".") if action == "branch" else contextlib.nullcontext()
+        # (a switch and a stash hold the project's one way in, as the git map's and the bar's
+        # do: no turn starts under them)
+        held = (
+            self.switching(ctx.root or ".")
+            if action in ("branch", "stash")
+            else contextlib.nullcontext()
+        )
 
         def do() -> str:
             token = git.WITHHELD.set(withheld)
@@ -273,6 +281,11 @@ class GitToolMixin:
             # the secrets KOLONİ knows, the values of the environment's secret variables and of
             # what the project passes its commands)
             async with held:
+                # (a stash takes changed files out of the folder - a drop touches none: not under
+                # another agent's work, as the bar's is not)
+                busy = action == "stash" and not line.startswith("git stash drop ")
+                if busy and (why := self._git_busy(ctx)):
+                    raise git.Refused(why)
                 said = await asyncio.to_thread(do)
             code, done = 0, stories.masked(said, passed)
             ran = True
@@ -289,6 +302,19 @@ class GitToolMixin:
             self._git_ended(ctx, command_id, code, done)
             await self._own_command_looked(ctx, call_id, line, before, since, ran, True)
         return ("succeeded" if code == 0 else "failed"), done
+
+    def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """Why the project's files are not to be set aside now, in the bar's words (`branch_held`,
+        as its stash reads it): an agent at work in a turn of the project - this one's too, but
+        the Orchestrator itself -, a Take in that waits. None for none."""
+        with self._factory() as session:
+            project_id = session.scalar(
+                select(Conversation.project_id).where(Conversation.id == ctx.cid)
+            )
+            held = project_id and branch_held(
+                session, project_id, ctx.run_id, but_agent=ctx.agent_id
+            )
+        return held[1] if held else None
 
     def _git_passed(self: "AgentRunner", ctx: Ctx) -> str | None:
         """The secret variables the project passes its commands, by name (`Project.pass_env`)."""
@@ -467,7 +493,7 @@ class GitToolMixin:
         if what == "drop":
 
             def drop() -> str:
-                git.stash_drop(root, sha)
+                git.stash_drop(root, sha, no_hooks)
                 return f"Dropped {sha[:12]}."
 
             return _line("git", "stash", "drop", sha[:12]), True, drop
