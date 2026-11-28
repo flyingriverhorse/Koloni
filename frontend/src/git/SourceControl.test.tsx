@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
@@ -266,6 +266,70 @@ describe('the Source Control bar', () => {
       for_good: false,
     })
   })
+
+  // (thousands of rows: looked up by their label, not by role - a role query over them takes a minute; and each
+  // render of them is slow, under CI's coverage the more: a wait of its own)
+  const slow = { timeout: 20_000 }
+  const button = (label: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  const question = () =>
+    waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[role="alertdialog"]')
+      expect(found).not.toBeNull()
+      return found!
+    }, slow)
+
+  it('sends a list past 5000 files in pieces, one after another, and asks once of what they answered', async () => {
+    const many = Array.from({ length: 5001 }, (_, at) => entry(`f${at}.txt`, '?'))
+    shown(state({ staged: [], changed: [], untracked: many }))
+    const post = vi.spyOn(api, 'post')
+    post.mockResolvedValueOnce({ left_out: [] }).mockResolvedValueOnce({ left_out: ['f5000.txt'] })
+    await waitFor(() => expect(button('Stage all except secrets')).not.toBeNull(), slow)
+    fireEvent.click(button('Stage all except secrets'))
+    const asked = await question()
+    expect(post.mock.calls.map(([path, body]) => [path, (body as { paths: string[] }).paths.length])).toEqual([
+      ['/projects/p1/git/stage', 5000],
+      ['/projects/p1/git/stage', 1],
+    ])
+    expect(asked).toHaveTextContent('f5000.txt may hold a secret')
+    fireEvent.click(within(asked).getByRole('button', { name: 'Leave out' }))
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull(), slow)
+    // A discard: the first piece cannot all be kept (it touched nothing) - one question, and the yes sends both.
+    post.mockReset()
+    post
+      .mockResolvedValueOnce({ discarded: [], stayed: [], not_kept: ['f4999.txt'] })
+      .mockResolvedValueOnce({ discarded: [], stayed: ['f1.txt'], not_kept: [] })
+      .mockResolvedValueOnce({ discarded: [], stayed: ['f5000.txt'], not_kept: [] })
+    await waitFor(() => expect(button('Discard all changes').disabled).toBe(false), slow)
+    fireEvent.click(button('Discard all changes'))
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Discard all' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1), slow)
+    const forGood = await question()
+    expect(forGood).toHaveTextContent('KOLONİ cannot bring f4999.txt back')
+    fireEvent.click(within(forGood).getByRole('button', { name: 'Discard for good' }))
+    await waitFor(
+      () => expect(document.querySelector('[role="alert"]')).toHaveTextContent('f1.txt, f5000.txt stayed as it is'),
+      slow,
+    )
+    const [first, ...yes] = post.mock.calls.map(([, body]) => body as { paths: string[]; for_good: boolean })
+    // (the yes sends the piece that asked again, and the one it held back)
+    expect(yes.map(one => [one.paths.length, one.for_good])).toEqual([
+      [5000, true],
+      [1, true],
+    ])
+    expect(yes[0].paths).toEqual(first.paths)
+    expect(new Set([...first.paths, ...yes[1].paths])).toEqual(new Set(many.map(one => one.path)))
+  }, 60_000)
+
+  it('unstages more than 5000 paths - a rename is two - in pieces', async () => {
+    const renamed = Array.from({ length: 2501 }, (_, at) => entry(`n${at}.txt`, 'R', { was: `o${at}.txt` }))
+    shown(state({ staged: renamed, changed: [], untracked: [] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+    await waitFor(() => expect(button('Unstage all')).not.toBeNull(), slow)
+    fireEvent.click(button('Unstage all'))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2), slow)
+    expect(post.mock.calls.map(([, body]) => (body as { paths: string[] }).paths.length)).toEqual([5000, 2])
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+  }, 60_000)
 
   it('brings a discarded change back by its id', async () => {
     shown(state({ discards: [{ id: 'd1', path: 'README.md', kind: 'changed', created_at: '2026-11-28T00:00:00' }] }))

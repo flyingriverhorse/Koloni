@@ -115,7 +115,8 @@ for a prompt in a terminal, after at most two minutes.
 ## Stage and commit
 
 - **+** on a file stages it, **−** takes it out again. **Stage all except secrets** (the `+` on the
-  **Changes** line) and **Unstage all** do the whole list.
+  **Changes** line) and **Unstage all** do the whole list - past 5,000 files, in pieces one after another
+  (as **Discard all changes** does), with one question for what they answered.
 - Write a message and press **Commit N staged**. The commit is yours: your name and e-mail, your
   repository's hooks.
 - Under **More**: **Sign off** adds a `Signed-off-by` line; **Amend the last commit** changes the last
