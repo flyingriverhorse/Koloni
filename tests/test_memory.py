@@ -16,7 +16,6 @@ from alembic import command
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app import handoff
 from app import memory as kept
 from app.agent import (
     ASK_NOT_REPORT,
@@ -34,7 +33,8 @@ from app.db.models import Memory, Project
 from app.main import create_app
 from app.model_native import CodexNativeClient
 from app.model_session import ClaudeSessionClient
-from app.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
+from app.teams import handoff
+from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
 from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
 from app.toolbox.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
@@ -1649,7 +1649,7 @@ def test_migration_0016_and_back(tmp_path):
 
 def test_every_role_has_the_memory_tools_and_they_are_no_work():
     from app.agent import COLLABORATION_TOOLS, NOT_WORK
-    from app.roles import ALL_TOOLS, BUILTIN_ROLES
+    from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 
     assert ALL_TOOLS[-2:] == NEW_TOOLS and COLLABORATION_TOOLS[-2:] == NEW_TOOLS
     assert set(NEW_TOOLS) <= NOT_WORK

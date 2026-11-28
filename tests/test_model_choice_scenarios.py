@@ -256,7 +256,7 @@ def test_a_sub_agent_is_never_opened_on_a_model_closed_to_agents(
 def test_a_teams_coordinator_is_held_to_it_too(make_client, project_dir):
     # B-385: a team's coordinator runs on the conversation's model (0083) - not one closed to them.
     from app.db.models import Conversation, Role, Team
-    from app.team import would_run
+    from app.teams.team import would_run
 
     client, _model = make_client([text("hi")])
     _close_to_agents(client)
@@ -276,7 +276,7 @@ def test_a_teams_coordinator_is_held_to_it_too(make_client, project_dir):
 
 def test_a_lead_that_may_pick_an_open_provider_is_told_so(team, wait_run, project_dir):  # noqa: F811
     # B-385 (review): with a provider open to agents in the guide, the Lead may still pick it.
-    from app.team import PICK_AN_OPEN_ONE
+    from app.teams.team import PICK_AN_OPEN_ONE
 
     client, default, fast = team([step(pick("Coder")), text("done")])
     _close_to_agents(client)
@@ -312,7 +312,7 @@ def test_a_cli_whose_model_is_closed_to_agents_runs_none_of_its_own(make_client)
 def test_a_model_of_the_roles_list_closed_to_agents_is_passed_over(team, project_dir):  # noqa: F811
     # B-385 (review): the role's own list was not held to a model's "agents: false".
     from app.db.models import Provider, Role
-    from app.team import would_run
+    from app.teams.team import would_run
 
     client, _default, _fast = team([text("hi")])
     with client.app.state.session_factory() as session:

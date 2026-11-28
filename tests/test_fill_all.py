@@ -8,7 +8,7 @@ import pytest
 from app import models_dev
 from app.api import providers as api
 from app.db.models import Provider
-from app.team import describe, guide
+from app.teams.team import describe, guide
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

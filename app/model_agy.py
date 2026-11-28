@@ -54,7 +54,7 @@ from app.model_cli import _brief, _dict, _events, _Searches, conversation, level
 from app.model_client import ModelUnavailable, OwnStop, StepResult
 from app.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
 from app.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
-from app.roles import BACKLOG
+from app.teams.roles import BACKLOG
 from app.workspace import far_or_device
 
 # The one tool its hook calls on its door (`agy_hook`): never one an agent is offered.

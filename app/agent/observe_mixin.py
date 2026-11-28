@@ -44,7 +44,7 @@ from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.extensions import mcp_client
 from app.model_client import ToolCallRequest
 from app.serialize import command_event, command_out, file_change_out
-from app.team import quoted
+from app.teams.team import quoted
 from app.workspace import secret_in_project, sha256_text, unified_diff
 
 if TYPE_CHECKING:

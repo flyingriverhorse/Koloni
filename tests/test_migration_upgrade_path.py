@@ -16,7 +16,7 @@ from pathlib import Path
 from alembic import command
 
 from app.db.session import make_engine, make_session_factory
-from app.roles import BUILTIN_ROLES, seed_builtin_roles
+from app.teams.roles import BUILTIN_ROLES, seed_builtin_roles
 from tests.test_migration_0002 import _config
 
 FIXTURE = Path(__file__).parent / "fixtures" / "upgraded-0111.db"

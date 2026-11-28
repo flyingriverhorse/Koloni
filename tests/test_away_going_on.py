@@ -13,7 +13,7 @@ from app.agent.judge_mixin import JudgeMixin
 from app.command_runner import PLANTED_REFUSED
 from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Flag, Merge, Run
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import backlog
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import edit, write

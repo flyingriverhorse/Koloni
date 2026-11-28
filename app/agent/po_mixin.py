@@ -26,9 +26,9 @@ from app.db.models import (
 from app.limits import has_room
 from app.masking import masked
 from app.providers import ask_once, mode_of
-from app.roles import LEAD, find_role
 from app.serialize import run_out
-from app.team import Entry, Would, another_account_of, asked_how_hard, quoted, would_run
+from app.teams.roles import LEAD, find_role
+from app.teams.team import Entry, Would, another_account_of, asked_how_hard, quoted, would_run
 from app.todo import backlog, stories, topics
 
 if TYPE_CHECKING:

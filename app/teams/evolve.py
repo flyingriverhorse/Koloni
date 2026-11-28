@@ -5,7 +5,7 @@ import re
 from pathlib import PurePosixPath
 
 from app import injection
-from app.board import as_data
+from app.teams.board import as_data
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _SENTENCE = re.compile(r"(?<=[.!?])\s")

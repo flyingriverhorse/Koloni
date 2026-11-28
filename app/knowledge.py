@@ -58,7 +58,7 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.project_view import UNREAD_FOLDERS
 from app.providers import mode_of
-from app.recipes import file_name
+from app.teams.recipes import file_name
 from app.toolbox import web
 from app.views import Refused
 from app.workspace import SKIP_DIRS

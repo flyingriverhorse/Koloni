@@ -18,17 +18,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, or_, select
 
-from app import (
-    away,
-    cli_surface,
-    earlier,
-    injection,
-    knowledge,
-    knows,
-    project_map,
-    raw,
-    team_requests,
-)
+from app import away, cli_surface, earlier, injection, knowledge, knows, project_map, raw
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -59,9 +49,10 @@ from app.model_client import (
 )
 from app.model_session import CliSessionClient, SessionStop
 from app.providers import mode_of
-from app.roles import LEARN, LOOKUP, find_role, shown_name
 from app.serialize import agent_out, message_out, run_out
-from app.team import ClosedToAgents, quoted, tier_of
+from app.teams import team_requests
+from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
+from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError

@@ -20,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app import memory, project_files
 from app.schemas import KoloniAsks
-from app.team import quoted
+from app.teams.team import quoted
 from app.views import Refused
 from app.workspace import SCRATCH, has_other_names
 

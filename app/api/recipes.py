@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
-from app import recipe_run, recipes
 from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit
 from app.config import is_local
@@ -29,7 +28,6 @@ from app.db.models import (
 from app.model_client import UNREACHABLE, ModelUnavailable
 from app.providers import LIST_DOWN_SECONDS, TIERS, ask_own, down_now, looked_down, mode_of
 from app.providers import Refused as RefusedClient
-from app.roles import LEAD, find_role, list_roles
 from app.schemas import (
     RecipeAgents,
     RecipeDraftIn,
@@ -39,7 +37,9 @@ from app.schemas import (
     RecipeOut,
     RecipesOut,
 )
-from app.team import askable, would_run
+from app.teams import recipe_run, recipes
+from app.teams.roles import LEAD, find_role, list_roles
+from app.teams.team import askable, would_run
 from app.views import DEVICES, Refused
 
 router = APIRouter(tags=["recipes"])

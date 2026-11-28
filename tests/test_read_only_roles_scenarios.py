@@ -18,7 +18,7 @@ import pytest
 
 from app.config import load_settings
 from app.main import create_app
-from app.team import ONLY_IN_THE_PROJECT
+from app.teams.team import ONLY_IN_THE_PROJECT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text

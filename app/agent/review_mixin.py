@@ -40,7 +40,7 @@ from app.commands import (
 )
 from app.db.models import Agent, Conversation, Message, now
 from app.model_client import ToolCallRequest
-from app.roles import BROWSER, READ, effective_tools, shown_name
+from app.teams.roles import BROWSER, READ, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
 
 if TYPE_CHECKING:

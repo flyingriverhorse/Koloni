@@ -16,7 +16,7 @@ from sqlalchemy import select
 import app.toolbox.web
 from app.db.models import Event
 from app.model_cli import ClaudeSearch, CodexSearch
-from app.roles import BROWSER
+from app.teams.roles import BROWSER
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until

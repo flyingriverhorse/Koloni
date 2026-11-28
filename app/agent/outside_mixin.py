@@ -37,9 +37,9 @@ from app.db.models import (
     project_of,
 )
 from app.extensions import mcp_client
-from app.roles import LEAD, find_role, pickable
 from app.serialize import allowed_web_out, conversation_out, web_request_out
-from app.team import quoted
+from app.teams.roles import LEAD, find_role, pickable
+from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
 from app.workspace import (

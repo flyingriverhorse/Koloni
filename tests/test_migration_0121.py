@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app.roles import BUILTIN_ROLES, HIVE_KEEPER
+from app.teams.roles import BUILTIN_ROLES, HIVE_KEEPER
 from tests.test_migration_0002 import _config
 from tests.test_migration_0109 import _role
 
@@ -65,7 +65,7 @@ def test_stock_ones_gain_spawn_agent_and_going_back_is_exact(tmp_path):
     command.upgrade(cfg, "0121")
     with sqlite3.connect(db) as conn:
         after = _held(conn)
-    # As the migration itself gives them (its frozen lists): app.roles has moved on since (51).
+    # As the migration itself gives them (its frozen lists): roles has moved on since (51).
     assert after == {name: M._with_spawn(was) for name, was in M.ROLES}
     command.downgrade(cfg, M.down_revision)
     with sqlite3.connect(db) as conn:

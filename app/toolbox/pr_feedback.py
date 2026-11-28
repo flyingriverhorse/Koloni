@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app import git, injection
 from app.commands import OutputMask
-from app.team import quoted
+from app.teams.team import quoted
 
 PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/(\d{1,9})")
 SECONDS = 30.0  # each of gh's two reads (it asks GitHub)

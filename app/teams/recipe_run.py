@@ -23,7 +23,6 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.recipes import START
 from app.schemas import (
     RecipeGraph,
     RecipeStep,
@@ -32,6 +31,7 @@ from app.schemas import (
     WhoLead,
     WhoRole,
 )
+from app.teams.recipes import START
 
 RUNNING = "running"  # its step's roles are opened, or are to be
 # At an "in" end - or a loop's rounds over with findings left (G1.2): waits for the user's word

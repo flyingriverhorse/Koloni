@@ -44,8 +44,8 @@ from app.db.models import (
     UserPreferences,
     now,
 )
-from app.roles import ALL_TOOLS, shown_name
-from app.team import quoted
+from app.teams.roles import ALL_TOOLS, shown_name
+from app.teams.team import quoted
 from app.workspace import Workspace, WorkspaceError
 
 MAX_TEXT = 500

@@ -30,7 +30,10 @@ from app.db.models import (
     now,
     settings_of,
 )
-from app.discussion import (
+from app.model_native import CodexNativeClient
+from app.providers import NotListed, allowed
+from app.serialize import discussion_out, discussion_post_out
+from app.teams.discussion import (
     NOT_BETWEEN,
     SPEECH_STEPS,
     WHY,
@@ -41,9 +44,7 @@ from app.discussion import (
     speaking_prompt,
     transcript,
 )
-from app.model_native import CodexNativeClient
-from app.providers import NotListed, allowed
-from app.roles import (
+from app.teams.roles import (
     Door,
     can_change_things,
     closed,
@@ -52,8 +53,7 @@ from app.roles import (
     list_roles,
     shown_name,
 )
-from app.serialize import discussion_out, discussion_post_out
-from app.team import ONLY_IN_THE_PROJECT, Would, only_in_project, would_run
+from app.teams.team import ONLY_IN_THE_PROJECT, Would, only_in_project, would_run
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:

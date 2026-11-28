@@ -25,9 +25,9 @@ from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall,
 from app.db.turn_models import NotedDecision
 from app.model_client import OwnStop
 from app.providers import ask_once
-from app.roles import LEAD, find_role
 from app.serialize import message_out
-from app.team import quoted, would_run
+from app.teams.roles import LEAD, find_role
+from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (

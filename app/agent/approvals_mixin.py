@@ -40,7 +40,7 @@ from app.model_native import (
 )
 from app.model_session import PREFIX
 from app.serialize import command_event, file_change_out
-from app.team import quoted, reads_only
+from app.teams.team import quoted, reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
     HARD_LINK,

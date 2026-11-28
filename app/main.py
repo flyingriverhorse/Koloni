@@ -108,7 +108,7 @@ from app.model_agy import sweep_homes
 from app.model_client import ModelClient
 from app.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.providers import Providers, search_apis, search_clients, seed_providers
-from app.roles import seed_builtin_roles
+from app.teams.roles import seed_builtin_roles
 from app.toolbox import web
 from app.views import VIEWER_HEADERS
 

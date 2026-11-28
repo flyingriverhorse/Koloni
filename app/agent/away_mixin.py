@@ -50,9 +50,9 @@ from app.db.models import (
 from app.model_cli import CliStepClient
 from app.model_native import ClaudeNativeClient, CopilotNativeClient
 from app.model_session import ClaudeSessionClient, CopilotSessionClient
-from app.roles import LEAD, title_of
 from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
+from app.teams.roles import LEAD, title_of
 from app.todo import backlog
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace

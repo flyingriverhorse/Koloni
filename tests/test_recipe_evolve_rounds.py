@@ -7,12 +7,13 @@ mid-round, the candidates' copies are kept for the user, the would-be winner's t
 import pytest
 from sqlalchemy import select
 
-from app import injection, recipe_run
+from app import injection
 from app.agent import AgentRunner
 from app.db.models import BoardPost, ConversationTeam, Team
-from app.evolve import ROUND_RESULT, beats, lessons, names_one
-from app.recipes import problems
 from app.schemas import RecipeGraph
+from app.teams import recipe_run
+from app.teams.evolve import ROUND_RESULT, beats, lessons, names_one
+from app.teams.recipes import problems
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write

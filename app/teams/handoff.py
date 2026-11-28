@@ -31,9 +31,9 @@ from app.db.models import (
     now,
 )
 from app.model_native import CLAUDE_WRITES
-from app.record import TURNED_DOWN
-from app.roles import shown_name
-from app.team import quoted
+from app.teams.record import TURNED_DOWN
+from app.teams.roles import shown_name
+from app.teams.team import quoted
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import in_scratch, unified_diff
 

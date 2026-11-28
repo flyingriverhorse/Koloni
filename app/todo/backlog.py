@@ -33,9 +33,9 @@ from app.db.models import (
     now,
 )
 from app.masking import masked
-from app.roles import HIVE_KEEPER
 from app.serialize import conversation_out, message_out, run_out, topic_out
-from app.team import quoted
+from app.teams.roles import HIVE_KEEPER
+from app.teams.team import quoted
 from app.todo import stories, topics
 from app.todo.likeness import alike as alike
 
@@ -1241,7 +1241,9 @@ def to_assess(task: BacklogTask, turn: str, changes) -> str:
     """The task, its turn as `AgentRunner._turn_in_words` says it and the changes taken
     into the project in it (`handoff.diffs`) - or a night job's, kept in its copy - as the
     Scout is given them: in quotes."""
-    from app import handoff  # (imported where it is used: it pulls in tools, which reads this)
+    from app.teams import (
+        handoff,  # (imported where it is used: it pulls in tools, which reads this)
+    )
 
     kept = [one for one in changes if one.status == "in_copy"]
     taken = [one for one in changes if one.status != "in_copy"]

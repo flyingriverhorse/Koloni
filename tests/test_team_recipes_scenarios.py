@@ -5,11 +5,12 @@ and the shared ones; the Data, ML and Ops roles sit in Build, the Data scientist
 
 import pytest
 
-from app import knowledge, koloni, recipe_run
+from app import knowledge, koloni
 from app.agent import AgentRunner
 from app.db.models import Team
-from app.recipes import problems
 from app.schemas import RecipeGraph, WhoRole
+from app.teams import recipe_run
+from app.teams.recipes import problems
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import FORMER, former, teams_of
 from tests.test_claim_scenarios import write

@@ -23,9 +23,9 @@ from app.copilot_offers import LISTED_REFUSED, offered
 from app.db.models import Agent, Conversation, Message, Provider, Run
 from app.model_client import ModelClient, ModelUnavailable, OwnStop
 from app.providers import TIERS, NotListed, allowed, ask_once, list_providers, mode_of, own_request
-from app.roles import LEAD, find_role, shown_name, title_of
 from app.serialize import agent_out, run_out
-from app.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
+from app.teams.roles import LEAD, find_role, shown_name, title_of
+from app.teams.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
 from app.toolbox import web
 
 if TYPE_CHECKING:

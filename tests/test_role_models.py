@@ -6,7 +6,7 @@ import pytest
 
 from app.db.models import Role
 from app.model_client import ModelUnavailable
-from app.team import would_run
+from app.teams.team import would_run
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, reported, role_id, step

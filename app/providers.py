@@ -42,7 +42,7 @@ from app.model_session import (
     ClaudeSessionClient,
     CopilotSessionClient,
 )
-from app.roles import shown_name
+from app.teams.roles import shown_name
 
 HTTP_KINDS = ("openai_compat", "anthropic")
 CLI_KINDS = ("claude_cli", "codex_cli", "copilot_cli", "agy_cli")

@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-from app import recipe_run
 from app.agent import review_mixin
 from app.schemas import RecipeGraph
+from app.teams import recipe_run
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of

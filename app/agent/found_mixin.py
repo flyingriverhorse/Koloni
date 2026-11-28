@@ -23,8 +23,8 @@ from app.checked.proof import Row, TestRun
 from app.commands import is_allowed, rules_here
 from app.db.models import Command, Conversation, Project, now
 from app.providers import ask_once
-from app.roles import LEAD, find_role
-from app.team import asked_how_hard, would_run
+from app.teams.roles import LEAD, find_role
+from app.teams.team import asked_how_hard, would_run
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

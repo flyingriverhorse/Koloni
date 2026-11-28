@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Conversation, Run
-from app.team import quoted
+from app.teams.team import quoted
 from app.workspace import Workspace
 
 if TYPE_CHECKING:

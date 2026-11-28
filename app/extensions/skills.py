@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app import injection
 from app.db.models import Skill, new_id
 from app.extensions import package_look
-from app.roles import BROWSER, READ, WEB, WRITE
+from app.teams.roles import BROWSER, READ, WEB, WRITE
 from app.workspace import SKIP_DIRS, WorkspaceError, opened
 
 MAX_FILES = 200

@@ -31,7 +31,7 @@ from app.providers import (
     mode_of,
     resolved,
 )
-from app.roles import LEAD, LEAD_KIND, shown_name
+from app.teams.roles import LEAD, LEAD_KIND, shown_name
 
 KIND_NAMES = {
     "openai_compat": "OpenAI-compatible server",

@@ -452,7 +452,7 @@ def before():
 
 
 def test_the_guide_lists_only_what_the_user_ticked():
-    from app.team import guide
+    from app.teams.team import guide
 
     entries = guide(
         [
@@ -498,13 +498,13 @@ def test_the_guide_lists_only_what_the_user_ticked():
     ],
 )
 def test_each_way_of_running_has_its_own_fixed_words(kind, mode, runs):
-    from app.team import guide
+    from app.teams.team import guide
 
     assert guide([row("X", kind, mode=mode)])[0].runs == runs
 
 
 def test_the_guide_is_described_without_address_or_key_and_with_the_note_as_data():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     said = describe(
         guide(
@@ -556,7 +556,7 @@ def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
 
 
 def test_with_a_guide_spawn_agent_lists_it_and_takes_a_provider_and_a_model():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
     from app.toolbox.tools import spawn_schema
 
     was = before()["spawn_agent"]["function"]
@@ -666,7 +666,7 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
 
 def test_the_guide_says_a_provider_is_also_picked_when_the_user_asks_for_it_by_name():
     from app.agent import TEAM_PROMPT
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     head, *providers = describe(guide([row("Local"), row("Codex", "codex_cli")])).splitlines()
     assert len(providers) == 2  # still one line, above one line for each provider
@@ -685,7 +685,7 @@ def _row(**fields):
 
 
 def test_a_default_the_provider_may_not_run_with_is_not_offered_as_one():
-    from app.team import choose, describe, guide
+    from app.teams.team import choose, describe, guide
 
     held = guide([_row(default_model="base", models=[{"name": "deep"}], only_listed=True)])
     assert "Default model" not in describe(held) and "name one of its models" in describe(held)

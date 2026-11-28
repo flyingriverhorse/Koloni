@@ -20,8 +20,8 @@ from app.agent.ctx import Ctx
 from app.commands import _reasons, harm_class, with_cwd
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.providers import ask_once
-from app.roles import LEAD, find_role
-from app.team import judge_chosen, judge_pick, would_run
+from app.teams.roles import LEAD, find_role
+from app.teams.team import judge_chosen, judge_pick, would_run
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

@@ -11,18 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import (
-    board,
-    command_wait,
-    copies,
-    git,
-    injection,
-    knows,
-    models_dev,
-    recipe_run,
-    team_requests,
-    views,
-)
+from app import command_wait, copies, git, injection, knows, models_dev, views
 from app.agent import message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
@@ -44,13 +33,14 @@ from app.db.models import (
     now,
 )
 from app.delivery import NOT_SENT, TAKEN, UNKNOWN
-from app.discussion import MEMORY_HEAD
 from app.extensions import mcp_client
 from app.providers import list_providers
-from app.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.schemas import RecipeAgents, RecipeGraph
 from app.serialize import board_post_out, message_out
-from app.team import guide, quoted
+from app.teams import board, recipe_run, team_requests
+from app.teams.discussion import MEMORY_HEAD
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
+from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,

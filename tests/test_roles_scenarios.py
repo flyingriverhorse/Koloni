@@ -13,7 +13,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app import roles
+from app.teams import roles
 
 if "Spec writer" not in roles.BUILTIN_ROLES:  # written before the code: skipped until it exists
     pytest.skip("slice 43 is not built yet", allow_module_level=True)

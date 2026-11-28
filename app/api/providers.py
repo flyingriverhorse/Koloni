@@ -47,7 +47,6 @@ from app.providers import (
     looked_down,
     mode_of,
 )
-from app.roles import plain_name
 from app.schemas import (
     AvailabilityOut,
     CatalogueFillIn,
@@ -68,6 +67,7 @@ from app.schemas import (
     SuggestIn,
     SuggestOut,
 )
+from app.teams.roles import plain_name
 
 router = APIRouter(prefix="/api/providers", tags=["providers"])
 catalogue_router = APIRouter(prefix="/api/catalog", tags=["providers"])

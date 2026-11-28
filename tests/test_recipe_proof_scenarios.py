@@ -461,7 +461,7 @@ def test_a_cli_tester_whose_commands_are_not_seen_is_not_held_to_r3(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (A CLI whose own work KOLONİ does not record - Codex's, say: its commands may have run.)
-    monkeypatch.setattr("app.handoff.counted_on", lambda model: False)
+    monkeypatch.setattr("app.teams.handoff.counted_on", lambda model: False)
     client, _model = make_client(scripts([text(NONE)]), executor=ScriptedExecutor([REPRO]))
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)

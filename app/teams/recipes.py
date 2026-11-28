@@ -23,9 +23,9 @@ from sqlalchemy.orm import Session
 from app import koloni, project_files
 from app.db.models import Provider, Team
 from app.providers import Providers, list_providers
-from app.roles import LEAD, find_agent_role, shown_name
 from app.schemas import RecipeEnd, RecipeGraph, RecipeGroup, RecipeIn, RecipeStep, WhoCandidates
-from app.team import Entry, choose, guide, not_listed, only_in_project, quoted
+from app.teams.roles import LEAD, find_agent_role, shown_name
+from app.teams.team import Entry, choose, guide, not_listed, only_in_project, quoted
 from app.views import DEVICES, Refused
 
 FOLDER = f"{koloni.FOLDER}/recipes"
@@ -368,7 +368,7 @@ def _ways(
     say: Say,
 ) -> None:
     """`problems`, of a drawing that runs: the ways from a part with more than one arrow."""
-    from app.recipe_run import ways  # (it reads this module's START)
+    from app.teams.recipe_run import ways  # (it reads this module's START)
 
     # B-375: the ways from a part with more than one arrow run at once, each one group or
     # steps one after another, and meet again at one part that waits for all of them.
@@ -418,7 +418,7 @@ def _beside_ways(
 ) -> None:
     """`problems`, of a drawing that runs: what may not be on a way beside others, and the
     checks and conditions of its steps."""
-    from app.recipe_run import (  # (it reads this module's START)
+    from app.teams.recipe_run import (  # (it reads this module's START)
         conditions,
         forks,
         own_checks,

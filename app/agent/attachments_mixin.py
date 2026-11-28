@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import attachments, board, catalog, evolve, injection, models_dev, views
+from app import attachments, catalog, injection, models_dev, views
 from app.agent.cards import _who
 from app.agent.ctx import Ctx
 from app.agent.summary import _without
@@ -37,7 +37,8 @@ from app.db.models import (
 from app.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
 from app.serialize import attachment_out, file_change_out
-from app.team import quoted
+from app.teams import board, evolve
+from app.teams.team import quoted
 from app.todo import stories, topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError

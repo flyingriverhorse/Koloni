@@ -9,7 +9,7 @@ quotes on one line (app.team.quoted), so it cannot pass for anything else on the
 from datetime import datetime
 
 from app import injection
-from app.team import quoted
+from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
 MAX_NOTE_CHARS = 1500

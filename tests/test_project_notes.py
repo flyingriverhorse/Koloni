@@ -562,7 +562,7 @@ def test_a_project_notes_knowledge_of_0_1_9_is_no_role_s_and_not_listed(client, 
         )
         session.add(row)
         session.flush()
-        from app.roles import LEAD, find_role
+        from app.teams.roles import LEAD, find_role
 
         lead = find_role(session, LEAD)
         assert lead is not None

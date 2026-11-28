@@ -6,8 +6,8 @@ quiet; a middle value stands only where every agent has it."""
 import os
 import time
 
-from app import record as kept
 from app.model_client import StepResult
+from app.teams import record as kept
 from app.toolbox import signs
 from tests.test_chat_flow import text
 from tests.test_observer_scenarios import SAME_FAILURE, agent, miss, record, spawn, told, watched

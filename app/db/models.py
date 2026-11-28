@@ -248,7 +248,7 @@ class Conversation(Base):
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
     # The lead's model is chosen each turn by how hard the message is: a fast model is
-    # asked first, and the lead runs on the model of the matching tier (`app.team.TIERS`).
+    # asked first, and the lead runs on the model of the matching tier (`app.teams.team.TIERS`).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Each new message of the user's starts a plan turn first (slice 49): the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
@@ -780,7 +780,7 @@ class Agent(Base):
     last_event_at: Mapped[datetime | None] = mapped_column(default=None)
     # It was stopped by a limit, a rule or a count of KOLONİ's own (a step or token limit,
     # a turn's budget, a trigger's permissions, the same failure 5 times unwatched): not
-    # a failure, in the track record (`app.record`). False for every agent before this.
+    # a failure, in the track record (`app.teams.record`). False for every agent before this.
     stopped_by_koloni: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The reasoning level its model steps were sent; None: none was (the model's own).
     effort: Mapped[str | None] = mapped_column(String(8), default=None)
@@ -807,13 +807,13 @@ class Agent(Base):
     # K-devir-0: for a sub-agent, how many reading or searching calls it made before its
     # first write (all of them, where it wrote nothing): KOLONİ's read_file / list_dir /
     # search / recall and a CLI's own reads as KOLONİ recorded them. None: not counted -
-    # a lead, or a CLI whose reads are not seen (`app.handoff.rediscovery`).
+    # a lead, or a CLI whose reads are not seen (`app.teams.handoff.rediscovery`).
     rediscovery: Mapped[int | None] = mapped_column(Integer, default=None)
     # L1: a sub-agent whose role writes finished with no file change on record
     # (`app.checked.ledger.changed_nothing`). None: not judged so - every other agent.
     changed_nothing: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # K-devir-1: the ended agents of the project whose work its briefing carried ("Earlier
-    # on this", `app.handoff.earlier_on`): their ids. None: nothing was carried.
+    # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
     # K-skill-uyum: the skills its role had for it when it started - {"given": [names],
     # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before.
@@ -1309,7 +1309,7 @@ class Role(Base):
     # K-rol-model-sirasi: the models its agents are tried on first, in the user's order
     # ({"provider_id", "model_id"}); one not had now (past its limit, down, not to be picked)
     # is passed over for the next, and after them come the role's own model, then its tier
-    # (`app.team.would_run`). None or empty: none.
+    # (`app.teams.team.would_run`). None or empty: none.
     models: Mapped[list | None] = mapped_column(JSON, default=None)
     # Where the role has no model of its own: always the first model the user gave this tier
     # ("fast" | "balanced" | "strongest") among what may be picked for the role - the user's
@@ -1442,7 +1442,7 @@ class Team(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # Slice 63a. Its lead: a role of kind "lead" (`app.roles.LEAD_KIND`), made and deleted with
+    # Slice 63a. Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
     # it, in no list of roles; it is to run the team beside another one (84b), and runs nothing
     # yet. Off: the Lead always runs the team itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -1498,7 +1498,7 @@ class ConversationTeam(Base):
     # The Lead's reason for its pick; None for the user's.
     why: Mapped[str | None] = mapped_column(Text, default=None)
     position: Mapped[int] = mapped_column(Integer)
-    # Where its recipe's run is (slice 84b-2, `app.recipe_run`): its turn, its step, rounds
+    # Where its recipe's run is (slice 84b-2, `app.teams.recipe_run`): its turn, its step, rounds
     # back, the step's agents and how it stands. None: not run yet.
     state: Mapped[dict | None] = mapped_column(JSON, default=None)
 
@@ -1523,7 +1523,7 @@ class RoleTeam(Base):
     team_id: Mapped[str] = mapped_column(
         ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True
     )
-    # Its stage in that team; None only until `app.roles.place_in_stages` gives it one.
+    # Its stage in that team; None only until `app.teams.roles.place_in_stages` gives it one.
     stage_id: Mapped[str | None] = mapped_column(
         ForeignKey("team_stages.id", ondelete="SET NULL"), default=None
     )

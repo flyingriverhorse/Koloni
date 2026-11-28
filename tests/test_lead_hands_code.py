@@ -5,7 +5,7 @@ import pytest
 
 from app.agent import LEAD_COMMAND
 from app.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
-from app.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)

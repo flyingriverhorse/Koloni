@@ -29,7 +29,7 @@ def tiers(providers: list[Provider]) -> dict[str, list[dict]]:
                             "provider_id": provider.id,
                             "provider_name": provider.name,
                             "model": m["name"],
-                            # As the team guide has it (app.team.guide): passed over when off, or
+                            # As the team guide has it (team.guide): passed over when off, or
                             # when
                             # it, or its provider, is switched off.
                             "agents": provider.for_agents

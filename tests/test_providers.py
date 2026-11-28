@@ -670,7 +670,7 @@ def test_an_anthropic_provider_keeps_its_workspace_and_hands_it_to_its_client(cl
 
 def test_agents_are_never_shown_a_providers_workspace(client):
     from app.providers import list_providers
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     client.post(
         "/api/providers",

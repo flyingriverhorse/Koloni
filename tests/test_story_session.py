@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent, BacklogTask, Conversation, FileChange, Run, Story, Topic, now
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import backlog, stories, topics
 from tests.conftest import scaled
 from tests.test_backlog import run_todo, setup

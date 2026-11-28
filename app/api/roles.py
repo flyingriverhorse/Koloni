@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import knows, roles, team
+from app import knows
 from app.api import knowledge_page
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.providers import apply_choice
@@ -34,7 +34,6 @@ from app.providers import (
     allowed,
     list_providers,
 )
-from app.roles import BUILTIN_ROLES, shown_name
 from app.schemas import (
     AskedModel,
     ExpertIn,
@@ -54,7 +53,9 @@ from app.schemas import (
     RunOn,
     Tier,
 )
-from app.team import (
+from app.teams import roles, team
+from app.teams.roles import BUILTIN_ROLES, shown_name
+from app.teams.team import (
     ONLY_IN_THE_PROJECT,
     ClosedToAgents,
     asked_how_hard,

@@ -2,7 +2,7 @@
 model switched off is never an agent's pick; the user can still pick it by hand."""
 
 from app.providers import list_providers
-from app.team import guide
+from app.teams.team import guide
 from tests.test_chat_flow import text
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)

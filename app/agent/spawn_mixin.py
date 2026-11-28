@@ -18,18 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import (
-    copies,
-    git,
-    handoff,
-    injection,
-    knowledge,
-    knows,
-    project_map,
-    project_notes,
-    recipe_run,
-    team_requests,
-)
+from app import copies, git, injection, knowledge, knows, project_map, project_notes
 from app import memory as kept
 from app.agent.cards import (
     _asked_about,
@@ -102,8 +91,11 @@ from app.providers import (
     per_token,
     stand_in,
 )
-from app.recipes import model_refused
-from app.roles import (
+from app.schemas import RecipeStep, WhoCandidates
+from app.serialize import question_out
+from app.teams import handoff, recipe_run, team_requests
+from app.teams.recipes import model_refused
+from app.teams.roles import (
     chat_teams,
     closed,
     effective_tools,
@@ -117,9 +109,7 @@ from app.roles import (
     title_of,
     was_named,
 )
-from app.schemas import RecipeStep, WhoCandidates
-from app.serialize import question_out
-from app.team import (
+from app.teams.team import (
     ONLY_IN_THE_PROJECT,
     ClosedToAgents,
     Entry,
@@ -140,7 +130,7 @@ from app.team import (
     tier_range,
     would_run,
 )
-from app.team import find as find_entry
+from app.teams.team import find as find_entry
 from app.todo import topics
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
 
@@ -350,7 +340,7 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 # K-brief-kalitesi: what a thin task is judged by - a path (a slash in it) or a file name with
 # an extension; a word that says what to report or how to check.
 # shortcut: thresholds by eye - 200 characters, these English words - until live tasks show
-# better ones; a count of thin tasks per role could go on `app.record`'s rows when wanted.
+# better ones; a count of thin tasks per role could go on `app.teams.record`'s rows when wanted.
 THIN_CHARS = 200
 _NAMES_A_FILE = re.compile(r"[\w.~-]*[\\/][\w.\\/-]*|\b[\w-]+\.[a-z]{1,5}\b", re.IGNORECASE)
 _SAYS_A_CHECK = re.compile(

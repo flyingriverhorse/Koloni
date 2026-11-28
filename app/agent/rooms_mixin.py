@@ -29,7 +29,13 @@ from app.db.models import (
 )
 from app.model_client import ModelUnavailable
 from app.providers import NotListed, allowed, ask_once, mode_of
-from app.roles import (
+from app.schemas import Knowledge
+from app.serialize import (
+    channel_message_out,
+    message_out,
+    role_out,
+)
+from app.teams.roles import (
     LEARN,
     LOOKUP,
     chat_teams,
@@ -39,12 +45,6 @@ from app.roles import (
     find_role,
     is_team_lead,
     landing_kind,
-)
-from app.schemas import Knowledge
-from app.serialize import (
-    channel_message_out,
-    message_out,
-    role_out,
 )
 from app.toolbox import web
 from app.toolbox.tools import ToolError

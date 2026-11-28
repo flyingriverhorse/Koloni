@@ -8,7 +8,7 @@ from pathlib import Path
 
 from alembic import command
 
-from app.roles import BROWSER, BUILTIN_ROLES
+from app.teams.roles import BROWSER, BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 from tests.test_migration_0109 import _role
 from tests.test_migration_0189 import before_0189

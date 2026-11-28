@@ -2,9 +2,9 @@
 they meet again waits for all of them. A way is one group (which keeps its own wait) or steps one
 after another; what cannot run so is refused as it is saved."""
 
-from app import recipe_run
 from app.agent import AgentRunner
 from app.schemas import RecipeGraph, WhoLead
+from app.teams import recipe_run
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write

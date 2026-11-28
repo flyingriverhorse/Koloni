@@ -62,9 +62,7 @@ from app import (
     away_branch,
     copies,
     disposable,
-    evolve,
     git,
-    handoff,
     injection,
     knowledge,
     knows,
@@ -72,8 +70,6 @@ from app import (
     project_map,
     project_view,
     raw,
-    recipe_run,
-    team_requests,
     views,
 )
 from app import memory as kept
@@ -386,8 +382,18 @@ from app.model_client import ModelClient, ToolCallRequest
 from app.model_native import Steer
 from app.project_view import standing as standing_files
 from app.providers import Providers
-from app.recipes import problems
-from app.roles import (
+from app.schemas import (
+    RecipeGraph,
+    RecipeStep,
+    WhoCandidates,
+    WhoExperts,
+    WhoRole,
+    WhoTeam,
+)
+from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
+from app.teams import evolve, handoff, recipe_run, team_requests
+from app.teams.recipes import problems
+from app.teams.roles import (
     ALL_TOOLS,
     LEAD,
     LEARN,
@@ -404,16 +410,7 @@ from app.roles import (
     title_of,
     tools_off,
 )
-from app.schemas import (
-    RecipeGraph,
-    RecipeStep,
-    WhoCandidates,
-    WhoExperts,
-    WhoRole,
-    WhoTeam,
-)
-from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
-from app.team import Entry, only_in_project, quoted, would_run
+from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.tools import (
@@ -1341,7 +1338,7 @@ class AgentRunner(
         self._refused_size: set[str] = set()
         # agent id -> when a CLI's text or own tool last put its time on record
         self._touched: dict[str, float] = {}
-        # run id -> the record its lead is given (`app.record`): made at its first step
+        # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
         # S2: whether a turn's agents are told what KOLONİ checks at its end (`_checks_told`).
         self._checks_said: dict[str, bool] = {}
@@ -1647,7 +1644,7 @@ class AgentRunner(
         # ...and those of them KOLONİ opened, each with the call opening it (None: not yet
         # on record, or ended) and how that call ended (None: not yet).
         self._beside: dict[str, dict[str, tuple[str | None, str | None]]] = {}
-        # K-takimlar-arasi (`app.team_requests`): a turn -> its requests between teams being
+        # K-takimlar-arasi (`app.teams.team_requests`): a turn -> its requests between teams being
         # answered, (asking team, asked team); an agent -> those it asked and did not wait for,
         # and the answers of those it was handed to read in a step more; a turn -> those whose
         # asker ended first (the Lead's at its end).

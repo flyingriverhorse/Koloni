@@ -82,7 +82,7 @@ from app.serialize import (
     topic_out,
     web_request_out,
 )
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import named_folders

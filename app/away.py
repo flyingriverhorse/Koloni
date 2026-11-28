@@ -42,10 +42,10 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.handoff import ENDED
-from app.roles import LEAD, find_role
 from app.serialize import message_out
-from app.team import quoted, would_run
+from app.teams.handoff import ENDED
+from app.teams.roles import LEAD, find_role
+from app.teams.team import quoted, would_run
 from app.todo import backlog
 from app.toolbox import web
 

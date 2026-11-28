@@ -7,7 +7,7 @@ from pathlib import Path
 
 from alembic import command
 
-from app.roles import BUILTIN_ROLES
+from app.teams.roles import BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 from tests.test_migration_0106 import _role
 
@@ -40,7 +40,7 @@ def test_stock_checking_roles_are_told_an_edited_one_is_not_and_back(tmp_path):
     command.upgrade(cfg, "0131")
     after = _said(db)
     for name in ("Tester", "Security reviewer", "Model evaluator"):
-        # (a new install's words, from app.roles, are the same)
+        # (a new install's words, from app.teams.roles, are the same)
         assert after[name] == f"{M.ROLES[name]} {M.RAN}" == BUILTIN_ROLES[name].instructions
     assert after["Reviewer"] == EDITED
     assert f"{M.ROLES['Reviewer']} {M.RAN}" == BUILTIN_ROLES["Reviewer"].instructions

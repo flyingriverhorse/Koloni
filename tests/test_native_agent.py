@@ -12,11 +12,11 @@ import pytest
 from alembic import command
 
 from app import copies
-from app.board import PUSHED
 from app.config import load_settings
 from app.main import create_app
 from app.model_client import ToolCallRequest
 from app.model_native import CodexNativeClient
+from app.teams.board import PUSHED
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status

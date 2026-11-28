@@ -30,8 +30,8 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Message, Run
-from app.roles import shown_name
-from app.team import quoted
+from app.teams.roles import shown_name
+from app.teams.team import quoted
 from app.todo import stories
 from app.workspace import Workspace, WorkspaceError
 
@@ -338,7 +338,7 @@ def _excerpt(said: str, at: int) -> str:
 def _tried(session: Session, rows) -> set[tuple[str, str]]:
     """Of the rows found, the (turn, agent) of each sub-agent's report whose work did not
     work (`handoff.did_not_work`)."""
-    from app import handoff  # (imported where it is used: it pulls in the team's modules)
+    from app.teams import handoff  # (imported where it is used: it pulls in the team's modules)
 
     keys = {(row.run_id, row.agent) for row in rows if row.agent is not None}
     if not keys:
@@ -490,7 +490,8 @@ def how_hard_facts(
     by words - "Facts: none found." where nothing is known.
     shortcut: a file named by its whole path from the root only ("etl.py" for "core/etl.py" is
     not found); look it up by its end too if the facts are seen to miss files."""
-    from app import handoff, project_map  # (imported where used: they pull in the team's)
+    from app import project_map  # (imported where used: they pull in the team's)
+    from app.teams import handoff  # (imported where used: they pull in the team's)
 
     files = []
     if root is not None:

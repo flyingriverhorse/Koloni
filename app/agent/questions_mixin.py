@@ -39,7 +39,7 @@ from app.db.models import (
 from app.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.providers import ask_once, mode_of
 from app.serialize import file_change_out, question_out
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import signs
 from app.toolbox.tools import ToolError, plan_question

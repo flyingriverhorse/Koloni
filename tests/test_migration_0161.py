@@ -9,8 +9,8 @@ import sqlite3
 
 from alembic import command
 
-from app.recipes import _loops
 from app.schemas import RecipeGraph
+from app.teams.recipes import _loops
 from tests.test_migration_0002 import _config
 
 READ = ["list_dir", "read_file", "search", "view_image"]

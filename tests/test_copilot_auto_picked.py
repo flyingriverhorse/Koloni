@@ -13,7 +13,7 @@ from app.db.models import Agent, Provider, Role, Run
 from app.main import create_app
 from app.model_native import CopilotNativeClient
 from app.model_session import CopilotSessionClient, why_picked
-from app.team import Entry
+from app.teams.team import Entry
 from app.todo import topics
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

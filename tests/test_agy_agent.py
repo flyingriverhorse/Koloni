@@ -2078,7 +2078,7 @@ def test_agy_found_on_the_first_start_is_not_offered(settings_env, tmp_path):
 
 
 def test_the_team_guide_says_how_agy_runs():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     def row(mode):
         return Provider(id="p", name="agy", kind="agy_cli", mode=mode, for_agents=True)

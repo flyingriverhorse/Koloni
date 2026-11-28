@@ -28,7 +28,7 @@ from app.db.models import (
     Topic,
     now,
 )
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import topics
 from app.workspace import in_scratch
 

@@ -7,10 +7,11 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app import injection, recipe_run
+from app import injection
 from app.db.models import ConversationTeam
-from app.recipes import problems
 from app.schemas import RecipeGraph
+from app.teams import recipe_run
+from app.teams.recipes import problems
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of

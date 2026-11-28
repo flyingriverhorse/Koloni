@@ -381,7 +381,7 @@ def test_plan_first_is_no_part_of_a_plain_chat(make_client, wait_run):
 
 def test_native_work_with_no_folder_fails_before_any_process_starts(team):  # noqa: F811
     from app.agent import Ctx
-    from app.roles import ALL_TOOLS
+    from app.teams.roles import ALL_TOOLS
 
     client, _default, _fast = team([])
     stub = team.stubs["Codex"]

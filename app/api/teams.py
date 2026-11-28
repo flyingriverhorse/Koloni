@@ -19,18 +19,6 @@ from app.db.models import (
     TeamStage,
     now,
 )
-from app.roles import (
-    LEAD,
-    LEAD_DESCRIPTION,
-    LEAD_INSTRUCTIONS,
-    LEAD_KIND,
-    LEAD_TOOLS,
-    STAGES,
-    effective_tools,
-    find_role,
-    is_team_lead,
-    list_roles,
-)
 from app.schemas import (
     ChatTeamIn,
     Placed,
@@ -44,7 +32,19 @@ from app.schemas import (
     TeamPatch,
 )
 from app.serialize import conversation_out
-from app.team import CONVERSATION
+from app.teams.roles import (
+    LEAD,
+    LEAD_DESCRIPTION,
+    LEAD_INSTRUCTIONS,
+    LEAD_KIND,
+    LEAD_TOOLS,
+    STAGES,
+    effective_tools,
+    find_role,
+    is_team_lead,
+    list_roles,
+)
+from app.teams.team import CONVERSATION
 
 router = APIRouter(prefix="/api/teams", tags=["teams"])
 

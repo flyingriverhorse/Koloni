@@ -56,7 +56,7 @@ from app.model_native import CopilotNativeClient, _framed
 from app.raw import of
 
 if TYPE_CHECKING:
-    from app.team import Entry
+    from app.teams.team import Entry
 
 log = logging.getLogger(__name__)
 SECONDS = 15.0  # `codex app-server`, from before it is started to its answer
@@ -1428,7 +1428,9 @@ class Limits:
         """The team guide's entries (`app.team.Entry`) that have room now, in its order,
         each with why: not the provider that failed nor another on its account - nor, where
         it failed at its limit (`failure`), another account of its CLI (`another_account`)."""
-        from app.team import guide  # here: app.team needs app.providers, which needs this
+        from app.teams.team import (
+            guide,  # here: app.teams.team needs app.providers, which needs this
+        )
 
         by_id = {provider.id: provider for provider in providers}
         same = account(by_id[failed]) if failed in by_id else None

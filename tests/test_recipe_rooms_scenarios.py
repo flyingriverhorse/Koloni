@@ -17,8 +17,8 @@ from types import SimpleNamespace
 
 from app.config import load_settings
 from app.main import create_app
-from app.recipe_run import cap, slot_map
 from app.schemas import RecipeGraph
+from app.teams.recipe_run import cap, slot_map
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -463,7 +463,7 @@ def test_a_room_step_that_ran_in_0_1_9_still_runs(make_client):
 
 
 def test_a_folders_recipe_file_with_a_room_step_is_read_as_a_group(project_dir):
-    from app.recipes import folder_recipes
+    from app.teams.recipes import folder_recipes
 
     folder = project_dir / ".koloni" / "recipes"
     folder.mkdir(parents=True)

@@ -396,7 +396,7 @@ def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_
 
 
 def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
-    from app import recipe_run
+    from app.teams import recipe_run
     from tests.test_recipe_checks_scenarios import done, run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part

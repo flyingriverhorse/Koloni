@@ -6,8 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import catalog, models_dev, team
+from app import catalog, models_dev
 from app.providers import check_guide
+from app.teams import team
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

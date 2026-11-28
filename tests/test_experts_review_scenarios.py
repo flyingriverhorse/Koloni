@@ -5,7 +5,7 @@ its trigger lets it write; a project with no network learns from no address.
 Contract: `tests/test_experts_scenarios.py`.
 """
 
-from app.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN

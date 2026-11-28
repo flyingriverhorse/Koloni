@@ -12,7 +12,7 @@ from app.agent.questions_mixin import LEAD_ANSWERED, ORCHESTRATOR_AWAY, PARK_TOO
 from app.db.away_models import Parked
 from app.db.models import Question
 from app.parked import COULD_NOT_ANSWER, PARKED_ASKED
-from app.team import quoted
+from app.teams.team import quoted
 from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, night
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text

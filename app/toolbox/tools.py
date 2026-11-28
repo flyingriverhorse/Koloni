@@ -9,9 +9,9 @@ from pathlib import Path
 
 from app.model_client import EFFORTS
 from app.providers import CLI_COMMANDS, TIERS
-from app.roles import shown_name
 from app.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
-from app.team import CONVERSATION, describe, quoted, tier_range
+from app.teams.roles import shown_name
+from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED
 from app.workspace import (
     HARD_LINK,

@@ -218,7 +218,7 @@ def test_only_a_subscription_token_is_warned_of(team):  # noqa: F811
 
 
 def test_the_team_guide_does_not_offer_a_default_an_anthropic_provider_does_not_have():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     (entry,) = guide(
         [

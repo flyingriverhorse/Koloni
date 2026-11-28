@@ -5,8 +5,8 @@ skill only from five jobs on two models."""
 import json
 from datetime import timedelta
 
-from app import record
 from app.db.models import Conversation, Message, Project, Run, ToolCall, now
+from app.teams import record
 from tests.test_handoff import ended
 from tests.test_model_puan import _row
 from tests.test_topics import db

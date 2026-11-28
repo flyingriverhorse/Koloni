@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.commands import OutputMask
 from app.db.turn_models import Flag
 from app.providers import TIERS, Providers
-from app.team import Entry, Would, judge_choices, quoted
+from app.teams.team import Entry, Would, judge_choices, quoted
 
 ASKS_MOST = 3  # a turn's asks
 SUMMARY_MOST, QUESTION_MOST, ANSWER_MOST = 4000, 1000, 2000  # characters

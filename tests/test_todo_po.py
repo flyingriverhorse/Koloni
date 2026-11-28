@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app import agent
 from app.agent import po_mixin
 from app.db.models import Agent, BacklogTask, Discussion, Project, Run, Topic
-from app.team import Entry, quoted
+from app.teams.team import Entry, quoted
 from app.todo import backlog
 from tests.test_away_scenarios import ended as night_over
 from tests.test_away_scenarios import go_away, to_do

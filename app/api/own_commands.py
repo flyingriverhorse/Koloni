@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import OwnCommand, Project, Role, new_id
-from app.roles import find_agent_role
 from app.schemas import OwnCommandIn, OwnCommandOut, OwnCommandPatch
+from app.teams.roles import find_agent_role
 
 router = APIRouter(
     prefix="/api/own-commands", tags=["own commands"], dependencies=[Depends(require_origin)]

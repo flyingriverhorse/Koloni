@@ -30,7 +30,7 @@ from app.db.models import (
     Run,
     now,
 )
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import backlog
 
 # To the agent whose command was parked (CLI: `deny(text, fixed=True)`).

@@ -21,9 +21,9 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.judge_schemas import Judged
 from app.raw import MIN_SECRET
-from app.recipe_rooms import MOST_STEPS, without_rooms
-from app.roles import CORE
 from app.schemas_away import AwayJobOut, AwayTried
+from app.teams.recipe_rooms import MOST_STEPS, without_rooms
+from app.teams.roles import CORE
 
 
 class Out(BaseModel):
@@ -477,11 +477,11 @@ class HealthOut(BaseModel):
 
 
 PermissionMode = Literal["ask", "auto_edit", "full_auto"]
-# How strong the user says a model is (`app.team.TIERS`).
+# How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.providers.INPUTS`).
 ModelInput = Literal["image", "video", "audio", "pdf"]
-# A role's tier rule (slice 81b): always one tier, or the conversation's model (`app.team`).
+# A role's tier rule (slice 81b): always one tier, or the conversation's model (`app.teams.team`).
 TierRule = Literal["fast", "balanced", "strongest", "conversation"]
 # How hard a model thinks, lowest first (`app.model_client.EFFORTS`, kept the same by a
 # test); null: the provider's own. "off": no thinking, where a model is known to turn it off.
@@ -2726,7 +2726,7 @@ class TeamOut(BaseModel):
 
 # Slice 84a: a recipe as it is drawn and kept - in KOLONİ's record, in a folder's
 # .koloni/recipes/, or as a model's draft: nothing but what a recipe holds. What makes one that
-# can run (an end, every step reached, ...) is `app.recipes.problems`.
+# can run (an end, every step reached, ...) is `app.teams.recipes.problems`.
 NodeId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
 RecipeName = Annotated[str, AfterValidator(lambda value: _words(value, 60, "a recipe's name"))]
 # (Empty, it is said at its part with the rest that keeps it from running - not alone: R57.)
@@ -2970,7 +2970,7 @@ class RoleIn(BaseModel):
     tier: TierRule | None = None
     tier_min: Tier | None = None
     tier_max: Tier | None = None
-    # Left out: "build", or the first category where that is gone (`app.roles.landing_kind`).
+    # Left out: "build", or the first category where that is gone (`app.teams.roles.landing_kind`).
     kind: Kind | None = None
     enabled: bool = True
     teams: list[str] = Field(default_factory=list, max_length=200)

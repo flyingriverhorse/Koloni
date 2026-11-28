@@ -25,8 +25,8 @@ from app.judge import whole
 from app.masking import masked
 from app.model_client import ToolCallRequest
 from app.model_native import ClaudeNativeClient
-from app.roles import can_change_things, shown_name
-from app.team import only_in_project, reads_only
+from app.teams.roles import can_change_things, shown_name
+from app.teams.team import only_in_project, reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
 from app.workspace import Workspace, WorkspaceError, never
 

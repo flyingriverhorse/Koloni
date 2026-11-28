@@ -16,7 +16,7 @@ from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.main import create_app
 from app.model_session import ClaudeSessionClient
-from app.roles import BROWSER
+from app.teams.roles import BROWSER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

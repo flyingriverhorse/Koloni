@@ -39,7 +39,7 @@ from app.checked import checks_now, failures, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.commands import is_allowed, rules_here
 from app.db.models import Agent, Conversation, Merge, Project
-from app.team import quoted
+from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:

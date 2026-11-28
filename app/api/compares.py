@@ -36,10 +36,10 @@ from app.db.models import (
     Run,
     now,
 )
-from app.roles import shown_name
 from app.schemas import CompareChoice, CompareIn, CompareOut, CompareStarted
 from app.serialize import conversation_out, message_out, run_out, topic_out
-from app.team import not_listed
+from app.teams.roles import shown_name
+from app.teams.team import not_listed
 from app.todo import topics
 from app.workspace import in_scratch
 

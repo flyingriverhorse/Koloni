@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, copies, git, koloni, project_view, recipe_run
+from app import away, copies, git, koloni, project_view
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -59,6 +59,7 @@ from app.project_view import LINK as STANDING_LINK
 from app.project_view import _is_link, hooks_folder
 from app.project_view import standing as standing_files
 from app.schemas import ChatTeamOut
+from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (

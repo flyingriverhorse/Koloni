@@ -19,7 +19,7 @@ from app.db.turn_models import NotedDecision
 from app.schemas_at_work import MessageIn, PostMessageOut
 from app.schemas_decisions import DecisionLog
 from app.serialize import message_out, run_out
-from app.team import quoted
+from app.teams.team import quoted
 
 router = APIRouter(prefix="/api/projects", tags=["decisions"])
 

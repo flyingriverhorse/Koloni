@@ -29,7 +29,7 @@ from app.db.models import (
     WebRequest,
 )
 from app.git import BRANCH_PREFIX
-from app.team import quoted
+from app.teams.team import quoted
 
 MOST_CHARS = 3000  # the whole answer, cut by lines
 MOST_LISTED = 5  # items of a kind listed, then "+N more"

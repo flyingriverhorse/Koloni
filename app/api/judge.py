@@ -12,8 +12,8 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Provider, UserPreferences
 from app.model_client import OwnStop
 from app.providers import mode_of
-from app.roles import LEAD, find_role
-from app.team import Entry, judge_choices, judge_chosen, judge_pick, would_run
+from app.teams.roles import LEAD, find_role
+from app.teams.team import Entry, judge_choices, judge_chosen, judge_pick, would_run
 from app.toolbox import advisor
 
 router = APIRouter(prefix="/api/judge", tags=["judge"], dependencies=[Depends(require_origin)])

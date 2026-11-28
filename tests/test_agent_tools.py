@@ -149,7 +149,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     from app.agent.context_mixin import ASKED_IN_WORDS
     from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
     from app.executors.host import SHELL_WRITES
-    from app.roles import WHO_SPLITS
+    from app.teams.roles import WHO_SPLITS
 
     # (The Lead's own instructions end with the split rule, K-rol-cogul: counted as they grew;
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system

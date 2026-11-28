@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app import injection
 from app.commands import OutputMask
 from app.db.models import Agent, Command, FileChange, Question
-from app.team import quoted
+from app.teams.team import quoted
 
 SAID_MOST = 80  # characters of a command, a path or a question
 AT_WORK = ("queued", "running", "waiting", "blocked")

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app import injection, memory, project_files
 from app.db.models import Agent, FileChange, NotesOffer, Project, now
-from app.team import quoted
+from app.teams.team import quoted
 from app.todo import stories
 from app.toolbox import web
 from app.views import Refused
