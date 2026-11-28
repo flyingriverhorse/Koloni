@@ -208,6 +208,23 @@ def test_a_diff_is_what_is_staged_or_what_is_not_yet(repo):
     assert "-a\n+staged\n+and more\n" in head
 
 
+def test_a_file_taken_out_of_the_index_and_still_in_the_folder_is_all_added_on_its_new_side(repo):
+    """`git rm --cached`: staged as deleted, and new in the folder - its Changes row's diff is the
+    whole file added (not HEAD's file, which the folder side does not compare with). A tracked
+    file deleted only in the folder still diffs as deleted."""
+    from app import project_files
+
+    run(repo, "rm", "-q", "--cached", "a.txt")
+    seen = git.state(repo)
+    assert ("a.txt", "D") in paths(seen["staged"]) and ("a.txt", "?") in paths(seen["untracked"])
+    assert git.diff(repo, "a.txt", "worktree") is None
+    added = project_files.diff_of(str(repo), "a.txt", "worktree")["diff"].splitlines()
+    assert "+a" in added and "-a" not in added
+    run(repo, "add", "a.txt")
+    (repo / "a.txt").unlink()
+    assert "-a\n" in git.diff(repo, "a.txt", "worktree")
+
+
 def test_an_untracked_file_has_no_diff_on_either_side(repo):
     (repo / "new.txt").write_bytes(b"new\n")
     assert git.diff(repo, "new.txt", "worktree") is None

@@ -683,7 +683,9 @@ def diff(project: Path, rel: str, side: str = "head") -> str | None:
     born = side == "head" or (
         core._said(project, git, until, "rev-parse", "-q", "--verify", "HEAD") is not None
     )
-    tree = ["--with-tree=HEAD"] if born else []
+    # (Not for the folder's side, which compares with the index alone: a file taken out of it
+    # with `git rm --cached` and still on disk is new there - all added -, not HEAD's.)
+    tree = ["--with-tree=HEAD"] if born and side != "worktree" else []
     named = core._said(project, git, until, "ls-files", "-z", *tree, "--", rel)
     if not named:
         return None
