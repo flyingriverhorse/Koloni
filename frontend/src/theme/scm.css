@@ -1,7 +1,9 @@
-/* Source Control (0.1.11): the project's repository in a bar at the right of the page, under the top bar. */
+/* Source Control (0.1.11): the project's repository in a bar at the right of the page, under the top bar - beside the
+   strip at the page's very edge, whose button opens it. */
 
 :root {
   --scm-size: 400px;
+  --scm-strip: 46px;
 }
 
 .scm {
@@ -9,22 +11,63 @@
   display: flex;
   flex-direction: column;
   width: var(--scm-size);
-  max-width: 100%;
+  /* (the strip keeps its place at the edge) */
+  max-width: calc(100% - var(--scm-strip));
   min-height: 0;
   background: var(--panel);
   border-left: 1px solid var(--border);
 }
 
-/* In a narrow window it lies over the page, as the inspector does. */
+/* In a narrow window it lies over the page, as the inspector does - both beside the strip, not over it. */
 @media (max-width: 1199px) {
   .scm {
     position: absolute;
     top: 0;
-    right: 0;
+    right: var(--scm-strip);
     bottom: 0;
     z-index: 9;
     box-shadow: var(--shadow-lg);
   }
+
+  .workspace:has(> .scm-strip) > .inspector {
+    right: var(--scm-strip);
+  }
+}
+
+/* The strip: on every page while the project is a git repository. Narrow, so that it takes little of the page in a
+   narrow window too; its button is the icon buttons' own, pressed while the bar is open. */
+.scm-strip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: var(--scm-strip);
+  padding-top: 10px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+.scm-strip .icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+/* How many files changed, at the button's corner: a warning tag, as the rail's count is. */
+.scm-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: var(--text-kicker);
+  font-weight: var(--weight-strong);
+  pointer-events: none;
 }
 
 .scm-head {
@@ -57,10 +100,23 @@
 .scm-branch {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* The branch, which opens the picker: a long name is cut short. */
+.scm-pick {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-strong);
+}
+
+.scm-pick[aria-expanded='true'] {
+  border-color: var(--accent);
 }
 
 .scm-branch .muted,
@@ -277,7 +333,91 @@ button.scm-path[aria-expanded='true'] {
   background: var(--surface);
 }
 
-/* The top bar's button that opens the bar, beside the project's git. */
-.scm-open {
+/* Where the work is, under the file lists: each section a line - its name, its count and, while it is folded, what is
+   in it - with the rows of theme/commands.css (.git-row) under it once opened. */
+.scm-work {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-work > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  list-style: none;
+}
+
+.scm-work > summary::-webkit-details-marker {
+  display: none;
+}
+
+.scm-work > summary::before {
+  content: '▸';
   flex: none;
+  width: 10px;
+  font-size: var(--text-kicker);
+}
+
+.scm-work[open] > summary::before {
+  content: '▾';
+}
+
+.scm-work .kicker {
+  white-space: nowrap;
+}
+
+.scm-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scm-work[open] .scm-hint {
+  display: none;
+}
+
+.scm-work .git-branches {
+  margin-top: 6px;
+}
+
+.scm-work .git-row .btn {
+  margin-top: 0;
+}
+
+/* The branch picker (shell/usePanel.ts), from the top bar's git button and the bar's branch: a field, New branch, the
+   local branches - the palette's rows, the one the project is on with its mark. */
+.git-pick {
+  gap: 6px;
+  padding: 8px;
+}
+
+.git-pick .palette-list {
+  max-height: min(50vh, 320px);
+}
+
+.git-pick .palette-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.git-pick-head {
+  margin-top: 4px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.git-pick-mark {
+  flex: none;
+  display: grid;
+  width: 12px;
+  color: var(--accent);
+}
+
+/* One that cannot be switched to now: quieter, and its title says why. */
+.git-pick .palette-row[aria-disabled='true'] .palette-name {
+  color: var(--muted);
 }

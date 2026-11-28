@@ -1,12 +1,26 @@
-import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, GitBranch, Minus, Plus, X } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
+import { SECTIONS, gitRows, type Row } from '../shell/gitMap'
 import { useApp } from '../state/store'
-import { letterOf, listed, movedKey, names, requests, unstaged, upstreamLine, useScm, type ScmList } from './scm'
+import { BranchPicker } from './BranchPicker'
+import {
+  letterOf,
+  listed,
+  movedKey,
+  names,
+  requests,
+  unstaged,
+  upstreamLine,
+  useScm,
+  useSwitch,
+  useWatch,
+  type ScmList,
+} from './scm'
 
 /**
  * Source Control (0.1.11): the project's own repository in a bar at the right, as an editor has it - what is staged
@@ -14,12 +28,39 @@ import { letterOf, listed, movedKey, names, requests, unstaged, upstreamLine, us
  * undo. Your clicks, on your repository: nothing here is an agent's doing, and nothing leaves the machine.
  * Read again as it opens, after each click, at a turn's end and as you come back to the page.
  * Fetch, Pull and Push are your own too, as you would type them: they are the only things here that reach a remote.
- * shortcut: branches, stashes, tags and the graph are not here yet (the top bar's git map switches branches); they
- * come with their own parts of the bar.
+ * Under the file lists, folded: where the work is - the agents' copies, the other branches, what was said (it was
+ * the top bar's map). The bar is opened from the strip at the page's right edge, which stands there on every page
+ * while the project is a git repository.
+ * shortcut: tags and the graph are not here yet; they come with their own parts of the bar.
  */
 export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
-  return open ? <Bar key={projectId} projectId={projectId} /> : null
+  // (the top bar's read of git: no request of the strip's own)
+  const changed = useScm(s => s.git?.changed)
+  return (
+    <>
+      {open && <Bar key={projectId} projectId={projectId} />}
+      {changed !== undefined && (
+        <nav className="scm-strip" aria-label="Side bars">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-pressed={open}
+            aria-label={changed > 0 ? `Source Control, ${changed} changed` : 'Source Control'}
+            title="Source Control: what changed, stage, commit, discard"
+            onClick={() => useScm.getState().setOpen(!open)}
+          >
+            <GitBranch size={19} />
+            {changed > 0 && (
+              <span className="tag tag-warn scm-count" aria-hidden>
+                {changed}
+              </span>
+            )}
+          </button>
+        </nav>
+      )}
+    </>
+  )
 }
 
 type Read = { git: GitState | null } | { failed: string } | null
@@ -27,8 +68,20 @@ type Read = { git: GitState | null } | { failed: string } | null
 /** git's state for the bar, and `reload`; `stamp` moves with each read asked for (an open diff is read again with it). */
 function useGitState(projectId: string) {
   const moved = useApp(s => movedKey(s.conv?.conversation.project_id === projectId ? s.conv : null))
+  // (the project went onto another branch - from a picker, or under Other branches: its files are others)
+  const switches = useApp(s => s.gitSwitches)
   const [asked, setAsked] = useState(0)
   const [read, setRead] = useState<Read>(null)
+  // What the bar shows beside its own read - the strip's count, the branches - is the top bar's read of git: asked
+  // for again with each of the bar's own, but for a turn's end (it reads again there itself).
+  const reload = () => {
+    setAsked(n => n + 1)
+    useScm.getState().readAgain()
+  }
+  // (as the bar opens too: what was read at the last turn's end may have moved)
+  useEffect(() => {
+    if (useScm.getState().git) useScm.getState().readAgain()
+  }, [])
   useEffect(() => {
     let gone = false
     api.get<GitState | null>(`/projects/${projectId}/git/state`).then(
@@ -38,7 +91,7 @@ function useGitState(projectId: string) {
     return () => {
       gone = true
     }
-  }, [projectId, moved, asked])
+  }, [projectId, moved, switches, asked])
   // (A file changed outside KOLONİ: read as the user comes back to the page, at most every 2 s - as the Workspace does.)
   useEffect(() => {
     let last = Date.now()
@@ -46,6 +99,7 @@ function useGitState(projectId: string) {
       if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return
       last = Date.now()
       setAsked(n => n + 1)
+      useScm.getState().readAgain()
     }
     window.addEventListener('focus', again)
     document.addEventListener('visibilitychange', again)
@@ -54,7 +108,7 @@ function useGitState(projectId: string) {
       document.removeEventListener('visibilitychange', again)
     }
   }, [])
-  return { read, stamp: `${moved} ${asked}`, reload: () => setAsked(n => n + 1) }
+  return { read, stamp: `${moved} ${switches} ${asked}`, reload }
 }
 
 type Ask = ReturnType<typeof useConfirm>['ask']
@@ -242,10 +296,7 @@ function Repository({
     )
   return (
     <>
-      <p className="scm-branch">
-        <b className="mono">{git.branch ?? 'no branch (detached)'}</b>
-        <span className="muted">{upstreamLine(git)}</span>
-      </p>
+      <Branch projectId={projectId} git={git} />
       <Sync git={git} actions={actions} />
       {git.under_way && <p className="scm-note">{git.under_way} is under way: finish or abort it with git.</p>}
       {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
@@ -332,8 +383,164 @@ function Repository({
       )}
       <Discards git={git} actions={actions} />
       <Stashes projectId={projectId} git={git} stamp={stamp} actions={actions} ask={ask} />
+      <Work projectId={projectId} />
       <History projectId={projectId} stamp={stamp} />
     </>
+  )
+}
+
+/**
+ * The branch, which opens the picker (as the top bar's git button does), how far it is from its upstream, and See
+ * changes: the Workspace - the project's tree and what this chat changed.
+ */
+function Branch({ projectId, git }: { projectId: string; git: GitState }) {
+  // (the picker's branches are the top bar's read of git; until it answered, the name alone)
+  const top = useScm(s => s.git)
+  const name = git.branch ?? 'no branch (detached)'
+  return (
+    <div className="scm-branch">
+      {top ? (
+        <BranchPicker
+          projectId={projectId}
+          git={top}
+          className="btn btn-small scm-pick mono"
+          title="Switch to another branch, or make one"
+        >
+          {name}
+          <span aria-hidden> ▾</span>
+        </BranchPicker>
+      ) : (
+        <b className="mono">{name}</b>
+      )}
+      <span className="muted">{upstreamLine(git)}</span>
+      <span className="scm-fill" />
+      <button type="button" className="btn btn-small" onClick={() => useApp.getState().openFiles()}>
+        See changes
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Where the work is (slice 70; it was the top bar's map), under the file lists: the open chat's copies, the other
+ * branches, and what an agent said that git does not show - each a section folded until asked for, with its count and,
+ * folded, a line of what is in it. From the top bar's read of git; nothing here changes but the branch switched to.
+ */
+function Work({ projectId }: { projectId: string }) {
+  const git = useScm(s => s.git)
+  const conv = useApp(s => (s.conv?.conversation.project_id === projectId ? s.conv : null))
+  const { switching, refused, switchTo } = useSwitch(projectId)
+  if (!git) return null
+  const work = gitRows(git, conv)
+  return (
+    <>
+      {SECTIONS.map(([section, title]) => {
+        const rows = work.filter(row => row.section === section)
+        if (rows.length === 0) return null
+        return (
+          <WorkSection key={section} title={title} rows={rows}>
+            {section === 'branches' && git.switch_blocked && (
+              <p className="muted git-note">Can't switch branches now: {git.switch_blocked}.</p>
+            )}
+            {section === 'branches' && refused && (
+              <p role="alert" className="git-note">
+                {refused}
+              </p>
+            )}
+            <ul className="git-branches">
+              {rows.map(row => (
+                <WorkRow
+                  key={row.key}
+                  row={row}
+                  blocked={git.switch_blocked}
+                  switching={switching}
+                  onSwitch={switchTo}
+                />
+              ))}
+            </ul>
+          </WorkSection>
+        )
+      })}
+    </>
+  )
+}
+
+/** A folded section's line: the branches by name, a copy by its agent and how it stands, the rest in its own words. */
+const hint = (row: Row) => row.branch?.name ?? (row.act ? `${row.what} · ${row.state}` : row.what)
+
+/** One section of where the work is. Open, git is read again, and every few seconds: a turn's agents move on. */
+function WorkSection({ title, rows, children }: { title: string; rows: Row[]; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  useWatch(open)
+  return (
+    <details className="scm-more scm-work" aria-label={title} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>
+        <span className="kicker">{title}</span>
+        <span className="tag">{rows.length}</span>
+        <span className="scm-hint">{rows.map(hint).join(' · ')}</span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+/** One piece of work: what it is and how it stands in words, a line under it, its buttons. */
+function WorkRow({
+  row,
+  blocked,
+  switching,
+  onSwitch,
+}: {
+  row: Row
+  blocked: string | null
+  switching: boolean
+  onSwitch: (name: string) => void
+}) {
+  const { act, branch } = row
+  // See changes: the copy's diff in the Workspace; Take in… and Look: the agent's window, where its card is.
+  const see = (agentId: string, copy: boolean) =>
+    copy ? useApp.getState().openFiles(`copy:${agentId}`) : useApp.getState().select(`agent:${agentId}`)
+  return (
+    <li className="git-row">
+      <span className="git-what">
+        <b>{row.what}</b> · <span className={`git-state git-state-${row.tone}`}>{row.state}</span>
+        {row.small && <small>{row.small}</small>}
+      </span>
+      {act && (
+        <button
+          type="button"
+          className={`btn btn-small${act.label === 'Take in…' ? ' btn-primary' : ''}`}
+          onClick={() => see(act.agentId, act.copy)}
+        >
+          {act.label}
+        </button>
+      )}
+      {branch && (
+        <button
+          type="button"
+          className="btn btn-small"
+          title={`${branch.name}'s files in the Workspace, read only - nothing is switched`}
+          onClick={() => useApp.getState().lookAt(branch.ref)}
+        >
+          Look
+        </button>
+      )}
+      {branch && !branch.remote && (
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={switching || !!blocked || !!branch.worktree}
+          title={
+            branch.worktree
+              ? `open in its own folder ${branch.worktree}: git switches to it only there`
+              : (blocked ?? `the project goes onto ${branch.name}`)
+          }
+          onClick={() => onSwitch(branch.name)}
+        >
+          Switch to
+        </button>
+      )}
+    </li>
   )
 }
 

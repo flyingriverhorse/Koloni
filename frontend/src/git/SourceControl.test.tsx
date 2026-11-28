@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
-import type { GitEntry, GitState } from '../api/types'
+import type { GitEntry, GitState, GitStatus } from '../api/types'
 import { SourceControl } from './SourceControl'
 import { letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
 import { useApp } from '../state/store'
@@ -46,10 +46,59 @@ function shown(git: GitState | null = state()) {
   return { get, answers }
 }
 
-beforeEach(() => useScm.setState({ open: false }))
+beforeEach(() => useScm.setState({ open: false, git: null }))
 afterEach(() => {
   vi.restoreAllMocks()
-  useScm.setState({ open: false })
+  useScm.setState({ open: false, git: null })
+})
+
+/** The project's git as the top bar read it: what the strip, the bar's branch and its sections show. */
+const top = (over: Partial<GitStatus> = {}): GitStatus => ({
+  branch: 'feat/halve',
+  changed: 3,
+  worktrees: [{ path: 'C:/p', branch: 'feat/halve', here: true }],
+  branches: [],
+  current: null,
+  switch_blocked: null,
+  reports: [],
+  commit: false,
+  ...over,
+})
+
+describe('the strip at the right edge', () => {
+  it('is there while the project is a git repository: one button with how many files changed, which opens and closes the bar - and asks nothing itself', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue(state())
+    render(<SourceControl projectId="p1" />)
+    // (no git read yet, or no repository: no strip)
+    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    act(() => useScm.setState({ git: top() }))
+    const strip = screen.getByRole('navigation', { name: 'Side bars' })
+    const button = within(strip).getByRole('button', { name: 'Source Control, 3 changed' })
+    expect(within(strip).getAllByRole('button')).toEqual([button])
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    expect(button.querySelector('.scm-count')).toHaveTextContent('3')
+    // (the count is the top bar's read of git: the strip reads nothing)
+    expect(get).not.toHaveBeenCalled()
+    await userEvent.click(button)
+    expect(await screen.findByRole('complementary', { name: 'Source control' })).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(useScm.getState().open).toBe(true)
+    // The strip stays, after the bar: at the very edge.
+    expect(strip.previousElementSibling).toBe(screen.getByRole('complementary', { name: 'Source control' }))
+    // By the keyboard too: it closes the bar it opened.
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    // The bar's own ✕ closes it, and the strip says so.
+    await userEvent.click(button)
+    await userEvent.click(screen.getByRole('button', { name: 'Close Source Control' }))
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    // Nothing changed: no count, in its name or on it.
+    act(() => useScm.setState({ git: top({ changed: 0 }) }))
+    expect(within(strip).getByRole('button', { name: 'Source Control' })).toBe(button)
+    expect(button.querySelector('.scm-count')).toBeNull()
+  })
 })
 
 describe('the Source Control bar', () => {
@@ -58,6 +107,28 @@ describe('the Source Control bar', () => {
     render(<SourceControl projectId="p1" />)
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
     expect(get).not.toHaveBeenCalled()
+  })
+
+  it("opens the branch picker from its branch, and asks for the top bar's read of git with each of its own", async () => {
+    useScm.setState({ git: top({ branches: [] }) })
+    shown()
+    const bar = await screen.findByRole('complementary', { name: 'Source control' })
+    const branch = await within(bar).findByRole('button', { name: 'feat/halve' })
+    // (as it opens, and with Read git again: the strip's count and the branches are read with the lists)
+    const asked = useScm.getState().asked
+    expect(asked).toBeGreaterThan(0)
+    await userEvent.click(within(bar).getByRole('button', { name: 'Read git again' }))
+    expect(useScm.getState().asked).toBe(asked + 1)
+    await userEvent.click(branch)
+    const picker = screen.getByRole('dialog', { name: 'Switch to a branch' })
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map(one => one.textContent),
+    ).toEqual(['+ New branch…', 'feat/halve3 changed'])
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Switch to a branch' })).toBeNull()
+    expect(branch).toHaveFocus()
   })
 
   it('shows the branch, and each file in its list with its letter', async () => {

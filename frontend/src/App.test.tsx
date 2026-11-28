@@ -123,10 +123,49 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+test('the top bar says where commands run only where that is Docker, and has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
+  // (commands on this machine: not said any more; a folder that is no repository: no git button, no strip)
+  expect(screen.queryByText('this machine')).toBeNull()
+  expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+  cleanup()
+  const git = {
+    branch: 'main',
+    changed: 2,
+    worktrees: [{ path: 'C:/demo', branch: 'main', here: true }],
+    branches: [],
+    current: null,
+    switch_blocked: null,
+    reports: [],
+    commit: false,
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      answer(url, { '/api/projects': [{ ...project, exec_location: 'docker' }], '/api/projects/p/git': git }),
+    ),
+  )
+  resetStoreForTests()
+  render(<App />)
+  const bar = within(await screen.findByRole('banner'))
+  expect(await bar.findByText('docker')).toHaveClass('tag')
+  expect(await bar.findByRole('button', { name: '⑂ main · 2 changed' })).toBeInTheDocument()
+  expect(bar.queryByRole('button', { name: /Source Control/ })).toBeNull()
+  const strip = screen.getByRole('navigation', { name: 'Side bars' })
+  expect(strip.parentElement).toHaveClass('workspace')
+  expect(strip.parentElement?.lastElementChild).toBe(strip)
+  expect(within(strip).getByRole('button', { name: 'Source Control, 2 changed' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+})
+
 test('⚙ Settings on the rail opens Settings as a page over the canvas and closes it; a page chosen on the rail closes it too (tek-ev)', async () => {
   render(<App />)
-  // The top bar has no gear and no Backup now: where commands run is still said there.
-  expect(await screen.findByText('this machine')).toBeInTheDocument()
+  // The top bar has no gear and no Backup now.
+  expect(await screen.findByRole('button', { name: 'Folder: demo' })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   const gear = rail('Settings')
   expect(screen.queryByRole('button', { name: /^Project settings for/ })).toBeNull()
@@ -242,7 +281,7 @@ test('a server that runs another API than the page was built against, or does no
       vi.fn(async (url: string) => answer(url, { '/api/health': { ...health, api_hash: said } })),
     )
     const { unmount } = render(<App />)
-    await screen.findByText('this machine')
+    await screen.findByRole('button', { name: 'Folder: demo' })
     await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
     if (shown) expect(await screen.findByText(updated)).toBeInTheDocument()
     else expect(screen.queryByText(updated)).toBeNull()
@@ -292,7 +331,7 @@ test('a page the server has since built anew says so, with a Reload; one of the 
         vi.fn(async (url: string) => (url === '/' ? new Response(page, { status: 200 }) : answer(url))),
       )
       const { unmount } = render(<App />)
-      await screen.findByText('this machine')
+      await screen.findByRole('button', { name: 'Folder: demo' })
       await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith('/', { cache: 'no-store' }))
       if (shown) {
         expect(await screen.findByText(rebuilt)).toBeInTheDocument()
@@ -375,7 +414,7 @@ test('Settings in a plain chat has This chat and The app; back in the folder’s
     vi.fn(async (url: string) => answer(url, { '/api/conversations/n': { ...snapshot, conversation: plain } })),
   )
   render(<App />)
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
@@ -488,7 +527,7 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
   const fetched = emptyPages()
   vi.stubGlobal('fetch', fetched)
   render(<App />)
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   fetched.mockClear()
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Memory' }),
@@ -502,7 +541,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   localStorage.removeItem('koloni-first-steps')
   vi.stubGlobal('fetch', emptyPages())
   const { container } = render(<App />)
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   /** The page in the workspace: its box's class and its heading, else its first words. */
   const shown = () => {
@@ -741,7 +780,7 @@ test('a page you opened before the night was read is never taken from you: the m
   )
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   await userEvent.click(rail('Agents'))
   release()
   await vi.waitFor(() => expect(useApp.getState().away?.id).toBe('a1'))
@@ -761,7 +800,7 @@ test('Work opens on the tab shown last, its arrows go between its two; the night
   vi.stubGlobal('fetch', read)
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   // (Another page first: the morning leaves it, M1.)
   await userEvent.click(rail('Agents'))
   release()
@@ -801,7 +840,7 @@ test('the morning is asked of the first answer about the night alone: a later on
     }),
   )
   render(<App />)
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   await vi.waitFor(() => expect(failed).toBe(true))
   await act(async () => {
     await useApp.getState().loadAway()
@@ -874,7 +913,7 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
   render(<App />)
   const rail = (name: string) =>
     within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('button', { name })
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   expect(rail('To-do')).toBeNull()
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
   const panel = await screen.findByRole('complementary', { name: 'Without a story' })
@@ -912,7 +951,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   )
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByText('this machine')
+  await screen.findByRole('button', { name: 'Folder: demo' })
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
   expect(await screen.findByRole('complementary', { name: 'Without a story' })).toBeInTheDocument()
   await userEvent.click(rail('Usage'))

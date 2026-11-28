@@ -1251,7 +1251,7 @@ export function App() {
         <div className="workspace" hidden={settingsOpen}>
           {/* (Memory's two parts are one page: what is typed in one stays as the other is shown.) */}
           <PageGuard key={view === 'knowledge' ? 'memory' : view}>{page()}</PageGuard>
-          {/* 0.1.11: Source Control, beside whatever page is shown; opened from the top bar's git. */}
+          {/* 0.1.11: Source Control, beside whatever page is shown: its strip at the right edge, and the bar it opens. */}
           {project && <SourceControl projectId={project.id} />}
         </div>
       </div>

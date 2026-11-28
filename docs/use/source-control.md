@@ -1,9 +1,12 @@
 # Source Control
 
 **Source Control** is your project's own git repository in a bar at the right of the page, as an editor has
-it: what changed, each file's diff, stage, commit, discard. Open it with the button beside the branch in the
-top bar (`⑂ main · 3 changed`); it stays open as you move between pages, and is remembered on this machine.
-The button is only there where the project's folder is the top folder of a git repository.
+it: what changed, each file's diff, stage, commit, discard. A narrow strip stands at the right edge of every
+page - the chat, the Canvas, the others - with one button, **Source Control**, and on it how many files
+changed. Click it to open the bar beside the strip; click it again, or the bar's **✕**, to close it. It stays
+open as you move between pages, and is remembered on this machine. The strip is only there where the
+project's folder is the top folder of a git repository. In a narrow window the bar lies over the page; the
+strip keeps its place.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
@@ -14,13 +17,16 @@ Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press th
 
 - **The branch**, and how far it is from its upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is
   fetched to say it. A branch with no upstream says "not on a remote yet"; a HEAD on no branch says
-  "no branch (detached)".
+  "no branch (detached)". Click the branch to [switch to another or make one](#branches). **See changes**
+  beside it opens the [Workspace](workspace.md).
 - **Staged changes**: what the next commit holds.
 - **Changes**: what is not staged - changed, deleted and new files together.
 - **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
   **Mark as resolved** (the `+` on its row) stages it.
 - **Discarded**: what you threw away from the bar and can still bring back.
 - **Stashes**: what you set aside, while there is any ([Stashes](#stashes)).
+- **Agents' copies · this chat**, **Other branches** and **Said, not seen in git**, each folded until
+  you open it, with its count and a line of what is in it ([Where the work is](#where-the-work-is)).
 - **History**, folded until you open it: the branch's last 30 commits, newest first - short id,
   subject, who and when, and the branches and tags that point at each. Read only.
 
@@ -37,6 +43,37 @@ Click a file's name to see its diff under it: in **Staged changes** what the com
 
 The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
 the page; **↻** reads it now.
+
+## Branches
+
+Click the branch in the bar, or the git button in the top bar (`⑂ main · 3 changed`), to open the branch
+picker, as an editor has it:
+
+- A field that filters the list as you type.
+- **+ New branch…** asks for a name, makes the branch where the project stands and switches to it.
+- The local branches: the one the project is on is marked with ✓; beside each, its last commit and, for
+  another branch, how many commits it is ahead of yours. Click a branch to switch to it.
+
+The arrow keys move through the rows, **Enter** picks one, **Esc** or a click elsewhere closes the picker.
+While a turn works in the project, a Take in waits, or files are not committed, the picker says "Can't
+switch branches now" and why, and its rows are off. A branch that is open in a worktree of its own says
+"open in its own folder": git switches to it only there. A remote's branches are not in the picker; they
+are under **Other branches** below, with **Look**.
+
+## Where the work is
+
+Under the file lists, three sections say in words how each piece of work stands. They are folded until
+you open them; folded, each shows its count and a line of what is in it. They read git and change nothing
+but the branch you switch to.
+
+- **Agents' copies · this chat**: "working" (**See changes**), "finished, waits for you" (**Take in…**),
+  or "kept" (**Look**).
+- **Other branches**: "not joined" or "joined ✓", how many commits ahead and behind, the last commit, with
+  **Look** and **Switch to**. While you can't switch, it says why.
+- **Said, not seen in git**: what an agent said it made, but git does not show.
+
+**Show git**, on KOLONİ's line in the chat about a turn's git, opens the bar. More on copies and branches
+in [the Workspace](workspace.md#branches).
 
 ## Fetch, pull and push
 
@@ -206,9 +243,11 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
 
 - No tags, merges, rebases of your own, graph of all branches or a commit's own diff in the bar or in
   the Orchestrator's tool
-  yet, no deleting or renaming of a branch, and no force push. The branch is
-  switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
-  itself.
+  yet, no deleting or renaming of a branch, no local branch made from a remote's, and no force push.
+  The rest is done with git itself.
+- Beside the open bar the [Workspace](workspace.md) is narrow, and a narrow Workspace folds its file
+  tree behind **Show files** - also the line that says which branch **Look** shows. Close the bar, or
+  press **Show files**.
 - A whole folder is not staged or discarded in one click: the bar works on the files git lists.
 - Fetch, Pull and Push speak `https`, `ssh` and to a folder on this machine. A transport your own git
   settings add (`persistent-https`, a `codecommit::` helper and the like) is not used from here.
