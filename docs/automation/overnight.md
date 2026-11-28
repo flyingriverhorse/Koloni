@@ -186,7 +186,8 @@ every job:
 - KOLONİ also notes your repository's branches, stash, tags and remotes as the job starts and ends:
   anything that changed outside the job's branch meanwhile is on its row - "Changed outside its
   branch: main 1a2b3c4 → 3c4d5e6", "git's config changed during the job" - for you to look at. KOLONİ
-  does not undo it: it may be yours.
+  does not undo it: it may be yours. The night's own branches are not counted, nor their
+  remote-tracking branches that a newer git writes as KOLONİ pushes one.
 
 The top bar shows "☾ Away · To-do 2 of 4" with **I'm back** and **Stop all**, and "· until 07:00"
 after it when you set a stop time. Ready for you's report shows the jobs too: since when, what they spent against the limit,

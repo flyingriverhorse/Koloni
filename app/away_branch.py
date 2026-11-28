@@ -259,11 +259,11 @@ def pushes(command: str) -> bool:
 
 
 def refs(project: Path) -> dict[str, str] | None:
-    """H2: the repository's refs as they are - each branch and the stash by its commit, the
-    project's HEAD (the branch it is on, or its commit); the tags, the remote-tracking branches
-    and every other ref (replace objects, notes, any namespace) each as one digest; the stash's
-    whole list (a drop of an older one); and git's own files that change how the repository is
-    read (`GIT_FILES`). None where git does not answer."""
+    """H2: the repository's refs as they are - each branch, the stash and a `koloni/` branch's
+    remote-tracking ref by its commit, the project's HEAD (the branch it is on, or its commit); the
+    tags, the other remote-tracking branches and every other ref (replace objects, notes, any
+    namespace) each as one digest; the stash's whole list (a drop of an older one); and git's own
+    files that change how the repository is read (`GIT_FILES`). None where git does not answer."""
     try:
         exe, folder = git.repository(project)
     except git.Refused:
@@ -284,7 +284,9 @@ def refs(project: Path) -> dict[str, str] | None:
     for line in out.decode("utf-8", "replace").splitlines():
         sha, _, ref = line.partition(" ")
         kind = ref.split("/")[1] if ref.count("/") >= 2 else ""
-        if ref.startswith("refs/heads/") or ref == "refs/stash":
+        # (a `koloni/` branch's remote-tracking ref by its name: git 2.56 writes the one of a branch
+        # KOLONİ pushes by origin's address - a night's own, `moved`)
+        if ref.startswith("refs/heads/") or ref == "refs/stash" or _remote_koloni(ref):
             found[ref] = sha
         else:
             group = kind if kind in ("tags", "remotes") else "other"
@@ -428,14 +430,22 @@ def _short(value: str | None) -> str:
     return value.removeprefix("refs/heads/") if value.startswith("refs/") else value[:7]
 
 
+def _remote_koloni(ref: str) -> bool:
+    """Whether `ref` is a remote-tracking ref of a `koloni/` branch: `refs/remotes/<r>/koloni/…`."""
+    return ref.startswith("refs/remotes/") and ref.split("/", 3)[-1].startswith(git.BRANCH_PREFIX)
+
+
 def moved(before: dict, after: dict, own: str | Iterable[str]) -> list[str]:
     """H2: what changed in the repository between `before` and `after` (`refs`) but the job's own
     branch `own` - or, a night's jobs, each of theirs (made, each pushed as its own) - in KOLONİ's
     lines - at most `MOST_MOVED`, then how many more."""
-    ours = {f"refs/heads/{one}" for one in ([own] if isinstance(own, str) else own)}
+    names = [own] if isinstance(own, str) else list(own)
+    ours = {f"refs/heads/{one}" for one in names}
     lines = []
     for ref in sorted(set(before) | set(after)):
-        if ref in ours or before.get(ref) == after.get(ref):
+        # (and their remote-tracking refs, `refs/remotes/<remote>/<branch>`)
+        theirs = ref.startswith("refs/remotes/") and ref.split("/", 3)[-1] in names
+        if ref in ours or theirs or before.get(ref) == after.get(ref):
             continue
         if ref in MOVED_ALL:
             lines.append(f"Changed outside its branch: {MOVED_ALL[ref]}")

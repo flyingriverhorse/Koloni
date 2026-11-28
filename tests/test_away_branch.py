@@ -229,6 +229,26 @@ def test_h2_sees_every_ref_the_stash_list_and_gits_own_files(repo):
     }
 
 
+def test_h2_counts_no_remote_tracking_ref_of_the_jobs_own_pushed_branch(repo):
+    # (git 2.56 - CI's, 28 Nov - wrote `refs/remotes/origin/<branch>` as KOLONİ pushed a night's
+    # branch by origin's address: the later job's morning said "remote-tracking branches" moved)
+    from app.away_branch import refs
+
+    head = run(repo, "rev-parse", "HEAD")
+    before = refs(repo)
+    run(repo, "update-ref", "refs/remotes/origin/koloni/x", head)
+    run(repo, "update-ref", "refs/remotes/origin/koloni/y", head)
+    assert moved(before, refs(repo), {"koloni/x", "koloni/y"}) == []
+    # (another day's koloni/ branch is the user's to count, by its name; any other as before)
+    assert moved(before, refs(repo), "koloni/x") == [
+        f"Changed outside its branch: remotes/origin/koloni/y none → {head[:7]}"
+    ]
+    run(repo, "update-ref", "refs/remotes/origin/main", head)
+    assert "Changed outside its branch: remote-tracking branches" in moved(
+        before, refs(repo), {"koloni/x", "koloni/y"}
+    )
+
+
 def test_the_config_digest_reads_every_scope_a_worktrees_config_too(repo, tmp_path):
     from app.away_branch import config_digest
 
