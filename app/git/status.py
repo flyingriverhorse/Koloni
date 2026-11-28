@@ -657,8 +657,14 @@ def changes(project: Path) -> list[dict] | None:
     return sorted(found, key=lambda one: one["path"])
 
 
-def diff(project: Path, rel: str) -> str | None:
-    """One file's unified diff against HEAD, whole (every unchanged line in it, as a
+# What one file's diff compares (`diff`'s `side`): the folder against HEAD, what is staged against
+# HEAD (what the next commit would change in it), or the folder against what is staged.
+SIDES = {"head": ["HEAD"], "staged": ["--cached"], "worktree": []}
+
+
+def diff(project: Path, rel: str, side: str = "head") -> str | None:
+    """One file's unified diff against HEAD (or another of `SIDES`, for Source Control's two
+    lists), whole (every unchanged line in it, as a
     file change's diff is read whole) - read only, as `changes`. None where HEAD has nothing
     to compare it with: untracked, or no commit yet - the whole file is the change then.
     Refused where the project shows no git, or git does not answer in time.
@@ -683,7 +689,7 @@ def diff(project: Path, rel: str) -> str | None:
         git,
         until,
         "diff",
-        "HEAD",
+        *core.SIDES[side],
         "--no-color",
         "--no-ext-diff",
         "--no-textconv",

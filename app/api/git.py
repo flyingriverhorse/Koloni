@@ -1,0 +1,236 @@
+"""Source Control (0.1.11): what the user does to the project's own repository from KOLONİ's page -
+see what changed, stage and unstage, throw a change away and bring it back, commit as themselves,
+take the last commit back, say who they are to git. The engine is `app.git.control`.
+
+Reads are the app's (`require_origin`). Whatever changes something is taken from the app's own
+page only (`require_own_origin`: a command an agent runs against the app's address is not the
+user's click) and waits its turn at the project's one way in (`AgentRunner.switching`), as a
+branch switch does. A discard is not made while a turn of the project works or a Take in waits;
+a commit then asks first. One file's diff is `/changes/diff` with a `side`."""
+
+import asyncio
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app import git
+from app.agent import branch_held
+from app.api.deps import get_session, require_origin, require_own_origin
+from app.db.git_models import GitDiscard
+from app.db.models import Project
+from app.schemas_git import (
+    GitCommitIn,
+    GitCommitOut,
+    GitDiscardedOut,
+    GitDiscardIn,
+    GitIdentity,
+    GitPathsIn,
+    GitStagedOut,
+    GitStageIn,
+    GitStateOut,
+)
+
+router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
+
+# What a project keeps of its discards to bring back: the newest `KEPT`, of at most `KEPT_BYTES`
+# together - older ones go as new ones come.
+KEPT = 200
+KEPT_BYTES = 64 * 1024 * 1024
+# The newest discards the bar is told of.
+SHOWN = 20
+
+
+def _project(session: Session, project_id: str) -> Project:
+    project = session.get(Project, project_id)
+    if project is None:
+        raise HTTPException(404, "project not found")
+    return project
+
+
+def _busy(session: Session, project: Project) -> str | None:
+    held = branch_held(session, project.id)
+    return held[1] if held else None
+
+
+async def _done(what, *args, **more):
+    """An engine call off the loop; what it refuses is the request's 422, in its words."""
+    try:
+        return await asyncio.to_thread(what, *args, **more)
+    except git.Refused as refused:
+        raise HTTPException(422, str(refused)) from None
+
+
+def _discards(session: Session, project_id: str) -> list[GitDiscard]:
+    return list(
+        session.scalars(
+            select(GitDiscard)
+            .where(GitDiscard.project_id == project_id)
+            .order_by(GitDiscard.created_at.desc(), GitDiscard.id.desc())
+            .limit(SHOWN)
+        )
+    )
+
+
+@router.get("/state", response_model=GitStateOut | None, dependencies=[Depends(require_origin)])
+def git_state(project_id: str, session: Session = Depends(get_session)):
+    """null where the project is no repository's top folder, or git does not answer in time."""
+    project = _project(session, project_id)
+    seen = git.state(Path(project.root_path))
+    if seen is None:
+        return None
+    return {**seen, "busy": _busy(session, project), "discards": _discards(session, project_id)}
+
+
+@router.post("/stage", response_model=GitStagedOut, dependencies=[Depends(require_own_origin)])
+async def git_stage(
+    project_id: str, body: GitStageIn, request: Request, session: Session = Depends(get_session)
+):
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        left = await _done(git.stage, Path(project.root_path), body.paths, body.secrets_too)
+    return {"left_out": left}
+
+
+@router.post("/unstage", status_code=204, dependencies=[Depends(require_own_origin)])
+async def git_unstage(
+    project_id: str, body: GitPathsIn, request: Request, session: Session = Depends(get_session)
+):
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        await _done(git.unstage, Path(project.root_path), body.paths)
+
+
+def _prune(session: Session, project_id: str) -> None:
+    """Drop the project's oldest discards past `KEPT` and `KEPT_BYTES`."""
+    rows = session.execute(
+        select(GitDiscard.id, GitDiscard.content)
+        .where(GitDiscard.project_id == project_id)
+        .order_by(GitDiscard.created_at.desc(), GitDiscard.id.desc())
+    ).all()
+    held, drop = 0, []
+    for at, (row_id, content) in enumerate(rows):
+        held += len(content or b"")
+        if at >= KEPT or held > KEPT_BYTES:
+            drop.append(row_id)
+    if drop:
+        session.execute(delete(GitDiscard).where(GitDiscard.id.in_(drop)))
+
+
+@router.post("/discard", response_model=GitDiscardedOut, dependencies=[Depends(require_own_origin)])
+async def git_discard(
+    project_id: str, body: GitDiscardIn, request: Request, session: Session = Depends(get_session)
+):
+    """Each file's bytes are on record before it is touched: a discard whose record was lost
+    could not be brought back."""
+    project = _project(session, project_id)
+    root = Path(project.root_path)
+    async with request.app.state.runner.switching(project.root_path):
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        records = await _done(git.thrown, root, body.paths, True)
+        lost = [one["path"] for one in records if not one["kept"]]
+        if lost and not body.for_good:
+            return {"discarded": [], "stayed": [], "not_kept": lost}
+        rows = {
+            one["path"]: GitDiscard(
+                project_id=project.id,
+                path=one["path"],
+                kind=one["kind"],
+                content=one["content"],
+                mode=one["mode"],
+            )
+            for one in records
+            if one["kept"]
+        }
+        session.add_all(rows.values())
+        session.commit()
+        try:
+            await _done(git.discard, root, records)
+        finally:
+            for one in records:
+                row = rows.get(one["path"])
+                if row is not None and one["gone"]:
+                    row.left = one["left"]
+                elif row is not None:
+                    session.delete(row)
+            session.flush()
+            _prune(session, project.id)
+            session.commit()
+    return {
+        "discarded": [
+            {"id": rows[one["path"]].id if one["kept"] else None, **_shown(one)}
+            for one in records
+            if one["gone"]
+        ],
+        "stayed": [one["path"] for one in records if not one["gone"]],
+        "not_kept": [],
+    }
+
+
+def _shown(one: git.Discarded) -> dict:
+    return {"path": one["path"], "kind": one["kind"]}
+
+
+@router.post(
+    "/discards/{discard_id}/undo", status_code=204, dependencies=[Depends(require_own_origin)]
+)
+async def git_discard_undo(
+    project_id: str, discard_id: str, request: Request, session: Session = Depends(get_session)
+):
+    """Bring a discarded change back, once: the file as it was thrown away. Not over a file
+    written since (422, and the record stays), nor while a turn of the project works (409)."""
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        row = session.get(GitDiscard, discard_id)
+        if row is None or row.project_id != project.id:
+            raise HTTPException(404, "no such discard")
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        await _done(
+            git.put_back, Path(project.root_path), row.path, row.content, row.mode, row.left
+        )
+        session.delete(row)
+        session.commit()
+
+
+@router.post("/commit", response_model=GitCommitOut, dependencies=[Depends(require_own_origin)])
+async def git_commit(
+    project_id: str, body: GitCommitIn, request: Request, session: Session = Depends(get_session)
+):
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        if (why := _busy(session, project)) and not body.anyway:
+            return {"commit": None, "busy": why}
+        made = await _done(
+            git.commit_own,
+            Path(project.root_path),
+            body.message,
+            amend=body.amend,
+            signoff=body.signoff,
+            no_hooks=None if body.hooks else request.app.state.settings.runtime_root / "no-hooks",
+        )
+    return {"commit": made, "busy": None}
+
+
+@router.post("/commit/undo", dependencies=[Depends(require_own_origin)])
+async def git_commit_undo(
+    project_id: str, request: Request, session: Session = Depends(get_session)
+) -> dict:
+    """The last commit taken back, its changes staged again: the commit HEAD is at now."""
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        return {"head": await _done(git.undo_commit, Path(project.root_path))}
+
+
+@router.put("/identity", response_model=GitIdentity, dependencies=[Depends(require_own_origin)])
+async def git_identity(
+    project_id: str, body: GitIdentity, request: Request, session: Session = Depends(get_session)
+):
+    """The user's name and e-mail for this repository alone (`git config --local`)."""
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        return await _done(git.set_identity, Path(project.root_path), body.name, body.email)

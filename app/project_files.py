@@ -129,11 +129,12 @@ def _shown(data: bytes, size: int) -> dict:
     return {"text": text, "size": size, "binary": False, "too_large": False}
 
 
-def diff_of(root_path: str, rel: str) -> dict:
+def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
     """A file's unified diff against the project's git HEAD, whole, for the Workspace's Changes
     tab (K-degisenler): by `text_of`'s rules and its size (MAX_READ_BYTES) - over it, or not
     text, 413 / 415 say so instead. An untracked file is all added. 404 where the project
-    shows no git."""
+    shows no git. `side` (0.1.11, Source Control): what is staged of it, or what is not yet
+    (`git.SIDES`)."""
     root = Path(root_path).resolve()
     target = _where(root, rel)
     if not rel or target.is_dir():
@@ -144,9 +145,11 @@ def diff_of(root_path: str, rel: str) -> dict:
     if target.is_file() and target.stat().st_size > MAX_READ_BYTES:
         raise Refused(413, "too large to show: over 256 KB")
     try:
-        said = git.diff(root, rel)
+        said = git.diff(root, rel, side)
     except git.Refused as refused:
         raise Refused(404, str(refused)) from None
+    if said is None and side == "staged":
+        raise Refused(404, "nothing of it is staged")
     if said is None:
         read = text_of(root_path, rel)
         if read["binary"]:

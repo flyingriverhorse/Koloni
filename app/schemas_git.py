@@ -1,0 +1,109 @@
+"""Source Control's requests and answers (0.1.11, `app.api.git`), beside `app.schemas` (that file
+is at its size limit)."""
+
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
+
+# One path of the project, as git names it; what it may be is the engine's to say (`git._rel`).
+GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
+# shortcut: one request names at most this many files; the bar sends a list in pieces past it.
+MOST_PATHS = 5000
+
+
+class GitEntryOut(BaseModel):
+    """One file of a list: its path, git's letter for it (M, A, D, R, C, T, U, ?), the name it had
+    (a rename), and whether its name is a secret's."""
+
+    path: str
+    letter: str
+    was: str | None = Field(default=None, validation_alias="from")
+    secret: bool
+
+
+class GitIdentity(BaseModel):
+    name: str = Field(max_length=200)
+    email: str = Field(max_length=200)
+
+
+class GitDiscardOut(BaseModel):
+    """A discard that can be brought back."""
+
+    id: str
+    path: str
+    kind: str
+    created_at: datetime
+
+
+class GitStateOut(BaseModel):
+    """The repository as the Source Control bar shows it (`git.state`). `busy`: why nothing is
+    discarded now, and a commit asks first - a turn of the project at work, a Take in that
+    waits."""
+
+    branch: str | None
+    detached: bool
+    upstream: str | None
+    ahead: int | None
+    behind: int | None
+    stashes: int | None
+    staged: list[GitEntryOut]
+    changed: list[GitEntryOut]
+    untracked: list[GitEntryOut]
+    conflicted: list[GitEntryOut]
+    under_way: str | None
+    identity: GitIdentity | None
+    busy: str | None
+    discards: list[GitDiscardOut]
+
+
+class GitPathsIn(BaseModel):
+    paths: list[GitPath] = Field(min_length=1, max_length=MOST_PATHS)
+
+
+class GitStageIn(GitPathsIn):
+    """`secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`)."""
+
+    secrets_too: bool = False
+
+
+class GitStagedOut(BaseModel):
+    """`left_out`: the secrets by their names that were not staged - ask, and send them again."""
+
+    left_out: list[str]
+
+
+class GitDiscardIn(GitPathsIn):
+    """`for_good`: the user was asked about what cannot be brought back (`not_kept`)."""
+
+    for_good: bool = False
+
+
+class GitDiscardedOut(BaseModel):
+    """What a discard did. `not_kept`: nothing was touched - these could not be brought back
+    (too big, a link, a secret); ask, and send again with `for_good`. Else `discarded` - each
+    with the id to bring it back by, None where it cannot be - and `stayed`: the files that
+    were written meanwhile, or that git or the system would not let go."""
+
+    discarded: list[dict]
+    stayed: list[str]
+    not_kept: list[str]
+
+
+class GitCommitIn(BaseModel):
+    """`anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
+    False: without the repository's commit hooks."""
+
+    message: str = Field(min_length=1, max_length=20_000)
+    amend: bool = False
+    signoff: bool = False
+    hooks: bool = True
+    anyway: bool = False
+
+
+class GitCommitOut(BaseModel):
+    """The commit made - or none and `busy`: an agent is at work in the project, whose
+    half-done files a commit now may take; ask, and send again with `anyway`."""
+
+    commit: str | None
+    busy: str | None
