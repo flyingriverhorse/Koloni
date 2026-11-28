@@ -681,6 +681,7 @@ def push_one(
     if code != 0:
         raise core.Refused(f"git commit-tree failed: {core._text(out, said)[-core.TAIL :]}")
     sha = out.decode("ascii", "replace").strip()
+    _no_symbolic_tracking(project, git, branch)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         # (`--receive-pack`, not `-c remote.origin.receivepack`: the repository's config wins
@@ -703,6 +704,38 @@ def push_one(
     if code != 0:
         raise core.Refused(f"git push failed: {core._text(out, said)[-core.TAIL :]}")
     return sha
+
+
+SYMBOLIC_TRACKING = (
+    "{ref} points at another ref: a push that writes it would write that one - nothing was pushed"
+)
+
+
+def _no_symbolic_tracking(project: Path, git: str, branch: str) -> None:
+    """Refused where a remote's remote-tracking ref of `branch` is symbolic - a dangling one too
+    (`for-each-ref` does not list it): anything in the repository may write one, and git writes
+    through it where it updates that ref as it pushes (a newer git may, by origin's address) -
+    the user's checked-out branch moved to the pushed commit. Fails closed where git does not
+    answer."""
+    code, out, _said = core._in(
+        project, git, *core.UNASKED, "remote", seconds=core.SHORT_SECONDS, **core.UNASKED_ENV
+    )
+    if code != 0:
+        raise core.Refused("git did not say the repository's remotes: nothing was pushed")
+    for one in sorted({"origin", *out.decode("utf-8", "replace").split()}):
+        ref = f"refs/remotes/{one}/{branch}"
+        code, _out, _said = core._in(
+            project,
+            git,
+            *core.UNASKED,
+            "symbolic-ref",
+            "-q",
+            ref,
+            seconds=core.SHORT_SECONDS,
+            **core.UNASKED_ENV,
+        )
+        if code == 0:
+            raise core.Refused(SYMBOLIC_TRACKING.format(ref=ref))
 
 
 # Why nothing is pushed: no one address of origin's; one git's config rewrites (an insteadOf: what
