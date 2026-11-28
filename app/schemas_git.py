@@ -79,13 +79,21 @@ class GitDiscardIn(GitPathsIn):
     for_good: bool = False
 
 
+class GitDiscardedRow(BaseModel):
+    """One file a discard threw away: `id` to bring it back by, None where it cannot be."""
+
+    id: str | None
+    path: str
+    kind: str
+
+
 class GitDiscardedOut(BaseModel):
     """What a discard did. `not_kept`: nothing was touched - these could not be brought back
     (too big, a link, a secret); ask, and send again with `for_good`. Else `discarded` - each
     with the id to bring it back by, None where it cannot be - and `stayed`: the files that
     were written meanwhile, or that git or the system would not let go."""
 
-    discarded: list[dict]
+    discarded: list[GitDiscardedRow]
     stayed: list[str]
     not_kept: list[str]
 

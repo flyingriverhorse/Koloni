@@ -2801,7 +2801,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project Change Diff */
+        /**
+         * Project Change Diff
+         * @description `side` (0.1.11, Source Control's two lists): what is staged of the file, or what is not
+         *     staged yet; a branch (`ref`) has one side.
+         */
         get: operations["project_change_diff_api_projects__project_id__changes_diff_get"];
         put?: never;
         post?: never;
@@ -3015,6 +3019,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/git/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Commit */
+        post: operations["git_commit_api_projects__project_id__git_commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/commit/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Commit Undo
+         * @description The last commit taken back, its changes staged again: the commit HEAD is at now.
+         */
+        post: operations["git_commit_undo_api_projects__project_id__git_commit_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Discard
+         * @description Each file's bytes are on record before it is touched: a discard whose record was lost
+         *     could not be brought back.
+         */
+        post: operations["git_discard_api_projects__project_id__git_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/discards/{discard_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Discard Undo
+         * @description Bring a discarded change back, once: the file as it was thrown away. Not over a file
+         *     written since (422, and the record stays), nor while a turn of the project works (409).
+         */
+        post: operations["git_discard_undo_api_projects__project_id__git_discards__discard_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Git Identity
+         * @description The user's name and e-mail for this repository alone (`git config --local`).
+         */
+        put: operations["git_identity_api_projects__project_id__git_identity_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Stage */
+        post: operations["git_stage_api_projects__project_id__git_stage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Git State
+         * @description null where the project is no repository's top folder, or git does not answer in time.
+         */
+        get: operations["git_state_api_projects__project_id__git_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/git/switch": {
         parameters: {
             query?: never;
@@ -3033,6 +3173,23 @@ export interface paths {
          *     (`AgentRunner.switching`). The project's git as it is afterwards.
          */
         post: operations["switch_branch_api_projects__project_id__git_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/unstage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Unstage */
+        post: operations["git_unstage_api_projects__project_id__git_unstage_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7237,6 +7394,125 @@ export interface components {
             status: "M" | "A" | "D" | "R" | "?";
         };
         /**
+         * GitCommitIn
+         * @description `anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
+         *     False: without the repository's commit hooks.
+         */
+        GitCommitIn: {
+            /**
+             * Amend
+             * @default false
+             */
+            amend: boolean;
+            /**
+             * Anyway
+             * @default false
+             */
+            anyway: boolean;
+            /**
+             * Hooks
+             * @default true
+             */
+            hooks: boolean;
+            /** Message */
+            message: string;
+            /**
+             * Signoff
+             * @default false
+             */
+            signoff: boolean;
+        };
+        /**
+         * GitCommitOut
+         * @description The commit made - or none and `busy`: an agent is at work in the project, whose
+         *     half-done files a commit now may take; ask, and send again with `anyway`.
+         */
+        GitCommitOut: {
+            /** Busy */
+            busy: string | null;
+            /** Commit */
+            commit: string | null;
+        };
+        /**
+         * GitDiscardIn
+         * @description `for_good`: the user was asked about what cannot be brought back (`not_kept`).
+         */
+        GitDiscardIn: {
+            /**
+             * For Good
+             * @default false
+             */
+            for_good: boolean;
+            /** Paths */
+            paths: string[];
+        };
+        /**
+         * GitDiscardOut
+         * @description A discard that can be brought back.
+         */
+        GitDiscardOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Path */
+            path: string;
+        };
+        /**
+         * GitDiscardedOut
+         * @description What a discard did. `not_kept`: nothing was touched - these could not be brought back
+         *     (too big, a link, a secret); ask, and send again with `for_good`. Else `discarded` - each
+         *     with the id to bring it back by, None where it cannot be - and `stayed`: the files that
+         *     were written meanwhile, or that git or the system would not let go.
+         */
+        GitDiscardedOut: {
+            /** Discarded */
+            discarded: components["schemas"]["GitDiscardedRow"][];
+            /** Not Kept */
+            not_kept: string[];
+            /** Stayed */
+            stayed: string[];
+        };
+        /**
+         * GitDiscardedRow
+         * @description One file a discard threw away: `id` to bring it back by, None where it cannot be.
+         */
+        GitDiscardedRow: {
+            /** Id */
+            id: string | null;
+            /** Kind */
+            kind: string;
+            /** Path */
+            path: string;
+        };
+        /**
+         * GitEntryOut
+         * @description One file of a list: its path, git's letter for it (M, A, D, R, C, T, U, ?), the name it had
+         *     (a rename), and whether its name is a secret's.
+         */
+        GitEntryOut: {
+            /** Letter */
+            letter: string;
+            /** Path */
+            path: string;
+            /** Secret */
+            secret: boolean;
+            /** Was */
+            was?: string | null;
+        };
+        /** GitIdentity */
+        GitIdentity: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * GitOut
          * @description The project's git, read only (slice 70): its branch ("" where HEAD is on none), how
          *     many files are changed and not committed, its worktrees and other branches, what
@@ -7260,6 +7536,11 @@ export interface components {
             /** Worktrees */
             worktrees: components["schemas"]["GitWorktreeOut"][];
         };
+        /** GitPathsIn */
+        GitPathsIn: {
+            /** Paths */
+            paths: string[];
+        };
         /**
          * GitReportOut
          * @description What an agent said it did in git (report_git), and whether git shows it now.
@@ -7281,6 +7562,62 @@ export interface components {
             why: string | null;
             /** Worktree */
             worktree: string | null;
+        };
+        /**
+         * GitStageIn
+         * @description `secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`).
+         */
+        GitStageIn: {
+            /** Paths */
+            paths: string[];
+            /**
+             * Secrets Too
+             * @default false
+             */
+            secrets_too: boolean;
+        };
+        /**
+         * GitStagedOut
+         * @description `left_out`: the secrets by their names that were not staged - ask, and send them again.
+         */
+        GitStagedOut: {
+            /** Left Out */
+            left_out: string[];
+        };
+        /**
+         * GitStateOut
+         * @description The repository as the Source Control bar shows it (`git.state`). `busy`: why nothing is
+         *     discarded now, and a commit asks first - a turn of the project at work, a Take in that
+         *     waits.
+         */
+        GitStateOut: {
+            /** Ahead */
+            ahead: number | null;
+            /** Behind */
+            behind: number | null;
+            /** Branch */
+            branch: string | null;
+            /** Busy */
+            busy: string | null;
+            /** Changed */
+            changed: components["schemas"]["GitEntryOut"][];
+            /** Conflicted */
+            conflicted: components["schemas"]["GitEntryOut"][];
+            /** Detached */
+            detached: boolean;
+            /** Discards */
+            discards: components["schemas"]["GitDiscardOut"][];
+            identity: components["schemas"]["GitIdentity"] | null;
+            /** Staged */
+            staged: components["schemas"]["GitEntryOut"][];
+            /** Stashes */
+            stashes: number | null;
+            /** Under Way */
+            under_way: string | null;
+            /** Untracked */
+            untracked: components["schemas"]["GitEntryOut"][];
+            /** Upstream */
+            upstream: string | null;
         };
         /**
          * GitSwitchIn
@@ -16969,6 +17306,7 @@ export interface operations {
             query: {
                 path: string;
                 ref?: string | null;
+                side?: "head" | "staged" | "worktree";
             };
             header?: never;
             path: {
@@ -17395,6 +17733,240 @@ export interface operations {
             };
         };
     };
+    git_commit_api_projects__project_id__git_commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitCommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitCommitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_commit_undo_api_projects__project_id__git_commit_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_discard_api_projects__project_id__git_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitDiscardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitDiscardedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_discard_undo_api_projects__project_id__git_discards__discard_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                discard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_identity_api_projects__project_id__git_identity_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitIdentity"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_stage_api_projects__project_id__git_stage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitStageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitStagedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_state_api_projects__project_id__git_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitStateOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     switch_branch_api_projects__project_id__git_switch_post: {
         parameters: {
             query?: never;
@@ -17418,6 +17990,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GitOut"] | null;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_unstage_api_projects__project_id__git_unstage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitPathsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

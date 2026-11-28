@@ -1,0 +1,75 @@
+import { create } from 'zustand'
+import type { GitEntry, GitState } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
+import { keep, stored } from '../views/TwoPane'
+
+const OPEN = 'koloni-scm-open'
+
+/**
+ * Whether the Source Control bar is open - remembered on this machine, as a pane's width is. A store of its own: the
+ * app's is at its size.
+ */
+export const useScm = create<{ open: boolean; setOpen(open: boolean): void }>()(set => ({
+  open: stored(OPEN, false, read => typeof read === 'boolean'),
+  setOpen(open) {
+    keep(OPEN, open)
+    set({ open })
+  },
+}))
+
+/** The lists of the bar: what the next commit holds, what is in conflict, and the rest (changed and new files together). */
+export type ScmList = 'staged' | 'conflicted' | 'unstaged'
+
+/** What is not staged: changed and untracked files together, by path, as git sorts them. */
+export function unstaged(git: GitState): GitEntry[] {
+  return [...git.changed, ...git.untracked].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+/** How many files the bar lists (one that is staged and changed again counts in both lists, as it is shown in both). */
+export function listed(git: GitState): number {
+  return git.staged.length + git.changed.length + git.untracked.length + git.conflicted.length
+}
+
+const WORDS: Record<string, [letter: string, words: string, tone: 'ok' | 'warn' | 'del' | 'new']> = {
+  M: ['M', 'modified', 'warn'],
+  T: ['M', 'its kind changed', 'warn'],
+  A: ['A', 'added', 'ok'],
+  D: ['D', 'deleted', 'del'],
+  R: ['R', 'renamed', 'ok'],
+  C: ['C', 'copied', 'ok'],
+  '?': ['U', 'untracked: new, not in git yet', 'new'],
+  U: ['!', 'in conflict', 'del'],
+}
+
+/** git's letter for a file as the bar shows it - a new file U, as editors have it, one in conflict "!" - and in words. */
+export function letterOf(entry: GitEntry): { letter: string; words: string; tone: string } {
+  const [letter, words, tone] = WORDS[entry.letter] ?? [entry.letter, 'changed', 'warn']
+  return { letter, words, tone }
+}
+
+/** "↑2 ↓0 · origin/main" - how far the branch is from its upstream as git knows here; nothing is fetched to say it. */
+export function upstreamLine(git: GitState): string {
+  if (!git.upstream) return git.branch ? 'not on a remote yet' : ''
+  return git.ahead === null || git.behind === null
+    ? `${git.upstream} (gone)`
+    : `↑${git.ahead} ↓${git.behind} · ${git.upstream}`
+}
+
+/** A few paths in a sentence: the first three by name, the rest counted. */
+export function names(paths: string[]): string {
+  const shown = paths.slice(0, 3).join(', ')
+  return paths.length > 3 ? `${shown} and ${paths.length - 3} more` : shown
+}
+
+/**
+ * When to read git again for a chat: a turn of it ended, or what reaches the project moved - a take in, an Undo, a
+ * commit (as the top bar's git reads again: `GitStatus`).
+ */
+export function movedKey(conv: ConvState | null): string {
+  if (!conv) return ''
+  return [
+    ...conv.runs.filter(r => r.ended_at).map(r => r.id),
+    ...conv.merges.map(m => m.status + (m.commit?.state ?? '')),
+    ...conv.fileChanges.filter(c => c.status === 'applied' || c.status === 'reverted').map(c => c.id + c.status),
+  ].join()
+}

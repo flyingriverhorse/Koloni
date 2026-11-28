@@ -1,6 +1,8 @@
+import { GitDiff } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitStatus as Git } from '../api/types'
+import { useScm } from '../git/scm'
 import { useApp } from '../state/store'
 import { SECTIONS, gitLabel, gitRows, lastCommit } from './gitMap'
 import { usePanel } from './usePanel'
@@ -17,6 +19,7 @@ import { usePanel } from './usePanel'
 export function GitStatus({ projectId }: { projectId: string }) {
   const conv = useApp(s => (s.conv?.conversation.project_id === projectId ? s.conv : null))
   const asked = useApp(s => s.gitAsked)
+  const scmOpen = useScm(s => s.open)
   // K-git-not: New branch, folded behind its button - whether it is open, and its name as typed.
   const [naming, setNaming] = useState(false)
   const [made, setMade] = useState('')
@@ -190,6 +193,17 @@ export function GitStatus({ projectId }: { projectId: string }) {
       >
         {label}
       </button>
+      {/* 0.1.11: Source Control - the bar at the right, where what changed is staged, committed and discarded. */}
+      <button
+        type="button"
+        className="icon-btn scm-open"
+        aria-pressed={scmOpen}
+        aria-label="Source Control"
+        title="Source Control: what changed, stage, commit, discard"
+        onClick={() => useScm.getState().setOpen(!scmOpen)}
+      >
+        <GitDiff size={18} />
+      </button>
       {open && (
         <section
           ref={panel}
@@ -215,7 +229,7 @@ export function GitStatus({ projectId }: { projectId: string }) {
                 {git.current && <span className="mono"> · last commit {lastCommit(git.current)}</span>}
               </small>
             </span>
-            {/* shortcut: the Workspace - the project's tree and what this chat changed - not git's own diff; add one if missed. */}
+            {/* (the Workspace: the project's tree and what this chat changed; git's own lists and diffs are Source Control's) */}
             <button
               type="button"
               className="btn btn-small"

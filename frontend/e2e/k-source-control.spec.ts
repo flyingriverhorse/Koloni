@@ -1,0 +1,152 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { expect, test } from './fixtures'
+import { contrasts, LINK, OWN } from './helpers'
+import { APP_PORT } from './paths.mjs'
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+// 0.1.11, Source Control: a project that is a git repository of its own, in a folder of the e2e's outside the checkout
+// (as 70-git has it). Real git; no model is asked anything.
+const REPO = path.join(os.tmpdir(), `koloni-e2e-scm-${APP_PORT}`)
+const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'scm-shots')
+const empty = `${REPO}.gitconfig`
+const git = (...args: string[]) =>
+  execFileSync('git', args, {
+    cwd: REPO,
+    env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+    stdio: 'pipe',
+  })
+    .toString()
+    .trim()
+
+test.beforeAll(() => {
+  rmSync(REPO, { recursive: true, force: true })
+  mkdirSync(REPO, { recursive: true })
+  writeFileSync(empty, '')
+  writeFileSync(path.join(REPO, 'hello.py'), "print('hi')\n")
+  git('init', '-q', '-b', 'main')
+  // (The repository's own identity: the server's git reads the machine's settings, which may have none - or a signing key.)
+  git('config', 'user.name', 'e2e')
+  git('config', 'user.email', 'e2e@example.com')
+  git('config', 'commit.gpgsign', 'false')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+  writeFileSync(path.join(REPO, 'hello.py'), "print('hi there')\n") // changed
+  writeFileSync(path.join(REPO, 'notes.md'), 'a note\n') // new
+  writeFileSync(path.join(REPO, '.env'), 'TOKEN=made-up-for-the-test\n') // a secret by its name
+  mkdirSync(SHOTS, { recursive: true })
+})
+
+test('Source Control: what changed, a diff, stage and commit, a discard brought back, a secret asked about', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const made = await page.request.post('/api/projects', { data: { root_path: REPO }, headers: OWN })
+  expect(made.ok()).toBe(true)
+  const pid = (await made.json()).id
+  // (A chat of the project, the newest: the one the page opens.)
+  expect((await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })).ok()).toBe(true)
+  // A request that does not say it is from the app's own page - a command an agent runs - stages nothing.
+  const unasked = await page.request.post(`/api/projects/${pid}/git/stage`, { data: { paths: ['hello.py'] } })
+  expect(unasked.status()).toBe(403)
+
+  await page.goto('about:blank')
+  await page.goto(LINK)
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  // (What waits on git's read waits longer: the server gives git up to 5 s.)
+  const READ = { timeout: 15_000 }
+  const open = page.getByRole('button', { name: 'Source Control', exact: true })
+  await expect(open).toBeVisible(READ)
+  await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
+  await open.click()
+  const bar = page.getByRole('complementary', { name: 'Source control' })
+  await expect(open).toHaveAttribute('aria-pressed', 'true')
+
+  // The branch, and each file in its list with its letter; the chat keeps its place beside the bar.
+  const changes = bar.getByRole('region', { name: 'Changes' })
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'hello.pyM', 'notes.mdU'], READ)
+  await expect(bar.locator('.scm-branch')).toContainText('main')
+  await expect(bar.getByRole('region', { name: 'Staged changes' })).toHaveCount(0)
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
+  const sides = await page.evaluate(() => {
+    const box = (el: Element | null) => el?.getBoundingClientRect()
+    const scm = box(document.querySelector('.scm'))
+    const message = box(document.querySelector('[aria-label="Message"]'))
+    return { scm: scm?.left, right: scm?.right, message: message?.right, wide: window.innerWidth }
+  })
+  expect(sides.right).toBe(sides.wide) // at the right edge
+  expect(sides.message).toBeLessThanOrEqual(sides.scm as number) // beside the chat, not over it
+
+  // One file's diff; a secret's is never asked for.
+  await changes.getByRole('button', { name: 'hello.py', exact: true }).click()
+  await expect(changes.locator('.scm-diff')).toContainText("print('hi there')")
+  await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
+  await bar.screenshot({ path: path.join(SHOTS, 'changes-light.png') })
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await bar.screenshot({ path: path.join(SHOTS, 'changes-dark.png') })
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+
+  // Stage and commit, as yourself.
+  await bar.getByRole('button', { name: 'Stage hello.py' }).click()
+  const staged = bar.getByRole('region', { name: 'Staged changes' })
+  await expect(staged.getByRole('listitem')).toHaveText(['hello.pyM'])
+  await staged.getByRole('button', { name: 'hello.py', exact: true }).click()
+  await expect(staged.locator('.scm-diff')).toContainText("print('hi there')")
+  await bar.getByRole('textbox', { name: 'Commit message' }).fill('Say hi there')
+  await page.screenshot({ path: path.join(SHOTS, 'page-light.png') })
+  await bar.screenshot({ path: path.join(SHOTS, 'bar-light.png') })
+  // Every text of the bar stands out from what it is on, in both themes (contrast 4.5 or more).
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    const pieces = await bar.evaluate(contrasts)
+    expect(pieces.length).toBeGreaterThanOrEqual(12)
+    expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await bar.getByRole('button', { name: 'Commit 1 staged' }).click()
+  await expect(staged).toHaveCount(0)
+  await expect(bar.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
+  expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
+  expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
+
+  // A discard KOLONİ keeps, and brings back.
+  await bar.getByRole('button', { name: 'Discard the changes in notes.md' }).click()
+  const discarded = bar.getByRole('region', { name: 'Discarded' })
+  await expect(discarded.getByRole('listitem')).toHaveText(['notes.mda new fileBring back'])
+  expect(existsSync(path.join(REPO, 'notes.md'))).toBe(false)
+  await discarded.getByRole('button', { name: 'Bring back notes.md' }).click()
+  await expect(discarded).toHaveCount(0)
+  expect(readFileSync(path.join(REPO, 'notes.md'), 'utf8')).toBe('a note\n')
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'notes.mdU'])
+
+  // A secret is asked about before it is staged; left out, it stays out. One that could not be brought back is asked
+  // about before it is discarded.
+  await bar.getByRole('button', { name: 'Stage .env' }).click()
+  const asked = bar.getByRole('alertdialog')
+  await expect(asked).toContainText('.env looks like a secret by name')
+  await asked.getByRole('button', { name: 'Leave out' }).click()
+  await expect(bar.getByRole('region', { name: 'Staged changes' })).toHaveCount(0)
+  await bar.getByRole('button', { name: 'Discard the changes in .env' }).click()
+  await expect(bar.getByRole('alertdialog')).toContainText('KOLONİ cannot bring .env back once discarded')
+  await bar.getByRole('alertdialog').getByRole('button', { name: 'Keep' }).click()
+  expect(existsSync(path.join(REPO, '.env'))).toBe(true)
+
+  // Undo the commit: its change is staged again.
+  await bar.getByText('More').click()
+  await bar.getByRole('button', { name: 'Undo last commit' }).click()
+  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
+  expect(git('log', '-1', '--format=%s')).toBe('first')
+
+  // The bar stays open over a reload; closed, it stays closed.
+  await page.reload()
+  await expect(page.getByRole('complementary', { name: 'Source control' })).toBeVisible(READ)
+  await page.getByRole('button', { name: 'Close Source Control' }).click()
+  await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Source Control', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+})

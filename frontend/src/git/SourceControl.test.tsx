@@ -1,0 +1,284 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError } from '../api/client'
+import type { GitEntry, GitState } from '../api/types'
+import { SourceControl } from './SourceControl'
+import { letterOf, listed, names, unstaged, upstreamLine, useScm } from './scm'
+
+const entry = (path: string, letter: string, over: Partial<GitEntry> = {}): GitEntry => ({
+  path,
+  letter,
+  was: null,
+  secret: false,
+  ...over,
+})
+
+const state = (over: Partial<GitState> = {}): GitState => ({
+  branch: 'feat/halve',
+  detached: false,
+  upstream: 'origin/feat/halve',
+  ahead: 2,
+  behind: 0,
+  stashes: 0,
+  staged: [entry('calc.py', 'M')],
+  changed: [entry('README.md', 'M')],
+  untracked: [entry('.env', '?', { secret: true }), entry('notes.md', '?')],
+  conflicted: [],
+  under_way: null,
+  identity: { name: 'The User', email: 'user@example.com' },
+  busy: null,
+  discards: [],
+  ...over,
+})
+
+/** The bar, open, on a repository that answers `git` (the latest given: a later read sees a later state). */
+function shown(git: GitState | null = state()) {
+  const answers = { git }
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+    if (path.endsWith('/git/state')) return answers.git as never
+    return { diff: `--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old line\n+new line of ${path}` } as never
+  })
+  useScm.setState({ open: true })
+  render(<SourceControl projectId="p1" />)
+  return { get, answers }
+}
+
+beforeEach(() => useScm.setState({ open: false }))
+afterEach(() => {
+  vi.restoreAllMocks()
+  useScm.setState({ open: false })
+})
+
+describe('the Source Control bar', () => {
+  it('is not there until it is opened, and reads nothing', () => {
+    const get = vi.spyOn(api, 'get')
+    render(<SourceControl projectId="p1" />)
+    expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('shows the branch, and each file in its list with its letter', async () => {
+    shown()
+    const staged = await screen.findByRole('region', { name: 'Staged changes' })
+    expect(within(staged).getByRole('button', { name: 'calc.py' })).toBeInTheDocument()
+    expect(within(staged).getByTitle('modified')).toHaveTextContent('M')
+    const changes = screen.getByRole('region', { name: 'Changes' })
+    expect(
+      within(changes)
+        .getAllByRole('listitem')
+        .map(row => row.textContent),
+    ).toEqual(['.envsecret · diff hiddenU', 'README.mdM', 'notes.mdU'])
+    expect(screen.getByText('feat/halve')).toBeInTheDocument()
+    expect(screen.getByText('↑2 ↓0 · origin/feat/halve')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'In conflict' })).toBeNull()
+    expect(screen.queryByRole('form', { name: 'Git identity' })).toBeNull()
+  })
+
+  it('says so where the project is no repository, and why a read failed', async () => {
+    shown(null)
+    expect(await screen.findByText(/not the top folder of a git repository/)).toBeInTheDocument()
+    vi.restoreAllMocks()
+    vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'the server is not reached'))
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('the server is not reached')
+  })
+
+  it("opens a file's diff of its own side, and never a secret's", async () => {
+    const { get } = shown()
+    const staged = await screen.findByRole('region', { name: 'Staged changes' })
+    await userEvent.click(within(staged).getByRole('button', { name: 'calc.py' }))
+    expect(await within(staged).findByText(/new line of/)).toBeInTheDocument()
+    expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=calc.py&side=staged')
+    const changes = screen.getByRole('region', { name: 'Changes' })
+    await userEvent.click(within(changes).getByRole('button', { name: 'README.md' }))
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=README.md&side=worktree'))
+    expect(within(changes).getByRole('button', { name: '.env' })).toBeDisabled()
+    expect(get.mock.calls.filter(([path]) => String(path).includes('.env'))).toEqual([])
+  })
+
+  it('stages a file, and asks before a secret goes in', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ left_out: [] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Stage README.md' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['README.md'], secrets_too: false })
+    // (all, except the secrets: the server is not even asked for those)
+    post.mockResolvedValueOnce({ left_out: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Stage all except secrets' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['README.md', 'notes.md'],
+      secrets_too: false,
+    })
+    post.mockResolvedValueOnce({ left_out: ['.env'] }).mockResolvedValueOnce({ left_out: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Stage .env' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('.env looks like a secret by name')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stage anyway' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['.env'], secrets_too: true })
+  })
+
+  it('unstages a renamed file by both its names', async () => {
+    shown(state({ staged: [entry('src/kept.txt', 'R', { was: 'src/keep.txt' })] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+    await userEvent.click(await screen.findByRole('button', { name: 'Unstage src/kept.txt' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/unstage', { paths: ['src/kept.txt', 'src/keep.txt'] })
+    expect(screen.getByText('from src/keep.txt')).toBeInTheDocument()
+  })
+
+  it('discards a change, asks before one that cannot be brought back, and says what stayed', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post')
+    post.mockResolvedValueOnce({ discarded: [], stayed: [], not_kept: ['.env'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard the changes in .env' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', { paths: ['.env'], for_good: false })
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('KOLONİ cannot bring .env back once discarded')
+    post.mockResolvedValueOnce({ discarded: [{ id: null, path: '.env', kind: 'untracked' }], stayed: [], not_kept: [] })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard for good' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', { paths: ['.env'], for_good: true })
+    post.mockResolvedValueOnce({ discarded: [], stayed: ['README.md'], not_kept: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Discard the changes in README.md' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('README.md stayed as it is')
+  })
+
+  it('asks before all changes are discarded', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ discarded: [], stayed: [], not_kept: [] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard all changes' }))
+    expect(post).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Discard all 3 changes?')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard all' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', {
+      paths: ['.env', 'README.md', 'notes.md'],
+      for_good: false,
+    })
+  })
+
+  it('brings a discarded change back by its id', async () => {
+    shown(state({ discards: [{ id: 'd1', path: 'README.md', kind: 'changed', created_at: '2026-11-28T00:00:00' }] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+    const discarded = await screen.findByRole('region', { name: 'Discarded' })
+    expect(discarded).toHaveTextContent('README.mdits changes')
+    await userEvent.click(within(discarded).getByRole('button', { name: 'Bring back README.md' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discards/d1/undo', undefined)
+  })
+
+  it('commits what is staged with the message, and empties the message once it is made', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
+    const commit = await screen.findByRole('button', { name: 'Commit 1 staged' })
+    expect(commit).toBeDisabled() // (no message yet)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Commit message' }), 'Add halve(x)')
+    await userEvent.click(screen.getByText('More'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Sign off/ }))
+    await userEvent.click(commit)
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
+      message: 'Add halve(x)',
+      amend: false,
+      signoff: true,
+      hooks: true,
+    })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Commit message' })).toHaveValue(''))
+  })
+
+  it("asks before a commit under an agent's work, and keeps the message if the answer is to wait", async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ commit: null, busy: 'Coder is at work' })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Too early?')
+    await userEvent.click(screen.getByRole('button', { name: 'Commit 1 staged' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Coder is at work. A commit now may take half-done files.')
+    expect(screen.getByRole('textbox', { name: 'Commit message' })).toHaveValue('Too early?')
+    post.mockResolvedValueOnce({ commit: 'abc123', busy: null })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Commit anyway' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
+      message: 'Too early?',
+      amend: false,
+      signoff: false,
+      hooks: true,
+      anyway: true,
+    })
+  })
+
+  it('does not commit nothing, but amends and skips the hooks when asked, and undoes the last commit', async () => {
+    shown(state({ staged: [] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Better words')
+    expect(screen.getByRole('button', { name: 'Commit 0 staged' })).toBeDisabled()
+    await userEvent.click(screen.getByText('More'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Amend the last commit/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Skip the repository's commit hooks/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Amend the last commit' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
+      message: 'Better words',
+      amend: true,
+      signoff: false,
+      hooks: false,
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Undo last commit' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', undefined)
+  })
+
+  it('asks who commits where git does not know, and commits nothing until then', async () => {
+    const { answers } = shown(state({ identity: null }))
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ name: 'Ada L.', email: 'ada@example.com' })
+    const form = await screen.findByRole('form', { name: 'Git identity' })
+    await userEvent.type(screen.getByRole('textbox', { name: 'Commit message' }), 'A message')
+    expect(screen.getByRole('button', { name: 'Commit 1 staged' })).toBeDisabled()
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Your name' }), 'Ada L.')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Your e-mail' }), 'ada@example.com')
+    answers.git = state()
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(put).toHaveBeenCalledWith('/projects/p1/git/identity', { name: 'Ada L.', email: 'ada@example.com' })
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Git identity' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Commit 1 staged' })).toBeEnabled()
+  })
+
+  it("keeps discard and undo shut under an agent's work, and says what the server refused", async () => {
+    shown(state({ busy: 'Coder is at work — wait for the turn to end' }))
+    expect(await screen.findByText(/Nothing is discarded or taken back meanwhile/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Discard the changes in README.md' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Discard all changes' })).toBeDisabled()
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'not a file the repository lists there: README.md'))
+    await userEvent.click(screen.getByRole('button', { name: 'Stage README.md' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('not a file the repository lists there: README.md')
+  })
+
+  it('shows a file in conflict with no diff, to be marked as resolved', async () => {
+    shown(state({ conflicted: [entry('calc.py', 'U')], under_way: 'a merge', staged: [] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [] })
+    const conflicts = await screen.findByRole('region', { name: 'In conflict' })
+    expect(within(conflicts).getByTitle('in conflict')).toHaveTextContent('!')
+    expect(within(conflicts).getByRole('button', { name: 'calc.py' })).toBeDisabled()
+    expect(screen.getByText('a merge is under way: finish or abort it with git.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark calc.py as resolved' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['calc.py'], secrets_too: false })
+  })
+})
+
+describe("the bar's words", () => {
+  it('counts and sorts what is listed', () => {
+    const git = state()
+    expect(listed(git)).toBe(4)
+    expect(unstaged(git).map(one => one.path)).toEqual(['.env', 'README.md', 'notes.md'])
+  })
+
+  it('says how far the branch is from its upstream, or that it has none', () => {
+    expect(upstreamLine(state())).toBe('↑2 ↓0 · origin/feat/halve')
+    expect(upstreamLine(state({ upstream: null, ahead: null, behind: null }))).toBe('not on a remote yet')
+    expect(upstreamLine(state({ ahead: null, behind: null }))).toBe('origin/feat/halve (gone)')
+    expect(upstreamLine(state({ branch: null, upstream: null }))).toBe('')
+  })
+
+  it('names a few paths and counts the rest', () => {
+    expect(names(['a'])).toBe('a')
+    expect(names(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c and 2 more')
+  })
+
+  it("shows a new file as U, a conflict as !, and an unknown letter as git's own", () => {
+    expect(letterOf(entry('a', '?'))).toEqual({ letter: 'U', words: 'untracked: new, not in git yet', tone: 'new' })
+    expect(letterOf(entry('a', 'U')).letter).toBe('!')
+    expect(letterOf(entry('a', 'X'))).toEqual({ letter: 'X', words: 'changed', tone: 'warn' })
+  })
+})

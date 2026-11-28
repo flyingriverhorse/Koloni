@@ -1,0 +1,564 @@
+import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phosphor-icons/react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { api, errorText } from '../api/client'
+import type { GitCommitted, GitDiscarded, GitEntry, GitState } from '../api/types'
+import { DiffView } from '../changes/DiffView'
+import { useConfirm } from '../shell/Confirm'
+import { useApp } from '../state/store'
+import { letterOf, movedKey, names, unstaged, upstreamLine, useScm, type ScmList } from './scm'
+
+/**
+ * Source Control (0.1.11): the project's own repository in a bar at the right, as an editor has it - what is staged
+ * and what is not, each file's diff, stage and unstage, a discard KOLONİ keeps to bring back, your own commit and its
+ * undo. Your clicks, on your repository: nothing here is an agent's doing, and nothing leaves the machine.
+ * Read again as it opens, after each click, at a turn's end and as you come back to the page.
+ * shortcut: fetch, pull, push, branches, stashes and the graph are not here yet (the top bar's git map switches
+ * branches); they come with their own parts of the bar.
+ */
+export function SourceControl({ projectId }: { projectId: string }) {
+  const open = useScm(s => s.open)
+  return open ? <Bar key={projectId} projectId={projectId} /> : null
+}
+
+type Read = { git: GitState | null } | { failed: string } | null
+
+/** git's state for the bar, and `reload`; `stamp` moves with each read asked for (an open diff is read again with it). */
+function useGitState(projectId: string) {
+  const moved = useApp(s => movedKey(s.conv?.conversation.project_id === projectId ? s.conv : null))
+  const [asked, setAsked] = useState(0)
+  const [read, setRead] = useState<Read>(null)
+  useEffect(() => {
+    let gone = false
+    api.get<GitState | null>(`/projects/${projectId}/git/state`).then(
+      git => !gone && setRead({ git }),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, moved, asked])
+  // (A file changed outside KOLONİ: read as the user comes back to the page, at most every 2 s - as the Workspace does.)
+  useEffect(() => {
+    let last = Date.now()
+    const again = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return
+      last = Date.now()
+      setAsked(n => n + 1)
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
+  return { read, stamp: `${moved} ${asked}`, reload: () => setAsked(n => n + 1) }
+}
+
+type Ask = ReturnType<typeof useConfirm>['ask']
+type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: boolean; anyway?: boolean }
+
+/**
+ * What the bar's buttons do. Each is one request from the page; git is read again after it, whatever it answered.
+ * What the server will not do unasked comes back as an answer, not an error - a secret left out of a stage, a file a
+ * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes.
+ */
+function useActions(projectId: string, reload: () => void, ask: Ask) {
+  const [working, setWorking] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  const send = <T,>(path: string, body?: unknown, then?: (answer: T) => void) => {
+    setWorking(true)
+    setSaid(null)
+    api
+      .post<T>(`/projects/${projectId}/git/${path}`, body)
+      .then(
+        answer => then?.(answer),
+        error => setSaid(errorText(error)),
+      )
+      .finally(() => {
+        setWorking(false)
+        reload()
+      })
+  }
+  const stage = (paths: string[], secretsToo = false) =>
+    send<{ left_out: string[] }>('stage', { paths, secrets_too: secretsToo }, ({ left_out: left }) => {
+      if (left.length === 0) return
+      ask(
+        `${names(left)} ${left.length === 1 ? 'looks like a secret' : 'look like secrets'} by name. Once committed, a secret stays in the repository's history. Stage anyway?`,
+        'Stage anyway',
+        () => stage(left, true),
+        'Leave out',
+      )
+    })
+  const discard = (paths: string[], forGood = false) =>
+    send<GitDiscarded>('discard', { paths, for_good: forGood }, done => {
+      if (done.not_kept.length > 0)
+        ask(
+          `KOLONİ cannot bring ${names(done.not_kept)} back once discarded (too big, a link or a secret). Discard for good?`,
+          'Discard for good',
+          () => discard(paths, true),
+          'Keep',
+        )
+      else if (done.stayed.length > 0)
+        setSaid(`${names(done.stayed)} stayed as it is: written meanwhile, or held open by another program.`)
+    })
+  const commit = (body: CommitBody, done: () => void) =>
+    send<GitCommitted>('commit', body, answer => {
+      if (answer.commit) done()
+      else if (answer.busy)
+        ask(
+          `${answer.busy}. A commit now may take half-done files. Commit anyway?`,
+          'Commit anyway',
+          () => commit({ ...body, anyway: true }, done),
+          'Wait',
+        )
+    })
+  return {
+    working,
+    said,
+    setSaid,
+    stage,
+    discard,
+    commit,
+    unstage: (paths: string[]) => send('unstage', { paths }),
+    bringBack: (id: string) => send(`discards/${id}/undo`),
+    undoCommit: () => send('commit/undo'),
+  }
+}
+
+type Actions = ReturnType<typeof useActions>
+
+function Bar({ projectId }: { projectId: string }) {
+  const { read, stamp, reload } = useGitState(projectId)
+  const confirm = useConfirm()
+  const actions = useActions(projectId, reload, confirm.ask)
+  return (
+    <aside className="scm" aria-label="Source control">
+      <header className="scm-head">
+        <h2 className="kicker">Source control</h2>
+        <span className="scm-fill" />
+        <button type="button" className="icon-btn" aria-label="Read git again" title="Read git again" onClick={reload}>
+          <ArrowsClockwise size={16} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Close Source Control"
+          title="Close"
+          onClick={() => useScm.getState().setOpen(false)}
+        >
+          <X size={16} />
+        </button>
+      </header>
+      <div className="scm-body">
+        {read && 'failed' in read && (
+          <div role="alert" className="alert">
+            {read.failed}
+          </div>
+        )}
+        {read && 'git' in read && read.git === null && (
+          <p className="muted scm-note">
+            This project's folder is not the top folder of a git repository, or git did not answer: there is nothing to
+            show here.
+          </p>
+        )}
+        {read && 'git' in read && read.git && (
+          <Repository
+            projectId={projectId}
+            git={read.git}
+            stamp={stamp}
+            actions={actions}
+            reload={reload}
+            ask={confirm.ask}
+            asking={confirm.shown()}
+          />
+        )}
+      </div>
+    </aside>
+  )
+}
+
+function Repository({
+  projectId,
+  git,
+  stamp,
+  actions,
+  reload,
+  ask,
+  asking,
+}: {
+  projectId: string
+  git: GitState
+  stamp: string
+  actions: Actions
+  reload: () => void
+  ask: Ask
+  asking: ReactNode
+}) {
+  const rest = unstaged(git)
+  const lists = { projectId, stamp }
+  const discardAll = () =>
+    ask(
+      `Discard all ${rest.length} changes? KOLONİ keeps what it can, to bring back.`,
+      'Discard all',
+      () => actions.discard(rest.map(one => one.path)),
+      'Keep',
+    )
+  return (
+    <>
+      <p className="scm-branch">
+        <b className="mono">{git.branch ?? 'no branch (detached)'}</b>
+        <span className="muted">{upstreamLine(git)}</span>
+      </p>
+      {git.under_way && <p className="scm-note">{git.under_way} is under way: finish or abort it with git.</p>}
+      {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
+      {!git.identity && <Identity projectId={projectId} onSaid={reload} />}
+      <CommitBox git={git} actions={actions} />
+      {actions.said && (
+        <div role="alert" className="alert">
+          {actions.said}
+        </div>
+      )}
+      {asking}
+      <Files
+        {...lists}
+        title="Staged changes"
+        list="staged"
+        entries={git.staged}
+        head={
+          <IconAction label="Unstage all" onClick={() => actions.unstage(staged(git.staged))} busy={actions.working}>
+            <Minus size={14} />
+          </IconAction>
+        }
+        row={one => (
+          <IconAction
+            label={`Unstage ${one.path}`}
+            onClick={() => actions.unstage(staged([one]))}
+            busy={actions.working}
+          >
+            <Minus size={14} />
+          </IconAction>
+        )}
+      />
+      <Files
+        {...lists}
+        title="In conflict"
+        list="conflicted"
+        entries={git.conflicted}
+        row={one => (
+          <IconAction
+            label={`Mark ${one.path} as resolved`}
+            onClick={() => actions.stage([one.path])}
+            busy={actions.working}
+          >
+            <Plus size={14} />
+          </IconAction>
+        )}
+      />
+      <Files
+        {...lists}
+        title="Changes"
+        list="unstaged"
+        entries={rest}
+        head={
+          <>
+            <IconAction label="Discard all changes" onClick={discardAll} busy={actions.working || !!git.busy}>
+              <ArrowCounterClockwise size={14} />
+            </IconAction>
+            <IconAction
+              label="Stage all except secrets"
+              onClick={() => actions.stage(rest.filter(one => !one.secret).map(one => one.path))}
+              busy={actions.working || rest.every(one => one.secret)}
+            >
+              <Plus size={14} />
+            </IconAction>
+          </>
+        }
+        row={one => (
+          <>
+            <IconAction
+              label={`Discard the changes in ${one.path}`}
+              onClick={() => actions.discard([one.path])}
+              busy={actions.working || !!git.busy}
+            >
+              <ArrowCounterClockwise size={14} />
+            </IconAction>
+            <IconAction label={`Stage ${one.path}`} onClick={() => actions.stage([one.path])} busy={actions.working}>
+              <Plus size={14} />
+            </IconAction>
+          </>
+        )}
+      />
+      {git.staged.length + git.conflicted.length + rest.length === 0 && (
+        <p className="muted scm-note">Nothing changed: the folder is as the last commit has it.</p>
+      )}
+      <Discards git={git} actions={actions} />
+    </>
+  )
+}
+
+/** The paths that take these files out of what is staged: a renamed one by both its names. */
+function staged(entries: GitEntry[]): string[] {
+  return entries.flatMap(one => (one.was ? [one.path, one.was] : [one.path]))
+}
+
+function IconAction({
+  label,
+  onClick,
+  busy,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  busy: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="icon-btn scm-act"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** One list of the bar, folded away while it is empty: its files, each with its letter, its buttons and - opened - its diff. */
+function Files({
+  projectId,
+  stamp,
+  title,
+  list,
+  entries,
+  head,
+  row,
+}: {
+  projectId: string
+  stamp: string
+  title: string
+  list: ScmList
+  entries: GitEntry[]
+  head?: ReactNode
+  row: (entry: GitEntry) => ReactNode
+}) {
+  const [shown, setShown] = useState<string | null>(null)
+  if (entries.length === 0) return null
+  return (
+    <section className="scm-list" aria-label={title}>
+      <h3 className="scm-title">
+        <span className="kicker">{title}</span>
+        <span className="tag">{entries.length}</span>
+        <span className="scm-fill" />
+        {head}
+      </h3>
+      <ul>
+        {entries.map(one => {
+          const { letter, words, tone } = letterOf(one)
+          // (a secret's diff is not shown; one in conflict has no diff of one side)
+          const hasDiff = !one.secret && list !== 'conflicted'
+          const open = hasDiff && shown === one.path
+          return (
+            <li key={one.path} className="scm-row">
+              <button
+                type="button"
+                className="scm-path mono"
+                aria-expanded={hasDiff ? open : undefined}
+                disabled={!hasDiff}
+                title={hasDiff ? `${one.path}: show what changed` : one.path}
+                onClick={() => setShown(open ? null : one.path)}
+              >
+                {one.path}
+              </button>
+              {one.was && <small className="muted">from {one.was}</small>}
+              {one.secret && <small className="scm-secret">secret · diff hidden</small>}
+              <span className="scm-fill" />
+              {row(one)}
+              <span className={`scm-letter scm-${tone}`} title={words}>
+                {letter}
+              </span>
+              {open && (
+                <div className="scm-diff">
+                  <Diff
+                    projectId={projectId}
+                    path={one.path}
+                    side={list === 'staged' ? 'staged' : 'worktree'}
+                    stamp={stamp}
+                  />
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+/** One file's diff, of one side: what is staged of it, or what is not staged yet. Why not, in a line. */
+function Diff({ projectId, path, side, stamp }: { projectId: string; path: string; side: string; stamp: string }) {
+  const [read, setRead] = useState<{ diff: string } | { failed: string } | null>(null)
+  useEffect(() => {
+    let gone = false
+    api.get<{ diff: string }>(`/projects/${projectId}/changes/diff?path=${encodeURIComponent(path)}&side=${side}`).then(
+      found => !gone && setRead(found),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, path, side, stamp])
+  if (read === null) return null
+  if ('failed' in read) return <p className="muted scm-note">{read.failed}</p>
+  return <DiffView diff={read.diff} path={path} />
+}
+
+/** The message and Commit; under More, what is used now and then: sign-off, amend, without the hooks, undo. */
+function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
+  const [message, setMessage] = useState('')
+  const [amend, setAmend] = useState(false)
+  const [signoff, setSignoff] = useState(false)
+  const [noHooks, setNoHooks] = useState(false)
+  const count = git.staged.length
+  // (a merge whose conflicts are resolved is committed with nothing more staged)
+  const nothing = !amend && count === 0 && git.under_way !== 'a merge'
+  const why = !git.identity ? 'say who commits first' : nothing ? 'stage what the commit is to hold first' : undefined
+  const commit = () =>
+    actions.commit({ message, amend, signoff, hooks: !noHooks }, () => {
+      setMessage('')
+      setAmend(false)
+    })
+  return (
+    <form
+      className="scm-commit"
+      onSubmit={event => {
+        event.preventDefault()
+        commit()
+      }}
+    >
+      <textarea
+        className="input"
+        aria-label="Commit message"
+        placeholder="Message: what this commit does"
+        rows={2}
+        maxLength={20000}
+        value={message}
+        onChange={event => setMessage(event.target.value)}
+      />
+      <button
+        type="submit"
+        className="btn btn-primary"
+        disabled={actions.working || !message.trim() || why !== undefined}
+        title={why}
+      >
+        {amend ? 'Amend the last commit' : `Commit ${count} staged`}
+      </button>
+      <details className="scm-more">
+        <summary>More</summary>
+        <label>
+          <input type="checkbox" checked={signoff} onChange={event => setSignoff(event.target.checked)} /> Sign off
+          (Signed-off-by)
+        </label>
+        <label>
+          <input type="checkbox" checked={amend} onChange={event => setAmend(event.target.checked)} /> Amend the last
+          commit (only while it is on no remote)
+        </label>
+        <label>
+          <input type="checkbox" checked={noHooks} onChange={event => setNoHooks(event.target.checked)} /> Skip the
+          repository's commit hooks
+        </label>
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={actions.working || !!git.busy}
+          title="takes the last commit back and keeps its changes staged; only a commit that is on no remote"
+          onClick={actions.undoCommit}
+        >
+          Undo last commit
+        </button>
+      </details>
+    </form>
+  )
+}
+
+/** git does not know who commits here: a name and an e-mail, for this repository alone. */
+function Identity({ projectId, onSaid }: { projectId: string; onSaid: () => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <form
+      className="scm-identity"
+      aria-label="Git identity"
+      onSubmit={event => {
+        event.preventDefault()
+        setError(null)
+        api.put(`/projects/${projectId}/git/identity`, { name, email }).then(onSaid, err => setError(errorText(err)))
+      }}
+    >
+      <p>git does not know who commits here. A name and an e-mail, for this repository alone:</p>
+      <input
+        className="input"
+        aria-label="Your name"
+        placeholder="Your name"
+        maxLength={200}
+        value={name}
+        onChange={event => setName(event.target.value)}
+      />
+      <input
+        className="input"
+        aria-label="Your e-mail"
+        placeholder="you@example.com"
+        maxLength={200}
+        value={email}
+        onChange={event => setEmail(event.target.value)}
+      />
+      <button type="submit" className="btn btn-small" disabled={!name.trim() || !email.trim()}>
+        Save
+      </button>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </form>
+  )
+}
+
+const WAS: Record<string, string> = { changed: 'its changes', deleted: 'its deletion', untracked: 'a new file' }
+
+/** What was discarded and can still be brought back - each once, and only over what the discard left. */
+function Discards({ git, actions }: { git: GitState; actions: Actions }) {
+  if (git.discards.length === 0) return null
+  return (
+    <section className="scm-list" aria-label="Discarded">
+      <h3 className="scm-title">
+        <span className="kicker">Discarded</span>
+        <span className="tag">{git.discards.length}</span>
+      </h3>
+      <ul>
+        {git.discards.map(one => (
+          <li key={one.id} className="scm-row">
+            <span className="scm-path mono" title={one.path}>
+              {one.path}
+            </span>
+            <small className="muted">{WAS[one.kind] ?? one.kind}</small>
+            <span className="scm-fill" />
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Bring back ${one.path}`}
+              disabled={actions.working || !!git.busy}
+              onClick={() => actions.bringBack(one.id)}
+            >
+              Bring back
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
