@@ -38,12 +38,22 @@ def _names_git(command: str) -> bool:
 
 
 # Nod b (0.1.11): how a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
-# are no leave - stopped (Stop), failed, or cut off by a restart: no judge is shown them
-# (`_users_words`, the night's `_night_words`).
-# shortcut: a stopped turn's prohibition is dropped with its permissions; keep it once the prompt
-# can mark words as "said, not asked" (needs its own measurement). Standing prohibitions belong in
-# the preferences and the project's rules, which are always read.
+# are no leave - stopped (Stop), failed, or cut off by a restart. They are read as any word of the
+# user's (a "don't" there holds back as ever), but a yes or a run never rests on them alone
+# (`_given_leave`; the night's `_judge_reads`).
 NO_LEAVE = ("failed", "cancelled", "interrupted")
+
+
+def _given_leave(got: dict | None, leave: list[str]) -> dict | None:
+    """Nod b: a run the check rested on a message of the user's that is found in none they may
+    give leave by (`leave`: of turns not ended `NO_LEAVE`) is an ask - the card, never a refuse:
+    a stopped or failed turn's words hold back, they let nothing through. Any other answer, and a
+    run on the project's rules, as it was."""
+    if got is None or got.get("verdict") != "run" or got.get("source") != "message":
+        return got
+    if judge.source_of(str(got.get("quote") or ""), {"message": leave})[0] == "message":
+        return got
+    return {**got, "verdict": "ask", "quote": "", "source": "", "why": ""}
 
 
 def words_of_the_turn(session, run_id: str) -> list[str]:
@@ -58,8 +68,8 @@ def words_of_the_turn(session, run_id: str) -> list[str]:
 
 def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
     """`words_of_the_turn`'s, each with when it was written - a job's push puts the user's own
-    task among them by its time (`AwayBranchMixin._night_words`, which reads them only of a turn
-    not ended so: `NO_LEAVE`)."""
+    task among them by its time (`AwayBranchMixin._night_words`, which also tells whether that turn
+    gives leave: `NO_LEAVE`)."""
     found = session.execute(
         select(Message.created_at, Message.content)
         .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
@@ -239,7 +249,7 @@ class JudgeMixin:
                 return reason, None
             if (asks := self._judge_model(session, ctx, conversation, project)) is None:
                 return reason, None
-            texts, digest = self._words_read(session, ctx, project)
+            texts, digest, leave = self._words_read(session, ctx, project)
             key = (command.strip(), cwd, digest)
             if key in (cache := self._judge_cache.setdefault(ctx.run_id, {})):
                 return self._judgement(ctx, reason, cache[key])
@@ -260,7 +270,7 @@ class JudgeMixin:
             return bool(cards.mentioned([one], command, cwd))
 
         got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd)
-        record = self._this_turns_word(ctx, command, got)
+        record = self._this_turns_word(ctx, command, _given_leave(got, leave))
         # (nod a: a "don't" sent while it read is never passed over by a run on the words before)
         if (record or {}).get("verdict") == "run" and not self._words_still(ctx, digest):
             if again:
@@ -347,14 +357,16 @@ class JudgeMixin:
 
     def _words_read(
         self: "AgentRunner", session, ctx: Ctx, project: Project
-    ) -> tuple[dict[str, list[str]], str]:
-        """What a judge reads of the user's words in `ctx`'s turn (`_users_words`, the project's
+    ) -> tuple[dict[str, list[str]], str, list[str]]:
+        """What a judge reads of the user's words in `ctx`'s turn (`_users_said`, the project's
         rules as saved; a job's: the chat the user went away from - never its task's own words),
-        and their digest. The check of words' and Full auto's judge's."""
+        their digest (how each turn ended too), and the messages a run may rest on. The check of
+        words' and Full auto's judge's."""
         night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
         cid = night.conversation_id if night else ctx.cid
-        texts = self._users_words(session, cid, project.rules)
-        return texts, hashlib.sha256(json.dumps(texts, sort_keys=True).encode()).hexdigest()
+        texts, leave = self._users_said(session, cid, project.rules)
+        digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
+        return texts, digest, leave
 
     def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Nod a (0.1.11): whether the user's words of `ctx`'s turn, gathered again once a judge
@@ -368,26 +380,33 @@ class JudgeMixin:
     def _users_words(session, cid: str, rules: str | None) -> dict[str, list[str]]:
         """What the judge reads (`judge.said`), each masked: the user's preferences, this
         project's `rules` as saved, and their own messages in chat `cid` - those whose turn the
-        app's own page started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs, nor
-        one of a turn that was stopped or failed (`NO_LEAVE`)."""
-        messages = session.scalars(
-            select(Message.content)
+        app's own page started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs."""
+        return JudgeMixin._users_said(session, cid, rules)[0]
+
+    @staticmethod
+    def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
+        """`_users_words`, and those of its messages a run may rest on (nod b): each whose turn
+        did not end stopped or failed (`NO_LEAVE`) - such a turn's words are read all the same."""
+        found = session.execute(
+            select(Message.content, Run.status)
             .join(Run, Run.id == Message.run_id)
             .where(
                 Message.conversation_id == cid,
                 Message.role == "user",
                 Message.agent_id.is_(None),
                 Run.by_user.is_(True),
-                Run.status.not_in(NO_LEAVE),
             )
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(judge.MOST_MESSAGES)
         ).all()
-        return judge.said(
-            raw.hidden(kept.preferences(session) or ""),
-            raw.hidden(rules or ""),
-            list(map(raw.hidden, messages)),
+        shown = [raw.hidden(content) for content, _status in found]
+        leave = [
+            one for one, (_c, status) in zip(shown, found, strict=True) if status not in NO_LEAVE
+        ]
+        said = judge.said(
+            raw.hidden(kept.preferences(session) or ""), raw.hidden(rules or ""), shown
         )
+        return said, leave
 
     async def _judge_asks(
         self: "AgentRunner",

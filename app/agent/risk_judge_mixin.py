@@ -938,7 +938,10 @@ class RiskJudgeMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            said, digest = self._words_read(session, ctx, project)
+            # shortcut: Full auto's judge reads a stopped turn's words like any other (nod b) - its
+            # verdict quotes none of the user's, so nothing can be told to rest on one; tell them
+            # apart in its prompt once that is measured
+            said, digest, _leave = self._words_read(session, ctx, project)
             full = (*key, digest) if key else None
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None

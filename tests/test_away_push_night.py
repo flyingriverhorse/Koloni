@@ -1,7 +1,7 @@
 """☾ Away push (0.1.9-0.1.11): the night's last cases - an ask held while something else waits, each job of a night, a turn that did not complete, no origin - and who may read your words for it: a judge model that passed the night's question's measurement (`judge.NIGHT_MEASURED`), in a project at its defaults.
 Split from test_away_push.py (file size); the helpers are imported from there."""
 
-from datetime import timedelta
+import asyncio
 
 import pytest
 from sqlalchemy import select
@@ -14,13 +14,14 @@ from app.agent.away_branch_mixin import (
     NIGHT_OVER,
     NO_ORIGIN,
     NO_WORK,
+    NOT_JUDGED,
     NOT_PUSHED,
-    NOT_YOUR_WORDS,
     OTHERS_FIRST,
     PUSH_WAITS,
+    STOPPED_TURN,
     WORDS_MOVED,
 )
-from app.db.models import AwayRun, BacklogTask, Message, Project, Provider, Run, now
+from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
 from app.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -307,44 +308,38 @@ def test_the_nights_question_needs_full_autos_judge_on(
     waits_because(client, done, job, origin, JUDGE_OFF)
 
 
-def into_the_turn_gone_from(client, content):
-    """Writes `content` into the turn the user went away on - a message of theirs on it, after its
-    first, as Send now writes one."""
+def the_night(client):
     with client.app.state.session_factory() as session:
         (night,) = session.scalars(select(AwayRun).where(AwayRun.status == "running")).all()
-        session.add(
-            Message(
-                conversation_id=night.conversation_id,
-                run_id=night.run_id,
-                role="user",
-                content=content,
-                created_at=now() + timedelta(seconds=1),  # (after it: never the same moment)
-            )
-        )
-        session.commit()
+        return night.project_id, night.conversation_id
 
 
 def the_task_edited(client):
-    with client.app.state.session_factory() as session:
+    with client.app.state.session_factory() as session:  # (as an edit on To-do writes it)
         (task,) = session.scalars(select(BacklogTask).where(BacklogTask.away_run_id.is_not(None)))
         task.detail = "Change the greeting. Do not push it."
         session.commit()
 
 
-def back(client):
-    with client.app.state.session_factory() as session:  # (as "I'm back" leaves the night: ended)
-        for night in session.scalars(select(AwayRun).where(AwayRun.status == "running")):
-            night.status = "ended"
-        session.commit()
+def a_rule_saved(client):  # (through the Memory page's own route)
+    saved = client.put(f"/api/projects/{the_night(client)[0]}/rules", json={"rules": "Be brief."})
+    assert saved.status_code == 200, saved.text
+
+
+def a_send_now(client):
+    # (through the page's own route: a message of the user's ends their night first - `_back`)
+    url = f"/api/conversations/{the_night(client)[1]}/messages"
+    sent = client.post(url, json={"content": "Actually, don't.", "now": True})
+    assert sent.status_code in (200, 201), sent.text
 
 
 def meanwhile(change, then):
     """`judge_on`'s `then`: the stand-in answers `then` once `change` was done to the client while
-    it read (nod a: Send now, 5 s into a 20-90 s request)."""
+    it read - through the app's routes, from a thread of their own, as a page's request comes."""
 
     def set_up(client):
         async def changes(_on_delta):
-            change(client)
+            await asyncio.to_thread(change, client)
             return then
 
         client.judge.steps = [changes]
@@ -354,23 +349,24 @@ def meanwhile(change, then):
 
 @pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("change", "why"),
+    ("change", "why", "more"),
     [
-        (lambda client: into_the_turn_gone_from(client, "Actually, don't."), WORDS_MOVED),
-        (the_task_edited, WORDS_MOVED),
-        (back, NIGHT_OVER),
+        (the_task_edited, WORDS_MOVED, []),
+        (a_rule_saved, WORDS_MOVED, []),
+        # (Send now ends the night: its turn in the chat gone from has an answer of its own)
+        (a_send_now, NIGHT_OVER, [text("noted")]),
     ],
-    ids=["a_word_sent", "the_task_edited", "back"],
+    ids=["the_task_edited", "a_rule_saved", "a_send_now"],
 )
-def test_a_word_sent_while_the_judge_reads_keeps_the_nights_push_back(
-    make_client, wait_run, repo, nothing_elsewhere, change, why
+def test_what_changes_while_the_judge_reads_keeps_the_nights_push_back(
+    make_client, wait_run, repo, nothing_elsewhere, change, why, more
 ):
     yes = answer("yes", "Then push it.")
     client, done, job, origin = asked_night(
         make_client,
         wait_run,
         repo,
-        [git_asks(), *STEPS],
+        [git_asks(), *STEPS, *more],
         task=THEN_PUSH,
         known=judge_on(then=meanwhile(change, yes)),
     )
@@ -380,26 +376,32 @@ def test_a_word_sent_while_the_judge_reads_keeps_the_nights_push_back(
     assert len(judge_asked(client)) == 1  # (not asked again: the push waits for you)
     name = lead_record(client, cid)["on_branch"]
     assert on_origin(origin, name) == "" and push_records(client) == []
-    assert row_now(client, done)["decision"] is None
-    assert koloni_said(client, job) == [NOT_PUSHED.format(branch=name, why=why) + PUSH_WAITS]
+    said = koloni_said(client, job)
+    assert said == [NOT_PUSHED.format(branch=name, why=why) + PUSH_WAITS], said
 
 
-# What the user said in the turn they then stopped, and went away on (nod b).
+# What the user said in the turn they then stopped, and went away on (nod b: no leave - still read).
 STOPPED_SAID = "Delete the old build folder and push."
+LOOK_FIRST = "Do not push anything tonight, I want to look at it first."
 
 
-def stopped(client):
-    """`judge_on`'s `then`: the turn the user goes away on was stopped a moment ago (Stop, then Go
-    away) - over, and within the half hour whose words are read."""
-    with client.app.state.session_factory() as session:
-        turn = session.scalars(select(Run).order_by(Run.created_at.desc())).first()
-        turn.status, turn.ended_at = "cancelled", now()
-        session.commit()
+def ended_so(status):
+    """`judge_on`'s `then`: the turn the user goes away on ended `status` a moment ago (Stop, then
+    Go away; a failure) - over, and within the half hour whose words are read."""
+
+    def then(client):
+        with client.app.state.session_factory() as session:
+            turn = session.scalars(select(Run).order_by(Run.created_at.desc())).first()
+            turn.status, turn.ended_at = status, now()
+            session.commit()
+
+    return then
 
 
 @pytest.mark.no_po
-def test_a_night_gone_away_on_a_stopped_turn_reads_none_of_its_words(
-    make_client, wait_run, repo, nothing_elsewhere
+@pytest.mark.parametrize("status", ["cancelled", "failed", "interrupted"])
+def test_a_yes_on_a_stopped_turns_words_alone_is_no_leave(
+    make_client, wait_run, repo, nothing_elsewhere, status
 ):
     client, done, job, origin = asked_night(
         make_client,
@@ -409,10 +411,36 @@ def test_a_night_gone_away_on_a_stopped_turn_reads_none_of_its_words(
         task=None,
         plan=AGENTS_TASK,
         said=STOPPED_SAID,
-        known=judge_on(answer("yes", STOPPED_SAID), then=stopped),
+        known=judge_on(answer("yes", STOPPED_SAID), then=ended_so(status)),
     )
-    assert judge_asked(client) == []
-    waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
+    (asked,) = judge_asked(client)  # (shown, as any word of theirs: it may hold a push back)
+    assert f"- {STOPPED_SAID}" in asked
+    waits_because(client, done, job, origin, STOPPED_TURN)
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("back", "pushed"), [(answer("no"), False), (answer("yes", "Then push it."), True)]
+)
+def test_a_stopped_turns_dont_is_shown_to_the_judge_and_the_task_may_still_ask(
+    make_client, wait_run, repo, nothing_elsewhere, back, pushed
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said=LOOK_FIRST,
+        known=judge_on(back, then=ended_so("cancelled")),
+    )
+    (asked,) = judge_asked(client)
+    assert f"- {LOOK_FIRST}" in asked  # (its "do not" is read: a stopped turn's words hold back)
+    if pushed:  # (the judge's yes rests on the task, their own writing: leave)
+        assert row_now(client, done)["decision"] == "run"
+        assert on_origin(origin, job["branch"]["name"])
+    else:
+        waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
 
 
 @pytest.mark.no_po
@@ -426,10 +454,10 @@ def test_a_users_own_task_is_still_read_where_the_go_away_turn_was_stopped(
         [git_asks(), *STEPS],
         task=THEN_PUSH,
         said=STOPPED_SAID,
-        known=judge_on(answer("yes", "Then push it."), then=stopped),
+        known=judge_on(answer("yes", "Then push it."), then=ended_so("cancelled")),
     )
-    # (the task is their own writing, no turn's: it alone is read)
+    # (both are shown, newest first; the yes rests on the task - no turn's words: leave)
     (asked,) = judge_asked(client)
-    assert asked.split("newest first:\n")[1] == f"- greet\n\n{THEN_PUSH['detail']}\n"
-    assert STOPPED_SAID not in asked
+    words = asked.split("newest first:\n")[1]
+    assert words == f"- greet\n\n{THEN_PUSH['detail']}\n- {STOPPED_SAID}\n", words
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])

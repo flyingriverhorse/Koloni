@@ -38,7 +38,8 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
     }
 )
 # What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
-# model or service: then "haiku" is not the model measured - nor any other, for either question.
+# model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
+# model measured - nor any other, for either question.
 # shortcut: Claude Code's documented names as known; add one a user is seen to set.
 # shortcut: the ELSEWHERE names are Claude Code's; Codex's own are not known - add them when a user
 # is seen to point Codex at another service.
@@ -46,6 +47,7 @@ ELSEWHERE = (
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_MODEL",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL",
     "ANTHROPIC_SMALL_FAST_MODEL",
     "CLAUDE_CODE_USE_BEDROCK",
     "CLAUDE_CODE_USE_VERTEX",
@@ -191,16 +193,18 @@ def measured(
     """§8: whether a judge model runs as it was measured for a question: its pair among that
     question's set (`among`; None: the check of the user's words', `MEASURED_MODELS`, read as it is
     called), on its provider's own service - not a model server of the user's, where "haiku" is
-    whatever that serves -, as a session or natively (whose tool-less answer is a session's; a
-    step's JSON framing was never measured), with no setup of the user's own (`own_setup`: its
-    settings may name another address) nor an environment that points it elsewhere
-    (`ELSEWHERE`)."""
+    whatever that serves -, as a session (as every measurement ran), or Claude Code natively (its
+    tool-less answer is a session's, `ClaudeSessionClient`; Codex's native talker is `codex exec`'s
+    step, the prompt in its JSON framing, which was never measured), with no setup of the user's own
+    (`own_setup`: its settings may name another address) nor an environment that points it
+    elsewhere (`ELSEWHERE`)."""
     from app.providers import mode_of  # (the providers' module: heavy, and never at import)
 
+    mode = mode_of(provider)
     return (
         (provider.kind, model) in (MEASURED_MODELS if among is None else among)
         and not provider.base_url
-        and mode_of(provider) in ("session", "native")
+        and (mode == "session" or mode == "native" and provider.kind == "claude_cli")
         and not (provider.options or {}).get("own_setup")
         and not any(os.environ.get(name) for name in ELSEWHERE)
     )

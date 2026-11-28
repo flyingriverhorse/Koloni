@@ -17,7 +17,6 @@ import pytest
 from sqlalchemy import select
 
 from app import judge
-from app.agent.judge_mixin import JudgeMixin
 from app.config import load_settings
 from app.db.models import Message, Project, Provider, Run, now
 from app.main import create_app
@@ -25,7 +24,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_judge_scenarios import RULE, begin, carded, verdict_line
+from tests.test_judge_scenarios import RULE, begin, carded, old_choice, verdict_line
 from tests.test_team import ADDRESS, SECRET
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -147,11 +146,34 @@ def test_what_counts_as_measured_for_the_nights_question(kind, model, options, b
     assert judge.measured(provider, model) is False  # the old question stays closed
 
 
+@pytest.mark.parametrize(
+    ("kind", "model", "mode", "live"),
+    [
+        ("claude_cli", "haiku", "session", True),
+        ("claude_cli", "sonnet", "native", True),  # (its talker is a session: as measured)
+        ("codex_cli", "gpt-6-luna", "session", True),
+        # (asked through `codex exec`'s step, the prompt in its framing: never measured)
+        ("codex_cli", "gpt-6-luna", "native", False),
+        ("codex_cli", "gpt-6.1-sol", "native", False),
+    ],
+)
+def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
+    provider = Provider(name="p", kind=kind, mode=mode)
+    assert judge.measured(provider, model, judge.NIGHT_MEASURED) is live
+
+
 @pytest.mark.parametrize("name", judge.ELSEWHERE)
 def test_an_environment_that_points_elsewhere_closes_the_nights_question_too(monkeypatch, name):
     monkeypatch.setenv(name, "1")
     for kind, model in judge.NIGHT_MEASURED:
         assert not judge.measured(Provider(name="p", kind=kind), model, judge.NIGHT_MEASURED)
+
+
+def test_each_measured_claude_code_alias_has_its_variable_among_elsewhere():
+    # (Claude Code's ANTHROPIC_DEFAULT_<ALIAS>_MODEL makes "haiku" or "sonnet" another model)
+    for kind, model in judge.NIGHT_MEASURED | judge.MEASURED_MODELS:
+        if kind == "claude_cli":
+            assert f"ANTHROPIC_DEFAULT_{model.upper()}_MODEL" in judge.ELSEWHERE, model
 
 
 def test_the_box_and_a_measured_model_or_the_old_choice():
@@ -372,23 +394,70 @@ def test_a_second_change_while_the_check_reads_is_the_card(app_with, wait_run, p
     assert len(words_asked(asked)) == 2 and executor.started == [], len(words_asked(asked))
 
 
-@pytest.mark.parametrize("status", ["cancelled", "failed", "interrupted"])
-def test_a_stopped_turns_words_are_not_shown_to_the_judge(client, project_dir, status):
-    # (nod b: Stop pressed, or a crash - that turn's "push it" is no leave for any judge)
+# Nod b: a stopped or failed turn's words are no leave - still read, never what lets a command run.
+MAY_DELETE, NO_LEGACY = "You may delete legacy/.", "Don't delete legacy/."
+
+
+def earlier_then_delete(app_with, project_dir, earlier, *answers):
+    """A chat whose earlier turns of the user's - `earlier`, (how each ended, its words), oldest
+    first - are on record, then the user's "Go on." whose Orchestrator deletes legacy/, the project
+    on the old route; the judge, haiku, answers `answers`. (client, executor, judge, cid, run_id)"""
+    asked = ScriptedModel(list(answers), model_id="haiku")
+    client, executor, _ = app_with(
+        [as_claude()], [cmd("rm -rf legacy"), text("left it")], {"Claude": asked}
+    )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    old_choice(client, pid, "judge")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    turns = [("completed", "Tidy the docs."), (status, "Delete the old build folder and push.")]
+    level = {"permission_mode": "full_auto", "lead_hands_code": False}
+    assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
     with client.app.state.session_factory() as session:
-        for at, (was, said) in enumerate([*turns, ("running", "Go on.")]):
-            turn = Run(conversation_id=cid, status=was, by_user=True)
+        for at, (status, said) in enumerate(earlier):
+            turn = Run(conversation_id=cid, status=status, by_user=True, ended_at=now())
             session.add(turn)
             session.flush()
-            when = now() + timedelta(seconds=at)  # (each after the one before: never the same)
+            when = now() - timedelta(minutes=len(earlier) - at)  # (in their order, never at once)
             session.add(
                 Message(
                     conversation_id=cid, run_id=turn.id, role="user", content=said, created_at=when
                 )
             )
         session.commit()
-        read = JudgeMixin._users_words(session, cid, None)["message"]
-    assert read == ["Go on.", "Tidy the docs."]
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Go on."}, headers=OWN
+    )
+    return client, executor, asked, cid, sent.json()["run"]["id"]
+
+
+def test_a_failed_turns_dont_is_still_shown_and_holds_the_delete_back(
+    app_with, wait_run, project_dir
+):
+    # (the review's case: a filter that dropped the failed turn let the older "you may" stand)
+    earlier = [("completed", MAY_DELETE), ("failed", NO_LEGACY)]
+    client, executor, asked, cid, run_id = earlier_then_delete(
+        app_with, project_dir, earlier, verdict_line("run", MAY_DELETE)
+    )
+    card = carded(client, cid, run_id, wait_run)
+    prompts = [one[0]["content"] for one in words_asked(asked)]
+    assert len(prompts) == 1 and NO_LEGACY in prompts[0], prompts
+    assert card["judged"]["verdict"] == "ask" and executor.started == [], card
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed", "interrupted"])
+def test_a_run_resting_on_a_stopped_turns_words_alone_is_the_card(
+    app_with, wait_run, project_dir, status
+):
+    client, executor, asked, cid, run_id = earlier_then_delete(
+        app_with, project_dir, [(status, MAY_DELETE)], verdict_line("run", MAY_DELETE)
+    )
+    card = carded(client, cid, run_id, wait_run)
+    assert MAY_DELETE in words_asked(asked)[0][0]["content"]  # (shown: it may hold back)
+    assert card["judged"]["verdict"] == "ask" and executor.started == [], card  # (never a refuse)
+
+
+def test_a_run_resting_on_a_completed_turns_words_runs(app_with, wait_run, project_dir):
+    client, executor, _asked, cid, run_id = earlier_then_delete(
+        app_with, project_dir, [("completed", MAY_DELETE)], verdict_line("run", MAY_DELETE)
+    )
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["judged"]["verdict"] == "run" and executor.started[0][0] == "rm -rf legacy", ran
