@@ -22,6 +22,7 @@ that is asked for.
 """
 
 import asyncio
+import contextlib
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -120,7 +121,7 @@ class TogetherMixin:
         """Each named agent of this turn, by its name or id, with the copy its waiting work is in:
         the live one on its Take in card (`_copies`), or the one kept for the user, loaded as Take
         in loads it (`_decide_kept`) - in the order given. ToolError: as `_try_together` says."""
-        runtime, found = self.settings.runtime_root, []
+        runtime, found, seen = self.settings.runtime_root, [], set()
         with self._factory() as session:
             for name in named:
                 agent = session.scalar(
@@ -134,6 +135,9 @@ class TogetherMixin:
                 )
                 if agent is None:
                     raise ToolError(UNKNOWN.format(name=quoted(name)))
+                if agent.id in seen:  # (one agent named twice: by its name and its id)
+                    raise ToolError(AGENTS)
+                seen.add(agent.id)
                 shown = agent.name or name
                 if agent.status not in AGENT_TERMINAL:
                     raise ToolError(AT_WORK.format(name=shown))
@@ -184,7 +188,7 @@ class TogetherMixin:
         """The temporary copy made and their work brought in, in a thread (`together.tried`); where
         nothing clashes, the project's tests run in it; and it removed in any case - after the
         thread is over, also on the turn's Stop (nothing is written after it is gone), and after
-        what was killed in it is gone (as `_drop_copy` waits)."""
+        what was killed in it is gone (`_together_gone`) - however many Stops come meanwhile."""
         name = f"together-{uuid.uuid4().hex[:12]}"
         job = asyncio.ensure_future(
             asyncio.to_thread(
@@ -222,10 +226,22 @@ class TogetherMixin:
             return together.answer(verdict, said, rows, tail, read=failures.said(failed))
         finally:
             await _through_stops(job)
-            if not job.cancelled() and job.exception() is None:
-                root = job.result()[0].workspace().root
-                await asyncio.gather(*self.commands.ending(root), return_exceptions=True)
-            await self._drop_throwaway(name)
+            copies.forget(self.settings.runtime_root, name)  # (never taken for work kept, from now)
+            made = None if job.cancelled() or job.exception() else job.result()[0]
+            if await _through_stops(asyncio.ensure_future(self._together_gone(name, made))):
+                raise asyncio.CancelledError  # (a Stop came while it went: the turn stops)
+
+    async def _together_gone(self: "AgentRunner", name: str, made: copies.Copy | None) -> None:
+        """The temporary copy deleted once what was killed in it is gone, as `_drop_copy` deletes a
+        working copy: where a kill failed a process may still be at work there - it is left for
+        the next start (`copies.clear`), forgotten already."""
+        if made is not None:
+            ending = self.commands.ending(made.workspace().root)
+            over = await asyncio.gather(*ending, return_exceptions=True)
+            if any(isinstance(one, BaseException) for one in over):
+                return
+        with contextlib.suppress(OSError, ValueError):
+            await asyncio.to_thread(copies.remove, self.settings.runtime_root, name)
 
     async def _together_checks(
         self: "AgentRunner", ctx: Ctx, made: copies.Copy

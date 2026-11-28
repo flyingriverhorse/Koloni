@@ -368,7 +368,7 @@ class ProofMixin:
                         Agent.run_id == run_id,
                         Agent.parent_agent_id == lead_id,
                         ToolCall.name.in_(("spawn_agent", "message_agent")),
-                        ToolCall.provider_call_id.not_like(f"{proof.PROOF_CALL}%"),
+                        ~ToolCall.provider_call_id.startswith(proof.PROOF_CALL, autoescape=True),
                     )
                     .order_by(Agent.created_at, literal_column("agents.rowid"))
                 )

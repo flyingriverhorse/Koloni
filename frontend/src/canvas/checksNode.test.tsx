@@ -78,6 +78,31 @@ test('S5b: a live try of KOLONİ’s - a tool’s --help, a dev server - is no t
   expect(data?.rounds).toBe(0)
 })
 
+test('a test run aside (agents’ work tried together, the old code) is no pass and no node - shown only while it runs', () => {
+  const aside = (id: string, status: 'running' | 'succeeded') => ({
+    ...proofCall(id, status),
+    provider_call_id: `koloni_proof_aside_${id}`,
+  })
+  // (Alone and over: nothing of the turn's work was checked - no node.)
+  expect(
+    drawn(convState({ runs: [run('r')], agents: [agent('r')], toolCalls: [aside('a1', 'succeeded')] })).data,
+  ).toBeNull()
+  // (While it runs: the check at work, its Stop on the node.)
+  const going = drawn(convState({ runs: [run('r')], agents: [agent('r')], toolCalls: [aside('a1', 'running')] }))
+  expect(going.data?.running).toEqual({ command: 'python -m pytest -q', since: null })
+  expect(going.data?.stoppable).toBe(true)
+  // (The same line run aside between the end check's runs makes no pass again: no round.)
+  const { data } = drawn(
+    convState({
+      runs: [run('r')],
+      agents: [agent('r')],
+      toolCalls: [proofCall('p1', 'succeeded'), aside('a1', 'succeeded'), aside('a2', 'succeeded')],
+    }),
+  )
+  expect(data?.rounds).toBe(0)
+  expect(data?.running).toBeNull()
+})
+
 test('the Checked rows are its lines, with their counts where the runner gave them', () => {
   const rows = [
     row('passed', 'Tests passed: python -m pytest -q - 214 passed', {

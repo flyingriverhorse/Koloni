@@ -4,19 +4,23 @@ given, into a temporary copy of the project, file by file as Take in brings them
 own test commands run there. The project and the agents' copies stay as they were, the temporary
 copy goes in every case, and a clash is named, never resolved."""
 
+import asyncio
+import json
 import sys
 import time
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
-from app import copies, failures, ledger, proof
+from app import copies, failures, handoff, ledger, proof
 from app.agent import together
 from app.agent.merge import _as_branch
 from app.agent.proof_later_mixin import YOU_STOPPED
 from app.agent.together import NO_RUN, WHERE
 from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
-from app.db.models import Project
+from app.db.models import Agent, Project
+from app.model_client import StepResult, ToolCallRequest, provider_call_id
 from app.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -27,6 +31,7 @@ from tests.test_copy_scenarios import copies_left
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git
 from tests.test_parallel import until
+from tests.test_proof_end_scenarios import begin
 from tests.test_spawn import call, role_id, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -619,3 +624,194 @@ def test_stop_this_check_starts_no_further_command_of_the_tool(
     assert said.startswith("TOGETHER: not complete\n"), said
     assert len(executor.started) == 1, executor.started  # (the saved one never started)
     assert proof.NOT_RUN.format(why=YOU_STOPPED) in said and temporary(settings_env) == []
+
+
+# --- runs aside on record (the review's findings) ------------------------------------------------
+
+PYTEST = "python -m pytest -q"
+FAILING = Script(
+    ["FAILED tests/test_a.py::test_both - assert 1 == 2\n=== 1 failed, 3 passed in 0.1s ===\n"],
+    exit_code=1,
+)
+PASSING = Script(["....\n===== 4 passed in 0.1s =====\n"])
+
+
+def test_a_red_run_aside_is_on_no_record_of_the_turns_work(make_client, wait_run, project_dir):
+    """A test runner's line, failing aside: no last tests of the turn, no failed test of the
+    Orchestrator's, no check it ran, no last command in a later turn's hand-off."""
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("they do not go together")],
+        parts={"./": PYTEST},
+        executor=ScriptedExecutor([FAILING]),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: red\n"), said
+    lead_id = next(a["id"] for a in snap["agents"] if a["depth"] == 0)
+    with client.app.state.session_factory() as session:
+        assert "last tests" not in (ledger.of_turn(session, run_id) or "")
+        assert ledger.failed_tests(session, lead_id) is None
+        assert not ledger.ran_check(session, lead_id)
+        lead = session.get_one(Agent, lead_id)
+        assert "last command" not in handoff.block(session, str(project_dir), lead, "go")
+
+
+def test_the_end_takes_the_orchestrators_own_run_not_one_aside_after_it(
+    make_client, wait_run, project_dir
+):
+    """The Orchestrator ran the tests on its change and they passed; a together run of them failed
+    after, aside. The turn's end takes the Orchestrator's run (`proof.fresh`): the run aside
+    neither stands for the work nor makes it run again (`_rewritten_after`)."""
+    executor = ScriptedExecutor([PASSING, FAILING, PASSING])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [
+            step(write("lead.py", "L = 1\n", "w9")),
+            step(call("run_command", {"command": PYTEST}, "r9")),
+            step(tried()),
+            text("done"),
+        ],
+        parts={"./": PYTEST},
+        executor=executor,
+        lead_hands_code=False,
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: red\n"), said
+    assert len(executor.started) == 2, executor.started  # (no run again at the end)
+    rows = [r["text"] for m in snap["messages"] if m["role"] == "checked" for r in m["checked"]]
+    assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
+
+
+@pytest.mark.parametrize(
+    "given", ["koloni-proof-aside-1", "KOLONI_proof_aside_x", "cli-x", "Koloni", "cli"]
+)
+def test_a_models_call_id_never_reads_as_one_of_kolonis_own(given):
+    """SQL's LIKE reads `_` as any character and ASCII case alike: an id a model gives that starts
+    as KOLONİ's own calls' (`koloni_proof_aside_`, `cli_`) with any character there is renamed."""
+    assert provider_call_id(given).startswith("call_")
+    assert provider_call_id("toolu_01Ab") == "toolu_01Ab"
+    assert "ESCAPE" in str(ledger.calls_named(ledger.ASIDE_CALL))
+
+
+def test_a_write_under_a_call_id_like_an_aside_one_is_still_a_change(
+    make_client, wait_run, project_dir
+):
+    """The Orchestrator's tests passed, then a command of its - under an id a model gave that reads
+    like one of KOLONİ's own made aside - rewrote a file: the turn's end runs the tests again,
+    never "Tests passed" on the run before it."""
+    write_a = "python -c \"open('a.py', 'w').write('y = 2')\""
+    executor = ScriptedExecutor([PASSING, Script([""]), PASSING])
+    client, _model = make_client(
+        [
+            step(write("a.py", "x = 1\n")),
+            step(call("run_command", {"command": PYTEST}, "r1")),
+            step(call("run_command", {"command": write_a}, "koloni-proof-aside-1")),
+            text("done"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, parts={"./": PYTEST})
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (wrote,) = [c for c in snap["tool_calls"] if write_a in json.loads(c["arguments"]).values()]
+    assert wrote["provider_call_id"].startswith("call_")
+    assert [line for line, _cwd in executor.started] == [PYTEST, write_a, PYTEST]
+
+
+def test_stopping_a_together_run_leaves_the_turns_end_its_tests(make_client, wait_run, project_dir):
+    """run_checks ran earlier in the turn; a together run is then stopped by the user: its Stop is
+    that run's alone - the turn's end still runs, or takes, its own tests."""
+    held = Gate()
+    executor = ScriptedExecutor([PASSING, Script(["running\n"], hold=held), PASSING])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [
+            step(write("lead.py", "L = 1\n", "w9")),
+            StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1),
+            step(tried()),
+            text("done"),
+        ],
+        parts={"./": PYTEST},
+        executor=executor,
+        lead_hands_code=False,
+    )
+    deadline = time.monotonic() + scaled(10)
+    while len(executor.started) < 2:
+        assert time.monotonic() < deadline, executor.started
+        time.sleep(0.02)
+    assert client.post(f"/api/runs/{run_id}/check/stop").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    held.release()
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    rows = [r["text"] for m in snap["messages"] if m["role"] == "checked" for r in m["checked"]]
+    assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
+    assert not any(proof.NOT_RUN.format(why=YOU_STOPPED) in one for one in rows), rows
+
+
+def test_one_agent_named_by_its_name_and_its_id_is_named_twice(make_client, wait_run, project_dir):
+    holder: dict = {}
+
+    async def both_ways(_on_delta):
+        while "client" not in holder:
+            await asyncio.sleep(0.01)
+        with holder["client"].app.state.session_factory() as session:
+            coder = session.scalar(select(Agent.id).where(Agent.name == "Coder"))
+        return step(tried(("Coder", coder), "twice"))
+
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [both_ways, text("done")],
+        executor=ScriptedExecutor([]),
+    )
+    holder["client"] = client
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = answers(snap)
+    assert status == "failed" and AGENTS in said, said
+
+
+def test_a_saved_command_run_aside_is_never_taken_up_as_an_agents_test_line(
+    make_client, wait_run, project_dir
+):
+    """With no test command of the project's any more by the turn's end (the user took the saved
+    one off meanwhile), KOLONİ takes up the newest test line an agent ran in its work - never one
+    run aside on agents' work tried together."""
+    lead = Gate()
+    executor = ScriptedExecutor([PASSING])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(write("lead.py", "L = 1\n", "w9")), step(tried()), lead.step(text("done"))],
+        parts={},
+        saved={".": {"command": PYTEST}},
+        executor=executor,
+        lead_hands_code=False,
+    )
+    until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
+    with client.app.state.session_factory() as session:
+        (project,) = session.scalars(select(Project)).all()
+        project.tests_found = {}
+        session.commit()
+    lead.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(executor.started) == 1, executor.started
+    with client.app.state.session_factory() as session:
+        assert not session.scalars(select(Project)).one().tests_found

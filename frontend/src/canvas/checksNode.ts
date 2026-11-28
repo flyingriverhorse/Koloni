@@ -9,6 +9,12 @@ export const PROOF_CALL = 'koloni_proof_'
 /** ...and S5b's live try's own runs (`try_mixin.TRY_CALL`): no test run. */
 export const TRY_CALL = `${PROOF_CALL}try_`
 /**
+ * ...and a test run of KOLONİ's made aside (`ledger.ASIDE_CALL`): on the old code's throwaway copy (S7), or on agents' work tried
+ * together before Take in (try_changes_together) - no pass, no round, no Checks node of its own; while one runs it is shown, and
+ * stopped, as the check at work.
+ */
+export const ASIDE_CALL = `${PROOF_CALL}aside_`
+/**
  * S10: a turn of a chat whose Check after a change was off - no node, only the Orchestrator's strip says so (a choice made for this
  * chat). One of a project whose After a change is Nothing has neither: its standing choice, which the Checked section already says.
  */
@@ -173,22 +179,34 @@ export function stripOf(data: ChecksData): string | null {
 }
 
 /**
+ * KOLONİ's own calls of a turn: its test runs on the work (`calls`) - not S5b's live try's (`TRY_CALL`: a tool's --help, a
+ * preview), nor one aside (`ASIDE_CALL`), which counts only while it runs: shown, and stopped, as the check at work (`at`) -
+ * and whether a check of the work ran at all (`ran`; its spawns are S3's Reviewers and S5b's Tester).
+ */
+function ownCalls(state: ConvState, run: Run) {
+  const own = state.toolCalls.filter(c => c.run_id === run.id && c.provider_call_id.startsWith(PROOF_CALL))
+  const tests = own.filter(c => c.name === 'run_command' && !c.provider_call_id.startsWith(TRY_CALL))
+  const isAside = (c: { provider_call_id: string }) => c.provider_call_id.startsWith(ASIDE_CALL)
+  const aside = tests.find(c => isAside(c) && c.status === 'running')
+  const calls = tests.filter(c => !isAside(c))
+  const at = calls.find(c => c.status === 'running') ?? aside
+  return { calls, at, ran: own.some(c => !isAside(c)) || Boolean(aside) }
+}
+
+/**
  * A turn's Checks node, after its Orchestrator: from KOLONİ's own test calls (live) and its Checked section (at its end). Its
  * rounds are in it, not lines back to the Orchestrator: the agents KOLONİ opened, and those it sent work back to, are drawn in
  * it (`checksLoop`). None where nothing was checked.
  */
 export function checksNode(state: ConvState, run: Run, nodes: GraphNode[], edges: GraphEdge[]): ChecksData | null {
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
-  const own = state.toolCalls.filter(c => c.run_id === run.id && c.provider_call_id.startsWith(PROOF_CALL))
-  // (Its test runs - not S5b's live try's (`TRY_CALL`): a tool's --help, a preview; its spawns are S3's Reviewers and S5b's Tester.)
-  const calls = own.filter(c => c.name === 'run_command' && !c.provider_call_id.startsWith(TRY_CALL))
+  const { calls, at, ran } = ownCalls(state, run)
   const checked = state.messages.find(m => m.run_id === run.id && m.role === 'checked')
   // (N1: a turn that changed nothing, its turn before's failing lines said again - no check ran in it: no node.)
-  if (!lead || (!own.length && !checked) || checked?.checked?.[0]?.kind === 'unchanged') return null
+  if (!lead || (!ran && !checked) || checked?.checked?.[0]?.kind === 'unchanged') return null
   // (Off for this chat, or After a change at Nothing: KOLONİ checked nothing - no node, as no check ran.)
   const off = checked?.checked?.find(row => row.kind in OFF_STRIPS)
   if (off) return notChecked(nodes, lead.id, OFF_STRIPS[off.kind])
-  const at = calls.find(c => c.status === 'running')
   const said = roundsSaid(checked)
   const rounds = roundsOf(checked, said.n, calls)
   const lines = linesOf(checked?.checked ?? [])

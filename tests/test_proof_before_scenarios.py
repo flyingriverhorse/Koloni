@@ -18,7 +18,10 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as write_flow
+from tests.test_claim_scenarios import write as write_call
 from tests.test_proof_end_scenarios import PASS, begin, checked, run, texts
+from tests.test_spawn import step
+from tests.test_try_together_scenarios import kept_two, stops, tried
 
 pytestmark = pytest.mark.no_po
 
@@ -180,6 +183,28 @@ def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_d
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix it"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
     assert any(one.startswith("1 were failing at the last run (") for one in rows), rows
+
+
+def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir):
+    """try_changes_together's run on agents' work, failing, in a turn before: no "last run" of the
+    project's tests - the work's tests passing now are not said to have been failing then."""
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write_call("a.txt", "A")),
+        stops(write_call("b.txt", "B")),
+        [step(tried()), text("they clash"), step(write_call("a.py", "x = 2\n", "w2")), text("ok")],
+        parts={"./": PYTEST},
+        executor=ScriptedExecutor([failing(ONE), passing()]),
+        lead_hands_code=False,
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    snap = wait_run(client, cid, posted["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    rows = rows_of(snap, posted["run"]["id"])
+    assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
+    assert not any("were failing at the last run" in one for one in rows), rows
 
 
 @pytest.mark.parametrize(

@@ -577,7 +577,7 @@ def unrecorded(
     `_changed_by_command`); nor one in a working copy, whose changes are recorded as it is taken
     in. The newest's line, shortened, and when the oldest started (an earlier `sed -i` wrote too);
     None: none."""
-    mine = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(PROOF_CALL))
+    mine = ledger.calls_named(PROOF_CALL)
     newest, oldest = None, None
     for line, started, cwd in session.execute(
         select(Command.command, Command.started_at, Command.cwd)
@@ -1032,6 +1032,7 @@ def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> s
             Command.status.in_(("exited", "timed_out")),
             Command.started_at.is_not(None),
             Command.ended_at.is_not(None),
+            ledger.on_the_work(),  # (a run aside is no measure of the work's: S7's, a together run)
         )
         .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -1410,11 +1411,11 @@ def changed_since(
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
     # - the Reviewer's (a read, or the approved test command: decision 6) and S11's diagnosis.
     # S11's fixer, though KOLONİ opened it, writes: its commands count.)
-    proofs = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(PROOF_CALL))
+    proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
         or_(
             *(
-                ToolCall.provider_call_id.startswith(f"{PROOF_CALL}{kind}_")
+                ToolCall.provider_call_id.startswith(f"{PROOF_CALL}{kind}_", autoescape=True)
                 for kind in READ_ONLY_LOOKS
             )
         )

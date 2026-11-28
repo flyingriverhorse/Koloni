@@ -93,10 +93,15 @@ def _sum_of(output: str) -> str:
     return f", {_quoted(lines[-1])}" if lines else ""
 
 
+def calls_named(prefix: str):
+    """The ids of the calls whose own id starts with `prefix` - KOLONİ's kinds of its own calls
+    (`proof.PROOF_CALL`, `ASIDE_CALL`) - `_` in it a `_`, never LIKE's any character."""
+    return select(ToolCall.id).where(ToolCall.provider_call_id.startswith(prefix, autoescape=True))
+
+
 def on_the_work():
     """A query's condition: a command not run aside (`ASIDE_CALL`) - one with no call is not."""
-    aside = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(ASIDE_CALL))
-    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(aside))
+    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(calls_named(ASIDE_CALL)))
 
 
 def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None) -> str | None:
