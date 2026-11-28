@@ -33,8 +33,8 @@ press them.
   again - kept while the page is open; its own buttons stay at its right.
 - **Discarded**: what you threw away from the bar and can still bring back.
 - Under them, each folded until you open it - folded, with its count and a line of what is in it:
-  **Agents' copies**, **Branches** and **Said, not seen in git** ([Where the work is](#where-the-work-is)),
-  **Stashes** ([Stashes](#stashes)) and **Graph** ([The graph](#the-graph)).
+  **Agents' copies**, **Branches** and **Said, not seen in git** ([Where the work is](#where-the-work-is)) and
+  **Stashes** ([Stashes](#stashes)); last, **Graph**, open as the bar opens ([The graph](#the-graph)).
 
 A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
 **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
@@ -46,19 +46,23 @@ into the project, and when. It is not a claim about what is in the file now: you
 changed it since. A file no agent's change reached has no chip.
 
 Click a file - its name, or anywhere on its row but its buttons - to see its diff in the
-[Workspace](workspace.md) on the Canvas, wide - over the canvas, as an editor opens a diff in its main area
-(**Shrink workspace** puts the window back as it was) - from **Staged changes** what the commit would change,
-from **Changes** what is not staged yet. It opens on one tab of its own - "calc.py (Staged)", "calc.py
-(Changes)" - which the next file you click takes over, titled with the file's path, the side, the branch and,
-where the row says so, the last agent on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The row
-is marked as the one open. The diff follows what you do in the bar: read again after each click, and closed once
-its file has nothing left on that side (staged, unstaged, committed or discarded). Its **✕**, the tab's own, or
-closing the Workspace (**Esc**) closes it; the keyboard's focus goes back to the file's row while the bar is
-open. A diff over 256 KB, or of a file that is not text, says so instead. A secret's diff is never opened, and a
-file in conflict has none.
+[Workspace](workspace.md) on the Canvas, wide - over the canvas, as an editor opens a diff in its main area: from
+the open chat's column to the bar, so that the chat and its message box stay in sight (**Shrink workspace** puts
+the window back as it was; **Expand workspace**, your own, takes the whole stage) - from **Staged changes** what the
+commit would change, from **Changes** what is not staged yet. It opens on one tab of its own - "calc.py (Staged)",
+"calc.py (Changes)" - which the next file you click takes over, titled with the file's path, the side, the branch
+and, where the row says so, the last agent on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The
+row is marked as the one open. The diff follows what moves your repository, the bar open or not: it is read again
+after each click in the bar, when a turn ends, when a change is applied or undone or work is taken in, and when the
+branch is switched - so what you stage and commit is what you saw - and closed once its file has nothing left on
+that side (staged, unstaged, committed or discarded). Its **✕**, the tab's own, or closing the Workspace (**Esc**)
+closes it; the keyboard's focus goes back to the file's row while the bar is open. A Workspace made anew without it
+- another chat, a branch looked at - closes it too, and its row is no longer marked. A diff over 256 KB, or of a
+file that is not text, says so instead. A secret's diff is never opened, and a file in conflict has none.
 
 In **Staged changes** and **Changes** a row's buttons - **+**, **−**, **↶** - show while the pointer is over the
-row or the row holds the keyboard's focus (Tab from the file's name reaches them), and always on a touch screen;
+row or the row holds the keyboard's focus (Tab from the file's name reaches them), and always where a pointer
+cannot hover or is coarse - a touch screen, a laptop with one too - so that a finger never taps one it cannot see;
 the letter and the list's own buttons always show.
 
 The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
@@ -67,7 +71,8 @@ the page; **↻** reads it now.
 ### Every command, in ⋯
 
 **⋯** in the bar's head opens one list of every git command the bar has, in groups under small headings - the
-arrow keys move through it, **Enter** picks, **Esc** closes:
+arrow keys move through it, **Home** and **End** go to its first and last, **Enter** picks, **Esc** closes, and so
+does the focus leaving it (**Tab**): one of the bar's menus is open at a time:
 
 - **Pull · Push**: **Pull**, **Push**, **Fetch**, **Pull (rebase)** ([Fetch, pull and push](#fetch-pull-and-push)).
 - **Commit**: **Commit**, **Commit and push**, **Amend the last commit**, **Undo the last commit**.
@@ -79,17 +84,21 @@ arrow keys move through it, **Enter** picks, **Esc** closes:
   (their list).
 
 Each does what its button does, with the same questions. One that cannot be done now stays in the list, off,
-and says why under its name - "The branch is on no remote yet.", "Nothing is staged.".
+and says why under its name - "The branch is on no remote yet.", "Nothing is staged.", and while something the
+bar asked git for is still running, "Wait for what is running to end.". **Fetch** is there on a HEAD that is on no
+branch too. **Commit**, **Commit and push** and **Amend the last commit** say under their names what is ticked
+([Stage and commit](#stage-and-commit)): "signed off · no hooks".
 
 ## The graph
 
-**Graph**, folded until you open it, draws the branch's last 30 commits, newest first, as an editor's graph
-does: a dot a commit, in lanes - a branch merged in runs in a lane of its own from where it left to where it
-joined (three lanes at most; more are drawn in the third). Beside each: its subject, who made it, and the
-branches and tags that point at it, as chips - a branch here, a remote's branch (`origin/main`) and a tag each
-in its own colour, and named so for a screen reader. Its short id and when are in its tooltip. Read only. A
-branch of your own named as a remote's would be (`origin/main`) shows as git tells it apart:
-`heads/origin/main`. **⇣** at its right fetches.
+**Graph**, open as the bar opens (fold it if you like), draws the branch's last 30 commits, newest first and in
+topological order - each above its parents, whatever their dates say - as an editor's graph does: a dot a
+commit, in lanes - a branch merged in runs in a lane of its own from where it left to where it joined. Three
+lanes are drawn at most: a commit in a lane past them is a hollow dot beside them, joined by no line, so that no
+line seems to join it to another. Beside each: its subject, who made it, and the branches and tags that point at
+it, as chips - a branch here, a remote's branch (`origin/main`) and a tag each in its own colour, and named so
+for a screen reader. Its short id and when are in its tooltip. Read only. A branch of your own named as a
+remote's would be (`origin/main`) shows as git tells it apart: `heads/origin/main`. **⇣** at its right fetches.
 
 ## Branches
 
@@ -131,11 +140,15 @@ in [the Workspace](workspace.md#branches).
 Under the message box is one main button. With something staged it is **✓ Commit N staged**
 ([Stage and commit](#stage-and-commit)). With nothing staged:
 
-- **Sync Changes ↑N ↓M**, where the branch is ahead of or behind its upstream: it pulls where it is behind (⋯'s
-  **Pull**, a plain step forward), then pushes where it is ahead (⋯'s **Push**) - each with its own
-  questions. A pull git refuses pushes nothing, and says why as a pull does. What git said of the pull
-  stays in sight, and what it said of the push follows it.
-- **Publish branch**, where the branch is on no remote yet: ⋯'s **Push**, which asks first.
+- **Sync Changes**, where the branch is behind its upstream or ahead of it - one of the two - does that one
+  thing: **Sync Changes ↓M** pulls (⋯'s **Pull**, a plain step forward), **Sync Changes ↑N** pushes (⋯'s
+  **Push**), with its own questions; what git said is shown under the branch.
+- Where it is both - your commits and the remote's have parted - no pull can step forward and git would refuse
+  it, so there is no Sync: **Commit 0 staged**, off, says under it "Your commits and the remote's have parted: ⋯ ›
+  Pull (rebase), then push."
+- **Publish branch**, where the branch is on no remote yet and the repository has a remote to publish it to: ⋯'s
+  **Push**, which asks first. Where the repository has no remote at all, **Commit 0 staged**, off, says "This
+  repository has no remote yet."
 - Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
 
 In **⋯**, under **Pull · Push**, four do what you would type in a terminal, with your remote, your
@@ -180,11 +193,15 @@ for a prompt in a terminal, after at most two minutes.
   (its message, and whatever is staged, if anything) - "Only while it is on no remote.", it says under
   its name, and it is off where the branch's upstream has the last commit already. One that cannot be
   made now is in the list, off, with why under its name.
-- Under them, in the same menu, two choices that stay ticked while the bar is open: **Sign off
+- Under them, in the same menu, two choices that stay ticked while the page is open: **Sign off
   (Signed-off-by)** adds a `Signed-off-by` line to every commit you make while it is ticked - the main
-  button (which then reads **✓ Commit N staged · signed off**), **Ctrl+Enter**, **Commit and push**,
-  **Amend the last commit** and ⋯'s **Commit** alike; **Skip the repository's commit hooks** commits
-  without them, the same way.
+  button, **Ctrl+Enter**, **Commit and push**, **Amend the last commit** and ⋯'s **Commit** alike; **Skip the
+  repository's commit hooks** commits without them, the same way. Each ticked is said where you commit: the
+  main button then reads **✓ Commit N staged · signed off · no hooks** (in its name too), and ⋯'s ways to commit
+  say "signed off · no hooks" under their names - so no commit goes without its hooks unseen.
+- What you write and tick is kept while the page is open, for this project: the bar closed and opened again -
+  in a narrow window a file's diff closes it - shows it all again. A commit made empties the message and keeps
+  the ticks; another project's bar starts empty.
 - ⋯'s **Undo the last commit** takes the last commit back and keeps its changes staged - only a commit
   that is on no remote, is not a merge and is not the repository's first, and not while a merge, a rebase
   or the like is under way.
