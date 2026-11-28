@@ -184,11 +184,13 @@ def answer(
     rows: list[Row],
     tail: str | None = None,
     note: str | None = None,
+    read: str = "",
 ) -> str:
     """The tool's answer: `TOGETHER: <verdict>` first - KOLONİ's own line, never the output's -,
     then what each agent brought (names and paths an agent's words: one line each), each clash, the
-    check rows and a `note`, fenced as data and marked where they read like orders; on red, the end
-    of the failing output (`tail`, already cut), fenced and marked the same way."""
+    check rows and a `note`, fenced as data and marked where they read like orders; on red, what
+    KOLONİ read of the failures (`read`: `failures.said`'s block, fenced there) and the end of the
+    failing output (`tail`, already cut), fenced and marked the same way - as the end gate's."""
     lines = [WHERE]
     for name, got in line:
         lines.append(BROUGHT.format(name=name, n=got.files, s="s" * (got.files != 1)))
@@ -199,6 +201,5 @@ def answer(
     lines += [note] if note else []
     data = "\n".join(_one_line(one) for one in lines).replace("```", "'''")
     told = injection.noted(f"{DATA}\n```\n{data}\n```", "agent")
-    # (where the failures' own block goes once `app.failures` is in: beside this tail)
-    failing = FAILED_TAIL.format(output=injection.noted(tail, "agent")) if tail else ""
+    failing = read + FAILED_TAIL.format(output=injection.noted(tail, "agent")) if tail else ""
     return "\n".join(part for part in (f"TOGETHER: {verdict}", told, failing) if part)

@@ -14,7 +14,7 @@ import sys
 from collections.abc import Collection
 from typing import NamedTuple
 
-from sqlalchemy import literal_column, select, true
+from sqlalchemy import literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
@@ -37,6 +37,11 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
+# A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn (S7), or of
+# agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
+# call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
+# was run on that work takes it (`on_the_work`).
+ASIDE_CALL = "koloni_proof_aside_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by
 # their recorded names when they are measured.
@@ -88,6 +93,12 @@ def _sum_of(output: str) -> str:
     return f", {_quoted(lines[-1])}" if lines else ""
 
 
+def on_the_work():
+    """A query's condition: a command not run aside (`ASIDE_CALL`) - one with no call is not."""
+    aside = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(ASIDE_CALL))
+    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(aside))
+
+
 def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None) -> str | None:
     """The record of a turn that is over, as one short block - of `agents` only, where given
     (a sub-agent's own work); None where it did nothing of the kind."""
@@ -124,7 +135,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
             read.setdefault(_quoted(path))
     commands = session.scalars(
         select(Command)
-        .where(Command.run_id == run_id, mine(Command.agent_id))
+        .where(Command.run_id == run_id, mine(Command.agent_id), on_the_work())
         .order_by(Command.created_at, literal_column("commands.rowid"))
     ).all()
     # (A sub-agent's command line, now before its Lead too: a key in it hidden as in output.)
@@ -777,6 +788,7 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
             Command.run_id == run_id,
             Command.agent_id.in_(ids),
             Command.status.in_(("exited", "timed_out")),
+            on_the_work(),
         )
         .order_by(Command.created_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -875,6 +887,7 @@ def failing_of(session: Session, agent_ids: Collection[str]) -> set[str]:
                 Command.run_id == run_id,
                 Command.agent_id.in_(ids),
                 Command.status.in_(("exited", "timed_out")),
+                on_the_work(),
             )
         ):
             if read_test(command) is not None:
@@ -1015,7 +1028,10 @@ def ran_check(session: Session, agent_id: str, tests: Collection[str] | None = N
     run_id, ids = _family(session, agent_id)
     ran = session.scalars(
         select(Command).where(
-            Command.run_id == run_id, Command.agent_id.in_(ids), Command.status.in_(STARTED)
+            Command.run_id == run_id,
+            Command.agent_id.in_(ids),
+            Command.status.in_(STARTED),
+            on_the_work(),
         )
     ).all()
     if tests is not None:
@@ -1108,7 +1124,12 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     )
     commands = session.scalars(
         select(Command)
-        .where(Command.run_id == run_id, Command.agent_id.in_(ids), Command.status.in_(RAN))
+        .where(
+            Command.run_id == run_id,
+            Command.agent_id.in_(ids),
+            Command.status.in_(RAN),
+            on_the_work(),
+        )
         .order_by(Command.created_at, literal_column("commands.rowid"))
     ).all()
     # (No exit code reported - Claude Code's pass - fails only where its output counts a failure.)
@@ -1221,6 +1242,7 @@ def _changed(session: Session, run_id: str, ids: Collection[str]) -> bool:
             Command.agent_id.in_(ids),
             Command.status.in_(STARTED),
             Command.origin != "cli",
+            on_the_work(),
         )
     )
     return (

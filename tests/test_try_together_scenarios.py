@@ -10,10 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from app import copies
+from app import copies, failures, ledger, proof
 from app.agent import together
+from app.agent.merge import _as_branch
+from app.agent.proof_later_mixin import YOU_STOPPED
 from app.agent.together import NO_RUN, WHERE
-from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, UNKNOWN
+from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
+from app.db.models import Project
 from app.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -71,6 +74,7 @@ def kept_two(
     lead_first=None,
     wanted=None,
     others=None,
+    saved=None,
     **settings,
 ):
     """Two Coders opened at once that each stop at their role's limit of two steps, their work
@@ -95,6 +99,10 @@ def kept_two(
     for path, command in ({"./": COMMAND} if parts is None else parts).items():
         put = client.put(f"/api/projects/{pid}/map/test", json={"path": path, "command": command})
         assert put.status_code == 200, put.text
+    if saved:  # (test commands KOLONİ saved, by folder)
+        with client.app.state.session_factory() as session:
+            session.get_one(Project, pid).tests_found = saved
+            session.commit()
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {
         "permission_mode": mode,
@@ -312,9 +320,22 @@ def test_together_the_tests_fail_red_with_the_end_of_their_output(
     ((_status, said),) = answers(snap)
     assert said.startswith("TOGETHER: red\n"), said
     assert f"Tests failed: {COMMAND}" in said
-    tail = said.split("The end of the failing output follows")[1]
+    # (as the end gate sends a failure back: what KOLONİ read of it, fenced, then the output's end)
+    read, tail = said.split("The end of the failing output follows")
+    assert failures.READ in read
+    assert "test_together.py::test_both" in read.split(failures.READ)[1]
     assert "a and b do not go together" in tail
     assert temporary(settings_env) == [] and kept(snap) == ["a.txt", "b.txt"]
+    # The run was aside: no record of the turn's work takes it - its last tests, a failed test
+    # of the Orchestrator's, a run of an agent's that ran tests.
+    lead = next(a["id"] for a in snap["agents"] if a["depth"] == 0)
+    with client.app.state.session_factory() as session:
+        assert "last tests" not in (ledger.of_turn(session, run_id) or "")
+        assert ledger.failed_tests(session, lead) is None
+        assert not ledger.ran_check(session, lead)
+        (call,) = [c for c in snap["tool_calls"] if c["name"] == "run_command"]
+        assert call["provider_call_id"].startswith(ledger.ASIDE_CALL)
+    assert ledger.ASIDE_CALL.startswith(proof.PROOF_CALL)  # (KOLONİ's own: out of every history)
 
 
 # --- refused, not offered -----------------------------------------------------------------------
@@ -482,11 +503,6 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="proof.fresh takes the together run for the end gate's own: it cannot tell where a run "
-    "was made (the main session's fix, after the merge)",
-)
 @pytest.mark.parametrize("together", ["green", "red"])
 def test_the_turns_end_still_runs_its_own_tests_in_the_project(
     make_client, wait_run, project_dir, together
@@ -509,3 +525,97 @@ def test_the_turns_end_still_runs_its_own_tests_in_the_project(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(executor.started) == 2, executor.started
     assert "together-" not in executor.started[1][1]
+
+
+# --- branches, and Stop this check --------------------------------------------------------------
+
+
+@needs_git
+def test_an_agent_whose_branch_waits_on_its_merge_card_is_refused(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    """A branch goes in by its merge, not file by file: an agent whose Merge into card waits is
+    refused with why, by name."""
+    lead = Gate()
+    on_branch = {"role": "Coder", "task": "do A", "background": True, "on_branch": "fix"}
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        repo,
+        [step(write("a.py", "A = 1\n")), text("A done")],
+        [step(write("b.py", "B = 2\n")), text("B done")],
+        [
+            lead.step(step(call("list_dir", {}, "l"))),
+            step(tried()),
+            text("refused"),
+            text("one read"),
+            text("two read"),
+        ],
+        mode="ask",
+        lead_first=step(call("spawn_agent", on_branch, "s1"), bg("Coder", "do B", "s2")),
+        executor=ScriptedExecutor([]),
+    )
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=20)
+    lead.release()
+    snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
+    ((status, said),) = answers(snap)
+    assert status == "failed"
+    assert ON_A_BRANCH.format(name="Coder", branch="koloni/fix") in said, said
+    for merge in snap["merges"]:
+        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id)
+
+
+@needs_git
+def test_a_kept_branch_copy_is_brought_file_by_file_merged_from_its_branch(
+    repo,  # noqa: F811
+    tmp_path,
+):
+    """A branch agent's copy kept for the user, loaded as its Take in loads it (`_as_branch`): its
+    file merges line by line from what the branch was made of (git's), with another agent's."""
+    (repo / "a.txt").write_text("one\ntwo\nthree\n")
+    git(repo, "commit", "-qam", "three")
+    runtime = tmp_path / "runtime"
+    branch = copies.make_branch(repo, runtime, "agent1", "Login form")
+    (branch.root / "a.txt").write_text("one\ntwo\nthree-branch\n")
+    record = {"branch": branch.branch, "start": branch.start, "snapshot": branch.snapshot_sha}
+    plain = copies.make(repo, runtime, "agent2")
+    (plain.root / "a.txt").write_text("ONE-plain\ntwo\nthree\n")
+    kept_copy = _as_branch(copies.kept(repo, runtime, branch.name), record)
+    temporary_copy = copies.make(repo, runtime, "together-y")
+    touched: dict = {}
+    first = together.bring(temporary_copy, plain, "Coder 2", touched)
+    second = together.bring(temporary_copy, kept_copy, "Coder", touched)
+    assert (first.files, second.files, second.clashes) == (1, 1, []), (first, second)
+    together_now = (temporary_copy.root / "a.txt").read_bytes().replace(b"\r\n", b"\n")
+    assert together_now == b"ONE-plain\ntwo\nthree-branch\n"
+
+
+def test_stop_this_check_starts_no_further_command_of_the_tool(
+    make_client, wait_run, project_dir, settings_env
+):
+    """The user's Stop this check stops the run going - and no further test command of the project
+    starts in that call: the answer says it was not run."""
+    held = Gate()
+    (project_dir / "core").mkdir()
+    (project_dir / "core" / "c.py").write_text("C = 1\n")
+    executor = ScriptedExecutor([Script(["running\n"], hold=held)])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("stopped")],
+        executor=executor,
+        saved={"core": {"command": "python core_check.py"}},
+    )
+    started(executor)
+    assert client.post(f"/api/runs/{run_id}/check/stop").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    held.release()
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: not complete\n"), said
+    assert len(executor.started) == 1, executor.started  # (the saved one never started)
+    assert proof.NOT_RUN.format(why=YOU_STOPPED) in said and temporary(settings_env) == []

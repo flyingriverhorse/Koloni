@@ -853,6 +853,7 @@ def fresh(
             Command.exit_code.is_not(None),
             Command.cwd == run.cwd,
             Command.started_at.is_not(None),
+            ledger.on_the_work(),  # (never a run aside: the old code's, agents' work tried)
         )
         .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -888,6 +889,7 @@ def _rewritten_after(
                 # (`>=`: a later line in the same tick of Windows' clock is no proof it came first)
                 Command.started_at.is_not(None),
                 Command.started_at >= ran.started_at,
+                ledger.on_the_work(),
             )
         )
     )

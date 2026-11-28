@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, distinct, func, or_, select
 
-from app import checks_now, copies, proof, test_found
+from app import checks_now, copies, failures, proof, test_found
 from app.agent import together
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.merge import _as_branch, _kept_as, _kept_branch
@@ -207,13 +207,19 @@ class TogetherMixin:
             if none := together.unbrought(said):  # (its pass would say nothing of them)
                 why = together.NONE_BROUGHT.format(names=" and ".join(none))
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=why)
-            rows, tail = await self._together_checks(ctx, made)
+            rows, failed = await self._together_checks(ctx, made)
             if not rows:
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=together.NO_TESTS)
             verdict = checks_now.verdict(
                 rows, None, review=None, gone_tests=[], loosened=[], halted=None
             )
-            return together.answer(verdict, said, rows, tail if verdict == checks_now.RED else None)
+            if verdict != checks_now.RED:
+                return together.answer(verdict, said, rows)
+            # (as the end gate sends a failure back: what KOLONİ read of it, then its output's end)
+            tail = "\n\n".join(
+                "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _c, output in failed
+            ).replace("```", "'''")[-TESTS_TAIL_CHARS:]
+            return together.answer(verdict, said, rows, tail, read=failures.said(failed))
         finally:
             await _through_stops(job)
             if not job.cancelled() and job.exception() is None:
@@ -223,32 +229,31 @@ class TogetherMixin:
 
     async def _together_checks(
         self: "AgentRunner", ctx: Ctx, made: copies.Copy
-    ) -> tuple[list[Row], str | None]:
+    ) -> tuple[list[Row], list[tuple[str, str]]]:
         """The project's own test commands (`_together_runs`) run in the temporary copy, each as
         run_checks runs it (`_tests_of`'s way, no run on record standing for it: the work is
         another's): to its own limit, a saved command no Always rule covers on its card below Full
-        auto - on a pass of its own (`Proof.place`), none of the turn's. Their rows, and the end of
-        what failed (as the end gate sends it back)."""
-        # shortcut: a run here is on record as the Orchestrator's run of that command, and the end
-        # gate's `proof.fresh` takes it for one on the project's work (the xfail in
-        # tests/test_try_together_scenarios.py): mark a run made in `Proof.place` on its call and
-        # skip it there and in `ledger.of_turn`'s last tests - in proof.py, not here.
+        auto - on a pass of its own (`Proof.place`: its runs on record aside, `ledger.ASIDE_CALL`),
+        none of the turn's. Its user's "Stop this check" stops the run going and starts no more
+        (`_together_held`). Their rows, and each failed run's command and output."""
         held, rows, failed = Proof(place=made.workspace()), [], []
-        for run in await self._together_runs(ctx):
-            how = self._may_run_tests(ctx, run)
-            if how in ("run", "ask"):
-                row, output = await self._run_tests(ctx, run, how, held, None)
-            else:
-                why = proof.NOT_RUN.format(why=how)
-                row, output = proof.row("tests", "not_run", why, run.command, run.guessed), ""
-            rows.append(row)
-            if row["state"] == "failed":
-                failed.append(output)
-        # (where `app.failures`' block of what failed goes, once it is in: beside this tail)
-        tail = "\n\n".join(
-            "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for output in failed
-        ).replace("```", "'''")[-TESTS_TAIL_CHARS:]
-        return rows, tail or None
+        self._together_held[ctx.run_id] = held
+        try:
+            for run in await self._together_runs(ctx):
+                how = self._may_run_tests(ctx, run)
+                if held.stopped:
+                    row, output = self._unrun(run)
+                elif how in ("run", "ask"):
+                    row, output = await self._run_tests(ctx, run, how, held, None)
+                else:
+                    why = proof.NOT_RUN.format(why=how)
+                    row, output = proof.row("tests", "not_run", why, run.command, run.guessed), ""
+                rows.append(row)
+                if row["state"] == "failed":
+                    failed.append((run.command, output))
+        finally:
+            self._together_held.pop(ctx.run_id, None)
+        return rows, failed
 
     async def _together_runs(self: "AgentRunner", ctx: Ctx) -> list[TestRun]:
         """The project's own test commands, as `_runs_found` has them first: the one the user set

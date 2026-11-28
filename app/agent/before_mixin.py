@@ -426,6 +426,7 @@ class BeforeMixin:
                         _named(run.command),
                         ToolCall.provider_call_id.startswith(proof.PROOF_CALL),
                         Command.exit_code == 0,
+                        ledger.on_the_work(),  # (never the old code's, nor work tried aside)
                     )
                     .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
                 )
@@ -476,6 +477,7 @@ class BeforeMixin:
                                 _named(run.command),
                                 Command.run_id != ctx.run_id,
                                 Command.status == "exited",
+                                ledger.on_the_work(),
                                 Run.conversation_id.in_(self._chats_of(session, project)),
                             )
                             .order_by(

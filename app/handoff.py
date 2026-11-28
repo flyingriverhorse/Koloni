@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import git, injection, raw
+from app import git, injection, ledger, raw
 from app import memory as kept
 from app.db.models import (
     Agent,
@@ -420,7 +420,7 @@ def block(session: Session, root: str, agent: Agent, title: str) -> str:
     )
     command = session.execute(
         select(Command.command, Command.exit_code)
-        .where(Command.agent_id == agent.id, Command.exit_code.is_not(None))
+        .where(Command.agent_id == agent.id, Command.exit_code.is_not(None), ledger.on_the_work())
         .order_by(Command.created_at.desc(), Command.id.desc())
         .limit(1)
     ).first()

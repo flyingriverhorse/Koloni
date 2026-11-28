@@ -131,7 +131,9 @@ the end of the failing output), `TOGETHER: conflict` (the file and the agents wh
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
 brought, a file that could not be read, a command not run). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
-after an error, and after **Stop** too. An agent on a `koloni/` branch whose **Merge into** card waits
+after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
+command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your
+project's work, nor do the turn's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
 is not tried: a branch goes in by its merge. See
 [Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
 

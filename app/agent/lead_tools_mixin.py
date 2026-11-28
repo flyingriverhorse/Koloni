@@ -26,6 +26,7 @@ from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.judge_mixin import words_of_the_turn
+from app.agent.proof_mixin import Proof
 from app.agent.together_mixin import TogetherMixin
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
@@ -74,6 +75,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._advised: dict[str, int] = {}
         # Task 11: whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
+        # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
+        self._together_held: dict[str, Proof] = {}
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""

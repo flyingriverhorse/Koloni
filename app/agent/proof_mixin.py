@@ -942,8 +942,8 @@ class ProofMixin:
             **({"cwd": run.cwd} if run.cwd != "." else {}),
             **({"known_as": run.command} if line != run.command else {}),
         }
-        request = ToolCallRequest(
-            f"{PROOF_CALL}{uuid.uuid4().hex[:16]}",
+        request = ToolCallRequest(  # (one in `held.place` is aside: `ledger.ASIDE_CALL`)
+            f"{PROOF_CALL if held.place is None else ledger.ASIDE_CALL}{uuid.uuid4().hex[:16]}",
             "run_command",
             json.dumps(args, ensure_ascii=False),
         )
@@ -1429,7 +1429,9 @@ class ProofMixin:
                 one
                 for one in session.scalars(
                     select(Command)
-                    .where(Command.run_id == run_id, Command.status == "exited")
+                    .where(
+                        Command.run_id == run_id, Command.status == "exited", ledger.on_the_work()
+                    )
                     .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
                 )
                 if ledger.read_test(one.command)
