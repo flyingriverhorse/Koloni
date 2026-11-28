@@ -125,20 +125,27 @@ class GitPullIn(BaseModel):
 
 
 class GitPushIn(BaseModel):
-    """`publish`, `protected`: the user was asked (`GitSyncOut.ask`) and said yes."""
+    """`publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
+    to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+    place opens no other."""
 
     publish: bool = False
     protected: bool = False
+    elsewhere: bool = False
+    branch: str | None = Field(default=None, max_length=300)
+    remote: str | None = Field(default=None, max_length=300)
+    to: str | None = Field(default=None, max_length=300)
 
 
 class GitSyncOut(BaseModel):
     """What git said of a fetch, a pull or a push - or, of a push, nothing sent and `ask`: the
-    branch is on no remote yet ("publish"), or it would go to main, master or the remote's
-    default branch ("protected"); ask, and send again with the yes. `branch`, `remote`, `to`:
-    what a push is of and where it goes."""
+    branch is on no remote yet ("publish"), it would go to a branch of another name or to a
+    remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
+    ("protected"); ask, and send again with the yes and what was asked about. `branch`,
+    `remote`, `to`: what a push is of and where it goes."""
 
     said: str | None
-    ask: Literal["publish", "protected"] | None = None
+    ask: Literal["publish", "elsewhere", "protected"] | None = None
     branch: str | None = None
     remote: str | None = None
     to: str | None = None

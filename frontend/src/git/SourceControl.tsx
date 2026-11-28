@@ -118,22 +118,27 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         )
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
-  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean> = {}) =>
+  // (each yes is sent with the place it was asked about: it opens no other)
+  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean | string | null | undefined> = {}) =>
     send<GitSynced>(path, body, answer => {
+      const yes = (to: string) => () =>
+        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
       if (answer.ask === 'publish')
         ask(
           `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
           'Publish',
-          () => sync(path, { ...body, publish: true }),
+          yes('publish'),
+          'Not now',
+        )
+      else if (answer.ask === 'elsewhere')
+        ask(
+          `Push ${answer.branch} to ${answer.to} on ${answer.remote}? A plain git push would not send it there.`,
+          'Push there',
+          yes('elsewhere'),
           'Not now',
         )
       else if (answer.ask === 'protected')
-        ask(
-          `Push straight to ${answer.to} on ${answer.remote}?`,
-          `Push to ${answer.to}`,
-          () => sync(path, { ...body, protected: true }),
-          'Not now',
-        )
+        ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
       else setNote(answer.said || 'Done: git had nothing to say.')
     })
   return {

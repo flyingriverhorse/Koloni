@@ -302,7 +302,7 @@ describe('fetch, pull and push in the bar', () => {
     expect(dialog).toHaveTextContent('Push straight to main on origin?')
     post.mockResolvedValueOnce({ said: '', ask: null, ...where })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { protected: true })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { protected: true, ...where })
     expect(await screen.findByRole('status')).toHaveTextContent('Done: git had nothing to say.')
   })
 
@@ -321,7 +321,7 @@ describe('fetch, pull and push in the bar', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
     dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true, ...where })
     expect(await screen.findByRole('status')).toHaveTextContent('set up to track origin/main')
   })
 

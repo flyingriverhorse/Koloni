@@ -558,15 +558,34 @@ def test_a_push_is_asked_about_once_more_to_main_and_for_a_branch_not_on_the_rem
     asked = client.post(f"{at}/push", json={}).json()
     assert asked == {"said": None, "ask": "protected", **where}
     assert run(origin, "rev-parse", "main") != mine  # (nothing was sent)
-    done = client.post(f"{at}/push", json={"protected": True}).json()
+    # a yes without the place it was asked about, or with another place, is no yes
+    for body in ({"protected": True}, {"protected": True, **where, "to": "develop"}):
+        assert client.post(f"{at}/push", json=body).json()["ask"] == "protected"
+    assert run(origin, "rev-parse", "main") != mine
+    done = client.post(f"{at}/push", json={"protected": True, **where}).json()
     assert done["ask"] is None and run(origin, "rev-parse", "main") == mine
     run(repo, "switch", "-q", "-c", "feat/halve")
     where = {"branch": "feat/halve", "remote": "origin", "to": "feat/halve"}
     assert client.post(f"{at}/push", json={}).json() == {"said": None, "ask": "publish", **where}
     assert "feat/halve" not in run(origin, "branch", "--list")
-    done = client.post(f"{at}/push", json={"publish": True}).json()
+    done = client.post(f"{at}/push", json={"publish": True, **where}).json()
     assert done["ask"] is None and run(origin, "rev-parse", "feat/halve") == mine
     assert state(client, at)["upstream"] == "origin/feat/halve"
+
+
+def test_a_push_to_a_branch_of_another_name_is_asked_about(page, repo, origin):
+    client, at = page
+    run(repo, "push", "-q", "origin", "main:develop")
+    run(repo, "fetch", "-q", "origin")
+    run(repo, "switch", "-q", "-c", "feature", "--track", "origin/develop")
+    (repo / "a.txt").write_bytes(b"x\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    where = {"branch": "feature", "remote": "origin", "to": "develop"}
+    assert client.post(f"{at}/push", json={}).json() == {"said": None, "ask": "elsewhere", **where}
+    assert run(origin, "rev-parse", "develop") != run(repo, "rev-parse", "HEAD")
+    done = client.post(f"{at}/push", json={"elsewhere": True, **where}).json()
+    assert done["ask"] is None
+    assert run(origin, "rev-parse", "develop") == run(repo, "rev-parse", "HEAD")
 
 
 def test_a_fetch_and_a_pull_and_no_pull_under_an_agent_s_work(

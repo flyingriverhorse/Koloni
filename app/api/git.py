@@ -278,14 +278,16 @@ async def git_pull(
 
 @router.post("/push", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
 async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(get_session)):
-    """A push of the branch to its upstream is the click's own word. Two things are asked once
-    more: a branch that is on no remote yet (it leaves the machine for the first time), and a
-    push to main, master or the remote's default branch."""
+    """A push of the branch to its upstream is the click's own word. Three things are asked
+    once more: a branch that is on no remote yet (it leaves the machine for the first time), a
+    push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
+    set for pushes), and one to main, master or the remote's default branch. A yes holds for
+    the place it was asked about: where the target is another by now, it is asked again."""
     root = Path(_project(session, project_id).root_path)
     to = await _done(git.target, root)
     where = {"branch": to["branch"], "remote": to["remote"], "to": to["to"]}
-    if to["publish"] and not body.publish:
-        return {"said": None, "ask": "publish", **where}
-    if to["protected"] and not body.protected:
-        return {"said": None, "ask": "protected", **where}
+    same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
+    for ask in ("publish", "elsewhere", "protected"):
+        if to[ask] and not (getattr(body, ask) and same):
+            return {"said": None, "ask": ask, **where}
     return {"said": await _done(git.push, root, body.publish), **where}

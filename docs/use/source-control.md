@@ -40,17 +40,25 @@ credentials and your hooks:
   `↑ ↓` numbers are up to date afterwards.
 - **Pull ↓N** (`git pull --ff-only`) steps your branch forward to what its upstream has, and only where
   that is a plain step forward: no merge is made unasked. Where your commits and the remote's have
-  parted, **Pull, rebase** appears beside it (`git pull --rebase`: your commits are put onto theirs;
-  git refuses over files you have not committed). Pull waits while an agent works in the project.
+  parted, **Pull, rebase** appears beside it (`git pull --rebase`: your commits are put onto theirs).
+  A rebase that meets a conflict is aborted and your branch is as it was: the bar says so, and you
+  rebase with git itself. Neither pull stashes anything: over files you have not committed git
+  refuses, in its words. Pull waits while an agent works in the project.
 - **Push ↑N** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
-  if the remote has moved on, git refuses and says so. Two pushes ask once more:
+  if the remote has moved on, git refuses and says so. Three pushes ask once more:
     - a branch that is on no remote yet - the button reads **Publish branch**: "feat/halve is not on
       origin yet. Publish it there? It leaves this machine.";
+    - a push that goes elsewhere than a plain `git push` would - an upstream of another name, or a
+      remote your settings name for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`): "Push
+      feature to develop on origin? A plain git push would not send it there.";
     - a push to `main`, `master` or the remote's default branch: "Push straight to main on origin?".
+      (A remote you added by hand may not have told git its default branch: then `main` and `master`
+      are the ones asked about.)
 
-What git said is shown under the buttons; what it refused, as an error, in its words. A remote that
-would run a program (`ext::`) or use plain `http` is not reached; a missing credential fails instead
-of waiting for a prompt, after at most two minutes.
+What git said is shown under the buttons; what it refused, as an error, in its words - a name and a
+password in an address taken out. A remote that would run a program (`ext::`) or use plain `http` is
+not reached, whatever the repository's settings allow; a missing credential fails instead of waiting
+for a prompt in a terminal, after at most two minutes.
 
 ## Stage and commit
 
@@ -132,7 +140,8 @@ What no level and no word of yours opens for the tool:
   Orchestrator is told you stage that yourself, here in the bar.
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
-- A push to `main`, `master` or the remote's default branch is a card at every level, Full auto too.
+- A push to `main`, `master` or the remote's default branch, and one that goes elsewhere than a plain
+  `git push` would, is a card at every level, Full auto too.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it.
 

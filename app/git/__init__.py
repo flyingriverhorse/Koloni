@@ -662,12 +662,15 @@ from app.git.status import (  # noqa: E402, F401
     where,
 )
 from app.git.sync import (  # noqa: E402, F401
+    _IN_AN_ADDRESS,
     _QUIET,
+    ABORTED,
     NO_BRANCH,
     NO_REMOTE,
     NO_UPSTREAM,
     PROTECTED,
     SYNC_SECONDS,
+    _default,
     _head_branch,
     _ran,
     _setting,

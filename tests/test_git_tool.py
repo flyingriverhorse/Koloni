@@ -166,6 +166,25 @@ def test_a_push_to_main_is_asked_about_at_full_auto_too(make_client, wait_run, r
     assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
 
 
+def test_a_push_that_goes_to_a_branch_of_another_name_is_asked_about_at_full_auto_too(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "push", "-q", "origin", "main:develop")
+    run(repo, "fetch", "-q", "origin")
+    run(repo, "switch", "-q", "-c", "feature", "--track", "origin/develop")
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == ("git push origin feature:develop", "proposed")
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert run(origin, "rev-parse", "develop") == run(repo, "rev-parse", "HEAD")
+
+
 def test_a_secret_is_not_staged_committed_or_pushed_by_the_tool(
     make_client, wait_run, repo, origin
 ):  # noqa: F811

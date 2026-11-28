@@ -3165,9 +3165,11 @@ export interface paths {
         put?: never;
         /**
          * Git Push
-         * @description A push of the branch to its upstream is the click's own word. Two things are asked once
-         *     more: a branch that is on no remote yet (it leaves the machine for the first time), and a
-         *     push to main, master or the remote's default branch.
+         * @description A push of the branch to its upstream is the click's own word. Three things are asked
+         *     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
+         *     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
+         *     set for pushes), and one to main, master or the remote's default branch. A yes holds for
+         *     the place it was asked about: where the target is another by now, it is asked again.
          */
         post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
@@ -7613,9 +7615,18 @@ export interface components {
         };
         /**
          * GitPushIn
-         * @description `publish`, `protected`: the user was asked (`GitSyncOut.ask`) and said yes.
+         * @description `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
+         *     to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+         *     place opens no other.
          */
         GitPushIn: {
+            /** Branch */
+            branch?: string | null;
+            /**
+             * Elsewhere
+             * @default false
+             */
+            elsewhere: boolean;
             /**
              * Protected
              * @default false
@@ -7626,6 +7637,10 @@ export interface components {
              * @default false
              */
             publish: boolean;
+            /** Remote */
+            remote?: string | null;
+            /** To */
+            to?: string | null;
         };
         /**
          * GitReportOut
@@ -7721,13 +7736,14 @@ export interface components {
         /**
          * GitSyncOut
          * @description What git said of a fetch, a pull or a push - or, of a push, nothing sent and `ask`: the
-         *     branch is on no remote yet ("publish"), or it would go to main, master or the remote's
-         *     default branch ("protected"); ask, and send again with the yes. `branch`, `remote`, `to`:
-         *     what a push is of and where it goes.
+         *     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
+         *     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
+         *     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
+         *     `remote`, `to`: what a push is of and where it goes.
          */
         GitSyncOut: {
             /** Ask */
-            ask?: ("publish" | "protected") | null;
+            ask?: ("publish" | "elsewhere" | "protected") | null;
             /** Branch */
             branch?: string | null;
             /** Remote */

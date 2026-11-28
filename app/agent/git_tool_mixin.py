@@ -251,7 +251,9 @@ class GitToolMixin:
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
-        return _line(*words), bool(to["protected"]), push
+        # (asked at every level: main, master, the default branch - and a push that goes
+        # elsewhere than a plain `git push` would)
+        return _line(*words), bool(to["protected"] or to["elsewhere"]), push
 
     async def _git_gate(
         self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool
