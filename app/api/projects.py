@@ -4,6 +4,7 @@ import binascii
 import json
 from datetime import timedelta
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, literal_column, select, text, update
@@ -470,13 +471,19 @@ def project_changes(
     dependencies=[Depends(require_origin)],
 )
 def project_change_diff(
-    project_id: str, path: str, ref: str | None = None, session: Session = Depends(get_session)
+    project_id: str,
+    path: str,
+    ref: str | None = None,
+    side: Literal["head", "staged", "worktree"] = "head",
+    session: Session = Depends(get_session),
 ):
+    """`side` (0.1.11, Source Control's two lists): what is staged of the file, or what is not
+    staged yet; a branch (`ref`) has one side."""
     root = _root(session, project_id)
     return (
         _answer(project_files.diff_at, root, ref, path)
         if ref
-        else _answer(project_files.diff_of, root, path)
+        else _answer(project_files.diff_of, root, path, side)
     )
 
 

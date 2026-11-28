@@ -401,6 +401,23 @@ function nextStep(all, tools = [], model = '') {
   if (String(messages[0].content).startsWith('You are asked one thing: how hard')) {
     return say(/everything/i.test(String(last.content)) ? 'hard: it touches the whole project' : 'easy: a greeting')
   }
+  // 0.1.11, the Orchestrator's git tool (k-source-control): what changed, then stage, commit and push - one action
+  // a step, whatever each was answered. (Not a question asked of the side, not a sub-agent.)
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /\bk-git-araci\b/.test(String(m.content)))
+  ) {
+    const actions = [
+      { action: 'status' },
+      { action: 'stage', paths: ['hello.py'] },
+      { action: 'commit', message: 'Say hi there' },
+      { action: 'push' },
+    ]
+    const done = messages.filter(m => m.role === 'tool').length
+    if (done < actions.length) return toolCall(`gt${done + 1}`, 'git', actions[done])
+    return say('Staged and committed hello.py; the push to main is yours to decide.')
+  }
   // The guide's Decided for you (0.1.11): the Orchestrator notes a choice it took without asking (note_decision), then
   // says it. (Not a question asked of the side, not a sub-agent.)
   if (

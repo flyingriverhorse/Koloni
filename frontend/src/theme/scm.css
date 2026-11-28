@@ -1,0 +1,259 @@
+/* Source Control (0.1.11): the project's repository in a bar at the right of the page, under the top bar. */
+
+:root {
+  --scm-size: 400px;
+}
+
+.scm {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--scm-size);
+  max-width: 100%;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+/* In a narrow window it lies over the page, as the inspector does. */
+@media (max-width: 1199px) {
+  .scm {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9;
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.scm-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.scm-head .kicker {
+  margin: 0;
+}
+
+.scm-fill {
+  flex: 1;
+}
+
+.scm-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 14px 16px;
+  overflow-y: auto;
+}
+
+.scm-branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scm-branch .muted,
+.scm-note {
+  font-size: var(--text-meta);
+}
+
+.scm-note {
+  margin: 0;
+}
+
+/* Fetch, Pull, Push: one line of small buttons, and under them what git said. */
+.scm-sync {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scm-said {
+  flex: 0 0 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.scm-commit,
+.scm-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scm-commit textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.scm-identity {
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.scm-identity p {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+
+.scm-identity .btn {
+  align-self: flex-start;
+}
+
+.scm-more {
+  font-size: var(--text-meta);
+}
+
+.scm-more summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.scm-more label {
+  display: block;
+  margin-top: 6px;
+}
+
+.scm-more .btn {
+  margin-top: 8px;
+}
+
+/* Ask the Orchestrator: its requests, one beside another. */
+.scm-ask .btn {
+  margin-right: 6px;
+}
+
+.scm-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scm-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.scm-title .kicker {
+  margin: 0;
+}
+
+/* A file: its path (a button that opens its diff), what is said of it, its buttons, its letter - and, opened, its diff
+   on a line of its own under them. */
+.scm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.scm-row:hover {
+  background: var(--hover);
+}
+
+.scm-row small {
+  flex: none;
+  font-size: var(--text-meta);
+}
+
+.scm-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-mono);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* (a long path keeps its end: the file's name) */
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+
+button.scm-path:not(:disabled) {
+  cursor: pointer;
+}
+
+button.scm-path:not(:disabled):hover,
+button.scm-path[aria-expanded='true'] {
+  color: var(--accent);
+}
+
+.scm-secret {
+  color: var(--del);
+}
+
+.scm-act {
+  width: 24px;
+  height: 24px;
+  color: var(--text);
+}
+
+.scm-act:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.scm-letter {
+  flex: none;
+  width: 14px;
+  font-family: var(--mono);
+  font-size: var(--text-mono);
+  font-weight: 600;
+  text-align: center;
+}
+
+.scm-ok {
+  color: var(--ok);
+}
+
+.scm-warn {
+  color: var(--accent);
+}
+
+.scm-del {
+  color: var(--del);
+}
+
+.scm-new {
+  color: var(--code-title);
+}
+
+.scm-diff {
+  flex: 0 0 100%;
+  max-height: 50vh;
+  margin: 2px 0 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* The top bar's button that opens the bar, beside the project's git. */
+.scm-open {
+  flex: none;
+}

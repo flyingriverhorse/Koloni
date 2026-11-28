@@ -1,6 +1,6 @@
-"""read_pr_feedback (0.1.11): one pull request's reviews, comments and checks, read with the user's
-own gh - never a token, never a write - as data for the Orchestrator. Beside `app.git` (that file is
-at its size limit); gh is started as `git.gh` finds it, in the project, with its git hooks off.
+"""The git tool's pr_comments (0.1.11): one pull request's reviews, comments and checks, read with
+the user's own gh - never a token, never a write - as data for the Orchestrator. Beside `app.git`;
+gh is started as `git.gh` finds it, in the project, with its git hooks off.
 Measured 27 Nov 2026 (gh, PR #31): `gh pr view N --json reviews,comments,latestReviews,
 reviewDecision,statusCheckRollup` gives the reviews, the conversation's comments and the checks,
 not the comments on lines - those are `gh api repos/{owner}/{repo}/pulls/N/comments`."""

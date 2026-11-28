@@ -45,6 +45,7 @@ import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
 import { Toasts } from './shell/Toasts'
 import { TopBar } from './shell/TopBar'
+import { SourceControl } from './git/SourceControl'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
@@ -1250,6 +1251,8 @@ export function App() {
         <div className="workspace" hidden={settingsOpen}>
           {/* (Memory's two parts are one page: what is typed in one stays as the other is shown.) */}
           <PageGuard key={view === 'knowledge' ? 'memory' : view}>{page()}</PageGuard>
+          {/* 0.1.11: Source Control, beside whatever page is shown; opened from the top bar's git. */}
+          {project && <SourceControl projectId={project.id} />}
         </div>
       </div>
       {toasts()}

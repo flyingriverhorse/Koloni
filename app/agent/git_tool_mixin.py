@@ -1,0 +1,537 @@
+"""The Orchestrator's `git` tool (0.1.11): the project's own repository through KOLONİ, one action a
+call - status, stage, unstage, commit, fetch, pull, push, and a pull request's comments.
+
+Held as a command is. For each action that changes something KOLONİ writes the command line it
+stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that
+line goes the way a command's does - KOLONİ's own reasons to ask, the check of the user's words,
+Full auto's judge, the card, the park while the user is away (`CommandRunner.ask_for`). Once it
+may run, KOLONİ does it with the engine of Source Control (`app.git.control`, `app.git.sync`):
+paths on git's stdin, a message on its stdin, no shell. So a line that reads oddly can make a
+card that need not have been, never an action nobody was asked about.
+
+What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
+committed while one is staged, and nothing is pushed whose commits bring one in - the user does
+those themselves in Source Control. A push to main, master or the remote's default branch is asked
+about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_work_open`).
+"""
+
+import asyncio
+import contextlib
+import logging
+import os
+import re
+import shlex
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+
+from app import git, git_looks, parked, raw, stories
+from app.agent.ctx import Ctx
+from app.command_runner import refused_by_rule, rejected
+from app.commands import held_back, web_off_reason
+from app.db.models import Command, Conversation, Project, now
+from app.project_view import standing as standing_files
+from app.tools import ToolError
+from app.workspace import is_secret
+
+if TYPE_CHECKING:
+    from app.agent import AgentRunner
+
+log = logging.getLogger(__name__)
+
+# The actions that change the index alone: at Auto-edit they are not asked about, as a file's edit
+# is not - and so they are done with none of the repository's hooks (a `post-index-change` hook
+# would run unasked). (Not commit: it runs the repository's hooks - a typed `git commit` is a card
+# there too.)
+LOCAL = frozenset({"stage", "unstage"})
+# What a fetch, a pull and a push sign in with, of the variables a command is not given: the
+# tool's git keeps these - an ssh agent's socket is no secret by itself, and without it the push
+# the user approved cannot be made. Tokens stay withheld.
+SIGN_IN = frozenset(
+    {"SSH_AUTH_SOCK", "SSH_AGENT_PID", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_SSH", "GIT_SSH_COMMAND"}
+)
+NOT_SIGNED_IN = (
+    "\n(The tool's git is not given the secret variables of the environment a command is not "
+    "given: if the sign-in is a token there, the user does this themselves in Source Control.)"
+)
+IN_A_COPY = (
+    "git is not available in a turn that works in a copy of the project: the tool works on the "
+    "project's own repository, and this turn's work reaches it by the user's Take in"
+)
+NOT_PLAIN = "a branch or a remote of that name is pushed by the user themselves, in Source Control"
+MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"
+WENT_WRONG = "KOLONİ could not do it: an error of its own, on its log"
+# A remote's plain name.
+_REMOTE = re.compile(r"[A-Za-z0-9_][\w.-]*")
+ACTIONS = (
+    "status",
+    "stage",
+    "unstage",
+    "commit",
+    "branch",
+    "fetch",
+    "pull",
+    "push",
+    "pull_request",
+    "pr_comments",
+)
+TITLE_MOST = 200
+BODY_MOST = 20_000
+# A branch's plain name, as `judge._BRANCH` reads one on a line.
+_BRANCH = re.compile(r"(?!.*\.\.)[A-Za-z0-9_][\w./-]*")
+NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
+THE_USERS = "the user does that themselves, in Source Control"
+MOST_PATHS = 200
+MESSAGE_MOST = 20_000
+# What of a commit's first line is shown on its line: letters, digits and plain punctuation.
+_NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
+
+
+def _line(*words: str) -> str:
+    """The command line an action stands for, each word quoted where it has to be."""
+    return shlex.join(words)
+
+
+def _subject(message: str) -> str:
+    """A commit message's first line as its command line shows it: cut, and what could read as
+    anything but text taken out. The whole message is in the call's own record."""
+    first = message.strip().splitlines()[0] if message.strip() else ""
+    return _NOT_SHOWN.sub("?", first)[:72]
+
+
+def _texts(seen: dict) -> str:
+    """`git.state` as the Orchestrator reads it: the branch, and each list by path and letter."""
+    said = [
+        f"On {seen['branch'] or 'no branch (detached HEAD)'}"
+        + (
+            f", upstream {seen['upstream']} (ahead {seen['ahead']}, behind {seen['behind']})"
+            if seen["upstream"]
+            else ", on no remote yet"
+        )
+        + (f"; {seen['under_way']} is under way" if seen["under_way"] else "")
+        + "."
+    ]
+    for name, title in (
+        ("staged", "Staged"),
+        ("conflicted", "In conflict"),
+        ("changed", "Changed, not staged"),
+        ("untracked", "New, not in git"),
+    ):
+        rows = [
+            f"  {one['letter']} {one['path']}{' (a secret by its name)' if one['secret'] else ''}"
+            for one in seen[name]
+        ]
+        said += [f"{title} ({len(rows)}):", *rows[:MOST_PATHS]] if rows else []
+        if len(rows) > MOST_PATHS:
+            said.append(f"  ... and {len(rows) - MOST_PATHS} more")
+    if len(said) == 1:
+        said.append("Nothing changed: the folder is as the last commit has it.")
+    if seen["identity"] is None:
+        said.append("git does not know who commits here: the user sets that in Source Control.")
+    return "\n".join(said)
+
+
+def _secret_in_push(root: Path, to: dict) -> list[str]:
+    """The secrets by their names in what a push would send: the files its commits touch that
+    the remote has not (`<remote>/<to>..HEAD`; of a branch not there yet, what no branch of that
+    remote holds)."""
+    exe, _folder = git.repository(root)
+    since = (
+        ["HEAD", "--not", f"--remotes={to['remote']}"]
+        if to["publish"]
+        else [f"refs/remotes/{to['remote']}/{to['to']}..HEAD"]
+    )
+    # (`-c`: of a merge, the files its own commit changed from every parent - one it added by
+    # itself, a secret taken along while it was resolved; without it a merge shows no file)
+    code, out, said = git._in(
+        root, exe, "log", "--format=", "--name-only", "-c", "-z", *since, "--"
+    )
+    if code != 0:
+        raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
+    names = {name for name in out.decode("utf-8", "surrogateescape").split("\0") if name}
+    return sorted(name for name in names if is_secret(name))
+
+
+class GitToolMixin:
+    """The `git` tool of the Orchestrator at its own work (`LeadToolsMixin` offers and takes it)."""
+
+    def _git_offered(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the turn's project is a repository's top folder, as read when the turn began
+        (`_git_start`): the same all through the turn."""
+        return self._git_at.get(ctx.run_id) is not None
+
+    async def _git_tool(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
+        """One action of the `git` tool: the call's status and what it is told."""
+        action = args.get("action")
+        if action not in ACTIONS:
+            raise ToolError(f"action: one of {', '.join(ACTIONS)}")
+        if action == "pr_comments":
+            return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
+        if not self._git_offered(ctx) or not ctx.root:
+            raise ToolError(NO_REPOSITORY)
+        # (Its file tools and commands work in a copy - a To-do task's or a night job's branch, a
+        # recipe's copy: the project's own repository is not this turn's to stage, commit or push.)
+        if self._works_in(ctx):
+            raise ToolError(IN_A_COPY)
+        root = Path(ctx.root)
+        try:
+            if action == "status":
+                seen = await asyncio.to_thread(git.state, root)
+                if seen is None:
+                    raise ToolError(git.NO_ANSWER_HERE)
+                return "succeeded", _texts(seen)
+            line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
+        except git.Refused as refused:
+            raise ToolError(str(refused)) from None
+        allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
+        if not allowed:
+            return "denied", said
+        return await self._git_done(ctx, call_id, action, line, command_id, run)
+
+    async def _git_done(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        action: str,
+        line: str,
+        command_id: str,
+        run: Callable[[], str],
+    ) -> tuple[str, str]:
+        """An action that may run, done: its call's status and what git said, its command's
+        row closed, and the look at the project's standing files after it."""
+        # K-yazma-denetimi, as a command's: the project's standing files as they are before it,
+        # and after it what it wrote of them (a pull brings a remote's `.claude/settings.json`) is
+        # put back until the user has said whether to keep it.
+        await self._keeps_answered(ctx)
+        since = time.monotonic()
+        before = await asyncio.to_thread(standing_files, ctx.root or ".")
+        passed = self._git_passed(ctx)
+        withheld = self._git_withheld(passed, action)
+        # (a switch holds the project's one way in, as the git map's does: no turn starts under it)
+        held = self.switching(ctx.root or ".") if action == "branch" else contextlib.nullcontext()
+
+        def do() -> str:
+            token = git.WITHHELD.set(withheld)
+            try:
+                return run()
+            finally:
+                git.WITHHELD.reset(token)
+
+        ran, code, done = False, 1, WENT_WRONG
+        try:
+            # (what git and the repository's programs said, masked as a command's output is:
+            # the secrets KOLONİ knows, the values of the environment's secret variables and of
+            # what the project passes its commands)
+            async with held:
+                said = await asyncio.to_thread(do)
+            code, done = 0, stories.masked(said, passed)
+            ran = True
+        except git.Refused as refused:
+            ran, done = True, stories.masked(str(refused), passed)
+            if action in ("fetch", "pull", "push") and withheld:
+                done += NOT_SIGNED_IN
+        except Exception:  # (an error of KOLONİ's own: the call fails, not the turn)
+            log.exception("run %s: the git tool's %s", ctx.run_id, action)
+        finally:
+            # shortcut: git runs in a thread - a Stop meanwhile does not end it: the push or the
+            # pull goes on to its end while the turn stops. Run it as a command's process is run
+            # (killable by its job) if that bites.
+            self._git_ended(ctx, command_id, code, done)
+            await self._own_command_looked(ctx, call_id, line, before, since, ran, True)
+        return ("succeeded" if code == 0 else "failed"), done
+
+    def _git_passed(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """The secret variables the project passes its commands, by name (`Project.pass_env`)."""
+        with self._factory() as session:
+            return session.scalar(
+                select(Project.pass_env)
+                .join(Conversation, Conversation.project_id == Project.id)
+                .where(Conversation.id == ctx.cid)
+            )
+
+    def _git_withheld(self: "AgentRunner", passed: str | None, action: str) -> frozenset[str]:
+        """The environment's secret variables a command of this project is not given
+        (`commands.held_back`, the project's `pass_env` let through): nor is the tool's git - a
+        hook, a filter or a helper it runs would read them, and what they print goes to the
+        agent. But: what a fetch, a pull and a push sign in with (`SIGN_IN`) stays; and a pull
+        request is opened with the whole environment - gh runs no program of the repository's
+        (its hooks folder is an empty one), and the user's sign-in to gh may be a token there."""
+        if action == "pull_request":
+            return frozenset()
+        held = frozenset(held_back(os.environ, passed))
+        if action in ("fetch", "pull", "push"):
+            return frozenset(name for name in held if name.upper() not in SIGN_IN)
+        return held
+
+    def _git_planned(
+        self: "AgentRunner", root: Path, action: str, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """What an action is, before anyone is asked: the command line it stands for, whether it
+        is asked about at every level, and what does it. Refused (`git.Refused`, `ToolError`) by
+        what no word opens. Blocking: it reads the repository."""
+        if action in ("stage", "unstage"):
+            return self._git_staging(root, action, args)
+        if action == "commit":
+            return self._git_commit(root, args)
+        if action == "branch":
+            return self._git_branch(root, args)
+        if action == "fetch":
+            return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
+        if action == "pull":
+            rebase = args.get("rebase") is True
+            how = "--rebase" if rebase else "--ff-only"
+            return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
+        if action == "pull_request":
+            return self._git_pull_request(root, args)
+        return self._git_push(root, args)
+
+    def _git_staging(
+        self: "AgentRunner", root: Path, action: str, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        paths = args.get("paths")
+        if (
+            not isinstance(paths, list)
+            or not paths
+            or len(paths) > MOST_PATHS
+            or not all(isinstance(one, str) and one for one in paths)
+        ):
+            raise ToolError(f"paths: the files, as status lists them (at most {MOST_PATHS})")
+        if action == "unstage":
+
+            def unstage() -> str:
+                git.unstage(root, paths, self.settings.runtime_root / "no-hooks")
+                return f"Unstaged {len(paths)}: {', '.join(paths)}"
+
+            return _line("git", "restore", "--staged", "--", *paths), False, unstage
+
+        # What it will not take is sorted out before anyone is asked: the card names only the
+        # files that are staged by it. (Never `secrets_too`: that is the user's own yes.)
+        take, left = git.sorted_to_stage(root, paths)
+        if not take:
+            raise ToolError(
+                f"nothing was staged: each may hold a secret (by its name, or a hard link) - "
+                f"{', '.join(left)[:300]}: {THE_USERS}"
+            )
+
+        def stage() -> str:
+            # (`later`: one that became a secret's link meanwhile)
+            later = git.stage(root, take, no_hooks=self.settings.runtime_root / "no-hooks")
+            taken = [one for one in take if one not in later]
+            said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
+            out = [*left, *later]
+            return said + (
+                f"\nLeft out, as each may hold a secret (by its name, or a hard link): "
+                f"{', '.join(out)} - {THE_USERS}."
+                if out
+                else ""
+            )
+
+        return _line("git", "add", "--", *take), False, stage
+
+    def _git_commit(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        message = args.get("message")
+        if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
+            raise ToolError("message: the commit's message")
+        seen = git.state(root)
+        if seen is None:
+            raise git.Refused(git.NO_ANSWER_HERE)
+        if secret := [one["path"] for one in seen["staged"] if one["secret"]]:
+            raise ToolError(
+                f"a secret by its name is staged ({', '.join(secret)[:300]}): {THE_USERS}"
+            )
+        signoff = args.get("signoff") is True
+
+        def commit() -> str:
+            # (looked at again as it is done: one staged while its card waited)
+            now_staged = git.state(root)
+            if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
+                raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
+            made = git.commit_own(root, message, signoff=signoff)
+            return f"Committed {made[:12]}: {_subject(message)}"
+
+        words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
+        return _line(*words), False, commit
+
+    def _git_branch(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Switch the project to a branch of its own, or to a new one made where it stands
+        (`git.switch`: none of the repository's hooks, a file git ignores never written over).
+        Its line is `git switch [-c] <name>`: where it would move the project under another's
+        work it is asked about at every level (`_branch_asks`)."""
+        name, new = args.get("name"), args.get("new") is True
+        if not isinstance(name, str) or not _BRANCH.fullmatch(name):
+            raise ToolError("name: the branch's plain name (letters, digits, . _ / -)")
+        # (a local branch named as a remote's is - `origin/main` -, or as a full ref, would be
+        # read for the other wherever a short name is read)
+        exe, _folder = git.repository(root)
+        code, out, _said = git._in(root, exe, "remote")
+        remotes = out.decode("utf-8", "replace").split() if code == 0 else []
+        if name.startswith("refs/") or any(name.startswith(f"{one}/") for one in remotes):
+            raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
+
+        def switch() -> str:
+            git.switch(root, name, new, self.settings.runtime_root / "no-hooks")
+            return f"Made {name} and switched to it." if new else f"Switched to {name}."
+
+        return _line("git", "switch", *(["-c"] if new else []), name), False, switch
+
+    def _git_push(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        to = git.target(root)
+        publish = args.get("publish") is True
+        # (its line is read as words: a name that reads as an option - `--dry-run` - or as
+        # anything but a name would make a card that says something else than is done)
+        named = (to["branch"], to["to"])
+        if not all(_BRANCH.fullmatch(one) for one in named) or not _REMOTE.fullmatch(to["remote"]):
+            raise ToolError(NOT_PLAIN)
+        head = self._git_head(root)
+        if to["publish"] and not publish:
+            raise ToolError(
+                f"{to['branch']} is not on {to['remote']} yet: call again with publish true to "
+                "send it there for the first time"
+            )
+        if secret := _secret_in_push(root, to):
+            raise ToolError(
+                f"the commits to push bring in a secret by its name ({', '.join(secret)[:300]}): "
+                f"{THE_USERS}"
+            )
+        spec = to["branch"] if to["to"] == to["branch"] else f"{to['branch']}:{to['to']}"
+
+        def push() -> str:
+            # (as it was shown and judged: a branch, a commit or an upstream that moved while its
+            # card waited sends nothing - and what it would send is looked at again)
+            if git.target(root) != to or self._git_head(root) != head:
+                raise git.Refused(MOVED)
+            if _secret_in_push(root, to):
+                raise git.Refused(f"the commits to push bring in a secret by its name: {THE_USERS}")
+            return git.push(root, publish) or "Pushed."
+
+        words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
+        # (asked at every level: main, master, the default branch - and a push that goes
+        # elsewhere than a plain `git push` would)
+        return _line(*words), bool(to["protected"] or to["elsewhere"]), push
+
+    def _git_head(self: "AgentRunner", root: Path) -> str:
+        """The commit HEAD is at ("" before the first)."""
+        exe, _folder = git.repository(root)
+        code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", "HEAD")
+        return out.decode("ascii", "replace").strip() if code == 0 else ""
+
+    def _git_pull_request(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the
+        remote's default branch where none is given): opened with the user's own gh (`git.open_pr`:
+        the body from a file, each value after "=", gh's own hooks folder empty). Only where the
+        branch is on the remote and nothing of it waits to be pushed - the request is of what
+        was pushed, and a push is its own action, asked about as one."""
+        title, body, into = args.get("title"), args.get("body") or "", args.get("into")
+        if not isinstance(title, str) or not title.strip() or len(title) > TITLE_MOST:
+            raise ToolError("title: the pull request's title, one line")
+        if not isinstance(body, str) or len(body) > BODY_MOST:
+            raise ToolError("body: the pull request's description")
+        repo, why = git.pr_ready(root)
+        if repo is None:
+            raise ToolError(f"pull_request is not available: {why or git.NO_ANSWER}")
+        to = git.target(root)
+        seen = git.state(root)
+        if to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0:
+            raise ToolError(
+                f"{to['branch']} is not on {to['remote']} as it stands here: push it first "
+                "(the push action), then open the pull request"
+            )
+        into = into if isinstance(into, str) and into else git_looks.default_branch(root)
+        if not into or not _BRANCH.fullmatch(into) or not _BRANCH.fullmatch(to["branch"]):
+            raise ToolError("into: the branch the pull request asks to go into, by its plain name")
+        if into == to["branch"]:
+            raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
+        # (what goes out to GitHub: each secret KOLONİ knows masked, as what an agent says is)
+        subject, body = raw.hidden(" ".join(title.split())), raw.hidden(body)
+
+        def open_it() -> str:
+            url = git.open_pr(
+                root,
+                repo,
+                to["branch"],
+                into,
+                subject,
+                body,
+                self.settings.runtime_root / "no-hooks",
+            )
+            return f"Opened {url}"
+
+        words = ["gh", "pr", "create", "--head", to["branch"], "--base", into]
+        # (the title after "=", as gh is given it: one that starts with a dash is no option; the
+        # description is no word of a line - the line says that one goes along, and how long)
+        words.append(f"--title={_subject(subject)}")
+        if body:
+            words.append(f"--body=({len(body)} characters, not shown here)")
+        return _line(*words), False, open_it
+
+    async def _git_gate(
+        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool
+    ) -> tuple[bool, str, str]:
+        """The command's gate for an action's line, run at the project's top: whether it may be
+        done, its command's id, and - where not - what the Orchestrator is told. At Auto-edit a
+        local action (`LOCAL`) is not asked about."""
+        root = Path(ctx.root or ".")
+        with self._factory() as session:
+            mode = session.scalar(
+                select(Conversation.permission_mode).where(Conversation.id == ctx.cid)
+            )
+        # (Web off on the Tools page: what reaches the internet is asked at every level.)
+        web_off = web_off_reason(line, self._off())
+        ours = web_off or self._branch_asks(ctx, line, False)
+        night = ours or self._night_asks(ctx, line, ".", ctx.root)
+        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=always or bool(ours))
+        night, judged = await self._risk_judged(
+            ctx, line, ".", root, (night, judged), exempt=always or bool(ours)
+        )
+        if night:  # (on its card)
+            self._set_call(ctx.cid, call_id, why_asked=night)
+        allowed, command_id = await self.commands.ask_for(
+            ctx.run_id,
+            ctx.cid,
+            ctx.agent_id,
+            call_id,
+            line,
+            always=always or bool(night),
+            reads=mode == "auto_edit" and action in LOCAL,
+            web_off=bool(web_off),
+            cwd=".",
+            judgement=judged,
+            why=night or "",
+            park=self._parker(ctx, None),
+        )
+        if allowed:
+            return True, command_id, ""
+        with self._factory() as session:  # (☾ Away: parked for the user)
+            row = session.get_one(Command, command_id)
+            was_parked, at = row.status == "parked", row.cwd
+        said = (
+            parked.said(line, at)
+            if was_parked
+            else refused_by_rule(judged)
+            if judged and judged["verdict"] == "refuse"
+            else rejected(line)
+        )
+        return False, command_id, said
+
+    def _git_ended(self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str) -> None:
+        """An action's command on record as over: KOLONİ did it itself, and what git said."""
+        self.commands._set(
+            ctx.cid,
+            command_id,
+            status="exited",
+            exit_code=code,
+            output=said,
+            ended_at=now(),
+            origin="koloni",
+        )

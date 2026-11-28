@@ -263,11 +263,20 @@ class AtWorkMixin:
 
     async def _at_work_call(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
+    ) -> tuple[str, str]:
+        """`_tool_call_4`'s part for `AT_WORK_TOOLS`: the call's status and what it is told. All
+        succeed or raise but the `git` tool, whose action the user may decline."""
+        if request.name == "git" and self._at_work_open(ctx):
+            return await self._git_tool(ctx, call_id, parse_arguments(request.arguments))
+        return "succeeded", await self._at_work_said(ctx, call_id, request)
+
+    async def _at_work_said(
+        self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
     ) -> str:
-        """`_tool_call_4`'s part for `AT_WORK_TOOLS`, held to the agent they are offered to (a
-        CLI keeps the tools it was given at its start)."""
+        """`_at_work_call`'s tools that only say something, held to the agent they are offered
+        to (a CLI keeps the tools it was given at its start)."""
         name, args = request.name, parse_arguments(request.arguments)
-        if not self._at_work_open(ctx):  # (as offered: update_plan, read_pr_feedback hold more)
+        if not self._at_work_open(ctx):  # (as offered: update_plan, git's pr_comments hold more)
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
         if name == "agents_at_work":
             return self._agents_at_work(ctx)
@@ -647,7 +656,7 @@ class AtWorkMixin:
         its hook too if a CLI Orchestrator is seen writing as it answers."""
         if ctx.agent_id in self._listening and (
             name in HANDED  # (write_file, edit_file, diagram_image)
-            or name in ("run_command", "run_skill_script", "http_request")
+            or name in ("run_command", "run_skill_script", "http_request", "git")
             or "__" in name  # (an MCP server's tool: what it does is the server's)
         ):
             return LISTEN

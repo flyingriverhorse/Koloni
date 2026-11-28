@@ -163,7 +163,7 @@ messages.
 - The line over the chat says the Orchestrator's step from the plan it shows (`update_plan`, or a
   Codex Orchestrator's own); Claude Code's own to-do list is not read, so a Claude Code Orchestrator
   shows no step. `ask_advisor` and `note_decision` have not been tried with a live model yet; what
-  `read_pr_feedback` reads is as `gh` gave it on 27 Nov 2026 (`gh pr view --json` for reviews,
+  the `git` tool's `pr_comments` reads is as `gh` gave it on 27 Nov 2026 (`gh pr view --json` for reviews,
   comments and checks; `gh api` for the comments on lines, the first 100).
 
 ## Git

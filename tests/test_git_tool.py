@@ -1,0 +1,750 @@
+"""The Orchestrator's `git` tool (0.1.11): one action a call, each that changes something held as a
+command is - the line KOLONİ writes for it on a card at Ask, local ones unasked at Auto-edit, a
+push to main asked at every level - and done by Source Control's engine. What no word opens: a
+secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
+
+import json
+import subprocess
+import sys
+
+import pytest
+from sqlalchemy import select
+
+from app import git
+from app.agent.git_tool_mixin import (
+    IN_A_COPY,
+    MOVED,
+    NOT_PLAIN,
+    THE_USERS,
+    WENT_WRONG,
+    _secret_in_push,
+)
+from app.db.models import Command
+from tests.test_agent_writes import wait_status
+from tests.test_background_spawn import tool_result
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import setup
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_git_view import run
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
+
+pytestmark = needs_git
+
+
+def acts(*actions):
+    """The Orchestrator's script: one `git` call a step (ids g1, g2, ...), then its answer."""
+    return {
+        "Lead": [
+            *(step(call("git", action, f"g{at}")) for at, action in enumerate(actions, 1)),
+            text("done"),
+        ]
+    }
+
+
+def told(model, at):
+    return tool_result(model.calls_of["Lead"][at], f"g{at}")
+
+
+def commands(client):
+    with client.app.state.session_factory() as session:
+        rows = session.scalars(select(Command).order_by(Command.created_at, Command.id))
+        return [(row.command, row.status, row.exit_code, row.origin) for row in rows]
+
+
+def offered(model):
+    return [[tool["function"]["name"] for tool in tools or []] for tools in model.tool_args]
+
+
+@pytest.fixture
+def origin(repo, tmp_path):  # noqa: F811
+    bare = tmp_path / "origin.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    run(repo, "remote", "add", "origin", str(bare))
+    run(repo, "push", "-q", "-u", "origin", "main")
+    return bare
+
+
+def test_status_reads_the_repository_and_asks_nobody(make_client, wait_run, repo):  # noqa: F811
+    (repo / "a.txt").write_text("changed\n")
+    (repo / "new.txt").write_text("new\n")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "status"}), permission_mode="ask"
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    said = told(model, 1)
+    assert said.startswith("On main, on no remote yet.")
+    assert "Changed, not staged (1):\n  M a.txt" in said
+    assert "  ? .env (a secret by its name)" in said and "  ? new.txt" in said
+    assert commands(client) == []
+
+
+def test_at_ask_each_action_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, repo):  # noqa: F811
+    (repo / "new file.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new file.txt"]},
+            {"action": "commit", "message": "Add a file; rm -rf / `whoami` $(id)\n\nAnd why."},
+        ),
+        permission_mode="ask",
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    (card,) = snap["commands"]
+    assert (card["command"], card["status"], card["cwd"]) == (
+        "git add -- 'new file.txt'",
+        "proposed",
+        ".",
+    )
+    assert git.state(repo)["staged"] == []  # (nothing is done before the yes)
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    snap = wait_status(client, cid, "waiting_approval")
+    card = snap["commands"][-1]
+    # (the message's first line, what could read as anything but text taken out: shown, not run)
+    assert card["command"] == "git commit -m 'Add a file; rm -rf / ?whoami? ?(id)'"
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Staged 1: new file.txt"
+    assert told(model, 2).startswith("Committed ")
+    # the whole message is the commit's, as given
+    assert run(repo, "log", "-1", "--format=%B").strip() == (
+        "Add a file; rm -rf / `whoami` $(id)\n\nAnd why."
+    )
+    assert [(status, code, by) for _line, status, code, by in commands(client)] == [
+        ("exited", 0, "koloni"),
+        ("exited", 0, "koloni"),
+    ]
+
+
+def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client, wait_run, repo):  # noqa: F811
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": ["new.txt"]}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    client.post(f"/api/commands/{card['id']}/reject", json={})
+    snap = wait_run(client, cid, run_id)
+    assert git.state(repo)["staged"] == []
+    assert "rejected" in told(model, 1)
+    (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
+    assert done["status"] == "denied"
+
+
+def test_at_auto_edit_staging_is_not_asked_about_and_a_commit_and_a_push_are(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new.txt"]},
+            {"action": "commit", "message": "Add new", "signoff": True},
+            {"action": "push", "publish": True},
+        ),
+        permission_mode="auto_edit",
+    )
+    # (a commit runs the repository's hooks: a card, as a typed `git commit` is there)
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- new.txt", "exited"),
+        ("git commit --signoff -m 'Add new'", "proposed"),
+    ]
+    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]][1:] == [
+        ("git commit --signoff -m 'Add new'", "exited"),
+        ("git push -u origin feat/halve", "proposed"),
+    ]
+    assert "feat/halve" not in run(origin, "branch", "--list")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert run(origin, "rev-parse", "feat/halve") == run(repo, "rev-parse", "HEAD")
+    assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
+
+
+def test_a_push_to_main_is_asked_about_at_full_auto_too(make_client, wait_run, repo, origin):  # noqa: F811
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == ("git push origin main", "proposed")
+    assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
+    client.post(f"/api/commands/{card['id']}/reject", json={})
+    wait_run(client, cid, run_id)
+    assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
+
+
+def test_a_push_that_goes_to_a_branch_of_another_name_is_asked_about_at_full_auto_too(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "push", "-q", "origin", "main:develop")
+    run(repo, "fetch", "-q", "origin")
+    run(repo, "switch", "-q", "-c", "feature", "--track", "origin/develop")
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == ("git push origin feature:develop", "proposed")
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert run(origin, "rev-parse", "develop") == run(repo, "rev-parse", "HEAD")
+
+
+def test_a_secret_is_not_staged_committed_or_pushed_by_the_tool(
+    make_client, wait_run, repo, origin
+):  # noqa: F811
+    run(repo, "switch", "-q", "-c", "feat/keys")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    (repo / "plain.txt").write_text("plain\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": [".env", "plain.txt"]})
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1).startswith("Staged 1: plain.txt\nLeft out")
+    assert THE_USERS in told(model, 1)
+    assert [one["path"] for one in git.state(repo)["staged"]] == ["plain.txt"]
+    # The user staged the secret themselves (or an agent's command did): no commit by the tool.
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "with a secret staged"})
+    )
+    wait_run(client, cid, run_id)
+    assert "a secret by its name is staged (.env)" in told(model, 1)
+    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
+    # Committed by the user: the tool does not push what brings it in - and asks nobody to.
+    run(repo, "commit", "-q", "-m", "the user's own commit of it")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
+    wait_run(client, cid, run_id)
+    assert "bring in a secret by its name (.env)" in told(model, 1)
+    assert "feat/keys" not in run(origin, "branch", "--list")
+    assert not any("push" in line for line, *_rest in commands(client))  # (nobody was asked)
+
+
+def test_what_git_refuses_fails_the_call_in_its_words_and_is_on_record(make_client, wait_run, repo):  # noqa: F811
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "commit", "message": "nothing is staged"},
+            {"action": "stage", "paths": ["--force", "../out.txt"]},
+            {"action": "push"},
+            {"action": "sideways"},
+        ),
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    assert told(model, 1) == git.NOTHING_STAGED
+    assert git.NOT_A_PATH in told(model, 2)
+    assert git.NO_REMOTE in told(model, 3)
+    assert "action: one of status, stage" in told(model, 4)
+    assert commands(client)[0] == ("git commit -m 'nothing is staged'", "exited", 1, "koloni")
+
+
+def test_only_the_orchestrator_of_a_repository_is_given_the_tool(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    tmp_path,
+):
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "status"}))
+    wait_run(client, cid, run_id)
+    assert all("git" in one for one in offered(model))
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    client, model, cid, run_id = setup(make_client, plain, acts({"action": "status"}))
+    wait_run(client, cid, run_id)
+    assert not any("git" in one for one in offered(model))
+    assert "unknown tool" in told(model, 1) or "not available" in told(model, 1)
+
+
+# --- pull_request ------------------------------------------------------------------------------
+
+FAKE_GH = """import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps(args) + "\\n")
+if args[:2] == ["auth", "status"]:
+    sys.exit(0)
+if args[:2] == ["repo", "view"]:
+    print("owner/repo")
+    sys.exit(0)
+if args[:2] == ["pr", "create"]:
+    print("https://github.com/owner/repo/pull/7")
+    sys.exit(0)
+sys.exit(2)
+"""
+
+
+@pytest.fixture
+def on_github(repo, tmp_path, monkeypatch):  # noqa: F811
+    """A stand-in gh (never the network), an origin on github.com, and the branch feat/halve as
+    if it were pushed there: the gh log's path."""
+    fake = tmp_path / "fake_gh.py"
+    fake.write_text(FAKE_GH)
+    log = tmp_path / "gh.log"
+    monkeypatch.setattr(git, "gh", lambda: [sys.executable, str(fake)])
+    monkeypatch.setenv("FAKE_GH_LOG", str(log))
+    run(repo, "remote", "add", "origin", "https://github.com/owner/repo.git")
+    run(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    run(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "a.txt").write_text("halved\n")
+    run(repo, "commit", "-q", "-am", "Add halve")
+    run(repo, "update-ref", "refs/remotes/origin/feat/halve", "HEAD")
+    run(repo, "config", "branch.feat/halve.remote", "origin")
+    run(repo, "config", "branch.feat/halve.merge", "refs/heads/feat/halve")
+    return log
+
+
+def gh_calls(log):
+    return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def test_a_pull_request_is_a_card_at_ask_and_opened_with_the_users_gh(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+):
+    body = "What it does.\n\n`rm -rf /` is only text here."
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "pull_request", "title": "Add  halve(x)\n", "body": body}),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    # (the description is no word of the line: the line says that one goes along, and how long)
+    assert card["command"] == (
+        "gh pr create --head feat/halve --base main '--title=Add halve(x)' "
+        f"'--body=({len(body)} characters, not shown here)'"
+    )
+    assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Opened https://github.com/owner/repo/pull/7"
+    (made,) = [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+    assert made[2:6] == [
+        "--repo=owner/repo",
+        "--head=feat/halve",
+        "--base=main",
+        "--title=Add halve(x)",
+    ]
+    assert made[6].startswith("--body-file=")  # (the body from a file: never a word of a line)
+
+
+def test_no_pull_request_of_what_is_not_pushed_or_goes_nowhere(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+):
+    (repo / "a.txt").write_text("one more\n")
+    run(repo, "commit", "-q", "-am", "not pushed yet")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "pull_request", "title": "Add halve(x)"},
+            {"action": "pull_request", "title": ""},
+            {"action": "pull_request", "title": "x", "into": "--repo=evil/other"},
+            {"action": "pull_request", "title": "x", "into": "feat/halve"},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "push it first" in told(model, 1)
+    assert "title: the pull request's title" in told(model, 2)
+    run(repo, "update-ref", "refs/remotes/origin/feat/halve", "HEAD")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "pull_request", "title": "x", "into": "--repo=evil/other"},
+            {"action": "pull_request", "title": "x", "into": "feat/halve"},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "into: the branch the pull request asks to go into" in told(model, 1)
+    assert "into itself" in told(model, 2)
+    assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+
+
+# --- what the independent review of the tool found (28 Nov) ----------------------------------
+
+
+def test_in_a_turn_that_works_in_a_copy_the_tool_is_not_the_project_s(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """A To-do task's branch, a night's job, a recipe's copy: the agent's files are in its copy,
+    and the project's own checkout - with what the user staged there - is not its to commit."""
+    from app.agent import AgentRunner
+
+    (repo / "a.txt").write_text("the user's own, staged\n")
+    run(repo, "add", "a.txt")
+    monkeypatch.setattr(AgentRunner, "_works_in", lambda self, ctx: "an-owner")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "status"}, {"action": "commit", "message": "The task's work"}),
+    )
+    wait_run(client, cid, run_id)
+    assert IN_A_COPY in told(model, 1) and IN_A_COPY in told(model, 2)
+    assert run(repo, "rev-list", "--count", "HEAD") == "1"
+    assert commands(client) == []
+
+
+def test_what_a_hook_prints_is_masked_and_it_is_not_given_the_withheld_variables(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """A commit runs the repository's hooks: with the environment a command gets, and what
+    they print masked before the Orchestrator - or the record - sees it."""
+    monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    # (it is not given the variable - and a value of one it prints all the same is masked)
+    hook.write_bytes(
+        b'#!/bin/sh\necho "the hook saw: [$PROBE_API_KEY] and wrote made-up-secret-value-123" >&2\n'
+        b"exit 1\n"
+    )
+    hook.chmod(0o755)
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "with a hook"})
+    )
+    snap = wait_run(client, cid, run_id)
+    said = told(model, 1)
+    assert "the hook saw: [] and wrote " in said and "made-up-secret-value-123" not in said
+    assert "made-up-secret-value-123" not in str(snap["commands"])
+    (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
+    assert done["status"] == "failed"
+
+
+def test_an_error_of_koloni_s_own_fails_the_call_not_the_turn(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+
+    def breaks(*args, **more):
+        raise RuntimeError("not git's refusal")
+
+    monkeypatch.setattr(git, "commit_own", breaks)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "it breaks"})
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    assert told(model, 1) == WENT_WRONG
+    assert commands(client) == [("git commit -m 'it breaks'", "exited", 1, "koloni")]
+
+
+def test_a_push_whose_branch_moved_while_its_card_waited_sends_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    run(repo, "add", "new.txt")
+    run(repo, "commit", "-q", "-m", "Add new")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    # (while the card waits: one more commit - a secret's, say)
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "one more, unseen")
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert told(model, 1) == MOVED
+    assert "feat/halve" not in run(origin, "branch", "--list")
+
+
+def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_send(repo, origin):  # noqa: F811
+    """`git log --name-only` shows no file of a merge: its own commit's are asked for (`-c`)."""
+    run(repo, "switch", "-q", "-c", "side")
+    (repo / "side.txt").write_text("side\n")
+    run(repo, "add", "side.txt")
+    run(repo, "commit", "-q", "-m", "side")
+    run(repo, "switch", "-q", "main")
+    (repo / "main.txt").write_text("main\n")
+    run(repo, "add", "main.txt")
+    run(repo, "commit", "-q", "-m", "main")
+    run(repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a merge, with something taken along")
+    assert _secret_in_push(repo, git.target(repo)) == [".env"]
+
+
+def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    """Its line would read `git push origin --dry-run` while the push is real."""
+    run(repo, "update-ref", "refs/heads/--dry-run", "HEAD")
+    run(repo, "symbolic-ref", "HEAD", "refs/heads/--dry-run")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
+    wait_run(client, cid, run_id)
+    assert NOT_PLAIN in told(model, 1)
+    assert commands(client) == []
+
+
+def test_with_a_web_tool_off_what_reaches_the_internet_is_asked_at_full_auto_too(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "fetch"}))
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"  # (unasked)
+    assert client.put("/api/builtin-tools/http_request", json={"on": False}).status_code == 200
+    # (a new turn, in a new chat of the project: the tool is off for the whole app)
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "fetch"}))
+    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    assert (card["command"], card["status"]) == ("git fetch", "proposed")
+    client.post(f"/api/commands/{card['id']}/reject", json={})
+    wait_run(client, cid, run_id)
+
+
+def test_a_pull_that_brings_a_file_that_steers_agents_does_not_leave_it_there_unasked(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """As a typed `git pull`: what it writes of the project's standing files is put back until
+    the user has said whether to keep it."""
+    clone = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(clone))
+    (clone / ".claude").mkdir()
+    (clone / ".claude" / "settings.json").write_text('{"permissions": {"allow": ["Bash(*)"]}}')
+    run(clone, "add", "-A")
+    run(
+        clone,
+        *(
+            "-c",
+            "user.name=Else",
+            "-c",
+            "user.email=else@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ),
+        *("commit", "-q", "-m", "theirs"),
+    )
+    run(clone, "push", "-q", "origin", "main")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "pull"}))
+    snap = wait_status(client, cid, "waiting_approval")
+    assert run(repo, "rev-parse", "HEAD") == run(clone, "rev-parse", "HEAD")  # (the pull was made)
+    assert not (repo / ".claude" / "settings.json").exists(), snap["runs"]
+
+
+# --- what the re-check of the tool found (28 Nov) --------------------------------------------
+
+
+def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_run, repo):  # noqa: F811
+    """At Auto-edit a stage is not asked about: so no program of the repository's runs with it.
+    (The user's own click in the bar runs their hooks, as a commit does.)"""
+    hook = repo / ".git" / "hooks" / "post-index-change"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b"#!/bin/sh\necho ran >> hook-ran.txt\n")
+    hook.chmod(0o755)
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new.txt"]},
+            {"action": "unstage", "paths": ["new.txt"]},
+        ),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Staged 1: new.txt" and told(model, 2) == "Unstaged 1: new.txt"
+    assert not (repo / "hook-ran.txt").exists()
+    assert [(status, code) for _line, status, code, _by in commands(client)] == [
+        ("exited", 0),
+        ("exited", 0),
+    ]
+
+
+def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "Change a"}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert "a secret by its name is staged now" in told(model, 1)
+    assert run(repo, "rev-list", "--count", "HEAD") == "1"
+
+
+def test_a_push_keeps_what_it_signs_in_with_and_no_token(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    monkeypatch,
+):
+    """A pre-push hook stands in for whatever the push runs: it is given the ssh agent's
+    socket (without it the push the user said yes to cannot be made), and no token."""
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/made/up/agent.sock")
+    monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
+    hook = repo / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b'#!/bin/sh\necho "sock=[$SSH_AUTH_SOCK] key=[$PROBE_API_KEY]" >&2\nexit 1\n')
+    hook.chmod(0o755)
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    run(repo, "add", "new.txt")
+    run(repo, "commit", "-q", "-m", "Add new")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    said = told(model, 1)
+    assert "sock=[/made/up/agent.sock] key=[]" in said
+    assert "The tool's git is not given the secret variables" in said  # (why a sign-in may fail)
+
+
+def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+    monkeypatch,
+    tmp_path,
+):
+    """gh runs no program of the repository's: the user's sign-in to gh - a token in the
+    environment, maybe - is its to use. What is sent is masked of each secret KOLONİ knows."""
+    from app import raw
+
+    seen = tmp_path / "gh-env.txt"
+    fake = tmp_path / "fake_gh.py"
+    fake.write_text(
+        FAKE_GH.replace(
+            'if args[:2] == ["pr", "create"]:',
+            'if args[:2] == ["pr", "create"]:\n'
+            f'    open(r"{seen}", "w").write(os.environ.get("GH_TOKEN", "none") + "|" + "|".join(args))',
+        )
+    )
+    monkeypatch.setenv("GH_TOKEN", "made-up-gh-token")
+    monkeypatch.setattr(raw, "hidden", lambda text: text.replace("s3cr3t-in-koloni", "***"))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {
+                "action": "pull_request",
+                "title": "-web: s3cr3t-in-koloni",
+                "body": "It holds s3cr3t-in-koloni.",
+            }
+        ),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    # (the title after "=": one that starts with a dash is no option on the line either)
+    assert "'--title=-web: ???'" in card["command"] and "s3cr3t" not in card["command"]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    token, *sent = seen.read_text().split("|")
+    assert token == "made-up-gh-token"
+    assert "--title=-web: ***" in sent and "s3cr3t-in-koloni" not in "|".join(sent)
+    body_file = next(one for one in sent if one.startswith("--body-file="))
+    assert body_file  # (its text was masked before it was written: read by the stand-in below)
+
+
+# --- branch ------------------------------------------------------------------------------------
+
+
+def test_a_branch_is_made_where_the_project_stands_and_what_is_not_committed_comes_along(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("changed, not committed\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "branch", "name": "feat/halve", "new": True}, {"action": "status"}),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == ("git switch -c feat/halve", "proposed")
+    assert run(repo, "branch", "--show-current") == "main"
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Made feat/halve and switched to it."
+    assert told(model, 2).startswith("On feat/halve")
+    assert run(repo, "branch", "--show-current") == "feat/halve"
+    assert (repo / "a.txt").read_text() == "changed, not committed\n"
+
+
+def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "branch", "name": "--orphan=x", "new": True},
+            {"action": "branch", "name": "a..b", "new": True},
+            {"action": "branch", "name": "not-there"},
+            {"action": "branch", "name": "main", "new": True},
+            {"action": "branch", "name": "refs/heads/x", "new": True},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "reads as a remote's branch or a full ref" in told(model, 5)
+    assert "name: the branch's plain name" in told(model, 1)
+    assert "name: the branch's plain name" in told(model, 2)
+    assert "not-there is not a branch of the project" in told(model, 3)
+    assert "there is a branch main already" in told(model, 4)
+    assert run(repo, "branch", "--show-current") == "main"
+
+
+def test_a_branch_named_as_a_remote_s_is_not_made(make_client, wait_run, repo, origin):  # noqa: F811
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "branch", "name": "origin/main", "new": True})
+    )
+    wait_run(client, cid, run_id)
+    assert "reads as a remote's branch or a full ref" in told(model, 1)
+    assert run(repo, "branch", "--list", "origin/main") == ""

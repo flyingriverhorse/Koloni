@@ -107,9 +107,12 @@ command that keeps running): it goes on at once and is told when each ends. Besi
 plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
 **Decided for you**), **suggest_preference** (your own sentence of the turn for Your preferences,
-added with **Undo**, or on a card you **Add** - as you set it) and, where `gh` is installed and the origin is on GitHub,
-**read_pr_feedback** (one pull request's reviews, comments and failing checks, read only). None is a
-sub-agent's. See
+added with **Undo**, or on a card you **Add** - as you set it) and, where the project is a git repository,
+**git** (the repository, one action a call: status, stage, unstage, commit, branch, fetch, pull, push,
+pull_request, and
+pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
+installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
+None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;

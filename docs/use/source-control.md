@@ -1,0 +1,196 @@
+# Source Control
+
+**Source Control** is your project's own git repository in a bar at the right of the page, as an editor has
+it: what changed, each file's diff, stage, commit, discard. Open it with the button beside the branch in the
+top bar (`⑂ main · 3 changed`); it stays open as you move between pages, and is remembered on this machine.
+The button is only there where the project's folder is the top folder of a git repository.
+
+Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
+Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
+
+![The Source Control bar: the branch with Fetch, Pull and Push, the message box, the changed files with their letters and one file's diff](../images/source-control.png)
+
+## What it shows
+
+- **The branch**, and how far it is from its upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is
+  fetched to say it. A branch with no upstream says "not on a remote yet"; a HEAD on no branch says
+  "no branch (detached)".
+- **Staged changes**: what the next commit holds.
+- **Changes**: what is not staged - changed, deleted and new files together.
+- **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
+  **Mark as resolved** (the `+` on its row) stages it.
+- **Discarded**: what you threw away from the bar and can still bring back.
+
+Each file has one letter: **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had),
+**U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
+lists. Agents' scratch files and KOLONİ's own files under `.koloni/` are not listed.
+
+Beside a file, "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
+into the project, and when. It is not a claim about what is in the file now: you, or a command, may
+have changed it since. A file no agent's change reached has no name beside it.
+
+Click a file's name to see its diff under it: in **Staged changes** what the commit would change, in
+**Changes** what is not staged yet. A diff over 256 KB, or of a file that is not text, says so instead.
+
+The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
+the page; **↻** reads it now.
+
+## Fetch, pull and push
+
+Under the branch, three buttons do what you would type in a terminal, with your remote, your
+credentials and your hooks:
+
+- **Fetch** (`git fetch`) reads what the remote has. No file of yours and no branch moves; the
+  `↑ ↓` numbers are up to date afterwards.
+- **Pull ↓N** (`git pull --ff-only`) steps your branch forward to what its upstream has, and only where
+  that is a plain step forward: no merge is made unasked. Where your commits and the remote's have
+  parted, **Pull, rebase** appears beside it (`git pull --rebase`: your commits are put onto theirs).
+  A rebase that meets a conflict is aborted and your branch is as it was: the bar says so, and you
+  rebase with git itself. Neither pull stashes anything: over files you have not committed git
+  refuses, in its words. Pull waits while an agent works in the project.
+- **Push ↑N** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
+  if the remote has moved on, git refuses and says so. Three pushes ask once more:
+    - a branch that is on no remote yet - the button reads **Publish branch**: "feat/halve is not on
+      origin yet. Publish it there? It leaves this machine.";
+    - a push that goes elsewhere than a plain `git push` would - an upstream of another name, or a
+      remote your settings name for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`): "Push
+      feature to develop on origin? A plain git push would not send it there.";
+    - a push to `main`, `master` or the remote's default branch: "Push straight to main on origin?".
+      (A remote you added by hand may not have told git its default branch: then `main` and `master`
+      are the ones asked about.)
+
+What git said is shown under the buttons; what it refused, as an error, in its words - a name and a
+password in an address taken out. A remote that would run a program (`ext::`) or use plain `http` is
+not reached, whatever the repository's settings allow; a missing credential fails instead of waiting
+for a prompt in a terminal, after at most two minutes.
+
+## Stage and commit
+
+- **+** on a file stages it, **−** takes it out again. **Stage all except secrets** (the `+` on the
+  **Changes** line) and **Unstage all** do the whole list.
+- Write a message and press **Commit N staged**. The commit is yours: your name and e-mail, your
+  repository's hooks.
+- Under **More**: **Sign off** adds a `Signed-off-by` line; **Amend the last commit** changes the last
+  commit instead (its message, and whatever is staged) - only while that commit is on no remote;
+  **Skip the repository's commit hooks** commits without them, this once; **Undo last commit** takes the
+  last commit back and keeps its changes staged - only a commit that is on no remote, is not a merge and
+  is not the repository's first, and not while a merge, a rebase or the like is under way.
+- Where git does not know who you are, the bar asks for a name and an e-mail and saves them for this
+  repository alone (`git config --local`); until then nothing is committed.
+
+## Discard, and bring back
+
+**↶** on a file throws away what is not staged of it: a changed or deleted file goes back to what is
+staged of it (or to the last commit), a new file is deleted. KOLONİ keeps what was thrown away - the row
+moves to **Discarded**, and **Bring back** puts the file back as it was, once. It is brought back only
+over what the discard left: if the file was written since, KOLONİ does not write over it and says so.
+
+KOLONİ keeps the newest 200 discards of a project, 64 MB together; older ones go as new ones come.
+
+Some things it does not keep, and asks before discarding - "KOLONİ cannot bring … back once discarded
+(too big, a link, a secret, or more at once than it keeps). Discard for good?":
+
+- a file over 1 MB,
+- a link, and a file that has another name elsewhere on the disk (a hard link),
+- a secret by its name, or one that had a secret's name before it was renamed,
+- of one click, what is past 200 files or 64 MB together.
+
+A discard does not run the repository's hooks (a `post-checkout` hook would run at each file); its filters
+run, so a file comes back as a checkout would write it. If KOLONİ was stopped in the middle of a discard,
+the row is still under **Discarded**: **Bring back** looks at the file first, brings it back where it was
+thrown away, and just drops the row where it was not.
+
+**Discard all changes** asks first.
+
+## Secrets
+
+A file whose name is a secret's (`.env`, a key; [the security model](../security/model.md)) is listed with
+"secret · diff hidden". Its diff is never shown, its bytes are never kept by KOLONİ, and it is not staged
+without your word: **Stage all except secrets** leaves it out, and its own **+** asks first - "once
+committed, a secret stays in the repository's history". A file that has another name elsewhere on the
+disk (a hard link) is asked about the same way, whatever it is called: the other name may be a key. A file
+reached through a link out of the project is not staged at all.
+
+## While agents work
+
+- **Stage** and **unstage** always work: the index is yours.
+- **Discard**, **Bring back** and **Undo last commit** wait while an agent works in a turn of the project
+  or a finished copy waits for your **Take in**: the bar says who ("Coder is at work"), and the buttons
+  are shut.
+- **Commit** asks first - "A commit now may take half-done files. Commit anyway?".
+
+## The Orchestrator's git tool
+
+In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
+one action a call: `status`, `stage`, `unstage`, `commit`, `branch` (switch to a branch, or make one
+where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+(open one of the branch, once it is pushed, with your own `gh`) and `pr_comments` (one pull request's
+reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
+
+It is held as a command is. For each action KOLONİ itself writes the command line it stands for -
+`git add -- calc.py`, `git commit -m 'Add halve(x)'`, `git push origin feat/halve` - and that line
+goes the way any command goes; once it may run, KOLONİ does it itself, the way the bar does. So:
+
+| Level | What happens |
+|---|---|
+| **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+
+`status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
+command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
+push run is given the environment a command gets: none of the secret variables you did not pass - but
+a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
+token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
+push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
+program of the repository's. With a
+web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
+level, as a command that reaches the internet is. After an action, a file that steers agents which it
+wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
+after a command.
+
+The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
+task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the
+project by your **Take in**.
+
+What no level and no word of yours opens for the tool:
+
+- A file whose name is a secret's, or that is a hard link, is not staged by it: it is left out and the
+  Orchestrator is told you stage that yourself, here in the bar.
+- It does not commit while such a file is staged.
+- It does not push commits that bring one in.
+- A push to `main`, `master` or the remote's default branch, and one that goes elsewhere than a plain
+  `git push` would, is a card at every level, Full auto too.
+- Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
+  publish it. A push sends nothing where the branch, its commits or its target changed while its card
+  waited, and a branch or remote whose name is not a plain name is yours to push.
+- A pull request is opened only of a branch that is on the remote as it stands here: the push is its
+  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
+  and, where there is a description, `--body=(N characters, not shown here)`: the description itself is
+  in the call's record. Title and description go out with each secret KOLONİ knows masked.
+
+The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
+
+### Ask the Orchestrator, from the bar
+
+Under the commit box, **Ask the Orchestrator** offers what fits how the repository stands: **Write the
+commit message** (something is staged), **Split into small commits** (more than one file changed),
+**Review before I push** (commits are ahead, or the branch is on no remote yet) and **Resolve the
+conflict** (a merge or rebase is stuck). Each writes a sentence into the message box of the open chat,
+after what you typed there. Nothing is sent until you send it - change the words first if you like -
+and what the Orchestrator then does with its git tool goes by your level, as above.
+
+## Where it stops
+
+- No stashes, tags, merges, rebases of your own or history in the bar or in the Orchestrator's tool
+  yet, no deleting or renaming of a branch, and no force push. The branch is
+  switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
+  itself.
+- A whole folder is not staged or discarded in one click: the bar works on the files git lists.
+- Fetch, Pull and Push speak `https`, `ssh` and to a folder on this machine. A transport your own git
+  settings add (`persistent-https`, a `codecommit::` helper and the like) is not used from here.
+- A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short: it runs to
+  its end.
+- A file in conflict has no diff in the bar.
+- A request that does not come from KOLONİ's own page - a command an agent runs against the app's
+  address, another site in your browser - stages, commits and discards nothing.
