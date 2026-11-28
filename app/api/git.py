@@ -12,7 +12,7 @@ import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app import git
@@ -34,10 +34,6 @@ from app.schemas_git import (
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
 
-# What a project keeps of its discards to bring back: the newest `KEPT`, of at most `KEPT_BYTES`
-# together - older ones go as new ones come.
-KEPT = 200
-KEPT_BYTES = 64 * 1024 * 1024
 # The newest discards the bar is told of.
 SHOWN = 20
 
@@ -102,20 +98,39 @@ async def git_unstage(
         await _done(git.unstage, Path(project.root_path), body.paths)
 
 
-def _prune(session: Session, project_id: str) -> None:
-    """Drop the project's oldest discards past `KEPT` and `KEPT_BYTES`."""
-    rows = session.execute(
-        select(GitDiscard.id, GitDiscard.content)
+def _prune(session: Session, project_id: str, own: set[str]) -> None:
+    """Drop the project's oldest discards past `git.DISCARDS_KEPT` and `git.DISCARDS_BYTES`
+    together - never one of this request's (`own`: they fit by themselves, `git.thrown`)."""
+    found = session.execute(
+        select(GitDiscard.id, func.coalesce(func.length(GitDiscard.content), 0))
         .where(GitDiscard.project_id == project_id)
         .order_by(GitDiscard.created_at.desc(), GitDiscard.id.desc())
     ).all()
+    # (this request's count first, wherever the clock put them among the others)
+    rows = sorted(found, key=lambda row: row[0] not in own)
     held, drop = 0, []
-    for at, (row_id, content) in enumerate(rows):
-        held += len(content or b"")
-        if at >= KEPT or held > KEPT_BYTES:
+    for at, (row_id, size) in enumerate(rows):
+        held += size
+        if row_id not in own and (at >= git.DISCARDS_KEPT or held > git.DISCARDS_BYTES):
             drop.append(row_id)
     if drop:
         session.execute(delete(GitDiscard).where(GitDiscard.id.in_(drop)))
+
+
+def _recorded(session: Session, records: list[git.Discarded], rows: dict[str, GitDiscard]) -> None:
+    """After a discard, however it ended: a record whose file went keeps its row, with what the
+    discard left; one whose file stayed loses it; one the discard never got to look at
+    (`PENDING`: it was cut short) keeps its row as it is - its file may have gone all the same,
+    and the undo looks then (`git.left_after`)."""
+    for one in records:
+        row = rows.get(one["path"])
+        if row is None or one["left"] == git.PENDING:
+            continue
+        if one["gone"]:
+            row.left = one["left"]
+        else:
+            session.delete(row)
+    session.flush()
 
 
 @router.post("/discard", response_model=GitDiscardedOut, dependencies=[Depends(require_own_origin)])
@@ -123,7 +138,7 @@ async def git_discard(
     project_id: str, body: GitDiscardIn, request: Request, session: Session = Depends(get_session)
 ):
     """Each file's bytes are on record before it is touched: a discard whose record was lost
-    could not be brought back."""
+    could not be brought back. The record stays wherever the file went, whatever git said."""
     project = _project(session, project_id)
     root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
@@ -140,6 +155,7 @@ async def git_discard(
                 kind=one["kind"],
                 content=one["content"],
                 mode=one["mode"],
+                left=git.PENDING,
             )
             for one in records
             if one["kept"]
@@ -147,16 +163,11 @@ async def git_discard(
         session.add_all(rows.values())
         session.commit()
         try:
-            await _done(git.discard, root, records)
+            no_hooks = request.app.state.settings.runtime_root / "no-hooks"
+            await _done(git.discard, root, records, no_hooks)
         finally:
-            for one in records:
-                row = rows.get(one["path"])
-                if row is not None and one["gone"]:
-                    row.left = one["left"]
-                elif row is not None:
-                    session.delete(row)
-            session.flush()
-            _prune(session, project.id)
+            _recorded(session, records, rows)
+            _prune(session, project.id, {row.id for row in rows.values()})
             session.commit()
     return {
         "discarded": [
@@ -180,17 +191,22 @@ async def git_discard_undo(
     project_id: str, discard_id: str, request: Request, session: Session = Depends(get_session)
 ):
     """Bring a discarded change back, once: the file as it was thrown away. Not over a file
-    written since (422, and the record stays), nor while a turn of the project works (409)."""
+    written since (422, and the record stays), nor while a turn of the project works (409).
+    A record whose discard was cut short is looked at first: where its file is what a discard
+    leaves it is brought back; where nothing was thrown away the record just goes."""
     project = _project(session, project_id)
+    root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
         row = session.get(GitDiscard, discard_id)
         if row is None or row.project_id != project.id:
             raise HTTPException(404, "no such discard")
         if why := _busy(session, project):
             raise HTTPException(409, why)
-        await _done(
-            git.put_back, Path(project.root_path), row.path, row.content, row.mode, row.left
-        )
+        left = row.left
+        if left == git.PENDING:
+            left = await _done(git.left_after, root, row.path, row.kind, row.content)
+        if left != git.PENDING:
+            await _done(git.put_back, root, row.path, row.content, row.mode, left)
         session.delete(row)
         session.commit()
 

@@ -678,7 +678,12 @@ def diff(project: Path, rel: str, side: str = "head") -> str | None:
     git, until = core._looking(project)
     off = core._no_filters(project, git, core._left(until))
     # (HEAD's files too: a deletion staged with `git rm` is in neither index nor tree.)
-    named = core._said(project, git, until, "ls-files", "-z", "--with-tree=HEAD", "--", rel)
+    # (Before the first commit there is no HEAD to list with; what is staged is all added then.)
+    born = side == "head" or (
+        core._said(project, git, until, "rev-parse", "-q", "--verify", "HEAD") is not None
+    )
+    tree = ["--with-tree=HEAD"] if born else []
+    named = core._said(project, git, until, "ls-files", "-z", *tree, "--", rel)
     if not named:
         return None
     # (A pathspec: a folder - gone from disk too - would bring every file in it, a secret too.)

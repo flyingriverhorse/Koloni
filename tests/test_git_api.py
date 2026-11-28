@@ -3,6 +3,7 @@ discard kept on record before the file is touched and brought back once, the use
 its undo, the identity - from the app's own page only, never while it would go under an agent's
 work. The engine's own cases are `test_git_control`. Every repository is made by the test."""
 
+import os
 import sqlite3
 
 import pytest
@@ -10,7 +11,6 @@ from alembic import command
 from sqlalchemy import select
 
 from app import git
-from app.api import git as source_control
 from app.db.git_models import GitDiscard
 from app.db.models import Agent, Run
 from tests.test_chat_flow import text
@@ -222,21 +222,73 @@ def test_a_discard_is_on_record_and_is_brought_back_once(page, repo):
 
 
 def test_the_record_is_written_before_the_file_is_touched(page, repo, monkeypatch):
-    """A discard that dies half-way has its record all the same."""
+    """A discard cut short before it touched anything has its record all the same - pending -
+    and bringing that back finds nothing was thrown away: the record just goes."""
     client, at = page
     (repo / "a.txt").write_bytes(b"my work\n")
     seen = []
 
-    def discard(project, records):
+    def cut_short(project, records, no_hooks):
         seen.extend((row.path, row.content, row.left) for row in rows(client))
         raise git.Refused("git restore failed: the disk is full")
 
-    monkeypatch.setattr(git, "discard", discard)
+    monkeypatch.setattr(git, "discard", cut_short)
     answer = client.post(f"{at}/discard", json={"paths": ["a.txt"]})
     assert answer.status_code == 422 and "the disk is full" in answer.json()["detail"]
-    assert seen == [("a.txt", b"my work\n", None)]
-    # (nothing went: no record of a discard that did not happen is left behind)
+    assert seen == [("a.txt", b"my work\n", git.PENDING)]
+    (row,) = rows(client)
+    assert (row.path, row.content, row.left) == ("a.txt", b"my work\n", git.PENDING)
+    assert client.post(f"{at}/discards/{row.id}/undo").status_code == 204
     assert rows(client) == [] and (repo / "a.txt").read_bytes() == b"my work\n"
+
+
+def test_a_discard_cut_short_after_the_file_went_is_brought_back_all_the_same(
+    page, repo, monkeypatch
+):
+    """The server stopped between throwing the file away and writing down what that left."""
+    client, at = page
+    (repo / "a.txt").write_bytes(b"my work\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+
+    def cut_short(project, records, no_hooks):
+        run(repo, "restore", "a.txt")
+        (repo / "new.txt").unlink()
+        raise git.Refused("the server was stopped")
+
+    monkeypatch.setattr(git, "discard", cut_short)
+    assert client.post(f"{at}/discard", json={"paths": ["a.txt", "new.txt"]}).status_code == 422
+    pending = {row.path: row for row in rows(client)}
+    assert {row.left for row in pending.values()} == {git.PENDING}
+    # (written in one moment: their order is not asked)
+    assert sorted(one["path"] for one in state(client, at)["discards"]) == ["a.txt", "new.txt"]
+    for row in pending.values():
+        assert client.post(f"{at}/discards/{row.id}/undo").status_code == 204
+    assert (repo / "a.txt").read_bytes() == b"my work\n"
+    assert (repo / "new.txt").read_bytes() == b"new\n"
+    assert rows(client) == []
+
+
+def test_a_discard_git_called_failed_keeps_the_record_of_the_file_it_wrote(page, repo, monkeypatch):
+    """git wrote the file and then failed (a hook, a filter): the file went, so its record
+    stays, and it is brought back."""
+    client, at = page
+    (repo / "a.txt").write_bytes(b"my work\n")
+    done = git._done
+
+    def late(project, found, what, names, *args):
+        done(project, found, what, names, *args)
+        if what == "restore":
+            raise git.Refused("git restore failed: a hook said no")
+
+    monkeypatch.setattr(git, "_done", late)
+    answer = client.post(f"{at}/discard", json={"paths": ["a.txt"]})
+    assert answer.status_code == 200, answer.text
+    (one,) = answer.json()["discarded"]
+    assert (one["path"], answer.json()["stayed"]) == ("a.txt", [])
+    assert (repo / "a.txt").read_bytes() == b"a\n"
+    monkeypatch.setattr(git, "_done", done)
+    assert client.post(f"{at}/discards/{one['id']}/undo").status_code == 204
+    assert (repo / "a.txt").read_bytes() == b"my work\n"
 
 
 def test_a_file_that_stayed_has_no_record_and_is_said(page, repo, monkeypatch):
@@ -307,15 +359,71 @@ def test_a_discard_of_one_project_is_not_brought_back_through_another(page, repo
 
 def test_the_oldest_discards_go_as_new_ones_come(page, repo, monkeypatch):
     client, at = page
-    monkeypatch.setattr(source_control, "KEPT", 2)
+    monkeypatch.setattr(git, "DISCARDS_KEPT", 2)
     for at_step in range(3):
         (repo / "a.txt").write_bytes(f"work {at_step}\n".encode())
         client.post(f"{at}/discard", json={"paths": ["a.txt"]})
     assert sorted(row.content for row in rows(client)) == [b"work 1\n", b"work 2\n"]
-    monkeypatch.setattr(source_control, "KEPT_BYTES", 10)
+    monkeypatch.setattr(git, "DISCARDS_BYTES", 10)
     (repo / "a.txt").write_bytes(b"work 3\n")
     client.post(f"{at}/discard", json={"paths": ["a.txt"]})
     assert [row.content for row in rows(client)] == [b"work 3\n"]
+
+
+def test_one_request_never_loses_a_record_it_has_just_written(page, repo, monkeypatch):
+    """More files at once than are kept: the ones past it are asked about first, and every id
+    the answer gives does bring its file back."""
+    client, at = page
+    monkeypatch.setattr(git, "DISCARDS_KEPT", 2)
+    (repo / "a.txt").write_bytes(b"older work\n")
+    client.post(f"{at}/discard", json={"paths": ["a.txt"]})  # (an older record, to be pushed out)
+    names = ["one.txt", "two.txt", "three.txt"]
+    for name in names:
+        (repo / name).write_bytes(name.encode())
+    asked = client.post(f"{at}/discard", json={"paths": names}).json()
+    assert asked == {"discarded": [], "stayed": [], "not_kept": ["three.txt"]}
+    assert all((repo / name).exists() for name in names)
+    done = client.post(f"{at}/discard", json={"paths": names, "for_good": True}).json()
+    ids = {one["path"]: one["id"] for one in done["discarded"]}
+    assert (ids["three.txt"], len(ids)) == (None, 3)
+    assert sorted(row.path for row in rows(client)) == ["one.txt", "two.txt"]
+    for name in ("one.txt", "two.txt"):
+        assert client.post(f"{at}/discards/{ids[name]}/undo").status_code == 204
+        assert (repo / name).read_bytes() == name.encode()
+
+
+def test_a_record_that_names_git_s_own_folder_is_never_written(page, repo):
+    """No route makes such a record; one planted in the database (a restored backup's) is
+    refused by the path itself."""
+    client, at = page
+    pid = at.split("/")[3]
+    with client.app.state.session_factory() as session:
+        planted = GitDiscard(
+            project_id=pid,
+            path=".git/hooks/pre-commit",
+            kind="untracked",
+            content=b"#!/bin/sh\necho planted\n",
+            mode=0o755,
+            left=None,
+        )
+        session.add(planted)
+        session.commit()
+        planted_id = planted.id
+    answer = client.post(f"{at}/discards/{planted_id}/undo")
+    assert answer.status_code == 422 and answer.json()["detail"].startswith(git.NOT_A_PATH)
+    assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+
+def test_a_hard_link_is_asked_about_before_it_is_staged(page, repo, tmp_path):
+    client, at = page
+    (tmp_path / "elsewhere.key").write_bytes(b"made-up key\n")
+    try:
+        os.link(tmp_path / "elsewhere.key", repo / "notes.txt")
+    except OSError:
+        pytest.skip("no hard links here")
+    answer = client.post(f"{at}/stage", json={"paths": ["notes.txt"]})
+    assert answer.json() == {"left_out": ["notes.txt"]}
+    assert state(client, at)["staged"] == []
 
 
 def test_a_project_s_discards_go_with_it(page, repo):

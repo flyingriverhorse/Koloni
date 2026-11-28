@@ -126,7 +126,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   // about before it is discarded.
   await bar.getByRole('button', { name: 'Stage .env' }).click()
   const asked = bar.getByRole('alertdialog')
-  await expect(asked).toContainText('.env looks like a secret by name')
+  await expect(asked).toContainText('.env may hold a secret (by its name')
   await asked.getByRole('button', { name: 'Leave out' }).click()
   await expect(bar.getByRole('region', { name: 'Staged changes' })).toHaveCount(0)
   await bar.getByRole('button', { name: 'Discard the changes in .env' }).click()

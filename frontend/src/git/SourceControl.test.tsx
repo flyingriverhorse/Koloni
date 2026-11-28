@@ -112,7 +112,7 @@ describe('the Source Control bar', () => {
     post.mockResolvedValueOnce({ left_out: ['.env'] }).mockResolvedValueOnce({ left_out: [] })
     await userEvent.click(screen.getByRole('button', { name: 'Stage .env' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('.env looks like a secret by name')
+    expect(dialog).toHaveTextContent('.env may hold a secret (by its name')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stage anyway' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['.env'], secrets_too: true })
   })

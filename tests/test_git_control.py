@@ -175,7 +175,7 @@ def test_a_file_named_like_an_option_is_a_file(repo):
     assert paths(git.state(repo)["staged"]) == [("--force", "A"), ("-n", "A")]
     git.unstage(repo, ["--force"])
     assert paths(git.state(repo)["staged"]) == [("-n", "A")]
-    git.discard(repo, git.thrown(repo, ["--force"]))
+    git.discard(repo, git.thrown(repo, ["--force"]), repo.parent / "no-hooks")
     assert not (repo / "--force").exists()
 
 
@@ -186,7 +186,7 @@ def test_a_name_that_reads_like_a_pattern_is_one_file_not_those_it_would_match(r
     git.stage(repo, ["[ab].txt"])
     assert paths(git.state(repo)["staged"]) == [("[ab].txt", "A")]
     git.unstage(repo, ["[ab].txt"])
-    (one,) = git.discard(repo, git.thrown(repo, ["[ab].txt"]))
+    (one,) = throw(repo, ["[ab].txt"])
     assert one["gone"] and not (repo / "[ab].txt").exists()
     assert (repo / "a.txt").read_bytes() == b"changed\n"
     assert (repo / "b.txt").read_bytes() == b"new\n"
@@ -307,7 +307,7 @@ def test_unstage_works_before_the_first_commit(tmp_path, repo):
 
 
 def throw(repo, names, for_good=False):
-    return git.discard(repo, git.thrown(repo, names, for_good))
+    return git.discard(repo, git.thrown(repo, names, for_good), repo.parent / "no-hooks")
 
 
 def back(repo, one):
@@ -339,7 +339,7 @@ def test_a_discarded_change_goes_back_to_head_and_can_be_brought_back(repo):
         False,
     )
     assert (repo / "a.txt").read_bytes() == b"my work\n"  # (read, and nothing touched)
-    assert git.discard(repo, records) is records and one["gone"]
+    assert git.discard(repo, records, repo.parent / "no-hooks") is records and one["gone"]
     assert (repo / "a.txt").read_bytes() == b"a\n"
     assert git.state(repo)["changed"] == []
     back(repo, one)
@@ -394,7 +394,7 @@ def test_a_file_written_between_the_read_and_the_discard_stays(repo):
     records = git.thrown(repo, ["a.txt", "new.txt", "gone.txt"])
     (repo / "a.txt").write_bytes(b"my work, and a line more\n")
     (repo / "new.txt").write_bytes(b"new, and more\n")
-    git.discard(repo, records)
+    git.discard(repo, records, repo.parent / "no-hooks")
     assert [(one["path"], one["gone"]) for one in records] == [
         ("a.txt", False),
         ("new.txt", False),
@@ -520,6 +520,233 @@ def test_a_file_brought_back_has_the_mode_it_had(repo):
     (one,) = throw(repo, ["run.sh"])
     back(repo, one)
     assert (repo / "run.sh").stat().st_mode & 0o777 == 0o755
+
+
+# --- what the independent review of the engine found (28 Nov) -------------------------------
+
+
+def test_a_file_git_wrote_and_then_failed_on_is_gone_and_its_record_says_so(repo, monkeypatch):
+    """git may write the file and fail afterwards (a hook, a filter): what it says is not what
+    happened. The record goes by the file - gone, and what stands there - so it is kept."""
+    (repo / "a.txt").write_bytes(b"my work\n")
+    done = git._done
+
+    def late(project, found, what, names, *args):
+        done(project, found, what, names, *args)
+        if what == "restore":
+            raise git.Refused("git restore failed: a hook said no")
+
+    monkeypatch.setattr(git, "_done", late)
+    (one,) = throw(repo, ["a.txt"])
+    assert (repo / "a.txt").read_bytes() == b"a\n"
+    assert (one["gone"], one["left"]) == (True, git._sha(repo / "a.txt"))
+    back(repo, one)
+    assert (repo / "a.txt").read_bytes() == b"my work\n"
+
+
+def test_an_error_in_the_middle_of_a_discard_leaves_every_record_saying_how_its_file_stands(
+    repo, monkeypatch
+):
+    (repo / "a.txt").write_bytes(b"my work\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+    restored = git._restored
+
+    def breaks(project, found, names, hooks):
+        restored(project, found, names, hooks)
+        raise RuntimeError("the disk went away")
+
+    monkeypatch.setattr(git, "_restored", breaks)
+    records = git.thrown(repo, ["a.txt", "new.txt"])
+    with pytest.raises(RuntimeError):
+        git.discard(repo, records, repo.parent / "no-hooks")
+    assert [(one["path"], one["gone"], one["left"] != git.PENDING) for one in records] == [
+        ("a.txt", True, True),  # (restored before the error: its record is to stay)
+        ("new.txt", False, True),  # (never reached: still there)
+    ]
+    assert (repo / "new.txt").read_bytes() == b"new\n"
+
+
+def test_a_discard_runs_no_hook_of_the_repository(repo):
+    hook = repo / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b"#!/bin/sh\necho ran > hook-ran.txt\nexit 1\n")
+    hook.chmod(0o755)
+    (repo / "a.txt").write_bytes(b"my work\n")
+    (one,) = throw(repo, ["a.txt"])
+    assert one["gone"] and (repo / "a.txt").read_bytes() == b"a\n"
+    assert not (repo / "hook-ran.txt").exists()
+    assert list((repo.parent / "no-hooks").iterdir()) == []  # (its empty folder is gone)
+    assert "hookspath" not in (repo / ".git" / "config").read_text().lower()
+
+
+def test_of_one_request_what_is_past_what_is_kept_is_not_kept_and_is_asked_about(repo, monkeypatch):
+    for name in ("one.txt", "two.txt", "three.txt"):
+        (repo / name).write_bytes(b"new\n")
+    asked = ["one.txt", "two.txt", "three.txt"]
+    monkeypatch.setattr(git, "DISCARDS_KEPT", 2)
+    assert refused(git.thrown, repo, asked) == f"{git.NOT_KEPT}: three.txt"
+    records = git.thrown(repo, asked, for_good=True)
+    assert [(one["kept"], one["content"]) for one in records] == [
+        (True, b"new\n"),
+        (True, b"new\n"),
+        (False, None),
+    ]
+    monkeypatch.setattr(git, "DISCARDS_KEPT", 200)
+    monkeypatch.setattr(git, "DISCARDS_BYTES", 5)  # (two of four bytes do not fit together)
+    assert refused(git.thrown, repo, asked) == f"{git.NOT_KEPT}: two.txt, three.txt"
+    assert all((repo / name).exists() for name in asked)  # (read, and nothing touched)
+
+
+def test_nothing_is_staged_through_a_link_out_of_the_project(repo, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "theirs.txt").write_bytes(b"not the project's\n")
+    link(outside, repo / "way-out")
+    listed = [one["path"] for one in git.state(repo)["untracked"]]
+    for path in [one for one in listed if one.startswith("way-out")]:
+        assert "goes through, a link" in refused(git.stage, repo, [path])
+    assert git.state(repo)["staged"] == []
+
+
+def test_a_file_with_another_name_is_not_staged_until_the_user_was_asked(repo, tmp_path):
+    (tmp_path / "elsewhere.key").write_bytes(b"made-up key\n")
+    try:
+        os.link(tmp_path / "elsewhere.key", repo / "notes.txt")
+    except OSError:
+        pytest.skip("no hard links here")
+    (repo / "plain.txt").write_bytes(b"plain\n")
+    assert git.stage(repo, ["notes.txt", "plain.txt"]) == ["notes.txt"]
+    assert paths(git.state(repo)["staged"]) == [("plain.txt", "A")]
+    assert git.stage(repo, ["notes.txt"], secrets_too=True) == []
+    assert paths(git.state(repo)["staged"]) == [("notes.txt", "A"), ("plain.txt", "A")]
+
+
+def test_a_file_that_became_a_folder_while_it_was_staged_brings_nothing_in(repo, monkeypatch):
+    (repo / "notes").write_bytes(b"a file\n")
+    done = git._done
+
+    def swapped(project, found, what, names, *args):
+        if what == "add":  # (between the look and the add)
+            (repo / "notes").unlink()
+            (repo / "notes").mkdir()
+            (repo / "notes" / ".env").write_bytes(b"TOKEN=made-up\n")
+            (repo / "notes" / "plain.txt").write_bytes(b"plain\n")
+        return done(project, found, what, names, *args)
+
+    monkeypatch.setattr(git, "_done", swapped)
+    assert refused(git.stage, repo, ["notes"]) == git.BECAME_A_FOLDER
+    assert git.state(repo)["staged"] == []
+
+
+def test_a_secret_that_was_renamed_is_a_secret_still(repo):
+    (repo / ".env").write_bytes(b"TOKEN=made-up\n")
+    run(repo, "add", "-f", ".env")
+    run(repo, "commit", "-q", "-m", "a secret, committed by mistake")
+    run(repo, "mv", ".env", "settings.txt")
+    (staged,) = git.state(repo)["staged"]
+    assert (staged["path"], staged["from"], staged["secret"]) == ("settings.txt", ".env", True)
+    (repo / "settings.txt").write_bytes(b"TOKEN=made-up-2\n")
+    (changed,) = git.state(repo)["changed"]
+    assert (changed["from"], changed["secret"]) == (None, True)
+    assert refused(git.thrown, repo, ["settings.txt"]) == f"{git.NOT_KEPT}: settings.txt"
+    (one,) = git.thrown(repo, ["settings.txt"], for_good=True)
+    assert (one["kept"], one["content"]) == (False, None)
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        ".git/hooks/pre-commit",
+        ".GIT/config",
+        "src/.git/config",
+        "GIT~1/config",
+        "//etc/x",
+        "src/",
+        "src//keep.txt",
+        "./a.txt",
+        ".koloni/worktrees/abc/x.txt",
+    ],
+)
+def test_git_s_own_folder_koloni_s_and_an_odd_spelling_are_no_path_of_the_project(repo, rel):
+    for what in (git.stage, git.unstage, git.thrown):
+        assert refused(what, repo, [rel]).startswith(git.NOT_A_PATH)
+    assert refused(git.put_back, repo, rel, b"x", 0, None).startswith(git.NOT_A_PATH)
+    assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a backslash parts a path on Windows")
+def test_a_backslash_is_a_character_of_a_name_where_the_system_has_it_so(repo):
+    (repo / "a\\b").write_bytes(b"one file\n")
+    (repo / "a").mkdir()
+    (repo / "a" / "b").write_bytes(b"another\n")
+    git.stage(repo, ["a\\b"])
+    assert paths(git.state(repo)["staged"]) == [("a\\b", "A")]
+
+
+def test_what_cannot_be_written_back_is_refused_in_words(repo):
+    (repo / "deep").mkdir()
+    (repo / "deep" / "new.txt").write_bytes(b"new\n")
+    (one,) = throw(repo, ["deep/new.txt"])
+    (repo / "deep").rmdir()
+    (repo / "deep").write_bytes(b"a file where the folder was\n")
+    assert refused(back, repo, one).startswith(git.NOT_WRITTEN)
+    assert (repo / "deep").read_bytes() == b"a file where the folder was\n"
+
+
+def test_a_record_whose_discard_was_cut_short_is_looked_at_before_it_is_brought_back(repo):
+    """`left` was never written down (the server stopped): what stands there is what a discard
+    leaves, or it is not."""
+    (repo / "a.txt").write_bytes(b"my work\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+    # nothing was thrown away: the file is still what was read
+    assert git.left_after(repo, "a.txt", "changed", b"my work\n") == git.PENDING
+    assert git.left_after(repo, "new.txt", "untracked", b"new\n") == git.PENDING
+    # the discard did happen: the file as it is staged, nothing of the new file
+    run(repo, "restore", "a.txt")
+    (repo / "new.txt").unlink()
+    assert git.left_after(repo, "a.txt", "changed", b"my work\n") == git._sha(repo / "a.txt")
+    assert git.left_after(repo, "new.txt", "untracked", b"new\n") is None
+    # written since: not what a discard leaves
+    (repo / "a.txt").write_bytes(b"something newer\n")
+    (repo / "new.txt").write_bytes(b"another one\n")
+    assert refused(git.left_after, repo, "a.txt", "changed", b"my work\n") == git.CHANGED_SINCE
+    assert refused(git.left_after, repo, "new.txt", "untracked", b"new\n") == git.CHANGED_SINCE
+    # a pending record is never written back by itself
+    assert refused(git.put_back, repo, "a.txt", b"my work\n", 0, git.PENDING) == git.CHANGED_SINCE
+
+
+def test_before_the_first_commit_a_changed_file_is_unstaged_and_a_diff_has_its_sides(
+    tmp_path, repo
+):
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    run(fresh, "init", "-q", "-b", "main")
+    (fresh / "one.txt").write_bytes(b"one\n")
+    git.stage(fresh, ["one.txt"])
+    (fresh / "one.txt").write_bytes(b"one\nand more\n")
+    staged = git.diff(fresh, "one.txt", "staged")
+    assert "+one\n" in staged and "and more" not in staged
+    assert "+and more\n" in git.diff(fresh, "one.txt", "worktree")
+    assert git.diff(fresh, "one.txt") is None  # (no HEAD: the whole file is the change)
+    git.unstage(fresh, ["one.txt"])  # (git's own `rm --cached` refuses a changed file)
+    seen = git.state(fresh)
+    assert (seen["staged"], paths(seen["untracked"])) == ([], [("one.txt", "?")])
+    assert (fresh / "one.txt").read_bytes() == b"one\nand more\n"
+
+
+@pytest.mark.parametrize(
+    "marker", ["rebase-merge", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"]
+)
+def test_the_last_commit_is_not_taken_back_while_something_is_under_way(repo, marker):
+    (repo / "a.txt").write_bytes(b"x\n")
+    run(repo, "commit", "-q", "-am", "second")
+    head = run(repo, "rev-parse", "HEAD")
+    if marker == "rebase-merge":
+        (repo / ".git" / marker).mkdir()
+    else:
+        (repo / ".git" / marker).write_text(head)
+    assert "is under way in the repository" in refused(git.undo_commit, repo)
+    assert run(repo, "rev-parse", "HEAD") == head
 
 
 # --- the user's own commit -------------------------------------------------------------------

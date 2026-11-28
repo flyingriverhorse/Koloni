@@ -84,7 +84,7 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     send<{ left_out: string[] }>('stage', { paths, secrets_too: secretsToo }, ({ left_out: left }) => {
       if (left.length === 0) return
       ask(
-        `${names(left)} ${left.length === 1 ? 'looks like a secret' : 'look like secrets'} by name. Once committed, a secret stays in the repository's history. Stage anyway?`,
+        `${names(left)} may hold a secret (by its name, or it is a hard link to a file elsewhere). Once committed, a secret stays in the repository's history. Stage anyway?`,
         'Stage anyway',
         () => stage(left, true),
         'Leave out',
@@ -94,7 +94,7 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     send<GitDiscarded>('discard', { paths, for_good: forGood }, done => {
       if (done.not_kept.length > 0)
         ask(
-          `KOLONİ cannot bring ${names(done.not_kept)} back once discarded (too big, a link or a secret). Discard for good?`,
+          `KOLONİ cannot bring ${names(done.not_kept)} back once discarded (too big, a link, a secret, or more at once than it keeps). Discard for good?`,
           'Discard for good',
           () => discard(paths, true),
           'Keep',

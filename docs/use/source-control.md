@@ -41,7 +41,7 @@ the page; **↻** reads it now.
   commit instead (its message, and whatever is staged) - only while that commit is on no remote;
   **Skip the repository's commit hooks** commits without them, this once; **Undo last commit** takes the
   last commit back and keeps its changes staged - only a commit that is on no remote, is not a merge and
-  is not the repository's first.
+  is not the repository's first, and not while a merge, a rebase or the like is under way.
 - Where git does not know who you are, the bar asks for a name and an e-mail and saves them for this
   repository alone (`git config --local`); until then nothing is committed.
 
@@ -55,11 +55,17 @@ over what the discard left: if the file was written since, KOLONİ does not writ
 KOLONİ keeps the newest 200 discards of a project, 64 MB together; older ones go as new ones come.
 
 Some things it does not keep, and asks before discarding - "KOLONİ cannot bring … back once discarded
-(too big, a link or a secret). Discard for good?":
+(too big, a link, a secret, or more at once than it keeps). Discard for good?":
 
 - a file over 1 MB,
 - a link, and a file that has another name elsewhere on the disk (a hard link),
-- a secret by its name.
+- a secret by its name, or one that had a secret's name before it was renamed,
+- of one click, what is past 200 files or 64 MB together.
+
+A discard does not run the repository's hooks (a `post-checkout` hook would run at each file); its filters
+run, so a file comes back as a checkout would write it. If KOLONİ was stopped in the middle of a discard,
+the row is still under **Discarded**: **Bring back** looks at the file first, brings it back where it was
+thrown away, and just drops the row where it was not.
 
 **Discard all changes** asks first.
 
@@ -68,7 +74,9 @@ Some things it does not keep, and asks before discarding - "KOLONİ cannot bring
 A file whose name is a secret's (`.env`, a key; [the security model](../security/model.md)) is listed with
 "secret · diff hidden". Its diff is never shown, its bytes are never kept by KOLONİ, and it is not staged
 without your word: **Stage all except secrets** leaves it out, and its own **+** asks first - "once
-committed, a secret stays in the repository's history".
+committed, a secret stays in the repository's history". A file that has another name elsewhere on the
+disk (a hard link) is asked about the same way, whatever it is called: the other name may be a key. A file
+reached through a link out of the project is not staged at all.
 
 ## While agents work
 

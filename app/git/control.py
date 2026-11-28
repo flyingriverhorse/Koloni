@@ -16,12 +16,20 @@ import re
 import stat
 import sys
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TypedDict
 
 from app import git as core
 from app.project_view import _is_link
-from app.workspace import DEVICES, has_other_names, in_scratch, is_secret, stray_in_koloni
+from app.workspace import (
+    DEVICES,
+    _name,
+    has_other_names,
+    in_scratch,
+    is_secret,
+    stray_in_koloni,
+    write_bytes,
+)
 
 NOT_A_PATH = "not a path of the project"
 NO_IDENTITY = "git does not know who commits here: say a name and an e-mail for this repository"
@@ -34,9 +42,23 @@ A_MERGE = "the last commit is a merge: undo it with git itself"
 CHANGED_SINCE = "it changed since you discarded it: KOLONİ will not write over that"
 NO_ANSWER_HERE = "git does not answer in this folder"
 NOT_LISTED = "not a file the repository lists there"
-NOT_KEPT = "KOLONİ cannot bring these back once discarded (too big, a link or a secret)"
+NOT_KEPT = (
+    "KOLONİ cannot bring these back once discarded (too big, a link, a secret, or more at once "
+    "than it keeps)"
+)
+BECAME_A_FOLDER = "it became a folder while it was staged: nothing of it is staged"
+NOT_WRITTEN = "it could not be written"
 # The most of one discarded file KOLONİ keeps to bring back (a bigger one is gone for good).
 DISCARD_MOST = 1024 * 1024
+# What a project keeps of its discards to bring back: the newest `DISCARDS_KEPT`, of at most
+# `DISCARDS_BYTES` together - older ones go as new ones come, and of one request what does not
+# fit is not kept (asked about first, as a file too big is).
+DISCARDS_KEPT = 200
+DISCARDS_BYTES = 64 * 1024 * 1024
+# `left` of a record whose discard has not ended; and of a path where something stands that is
+# no plain file, or cannot be read: nothing is brought back over that.
+PENDING = "pending"
+OTHER = "other"
 IDENTITY_CHARS = 200
 # `status --show-stash` says the stashes in its v2 form since this git; before, none.
 STASH_COUNTED = (2, 35)
@@ -52,25 +74,34 @@ class Discarded(TypedDict):
     mode: int
     kept: bool  # whether `put_back` can bring it back
     gone: bool  # whether `discard` threw it away
-    left: str | None  # the sha256 of what stands there after the discard; None: no file
+    # The sha256 of what stands there after the discard; None: no file; `OTHER`; `PENDING` until
+    # `discard` has looked.
+    left: str | None
 
 
 def _rel(rel: str) -> str:
-    """A path of the project as git names it: relative, with `/`, no `.` or `..` in it, no
-    control character - and on Windows nothing it would open as something else (a drive, a
-    device's name, a part that ends in a dot or a space), as `views._vetted` has it."""
-    parts = PurePosixPath(rel.replace("\\", "/")).parts
+    """A path of the project as git names it: relative, with `/`, no empty part, `.` or `..` in
+    it, no control character, nothing of git's own folder (`.git`, in any spelling Windows
+    opens as it) or of KOLONİ's (`_hidden`) - and on Windows nothing it would open as something
+    else (a drive, a device's name, a part that ends in a dot or a space), as `views._vetted`
+    has it. (Elsewhere a backslash is a character of a name.)"""
+    named = rel.replace("\\", "/") if sys.platform == "win32" else rel
+    parts = named.split("/")
     odd = sys.platform == "win32" and any(
         ":" in part or part.endswith((".", " ")) or DEVICES.fullmatch(part) for part in parts
     )
     if (
-        not parts
-        or odd
-        or parts[0] == "/"
-        or any(part in (".", "..") or any(ord(c) < 32 for c in part) for part in parts)
+        odd
+        or core._hidden(named)
+        or any(
+            part in ("", ".", "..")
+            or _name(part) in (".git", "git~1")
+            or any(ord(c) < 32 for c in part)
+            for part in parts
+        )
     ):
         raise core.Refused(f"{core.NOT_A_PATH}: {rel[:200]!r}")
-    return "/".join(parts)
+    return named
 
 
 def _hidden(rel: str) -> bool:
@@ -114,8 +145,11 @@ def set_identity(project: Path, name: str, email: str) -> dict:
     return {"name": name, "email": email}
 
 
-def _entry(path: str, letter: str, was: str | None = None) -> dict:
-    return {"path": path, "letter": letter, "from": was, "secret": is_secret(path)}
+def _entry(path: str, letter: str, was: str | None = None, shown: bool = True) -> dict:
+    """One file of a list. A secret by its name - or by the name it had (`was`): renamed, its
+    bytes are the same. `shown` False: the old name is not said (it is said on the other list)."""
+    secret = is_secret(path) or bool(was and is_secret(was))
+    return {"path": path, "letter": letter, "from": was if shown else None, "secret": secret}
 
 
 def _branch_line(seen: dict, field: str) -> None:
@@ -170,7 +204,7 @@ def _parsed(listed: str) -> dict:
             if xy[0] != ".":
                 seen["staged"].append(core._entry(path, xy[0], was))
             if xy[1] != ".":
-                seen["changed"].append(core._entry(path, xy[1], was if xy[0] == "." else None))
+                seen["changed"].append(core._entry(path, xy[1], was, xy[0] == "."))
     for name in ("staged", "changed", "untracked", "conflicted"):
         seen[name].sort(key=lambda one: one["path"])
     return seen
@@ -228,43 +262,65 @@ def _done(project: Path, git: str, what: str, paths: list[str], *args: str) -> N
         raise core.Refused(f"git {what} failed: {core._text(out, said)[-core.TAIL :]}")
 
 
-def _listed_in(project: Path, paths: list[str], *lists: str) -> list[str]:
+def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str], set[str]]:
     """These paths, each one a file `state` lists in one of `lists` - Refused otherwise, before
-    anything is done: a folder would bring every file in it, a secret too."""
+    anything is done: a folder would bring every file in it, a secret too. With them, the ones
+    that are secrets by their name (`_entry`)."""
     paths = list(dict.fromkeys(core._rel(path) for path in paths))
     seen = core.state(project)
     if seen is None:
         raise core.Refused(core.NO_ANSWER_HERE)
-    known = {one[key] for name in lists for one in seen[name] for key in ("path", "from")}
+    entries = [one for name in lists for one in seen[name]]
+    known = {one[key] for one in entries for key in ("path", "from")}
     if strange := [path for path in paths if path not in known]:
         raise core.Refused(f"{core.NOT_LISTED}: {', '.join(strange)[:500]}")
-    return paths
+    return paths, {one["path"] for one in entries if one["secret"]}
+
+
+def _only_those(project: Path, git: str, asked: list[str]) -> None:
+    """After an add: nothing under one of the paths asked for is staged - a file that became a
+    folder between the look and the add would have brought all that is in it. What it brought
+    is taken out again, and the add Refused."""
+    code, out, _said = core._in(project, git, "diff", "--cached", "--name-only", "-z")
+    names = out.decode("utf-8", "surrogateescape").split("\0") if code == 0 else []
+    under = [name for name in names if any(name.startswith(f"{path}/") for path in asked)]
+    if under:
+        core._done(project, git, "reset", under, "reset", "-q")
+        raise core.Refused(core.BECAME_A_FOLDER)
 
 
 def stage(project: Path, paths: list[str], secrets_too: bool = False) -> list[str]:
     """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
-    resolved by it). Each is a file `state` lists as changed, untracked or in conflict. A secret
-    by its name is left out unless `secrets_too` says the user was asked: the paths left out."""
-    paths = core._listed_in(project, paths, "changed", "untracked", "conflicted")
-    left = [] if secrets_too else [path for path in paths if is_secret(path)]
+    resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
+    through no link. A secret by its name, and a file that has another name elsewhere (a hard
+    link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
+    asked: the paths left out."""
+    paths, secret = core._listed_in(project, paths, "changed", "untracked", "conflicted")
+    places = {path: core._inside(project, path, last_too=False) for path in paths}
+    left = [
+        path
+        for path in paths
+        if not secrets_too and (path in secret or has_other_names(places[path]))
+    ]
     take = [path for path in paths if path not in left]
     if take:
         git, _folder = core.repository(project)
         core._done(project, git, "add", take, "add", "--all")
+        core._only_those(project, git, take)
     return left
 
 
 def unstage(project: Path, paths: list[str]) -> None:
     """Take these files out of what is staged (each one `state` lists as staged, or a renamed
     one's old name); the folder's files stay as they are."""
-    paths = core._listed_in(project, paths, "staged")
+    paths, _secret = core._listed_in(project, paths, "staged")
     if not paths:
         return
     git, _folder = core.repository(project)
     if core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")[0] == 0:
         core._done(project, git, "restore --staged", paths, "restore", "--staged")
-    else:  # (no commit yet: nothing to restore from)
-        core._done(project, git, "rm --cached", paths, "rm", "--cached", "-q")
+    else:  # (no commit yet: nothing to restore from - and `rm --cached` refuses a changed file)
+        core._done(project, git, "reset", paths, "reset", "-q")
 
 
 def _inside(project: Path, rel: str, last_too: bool = True) -> Path:
@@ -281,31 +337,57 @@ def _inside(project: Path, rel: str, last_too: bool = True) -> Path:
 
 
 def _sha(place: Path) -> str | None:
-    """The sha256 of the file there; None where there is nothing, "other" for what is no file
-    (a link is not followed)."""
+    """The sha256 of the file there, read a piece at a time; None where there is nothing,
+    `OTHER` for what is no plain file (a link is not followed) or cannot be read."""
+    digest = hashlib.sha256()
     try:
-        found = place.lstat()
+        if not stat.S_ISREG(place.lstat().st_mode):
+            return core.OTHER
+        with open(place, "rb") as file:
+            while piece := file.read(1024 * 1024):
+                digest.update(piece)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:
+        return core.OTHER
+    return digest.hexdigest()
+
+
+def _kept_bytes(place: Path) -> bytes | None:
+    """A plain file's bytes, for KOLONİ to keep - None for what it does not keep: over
+    `DISCARD_MOST`, no plain file, a file with another name (a hard link: the other may be a
+    key anywhere). Looked at and read through one handle, which follows no link where the
+    system can be told so: what is looked at is what is read, and no more than the most.
+    shortcut: Windows cannot be told not to follow a link at an open; a link put there between
+    the look and the open is followed. Open it by handle (CreateFile, no reparse) if that bites."""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        if not stat.S_ISREG(place.lstat().st_mode):
+            return None
+        with os.fdopen(os.open(place, flags), "rb") as file:
+            found = os.fstat(file.fileno())
+            plain = stat.S_ISREG(found.st_mode) and found.st_nlink == 1
+            if not plain or found.st_size > core.DISCARD_MOST:
+                return None
+            data = file.read(core.DISCARD_MOST + 1)
     except OSError:
         return None
-    if not stat.S_ISREG(found.st_mode):
-        return "other"
-    return hashlib.sha256(place.read_bytes()).hexdigest()
+    return data if len(data) <= core.DISCARD_MOST else None
 
 
-def _thrown(project: Path, path: str, kind: str) -> Discarded:
-    """What a discard would throw away of one path, read and nothing touched. Not kept: what is
-    over `DISCARD_MOST`, no plain file, a file with another name (a hard link: the other may be
-    a key anywhere) and a secret by its name - KOLONİ holds no copy of those."""
+def _thrown(project: Path, path: str, kind: str, keep: bool) -> Discarded:
+    """What a discard would throw away of one path, read and nothing touched. `keep` False: its
+    bytes are not read (a secret; more than is kept at once)."""
     place = core._inside(project, path, last_too=False)
-    content, mode, kept = None, 0, kind == "deleted"
+    mode = 0
     with contextlib.suppress(OSError):
         found = place.lstat()
-        mode = stat.S_IMODE(found.st_mode)
         if stat.S_ISDIR(found.st_mode):
             raise core.Refused(f"{path[:200]!r} is a folder: KOLONİ discards files")
-        plain = stat.S_ISREG(found.st_mode) and found.st_size <= core.DISCARD_MOST
-        if plain and not is_secret(path) and not has_other_names(place):
-            content, kept = place.read_bytes(), True
+        mode = stat.S_IMODE(found.st_mode)
+    content = core._kept_bytes(place) if keep else None
+    # (a deletion is kept by its being one: there is no file to read)
+    kept = content is not None or (keep and kind == "deleted" and core._sha(place) is None)
     return {
         "path": path,
         "kind": kind,
@@ -313,31 +395,43 @@ def _thrown(project: Path, path: str, kind: str) -> Discarded:
         "mode": mode,
         "kept": kept,
         "gone": False,
-        "left": None,
+        "left": core.PENDING,
     }
 
 
-def _kind(seen: dict, path: str) -> str:
-    """What a discard of this path throws away, by `state`'s lists."""
-    if any(one["path"] == path for one in seen["untracked"]):
-        return "untracked"
-    letter = next((one["letter"] for one in seen["changed"] if one["path"] == path), None)
-    if letter is None:
-        raise core.Refused(f"nothing unstaged to discard in {path[:200]!r}")
-    return "deleted" if letter == "D" else "changed"
+def _kind(seen: dict, path: str) -> tuple[str, bool]:
+    """What a discard of this path throws away, by `state`'s lists, and whether it is a secret."""
+    for one in seen["untracked"]:
+        if one["path"] == path:
+            return "untracked", one["secret"]
+    for one in seen["changed"]:
+        if one["path"] == path:
+            return ("deleted" if one["letter"] == "D" else "changed"), one["secret"]
+    raise core.Refused(f"nothing unstaged to discard in {path[:200]!r}")
 
 
 def thrown(project: Path, paths: list[str], for_good: bool = False) -> list[Discarded]:
     """What a discard of these paths would throw away, read and nothing touched: each one's
     record (`Discarded`), for the caller to keep before `discard` is asked - a discard whose
-    record was lost could not be brought back. What is not kept (`_thrown`) would be gone for
+    record was lost could not be brought back. Not kept: what is over `DISCARD_MOST`, no plain
+    file, a file with another name, a secret by its name - and, of one request, what is past
+    `DISCARDS_KEPT` files or `DISCARDS_BYTES` together (not even read). That would be gone for
     good, so it is refused (`NOT_KEPT` and the paths) unless `for_good` says the user was
     asked. Refused too for a path with nothing unstaged in it, and for a folder."""
     paths = list(dict.fromkeys(core._rel(path) for path in paths))
     seen = core.state(project)
     if seen is None:
         raise core.Refused(core.NO_ANSWER_HERE)
-    records = [core._thrown(project, path, core._kind(seen, path)) for path in paths]
+    records: list = []
+    size = 0
+    for path in paths:
+        kind, secret = core._kind(seen, path)
+        fits = len(records) < core.DISCARDS_KEPT and size <= core.DISCARDS_BYTES
+        one = core._thrown(project, path, kind, fits and not secret)
+        size += len(one["content"] or b"")
+        if size > core.DISCARDS_BYTES:  # (this one took it over)
+            one["content"], one["kept"] = None, False
+        records.append(one)
     lost = [one["path"] for one in records if not one["kept"]]
     if lost and not for_good:
         raise core.Refused(f"{core.NOT_KEPT}: {', '.join(lost)[:500]}")
@@ -355,13 +449,13 @@ def _as_read(project: Path, one: Discarded) -> bool:
     return core._sha(place) == hashlib.sha256(one["content"]).hexdigest()
 
 
-def _restored(project: Path, git: str, paths: list[str]) -> set[str]:
-    """`git restore --worktree` of these paths: the ones it did restore. One by one where git
-    refused them together (a file another program holds open), so the rest still go."""
+def _restored(project: Path, git: str, paths: list[str], hooks: tuple[str, ...]) -> set[str]:
+    """`git restore --worktree` of these paths: the ones git says it restored. One by one where
+    it refused them together (a file another program holds open), so the rest still go."""
     if not paths:
         return set()
     try:
-        core._done(project, git, "restore", paths, "restore", "--worktree")
+        core._done(project, git, "restore", paths, *hooks, "restore", "--worktree")
         return set(paths)
     except core.Refused:
         if len(paths) == 1:
@@ -369,54 +463,103 @@ def _restored(project: Path, git: str, paths: list[str]) -> set[str]:
     done = set()
     for path in paths:
         with contextlib.suppress(core.Refused):
-            core._done(project, git, "restore", [path], "restore", "--worktree")
+            core._done(project, git, "restore", [path], *hooks, "restore", "--worktree")
             done.add(path)
     return done
 
 
-def discard(project: Path, records: list[Discarded]) -> list[Discarded]:
+def _settled(project: Path, one: Discarded, tried: bool) -> None:
+    """How a record's file stands in the end, written into it: `left`, and whether it went - by
+    the file itself, not by what git said (git may write a file and then fail: a hook, a
+    filter): a kept one that was tried and is no longer what was read is gone, and its record
+    is to stay. One that was not tried - written since it was read - did not go."""
+    try:
+        place = core._inside(project, one["path"], last_too=False)
+        one["left"] = core._sha(place)
+        if tried and one["kept"]:
+            one["gone"] = one["gone"] or not core._as_read(project, one)
+    except (core.Refused, OSError):  # (a link stands on the way now: nothing is known of it)
+        one["left"], one["gone"] = core.OTHER, tried and (one["gone"] or one["kept"])
+
+
+def discard(project: Path, records: list[Discarded], no_hooks: Path) -> list[Discarded]:
     """Throw away what `thrown` read: a changed or deleted file goes back to what is staged of
     it (or to HEAD), an untracked one is deleted. Each record says whether it went (`gone`) -
     one written since it was read, or one git or the system would not let go, stays - and what
-    stands there now (`left`, for `put_back`)."""
+    stands there now (`left`, for `put_back`); it says so whatever happened meanwhile, an error
+    too (`_settled`): no record says "untouched" of a file that was thrown away.
+    The repository's hooks are not run (a post-checkout hook would run at the restore): git's
+    hooks folder is an empty one, made in `no_hooks` - a folder of KOLONİ's - for this alone.
+    Its filters are: a file comes back as a checkout would write it."""
     git, _folder = core.repository(project)
-    still = [one for one in records if core._as_read(project, one)]
-    restored = core._restored(
-        project, git, [one["path"] for one in still if one["kind"] != "untracked"]
-    )
-    for one in still:
-        place = core._inside(project, one["path"], last_too=False)
-        if one["kind"] == "untracked":
-            with contextlib.suppress(OSError):
-                place.unlink()
+    tried = [one for one in records if core._as_read(project, one)]
+    try:
+        no_hooks.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
+            restored = core._restored(
+                project,
+                git,
+                [one["path"] for one in tried if one["kind"] != "untracked"],
+                ("-c", f"core.hooksPath={empty}"),
+            )
+        for one in tried:
+            if one["kind"] != "untracked":
+                one["gone"] = one["path"] in restored
+                continue
+            with contextlib.suppress(OSError, core.Refused):
+                core._inside(project, one["path"], last_too=False).unlink()
                 one["gone"] = True
-        else:
-            one["gone"] = one["path"] in restored
-        one["left"] = core._sha(place)
+    finally:
+        for one in records:
+            core._settled(project, one, any(one is other for other in tried))
     return records
+
+
+def left_after(project: Path, rel: str, kind: str, content: bytes | None) -> str | None:
+    """For a record whose discard was cut short before what it left was written down (`PENDING`:
+    the server stopped): what stands at the path, where that is what a discard leaves - nothing,
+    of a new file; of a changed or deleted one, the file as it is staged (git finds nothing
+    unstaged in it). `PENDING` where the file is still what was read: nothing was thrown away.
+    Refused (`CHANGED_SINCE`) for anything else."""
+    rel = core._rel(rel)
+    now = core._sha(core._inside(project, rel, last_too=False))
+    if now == (None if content is None else hashlib.sha256(content).hexdigest()):
+        return core.PENDING
+    if kind == "untracked" and now is None:
+        return None
+    if kind != "untracked" and now != core.OTHER:
+        git, _folder = core.repository(project)
+        if core._in(project, git, "diff", "--quiet", "--no-ext-diff", "--", rel)[0] == 0:
+            return now
+    raise core.Refused(core.CHANGED_SINCE)
 
 
 def put_back(project: Path, rel: str, content: bytes | None, mode: int, left: str | None) -> None:
     """Bring a discarded change back (`discard`'s record): the file as it was thrown away -
     `content`, or no file where it was a deletion. Refused where the file is no longer as the
     discard left it (`left`): something was written there since. Never through a link, nor
-    into a file that has another name."""
+    into a file that has another name (`workspace.write_bytes`, as every write into a project)."""
     rel = core._rel(rel)
     place = core._inside(project, rel)
-    if core._sha(place) != left or left == "other" or has_other_names(place):
+    if left in (core.OTHER, core.PENDING) or core._sha(place) != left or has_other_names(place):
         raise core.Refused(core.CHANGED_SINCE)
-    if content is None:
-        place.unlink(missing_ok=True)
-        return
-    place.parent.mkdir(parents=True, exist_ok=True)
-    place.write_bytes(content)
-    if mode and os.name != "nt":
-        place.chmod(mode)
+    try:
+        if content is None:
+            place.unlink(missing_ok=True)
+            return
+        place.parent.mkdir(parents=True, exist_ok=True)
+        write_bytes(place, content)
+        if mode and os.name != "nt":
+            place.chmod(mode)
+    except OSError as error:
+        raise core.Refused(f"{core.NOT_WRITTEN}: {error.strerror or error}") from None
 
 
 def _pushed(project: Path, git: str) -> bool:
     """Whether HEAD is on a branch of a remote as git knows here (nothing is fetched)."""
-    code, out, _said = core._in(project, git, "branch", "--remotes", "--contains", "HEAD")
+    code, out, _said = core._in(
+        project, git, *core.NO_GRAPH, "branch", "--remotes", "--contains", "HEAD"
+    )
     return code != 0 or bool(out.strip())
 
 
@@ -483,8 +626,10 @@ def commit_own(
 def undo_commit(project: Path) -> str:
     """Take the last commit back and keep its changes staged (`git reset --soft HEAD~1`): the
     commit HEAD is at afterwards. Only a commit that is on no remote, is no merge and has one
-    before it."""
-    git, _folder = core.repository(project)
+    before it - and not while a merge, a rebase or the like is under way."""
+    git, folder = core.repository(project)
+    if under_way := core._under_way(folder):
+        raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
     code, out, _said = core._in(project, git, "rev-list", "--parents", "-n", "1", "HEAD")
     if code != 0:
         raise core.Refused(core.NO_COMMIT)

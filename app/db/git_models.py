@@ -12,9 +12,10 @@ from app.db.models import Base, new_id, now
 class GitDiscard(Base):
     """A change the user threw away from Source Control (0.1.11), kept to bring it back: the
     file's bytes as they were (None: it was a deletion - bringing it back deletes the file
-    again), its mode, and the sha256 of what the discard left there (None: no file) - it is
-    brought back only over that. Written before the file is touched; gone once brought back,
-    and the oldest of a project go as new ones come (`app.api.git.KEPT`)."""
+    again), its mode, and the sha256 of what the discard left there (None: no file; "pending"
+    until the discard has looked) - it is brought back only over that. Written before the file
+    is touched; gone once brought back, and the oldest of a project go as new ones come
+    (`git.DISCARDS_KEPT`)."""
 
     __tablename__ = "git_discards"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
