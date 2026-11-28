@@ -592,7 +592,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   expect(screen.queryByText(/^Reading the day…$|^The day could not be read/)).toBeNull()
 })
 
-test("the top bar's pill says what the Lead decided for you when nothing waits; it opens and shuts Ready for you, but not on the Work page - there it shows its tab", async () => {
+test('the top bar has no Ready pill (0.1.11): what the Lead decided for you is the chat’s line; Ready for you’s panel still opens over a page, but not on the Work page', async () => {
   const decided = question('q', 'r', {
     status: 'answered',
     answer: 'yes',
@@ -608,27 +608,24 @@ test("the top bar's pill says what the Lead decided for you when nothing waits; 
     }),
   )
   render(<App />)
-  const pill = await screen.findByRole('button', { name: '1 decided for you in this project' })
-  expect(pill).toHaveTextContent(/^1 decided$/)
-  expect(pill).toHaveAttribute('aria-expanded', 'false')
+  // What was decided for you is said in the chat, with the way to Ready for you - not in the top bar.
+  expect(await screen.findByText('1 thing was decided for you in this project.')).toBeInTheDocument()
+  const bar = within(screen.getByRole('banner'))
+  expect(bar.queryByRole('button', { name: /decided for you|waits? for you/ })).toBeNull()
+  expect(bar.queryByText(/^\d+ (decided|waits?)$/)).toBeNull()
+  expect(document.querySelector('.ready-pill')).toBeNull()
+  // The panel, as the chat's own openers show it (Open Ready for you, a card's details →): over the page.
   expect(document.getElementById('ready-panel')).toBeNull()
-  await userEvent.click(pill)
-  expect(pill).toHaveAttribute('aria-expanded', 'true')
+  act(() => useApp.getState().showReady(true))
   expect(document.getElementById('ready-panel')).not.toBeNull()
-  await userEvent.click(pill)
+  act(() => useApp.getState().showReady(false))
   expect(document.getElementById('ready-panel')).toBeNull()
-  await userEvent.click(pill)
+  // On the Work page the list itself is there: no panel over it.
+  act(() => useApp.getState().showReady(true))
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Work' }))
-  expect(pill).toHaveAttribute('aria-expanded', 'false')
-  expect(document.getElementById('ready-panel')).toBeNull()
-  await userEvent.click(pill)
   expect(useApp.getState().readyPanel.open).toBe(true)
   expect(document.getElementById('ready-panel')).toBeNull()
-  // (On To-do's tab the list is not in sight: the pill shows Ready for you's, not the panel over the page.)
-  await userEvent.click(screen.getByRole('tab', { name: /^To-do/ }))
-  await userEvent.click(pill)
   expect(screen.getByRole('tab', { name: /^Ready for you/ })).toHaveAttribute('aria-selected', 'true')
-  expect(document.getElementById('ready-panel')).toBeNull()
 })
 
 /** A command Full auto's judge refused in chat c, as the chat has it and as the project's decision log says it. */
@@ -659,14 +656,14 @@ function refusedByTheJudge() {
   return { refused, log: { rows: [row], judge_fine: 2, more: false } }
 }
 
-test("the pill counts a command Full auto's judge refused; the chat says it in one line, and Ready for you has its OK", async () => {
+test("a command Full auto's judge refused is counted: the chat says it in one line - Ready for you's panel too - and Ready for you has its OK", async () => {
   const { refused, log } = refusedByTheJudge()
   let seen = false
   const pages = emptyPages({
     '/api/conversations/c': { ...snapshot, runs: [run('r', 'completed')], commands: [refused] },
     '/api/projects/p/decisions': log,
     '/api/commands/k/seen': { ...refused, judged: { ...refused.judged, seen: true } },
-    // (K1: the pill, the chat's line and Not seen say the project's one count)
+    // (K1: the chat's line and Not seen say the project's one count)
     get '/api/projects/p/board'() {
       return { ...BOARD, decided: seen ? 0 : 1 }
     },
@@ -677,7 +674,8 @@ test("the pill counts a command Full auto's judge refused; the chat says it in o
   })
   vi.stubGlobal('fetch', read)
   render(<App />)
-  await userEvent.click(await screen.findByRole('button', { name: '1 decided for you in this project' }))
+  expect(await screen.findByText('1 thing was decided for you in this project.')).toBeInTheDocument()
+  act(() => useApp.getState().showReady(true))
   const panel = document.getElementById('ready-panel')!
   expect(within(panel).getByText('1 thing was decided for you in this project.')).toBeInTheDocument()
   await userEvent.click(within(panel).getByRole('button', { name: 'Open in Ready for you' }))
@@ -694,8 +692,11 @@ test("the pill counts a command Full auto's judge refused; the chat says it in o
   const calls = read.mock.calls as unknown as [string, RequestInit | undefined][]
   const asked = calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
   expect(asked).toContain('POST /api/commands/k/seen')
-  // (the project's board is read again after the OK - the pill has nothing more)
-  await vi.waitFor(() => expect(screen.queryByRole('button', { name: /decided for you/ })).toBeNull())
+  // (the project's board is read again after the OK - the chat's line has nothing more to say)
+  await userEvent.click(
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Canvas' }),
+  )
+  await vi.waitFor(() => expect(screen.queryByText(/decided for you in this project/)).toBeNull())
 })
 
 test("Usage's Today says the day's decisions in one line; Open in Ready for you brings its Decided for you in view, once", async () => {
@@ -711,7 +712,7 @@ test("Usage's Today says the day's decisions in one line; Open in Ready for you 
   )
   vi.stubGlobal('fetch', read)
   render(<App />)
-  await screen.findByRole('button', { name: '1 decided for you in this project' })
+  await screen.findByText('1 thing was decided for you in this project.')
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Usage'))
   expect(await screen.findByText("1 decision was made for you today, 1 of them you haven't seen.")).toBeInTheDocument()

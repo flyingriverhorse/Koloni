@@ -112,7 +112,7 @@ test('the box says who decided each, as Ready for you’s Decided for you does',
 
 test('a project’s chat says it in one line - no box -, and Ready for you opens at its Decided for you', async () => {
   const inProject = convState({ ...state, conversation })
-  // (K1: the project's count - Not seen's and the pill's, every chat's - not this chat's three)
+  // (K1: the project's count - Not seen's, every chat's - not this chat's three)
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 5 },
   })

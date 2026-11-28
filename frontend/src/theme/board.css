@@ -367,10 +367,9 @@
   font-family: var(--mono);
 }
 
-/* --- Ready for you (tek-ev §1): the top bar's pill, its panel from the right, its page ------------- */
+/* --- Ready for you (tek-ev §1): its panel from the right, its page ------------- */
 
-/* The one thing in the top bar that waits for you: a warning tag's colours, as a button; the budget near its limit too. */
-.ready-pill,
+/* The budget near its limit, in the top bar: a warning tag's colours, as a button. */
 .budget-pill {
   flex: none;
   padding: 1px 8px;
@@ -383,10 +382,6 @@
   font-weight: var(--weight-strong);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.ready-pill[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--warn) 30%, var(--panel));
 }
 
 /* Over any page, under the top bar, at the right; what does not fit scrolls in it. */

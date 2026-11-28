@@ -62,9 +62,7 @@ import type { Near } from './usage/limitsText'
 import { PlanUse } from './usage/PlanUse'
 import { ReadyPage, ReadyPanel } from './ready/ReadyViews'
 import { useReady } from './ready/useReady'
-import { READY_PANEL } from './ready/ready'
 import { waitingId } from './chat/waiting'
-import { useDecided } from './chat/DecidedLine'
 
 const HEALTH_POLL_MS = 15000
 // (A hash has no order: which of the two is newer is not known, so all three steps are said.)
@@ -176,13 +174,12 @@ export function App() {
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
   const away = useApp(s => s.away)
-  // What waits for your word anywhere (tek-ev §1): the pill, the rail's badge, the panel and the page.
+  // What waits for your word anywhere (tek-ev §1): the rail's badge, the panel and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
   const readyPanel = useApp(s => s.readyPanel)
   const readyTab = useApp(s => s.readyTab)
-  const { decided, where: decidedWhere } = useDecided(conv)
   const [view, setView] = useState<View>('canvas')
   // Whether you opened another page since KOLONİ opened: the morning never takes you off it (M1).
   const opened = useRef(false)
@@ -468,7 +465,7 @@ export function App() {
   // The open chat's main folder; none for a plain chat, whose pages of a folder say so (slice 86a).
   const project = projects.find(p => p.id === projectId) ?? null
   const settingsOpen = settingsWanted
-  // On the Work page itself the list is there: no panel over it, nor the same cards twice - the pill shows its tab.
+  // On the Work page itself the list is there: no panel over it, nor the same cards twice.
   const onReadyPage = view === 'ready' && !settingsOpen
   const panelShown = readyPanel.open && !onReadyPage
   const noFolder = (page: string) => (
@@ -559,29 +556,6 @@ export function App() {
     />
   )
 
-  /** Ready for you's pill, while something waits for you or was decided for you. */
-  const readyPill = () => {
-    const pillSaid =
-      waiting.length > 0
-        ? `${waiting.length} ${waiting.length === 1 ? 'waits' : 'wait'} for you`
-        : `${decided} decided for you ${decidedWhere}`
-    return (
-      (waiting.length > 0 || decided > 0) && (
-        <button
-          type="button"
-          className="ready-pill"
-          aria-label={pillSaid}
-          title={pillSaid}
-          aria-expanded={panelShown}
-          aria-controls={READY_PANEL}
-          onClick={() => (onReadyPage ? openReady() : useApp.getState().showReady(!readyPanel.open))}
-        >
-          {waiting.length > 0 ? `${waiting.length} ${waiting.length === 1 ? 'waits' : 'wait'}` : `${decided} decided`}
-        </button>
-      )
-    )
-  }
-
   /** The top bar: the folder, git, the title, where commands run, and what is said of the plans, the budget, the night and Stop. */
   const topBar = () => (
     <TopBar
@@ -623,11 +597,8 @@ export function App() {
           show('canvas')
         }}
       />
+      {/* (0.1.11: no Ready pill here any more - how many wait is the rail's Work badge, and the chat says its own.) */}
       <RunStatus conv={conv} connection={connection} />
-      {/* Ready for you's pill (tek-ev §1): how many wait for your word anywhere; it opens the panel, on every page.
-          (Nothing waits, but the Lead decided for you meanwhile: that is said, and its OK is in the panel too.) */}
-      {/* (Short, so that the bar keeps to one line with the turn's tokens down to 1250 px - B-174; its name says it whole.) */}
-      {readyPill()}
       <span ref={setBellIn} className="bell-slot" />
       <Help onFirstSteps={firstSteps} />
     </TopBar>
@@ -997,7 +968,7 @@ export function App() {
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
       onRefresh={useApp.getState().loadConversations}
-      // (What waits for your word: the pill's own rows - each chat's on its row, all of them counted in Now.)
+      // (What waits for your word: Ready for you's own rows - each chat's on its row, all of them counted in Now.)
       waiting={waiting}
       readChats={[...(conv ? [conv.conversation.id] : []), ...Object.keys(readyChats)]}
       onReady={openReady}

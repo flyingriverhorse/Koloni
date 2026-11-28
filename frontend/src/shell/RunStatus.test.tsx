@@ -4,15 +4,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { agent, convState, question, run } from '../test-fixtures'
 import { RunStatus } from './RunStatus'
 
-test('a turn waiting on a question waits for you: how many, and the way there, is the top bar’s Ready pill (tek-ev §1)', () => {
+test('a turn waiting on a question waits for you: the dot, with its word as its title - how many, and the way there, is the rail’s Work badge (tek-ev §1)', () => {
   const conv = convState({
     runs: [run('r', 'waiting_approval')],
     agents: [agent('r')],
     questions: [question('q', 'r')],
   })
   const { container } = render(<RunStatus conv={conv} connection="open" />)
-  // (The dot in the warning colour; the words are the pill’s, so the top bar says “waits” once.)
+  // (The dot in the warning colour, and no words in the bar: the top bar's Ready pill went in 0.1.11, the count is the rail's.)
   expect(container.querySelector('.tag-warn > .dot')).toBeInTheDocument()
+  expect(container.querySelector('.tag-warn')).toHaveAttribute('title', 'waits for you')
   expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
 })
 

@@ -5,8 +5,8 @@ import { expect, test } from './fixtures'
 import { OWN, contrasts, openFreshConversation, shot, setProject } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
-// K-bekleyenler, tek-ev §1: everything that waits for you is on Ready for you - the top bar's pill opens its panel,
-// the open chat's first - and answered from there: a question, a decision (a command), then the recipe's copy ready
+// K-bekleyenler, tek-ev §1: everything that waits for you is on Ready for you - the chat's line over it opens its
+// panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question, a decision (a command), then the recipe's copy ready
 // for Take in. Nothing leaves the machine: the fake model plays it.
 const RECIPE = 'Waits for you kb'
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'bekleyen-shots')
@@ -51,10 +51,15 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })
     // (Other chats of the run may wait too: the panel's This chat is this one's.)
-    const pill = page.locator('.ready-pill')
     const panel = page.getByRole('complementary', { name: /^Ready for you · \d+$/ })
-    await expect(pill).toHaveText(/^\d+ waits?$/, { timeout: 20_000 })
-    await pill.click()
+    // (the rail counts what waits anywhere; the chat's own line says its one, and opens the list)
+    await expect(page.getByRole('navigation', { name: 'Main' }).locator('.rail-badge')).toHaveText(/^\d+$/, {
+      timeout: 20_000,
+    })
+    const atWork = chat.locator('.at-work-line')
+    await expect(atWork).toContainText('1 waits for you', { timeout: 20_000 })
+    await atWork.click()
+    await chat.getByRole('button', { name: 'Open Ready for you' }).click()
     await expect(panel).toBeFocused()
     await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
 

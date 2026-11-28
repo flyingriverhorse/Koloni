@@ -77,10 +77,12 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await expect(chat.getByText('Run this command?')).toHaveCount(0)
   await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
   await expect(chat.locator('.tool-row', { hasText: refused })).toContainText('refused')
-  // (other chats of the run may wait too: the pill counts them)
-  const pill = page.locator('.ready-pill')
-  // (K1: the project's count, read with its board every 5 s - other chats of the e2e project may have theirs)
-  await expect(pill).toHaveText(/^(\d+ decided|\d+ waits?)$/, { timeout: 15_000 })
+  // (K1: the project's count, read with its board every 5 s - other chats of the e2e project may have theirs; the
+  // chat's line says it, and is the way to it: the top bar has no pill for it any more)
+  await expect(page.locator('.ready-pill')).toHaveCount(0)
+  await expect(chat.locator('.decided-line')).toContainText(/^\d+ things? (was|were) decided for you in this project/, {
+    timeout: 15_000,
+  })
   await chat.locator('.decided-line').getByRole('button', { name: 'Open in Ready for you' }).click()
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()

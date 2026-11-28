@@ -532,7 +532,7 @@ a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 202
   user." - and goes on. You
   see the sentence: the command's row says **refused**, with **KOLONİ's judge refused: …** under it, and
   Ready for you lists it in its **Decided for you** column with the judge's sentence until you click OK
-  (the top bar's pill says "1 decided" and opens it; so does the chat's one line about it). Where KOLONİ keeps the line (see **Its card**
+  (the chat's one line about it says "1 thing was decided for you in this project" and opens it). Where KOLONİ keeps the line (see **Its card**
   below for which lines it keeps), the same line is refused again in that turn without asking the model;
   any other line is asked about each time it runs. After **3** refusals in a row - counted for all its
   agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -

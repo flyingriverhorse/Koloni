@@ -32,7 +32,7 @@ interface Props {
   board?: Board | null
   /** Read the list again: by hand, as the page comes back into view, and every 30 s while it is shown. */
   onRefresh?: () => Promise<void>
-  /** What waits for your word anywhere - Ready for you's rows, the top bar's pill's number: each chat's own on its row. */
+  /** What waits for your word anywhere - Ready for you's rows, the rail's badge's number: each chat's own on its row. */
   waiting?: ReadyItem[]
   /** The chats Ready for you has read: what it does not list of them does not wait, whatever the Board still says. */
   readChats?: string[]

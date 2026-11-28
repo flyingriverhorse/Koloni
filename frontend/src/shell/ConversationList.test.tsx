@@ -732,7 +732,7 @@ test('the open chat is the current one, and each row’s button says Archive or 
   expect(screen.getByRole('button', { name: 'Archive Fix the greeting' })).toHaveTextContent(/^Archive$/)
 })
 
-/** Chat "x", whose agent asks to run a command and asks a question: two rows of Ready for you, as the pill counts them. */
+/** Chat "x", whose agent asks to run a command and asks a question: two rows of Ready for you, as the rail's badge counts them. */
 const asks = () =>
   readyItems({
     conv: null,
@@ -750,7 +750,7 @@ const asks = () =>
     away: null,
   })
 
-test('a chat’s row says what waits for your word in it - Ready for you’s own rows of it - and stands first; Now counts them as the pill does and goes to Ready', async () => {
+test('a chat’s row says what waits for your word in it - Ready for you’s own rows of it - and stands first; Now counts them as the rail’s badge does and goes to Ready', async () => {
   const items = asks()
   // (Both today: one group, the one that waits first in it.)
   const at = new Date().toISOString()
