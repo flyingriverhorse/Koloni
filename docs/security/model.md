@@ -117,7 +117,28 @@ In a git repository a job works on a branch of its own in a worktree of your rep
 its `.git` is yours. Its own `git push` is refused; what reaches the rest of your repository is
 parked. A script's push is set to fail there (git's `pushInsteadOf`), your branches, stash, tags,
 remotes and git's config are compared before and after the job, and its push in the morning goes up
-only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's - none
+only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's.
+Since 0.1.11 that push is done as the job ends where three things hold together: the job's
+Orchestrator asked for it with its git tool, KOLONİ's judge finds your own words ask for it, and
+KOLONİ's checks are green. Your words are what holds it: the task you wrote yourself (one whose
+text an agent changed and you approved, and a tree the Hive keeper drafted and you added, count as
+yours) and what you said in the half hour before you went away - that turn alone, each message
+newest first. The judge is the model of [Check what I said first](../use/permissions.md#check-what-i-said-first),
+asked only where that works in the project, with a question of the night's own (did you ask for
+this work to be pushed, or a pull request opened, once it is done?): it reads those words alone -
+never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
+words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
+what you wrote yourself (a task that quotes someone else's words): measured with haiku on the thirty
+sentences its question was worded with it read all rightly, which says little of a sentence it has not seen ([Known limits](../reference/known-limits.md#away-on-a-branch)).
+What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
+never main - and, where the job asked for one, the pull request a wrong yes to that question opens
+for it. With the judge off or not to be asked, the push waits - no pattern
+reads your words in its place -, and a rule or a preference that names a push or a pull request
+holds it back whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
+on the job's own files, and an agent that rewrites what your test command runs can make them
+green. Web switched off on the Tools page holds the push back; what your Run would show you first
+is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ
+knows - not a value of the project's own `.env` an agent copied onto its branch. None
 of these is a wall: a script in the job reaches your repository as you could. See
 [Known limits](../reference/known-limits.md#away-on-a-branch).
 

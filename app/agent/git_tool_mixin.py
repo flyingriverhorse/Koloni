@@ -231,8 +231,12 @@ class GitToolMixin:
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
         # (Its file tools and commands work in a copy - a To-do task's or a night job's branch, a
-        # recipe's copy: the project's own repository is not this turn's to stage, commit or push.)
+        # recipe's copy: the project's own repository is not this turn's to stage, commit or push.
+        # But a night job's push or pull request of its own branch: asked for here, done by KOLONİ
+        # as its turn ends, `AwayBranchMixin._job_asks` - never the project's checkout either.)
         if self._works_in(ctx):
+            if said := self._job_asks(ctx, action):
+                return "succeeded", said
             raise ToolError(IN_A_COPY)
         root = Path(ctx.root)
         try:

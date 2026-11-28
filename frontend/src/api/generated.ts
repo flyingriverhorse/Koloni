@@ -12342,6 +12342,8 @@ export interface components {
         WaitingOut: {
             /** Answer */
             answer: string | null;
+            /** By */
+            by?: string | null;
             /** Closed */
             closed: string | null;
             /** Conversation Id */

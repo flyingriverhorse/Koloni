@@ -403,10 +403,14 @@ def test_in_a_turn_that_works_in_a_copy_the_tool_is_not_the_project_s(
     client, model, cid, run_id = setup(
         make_client,
         repo,
-        acts({"action": "status"}, {"action": "commit", "message": "The task's work"}),
+        acts(
+            {"action": "status"},
+            {"action": "commit", "message": "The task's work"},
+            {"action": "push"},  # (taken as an ask in a night's job on its branch alone)
+        ),
     )
     wait_run(client, cid, run_id)
-    assert IN_A_COPY in told(model, 1) and IN_A_COPY in told(model, 2)
+    assert all(IN_A_COPY in told(model, at) for at in (1, 2, 3))
     assert run(repo, "rev-list", "--count", "HEAD") == "1"
     assert commands(client) == []
 

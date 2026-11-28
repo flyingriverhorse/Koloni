@@ -825,6 +825,10 @@ yours names it". It works only:
 - or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
   works as it did, and you may untick it and tick it again.
 
+While you're away it is also what reads your words for a job's push as the job ends, with a
+question of the night's own: where it works, a job's branch goes up only on its yes on a sentence
+of yours; where it does not, that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
+
 With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
 the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
 cover it - its run runs, its refusal refuses, and its ask (a condition of yours, "ask me first") keeps
@@ -979,9 +983,17 @@ can only read, search and ask you. It cannot write or run anything, at any level
 
 In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
 works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
-`commit` on that branch - runs at every level without a card. Its `git push` never runs: "KOLONİ pushes
-this branch when the user says yes: go on" - the push waits for your **Run** in the morning. Anything
-else of git (switching branches, reset, stash, fetch, config) is parked for you.
+`commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
+it is refused with no card. The push waits for your **Run** in the morning - unless the job's
+Orchestrator asked for it with its git tool, [Check what I said first](#check-what-i-said-first)'s judge
+finds your own words ask for it (the task you wrote, or what you said in the turn you went away on,
+where it still ran then or had ended at most 30 minutes before) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
+the path your Run takes
+([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
+opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a preference or
+a rule of yours that names a push or a pull request, checks that are not green or web switched off on the Tools page
+leave it waiting.
+Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
 
 KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks

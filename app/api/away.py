@@ -50,6 +50,8 @@ class WaitingOut(BaseModel):
     seq: int
     tip: str | None = None  # (a push's: the commit it pushes - its Run sends it back)
     opens_pr: bool | None = None  # (a push's: its Run opens a pull request too)
+    # (a push decided "run": "koloni" where KOLONİ pushed it as the job ended - no Run of theirs)
+    by: str | None = None
     place: Literal["copy", "project", "gone"] | None  # (a command's: where it would run)
     danger: str | None  # (its card's sentence)
     wrote: str | None  # (the file an agent wrote that it runs, by its path)

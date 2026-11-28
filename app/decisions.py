@@ -286,7 +286,8 @@ def _answer(
 
 def _pushed(session: Session, cid: str) -> str | None:
     """What Change and redo adds to in a job's chat whose branch went to origin (its push row you
-    said Run): that branch - KOLONİ's name for it, not an agent's word."""
+    said Run - or KOLONİ pushed as the job ended, `data["by"]`): that branch - KOLONİ's name for it,
+    not an agent's word."""
     data = session.scalar(
         select(Parked.data)
         .join(BacklogTask, BacklogTask.id == Parked.task_id)
@@ -294,8 +295,9 @@ def _pushed(session: Session, cid: str) -> str | None:
         .order_by(Parked.decided_at.desc())
         .limit(1)
     )
-    branch = (data or {}).get("branch")
-    return f"adds to the branch {branch} that you pushed" if branch else None
+    branch, by = (data or {}).get("branch"), (data or {}).get("by")
+    who = "KOLONİ pushed as the job ended" if by == "koloni" else "you pushed"
+    return f"adds to the branch {branch} that {who}" if branch else None
 
 
 def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | None) -> Decision:
