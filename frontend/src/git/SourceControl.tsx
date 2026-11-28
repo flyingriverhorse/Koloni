@@ -1,17 +1,20 @@
 import { ArrowCounterClockwise, ArrowsClockwise, GitBranch, Minus, Plus, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
-import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
 import { SECTIONS, gitRows, type Row } from '../shell/gitMap'
+import { usePanel } from '../shell/usePanel'
 import { useApp } from '../state/store'
 import { BranchPicker } from './BranchPicker'
 import {
   OPEN_CANVAS,
+  SCM_DIFF,
+  keepDiff,
   letterOf,
   listed,
+  mainOf,
   movedKey,
   names,
   requests,
@@ -20,15 +23,18 @@ import {
   useGit,
   useScm,
   useSwitch,
+  whyNot,
   type ScmList,
+  type Side,
 } from './scm'
 
 /**
  * Source Control (0.1.11): the project's own repository in a bar at the right, as an editor has it - what is staged
- * and what is not, each file's diff, stage and unstage, a discard KOLONİ keeps to bring back, your own commit and its
- * undo. Your clicks, on your repository: nothing here is an agent's doing, and nothing leaves the machine.
- * Read again as it opens, after each click, at a turn's end and as you come back to the page.
- * Fetch, Pull and Push are your own too, as you would type them: they are the only things here that reach a remote.
+ * and what is not, each file's diff (in the Workspace, as an editor opens it beside its bar), stage and unstage, a
+ * discard KOLONİ keeps to bring back, your own commit and its undo. Your clicks, on your repository: nothing here is
+ * an agent's doing, and nothing leaves the machine. Read again as it opens, after each click, at a turn's end and as
+ * you come back to the page.
+ * Sync, Publish, Fetch, Pull and Push are your own too, as you would type them: the only things here that reach a remote.
  * Under the file lists, folded: where the work is - the agents' copies, the other branches, what was said (it was
  * the top bar's map). The bar is opened from the strip at the page's right edge, which stands there beside every page
  * of the workspace while the project is a git repository - and the bar only with it.
@@ -138,12 +144,13 @@ type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: bo
  * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes.
  */
 function useActions(projectId: string, reload: () => void, ask: Ask) {
-  const [working, setWorking] = useState(false)
+  // (how many requests are on their way: a push sent after a commit or a pull is sent before the first one's end)
+  const [working, setWorking] = useState(0)
   const [said, setSaid] = useState<string | null>(null)
   // (what git said of a fetch, a pull or a push that went well)
   const [note, setNote] = useState<string | null>(null)
   const send = <T,>(path: string, body?: unknown, then?: (answer: T) => void) => {
-    setWorking(true)
+    setWorking(n => n + 1)
     setSaid(null)
     setNote(null)
     api
@@ -153,7 +160,7 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         error => setSaid(errorText(error)),
       )
       .finally(() => {
-        setWorking(false)
+        setWorking(n => n - 1)
         reload()
       })
   }
@@ -192,10 +199,15 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
   // (each yes is sent with the place it was asked about: it opens no other)
-  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean | string | null | undefined> = {}) =>
+  // `after`: once it went well - Sync's push after its pull; nothing after a refusal, nor after a "Not now".
+  const sync = (
+    path: 'fetch' | 'pull' | 'push',
+    body: Record<string, boolean | string | null | undefined> = {},
+    after?: () => void,
+  ) =>
     send<GitSynced>(path, body, answer => {
       const yes = (to: string) => () =>
-        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
+        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to }, after)
       if (answer.ask === 'publish')
         ask(
           `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
@@ -212,10 +224,13 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         )
       else if (answer.ask === 'protected')
         ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
-      else setNote(answer.said || 'Done: git had nothing to say.')
+      else {
+        setNote(answer.said || 'Done: git had nothing to say.')
+        after?.()
+      }
     })
   return {
-    working,
+    working: working > 0,
     said,
     note,
     sync,
@@ -318,7 +333,8 @@ function Repository({
   asking: ReactNode
 }) {
   const rest = unstaged(git)
-  const lists = { projectId, stamp }
+  // (the diff open in the Workspace follows what is true: closed where its file has nothing left on that side)
+  useEffect(() => keepDiff(git), [git])
   const discardAll = () =>
     ask(
       `Discard all ${rest.length} changes? KOLONİ keeps what it can, to bring back.`,
@@ -329,7 +345,12 @@ function Repository({
   return (
     <>
       <Branch projectId={projectId} git={git} />
-      <Sync git={git} actions={actions} />
+      {/* (what git said of a sync, a fetch, a pull or a push that went well) */}
+      {actions.note && (
+        <p role="status" className="muted scm-note scm-said">
+          {actions.note}
+        </p>
+      )}
       {git.under_way && <p className="scm-note">{git.under_way} is under way: finish or abort it with git.</p>}
       {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
       {!git.identity && <Identity projectId={projectId} onSaid={reload} />}
@@ -342,7 +363,6 @@ function Repository({
       )}
       {asking}
       <Files
-        {...lists}
         title="Staged changes"
         list="staged"
         entries={git.staged}
@@ -362,7 +382,6 @@ function Repository({
         )}
       />
       <Files
-        {...lists}
         title="In conflict"
         list="conflicted"
         entries={git.conflicted}
@@ -377,7 +396,6 @@ function Repository({
         )}
       />
       <Files
-        {...lists}
         title="Changes"
         list="unstaged"
         entries={rest}
@@ -582,10 +600,11 @@ function WorkRow({
 }
 
 /**
- * Fetch, Pull and Push, as you would type them - the only buttons here that reach a remote. Pull steps the branch
- * forward and no more; where your commits and the remote's have parted, "Pull, rebase" is offered beside it.
+ * Under More: Fetch, Pull and Push, as you would type them - with Sync and Publish the only buttons here that reach a
+ * remote. Pull steps the branch forward and no more; where your commits and the remote's have parted, "Pull, rebase" is
+ * offered beside it.
  */
-function Sync({ git, actions }: { git: GitState; actions: Actions }) {
+function SyncButtons({ git, actions }: { git: GitState; actions: Actions }) {
   if (!git.branch) return null
   const parted = !!git.ahead && !!git.behind
   const cannotPull = actions.working || !git.upstream || !!git.busy
@@ -615,13 +634,8 @@ function Sync({ git, actions }: { git: GitState; actions: Actions }) {
         </button>
       )}
       <button type="button" className="btn btn-small" disabled={actions.working} onClick={() => actions.sync('push')}>
-        {git.upstream ? `Push${git.ahead ? ` ↑${git.ahead}` : ''}` : 'Publish branch'}
+        Push{git.ahead ? ` ↑${git.ahead}` : ''}
       </button>
-      {actions.note && (
-        <p role="status" className="muted scm-note scm-said">
-          {actions.note}
-        </p>
-      )}
     </div>
   )
 }
@@ -656,28 +670,41 @@ function IconAction({
   )
 }
 
-/** One list of the bar, folded away while it is empty: its files, each with its letter, its buttons and - opened - its diff. */
+/**
+ * A file's diff, of one side, opened in the Workspace on the canvas (`SCM_DIFF`) - the bar closed first where it lies
+ * over the page - with what its row says: its path and the last agent on record of it.
+ */
+const openDiff = (one: GitEntry, side: Side) =>
+  makeWay(() => {
+    useScm.setState({ diff: { path: one.path, side, by: one.by ?? null } })
+    useApp.getState().openFiles(SCM_DIFF)
+  })
+
+/**
+ * One list of the bar, folded away while it is empty: its files, each with its letter and its buttons - in Staged
+ * changes and Changes those are in sight while the row is pointed at or holds the focus (theme/scm.css).
+ */
 function Files({
-  projectId,
-  stamp,
   title,
   list,
   entries,
   head,
   row,
 }: {
-  projectId: string
-  stamp: string
   title: string
   list: ScmList
   entries: GitEntry[]
   head?: ReactNode
   row: (entry: GitEntry) => ReactNode
 }) {
-  const [shown, setShown] = useState<string | null>(null)
+  const open = useScm(s => s.diff)
+  // (the diff is open where the Workspace shows the project, not a branch looked at)
+  const looking = useApp(s => s.filesOpen && s.filesRef === null)
   if (entries.length === 0) return null
+  // (one in conflict has no diff of one side)
+  const side = list === 'conflicted' ? null : list === 'staged' ? 'staged' : 'worktree'
   return (
-    <section className="scm-list" aria-label={title}>
+    <section className={`scm-list${side ? ' scm-hover' : ''}`} aria-label={title}>
       <h3 className="scm-title">
         <span className="kicker">{title}</span>
         <span className="tag">{entries.length}</span>
@@ -685,72 +712,66 @@ function Files({
         {head}
       </h3>
       <ul>
-        {entries.map(one => {
-          const { letter, words, tone } = letterOf(one)
-          // (a secret's diff is not shown; one in conflict has no diff of one side)
-          const hasDiff = !one.secret && list !== 'conflicted'
-          const open = hasDiff && shown === one.path
-          return (
-            <li key={one.path} className="scm-row">
-              <button
-                type="button"
-                className="scm-path mono"
-                aria-expanded={hasDiff ? open : undefined}
-                disabled={!hasDiff}
-                title={hasDiff ? `${one.path}: show what changed` : one.path}
-                onClick={() => setShown(open ? null : one.path)}
-              >
-                {one.path}
-              </button>
-              {one.was && <small className="muted">from {one.was}</small>}
-              {one.secret && <small className="scm-secret">secret · diff hidden</small>}
-              {one.by && (
-                <small
-                  className="muted"
-                  title={`${one.by.agent} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
-                >
-                  {one.by.agent} · {when(one.by.at)}
-                </small>
-              )}
-              <span className="scm-fill" />
-              {row(one)}
-              <span className={`scm-letter scm-${tone}`} title={words}>
-                {letter}
-              </span>
-              {open && (
-                <div className="scm-diff">
-                  <Diff
-                    projectId={projectId}
-                    path={one.path}
-                    side={list === 'staged' ? 'staged' : 'worktree'}
-                    stamp={stamp}
-                  />
-                </div>
-              )}
-            </li>
-          )
-        })}
+        {entries.map(one => (
+          <FileRow
+            key={one.path}
+            one={one}
+            side={side}
+            selected={looking && open?.side === side && open.path === one.path}
+          >
+            {row(one)}
+          </FileRow>
+        ))}
       </ul>
     </section>
   )
 }
 
-/** One file's diff, of one side: what is staged of it, or what is not staged yet. Why not, in a line. */
-function Diff({ projectId, path, side, stamp }: { projectId: string; path: string; side: string; stamp: string }) {
-  const [read, setRead] = useState<{ diff: string } | { failed: string } | null>(null)
-  useEffect(() => {
-    let gone = false
-    api.get<{ diff: string }>(`/projects/${projectId}/changes/diff?path=${encodeURIComponent(path)}&side=${side}`).then(
-      found => !gone && setRead(found),
-      error => !gone && setRead({ failed: errorText(error) }),
-    )
-    return () => {
-      gone = true
-    }
-  }, [projectId, path, side, stamp])
-  if (read === null) return null
-  if ('failed' in read) return <p className="muted scm-note">{read.failed}</p>
-  return <DiffView diff={read.diff} path={path} />
+/** A file of a list: its path (which opens its diff), what is said of it, its buttons, its letter. */
+function FileRow({
+  one,
+  side,
+  selected,
+  children,
+}: {
+  one: GitEntry
+  side: Side | null
+  selected: boolean
+  children: ReactNode
+}) {
+  const { letter, words, tone } = letterOf(one)
+  // (a secret's diff is not shown, nor asked for)
+  const diffed = side !== null && !one.secret
+  return (
+    <li className={`scm-row${selected ? ' scm-sel' : ''}`}>
+      <button
+        type="button"
+        className="scm-path mono"
+        data-diff={side ? `${side}:${one.path}` : undefined}
+        aria-current={selected || undefined}
+        disabled={!diffed}
+        title={diffed ? `${one.path}: its diff, in the Workspace` : one.path}
+        onClick={() => side && openDiff(one, side)}
+      >
+        {one.path}
+      </button>
+      {one.was && <small className="muted">from {one.was}</small>}
+      {one.secret && <small className="scm-secret">secret · diff hidden</small>}
+      {one.by && (
+        <small
+          className="muted"
+          title={`${one.by.agent} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
+        >
+          {one.by.agent} · {when(one.by.at)}
+        </small>
+      )}
+      <span className="scm-fill" />
+      {children}
+      <span className={`scm-letter scm-${tone}`} title={words}>
+        {letter}
+      </span>
+    </li>
+  )
 }
 
 /**
@@ -786,56 +807,60 @@ function AskOrchestrator({ git }: { git: GitState }) {
   )
 }
 
-/** The message and Commit; under More, what is used now and then: sign-off, amend, without the hooks, undo. */
+/** How a commit is made from the bar: as it is, signed off, amending the last one - and pushed once it is made. */
+type How = { amend?: boolean; signoff?: boolean; push?: boolean }
+
+/**
+ * The message; under it the one main button (▾ beside it: more ways to commit); under More, what is used now and then:
+ * without the hooks, undo, Fetch / Pull / Push, stash. Ctrl+Enter (⌘+Enter) in the message commits as the button would.
+ */
 function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
   const [message, setMessage] = useState('')
-  const [amend, setAmend] = useState(false)
-  const [signoff, setSignoff] = useState(false)
   const [noHooks, setNoHooks] = useState(false)
-  const count = git.staged.length
-  // (a merge whose conflicts are resolved is committed with nothing more staged)
-  const nothing = !amend && count === 0 && git.under_way !== 'a merge'
-  const why = !git.identity ? 'say who commits first' : nothing ? 'stage what the commit is to hold first' : undefined
-  const commit = () =>
-    actions.commit({ message, amend, signoff, hooks: !noHooks }, () => {
+  const why = whyNot(git, message)
+  const ready = !actions.working && why === undefined
+  const commit = (how: How = {}) =>
+    actions.commit({ message, amend: !!how.amend, signoff: !!how.signoff, hooks: !noHooks }, () => {
       setMessage('')
-      setAmend(false)
+      // (then the bar's own push, with its own questions: a "Not now" leaves the commit made and nothing pushed)
+      if (how.push) actions.sync('push')
     })
+  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
+    event.preventDefault()
+    // (ready: something staged, a message, someone to commit as - where the main button is Commit, and on)
+    if (ready) commit()
+  }
   return (
-    <form
-      className="scm-commit"
-      onSubmit={event => {
-        event.preventDefault()
-        commit()
-      }}
-    >
+    <div className="scm-commit">
       <textarea
         className="input"
         aria-label="Commit message"
-        placeholder="Message: what this commit does"
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        placeholder={`Message (Ctrl+Enter to commit${git.branch ? ` on "${git.branch}"` : ''})`}
         rows={2}
         maxLength={20000}
         value={message}
         onChange={event => setMessage(event.target.value)}
+        onKeyDown={onKey}
       />
-      <button
-        type="submit"
-        className="btn btn-primary"
-        disabled={actions.working || !message.trim() || why !== undefined}
-        title={why}
-      >
-        {amend ? 'Amend the last commit' : `Commit ${count} staged`}
-      </button>
+      <MainButton
+        git={git}
+        actions={actions}
+        why={why}
+        menu={[
+          ['Commit and push', ready, () => commit({ push: true })],
+          ['Commit, signed off', ready, () => commit({ signoff: true })],
+          [
+            'Amend the last commit',
+            !actions.working && whyNot(git, message, true) === undefined,
+            () => commit({ amend: true }),
+          ],
+        ]}
+        onCommit={() => commit()}
+      />
       <details className="scm-more">
         <summary>More</summary>
-        <label>
-          <input type="checkbox" checked={signoff} onChange={event => setSignoff(event.target.checked)} /> Sign off
-          (Signed-off-by)
-        </label>
-        <label>
-          <input type="checkbox" checked={amend} onChange={event => setAmend(event.target.checked)} /> Amend the last
-          commit (only while it is on no remote)
-        </label>
         <label>
           <input type="checkbox" checked={noHooks} onChange={event => setNoHooks(event.target.checked)} /> Skip the
           repository's commit hooks
@@ -849,9 +874,151 @@ function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
         >
           Undo last commit
         </button>
+        <SyncButtons git={git} actions={actions} />
         <StashButtons git={git} actions={actions} />
       </details>
-    </form>
+    </div>
+  )
+}
+
+/** A way to commit in the ▾ menu: its words, whether it can be done now, what it does. */
+type Way = [name: string, can: boolean, act: () => void]
+
+/**
+ * The one main button: Commit N staged; with nothing staged, Sync Changes where the branch is ahead or behind, Publish
+ * branch where it is on no remote; else Commit, off - why, under it. ▾ beside it: more ways to commit, whichever it is.
+ */
+function MainButton({
+  git,
+  actions,
+  why,
+  menu,
+  onCommit,
+}: {
+  git: GitState
+  actions: Actions
+  why: string | undefined
+  menu: Way[]
+  onCommit: () => void
+}) {
+  const reason = useId()
+  const main = mainOf(git)
+  const off = main === 'commit' && why !== undefined
+  return (
+    <>
+      <div className="scm-go">
+        {main === 'commit' && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={actions.working || off}
+            aria-describedby={off ? reason : undefined}
+            onClick={onCommit}
+          >
+            <span aria-hidden>✓ </span>Commit {git.staged.length} staged
+          </button>
+        )}
+        {main === 'sync' && <SyncChanges git={git} actions={actions} />}
+        {main === 'publish' && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={actions.working}
+            title="git push: the branch goes to the remote for the first time - asked first"
+            onClick={() => actions.sync('push')}
+          >
+            Publish branch
+          </button>
+        )}
+        <CommitMenu ways={menu} />
+      </div>
+      {off && (
+        <small id={reason} className="muted scm-note">
+          {why}
+        </small>
+      )}
+    </>
+  )
+}
+
+/**
+ * Sync Changes: the existing pull where the branch is behind (a plain step forward), then the existing push where it
+ * is ahead - each with its own questions. A pull refused pushes nothing; it waits while an agent works in the project.
+ */
+function SyncChanges({ git, actions }: { git: GitState; actions: Actions }) {
+  const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
+  const busy = behind > 0 ? git.busy : null
+  const push = ahead > 0 ? () => actions.sync('push') : undefined
+  return (
+    <button
+      type="button"
+      className="btn btn-primary"
+      disabled={actions.working || !!busy}
+      title={busy ?? 'git pull --ff-only where it is behind, then git push where it is ahead'}
+      onClick={() => (behind > 0 ? actions.sync('pull', {}, push) : push?.())}
+    >
+      Sync Changes ↑{ahead} ↓{behind}
+    </button>
+  )
+}
+
+/** Up and down move between a menu's items (as memory/records.tsx's menus do). */
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  const step = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[event.key]
+  if (!step) return
+  event.preventDefault()
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  const at = items.indexOf(document.activeElement as HTMLElement)
+  items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length]?.focus()
+}
+
+/**
+ * ▾ beside the main button: more ways to commit, as a small menu (`usePanel`: Esc or a click elsewhere closes it, the
+ * focus back on ▾). One that cannot be done now stays in the list, off, and says nothing when picked.
+ */
+function CommitMenu({ ways }: { ways: Way[] }) {
+  const { open, setOpen, close, button, panel } = usePanel()
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="btn btn-primary scm-ways"
+        aria-label="More ways to commit"
+        title="Commit and push · signed off · amend the last commit"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        <span aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div
+          ref={panel}
+          tabIndex={-1}
+          className="allow-list-panel msg-menu scm-menu"
+          role="menu"
+          aria-label="More ways to commit"
+          onKeyDown={moveFocus}
+        >
+          {ways.map(([name, can, act]) => (
+            <button
+              key={name}
+              type="button"
+              role="menuitem"
+              aria-disabled={!can || undefined}
+              onClick={() => {
+                if (!can) return
+                close()
+                act()
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 

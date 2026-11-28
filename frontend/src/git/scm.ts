@@ -23,7 +23,23 @@ interface Scm {
   watching: number
   /** "Show git" asked for the bar: its heading takes the focus as it is drawn (or at once, open already). */
   focusAsked: boolean
+  /** The file whose diff the bar opened in the Workspace (`SCM_DIFF`), until it is closed there or has none left. */
+  diff: ScmDiff | null
 }
+
+/** Which side of a file a diff of the bar shows: what is staged of it, or what is not staged yet - and in words. */
+export type Side = 'staged' | 'worktree'
+export const SIDE_WORDS: Record<Side, string> = { staged: 'Staged', worktree: 'Changes' }
+
+/** A file's diff the bar opened: its path, its side, the last agent on record of changing it (as its row says). */
+export interface ScmDiff {
+  path: string
+  side: Side
+  by: GitEntry['by']
+}
+
+/** The Workspace's tab of the bar's diff: one, the file clicked last - as an editor's preview tab is. */
+export const SCM_DIFF = 'scm:diff'
 
 /**
  * Whether the Source Control bar is open - remembered on this machine, as a pane's width is - and the project's git
@@ -41,7 +57,50 @@ export const useScm = create<Scm>()(set => ({
   readAgain: () => set(s => ({ asked: s.asked + 1 })),
   watching: 0,
   focusAsked: false,
+  diff: null,
 }))
+
+/**
+ * The bar's diff closed - its ✕, or the Workspace closed under it: the focus back on its row while the bar is open;
+ * `else`: where it is not, on the strip's button (what it was on is gone).
+ */
+export function closeDiff(orElse = false) {
+  const was = useScm.getState().diff
+  if (!was) return
+  useScm.setState({ diff: null })
+  const key = `${was.side}:${was.path}`
+  // (after the Workspace gave the focus back to its own button: `ChatPanel`'s close)
+  requestAnimationFrame(() => {
+    const row = Array.from(document.querySelectorAll<HTMLElement>('.scm [data-diff]')).find(
+      one => one.dataset.diff === key,
+    )
+    ;(row ?? (orElse ? document.querySelector<HTMLElement>('.scm-strip button') : null))?.focus()
+  })
+}
+
+/** After a read of git: the bar's diff is closed where its file has nothing left on that side (staged, committed, discarded). */
+export function keepDiff(git: GitState) {
+  const open = useScm.getState().diff
+  const list = open?.side === 'staged' ? git.staged : unstaged(git)
+  if (open && !list.some(one => one.path === open.path)) useScm.setState({ diff: null })
+}
+
+/**
+ * The main button under the message box: Commit what is staged (or a merge whose conflicts are resolved); with nothing
+ * staged, Sync where the branch is ahead of or behind its upstream, Publish where it has none; else Commit, off.
+ */
+export function mainOf(git: GitState): 'commit' | 'sync' | 'publish' {
+  if (git.staged.length > 0 || git.under_way === 'a merge') return 'commit'
+  if (git.branch && git.upstream && (git.ahead || git.behind)) return 'sync'
+  return git.branch && !git.upstream && git.born ? 'publish' : 'commit'
+}
+
+/** Why a commit - an amend, with `amend` - cannot be made now, in words; undefined where it can. */
+export function whyNot(git: GitState, message: string, amend = false): string | undefined {
+  if (!git.identity) return 'Say who commits first.'
+  if (!amend && git.staged.length === 0 && git.under_way !== 'a merge') return 'Stage what the commit is to hold first.'
+  return message.trim() ? undefined : 'Write the message first.'
+}
 
 /** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
 /** Asked of the app by what the bar opens on the canvas (the inspector, the Workspace): the Canvas page shown. */

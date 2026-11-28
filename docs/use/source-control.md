@@ -7,13 +7,15 @@ Control**, and on it how many files changed. Click it to open the bar beside the
 bar's **✕**, to close it. It stays open as you move between pages, and is remembered on this machine. The
 strip, and the bar with it, is only there where the project's folder is the top folder of a git repository.
 In a narrow window the bar lies over the page; the strip keeps its place. There a button of the bar that opens
-something on the Canvas - **See changes**, **Take in…**, **Look** - closes the bar first, so that what it
-opens is in sight. What these open is on the Canvas page: from another page they take you there.
+something on the Canvas - a file's name (its diff), **See changes**, **Take in…**, **Look** - closes the bar
+first, so that what it opens is in sight. What these open is on the Canvas page: from another page they take
+you there.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
-Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
+Only **Sync Changes**, **Publish branch**, **Fetch**, **Pull** and **Push** reach a remote, and only when you
+press them.
 
-![The Source Control bar: the branch with Fetch, Pull and Push, the message box, the changed files with their letters and one file's diff](../images/source-control.png)
+![The Source Control bar beside the Workspace: the message box with Commit 1 staged and ▾, the staged file marked as the one open, and its staged diff in the Workspace, titled hello.py · Staged · main](../images/source-control.png)
 
 ## What it shows
 
@@ -42,8 +44,19 @@ Beside a file, "Coder · 22:16" names the last agent whose change of it KOLONİ 
 into the project, and when. It is not a claim about what is in the file now: you, or a command, may
 have changed it since. A file no agent's change reached has no name beside it.
 
-Click a file's name to see its diff under it: in **Staged changes** what the commit would change, in
-**Changes** what is not staged yet. A diff over 256 KB, or of a file that is not text, says so instead.
+Click a file's name to see its diff in the [Workspace](workspace.md) on the Canvas, as an editor opens it
+beside its Source Control: from **Staged changes** what the commit would change, from **Changes** what is not
+staged yet. It opens on one tab of its own - "calc.py (Staged)", "calc.py (Changes)" - which the next file you
+click takes over, titled with the file's path, the side, the branch and, where the row says so, the last agent
+on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The row is marked as the one open. The diff
+follows what you do in the bar: read again after each click, and closed once its file has nothing left on that
+side (staged, unstaged, committed or discarded). Its **✕**, the tab's own, or closing the Workspace (**Esc**)
+closes it; the keyboard's focus goes back to the file's row while the bar is open. A diff over 256 KB, or of a
+file that is not text, says so instead. A secret's diff is never opened, and a file in conflict has none.
+
+In **Staged changes** and **Changes** a row's buttons - **+**, **−**, **↶** - show while the pointer is over the
+row or the row holds the keyboard's focus (Tab from the file's name reaches them), and always on a touch screen;
+the letter and the list's own buttons always show.
 
 The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
 the page; **↻** reads it now.
@@ -85,8 +98,17 @@ in [the Workspace](workspace.md#branches).
 
 ## Fetch, pull and push
 
-Under the branch, three buttons do what you would type in a terminal, with your remote, your
-credentials and your hooks:
+Under the message box is one main button. With something staged it is **✓ Commit N staged**
+([Stage and commit](#stage-and-commit)). With nothing staged:
+
+- **Sync Changes ↑N ↓M**, where the branch is ahead of or behind its upstream: it pulls where it is behind (the
+  **Pull** below, a plain step forward), then pushes where it is ahead (the **Push** below) - each with its own
+  questions. A pull git refuses pushes nothing, and says why as a pull does.
+- **Publish branch**, where the branch is on no remote yet: the **Push** below, which asks first.
+- Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
+
+Under **More**, beside the commit's options, four buttons do what you would type in a terminal, with your
+remote, your credentials and your hooks:
 
 - **Fetch** (`git fetch`) reads what the remote has. No file of yours and no branch moves; the
   `↑ ↓` numbers are up to date afterwards.
@@ -98,7 +120,7 @@ credentials and your hooks:
   refuses, in its words. Pull waits while an agent works in the project.
 - **Push ↑N** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
   if the remote has moved on, git refuses and says so. Three pushes ask once more:
-    - a branch that is on no remote yet - the button reads **Publish branch**: "feat/halve is not on
+    - a branch that is on no remote yet - the main button reads **Publish branch**: "feat/halve is not on
       origin yet. Publish it there? It leaves this machine.";
     - a push that goes elsewhere than a plain `git push` would - an upstream of another name, or a
       remote your settings name for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`): "Push
@@ -107,7 +129,7 @@ credentials and your hooks:
       (A remote you added by hand may not have told git its default branch: then `main` and `master`
       are the ones asked about.)
 
-What git said is shown under the buttons; what it refused, as an error, in its words - a name and a
+What git said is shown under the branch; what it refused, as an error, in its words - a name and a
 password in an address taken out. A remote that would run a program (`ext::`) or use plain `http` is
 not reached, whatever the repository's settings allow; a missing credential fails instead of waiting
 for a prompt in a terminal, after at most two minutes.
@@ -116,13 +138,19 @@ for a prompt in a terminal, after at most two minutes.
 
 - **+** on a file stages it, **−** takes it out again. **Stage all except secrets** (the `+` on the
   **Changes** line) and **Unstage all** do the whole list.
-- Write a message and press **Commit N staged**. The commit is yours: your name and e-mail, your
-  repository's hooks.
-- Under **More**: **Sign off** adds a `Signed-off-by` line; **Amend the last commit** changes the last
-  commit instead (its message, and whatever is staged) - only while that commit is on no remote;
-  **Skip the repository's commit hooks** commits without them, this once; **Undo last commit** takes the
-  last commit back and keeps its changes staged - only a commit that is on no remote, is not a merge and
-  is not the repository's first, and not while a merge, a rebase or the like is under way.
+- Write a message - the box says `Message (Ctrl+Enter to commit on "main")` - and press **✓ Commit N
+  staged**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) in the box. The commit is yours: your name and e-mail,
+  your repository's hooks. Where the button is off - nothing staged, no message, git does not know who
+  you are - it says why under it, and the keys do nothing.
+- **▾** beside the main button opens more ways to commit (the arrow keys move, **Enter** picks, **Esc**
+  closes): **Commit and push** commits, then pushes as **Push** does - with its questions; a "Not now"
+  leaves the commit made and nothing pushed; **Commit, signed off** adds a `Signed-off-by` line;
+  **Amend the last commit** changes the last commit instead (its message, and whatever is staged, if
+  anything) - only while that commit is on no remote. One that cannot be made now is in the list, off.
+- Under **More**: **Skip the repository's commit hooks** commits without them, this once; **Undo last
+  commit** takes the last commit back and keeps its changes staged - only a commit that is on no remote,
+  is not a merge and is not the repository's first, and not while a merge, a rebase or the like is under
+  way.
 - Where git does not know who you are, the bar asks for a name and an e-mail and saves them for this
   repository alone (`git config --local`); until then nothing is committed.
 
@@ -283,6 +311,7 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
   settings add (`persistent-https`, a `codecommit::` helper and the like) is not used from here.
 - A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short: it runs to
   its end.
-- A file in conflict has no diff in the bar.
+- A file in conflict has no diff.
+- A Sync shows what git said of its push; what it said of the pull before it is not kept.
 - A request that does not come from KOLONİ's own page - a command an agent runs against the app's
   address, another site in your browser - stages, commits and discards nothing.

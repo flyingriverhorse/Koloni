@@ -173,45 +173,113 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   // (More folded again, as it was)
   await bar.locator('.scm-commit summary').click()
 
-  // One file's diff; a secret's is never asked for.
-  await changes.getByRole('button', { name: 'hello.py', exact: true }).click()
-  await expect(changes.locator('.scm-diff')).toContainText("print('hi there')")
+  // One file's diff opens in the Workspace on the canvas - wider than the bar, on the side of its list, titled with the
+  // path, the side and the branch - its row marked as the one open. A secret's is never asked for.
+  const hello = changes.getByRole('button', { name: 'hello.py', exact: true })
+  await hello.click()
+  const workspace = page.getByRole('region', { name: 'Workspace' })
+  const openTabs = workspace.getByRole('tablist', { name: 'Open files' })
+  await expect(openTabs.getByRole('tab', { name: 'hello.py (Changes)' })).toHaveAttribute('aria-selected', 'true')
+  await expect(workspace.locator('.changes-body')).toContainText("print('hi there')", READ)
+  await expect(workspace.locator('.view-where p')).toHaveText('hello.py · Changes · main')
+  await expect(hello).toHaveAttribute('aria-current', 'true')
+  await expect(bar.locator('.scm-diff')).toHaveCount(0)
+  const [diffBox, barBox] = [await workspace.boundingBox(), await bar.boundingBox()]
+  expect(diffBox?.width).toBeGreaterThan(barBox?.width as number)
   await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
-  await bar.screenshot({ path: path.join(SHOTS, 'changes-light.png') })
-  await page.evaluate(() => document.documentElement.classList.add('dark'))
-  await bar.screenshot({ path: path.join(SHOTS, 'changes-dark.png') })
-  await page.evaluate(() => document.documentElement.classList.remove('dark'))
 
-  // Stage and commit, as yourself.
+  // A row's buttons are out of sight till the row is pointed at or holds the focus (the one open: in sight); the
+  // letters and the list's own buttons always.
+  const opacity = (button: ReturnType<typeof bar.getByRole>) => () =>
+    button.evaluate(element => getComputedStyle(element).opacity)
+  const stageNotes = changes.getByRole('button', { name: 'Stage notes.md' })
+  await page.mouse.move(2, 2)
+  await expect.poll(opacity(stageNotes)).toBe('0')
+  await expect.poll(opacity(changes.getByRole('button', { name: 'Stage hello.py' }))).toBe('1')
+  await expect.poll(opacity(changes.getByRole('button', { name: 'Stage all except secrets' }))).toBe('1')
+  await changes.getByRole('listitem').filter({ hasText: 'notes.md' }).hover()
+  await expect.poll(opacity(stageNotes)).toBe('1')
+  await page.mouse.move(2, 2)
+  await expect.poll(opacity(stageNotes)).toBe('0')
+  await changes.getByRole('button', { name: 'notes.md', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(changes.getByRole('button', { name: 'Discard the changes in notes.md' })).toBeFocused()
+  await expect.poll(opacity(stageNotes)).toBe('1')
+
+  // Staged: nothing of it is left unstaged, so that side's diff closes; from Staged changes, its staged side opens.
   await bar.getByRole('button', { name: 'Stage hello.py' }).click()
   const staged = bar.getByRole('region', { name: 'Staged changes' })
   await expect(staged.getByRole('listitem')).toHaveText(['hello.pyM'])
-  await staged.getByRole('button', { name: 'hello.py', exact: true }).click()
-  await expect(staged.locator('.scm-diff')).toContainText("print('hi there')")
-  await bar.getByRole('textbox', { name: 'Commit message' }).fill('Say hi there')
+  await expect(openTabs.getByRole('tab')).toHaveCount(0, READ)
+  const stagedHello = staged.getByRole('button', { name: 'hello.py', exact: true })
+  await stagedHello.click()
+  await expect(openTabs.getByRole('tab', { name: 'hello.py (Staged)' })).toBeVisible()
+  await expect(workspace.locator('.view-where p')).toHaveText('hello.py · Staged · main')
+  await expect(workspace.locator('.changes-body')).toContainText("print('hi there')", READ)
+  const message = bar.getByRole('textbox', { name: 'Commit message' })
+  await expect(message).toHaveAttribute('placeholder', 'Message (Ctrl+Enter to commit on "main")')
+  await message.fill('Say hi there')
+  await page.mouse.move(2, 2)
   await page.screenshot({ path: path.join(SHOTS, 'page-light.png') })
   await bar.screenshot({ path: path.join(SHOTS, 'bar-light.png') })
-  // Every text of the bar stands out from what it is on, in both themes (contrast 4.5 or more).
+  // Every text of the bar and of the diff's title stands out from what it is on, in both themes (contrast 4.5 or more).
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
     const pieces = await bar.evaluate(contrasts)
     expect(pieces.length).toBeGreaterThanOrEqual(12)
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+    const title = await workspace.locator('.view-where').evaluate(contrasts)
+    expect(title.length).toBeGreaterThanOrEqual(2)
+    expect(title.filter(piece => piece.ratio < 4.5)).toEqual([])
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
-  await bar.getByRole('button', { name: 'Commit 1 staged' }).click()
+  // Its ✕ closes it, the focus back on its row; so does Esc in the Workspace, which it closes.
+  await workspace.getByRole('button', { name: 'Close the diff' }).click()
+  await expect(stagedHello).toBeFocused()
+  await expect(stagedHello).not.toHaveAttribute('aria-current')
+  await stagedHello.click()
+  await openTabs.getByRole('tab', { name: 'hello.py (Staged)' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(workspace).toBeHidden()
+  await expect(stagedHello).toBeFocused()
+
+  // Committed by Ctrl+Enter in the message, as yourself; the main button is then Sync Changes.
+  await message.press('Control+Enter')
   await expect(staged).toHaveCount(0)
-  await expect(bar.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
+  await expect(message).toHaveValue('')
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
+  await expect(bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })).toBeVisible(READ)
   // History, opened: the branch's last commits, newest first - the one just made on top.
   await bar.locator('.scm-history summary').click()
   const history = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
   await expect(history.first()).toContainText('Say hi there', READ)
   await expect(history.nth(1)).toContainText('first')
 
-  // One commit ahead of origin: Push says so, and asks once more before main - not now, and nothing is sent.
+  // ▾ beside it: more ways to commit - none can be made with nothing staged but the amend, which wants a message.
+  const ways = bar.getByRole('button', { name: 'More ways to commit' })
+  await ways.click()
+  const menu = page.getByRole('menu', { name: 'More ways to commit' })
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Commit and push',
+    'Commit, signed off',
+    'Amend the last commit',
+  ])
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await menu.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.keyboard.press('ArrowDown')
+  await expect(menu.getByRole('menuitem', { name: 'Commit and push' })).toBeFocused()
+  await page.screenshot({ path: path.join(SHOTS, 'menu-light.png') })
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(ways).toBeFocused()
+
+  // One commit ahead of origin: Push, under More, says so, and asks once more before main - not now, nothing is sent.
   await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
+  await bar.locator('.scm-commit summary').click()
   await bar.getByRole('button', { name: 'Push ↑1' }).click()
   const toMain = bar.getByRole('alertdialog')
   await expect(toMain).toContainText('Push straight to main on origin?')
@@ -219,6 +287,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   expect(git('rev-parse', 'origin/main')).toBe(git('rev-parse', 'HEAD~1'))
   await bar.getByRole('button', { name: 'Fetch' }).click()
   await expect(bar.getByRole('status')).toBeVisible()
+  await bar.locator('.scm-commit summary').click()
 
   // A discard KOLONİ keeps, and brings back.
   await bar.getByRole('button', { name: 'Discard the changes in notes.md' }).click()
@@ -242,12 +311,60 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await bar.getByRole('alertdialog').getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(REPO, '.env'))).toBe(true)
 
-  // Undo the commit: its change is staged again (its diff, opened before the commit, open again with it).
+  // Undo the commit: its change is staged again.
   await bar.getByText('More').click()
   await bar.getByRole('button', { name: 'Undo last commit' }).click()
   await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText([/^hello\.pyM/])
   expect(git('log', '-1', '--format=%s')).toBe('first')
   await expect(history.first()).toContainText('first', READ)
+  await bar.getByText('More').click()
+
+  // Sync Changes: made again and one ahead, it pushes - asked once more before main, and sent with the yes.
+  await message.fill('Say hi there')
+  await message.press('Control+Enter')
+  const sync = bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })
+  await expect(sync).toBeVisible(READ)
+  await page.mouse.move(2, 2)
+  await page.screenshot({ path: path.join(SHOTS, 'sync-light.png') })
+  await sync.click()
+  const syncAsked = bar.getByRole('alertdialog')
+  await expect(syncAsked).toContainText('Push straight to main on origin?')
+  await syncAsked.getByRole('button', { name: 'Push to main' }).click()
+  await expect(bar.getByRole('button', { name: 'Commit 0 staged' })).toBeVisible(READ)
+  expect(git('rev-parse', 'origin/main')).toBe(git('rev-parse', 'HEAD'))
+  // Nothing staged, nothing to sync: Commit, off - and why, in words, under it (both themes readable).
+  await expect(bar.getByRole('button', { name: 'Commit 0 staged' })).toBeDisabled()
+  await expect(bar.getByText('Stage what the commit is to hold first.')).toBeVisible()
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await bar.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // The remote moves on (another clone pushes): fetched, one behind - Sync pulls it, a plain step forward.
+  const other = `${REPO}-other`
+  rmSync(other, { recursive: true, force: true })
+  const otherGit = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', ...args], {
+      cwd: other,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+      stdio: 'pipe',
+    })
+  execFileSync('git', ['clone', '-q', ORIGIN, other], {
+    env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+    stdio: 'pipe',
+  })
+  writeFileSync(path.join(other, 'later.md'), 'from elsewhere\n')
+  otherGit('add', 'later.md')
+  otherGit('commit', '-q', '-m', 'From elsewhere')
+  otherGit('push', '-q', 'origin', 'main')
+  await bar.getByText('More').click()
+  await bar.getByRole('button', { name: 'Fetch' }).click()
+  await bar.getByText('More').click()
+  await bar.getByRole('button', { name: 'Sync Changes ↑0 ↓1' }).click({ timeout: READ.timeout })
+  await expect(bar.getByRole('button', { name: 'Commit 0 staged' })).toBeVisible(READ)
+  expect(git('log', '-1', '--format=%s')).toBe('From elsewhere')
+  expect(existsSync(path.join(REPO, 'later.md'))).toBe(true)
+  rmSync(other, { recursive: true, force: true })
 
   // The bar stays open over a reload; closed, it stays closed.
   await page.reload()

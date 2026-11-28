@@ -22,7 +22,8 @@ wrote or showed, and what waits for you". Its number is what waits for you in th
 - **Working copies**: each sub-agent's copy ("*name*'s copy").
 
 Git's own lists - what is staged and what is not - with stage, commit and discard are in
-[Source Control](source-control.md), the bar at the right.
+[Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, on a tab
+of its own: "calc.py (Staged)" or "calc.py (Changes)".
 
 ## Working copies
 

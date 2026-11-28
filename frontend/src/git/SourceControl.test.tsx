@@ -4,7 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { GitEntry, GitState, GitStatus } from '../api/types'
 import { SourceControl } from './SourceControl'
-import { OPEN_CANVAS, letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
+import {
+  OPEN_CANVAS,
+  SCM_DIFF,
+  letterOf,
+  listed,
+  mainOf,
+  names,
+  requests,
+  unstaged,
+  upstreamLine,
+  useScm,
+  whyNot,
+} from './scm'
 import { useApp } from '../state/store'
 import { agent, convState } from '../test-fixtures'
 
@@ -49,7 +61,7 @@ function shown(git: GitState | null = state()) {
   return { get, answers }
 }
 
-const closed = { open: false, git: null, gitOf: null, focusAsked: false }
+const closed = { open: false, git: null, gitOf: null, focusAsked: false, diff: null }
 beforeEach(() => useScm.setState(closed))
 afterEach(() => {
   vi.restoreAllMocks()
@@ -196,17 +208,78 @@ describe('the Source Control bar', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('the server is not reached')
   })
 
-  it("opens a file's diff of its own side, and never a secret's", async () => {
-    const { get } = shown()
+  it("opens a file's diff of its own side in the Workspace on the canvas - not in the bar - and never a secret's", async () => {
+    const by = { agent: 'Coder', at: '2026-11-27T22:16:00', conversation_id: 'c1' }
+    const { get } = shown(state({ staged: [entry('calc.py', 'M', { by })] }))
+    useApp.setState({ filesOpen: false, filesRef: 'refs/heads/feature' })
+    const canvas = vi.fn()
+    window.addEventListener(OPEN_CANVAS, canvas)
     const staged = await screen.findByRole('region', { name: 'Staged changes' })
-    await userEvent.click(within(staged).getByRole('button', { name: 'calc.py' }))
-    expect(await within(staged).findByText(/new line of/)).toBeInTheDocument()
-    expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=calc.py&side=staged')
+    const calc = within(staged).getByRole('button', { name: 'calc.py' })
+    expect(calc).not.toHaveAttribute('aria-current')
+    await userEvent.click(calc)
+    // The staged side, on the Workspace's tab of the bar's diff, with what the row says of it.
+    expect(useScm.getState().diff).toEqual({ path: 'calc.py', side: 'staged', by })
+    expect(useApp.getState()).toMatchObject({ filesOpen: true, filesRef: null, filesAt: { key: SCM_DIFF } })
+    expect(canvas).toHaveBeenCalledTimes(1)
+    // The row is marked as the one open; nothing of the diff is drawn - or read - in the bar.
+    expect(calc).toHaveAttribute('aria-current', 'true')
+    expect(calc.closest('li')).toHaveClass('scm-sel')
+    expect(calc).not.toHaveAttribute('aria-expanded')
+    expect(screen.queryByText(/new line of/)).toBeNull()
+    expect(document.querySelector('.scm-diff')).toBeNull()
+    expect(get.mock.calls.filter(([path]) => String(path).includes('/changes/diff'))).toEqual([])
+    // A change, on the working tree's side.
     const changes = screen.getByRole('region', { name: 'Changes' })
     await userEvent.click(within(changes).getByRole('button', { name: 'README.md' }))
-    await waitFor(() => expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=README.md&side=worktree'))
-    expect(within(changes).getByRole('button', { name: '.env' })).toBeDisabled()
+    expect(useScm.getState().diff).toEqual({ path: 'README.md', side: 'worktree', by: null })
+    expect(calc).not.toHaveAttribute('aria-current')
+    // A secret: its row opens nothing.
+    const secret = within(changes).getByRole('button', { name: '.env' })
+    expect(secret).toBeDisabled()
+    await userEvent.click(secret)
+    expect(useScm.getState().diff?.path).toBe('README.md')
+    expect(canvas).toHaveBeenCalledTimes(2)
     expect(get.mock.calls.filter(([path]) => String(path).includes('.env'))).toEqual([])
+    window.removeEventListener(OPEN_CANVAS, canvas)
+  })
+
+  it('closes the diff where its file has nothing left on that side, and keeps it where it has', async () => {
+    const { answers } = shown()
+    await screen.findByRole('region', { name: 'Staged changes' })
+    useScm.setState({ diff: { path: 'README.md', side: 'worktree', by: null } })
+    vi.spyOn(api, 'post').mockResolvedValue({ left_out: [] })
+    // Staged: nothing of it is left unstaged - the working tree's diff closes.
+    answers.git = state({ staged: [entry('calc.py', 'M'), entry('README.md', 'M')], changed: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Stage README.md' }))
+    await waitFor(() => expect(useScm.getState().diff).toBeNull())
+    // Its staged side, open: still staged after another read - it stays; committed, it closes.
+    act(() => useScm.setState({ diff: { path: 'README.md', side: 'staged', by: null } }))
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Unstage README.md' })).toBeInTheDocument())
+    expect(useScm.getState().diff).toEqual({ path: 'README.md', side: 'staged', by: null })
+    answers.git = state({ staged: [], changed: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await waitFor(() => expect(useScm.getState().diff).toBeNull())
+  })
+
+  it("keeps a row's buttons in the accessibility tree and on the keyboard's way, hidden only to the eye till pointed at", async () => {
+    shown()
+    const changes = await screen.findByRole('region', { name: 'Changes' })
+    const staged = screen.getByRole('region', { name: 'Staged changes' })
+    // (theme/scm.css hides a row's buttons in these two lists - by opacity - till the row is hovered or holds the focus)
+    for (const list of [staged, changes]) expect(list).toHaveClass('scm-hover')
+    expect(screen.queryByRole('region', { name: 'In conflict' })).toBeNull()
+    const stage = within(changes).getByRole('button', { name: 'Stage README.md' })
+    // From the file's name, Tab reaches its buttons.
+    within(changes).getByRole('button', { name: 'README.md' }).focus()
+    await userEvent.tab()
+    expect(within(changes).getByRole('button', { name: 'Discard the changes in README.md' })).toHaveFocus()
+    await userEvent.tab()
+    expect(stage).toHaveFocus()
+    expect(within(staged).getByRole('button', { name: 'Unstage calc.py' })).toBeVisible()
+    // The list's own buttons and the letter are not the row's: in sight always.
+    expect(within(changes).getByRole('button', { name: 'Stage all except secrets' }).closest('.scm-row')).toBeNull()
   })
 
   it('stages a file, and asks before a secret goes in', async () => {
@@ -281,18 +354,55 @@ describe('the Source Control bar', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
     const commit = await screen.findByRole('button', { name: 'Commit 1 staged' })
     expect(commit).toBeDisabled() // (no message yet)
-    await userEvent.type(screen.getByRole('textbox', { name: 'Commit message' }), 'Add halve(x)')
-    await userEvent.click(screen.getByText('More'))
-    await userEvent.click(screen.getByRole('checkbox', { name: /Sign off/ }))
+    expect(commit).toHaveAccessibleDescription('Write the message first.')
+    const message = screen.getByRole('textbox', { name: 'Commit message' })
+    expect(message).toHaveAttribute('placeholder', 'Message (Ctrl+Enter to commit on "feat/halve")')
+    await userEvent.type(message, 'Add halve(x)')
+    expect(commit).not.toHaveAttribute('aria-describedby')
     await userEvent.click(commit)
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
       message: 'Add halve(x)',
       amend: false,
-      signoff: true,
+      signoff: false,
       hooks: true,
     })
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Commit message' })).toHaveValue(''))
+    await waitFor(() => expect(message).toHaveValue(''))
   })
+
+  it.each([
+    ['Ctrl+Enter', '{Control>}{Enter}{/Control}'],
+    ['⌘+Enter', '{Meta>}{Enter}{/Meta}'],
+  ])(
+    'commits by %s in the message, as the button would - and sends nothing where the button is off',
+    async (_, keys) => {
+      const { answers } = shown()
+      const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
+      const message = await screen.findByRole('textbox', { name: 'Commit message' })
+      // (no message: the button is off, and so is the key)
+      message.focus()
+      await userEvent.keyboard(keys)
+      expect(post).not.toHaveBeenCalled()
+      await userEvent.type(message, 'Add halve(x)')
+      // (a plain Enter is a new line)
+      await userEvent.keyboard('{Enter}')
+      expect(post).not.toHaveBeenCalled()
+      await userEvent.keyboard(keys)
+      expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
+        message: 'Add halve(x)\n',
+        amend: false,
+        signoff: false,
+        hooks: true,
+      })
+      // Nothing staged: no commit, whatever is written.
+      answers.git = state({ staged: [] })
+      await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+      await screen.findByRole('button', { name: 'Sync Changes ↑2 ↓0' })
+      post.mockClear()
+      await userEvent.type(message, 'Nothing to hold')
+      await userEvent.keyboard(keys)
+      expect(post).not.toHaveBeenCalled()
+    },
+  )
 
   it("asks before a commit under an agent's work, and keeps the message if the answer is to wait", async () => {
     shown()
@@ -314,14 +424,16 @@ describe('the Source Control bar', () => {
   })
 
   it('does not commit nothing, but amends and skips the hooks when asked, and undoes the last commit', async () => {
-    shown(state({ staged: [] }))
+    shown(state({ staged: [], ahead: 0 }))
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
     await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Better words')
-    expect(screen.getByRole('button', { name: 'Commit 0 staged' })).toBeDisabled()
+    const commit = screen.getByRole('button', { name: 'Commit 0 staged' })
+    expect(commit).toBeDisabled()
+    expect(commit).toHaveAccessibleDescription('Stage what the commit is to hold first.')
     await userEvent.click(screen.getByText('More'))
-    await userEvent.click(screen.getByRole('checkbox', { name: /Amend the last commit/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Skip the repository's commit hooks/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Amend the last commit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Amend the last commit' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
       message: 'Better words',
       amend: true,
@@ -330,6 +442,59 @@ describe('the Source Control bar', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: 'Undo last commit' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', undefined)
+  })
+
+  it('offers more ways to commit under ▾, by the keyboard: commit and push, signed off - each only where it can be done', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
+    const ways = await screen.findByRole('button', { name: 'More ways to commit' })
+    expect(ways).toHaveAttribute('aria-haspopup', 'menu')
+    ways.focus()
+    await userEvent.keyboard('{Enter}')
+    let menu = screen.getByRole('menu', { name: 'More ways to commit' })
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.textContent),
+    ).toEqual(['Commit and push', 'Commit, signed off', 'Amend the last commit'])
+    // (no message yet: none can be made - each is in the list, off, and sends nothing)
+    for (const item of within(menu).getAllByRole('menuitem')) expect(item).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(post).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(ways).toHaveFocus()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Commit message' }), 'Add halve(x)')
+    ways.focus()
+    await userEvent.keyboard('{Enter}')
+    menu = screen.getByRole('menu', { name: 'More ways to commit' })
+    // Down, down: Commit, signed off.
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    expect(within(menu).getByRole('menuitem', { name: 'Commit, signed off' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
+      message: 'Add halve(x)',
+      amend: false,
+      signoff: true,
+      hooks: true,
+    })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(ways).toHaveFocus()
+    // Commit and push: the commit, then the bar's own push - with its own question; a "Not now" pushes nothing.
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Commit message' })).toHaveValue(''))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Commit message' }), 'And push it')
+    post.mockClear()
+    const where = { branch: 'feat/halve', remote: 'origin', to: 'main' }
+    post
+      .mockResolvedValueOnce({ commit: 'def456', busy: null })
+      .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+    await userEvent.click(ways)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Commit and push' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/commit', '/projects/p1/git/push'])
+    expect(dialog).toHaveTextContent('Push straight to main on origin?')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }))
+    expect(post).toHaveBeenCalledTimes(2)
   })
 
   it('asks who commits where git does not know, and commits nothing until then', async () => {
@@ -397,11 +562,68 @@ describe("the bar's words", () => {
   })
 })
 
+describe('the main button under the message box', () => {
+  it('is Commit with something staged; else Sync where the branch is ahead or behind, Publish where it is on no remote, else Commit, off', () => {
+    expect(mainOf(state())).toBe('commit')
+    expect(mainOf(state({ staged: [] }))).toBe('sync')
+    expect(mainOf(state({ staged: [], ahead: 0, behind: 1 }))).toBe('sync')
+    expect(mainOf(state({ staged: [], upstream: null, ahead: null, behind: null }))).toBe('publish')
+    expect(mainOf(state({ staged: [], ahead: 0 }))).toBe('commit')
+    // (a merge whose conflicts are resolved is committed with nothing more staged)
+    expect(mainOf(state({ staged: [], under_way: 'a merge' }))).toBe('commit')
+    // (no branch, an upstream gone, a branch with no commit yet: nothing to sync or publish)
+    expect(mainOf(state({ staged: [], branch: null, detached: true, upstream: null }))).toBe('commit')
+    expect(mainOf(state({ staged: [], ahead: null, behind: null }))).toBe('commit')
+    expect(mainOf(state({ staged: [], upstream: null, ahead: null, behind: null, born: false }))).toBe('commit')
+    expect(whyNot(state({ identity: null }), 'words')).toBe('Say who commits first.')
+    expect(whyNot(state({ staged: [] }), 'words')).toBe('Stage what the commit is to hold first.')
+    expect(whyNot(state({ staged: [] }), 'words', true)).toBeUndefined()
+    expect(whyNot(state(), ' ')).toBe('Write the message first.')
+  })
+
+  it('syncs: pulls where the branch is behind, then pushes where it is ahead - a refused pull pushes nothing', async () => {
+    const { answers } = shown(state({ staged: [], ahead: 1, behind: 3 }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Fast-forward', ask: null })
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync Changes ↑1 ↓3' }))
+    await waitFor(() =>
+      expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/pull', '/projects/p1/git/push']),
+    )
+    expect(post).toHaveBeenNthCalledWith(1, '/projects/p1/git/pull', {})
+    expect(post).toHaveBeenNthCalledWith(2, '/projects/p1/git/push', {})
+    // Refused - histories that parted, files in the way: said as today, and nothing pushed.
+    post.mockReset().mockRejectedValueOnce(new ApiError(409, 'Not possible to fast-forward, aborting.'))
+    await userEvent.click(screen.getByRole('button', { name: 'Sync Changes ↑1 ↓3' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not possible to fast-forward')
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/pull'])
+    // Only ahead: the push alone. Only behind: the pull alone.
+    post.mockReset().mockResolvedValue({ said: '', ask: null })
+    answers.git = state({ staged: [], ahead: 2, behind: 0 })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync Changes ↑2 ↓0' }))
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/push'])
+    post.mockClear()
+    answers.git = state({ staged: [], ahead: 0, behind: 3 })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync Changes ↑0 ↓3' }))
+    await waitFor(() => expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/pull']))
+    // (a pull waits while an agent works in the project)
+    answers.git = state({ staged: [], ahead: 0, behind: 3, busy: 'Coder is at work' })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync Changes ↑0 ↓3' })).toBeDisabled())
+    // Something staged: Commit again.
+    answers.git = state()
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    expect(await screen.findByRole('button', { name: 'Commit 1 staged' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Sync Changes/ })).toBeNull()
+  })
+})
+
 describe('fetch, pull and push in the bar', () => {
   it('fetches, and says what git said', async () => {
     shown()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'From origin\n * branch main', ask: null })
-    await userEvent.click(await screen.findByRole('button', { name: 'Fetch' }))
+    await userEvent.click(await screen.findByText('More'))
+    await userEvent.click(screen.getByRole('button', { name: 'Fetch' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/fetch', {})
     expect(await screen.findByRole('status')).toHaveTextContent('From origin')
   })
@@ -410,7 +632,8 @@ describe('fetch, pull and push in the bar', () => {
     shown()
     const where = { branch: 'main', remote: 'origin', to: 'main' }
     const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
-    await userEvent.click(await screen.findByRole('button', { name: 'Push ↑2' }))
+    await userEvent.click(await screen.findByText('More'))
+    await userEvent.click(screen.getByRole('button', { name: 'Push ↑2' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Push straight to main on origin?')
@@ -421,15 +644,18 @@ describe('fetch, pull and push in the bar', () => {
   })
 
   it('publishes a branch that is on no remote only after asking, and keeps that yes for the next question', async () => {
-    shown(state({ upstream: null, ahead: null, behind: null }))
+    shown(state({ staged: [], upstream: null, ahead: null, behind: null }))
     const where = { branch: 'main', remote: 'origin', to: 'main' }
     const post = vi
       .spyOn(api, 'post')
       .mockResolvedValueOnce({ said: null, ask: 'publish', ...where })
       .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
       .mockResolvedValueOnce({ said: 'branch main set up to track origin/main', ask: null, ...where })
+    // (the main button, with nothing staged; under More, Push asks the same)
     await userEvent.click(await screen.findByRole('button', { name: 'Publish branch' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
     expect(screen.getByRole('button', { name: 'Pull' })).toBeDisabled() // (nothing to pull from yet)
+    expect(screen.getByRole('button', { name: 'Push' })).toBeInTheDocument()
     let dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('main is not on origin yet. Publish it there? It leaves this machine.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))

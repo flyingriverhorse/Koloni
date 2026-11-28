@@ -11,6 +11,8 @@ import { AT_WORK } from '../agents/agentStatus'
 import { LONGEST_COLOURED, MOST_COLOURED, colourLines, languageOf } from '../changes/highlight'
 import { Markdown } from '../chat/Markdown'
 import { commandStatus } from '../commands/commandStatus'
+import { SCM_DIFF, SIDE_WORDS, useScm } from '../git/scm'
+import { ScmDiff } from '../git/ScmDiff'
 import { useMove } from '../shell/move'
 import { useApp } from '../state/store'
 import { DrawioView } from './DrawioView'
@@ -209,6 +211,14 @@ export function FilesWindow({
     if (!named.has(key)) named.set(key, path.replaceAll('\\', '/'))
     return named.get(key) as string
   }
+  // Source Control's diff (0.1.11): its tab named by its file and side; closed there - its ✕, or its file has nothing
+  // left on that side - the tab goes, the focus left where it is.
+  const scmDiff = useScm(s => s.diff)
+  const scmTab = () => {
+    if (scmDiff) nameIn(SCM_DIFF, `${scmDiff.path} (${SIDE_WORDS[scmDiff.side]})`)
+    else if (tabs.includes(SCM_DIFF)) dropTab(SCM_DIFF)
+  }
+  scmTab()
 
   // The folders read so far, by their path in the project ('' the root), and when: read again as
   // changes come and are decided, and as it opens - each kept on screen till its new answer comes.
@@ -447,10 +457,14 @@ export function FilesWindow({
     event.stopPropagation()
     onClose()
   }
-  function closeTab(key: string) {
+  function dropTab(key: string) {
     const left = tabs.filter(other => other !== key)
     setTabs(left)
     if (chosen === key) setChosen(left.at(-1) ?? null)
+  }
+  function closeTab(key: string) {
+    dropTab(key)
+    if (key === SCM_DIFF) useScm.setState({ diff: null })
     // (the focus stays among the tabs: on the one shown now)
     requestAnimationFrame(() => tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus())
   }
@@ -639,7 +653,8 @@ export function FilesWindow({
           group={changeList.find(row => row.key === chosen)?.group}
         />
       )}
-      {!server && chosen && !chosen.startsWith('copy:') && opened(chosen)}
+      {chosen === SCM_DIFF && <ScmDiff projectId={project.id} />}
+      {!server && chosen && !chosen.startsWith('copy:') && chosen !== SCM_DIFF && opened(chosen)}
       {!chosen && <p className="view-empty muted">Pick a file in the tree.</p>}
     </>
   )
