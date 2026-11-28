@@ -20,6 +20,7 @@ const entry = (path: string, letter: string, over: Partial<GitEntry> = {}): GitE
 const state = (over: Partial<GitState> = {}): GitState => ({
   branch: 'feat/halve',
   detached: false,
+  born: true,
   upstream: 'origin/feat/halve',
   ahead: 2,
   behind: 0,
@@ -379,6 +380,8 @@ describe("the bar's words", () => {
     expect(upstreamLine(state())).toBe('↑2 ↓0 · origin/feat/halve')
     expect(upstreamLine(state({ upstream: null, ahead: null, behind: null }))).toBe('not on a remote yet')
     expect(upstreamLine(state({ ahead: null, behind: null }))).toBe('origin/feat/halve (gone)')
+    // (a branch with no commit yet has nothing to count: not "gone")
+    expect(upstreamLine(state({ born: false, ahead: null, behind: null }))).toBe('origin/feat/halve (no commit yet)')
     expect(upstreamLine(state({ branch: null, upstream: null }))).toBe('')
   })
 

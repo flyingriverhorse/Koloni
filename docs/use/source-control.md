@@ -18,9 +18,9 @@ Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press th
 ## What it shows
 
 - **The branch**, and how far it is from its upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is
-  fetched to say it. A branch with no upstream says "not on a remote yet"; a HEAD on no branch says
-  "no branch (detached)". Click the branch to [switch to another or make one](#branches). **See changes**
-  beside it opens the [Workspace](workspace.md).
+  fetched to say it. A branch with no upstream says "not on a remote yet", one with no commit yet
+  "origin/main (no commit yet)"; a HEAD on no branch says "no branch (detached)". Click the branch to
+  [switch to another or make one](#branches). **See changes** beside it opens the [Workspace](workspace.md).
 - **Staged changes**: what the next commit holds.
 - **Changes**: what is not staged - changed, deleted and new files together.
 - **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
@@ -30,7 +30,9 @@ Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press th
 - **Agents' copies · this chat**, **Other branches** and **Said, not seen in git**, each folded until
   you open it, with its count and a line of what is in it ([Where the work is](#where-the-work-is)).
 - **History**, folded until you open it: the branch's last 30 commits, newest first - short id,
-  subject, who and when, and the branches and tags that point at each. Read only.
+  subject, who and when, and the branches and tags that point at each. Read only. A branch of
+  your own named as a remote's would be (`origin/main`), or `HEAD`, shows as git tells it apart:
+  `heads/origin/main`.
 
 Each file has one letter: **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had),
 **U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
@@ -151,18 +153,27 @@ thrown away, and just drops the row where it was not.
 ## Stashes
 
 Under **More**, **Stash changes** sets aside what changed (`git stash`): the folder is then as the last
-commit has it. **Stash, with new files** takes the new files too. A stash never leaves your machine.
+commit has it. **Stash, with new files** takes the new files too. Neither takes anything in
+`.koloni/` - KOLONİ's own folder stays as it is, and the bar says what of it was left. While a change
+in `.koloni/` is staged, the stash waits: git makes a stash of the whole index, so it would go in -
+unstage it first. A stash never leaves your machine.
 
 While there are stashes, the bar lists them under **Stashes**, newest first, each with what git or you
 said of it:
 
 - **Apply** brings it back and keeps it; **Pop** brings it back and drops it once it went on cleanly.
-  Where it meets a conflict git says so, the stash is kept, and the files show under **In conflict**.
+  Where it meets a conflict git says so, the stash is kept, and the files show under **In conflict**;
+  a file of yours that stands where a new file of the stash would come back stays as it is, and the
+  stash is kept. A pop that went on but could not drop the stash says so: "it is back in the folder,
+  but the stash was not dropped".
+- A stash that holds anything in `.koloni/` - one made with `git stash` outside KOLONİ - is not
+  brought back, by **Apply** or **Pop**: KOLONİ does not write its own folder from a stash. That one
+  is yours to apply with git yourself; nothing of it is applied.
 - **Drop** asks first: what the stash holds is gone for good.
 
 A stash is brought back or dropped as the commit it is, not by its place in the list - so a list that
 moved since you looked cannot make it another one. Stashing and bringing back wait while an agent works
-in the project.
+in the project or a finished copy waits for your **Take in**.
 
 ## Secrets
 
@@ -216,6 +227,16 @@ web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_reque
 level, as a command that reaches the internet is. After an action, a file that steers agents which it
 wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
 after a command.
+
+Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
+writes a ref: a `reference-transaction` hook would run) - and never sets aside or brings back anything
+in `.koloni/`. Your repository's `filter` programs (clean and smudge) and merge drivers do run, as at
+its `stage`. As the bar's, it does not set aside or bring back while another agent works in the
+project, one of the Orchestrator's own too, or while a finished copy waits for your **Take in** - and
+it says so before any card is shown, so you are not asked for a yes that would be refused. The
+Orchestrator is told who is at work, that its work is in the project's folder, and to try the stash
+once that agent has finished or to stop it first. A `drop` is done all the same: it takes no file out
+of the folder.
 
 The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
 task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the

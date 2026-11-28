@@ -47,12 +47,13 @@ class GitDiscardOut(BaseModel):
 
 
 class GitStateOut(BaseModel):
-    """The repository as the Source Control bar shows it (`git.state`). `busy`: why nothing is
-    discarded now, and a commit asks first - a turn of the project at work, a Take in that
-    waits."""
+    """The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
+    has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
+    the project at work, a Take in that waits."""
 
     branch: str | None
     detached: bool
+    born: bool
     upstream: str | None
     ahead: int | None
     behind: int | None
@@ -181,7 +182,7 @@ class GitStashIn(BaseModel):
 class GitStashPickIn(BaseModel):
     """A stash, by the commit it is; `pop`: drop it once it went back on cleanly."""
 
-    sha: str = Field(pattern=r"^[0-9a-f]{40}$")
+    sha: str = Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
     pop: bool = False
 
 
