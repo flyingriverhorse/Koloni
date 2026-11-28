@@ -20,9 +20,11 @@ def provider_call_id(given: str | None) -> str:
     """The id a model's call is kept and answered under: the provider's - but an id of its own
     where it gave none (never one an earlier step had), or one named as KOLONİ's own calls are
     (`koloni_...`, a CLI's `cli_...`, in any case): those KOLONİ trusts by their name (its own test
-    run, left out of an agent's history), so a model's is never one. The call's result is sent
-    back under the id kept here, as the call itself is (k-okuyucu-3, N8)."""
-    if given and not given.casefold().startswith(("koloni_", "cli_")):
+    run, left out of an agent's history), so a model's is never one - nor one that starts so with
+    any character in the place of `_` (`koloni-proof-aside-1`): SQL's LIKE reads `_` as any
+    character and ASCII case alike (review of try_changes_together). The call's result is sent back
+    under the id kept here, as the call itself is (k-okuyucu-3, N8)."""
+    if given and not given.casefold().startswith(("koloni", "cli")):
         return given
     return f"call_{uuid.uuid4().hex[:8]}"
 

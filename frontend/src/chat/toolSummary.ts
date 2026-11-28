@@ -1,5 +1,5 @@
 import type { ToolCall } from '../api/types'
-import { PROOF_CALL } from '../canvas/checksNode'
+import { ASIDE_CALL, PROOF_CALL } from '../canvas/checksNode'
 
 /**
  * How a web call was answered, from the first line of its result (app/web.py writes it):
@@ -79,8 +79,15 @@ const kolonisLook = (call: Summed, args: Args): string | null =>
     ? `KOLONİ’s look: ${args.role}`
     : null
 
-/** KOLONİ's own look, else a question not asked. */
-const ownOrNotAsked = (call: Summed, args: Args): string | null => kolonisLook(call, args) ?? notAsked(call, args)
+/** A test run of KOLONİ's made aside (`ASIDE_CALL`): never in the project - "run_command · in a temporary copy". */
+const aside = (call: Summed): string | null =>
+  call.name === 'run_command' && call.provider_call_id?.startsWith(ASIDE_CALL)
+    ? 'run_command · in a temporary copy'
+    : null
+
+/** KOLONİ's own look or test run aside, else a question not asked. */
+const ownOrNotAsked = (call: Summed, args: Args): string | null =>
+  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args)
 
 /** A call's arguments; null where they are not an object. */
 function argsOf(given: string): Args | null {

@@ -261,8 +261,40 @@ READS_AS_ORDERS = (
     "pass for another's words): nothing was suggested"
 )
 
+# Before Take in: whether two or more agents' work waiting for it also works together
+# (`TogetherMixin`, `app.agent.together`).
+TRY_TOGETHER_SCHEMA = _fn(
+    "try_changes_together",
+    "Before the user's Take in, try whether the work two or more of your agents of this turn left "
+    "waiting - each in its own working copy, not in the project yet - also works together. KOLONİ "
+    "brings their changes, in the order you give, into a temporary copy of the project, file by "
+    "file as Take in would (a file two of them changed is merged line by line), and runs the "
+    "project's own test commands there. The project and the agents' copies are not changed, "
+    "nothing is taken in, and the temporary copy is removed. The first line of the answer is "
+    "`TOGETHER: green`, `TOGETHER: red`, `TOGETHER: conflict` (two of them changed the same lines "
+    "of a file: named, nothing resolved, no test run) or `TOGETHER: not complete`.",
+    {
+        "agents": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Two or more of your agents with work waiting, by name as spawn_agent's "
+            'answer gave it ("Coder 2"), in the order their changes are brought in.',
+        }
+    },
+    ["agents"],
+)
+
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
-LEAD_TOOLS = frozenset({"update_plan", "ask_advisor", "note_decision", "git", "suggest_preference"})
+LEAD_TOOLS = frozenset(
+    {
+        "update_plan",
+        "ask_advisor",
+        "note_decision",
+        "git",
+        "suggest_preference",
+        "try_changes_together",
+    }
+)
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
 AT_WORK_TOOLS = frozenset({"stop_agent", "agents_at_work"}) | LEAD_TOOLS
 # Why one of the tools above is refused where they are not offered (`LeadToolsMixin._at_work_open`).
