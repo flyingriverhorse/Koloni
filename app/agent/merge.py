@@ -606,8 +606,7 @@ def kept_on_record(
         if line
         else []
     )
-    # The one of this folder; else the one that was asked about, or (before folders
-    # were on record) the agent's interrupted one.
+    # This folder's; else the one asked about, or the agent's interrupted one (from before folders).
     merge = session.scalar(
         select(Merge)
         .where(
@@ -927,9 +926,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
                 copy = None
-            # One that says what it was made from - readable or not - was not thrown
-            # away (`copies.forget`): it stays, whatever is on record of it. Only a copy
-            # with a tree ever said so.
+            # One that names what it was made from (readable or not) was not thrown away
+            # (`copies.forget`): it stays whatever is on record; only a copy with a tree ever did.
             noted = os.path.lexists(held / copies.BASE_FILE)
             folder = copy.root if copy else tree or (held / copies.TREE if noted else held)
             found = kept_on_record(session, folder, line, "interrupted by a restart", always=noted)
@@ -1061,9 +1059,8 @@ def _put_back(
     kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was put back - its
     path, what it held (None: it was deleted), why it could not be (then it stands as it is),
     what is said of it - and the paths let stand; `before` is what is on disk now."""
-    # K-koloni-klasor: a scratch the agent made is ignored by git now - KOLONİ's own write,
-    # which this look lets stand. (Here, in the thread and inside a caller's shield: no await
-    # of its own that a Stop could cut before the put-back.)
+    # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
+    # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
     now = standing_files(root)
     taken: list[Taken] = []
@@ -1337,8 +1334,7 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
                 else "rejected"
             )
             change.decided_at = change.decided_at or now()
-        # (What was changed in a working copy and never reached the project is looked
-        # at with the copies themselves: `recover_copies`.)
+        # (A copy's changes that never reached the project: with the copies, in `recover_copies`.)
         # Every open command, whatever its run says: nothing is running any more.
         for command in session.scalars(
             select(Command).where(Command.status.in_(("proposed", "approved", "running")))
@@ -1348,9 +1344,8 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
             # their own no. (Such a one never started: it has no `started_at`.)
             command.status = "rejected" if command.status == "proposed" else "interrupted"
             command.ended_at = now()
-        # A search or a request that was waiting for a yes: it never went out. One that
-        # had its yes and whose call was cut short above is "interrupted", as that call
-        # is: "approved" is what one that went out is, and "rejected" the user's own no.
+        # A search or request waiting for a yes never went out. One with its yes, its call cut short
+        # above, is "interrupted" like that call; "approved" went out, "rejected" is the user's no.
         for asked in session.scalars(select(WebRequest).where(WebRequest.status == "proposed")):
             asked.status, asked.decided_at = "rejected", now()
         for asked in session.scalars(

@@ -789,8 +789,7 @@ def test_a_file_one_side_deleted_is_asked_about_whole(
         if there:
             assert lines(project_dir) == with_(two="TWO-agent")
     else:
-        # the project's is kept - also where that is no file: nothing is taken, and the
-        # copy is done with, not kept
+        # the project's stays (even as no file): nothing is taken; the copy is done with, not kept
         assert there is (deleted_by == "the agent")
         assert merge["status"] == "discarded" and merge["kept_in"] is None
         assert of(merge)["state"] == "refused" and "user chose" in of(merge)["note"]
@@ -1106,8 +1105,7 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
         timeout=LONG,
     )
     assert snap["merges"][0]["check"]["state"] == "running"
-    # while it runs nothing waits for a decision: Apply is refused, not queued - Discard
-    # too - and each is told what it is that they wait for
+    # while it runs Apply and Discard are refused, not queued: each is told what they wait for
     for decision in ("approve", "reject"):
         refused = client.post(f"/api/merges/{merge['id']}/{decision}")
         assert refused.status_code == 409

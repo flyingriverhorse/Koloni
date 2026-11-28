@@ -1801,9 +1801,8 @@ def test_in_a_copy_with_links_a_write_in_them_by_its_own_full_path_is_asked(tmp_
         assert said == WRITES_THROUGH_LINKS, command
 
 
-# A path is asked where it reads as written OR where it leads (review round 3): reading where it
-# leads may only add - `node_modules/..` is where a junction is left (Git Bash's `..` after one
-# is not measured).
+# A path is asked where it reads as written OR where it leads (review round 3): where it leads may
+# only add - `node_modules/..` leaves a junction (Git Bash's `..` after one: not measured).
 WRITES = [
     "echo x > {p}",
     "echo x >> {p}",
