@@ -110,9 +110,12 @@ def _texts(seen: dict) -> str:
     said = [
         f"On {seen['branch'] or 'no branch (detached HEAD)'}"
         + (
-            f", upstream {seen['upstream']} (ahead {seen['ahead']}, behind {seen['behind']})"
-            if seen["upstream"]
-            else ", on no remote yet"
+            ", on no remote yet"
+            if not seen["upstream"]
+            # (as the bar says it: the branch it followed is not there as git knows here)
+            else f", upstream {seen['upstream']} (gone)"
+            if seen["ahead"] is None or seen["behind"] is None
+            else f", upstream {seen['upstream']} (ahead {seen['ahead']}, behind {seen['behind']})"
         )
         + (f"; {seen['under_way']} is under way" if seen["under_way"] else "")
         + "."

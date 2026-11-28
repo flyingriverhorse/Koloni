@@ -892,3 +892,18 @@ def test_a_branch_named_origin_something_is_not_made_where_no_remote_is_named_so
     )
     wait_run(client, cid, run_id)
     assert "reads as a remote's branch or a full ref" in told(model, 1)
+
+
+def test_status_says_an_upstream_that_is_gone_as_the_bar_does(repo):  # noqa: F811
+    """A branch whose upstream was deleted on the remote: git counts nothing ahead or behind -
+    said so, not as "ahead None" (seen live, 28 Nov)."""
+    from app.agent.git_tool_mixin import _texts
+
+    run(repo, "remote", "add", "origin", str(repo.parent / "nowhere.git"))  # (never reached)
+    run(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    run(repo, "config", "branch.main.remote", "origin")
+    run(repo, "config", "branch.main.merge", "refs/heads/main")
+    assert "upstream origin/main (ahead 0, behind 0)" in _texts(git.state(repo))
+    run(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    said = _texts(git.state(repo))
+    assert "upstream origin/main (gone)" in said and "None" not in said
