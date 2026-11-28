@@ -199,15 +199,17 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
   // (each yes is sent with the place it was asked about: it opens no other)
-  // `after`: once it went well - Sync's push after its pull; nothing after a refusal, nor after a "Not now".
+  // `after`: once it went well, with what git said - Sync's push after its pull; nothing after a refusal, nor after a
+  // "Not now". `earlier`: what git said of the step before (Sync's pull), kept in sight over what this one says.
   const sync = (
     path: 'fetch' | 'pull' | 'push',
     body: Record<string, boolean | string | null | undefined> = {},
-    after?: () => void,
-  ) =>
+    after?: (said: string) => void,
+    earlier?: string,
+  ) => {
     send<GitSynced>(path, body, answer => {
       const yes = (to: string) => () =>
-        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to }, after)
+        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to }, after, earlier)
       if (answer.ask === 'publish')
         ask(
           `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
@@ -225,10 +227,14 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
       else if (answer.ask === 'protected')
         ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
       else {
-        setNote(answer.said || 'Done: git had nothing to say.')
-        after?.()
+        const said = [earlier, answer.said || 'Done: git had nothing to say.'].filter(Boolean).join('\n')
+        setNote(said)
+        after?.(said)
       }
     })
+    // (`send` put away what was said: the step before stays in sight while this one is on its way, or asks)
+    if (earlier) setNote(earlier)
+  }
   return {
     working: working > 0,
     said,
@@ -807,20 +813,30 @@ function AskOrchestrator({ git }: { git: GitState }) {
   )
 }
 
-/** How a commit is made from the bar: as it is, signed off, amending the last one - and pushed once it is made. */
-type How = { amend?: boolean; signoff?: boolean; push?: boolean }
+/** How a commit is made from the bar: as it is or amending the last one - and pushed once it is made. */
+type How = { amend?: boolean; push?: boolean }
+
+/** The amend's rule, in sight before it is chosen (the server holds to it) - and why it is off where it is broken. */
+const AMEND_RULE = 'Only while it is on no remote.'
+
+/** Why the last commit cannot be amended now: the rule, where its upstream has it already; else as a commit. */
+const amendWhy = (git: GitState, message: string) =>
+  git.upstream && git.ahead === 0 ? AMEND_RULE : whyNot(git, message, true)
 
 /**
  * The message; under it the one main button (▾ beside it: more ways to commit); under More, what is used now and then:
- * without the hooks, undo, Fetch / Pull / Push, stash. Ctrl+Enter (⌘+Enter) in the message commits as the button would.
+ * sign-off and without the hooks - for every way of committing while ticked -, undo, Fetch / Pull / Push, stash.
+ * Ctrl+Enter (⌘+Enter) in the message commits as the button would.
  */
 function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
   const [message, setMessage] = useState('')
+  // (as long as the bar is open, as before: each commit made meanwhile is signed off)
+  const [signoff, setSignoff] = useState(false)
   const [noHooks, setNoHooks] = useState(false)
   const why = whyNot(git, message)
   const ready = !actions.working && why === undefined
   const commit = (how: How = {}) =>
-    actions.commit({ message, amend: !!how.amend, signoff: !!how.signoff, hooks: !noHooks }, () => {
+    actions.commit({ message, amend: !!how.amend, signoff, hooks: !noHooks }, () => {
       setMessage('')
       // (then the bar's own push, with its own questions: a "Not now" leaves the commit made and nothing pushed)
       if (how.push) actions.sync('push')
@@ -848,19 +864,19 @@ function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
         git={git}
         actions={actions}
         why={why}
+        signoff={signoff}
         menu={[
-          ['Commit and push', ready, () => commit({ push: true })],
-          ['Commit, signed off', ready, () => commit({ signoff: true })],
-          [
-            'Amend the last commit',
-            !actions.working && whyNot(git, message, true) === undefined,
-            () => commit({ amend: true }),
-          ],
+          ['Commit and push', why, () => commit({ push: true })],
+          ['Amend the last commit', amendWhy(git, message), () => commit({ amend: true }), AMEND_RULE],
         ]}
         onCommit={() => commit()}
       />
       <details className="scm-more">
         <summary>More</summary>
+        <label>
+          <input type="checkbox" checked={signoff} onChange={event => setSignoff(event.target.checked)} /> Sign off
+          (Signed-off-by)
+        </label>
         <label>
           <input type="checkbox" checked={noHooks} onChange={event => setNoHooks(event.target.checked)} /> Skip the
           repository's commit hooks
@@ -881,23 +897,29 @@ function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
   )
 }
 
-/** A way to commit in the ▾ menu: its words, whether it can be done now, what it does. */
-type Way = [name: string, can: boolean, act: () => void]
+/**
+ * A way to commit in the ▾ menu: its words, why it cannot be done now (none: it can), what it does - and the rule it
+ * holds to, in sight before it is chosen.
+ */
+type Way = [name: string, why: string | undefined, act: () => void, rule?: string]
 
 /**
- * The one main button: Commit N staged; with nothing staged, Sync Changes where the branch is ahead or behind, Publish
- * branch where it is on no remote; else Commit, off - why, under it. ▾ beside it: more ways to commit, whichever it is.
+ * The one main button: Commit N staged (and "signed off" while that is ticked); with nothing staged, Sync Changes where
+ * the branch is ahead or behind, Publish branch where it is on no remote; else Commit, off - why, under it. ▾ beside
+ * it: more ways to commit, whichever it is.
  */
 function MainButton({
   git,
   actions,
   why,
+  signoff,
   menu,
   onCommit,
 }: {
   git: GitState
   actions: Actions
   why: string | undefined
+  signoff: boolean
   menu: Way[]
   onCommit: () => void
 }) {
@@ -915,7 +937,7 @@ function MainButton({
             aria-describedby={off ? reason : undefined}
             onClick={onCommit}
           >
-            <span aria-hidden>✓ </span>Commit {git.staged.length} staged
+            <span aria-hidden>✓ </span>Commit {git.staged.length} staged{signoff && ' · signed off'}
           </button>
         )}
         {main === 'sync' && <SyncChanges git={git} actions={actions} />}
@@ -930,7 +952,7 @@ function MainButton({
             Publish branch
           </button>
         )}
-        <CommitMenu ways={menu} />
+        <CommitMenu ways={menu} working={actions.working} />
       </div>
       {off && (
         <small id={reason} className="muted scm-note">
@@ -948,7 +970,8 @@ function MainButton({
 function SyncChanges({ git, actions }: { git: GitState; actions: Actions }) {
   const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
   const busy = behind > 0 ? git.busy : null
-  const push = ahead > 0 ? () => actions.sync('push') : undefined
+  // (what git said of the pull stays in sight over what it says of the push)
+  const push = ahead > 0 ? (said?: string) => actions.sync('push', {}, undefined, said) : undefined
   return (
     <button
       type="button"
@@ -974,10 +997,12 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
 
 /**
  * ▾ beside the main button: more ways to commit, as a small menu (`usePanel`: Esc or a click elsewhere closes it, the
- * focus back on ▾). One that cannot be done now stays in the list, off, and says nothing when picked.
+ * focus back on ▾). One that cannot be done now stays in the list, off, says why under its name, and does nothing when
+ * picked.
  */
-function CommitMenu({ ways }: { ways: Way[] }) {
+function CommitMenu({ ways, working }: { ways: Way[]; working: boolean }) {
   const { open, setOpen, close, button, panel } = usePanel()
+  const id = useId()
   return (
     <>
       <button
@@ -985,7 +1010,7 @@ function CommitMenu({ ways }: { ways: Way[] }) {
         type="button"
         className="btn btn-primary scm-ways"
         aria-label="More ways to commit"
-        title="Commit and push · signed off · amend the last commit"
+        title="Commit and push · amend the last commit"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
@@ -1001,21 +1026,34 @@ function CommitMenu({ ways }: { ways: Way[] }) {
           aria-label="More ways to commit"
           onKeyDown={moveFocus}
         >
-          {ways.map(([name, can, act]) => (
-            <button
-              key={name}
-              type="button"
-              role="menuitem"
-              aria-disabled={!can || undefined}
-              onClick={() => {
-                if (!can) return
-                close()
-                act()
-              }}
-            >
-              {name}
-            </button>
-          ))}
+          {ways.map(([name, why, act, rule], n) => {
+            // (why it is off, and its rule, each once: the rule broken is the reason)
+            const note = [...new Set([why, rule])].filter(Boolean).join(' ')
+            // (and off while a request of the bar is on its way)
+            const off = why !== undefined || working
+            return (
+              <button
+                key={name}
+                type="button"
+                role="menuitem"
+                aria-label={name}
+                aria-describedby={note ? `${id}-${n}` : undefined}
+                aria-disabled={off || undefined}
+                onClick={() => {
+                  if (off) return
+                  close()
+                  act()
+                }}
+              >
+                {name}
+                {note && (
+                  <small id={`${id}-${n}`} className="muted">
+                    {note}
+                  </small>
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
     </>

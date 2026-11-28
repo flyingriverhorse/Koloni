@@ -424,7 +424,8 @@ describe('the Source Control bar', () => {
   })
 
   it('does not commit nothing, but amends and skips the hooks when asked, and undoes the last commit', async () => {
-    shown(state({ staged: [], ahead: 0 }))
+    // (an upstream gone: nothing says the last commit is on a remote)
+    shown(state({ staged: [], ahead: null, behind: null }))
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
     await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Better words')
     const commit = screen.getByRole('button', { name: 'Commit 0 staged' })
@@ -444,7 +445,7 @@ describe('the Source Control bar', () => {
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', undefined)
   })
 
-  it('offers more ways to commit under ▾, by the keyboard: commit and push, signed off - each only where it can be done', async () => {
+  it('offers more ways to commit under ▾, by the keyboard: commit and push, amend - each only where it can be done, and why', async () => {
     shown()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null })
     const ways = await screen.findByRole('button', { name: 'More ways to commit' })
@@ -452,13 +453,14 @@ describe('the Source Control bar', () => {
     ways.focus()
     await userEvent.keyboard('{Enter}')
     let menu = screen.getByRole('menu', { name: 'More ways to commit' })
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map(item => item.textContent),
-    ).toEqual(['Commit and push', 'Commit, signed off', 'Amend the last commit'])
-    // (no message yet: none can be made - each is in the list, off, and sends nothing)
-    for (const item of within(menu).getAllByRole('menuitem')) expect(item).toHaveAttribute('aria-disabled', 'true')
+    const items = within(menu).getAllByRole('menuitem')
+    expect(items.map(item => item.getAttribute('aria-label'))).toEqual(['Commit and push', 'Amend the last commit'])
+    // (no message yet: none can be made - each is in the list, off, says why under its name, and sends nothing; the
+    // amend's rule is in sight with it)
+    for (const item of items) expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(items[0]).toHaveAccessibleDescription('Write the message first.')
+    expect(items[1]).toHaveAccessibleDescription('Write the message first. Only while it is on no remote.')
+    expect(items[1]).toHaveTextContent('Amend the last commitWrite the message first. Only while it is on no remote.')
     await userEvent.keyboard('{ArrowDown}{Enter}')
     expect(post).not.toHaveBeenCalled()
     await userEvent.keyboard('{Escape}')
@@ -468,14 +470,18 @@ describe('the Source Control bar', () => {
     ways.focus()
     await userEvent.keyboard('{Enter}')
     menu = screen.getByRole('menu', { name: 'More ways to commit' })
-    // Down, down: Commit, signed off.
+    // Down, down: Amend the last commit - its rule said before it is chosen, and nothing more.
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
-    expect(within(menu).getByRole('menuitem', { name: 'Commit, signed off' })).toHaveFocus()
+    const amend = within(menu).getByRole('menuitem', { name: 'Amend the last commit' })
+    expect(amend).toHaveFocus()
+    expect(amend).not.toHaveAttribute('aria-disabled')
+    expect(amend).toHaveAccessibleDescription('Only while it is on no remote.')
+    expect(within(menu).getByRole('menuitem', { name: 'Commit and push' })).not.toHaveAccessibleDescription()
     await userEvent.keyboard('{Enter}')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
       message: 'Add halve(x)',
-      amend: false,
-      signoff: true,
+      amend: true,
+      signoff: false,
       hooks: true,
     })
     expect(screen.queryByRole('menu')).toBeNull()
@@ -495,6 +501,79 @@ describe('the Source Control bar', () => {
     expect(dialog).toHaveTextContent('Push straight to main on origin?')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }))
     expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the amend off where the last commit is on its upstream already, its rule the reason', async () => {
+    // (nothing ahead of origin/feat/halve: the last commit is there)
+    shown(state({ ahead: 0 }))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Better words')
+    const post = vi.spyOn(api, 'post')
+    await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
+    const amend = screen.getByRole('menuitem', { name: 'Amend the last commit' })
+    expect(amend).toHaveAttribute('aria-disabled', 'true')
+    expect(amend).toHaveAccessibleDescription('Only while it is on no remote.')
+    await userEvent.click(amend)
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByRole('menuitem', { name: 'Commit and push' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('signs off every commit while Sign off is ticked - the button, Ctrl+Enter, commit and push, amend - and none once not', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null, said: '', ask: null })
+    const message = await screen.findByRole('textbox', { name: 'Commit message' })
+    await userEvent.click(screen.getByText('More'))
+    const signoff = screen.getByRole('checkbox', { name: 'Sign off (Signed-off-by)' })
+    /** Each way of committing, once, with a message: whether each was signed off. */
+    const each = async () => {
+      const ways: [string, () => Promise<void>][] = [
+        ['the button', () => userEvent.click(screen.getByRole('button', { name: /^Commit 1 staged/ }))],
+        ['Ctrl+Enter', () => userEvent.type(message, '{Control>}{Enter}{/Control}')],
+        [
+          'Commit and push',
+          async () => {
+            await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
+            await userEvent.click(screen.getByRole('menuitem', { name: 'Commit and push' }))
+          },
+        ],
+        [
+          'Amend the last commit',
+          async () => {
+            await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
+            await userEvent.click(screen.getByRole('menuitem', { name: 'Amend the last commit' }))
+          },
+        ],
+      ]
+      const signed: Record<string, boolean> = {}
+      for (const [name, commit] of ways) {
+        await waitFor(() => expect(message).toHaveValue(''))
+        await userEvent.type(message, 'Words')
+        post.mockClear()
+        await commit()
+        await waitFor(() => expect(post).toHaveBeenCalledWith('/projects/p1/git/commit', expect.anything()))
+        const body = post.mock.calls.find(([path]) => path === '/projects/p1/git/commit')?.[1] as { signoff?: boolean }
+        signed[name] = body.signoff === true
+      }
+      return signed
+    }
+    await userEvent.click(signoff)
+    // While ticked the main button says so, in its name too.
+    expect(screen.getByRole('button', { name: 'Commit 1 staged · signed off' })).toBeInTheDocument()
+    expect(await each()).toEqual({
+      'the button': true,
+      'Ctrl+Enter': true,
+      'Commit and push': true,
+      'Amend the last commit': true,
+    })
+    // (it stays ticked from one commit to the next, as it did)
+    expect(signoff).toBeChecked()
+    await userEvent.click(signoff)
+    expect(screen.getByRole('button', { name: 'Commit 1 staged' })).toBeInTheDocument()
+    expect(await each()).toEqual({
+      'the button': false,
+      'Ctrl+Enter': false,
+      'Commit and push': false,
+      'Amend the last commit': false,
+    })
   })
 
   it('asks who commits where git does not know, and commits nothing until then', async () => {
@@ -583,13 +662,24 @@ describe('the main button under the message box', () => {
 
   it('syncs: pulls where the branch is behind, then pushes where it is ahead - a refused pull pushes nothing', async () => {
     const { answers } = shown(state({ staged: [], ahead: 1, behind: 3 }))
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Fast-forward', ask: null })
+    const where = { branch: 'feat/halve', remote: 'origin', to: 'main' }
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ said: 'Fast-forward', ask: null })
+      .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+      .mockResolvedValueOnce({ said: 'To origin\n   a1..b2  feat/halve -> main', ask: null })
     await userEvent.click(await screen.findByRole('button', { name: 'Sync Changes ↑1 ↓3' }))
-    await waitFor(() =>
-      expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/pull', '/projects/p1/git/push']),
-    )
+    // What git said of the pull stays in sight while the push asks - and after it, over what git said of the push.
+    const dialog = await screen.findByRole('alertdialog')
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/pull', '/projects/p1/git/push'])
     expect(post).toHaveBeenNthCalledWith(1, '/projects/p1/git/pull', {})
     expect(post).toHaveBeenNthCalledWith(2, '/projects/p1/git/push', {})
+    expect(screen.getByRole('status')).toHaveTextContent('Fast-forward')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('Fast-forward\nTo origin\n   a1..b2  feat/halve -> main'),
+    )
+    post.mockReset().mockResolvedValue({ said: 'Fast-forward', ask: null })
     // Refused - histories that parted, files in the way: said as today, and nothing pushed.
     post.mockReset().mockRejectedValueOnce(new ApiError(409, 'Not possible to fast-forward, aborting.'))
     await userEvent.click(screen.getByRole('button', { name: 'Sync Changes ↑1 ↓3' }))

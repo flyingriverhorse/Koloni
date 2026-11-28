@@ -104,7 +104,8 @@ Under the message box is one main button. With something staged it is **✓ Comm
 
 - **Sync Changes ↑N ↓M**, where the branch is ahead of or behind its upstream: it pulls where it is behind (the
   **Pull** below, a plain step forward), then pushes where it is ahead (the **Push** below) - each with its own
-  questions. A pull git refuses pushes nothing, and says why as a pull does.
+  questions. A pull git refuses pushes nothing, and says why as a pull does. What git said of the pull
+  stays in sight, and what it said of the push follows it.
 - **Publish branch**, where the branch is on no remote yet: the **Push** below, which asks first.
 - Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
 
@@ -145,10 +146,14 @@ for a prompt in a terminal, after at most two minutes.
   you are - it says why under it, and the keys do nothing.
 - **▾** beside the main button opens more ways to commit (the arrow keys move, **Enter** picks, **Esc**
   closes): **Commit and push** commits, then pushes as **Push** does - with its questions; a "Not now"
-  leaves the commit made and nothing pushed; **Commit, signed off** adds a `Signed-off-by` line;
-  **Amend the last commit** changes the last commit instead (its message, and whatever is staged, if
-  anything) - only while that commit is on no remote. One that cannot be made now is in the list, off.
-- Under **More**: **Skip the repository's commit hooks** commits without them, this once; **Undo last
+  leaves the commit made and nothing pushed; **Amend the last commit** changes the last commit instead
+  (its message, and whatever is staged, if anything) - "Only while it is on no remote.", it says under
+  its name, and it is off where the branch's upstream has the last commit already. One that cannot be
+  made now is in the list, off, with why under its name.
+- Under **More**: **Sign off (Signed-off-by)** adds a `Signed-off-by` line to every commit you make
+  while it is ticked - the main button (which then reads **✓ Commit N staged · signed off**),
+  **Ctrl+Enter**, **Commit and push** and **Amend the last commit** alike; it stays ticked while the bar
+  is open. **Skip the repository's commit hooks** commits without them, the same way. **Undo last
   commit** takes the last commit back and keeps its changes staged - only a commit that is on no remote,
   is not a merge and is not the repository's first, and not while a merge, a rebase or the like is under
   way.
@@ -313,6 +318,5 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
 - A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short: it runs to
   its end.
 - A file in conflict has no diff.
-- A Sync shows what git said of its push; what it said of the pull before it is not kept.
 - A request that does not come from KOLONİ's own page - a command an agent runs against the app's
   address, another site in your browser - stages, commits and discards nothing.

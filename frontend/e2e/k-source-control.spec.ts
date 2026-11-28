@@ -252,11 +252,17 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(workspace).toBeHidden()
   await expect(stagedHello).toBeFocused()
 
-  // Committed by Ctrl+Enter in the message, as yourself; the main button is then Sync Changes.
+  // Committed by Ctrl+Enter in the message, as yourself and signed off (ticked, the main button says so); the main
+  // button is then Sync Changes.
+  await bar.locator('.scm-commit summary').click()
+  await bar.getByRole('checkbox', { name: 'Sign off (Signed-off-by)' }).check()
+  await bar.locator('.scm-commit summary').click()
+  await expect(bar.getByRole('button', { name: 'Commit 1 staged · signed off' })).toBeEnabled()
   await message.press('Control+Enter')
   await expect(staged).toHaveCount(0)
   await expect(message).toHaveValue('')
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
+  expect(git('log', '-1', '--format=%B')).toMatch(/^Signed-off-by: e2e <e2e@example\.com>$/m)
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
   await expect(bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })).toBeVisible(READ)
   // History, opened: the branch's last commits, newest first - the one just made on top.
@@ -265,15 +271,18 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(history.first()).toContainText('Say hi there', READ)
   await expect(history.nth(1)).toContainText('first')
 
-  // ▾ beside it: more ways to commit - none can be made with nothing staged but the amend, which wants a message.
+  // ▾ beside it: more ways to commit - none can be made with nothing staged but the amend, which wants a message; its
+  // rule is in sight under it.
   const ways = bar.getByRole('button', { name: 'More ways to commit' })
   await ways.click()
   const menu = page.getByRole('menu', { name: 'More ways to commit' })
-  await expect(menu.getByRole('menuitem')).toHaveText([
+  expect(await menu.getByRole('menuitem').evaluateAll(items => items.map(item => item.ariaLabel))).toEqual([
     'Commit and push',
-    'Commit, signed off',
     'Amend the last commit',
   ])
+  await expect(menu.getByRole('menuitem', { name: 'Amend the last commit' })).toContainText(
+    'Write the message first. Only while it is on no remote.',
+  )
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
     expect((await menu.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

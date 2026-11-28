@@ -157,7 +157,18 @@
   border-bottom-left-radius: 0;
 }
 
-/* A way to commit that cannot be done now: in the list, quieter. */
+/* A way to commit: its name, and under it its rule or why it cannot be done now; one that cannot: quieter. */
+.scm-menu button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  text-align: left;
+}
+
+.scm-menu small {
+  font-size: var(--text-meta);
+}
+
 .scm-menu [aria-disabled='true'] {
   color: var(--muted);
   cursor: default;
