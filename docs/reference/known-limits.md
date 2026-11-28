@@ -326,7 +326,11 @@ messages.
   a budget reached): its words are no leave all the same - say them again. At night, where the
   judge's quote is in such a go-away turn's words too, only a whole sentence of your task's - of 12
   characters at least, as KOLONİ reads a whole sentence - gives leave: a task whose ask is as short
-  as "Push it." waits where that turn said it too. [More](../use/permissions.md#a-turn-you-stopped).
+  as "Push it." waits where that turn said it too. And a whole sentence of the task counts as the
+  task's own even where a heading of the task takes it back ("Not needed:" over "- Push the branch
+  when done.") and the stopped turn repeats it plainly: KOLONİ reads no headings on top of the
+  judge at night, so that rests on the judge saying no - it takes the same sentence, of 12
+  characters or more, in both, and a judge that says yes. [More](../use/permissions.md#a-turn-you-stopped).
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
   KOLONİ then acts on it: a word sent between that second look and the command's start - or, at
   night, while the push itself goes up - is read by the next judge asked, not by this one.
