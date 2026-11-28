@@ -75,6 +75,17 @@ export function movedKey(conv: ConvState | null): string {
 }
 
 /**
+ * File names for a sentence the user sends as their own: each in quotes - and only where every one is a plain
+ * path (letters, digits, . _ / - and spaces). A file can be named anything: one named like an instruction is
+ * counted, not said.
+ */
+export function quotedNames(paths: string[]): string {
+  if (!paths.every(path => /^[\w./ -]{1,200}$/.test(path)))
+    return paths.length === 1 ? '1 file' : `${paths.length} files`
+  return names(paths.map(path => `"${path}"`))
+}
+
+/**
  * What the bar offers to ask the Orchestrator of, by how the repository stands: each a sentence of yours for the
  * message box - nothing is sent until you send it, and the Orchestrator does it with its git tool, held as a command is.
  */
@@ -84,7 +95,7 @@ export function requests(git: GitState): { label: string; text: string }[] {
   if (git.conflicted.length > 0)
     found.push({
       label: 'Resolve the conflict',
-      text: `${git.under_way ?? 'A merge'} is under way and ${names(git.conflicted.map(one => one.path))} ${git.conflicted.length === 1 ? 'is' : 'are'} in conflict. Resolve ${git.conflicted.length === 1 ? 'it' : 'them'}, tell me what you chose, and stage what you resolved.`,
+      text: `${git.under_way ?? 'A merge'} is under way and ${quotedNames(git.conflicted.map(one => one.path))} ${git.conflicted.length === 1 ? 'is' : 'are'} in conflict. Resolve ${git.conflicted.length === 1 ? 'it' : 'them'}, tell me what you chose, and stage what you resolved.`,
     })
   if (git.staged.length > 0)
     found.push({

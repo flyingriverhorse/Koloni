@@ -418,7 +418,11 @@ def test_what_a_hook_prints_is_masked_and_it_is_not_given_the_withheld_variables
     monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
     hook = repo / ".git" / "hooks" / "pre-commit"
     hook.parent.mkdir(exist_ok=True)
-    hook.write_bytes(b'#!/bin/sh\necho "the hook saw: [$PROBE_API_KEY]" >&2\nexit 1\n')
+    # (it is not given the variable - and a value of one it prints all the same is masked)
+    hook.write_bytes(
+        b'#!/bin/sh\necho "the hook saw: [$PROBE_API_KEY] and wrote made-up-secret-value-123" >&2\n'
+        b"exit 1\n"
+    )
     hook.chmod(0o755)
     (repo / "a.txt").write_text("changed\n")
     run(repo, "add", "a.txt")
@@ -427,7 +431,7 @@ def test_what_a_hook_prints_is_masked_and_it_is_not_given_the_withheld_variables
     )
     snap = wait_run(client, cid, run_id)
     said = told(model, 1)
-    assert "the hook saw: []" in said and "made-up-secret-value-123" not in said
+    assert "the hook saw: [] and wrote " in said and "made-up-secret-value-123" not in said
     assert "made-up-secret-value-123" not in str(snap["commands"])
     (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
     assert done["status"] == "failed"
@@ -725,11 +729,22 @@ def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
             {"action": "branch", "name": "a..b", "new": True},
             {"action": "branch", "name": "not-there"},
             {"action": "branch", "name": "main", "new": True},
+            {"action": "branch", "name": "refs/heads/x", "new": True},
         ),
     )
     wait_run(client, cid, run_id)
+    assert "reads as a remote's branch or a full ref" in told(model, 5)
     assert "name: the branch's plain name" in told(model, 1)
     assert "name: the branch's plain name" in told(model, 2)
     assert "not-there is not a branch of the project" in told(model, 3)
     assert "there is a branch main already" in told(model, 4)
     assert run(repo, "branch", "--show-current") == "main"
+
+
+def test_a_branch_named_as_a_remote_s_is_not_made(make_client, wait_run, repo, origin):  # noqa: F811
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "branch", "name": "origin/main", "new": True})
+    )
+    wait_run(client, cid, run_id)
+    assert "reads as a remote's branch or a full ref" in told(model, 1)
+    assert run(repo, "branch", "--list", "origin/main") == ""

@@ -16,6 +16,7 @@ about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_wor
 """
 
 import asyncio
+import contextlib
 import logging
 import os
 import re
@@ -27,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, git_looks, parked, raw
+from app import git, git_looks, parked, raw, stories
 from app.agent.ctx import Ctx
 from app.command_runner import refused_by_rule, rejected
 from app.commands import held_back, web_off_reason
@@ -207,7 +208,10 @@ class GitToolMixin:
         await self._keeps_answered(ctx)
         since = time.monotonic()
         before = await asyncio.to_thread(standing_files, ctx.root or ".")
-        withheld = self._git_withheld(ctx, action)
+        passed = self._git_passed(ctx)
+        withheld = self._git_withheld(passed, action)
+        # (a switch holds the project's one way in, as the git map's does: no turn starts under it)
+        held = self.switching(ctx.root or ".") if action == "branch" else contextlib.nullcontext()
 
         def do() -> str:
             token = git.WITHHELD.set(withheld)
@@ -218,12 +222,15 @@ class GitToolMixin:
 
         ran, code, done = False, 1, WENT_WRONG
         try:
-            # (what git and the repository's programs said, each secret KOLONİ itself knows
-            # masked; a secret variable of the environment they were not given: `WITHHELD`)
-            code, done = 0, raw.hidden(await asyncio.to_thread(do))
+            # (what git and the repository's programs said, masked as a command's output is:
+            # the secrets KOLONİ knows, the values of the environment's secret variables and of
+            # what the project passes its commands)
+            async with held:
+                said = await asyncio.to_thread(do)
+            code, done = 0, stories.masked(said, passed)
             ran = True
         except git.Refused as refused:
-            ran, done = True, raw.hidden(str(refused))
+            ran, done = True, stories.masked(str(refused), passed)
             if action in ("fetch", "pull", "push") and withheld:
                 done += NOT_SIGNED_IN
         except Exception:  # (an error of KOLONİ's own: the call fails, not the turn)
@@ -236,7 +243,16 @@ class GitToolMixin:
             await self._own_command_looked(ctx, call_id, line, before, since, ran, True)
         return ("succeeded" if code == 0 else "failed"), done
 
-    def _git_withheld(self: "AgentRunner", ctx: Ctx, action: str) -> frozenset[str]:
+    def _git_passed(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """The secret variables the project passes its commands, by name (`Project.pass_env`)."""
+        with self._factory() as session:
+            return session.scalar(
+                select(Project.pass_env)
+                .join(Conversation, Conversation.project_id == Project.id)
+                .where(Conversation.id == ctx.cid)
+            )
+
+    def _git_withheld(self: "AgentRunner", passed: str | None, action: str) -> frozenset[str]:
         """The environment's secret variables a command of this project is not given
         (`commands.held_back`, the project's `pass_env` let through): nor is the tool's git - a
         hook, a filter or a helper it runs would read them, and what they print goes to the
@@ -245,12 +261,6 @@ class GitToolMixin:
         (its hooks folder is an empty one), and the user's sign-in to gh may be a token there."""
         if action == "pull_request":
             return frozenset()
-        with self._factory() as session:
-            passed = session.scalar(
-                select(Project.pass_env)
-                .join(Conversation, Conversation.project_id == Project.id)
-                .where(Conversation.id == ctx.cid)
-            )
         held = frozenset(held_back(os.environ, passed))
         if action in ("fetch", "pull", "push"):
             return frozenset(name for name in held if name.upper() not in SIGN_IN)
@@ -357,6 +367,13 @@ class GitToolMixin:
         name, new = args.get("name"), args.get("new") is True
         if not isinstance(name, str) or not _BRANCH.fullmatch(name):
             raise ToolError("name: the branch's plain name (letters, digits, . _ / -)")
+        # (a local branch named as a remote's is - `origin/main` -, or as a full ref, would be
+        # read for the other wherever a short name is read)
+        exe, _folder = git.repository(root)
+        code, out, _said = git._in(root, exe, "remote")
+        remotes = out.decode("utf-8", "replace").split() if code == 0 else []
+        if name.startswith("refs/") or any(name.startswith(f"{one}/") for one in remotes):
+            raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
 
         def switch() -> str:
             git.switch(root, name, new, self.settings.runtime_root / "no-hooks")
