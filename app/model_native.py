@@ -1596,6 +1596,14 @@ class CodexNativeClient(CliStepClient):
         # Its thread's size (its last request's input) and window, as it last said them.
         size: dict[str, object] = {"used": None, "window": None}
         compacted = {"by": False}  # (whether it compacted its thread: its own summary, unread)
+
+        # Codex L2: a call of KOLONİ's at work - but a question: nobody reads its card.
+        def outlived() -> bool:
+            return any(name not in QUESTIONS for name in server.at_work)
+
+        # (Read as its turn completed: a call that ends while the CLI is being ended - seconds on
+        # a busy machine - was outrun all the same; its thread never saw that call's end.)
+        outran = {"call": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
         def end_now() -> None:
@@ -1717,6 +1725,7 @@ class CodexNativeClient(CliStepClient):
                             if params.get("threadId") != thread_id:
                                 continue  # (another thread's: one of its own agents', say)
                             turn_id = None  # (nothing more is steered into it)
+                            outran["call"] = outlived()
                             turn = _dict(params.get("turn"))
                             if turn.get("status") == "completed":
                                 usage = {} if usage is None else usage
@@ -1919,11 +1928,9 @@ class CodexNativeClient(CliStepClient):
                 await on_text(commentary)
 
             # Codex L2: a call of KOLONİ's still running when its turn completed is waited for -
-            # said first, so that it goes with its answer - but a question: nobody reads its card.
-            def outlived() -> bool:
-                return any(name not in QUESTIONS for name in server.at_work)
-
-            waited = usage is not None and broke is None and not server.ended and outlived()
+            # said first, so that it goes with its answer (`outlived`).
+            outrun = outran["call"] or outlived()
+            waited = usage is not None and broke is None and not server.ended and outrun
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
                 await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
