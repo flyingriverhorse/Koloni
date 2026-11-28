@@ -240,15 +240,8 @@ class GitToolMixin:
             raise ToolError(IN_A_COPY)
         root = Path(ctx.root)
         try:
-            if action == "status":
-                seen = await asyncio.to_thread(git.state, root)
-                if seen is None:
-                    raise ToolError(git.NO_ANSWER_HERE)
-                return "succeeded", _texts(seen)
-            if action == "log":
-                return "succeeded", _logged(await asyncio.to_thread(git.log, root, LOG_SHOWN))
-            if action == "stash" and args.get("what") == "list":
-                return "succeeded", _stashed(await asyncio.to_thread(git.stashes, root))
+            if (looked := await self._git_looked(root, action, args)) is not None:
+                return "succeeded", looked
             line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
@@ -259,6 +252,20 @@ class GitToolMixin:
         if not allowed:
             return "denied", said
         return await self._git_done(ctx, call_id, action, line, command_id, run)
+
+    async def _git_looked(self: "AgentRunner", root: Path, action: str, args: dict) -> str | None:
+        """What a look at the repository tells (status, log, the stash list), or None for an
+        action that is not one: it is planned and asked for."""
+        if action == "status":
+            seen = await asyncio.to_thread(git.state, root)
+            if seen is None:
+                raise ToolError(git.NO_ANSWER_HERE)
+            return _texts(seen)
+        if action == "log":
+            return _logged(await asyncio.to_thread(git.log, root, LOG_SHOWN))
+        if action == "stash" and args.get("what") == "list":
+            return _stashed(await asyncio.to_thread(git.stashes, root))
+        return None
 
     async def _git_done(
         self: "AgentRunner",
