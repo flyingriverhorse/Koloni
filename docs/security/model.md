@@ -123,18 +123,28 @@ Orchestrator asked for it with its git tool, KOLONİ's judge finds your own word
 KOLONİ's checks are green. Your words are what holds it: the task you wrote yourself (one whose
 text an agent changed and you approved, and a tree the Hive keeper drafted and you added, count as
 yours) and what you said in the half hour before you went away - that turn alone, each message
-newest first. The judge is the model of [Check what I said first](../use/permissions.md#check-what-i-said-first),
-asked only where that works in the project, with a question of the night's own (did you ask for
-this work to be pushed, or a pull request opened, once it is done?): it reads those words alone -
+newest first. The judge is [Full auto's judge](../use/permissions.md#full-autos-judge)'s model,
+asked a question of the night's own (did you ask for this work to be pushed, or a pull request
+opened, once it is done?) only where that model passed this question's measurement - Claude Code's
+haiku or sonnet, Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol, on its own service, as your Judge
+model or the Fast tier's first, never a stand-in for one that is down - in any project whose judge
+is on (or, as before, one on the choice from before 0.1.9): it reads those words alone -
 never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
 words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
-what you wrote yourself (a task that quotes someone else's words): measured with haiku on the thirty
-sentences its question was worded with it read all rightly, which says little of a sentence it has not seen ([Known limits](../reference/known-limits.md#away-on-a-branch)).
+what you wrote yourself (a task that quotes someone else's words). The question was worded with its
+thirty cases in hand, and five models then read all thirty rightly (28 Nov 2026) - which says little
+of a sentence none of them has seen: an unseen sentence may be read wrongly, and then a `koloni/…`
+branch is pushed to your origin ([Known limits](../reference/known-limits.md#away-on-a-branch)).
 What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
 never main - and, where the job asked for one, the pull request a wrong yes to that question opens
 for it. With the judge off or not to be asked, the push waits - no pattern
 reads your words in its place -, and a rule or a preference that names a push or a pull request
-holds it back whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
+holds it back whichever way it reads. Your words are gathered again once the judge answers: a
+"don't" you send while it reads, or a task you edit then, holds the push back - as it holds back
+the day's two questions, which ask once more. A turn you stopped or that failed is no word of
+yours for any judge - neither its "push it" nor, today, its "don't" (the judge reads your words in
+one place, which cannot yet mark them "said, but not asked"): a "never" that must hold belongs in
+your preferences or the project's rules. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
 green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, one it
 saved or one it guessed -, and a test run executes the project's test code, which an agent may have
