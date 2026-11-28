@@ -116,6 +116,9 @@ class AtWorkMixin:
         self._went_on_calls: set[str] = set()
         # Task 8: its background commands at work, by their call's id: (its turn, its task).
         self._commands_later: dict[str, tuple[str, asyncio.Task]] = {}
+        # Codex P2 (PR #32): and those of them over, by their call's id: its turn - still read with
+        # command_output from their record till the turn's end (`_shut_door`).
+        self._commands_over: dict[str, str] = {}
         # D2: the user's words sent into a turn that no step of its Orchestrator read yet (by
         # the turn), what wakes its waits for them, the turns whose door is shut, the
         # Orchestrators that answer one now (no writes), and what each was sent at its step.
@@ -182,7 +185,13 @@ class AtWorkMixin:
         later = replace(request, arguments=json.dumps(alone))
         task = asyncio.ensure_future(self._command_comes(ctx, call_id, later))
         self._commands_later[call_id] = (ctx.run_id, task)
-        task.add_done_callback(lambda _done: self._commands_later.pop(call_id, None))
+
+        def over(_done: asyncio.Future) -> None:
+            self._commands_later.pop(call_id, None)
+            if ctx.run_id not in self._door_shut:  # (one over after `_shut_door`: never kept)
+                self._commands_over[call_id] = ctx.run_id
+
+        task.add_done_callback(over)
         self._answers_out.setdefault(ctx.agent_id, []).append(task)
         return "succeeded", COMMAND_LATER.format(id=call_id)
 
@@ -197,7 +206,8 @@ class AtWorkMixin:
 
     def _command_later_of(self: "AgentRunner", ctx: Ctx, given: str):
         """The background command of this Orchestrator's turn that `given` names - by its call's
-        id, or its own record's: (its call's id, its record) - or None."""
+        id, or its own record's: (its call's id, its record) - or None. One over still is, till
+        the turn's end; never another command of the turn."""
         with self._factory() as session:
             command = session.scalar(
                 select(Command).where(
@@ -209,7 +219,7 @@ class AtWorkMixin:
             later = self._commands_later.get(given)
             if command is None:  # (asked for before it is on record: its check, its card)
                 return (given, None) if later is not None and later[0] == ctx.run_id else None
-            if command.tool_call_id not in self._commands_later:
+            if command.tool_call_id not in self._commands_later | self._commands_over:
                 return None
             session.expunge(command)
         return command.tool_call_id, command
@@ -228,7 +238,9 @@ class AtWorkMixin:
         if command is None and name == "command_output":
             return f"Command {call_id} has not started yet: it is being checked, or its card waits."
         if name == "stop_command":
-            task = self._commands_later[call_id][1]
+            if (later := self._commands_later.get(call_id)) is None:
+                return f"Command {call_id} has already ended: there is nothing to stop."
+            task = later[1]
             task.cancel()  # (its process, with what it started, ends as the turn's Stop ends one)
             await asyncio.wait({task}, timeout=STOP_WAIT)
             return f"Command {call_id} is stopped."
@@ -676,6 +688,9 @@ class AtWorkMixin:
             # shortcut: a turn's id stays in the set for KOLONİ's life - drop it once the turn is
             # over on record if that is ever felt.
             self._door_shut.add(run_id)
+            self._commands_over = {
+                k: run for k, run in self._commands_over.items() if run != run_id
+            }
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
             for agent_id in mine:
