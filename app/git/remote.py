@@ -681,7 +681,7 @@ def push_one(
     if code != 0:
         raise core.Refused(f"git commit-tree failed: {core._text(out, said)[-core.TAIL :]}")
     sha = out.decode("ascii", "replace").strip()
-    _no_symbolic_tracking(project, git, branch)
+    core._no_symbolic_tracking(project, git, branch)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         # (`--receive-pack`, not `-c remote.origin.receivepack`: the repository's config wins
@@ -735,7 +735,7 @@ def _no_symbolic_tracking(project: Path, git: str, branch: str) -> None:
             **core.UNASKED_ENV,
         )
         if code == 0:
-            raise core.Refused(SYMBOLIC_TRACKING.format(ref=ref))
+            raise core.Refused(core.SYMBOLIC_TRACKING.format(ref=ref))
 
 
 # Why nothing is pushed: no one address of origin's; one git's config rewrites (an insteadOf: what
