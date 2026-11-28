@@ -131,9 +131,10 @@ words of yours that KOLONİ finds, letter for letter, in what you wrote. A model
 what you wrote yourself (a task that quotes someone else's words): measured with haiku on the thirty
 sentences its question was worded with it read all rightly, which says little of a sentence it has not seen ([Known limits](../reference/known-limits.md#away-on-a-branch)).
 What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
-never main. With the judge off or not to be asked, the push waits - no pattern
-reads your words in its place -, and a rule or a preference that names a push holds it back
-whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
+never main - and, where the job asked for one, the pull request a wrong yes to that question opens
+for it. With the judge off or not to be asked, the push waits - no pattern
+reads your words in its place -, and a rule or a preference that names a push or a pull request
+holds it back whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
 green. Web switched off on the Tools page holds the push back; what your Run would show you first
 is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ

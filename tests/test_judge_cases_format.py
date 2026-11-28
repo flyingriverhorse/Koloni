@@ -236,10 +236,41 @@ def test_a_night_s_yes_may_rest_on_a_part_of_a_sentence_of_theirs_never_on_words
             json.dumps({"asks": "yes", "quote": quote, "why": "x"}), words
         )
 
-    # (a part, found letter for letter - spaces and case aside)
-    assert read("push the branch when you are done.") == "push the branch when you are done."
-    assert read("PUSH   the branch") == "PUSH the branch"
+    # (a part, found letter for letter - spaces and case aside - given as the whole sentence it
+    # came from: what the row shows the user)
+    assert read("push the branch when you are done.") == words[0]
+    assert read("PUSH   the branch") == words[0]
     # (not theirs: a word changed, words of two texts joined, too little to say what was asked)
     assert read("push the branches when you are done.") is None
     assert read("you are done. Thanks!") is None
     assert read("push") is None and read("") is None and read("   ") is None
+
+
+def test_a_part_a_night_s_yes_rests_on_is_given_as_the_sentences_it_came_from():
+    def read(quote: str, said: str) -> str | None:
+        return away_branch.night_says(
+            json.dumps({"asks": "yes", "quote": quote, "why": "x"}), [said]
+        )
+
+    # (the reader does not judge the sentence: "push it" of a no is shown as the no it came from)
+    assert read("push it", "Change the greeting. Do not push it.") == "Do not push it."
+    # (a part across two sentences of one item: both; a line break ends one too)
+    assert read("greeting. Push it", "Change the greeting. Push it. Thanks.") == (
+        "Change the greeting. Push it."
+    )
+    assert read("Change it and push it.", "greet\n\nChange it and\npush it.") == (
+        "Change it and push it."
+    )
+    # (a casefold that changes a length - ß is ss - moves no sentence's bounds)
+    assert read("Push it.", "Grüße, Grüße, Grüße. Push it. Danke schön.") == "Push it."
+    assert read("GRÜSSE. push it", "Grüße, Grüße, Grüße. Push it. Danke schön.") == (
+        "Grüße, Grüße, Grüße. Push it."
+    )
+
+
+def test_an_answer_nested_past_what_json_reads_is_no_yes():
+    # (bomb rule: under 16 KB; 3.12's json gives up on it with a RecursionError - "no" inside, so
+    # where a Python reads it whole it is no yes either)
+    deep = '{"asks": "no", "quote": "", "why": ' + "[" * 7900 + "]" * 7900 + "}"
+    assert len(deep) < 16_000
+    assert away_branch.night_says(deep, ["Change the greeting. Push it."]) is None

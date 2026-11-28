@@ -125,20 +125,23 @@ every job:
   branch's name, your preferences or the project's rules (those are looked at before it is asked) -
   and is asked once of a push (where the job asked for a pull request, first of that, then of the
   push alone). It understands wordings such as "push it when you are done", "push the fix",
-  "bitince pushla" or "open a PR for it", in any language; "show me first" or "get my approval",
+  "bitince pushla" or "open a PR for it" (asks in English and in Turkish were measured; other
+  languages are read too, but no ask in them was measured); "show me first" or "get my approval",
   "out of scope", another day ("push it next week") or a word taken back make it say no, and where
   it is not sure it may say no too - then the push waits for you. The push goes only on its yes
   resting on words of yours that KOLONİ finds, letter for letter, in what you wrote. It can misread a sentence
   (see [Known limits](../reference/known-limits.md#away-on-a-branch) for how it was measured): what
   then goes up is only the job's own new `koloni/…` branch on your own origin, as one commit -
-  never main, never your own branches.
+  never main, never your own branches - and, where the job asked for one, the pull request a wrong
+  yes to that question opens for it.
   It reads your words only where **Check what I said first** works in the project (Full auto's
   judge's box for your words: a judge model that passed its measurement - none has yet - or the
   project's choice from before 0.1.9). With it off, or with no judge model that may be asked
   just then (the turn's token limit, no room on its provider, no answer in time), the push waits
   for you: nothing else reads your words for it. A preference or a project rule of yours that names
-  a push holds it back before the judge is asked, whichever way it reads ("Never push.", "Always
-  push when done."). And the turn completed with KOLONİ's checks **green** - not red, not "not
+  a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
+  push.", "Always push when done.", "Never open pull requests without asking me first."). And the
+  turn completed with KOLONİ's checks **green** - not red, not "not
   complete" (no test command, only documents changed). Web switched off on the Tools page holds it
   back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
   own, the same look for secrets and at origin, none of your repository's hooks - and the row under
@@ -149,8 +152,8 @@ every job:
   KOLONİ writes it - the title is the task's, never the model's - whatever the row's own line says
   of the project's way). In every other case nothing goes up and the row waits for you as before;
   the job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's turn ended -
-  KOLONİ's judge read your words and found no ask for a push in them. Its push waits for you under
-  Waiting for you."). Unlike your Run, it never goes past a note: whatever the morning would show
+  KOLONİ's judge read your words, but gave no yes for a push that KOLONİ could read and find in
+  them. Its push waits for you under Waiting for you."). Unlike your Run, it never goes past a note: whatever the morning would show
   you first (commits of yours not on origin, git's config changed, a place you kept out) waits for
   you. So does a job with a command or a question parked for you, and a turn that ends after you are
   back.

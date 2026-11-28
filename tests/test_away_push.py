@@ -14,12 +14,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import away_branch, decisions, git, parked, raw
+from app import away, away_branch, decisions, git, parked, raw
 from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
     ASKED_PR,
     CHECKS_NOT_GREEN,
+    JUDGE_NONE,
     JUDGE_NOT_ASKED,
     JUDGE_OFF,
     JUDGE_READ,
@@ -957,20 +958,47 @@ def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
     waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
 
 
+def project_is(**fields):
+    """`judged_by`'s `then`: the project's `fields` set so."""
+
+    def then(client):
+        with client.app.state.session_factory() as session:
+            for project in session.scalars(select(Project)):
+                for name, value in fields.items():
+                    setattr(project, name, value)
+            session.commit()
+
+    return then
+
+
+YES = answer("yes", "Change the greeting. Push it.")
+# (the usual project: its box on, not the choice from before 0.1.9, no judge model measured)
+FULL_AUTO_OFF, AS_MOST_ARE = project_is(full_auto_judge=False), project_is(full_auto_check="ask")
+
+
 @pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("answers", "on", "rules", "why"),
+    ("answers", "on", "then", "rules", "why"),
     [
         # (no pattern of KOLONİ's reads your words in the judge's place: "Push it." waits)
-        ([answer("yes", "Change the greeting. Push it.")], False, None, JUDGE_OFF),
-        ([ModelUnavailable("down")], True, None, JUDGE_NOT_ASKED),
+        ([YES], False, None, None, JUDGE_OFF.format(off="Check what I said first")),
+        ([YES], True, FULL_AUTO_OFF, None, JUDGE_OFF.format(off="Full auto's judge")),
+        # (none may read your words there: the judge is never asked, and that is said)
+        ([YES], True, AS_MOST_ARE, None, JUDGE_NONE),
+        ([ModelUnavailable("down")], True, None, None, JUDGE_NOT_ASKED),
         # (a rule of yours that names a push: the judge is never asked past it)
-        ([answer("yes", "Change the greeting. Push it.")], True, "Never push.", NAMED_IN_RULES),
+        ([YES], True, None, "Never push.", NAMED_IN_RULES),
     ],
-    ids=["the_judge_off", "the_judge_failed", "a_rule_names_a_push"],
+    ids=[
+        "the_judge_off",
+        "full_autos_judge_off",
+        "no_judge_model_may_read_them",
+        "the_judge_failed",
+        "a_rule_names_a_push",
+    ],
 )
 def test_where_the_judge_cannot_read_your_words_the_push_waits(
-    make_client, wait_run, repo, answers, on, rules, why
+    make_client, wait_run, repo, answers, on, then, rules, why
 ):
     task = {"title": "greet", "detail": "Change the greeting. Push it."}
     client, done, job, origin = asked_night(
@@ -980,10 +1008,30 @@ def test_where_the_judge_cannot_read_your_words_the_push_waits(
         [git_asks(), *STEPS],
         task=task,
         rules=rules,
-        known=judged_by(*answers, on=on),
+        known=judged_by(*answers, on=on, then=then),
     )
     assert len(judge_asked(client)) == (why == JUDGE_NOT_ASKED)
     waits_because(client, done, job, origin, why)
+
+
+@pytest.mark.no_po
+def test_a_rule_that_names_a_pull_request_holds_the_push_and_the_pull_request_back(
+    make_client, wait_run, repo, monkeypatch
+):
+    opened = []
+    monkeypatch.setattr(git, "pr_ready", lambda project: ("owner/repo", None))
+    monkeypatch.setattr(git, "open_pr", lambda *args: opened.append(args) or "https://x/pull/7")
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks("pull_request", title="t", body="b"), *STEPS],
+        task=OPEN_PR,
+        rules="Never open pull requests without asking me first.",
+        known=judged_by(answer("yes", "Open a pull request.")),
+    )
+    assert judge_asked(client) == [] and opened == []
+    waits_because(client, done, job, origin, NAMED_IN_RULES)
 
 
 @pytest.mark.no_po
@@ -1095,6 +1143,57 @@ def test_only_what_you_said_just_before_you_went_away_is_read(make_client, wait_
         assert on_origin(origin, job["branch"]["name"])
 
 
+@pytest.mark.no_po
+def test_a_turn_that_ended_exactly_half_an_hour_before_you_went_away_is_read(
+    make_client, wait_run, repo, monkeypatch
+):
+    real = AgentRunner._words_ask
+
+    async def at_the_bound(self, ctx, asked):
+        with self._factory() as session:  # (ended at most `WORDS_STILL_SAID` before: this, too)
+            night = away.night_of(session, ctx.cid)
+            turn = session.get_one(Run, night.run_id)
+            turn.ended_at = night.started_at - away_branch.WORDS_STILL_SAID
+            session.commit()
+        return await real(self, ctx, asked)
+
+    monkeypatch.setattr(AgentRunner, "_words_ask", at_the_bound)
+    said = "Work through the To-do list and push what you finish."
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        said=said,
+        known=judged_by(answer("yes", said)),
+    )
+    (asked,) = judge_asked(client)
+    assert f"- {said}" in asked
+    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+@pytest.mark.no_po
+def test_the_sentence_a_push_rested_on_is_shown_with_nothing_nobody_sees(
+    make_client, wait_run, repo
+):
+    # (a zero-width space, a bidi override and a bell in the task: the row shows none of them)
+    written = "Change the greeting, then commit and p​ush it‮\x07."
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task={"title": "greet", "detail": written},
+        known=judged_by(answer("yes", written)),
+    )
+    row = row_now(client, done)
+    assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+    shown = JUDGE_READ.format(quote="Change the greeting, then commit and push it.")
+    assert row["result"].endswith(shown), ascii(row["result"])
+    assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
+
+
 def a_turn_not_by_you(client):
     """`judged_by`'s `then`: the chat's newest turn - the one Go away names - is not one the user
     started from the app's own page, though its message is in a user's role (a plan's text, a
@@ -1121,6 +1220,7 @@ def test_a_turn_you_did_not_start_is_no_word_of_yours(make_client, wait_run, rep
     )
     assert judge_asked(client) == []
     waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
+    assert "the turn you went away on is not one you started" in koloni_said(client, job)[0]
 
 
 # The project's test as a script that reads hello.py: it passes until the greeting changes.

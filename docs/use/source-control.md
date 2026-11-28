@@ -192,7 +192,8 @@ What no level and no word of yours opens for the tool:
   ask - nothing is done then, no card - and KOLONİ pushes the job's branch itself as the turn ends,
   where KOLONİ's judge finds your own words (the task you wrote, or what you said in the half hour
   before you went away) ask for it and its checks are green; otherwise - the judge off or not to
-  be asked, or a preference or rule of yours that names a push - its push waits for you. The title, body, `into` and
+  be asked, or a preference or rule of yours that names a push or a pull request - its push waits
+  for you. The title, body, `into` and
   `publish` given there are not used
   ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its

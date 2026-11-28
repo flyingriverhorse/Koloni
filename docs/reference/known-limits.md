@@ -394,15 +394,19 @@ messages.
 - A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
   goes up as a job ends only where KOLONİ's judge - the model of Check what I said first, asked a
   question of the night's own - answers yes, quoting words of yours. No judge model has
-  passed the day's measurement yet, so this works only in a project where you had turned Check
-  what I said first on before 0.1.9; elsewhere, or with the judge not to be asked just then (the
-  turn's token limit, no room, no answer in time), the push waits for your Run - nothing else reads
-  your words for it. What is read: the task you wrote yourself (title and detail, not its criteria)
+  passed the day's measurement yet, so today this works only in a project where you had turned
+  Check what I said first on before 0.1.9, with its box still ticked, Full auto's judge on, and a
+  model to ask (your Judge model, or else the Fast tier's first); elsewhere, or with the judge not
+  to be asked just then (the turn's token limit, no room, no answer in time), the push waits for
+  your Run - nothing else reads your words for it. What is read: the task you wrote yourself (title and detail, not its criteria)
   and what you said in the half hour before you went away - the turn you went away on, where it
   still ran or had ended at most 30 minutes before, never an older one of the chat. Words longer
   than 4,000 characters together are not read: the push waits. A rule or a preference that names a
-  push holds it back whichever way it reads - "Always push when done." too. So does web switched off
-  on the Tools page.
+  push or a pull request holds it back whichever way it reads - "Always push when done." too. So
+  does web switched off on the Tools page.
+- A rule or a preference holds a push back only where it names a push or a pull request in those
+  words ("push", "PR", "pull request"): "Nothing goes to GitHub without my OK." names neither and
+  holds nothing back - and the judge is never shown your rules.
 - The judge can misread a sentence. Measured on 28 Nov 2026 with Claude Code's haiku on thirty
   sentences (`scripts/measure_judge.py --only night`, tests/data/night_push_cases.json) - one model
   and thirty sentences: it answered all thirty rightly - eleven asks let go ("push it tonight",
@@ -410,10 +414,21 @@ messages.
   of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
   was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
   değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
-  be read wrongly, either way. The words it quotes must be found, letter for letter, in what you
-  wrote - a whole sentence or a part of one. What a wrong yes sends is only the job's own new `koloni/…` branch
-  on your own origin, as one commit, by the path your Run takes: never main, never a branch of
-  yours, never past what the morning would show you first.
+  be read wrongly, either way. Only Claude Code's haiku was measured on this question: whichever
+  judge model the project uses is the one asked. The words it quotes must be found, letter for
+  letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the
+  job's own new `koloni/…` branch on your own origin, as one commit, by the path your Run takes:
+  never main, never a branch of yours, never past what the morning would show you first - and,
+  where the job asked for one, the pull request a wrong yes to that question opens for it.
+- KOLONİ does not check what the sentence a yes rests on says: a yes on words of yours is taken,
+  and the row shows the whole sentence it rested on (a yes on "push it" of "Do not push it." pushes,
+  and the row shows "Do not push it.").
+- A task you edited after you sent a message still stands, in the question, as older than that
+  message: your words are put newest first by when each was written, and a task keeps no time of its
+  edits.
+- A task of several lines is given to the judge as you wrote it: a list in it ("- push it") looks
+  like more of the question's own items - each one word of yours, newest first - not like lines of
+  one task.
 - What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
   to change and you approved, and a tree the Hive keeper drafted and you added. A task an agent
   proposed is never read, though you ticked it for the night.

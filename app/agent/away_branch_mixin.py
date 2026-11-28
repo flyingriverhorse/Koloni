@@ -41,6 +41,7 @@ from app.agent.words import SECRET_IN_COPY
 from app.commands import web_off_reason
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
+from app.masking import masked
 from app.project_view import standing as standing_files
 from app.tools import ToolError
 from app.workspace import secret_in_branch
@@ -130,18 +131,33 @@ CHECKS_NOT_GREEN = "its checks are {verdict}"
 WEB_OFF = "the web tools are switched off on the Tools page, and a push reaches the internet"
 # ...and why the user's words let none go (`_words_ask`): only KOLONİ's judge reads them.
 NOT_YOUR_WORDS = (
-    "no words of yours ask for a {what}: the task is not one you wrote yourself, and you said "
-    "nothing in the half hour before you went away"
+    "no words of yours ask for a {what}: the task is not one you wrote yourself, and the turn you "
+    "went away on is not one you started, or is not known to have run in the half hour before you "
+    "went away"
 )
 WORDS_TOO_LONG = "your words are longer than KOLONİ's judge reads whole"
-NAMED_IN_RULES = "a preference or a project rule of yours names a push: that is yours to settle"
-JUDGE_OFF = (
-    "KOLONİ's judge does not read your words in this project (Check what I said first is off)"
+NAMED_IN_RULES = (
+    "a preference or a project rule of yours names a push or a pull request: that is yours to "
+    "settle"
 )
+# ({off}: Full auto's judge, or its box for your words)
+JUDGE_OFF = "KOLONİ's judge does not read your words in this project ({off} is off)"
+# Where no judge model may read them in the project at all (`_judge_model`)...
+JUDGE_NONE = (
+    "no judge model may read your words in this project: that needs a model to ask - your Judge "
+    "model (Settings › The app › Agents), or the Fast tier's first - and, unless Check what I "
+    "said first was on here before 0.1.9, one that passed its measurement (none has yet)"
+)
+# ...and where one may, but could not be asked as the turn ended, or gave no answer.
 JUDGE_NOT_ASKED = (
-    "KOLONİ's judge could not be asked: no judge model may read your words now, or none answered"
+    "KOLONİ's judge could not be asked just then (the turn's token limit, no room on its "
+    "provider), or did not answer"
 )
-NOT_JUDGED = "KOLONİ's judge read your words and found no ask for a {what} in them"
+# (a "no", an answer that cannot be read, or a yes on words that are not yours)
+NOT_JUDGED = (
+    "KOLONİ's judge read your words, but gave no yes for a {what} that KOLONİ could read and find "
+    "in them"
+)
 # ...and the sentence it rested a push on.
 JUDGE_READ = ' - KOLONİ\'s judge read your words: "{quote}"'
 ASKS_FIRST = "you are asked first: {notes}"
@@ -497,7 +513,7 @@ class AwayBranchMixin:
         older turn's "push it" was said of other work) - each its own item, newest first, as the
         night's question says of them (a word sent later takes one back). Never asked where those
         words are longer than it reads whole (`judge.MOST_CHARS`: never cut), nor past a
-        preference or a project rule that names a push."""
+        preference or a project rule that names a push or a pull request (`judge.MENTIONS`)."""
         what = asked.replace("_", " ")
         with self._factory() as session:
             task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
@@ -521,6 +537,7 @@ class AwayBranchMixin:
                 own = "\n\n".join(one for one in (task.title, task.detail) if one)
                 timed.append((task.created_at, own))
             on = project.full_auto_judge and project.judge_words
+            off = "Check what I said first" if project.full_auto_judge else "Full auto's judge"
             conversation = session.get_one(Conversation, ctx.cid)
             asks = self._judge_model(session, ctx, conversation, project) if on else None
             picked = asks() if asks else None
@@ -532,10 +549,13 @@ class AwayBranchMixin:
             return None, NOT_YOUR_WORDS.format(what=what)
         if sum(map(len, words)) > judge.MOST_CHARS:
             return None, WORDS_TOO_LONG
-        if any(judge.MENTIONS["push"].search(judge._plain(one)) for one in theirs):
+        named = [judge.MENTIONS["push"], judge.MENTIONS["pr"]]
+        if any(one.search(judge._plain(text)) for one in named for text in theirs):
             return None, NAMED_IN_RULES
         if not on:
-            return None, JUDGE_OFF
+            return None, JUDGE_OFF.format(off=off)
+        if asks is None:
+            return None, JUDGE_NONE
         if picked is None:
             return None, JUDGE_NOT_ASKED
         return await self._judge_reads(ctx, picked, words, asked)
@@ -546,7 +566,8 @@ class AwayBranchMixin:
         """`_words_ask`'s judge: the night's own question (`away_branch.night_prompt`) of the
         user's `words` alone - of a pull request first, where the job asked for one, then of the
         push - each one request (`_judge_said`: the day's limits and usage). An ask only on its
-        "yes" resting on a whole sentence of theirs (`away_branch.night_says`)."""
+        "yes" resting on words of theirs - a whole sentence, or a part of one found in their words,
+        given as the whole sentence it came from (`away_branch.night_says`)."""
         asking, mode = picked
         answered = False
         for what in ("pull_request", "push") if asked == "pull_request" else ("push",):
@@ -606,8 +627,9 @@ class AwayBranchMixin:
         said = done["why"] if refused else parked.pushed_said(name, done)
         if not refused and way == "push":  # (said plainly: the row's line names one by the project)
             said += NO_REQUEST + (NO_REQUEST_ASKED if asked == "pull_request" else "")
-        if not refused:  # (and the sentence of theirs it was let go on, cut as K5's quote is)
-            quote = raw.hide(word, copy.every_secret())
+        if not refused:  # (and the sentence of theirs it was let go on, cut as K5's quote is -
+            # what nobody sees taken out first: bidi, zero-width and control characters)
+            quote = raw.hide(masked(word), copy.every_secret())
             cut = quote if len(quote) <= judge.QUOTE_CHARS else quote[: judge.QUOTE_CHARS - 1] + "…"
             said += JUDGE_READ.format(quote=cut)
         with self._factory() as session:

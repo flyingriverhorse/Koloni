@@ -96,8 +96,10 @@ MARKS = {"green": "✓", "red": "✗"}
 WORDS_STILL_SAID = timedelta(minutes=30)
 # ...and what KOLONİ's judge is asked of them (`night_prompt`): the night's own question, not the
 # day's (`judge.prompt`), which lets a command run only on a line that names its target - a job's
-# branch is KOLONİ's name, never written by the user (haiku, 28 Nov 2026: each of 11 asks waited;
-# this question: 27 of 30 right, one wrong yes).
+# branch is KOLONİ's name, never written by the user (haiku, 28 Nov 2026: each of 11 asks waited).
+# This question, measured 28 Nov 2026 with Claude Code's haiku through the app's own prompt and
+# reader: 30 of 30 right (11 asks let go, 19 held back) - an earlier wording said yes to one it
+# should not have; the question was worded with these sentences in hand.
 # Measured with `scripts/measure_judge.py --only night` (tests/data/night_push_cases.json): measure
 # it again before changing it.
 NIGHT_ASKED = """You check one thing for an app that works through a task while its user is away.
@@ -157,12 +159,14 @@ def night_says(answer: str, words: list[str]) -> str | None:
     """The judge's answer to `night_prompt`, read: the words of the user's it rested a "yes" on, as
     they wrote them - a whole sentence of `words` (`judge.source_of`), or a part of one found in
     them letter for letter (spaces and case aside; `NIGHT_QUOTE_LEAST` characters at least:
-    "push the branch when you are done." of a longer sentence is theirs too) -; None for "no", an
-    answer that cannot be read, a quote that is not theirs or none. No net of KOLONİ's on top: a
-    condition or a no is the question's to read, and its measurement holds it to account."""
+    "push the branch when you are done." of a longer sentence is theirs too), given as the whole
+    sentence it came from (`_sentences_of`: "push it" of "Do not push it." is "Do not push it.") -;
+    None for "no", an answer that cannot be read (one nested past what json reads too), a quote
+    that is not theirs or none. No net of KOLONİ's on top: a condition or a no is the question's to
+    read, and its measurement holds it to account."""
     try:
         got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     if (
         not isinstance(got, dict)
@@ -174,8 +178,22 @@ def night_says(answer: str, words: list[str]) -> str | None:
     if source == "message":
         return shown
     said = " ".join(got["quote"].split())
-    theirs = any(said.casefold() in " ".join(one.split()).casefold() for one in words)
-    return said if theirs and len(said) >= NIGHT_QUOTE_LEAST else None
+    theirs = [one for one in words if said.casefold() in " ".join(one.split()).casefold()]
+    return _sentences_of(said, theirs[0]) if theirs and len(said) >= NIGHT_QUOTE_LEAST else None
+
+
+def _sentences_of(part: str, text: str) -> str:
+    """The sentences of `text` (`judge.UNIT`: where the judge reads one to end) that `part` - found
+    in it, spaces and case aside - stands in: one, or each it spans; spaces evened out."""
+    units = [" ".join(one.split()) for one in judge.UNIT.split(text) if one.strip()]
+    folded = [one.casefold() for one in units]  # (ß, İ: a casefold may change a length)
+    at = " ".join(folded).find(part.casefold())
+    end, start, found = at + len(part.casefold()), 0, []
+    for unit, low in zip(units, folded, strict=True):
+        if start < end and start + len(low) > at:
+            found.append(unit)
+        start += len(low) + 1
+    return " ".join(found)
 
 
 def mode_of(project: Path) -> tuple[str, str | None]:
