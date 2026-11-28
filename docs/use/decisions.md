@@ -18,11 +18,13 @@ your project.
   them here, at **Not seen**. The page's first line counts both: "4 things wait for your word.
   5 decisions were made for you since you left." The second part shows only when the project had a
   [☾ Away](../automation/overnight.md) and the number is known.
-- **In the chat**, one line at the top, where something was decided for you in it - while you were
-  away, or in a turn you watched: "3 things were decided for you in this project and 2 wait for you
-  here." **Open in Ready for you** opens the page with **Decided for you** in view, at **Not
-  seen** when some wait for your OK. The cards that wait for you stay in the chat, and you answer
-  them there as before. The same line is in the **Ready for you** panel's **This chat**.
+- **In the chat**, beside its **Chat · Talk · Notes** tabs, where something was decided for you -
+  while you were away, or in a turn you watched: "3 decided for you" (in a narrow chat, the number
+  alone). Hover it for the whole sentence - "3 things were decided for you in this project and 2 wait
+  for you here." Click it to open the page with **Decided for you** in view, at **Not seen** when
+  some wait for your OK. The cards that wait for you stay in the chat, and you answer them there as
+  before. The **Ready for you** panel's **This chat** says the same in a line, with **Open in Ready
+  for you**.
 - **Usage**, with **This project**, one line on the period you chose: "12 decisions were made for you this
   month, 2 of them you haven't seen.", with **Open in Ready for you**.
 
@@ -47,9 +49,10 @@ them in one line, "The judge let 12 commands run".
 
 Choose the period: **Since I left** (since your last ☾ Away began; shown, and chosen first, only if
 the project had one), **Today** (since midnight here) or **Week** (since Monday). **Not seen** lists
-what waits for your OK in the whole project, however old. The top bar's pill ("5 decided") and a chat's
-line ("5 things were decided for you in this project") say the same count: **Not seen**'s, of every chat of
-the project. A chat with no folder has no decision log: its pill counts that chat's own, "in this chat".
+what waits for your OK in the whole project, however old. The chat's "5 decided for you" says the same
+count: **Not seen**'s, of every chat of the project. A chat with no
+folder has no decision log, and nothing beside its tabs: its own are in the **Ready for you** panel's
+**This chat**, under **Decided for you while you were away**.
 
 Each row says when, who, the chat it is in (or To-do), what was decided, the question, command or task
 it was about, and the reason in quotes. The newest come first. Five rows show, then **Show all**. A

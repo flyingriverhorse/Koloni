@@ -4,7 +4,7 @@ import type { Away, Waiting } from '../api/types'
 import { useApp } from '../state/store'
 import { readyItems } from './ready'
 
-/** Each night's Waiting for you as the store last held the night, read once: the pill, the rail, the panel, the page and
+/** Each night's Waiting for you as the store last held the night, read once: the rail, the panel, the page and
  *  the chat's line share one read of it (the store reads the night again on each decision of it: a new object). */
 const asked = new WeakMap<Away, Promise<Waiting[]>>()
 
@@ -33,7 +33,7 @@ function useParked(away: Away | null): Waiting[] {
 
 const NONE: Waiting[] = []
 
-/** Ready for you's rows, from what the store holds: one list for the pill, the rail, the panel, the page and the chat's line. */
+/** Ready for you's rows, from what the store holds: one list for the rail, the panel, the page and the chat's line. */
 export function useReady() {
   const conv = useApp(s => s.conv)
   const chats = useApp(s => s.readyChats)

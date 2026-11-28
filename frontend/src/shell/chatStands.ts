@@ -72,7 +72,7 @@ export function standingFor(on: BoardConversation | undefined, read: boolean) {
 
 /**
  * How a chat stands, as its cell and one line say it on the Chats page (0.1.10): what waits for your word in it - Ready
- * for you's own rows of it (`mine`), the top bar's pill counts each, else what the Board says waits there -, what is at
+ * for you's own rows of it (`mine`), the rail's badge counts each, else what the Board says waits there -, what is at
  * work, a last turn stuck (or its To-do task blocked), done, stopped, or no turn yet. `read`: Ready for you has read the
  * chat - what it does not list does not wait, whatever the Board, read before a decision, still says. Null: the Board
  * has no row of it yet - nothing is said.
@@ -101,7 +101,7 @@ export function chatStands(
 /** What a chat whose last turn ended out of sight says, after how it ended: opening it makes it seen. */
 export const NOT_SEEN = 'not seen'
 
-/** The sentence under the comb: what is at work, what waits for your word (the top bar's pill's number), and today's -
+/** The sentence under the comb: what is at work, what waits for your word (the rail's badge's number), and today's -
  *  and how many ended where you have not looked since (`unseen`). */
 export function nowSaid(
   working: number,

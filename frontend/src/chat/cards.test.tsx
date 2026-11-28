@@ -267,7 +267,7 @@ const chat = convState({
 })
 
 test('Ready for you in three parts: what needs your answer, what is ready to take in, and what only told you', () => {
-  // (K1: the line says the project's count, as the pill and Not seen do)
+  // (K1: the line says the project's count, as Not seen does)
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 1 },
   })

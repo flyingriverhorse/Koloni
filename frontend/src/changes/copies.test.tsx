@@ -472,7 +472,7 @@ test('the top bar names the agent whose changes wait for you, not one that is st
   const { container, rerender } = render(
     <RunStatus conv={{ ...state, agents: [...state.agents, busy] }} connection="open" />,
   )
-  // (Ready: the words "wait for you" are the top bar's pill; the run status names the agent only.)
+  // (Ready: how many wait is the rail's badge; the run status names the agent only.)
   const waiting = container.querySelector('[data-run="waiting_approval"]')
   expect(waiting).toHaveTextContent('Coder')
   expect(waiting).not.toHaveTextContent('Tester')

@@ -465,6 +465,8 @@ test('a turn that waits for an answer is the warning colour, its words left to t
     questions: [question('q', 'r')],
   })
   const { container } = render(<RunStatus conv={conv} connection="open" />)
-  expect(container.querySelector('.tag-warn')).toHaveTextContent(/^$/)
+  // (its word for a screen reader alone)
+  expect(container.querySelector('.tag-warn')).toHaveTextContent(`, ${WAITS}`)
+  expect(screen.getByText(`, ${WAITS}`)).toHaveClass('visually-hidden')
   expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
 })

@@ -257,9 +257,10 @@ KOLONİ's own words, as they appear on screen.
   turn at a time.
 
 **Where the work is**
-: The panel the git button in the top bar opens ("⑂ main · 4 changed"): your branch, the agents' copies
-  in this chat, and other branches, each saying how the work stands. See
-  [Branches](../use/workspace.md#branches).
+: Three folded sections of the [Source Control](../use/source-control.md#where-the-work-is) bar: the
+  agents' copies in this chat, the other branches, and what an agent said that git does not show, each
+  saying how the work stands. The git button in the top bar ("⑂ main · 4 changed") opens the branch
+  picker. See [Branches](../use/workspace.md#branches).
 
 **Work**
 : A page on the rail (0.1.10; once **Ready**), with the count of what waits for your word: two tabs,

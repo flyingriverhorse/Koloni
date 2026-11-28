@@ -64,10 +64,48 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await page.getByLabel('Message', { exact: true }).waitFor()
   // (What waits on git's read waits longer: the server gives git up to 5 s.)
   const READ = { timeout: 15_000 }
-  const open = page.getByRole('button', { name: 'Source Control', exact: true })
+  // The strip at the page's right edge: one button, with how many files changed. The top bar has the branch alone -
+  // no Source Control button, and no "this machine".
+  const strip = page.getByRole('navigation', { name: 'Side bars' })
+  const open = strip.getByRole('button', { name: 'Source Control, 3 changed' })
   await expect(open).toBeVisible(READ)
+  await expect(open).toHaveAttribute('aria-pressed', 'false')
+  await expect(open.locator('.scm-count')).toHaveText('3')
+  const top = page.locator('.topbar')
+  await expect(top.getByRole('button', { name: '⑂ main · 3 changed' })).toBeVisible()
+  await expect(top.getByRole('button', { name: /Source Control/ })).toHaveCount(0)
+  await expect(top.getByText('this machine')).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
-  await open.click()
+  /** Where the message box, the bar and the strip stand, and whether the page scrolls sideways. */
+  const sides = () =>
+    page.evaluate(() => {
+      const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
+      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.scm-strip')]
+      const page = document.documentElement
+      return {
+        scm: scm?.left,
+        scmRight: scm?.right,
+        message: message?.right,
+        messageWide: message?.width,
+        strip: edge?.left,
+        stripRight: edge?.right,
+        wide: window.innerWidth,
+        scrolls: page.scrollWidth > page.clientWidth,
+      }
+    })
+  const closed = await sides()
+  expect(closed.stripRight).toBe(closed.wide) // at the very edge
+  expect(closed.message).toBeLessThanOrEqual(closed.strip as number) // beside the chat, not over it
+  await page.screenshot({ path: path.join(SHOTS, 'strip-light.png') })
+  // Its count and its mark stand out from the strip, in both themes.
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await strip.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // By the keyboard: the button takes the focus, shows it, and Enter opens the bar beside the strip.
+  await open.focus()
+  await page.keyboard.press('Enter')
   const bar = page.getByRole('complementary', { name: 'Source control' })
   await expect(open).toHaveAttribute('aria-pressed', 'true')
 
@@ -77,14 +115,63 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(bar.locator('.scm-branch')).toContainText('main')
   await expect(bar.getByRole('region', { name: 'Staged changes' })).toHaveCount(0)
   await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
-  const sides = await page.evaluate(() => {
-    const box = (el: Element | null) => el?.getBoundingClientRect()
-    const scm = box(document.querySelector('.scm'))
-    const message = box(document.querySelector('[aria-label="Message"]'))
-    return { scm: scm?.left, right: scm?.right, message: message?.right, wide: window.innerWidth }
-  })
-  expect(sides.right).toBe(sides.wide) // at the right edge
-  expect(sides.message).toBeLessThanOrEqual(sides.scm as number) // beside the chat, not over it
+  const opened = await sides()
+  expect(opened.stripRight).toBe(opened.wide) // the strip keeps the edge
+  expect(opened.scmRight).toBe(opened.strip) // the bar beside it
+  expect(opened.message).toBeLessThanOrEqual(opened.scm as number) // beside the chat, not over it
+
+  // The bar's branch opens the branch picker, as the top bar's git button does: New branch and the local branches,
+  // the one the project is on marked - nothing else. Esc closes it, the focus back on the branch.
+  const branch = bar.getByRole('button', { name: 'main', exact: true })
+  await branch.click()
+  const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
+  await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
+  await expect(picker.getByRole('option')).toHaveText(['+ New branch…', /^main[0-9a-f]{7} · .* ago · 3 changed$/], READ)
+  await expect(picker.getByRole('option', { name: /^main/ })).toHaveAttribute('aria-current', 'true')
+  await expect(picker.getByRole('button')).toHaveCount(0)
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await picker.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.screenshot({ path: path.join(SHOTS, 'picker-light.png') })
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(branch).toBeFocused()
+
+  // In a narrow window the bar lies over the page, beside the strip; closed, the chat has the page less the strip -
+  // and nothing scrolls sideways.
+  await page.setViewportSize({ width: 700, height: 800 })
+  const narrow = await sides()
+  expect(narrow.scrolls).toBe(false)
+  expect(narrow.stripRight).toBe(narrow.wide)
+  expect(narrow.scmRight).toBe(narrow.strip)
+  expect(narrow.scm).toBeGreaterThanOrEqual(0)
+  await page.getByRole('button', { name: 'Close Source Control' }).click()
+  const narrowClosed = await sides()
+  expect(narrowClosed.scrolls).toBe(false)
+  expect(narrowClosed.message).toBeLessThanOrEqual(narrowClosed.strip as number)
+  expect(narrowClosed.messageWide).toBeGreaterThan(300)
+  await page.screenshot({ path: path.join(SHOTS, 'narrow-light.png') })
+  await open.click()
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // Stash: what changed is set aside - listed under Stashes with what git says of it - and Pop brings it back.
+  // (the bar sends no message of its own: git's "WIP on main: …" is the one listed)
+  await bar.locator('.scm-commit summary').click()
+  await bar.getByRole('button', { name: 'Stash changes' }).click()
+  const stashes = bar.getByRole('region', { name: 'Stashes' })
+  await expect(stashes.getByRole('listitem')).toHaveText([/^WIP on main: [0-9a-f]{7,} first/], READ)
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'notes.mdU'])
+  // (as the last commit has it - in the line endings the server's git writes on this machine)
+  expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi'\)\r?\n$/)
+  await stashes.getByRole('button', { name: /^Pop the stash/ }).click()
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'hello.pyM', 'notes.mdU'], READ)
+  await expect(stashes).toHaveCount(0)
+  expect(git('stash', 'list')).toBe('')
+  expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi there'\)\r?\n$/)
+  // (More folded again, as it was)
+  await bar.locator('.scm-commit summary').click()
 
   // One file's diff; a secret's is never asked for.
   await changes.getByRole('button', { name: 'hello.py', exact: true }).click()
@@ -117,6 +204,11 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(bar.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
+  // History, opened: the branch's last commits, newest first - the one just made on top.
+  await bar.locator('.scm-history summary').click()
+  const history = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
+  await expect(history.first()).toContainText('Say hi there', READ)
+  await expect(history.nth(1)).toContainText('first')
 
   // One commit ahead of origin: Push says so, and asks once more before main - not now, and nothing is sent.
   await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
@@ -150,21 +242,19 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await bar.getByRole('alertdialog').getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(REPO, '.env'))).toBe(true)
 
-  // Undo the commit: its change is staged again.
+  // Undo the commit: its change is staged again (its diff, opened before the commit, open again with it).
   await bar.getByText('More').click()
   await bar.getByRole('button', { name: 'Undo last commit' }).click()
-  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
+  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText([/^hello\.pyM/])
   expect(git('log', '-1', '--format=%s')).toBe('first')
+  await expect(history.first()).toContainText('first', READ)
 
   // The bar stays open over a reload; closed, it stays closed.
   await page.reload()
   await expect(page.getByRole('complementary', { name: 'Source control' })).toBeVisible(READ)
   await page.getByRole('button', { name: 'Close Source Control' }).click()
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Source Control', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
+  await expect(page.getByRole('button', { name: /^Source Control/ })).toHaveAttribute('aria-pressed', 'false')
 })
 
 // The Orchestrator's git tool, on a repository of its own beside the bar's.

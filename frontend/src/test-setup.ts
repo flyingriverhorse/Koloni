@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
+import { useScm } from './git/scm'
 import { resetStoreForTests } from './state/store'
 import { useVoice } from './voice/voice'
 
@@ -11,6 +12,8 @@ beforeAll(() => {
   if (typeof window !== 'undefined') localStorage.clear()
   resetStoreForTests()
   useVoice.setState(useVoice.getInitialState(), true)
+  // (the Source Control bar's own store: closed, no git read yet)
+  useScm.setState(useScm.getInitialState(), true)
 })
 
 // React Flow reads a node's zoom from DOMMatrixReadOnly as its handles are measured again (the recipe board's

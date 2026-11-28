@@ -462,8 +462,8 @@ textarea {
 
 /* So that the bar keeps to one line while a turn runs, down to 1000 px (B-174), the lesser things give way in steps:
    under 1400 px Stop everything shows its icon alone (theme/hold.css); under 1250 px the turn's
-   tokens go (they are in its summary in the chat and on the canvas's nodes); under 1100 px the lead's context, and the
-   tag that commands run on this machine - never the one that says docker: where commands run is for safety.
+   tokens go (they are in its summary in the chat and on the canvas's nodes); under 1100 px the lead's context - never
+   the tag that says docker: where commands run is for safety.
    (B-195: 1400 and 1250, as measured with a turn that waits for you and a trigger on.)
    shortcut: fixed widths for a bar whose items vary; the turn's state with an agent's name in it ("WAITS FOR YOU ·
    Planner", some 60 px more) still takes two lines just over each step (1400-1450, 1250-1290, 1100-1160 px,
@@ -479,8 +479,7 @@ textarea {
 /* shortcut: in a narrow window the lead's context is left to its agent window, so that the bar keeps to one line
    (slice 65, B-174); give it a place there if it is missed. */
 @media (max-width: 1099px) {
-  .topbar-context,
-  .topbar-title > .tag-here {
+  .topbar-context {
     display: none;
   }
 }
@@ -2957,6 +2956,12 @@ button.turn-name:hover {
 .composer-bar > .composer-level-menu {
   flex-shrink: 1;
   min-width: 0;
+}
+
+/* Full auto on this machine: commands run without asking - a small mark, in the warning's colour. */
+.composer-level-warn {
+  flex: none;
+  color: var(--warn);
 }
 
 .composer-level-plan {

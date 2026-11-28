@@ -191,7 +191,7 @@ worktree of another KOLONİ on its own `koloni/…` branch - but a commit you ma
 onto such a branch, or one a branch, tag or other remote of yours holds too, stays yours; a worktree
 of yours whose branch you deleted still holds your commits.
 
-The Inspector and **Where the work is** label such an agent "works on branch koloni/*name*" (an agent
+The Inspector and [Source Control](source-control.md#where-the-work-is) label such an agent "works on branch koloni/*name*" (an agent
 in a plain copy: "works in its own copy").
 
 The branch starts from your folder as it is, not only from your last commit: your edits, staged files
@@ -294,15 +294,21 @@ team's recipe and a job while you're away keep their copy on a Stop as well. Eve
 word, in any chat, is listed in Settings › The app › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 
-The git button in the top bar ("⑂ main · 4 changed") opens **Where the work is**. It reads git and changes
-nothing but the branch you switch to. It has three parts, each saying in words how a piece of work stands:
+The git button in the top bar ("⑂ main · 4 changed") opens the
+[branch picker](source-control.md#branches): a field that filters, **+ New branch…**, and the local
+branches - click one to switch to it. While a turn works or files are not committed, it says why you
+can't switch.
 
-- **Your branch**: what is not saved in git yet (**See changes**), the last commit, and **+ New branch**.
-  While a turn works or files are not committed, it says why you can't switch.
+Where the work is - how each piece of work stands, in words - is in the
+[Source Control](source-control.md#where-the-work-is) bar, opened from the strip at the page's right
+edge, in three folded sections under its file lists. They read git and change nothing but the branch you
+switch to:
+
 - **Agents' copies · this chat**: "working" (**See changes**), "finished, waits for you" (**Take in…**),
   or "kept" (**Look**).
 - **Other branches**: "not joined" or "joined ✓", how many commits ahead and behind, with **Look** and
-  **Switch to**. What an agent said it made, but git does not show, is listed last.
+  **Switch to**.
+- **Said, not seen in git**: what an agent said it made, but git does not show.
 
 While a branch is open in the Workspace (**Look**), it shows read only, against your branch, with **Back
 to the project**.

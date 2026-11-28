@@ -36,22 +36,21 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByLabel('Message', { exact: true }).fill('vk: greet while I am away')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })
-    // (To look at, not waiting: the pill says "2 decided" - or, where other chats of the run wait, how many do;
-    // the chat says it in one line, and so does the panel's This chat.)
-    const pill = page.locator('.ready-pill')
+    // (To look at, not waiting: the chat says it beside its tabs - the top bar has no pill for it since 0.1.11, and
+    // nothing of this chat waits: the line goes to Ready for you's page.)
     // (K1: the project's count - other chats of the project may have theirs - read with its board, every 5 s)
-    await expect(pill).toHaveText(/^(\d+ decided|\d+ waits?)$/, { timeout: 20_000 })
-    await expect(chat.locator('.decided-line')).toHaveText(
+    await expect(page.locator('.ready-pill')).toHaveCount(0)
+    // (0.1.11: beside the chat's tabs, "N decided for you" - the sentence its title and its description)
+    const decidedChip = chat.locator('.chat-top').getByRole('button', { name: /^\d+ decided for you$/ })
+    await expect(decidedChip).toHaveAccessibleDescription(
       /^\d+ things were decided for you in this project\. Open in Ready for you$/,
-      { timeout: 15_000 },
+      { timeout: 20_000 },
     )
-    await pill.click()
-    const panel = page.getByRole('complementary', { name: /^Ready for you/ })
-    await expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeVisible()
-    await expect(panel.getByRole('region', { name: /Decided for you/ })).toHaveCount(0)
-    // (Nothing of it waits: the list's other parts are empty.)
-    await expect(panel.getByRole('region', { name: 'Needs your answer' })).toHaveCount(0)
-    await panel.getByRole('button', { name: 'Open in Ready for you' }).click()
+    await expect(decidedChip).toHaveAttribute(
+      'title',
+      /^\d+ things were decided for you in this project\. Open in Ready for you$/,
+    )
+    await decidedChip.click()
 
     // Ready for you: its Decided for you, in view - the two rows, with who, why and what can still be done.
     const decided = page.getByRole('region', { name: /^Decided for you/ })

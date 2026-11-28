@@ -74,7 +74,7 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
         <span className="rail-label" aria-hidden="true">
           Work
         </span>
-        {/* What waits for your word, anywhere: the top bar's pill says the same number (tek-ev §1). */}
+        {/* What waits for your word, anywhere (tek-ev §1): the one place that counts it on every page. */}
         {waiting > 0 && (
           <>
             <span className="tag tag-warn rail-badge" aria-hidden="true">

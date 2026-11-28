@@ -56,7 +56,7 @@ scroll the list:
   order, what needs you most first (herdr's order); hover a cell, or let a screen reader say it, for its
   chat and its state;
 - one sentence that counts them - "2 chats at work; 2 things wait for your word. Today 1 stuck. 1 chat
-  ended where you have not looked since." The number that waits is the top bar's pill's;
+  ended where you have not looked since." The number that waits is the count on the rail's **Work**;
 - **Go to Ready for you**, Work's tab where what waits is answered;
 - what the cells mean.
 

@@ -58,7 +58,7 @@ export function stamp(iso: string, now = new Date()): string {
 
 // "Open in Ready for you" (the chat's line, Usage's Today): App opens the Ready for you page with Decided for you in view -
 // its own state, cleared once it is in view, or the page left.
-// `unseen`: at Not seen - what waits for your OK, as the line or the pill counted it.
+// `unseen`: at Not seen - what waits for your OK, as the chat's line counted it.
 export const OPEN_DECISIONS = 'koloni:open-decisions'
 export const openDecisions = (unseen = false) =>
   window.dispatchEvent(new CustomEvent<boolean>(OPEN_DECISIONS, { detail: unseen }))

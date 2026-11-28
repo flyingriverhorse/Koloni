@@ -101,6 +101,13 @@ export async function openFreshConversation(page: Page, { leadWrites = true } = 
   return id
 }
 
+/** Every change still waiting in a chat, turned down: one left waiting holds its file (hello.py) from the specs after. */
+export async function turnDown(request: APIRequestContext, conversation: string) {
+  const conv = await (await request.get(`/api/conversations/${conversation}`)).json()
+  for (const change of conv.file_changes ?? [])
+    if (change.status === 'proposed') await request.post(`/api/file-changes/${change.id}/reject`, { headers: OWN })
+}
+
 /** The message box, by its own name alone: an agent's **Message {name}** button (0.1.11) holds the word too. */
 export const messageBox = (scope: Page | Locator) => scope.getByLabel('Message', { exact: true })
 

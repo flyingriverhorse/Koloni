@@ -1,21 +1,147 @@
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import type { GitEntry, GitState } from '../api/types'
+import { api, errorText } from '../api/client'
+import type { GitEntry, GitState, GitStatus } from '../api/types'
+import { since } from '../board/columns'
 import type { ConvState } from '../state/applyEvent'
+import { useApp } from '../state/store'
 import { keep, stored } from '../views/TwoPane'
 
 const OPEN = 'koloni-scm-open'
 
+interface Scm {
+  open: boolean
+  setOpen(open: boolean): void
+  /** The project's git as the top bar last read it (`GitStatus`): the strip's count, the picker's branches, the bar's
+   *  sections on where the work is - and the project it is of. */
+  git: GitStatus | null
+  gitOf: string | null
+  /** How many times that read was asked for again: as a picker or a section opens, after a click in the bar. */
+  asked: number
+  readAgain(): void
+  /** How many branch pickers are open: while one is, git is read every few seconds. */
+  watching: number
+  /** "Show git" asked for the bar: its heading takes the focus as it is drawn (or at once, open already). */
+  focusAsked: boolean
+}
+
 /**
- * Whether the Source Control bar is open - remembered on this machine, as a pane's width is. A store of its own: the
- * app's is at its size.
+ * Whether the Source Control bar is open - remembered on this machine, as a pane's width is - and the project's git
+ * as the top bar reads it, for the bar and its strip. A store of its own: the app's is at its size.
  */
-export const useScm = create<{ open: boolean; setOpen(open: boolean): void }>()(set => ({
+export const useScm = create<Scm>()(set => ({
   open: stored(OPEN, false, read => typeof read === 'boolean'),
   setOpen(open) {
     keep(OPEN, open)
     set({ open })
   },
+  git: null,
+  gitOf: null,
+  asked: 0,
+  readAgain: () => set(s => ({ asked: s.asked + 1 })),
+  watching: 0,
+  focusAsked: false,
 }))
+
+/** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
+/** Asked of the app by what the bar opens on the canvas (the inspector, the Workspace): the Canvas page shown. */
+export const OPEN_CANVAS = 'koloni:open-canvas'
+
+export const useGit = (projectId: string) => useScm(s => (s.gitOf === projectId ? s.git : null))
+
+// The branch last read, of which project: only another one after it, in the same project, is a switch - not the first
+// read, nor the same after a failed one.
+let known: { projectId: string; branch: string } | null = null
+
+/** What git answered for a project - a read, or a switch: shown, and the app told its branch (and that it switched). */
+export function take(projectId: string, seen: GitStatus | null) {
+  const branch = seen?.branch ?? null
+  const switched = branch !== null && known?.projectId === projectId && branch !== known.branch
+  if (branch !== null) known = { projectId, branch }
+  useApp.setState(s => ({ gitBranch: branch, gitSwitches: s.gitSwitches + Number(switched) }))
+  useScm.setState({ git: seen, gitOf: seen ? projectId : null })
+}
+
+/** The top bar's git went (no project): nothing is shown, and the next read is a first one. */
+export function forget() {
+  known = null
+  useScm.setState({ git: null, gitOf: null })
+}
+
+/** While `on` - a branch picker open: git is read as it opens, and again a few seconds after each answer. */
+export function useWatch(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    useScm.setState(s => ({ watching: s.watching + 1, asked: s.asked + 1 }))
+    return () => useScm.setState(s => ({ watching: s.watching - 1 }))
+  }, [on])
+}
+
+/**
+ * Switches the project to a branch, or makes one where it stands (`isNew`) and goes onto it - only while the server
+ * says nothing holds the project there (`switch_blocked`: a turn at work, a Take in, files not committed). What it
+ * answers is git read anew; `done` is called once it went well, and why it did not is `refused`.
+ */
+export function useSwitch(projectId: string) {
+  const [switching, setSwitching] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const switchTo = (name: string, isNew = false, done?: () => void) => {
+    setSwitching(true)
+    setRefused(null)
+    api
+      .post<GitStatus | null>(`/projects/${projectId}/git/switch`, { name, new: isNew })
+      .then(
+        seen => {
+          // (the Workspace is made anew on the branch read here: `gitSwitches`, its key)
+          take(projectId, seen)
+          // (a read asked for before the switch, still on its way, would put the old branch back: it is dropped, and
+          // git read again)
+          useScm.getState().readAgain()
+          done?.()
+        },
+        error => setRefused(errorText(error)),
+      )
+      .finally(() => setSwitching(false))
+  }
+  return { switching, refused, switchTo }
+}
+
+/** A row of the picker: a local branch, whether the project is on it, the note at its right, why it cannot be switched to. */
+export interface PickRow {
+  name: string
+  here: boolean
+  note: string
+  why: string | null
+}
+
+const line = (...parts: (string | number | null | false | undefined)[]) => parts.filter(Boolean).join(' · ')
+/** "a1b2c3d · 2 h ago": a branch's last commit, short - its subject is in the bar, under Other branches. */
+const lastOf = (b: { sha: string | null; last_at: string | null }) =>
+  line(b.sha, b.last_at && `${since(b.last_at)} ago`)
+
+/**
+ * The picker's rows: the branch the project is on, then the other local ones as git lists them. A remote's branch is
+ * not here: nothing switches to one yet (it is under Other branches in the bar, with Look).
+ */
+export function pickRows(git: GitStatus): PickRow[] {
+  const rows: PickRow[] = []
+  if (git.branch)
+    rows.push({
+      name: git.branch,
+      here: true,
+      note: line(git.current && lastOf(git.current), git.changed > 0 && `${git.changed} changed`),
+      why: null,
+    })
+  for (const b of git.branches)
+    if (!b.remote)
+      rows.push({
+        name: b.name,
+        here: false,
+        note: b.worktree ? 'open in its own folder' : line(b.ahead && `${b.ahead} ahead`, lastOf(b)),
+        why: b.worktree ? `open in its own folder ${b.worktree}: git switches to it only there` : git.switch_blocked,
+      })
+  return rows
+}
 
 /** The lists of the bar: what the next commit holds, what is in conflict, and the rest (changed and new files together). */
 export type ScmList = 'staged' | 'conflicted' | 'unstaged'

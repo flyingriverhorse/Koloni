@@ -139,7 +139,7 @@ interface Props {
   onDecideCompare?: (compareId: string, runId: string | null) => Promise<Compare>
   /** Show a message's work on the canvas: its turn. */
   onShowTurn?: (runId: string) => void
-  /** Open the project's git map (slice 70): from KOLONİ's line on what a turn did to git. */
+  /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
 }
 

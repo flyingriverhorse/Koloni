@@ -1,24 +1,14 @@
+import { useId } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { decidedSentence, openDecisions } from '../ready/decisionLog'
 import { waitingCards } from './chatLine'
 import { DecidedForYou } from './DecidedForYou'
-import { decidedOf, judgedCommands } from './waiting'
 
 /**
- * K1: what was decided for you and waits for your OK, as the top bar's pill says it - in a project, its count (Ready for
- * you's Not seen, every chat's, any age, read with the project's board); in a chat with no folder, which has no decision
- * log, that chat's own.
- */
-export function useDecided(conv: ConvState | null): { decided: number; where: string } {
-  const board = useApp(s => s.board?.decided ?? 0)
-  if (conv?.conversation.project_id) return { decided: board, where: 'in this project' }
-  return { decided: conv ? decidedOf(conv).length + judgedCommands(conv).length : 0, where: 'in this chat' }
-}
-
-/**
- * The chat's one line of Decided for you (karar defteri): how many things were decided for you in its project, not yet
- * OK'd - Ready for you's Not seen and the top bar's pill, one count (K1) - and how many wait for your word here; and Ready
+ * Ready for you's one line of Decided for you, in its panel's This chat (karar defteri; the chat itself says it beside
+ * its tabs, `DecidedChip`): how many things were decided for you in its project, not yet
+ * OK'd - Ready for you's Not seen, every chat's, any age, read with the project's board: one count (K1) - and how many wait for your word here; and Ready
  * for you, where its Decided for you says each, and its OK and Change are. Cards that wait are answered in the chat as
  * before. Nothing when nothing was decided for you: cards that wait alone have their own count and cards (a watched
  * chat's card is no "while you were away").
@@ -38,6 +28,35 @@ export function DecidedLine({ conv }: { conv: ConvState | null }) {
         Open in Ready for you
       </button>
     </p>
+  )
+}
+
+/**
+ * The chat's Decided for you beside its tabs (0.1.11; it was the line above, a row of its own under them): "6 decided
+ * for you" - the project's count, shown as the line is - which opens Ready for you with Decided for you in view, at Not
+ * seen, as the line's Open in Ready for you does. Its title and its description say the whole sentence; in a narrow chat
+ * it is its number (theme/board.css).
+ */
+export function DecidedChip({ conv }: { conv: ConvState | null }) {
+  const id = useId()
+  const decided = useApp(s => s.board?.decided ?? 0)
+  if (!conv?.conversation.project_id || decided === 0) return null
+  const said = `${decidedSentence(decided, waitingCards(conv))} Open in Ready for you`
+  return (
+    <>
+      <button
+        type="button"
+        className="link-btn decided-chip"
+        aria-describedby={id}
+        title={said}
+        onClick={() => openDecisions(true)}
+      >
+        <b>{decided}</b> <span className="decided-chip-long">decided for you</span>
+      </button>
+      <span id={id} className="visually-hidden">
+        {said}
+      </span>
+    </>
   )
 }
 

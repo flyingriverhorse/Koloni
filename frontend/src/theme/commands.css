@@ -4837,8 +4837,8 @@ fieldset.choice > label .choice-note,
   white-space: nowrap;
 }
 
-/* Slice 70: the project's git in the top bar ("⑂ main · 4 changed"), and its map under it - the project's branch a
-   trunk, each piece of work a branch of it with how it gets back (mockup A). */
+/* Slice 70: the project's git in the top bar ("⑂ main · 4 changed"); its branch picker and where the work is - each
+   piece of work with how it gets back, in the Source Control bar since 0.1.11 - are in theme/scm.css and below. */
 /* A long branch name is cut short; the whole label is its title. */
 .git-button {
   flex: 0 1 auto;
@@ -4859,19 +4859,6 @@ fieldset.choice > label .choice-note,
 .git-button[aria-expanded='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.git-map {
-  width: 600px;
-  gap: 4px;
-}
-
-.git-title {
-  font-size: var(--text-heading);
-}
-
-.git-map .kicker {
-  margin-top: 6px;
 }
 
 .git-branches {
@@ -4932,7 +4919,7 @@ fieldset.choice > label .choice-note,
   font-size: var(--text-note);
 }
 
-/* K-dallar: New branch - its button, its name and Create on one line. */
+/* K-dallar: New branch - its name and Create on one line. */
 .git-new {
   display: flex;
   gap: 6px;

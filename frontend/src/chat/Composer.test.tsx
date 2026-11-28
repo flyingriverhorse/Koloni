@@ -143,13 +143,25 @@ test('the permission level’s menu reports the new level', async () => {
   expect(onPermissionMode).toHaveBeenCalledWith('full_auto')
 })
 
-test('full auto on this machine carries a standing warning; in Docker it does not', () => {
-  const { rerender } = render(<Composer {...props} permissionMode="full_auto" location="host" />)
-  expect(screen.getByRole('note')).toHaveTextContent('Commands run on this machine without asking.')
+test('full auto on this machine carries a standing warning, on its permission level - no line of its own; in Docker it does not', async () => {
+  const said = 'Commands run on this machine without asking.'
+  const { container, rerender } = render(<Composer {...props} permissionMode="full_auto" location="host" />)
+  expect(screen.getByRole('note')).toHaveTextContent(said)
+  // (0.1.11: no line over the box - the level says it: a mark, its title, its description, a line of its menu)
+  expect(container.querySelector('.composer-warning')).toBeNull()
+  const level = screen.getByRole('button', { name: /^Permission level: Full auto/ })
+  expect(level).toContainElement(screen.getByRole('note').parentElement!.querySelector('.composer-level-warn'))
+  expect(level).toHaveAccessibleDescription(said)
+  expect(level.title.startsWith(said)).toBe(true)
+  await userEvent.click(level)
+  expect(within(screen.getByRole('dialog', { name: 'Permission level' })).getByText(said)).toBeVisible()
+  await userEvent.keyboard('{Escape}')
   rerender(<Composer {...props} permissionMode="full_auto" location="docker" />)
   expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  expect(container.querySelector('.composer-level-warn')).toBeNull()
   rerender(<Composer {...props} permissionMode="auto_edit" location="host" />)
   expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  expect(container.querySelector('.composer-level-warn')).toBeNull()
 })
 
 // The user's pick (7 Nov, sample C): line one is what it runs on, line two how far it may go and Send. The model's button
