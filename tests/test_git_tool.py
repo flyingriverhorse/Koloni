@@ -764,6 +764,46 @@ def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(repo, tmp_
     assert (repo / "filter-ran.txt").exists()
 
 
+@pytest.mark.parametrize(
+    ("asked", "attached"),
+    [
+        ({"action": "commit", "message": "More"}, True),
+        ({"action": "stash", "what": "save"}, True),
+        ({"action": "branch", "name": "side", "new": True}, True),
+        ({"action": "commit", "message": "More"}, False),
+    ],
+)
+def test_where_a_filter_is_attached_a_commit_a_stash_and_a_new_branch_are_cards_at_full_auto(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    asked,
+    attached,
+):
+    """git reads the index's files again as it writes the index (a commit, a stash, a new branch):
+    a driver a file of the index is named for may run. Where one is, each is a card at every level,
+    saying so; a driver no file is named for asks nothing."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n" if attached else "")
+    (repo / "x.dat").write_text("x\n")
+    run(repo, "add", "x.dat", ".gitattributes")
+    run(repo, "commit", "-q", "-m", "x")
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    (repo / "filter-ran.txt").unlink(missing_ok=True)
+    client, model, cid, run_id = setup(make_client, repo, acts(asked))
+    if not attached:
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
+        return
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [one["status"] for one in snap["commands"]] == ["proposed"]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
 def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
     """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
     filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off

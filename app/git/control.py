@@ -38,6 +38,8 @@ NOTHING_STAGED = "nothing is staged: stage what the commit is to hold first"
 NO_MESSAGE = "a commit needs a message"
 AMEND_PUSHED = "the last commit is on a remote already: changing it would rewrite what others have"
 NO_COMMIT = "there is no commit yet"
+# The most files `filters_on_index` reads the attributes of; past it, every driver counts.
+FILTERS_LOOKED = 200_000
 FILTER_NAMED = (
     "a filter its attributes name now was not asked about (staged without it, it would be its raw "
     "bytes): not staged - call stage again"
@@ -358,6 +360,27 @@ def staging_filters(project: Path, paths: list[str]) -> list[str]:
     if not drivers:
         return []
     named = core._filtered(project, git, paths)
+    return sorted(drivers if named is None else drivers.intersection(named.values()))
+
+
+def filters_on_index(project: Path, untracked: bool = False) -> list[str]:
+    """The filter drivers with a clean, process or smudge program in git's settings that the
+    attributes name for a file of the index (`untracked`: or a new file git does not ignore) - git
+    may run them as it writes the index (it reads its files again: a commit, a stash, a new
+    branch). Read only, no driver run. Every such driver where the files are more than
+    `FILTERS_LOOKED` or their attributes cannot be read."""
+    git, _folder = core.repository(project)
+    drivers = core._drivers(project, git, core.SHORT_SECONDS, "clean|process|smudge")
+    if not drivers:
+        return []
+    others = ["--others", "--exclude-standard"] if untracked else []
+    code, out, _said = core._in(project, git, "ls-files", "-z", "--cached", *others)
+    paths = out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else []
+    named = (
+        core._filtered(project, git, paths)
+        if code == 0 and len(paths) <= core.FILTERS_LOOKED
+        else None
+    )
     return sorted(drivers if named is None else drivers.intersection(named.values()))
 
 

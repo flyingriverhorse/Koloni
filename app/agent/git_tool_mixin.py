@@ -186,6 +186,42 @@ def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[
     return sorted(name for name in names if is_secret(name))
 
 
+FILTER_ASKS = "git may run the filter {} as it does this: your git settings name it for files here"
+FILTER_NOW = "a filter is named for files here now: git may run it - call the action again"
+
+
+def _filter_asks(root: Path, action: str, args: dict) -> list[str] | None:
+    """The filter drivers an action may run as it writes the index - a commit, a stash set aside,
+    a new branch where the project stands (`git.filters_on_index`). None for an action not read
+    so. shortcut: a switch to a branch that is there, a stash brought back and a pull write files
+    whose attributes come from elsewhere (the other tree, the remote): not read - each is asked
+    as before; read the incoming `.gitattributes` if that bites."""
+    if action == "commit" or (action == "branch" and args.get("new") is True):
+        return git.filters_on_index(root)
+    if action == "stash" and args.get("what") == "save":
+        return git.filters_on_index(root, untracked=args.get("untracked") is True)
+    return None
+
+
+def _filters_asked(
+    root: Path, action: str, args: dict, planned: tuple[str, bool | str, Callable[[], str]]
+) -> tuple[str, bool | str, Callable[[], str]]:
+    """An action planned, asked about at every level where it may run a filter driver of the
+    user's (`_filter_asks`), its card saying so; where none, looked at again as it is done."""
+    line, always, run = planned
+    if always or (names := _filter_asks(root, action, args)) is None:
+        return planned
+    if names:
+        return line, FILTER_ASKS.format(", ".join(names)), run
+
+    def checked() -> str:
+        if _filter_asks(root, action, args):
+            raise git.Refused(FILTER_NOW)
+        return run()
+
+    return line, False, checked
+
+
 LOG_SHOWN = 30
 
 
@@ -385,9 +421,9 @@ class GitToolMixin:
         if action in ("stage", "unstage"):
             return self._git_staging(root, action, args)
         if action == "commit":
-            return self._git_commit(root, args)
+            return _filters_asked(root, action, args, self._git_commit(root, args))
         if action == "branch":
-            return self._git_branch(root, args)
+            return _filters_asked(root, action, args, self._git_branch(root, args))
         if action == "fetch":
             return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
         if action == "pull":
@@ -397,7 +433,7 @@ class GitToolMixin:
         if action == "pull_request":
             return self._git_pull_request(root, args)
         if action == "stash":
-            return self._git_stash(root, args)
+            return _filters_asked(root, action, args, self._git_stash(root, args))
         return self._git_push(root, args)
 
     def _git_staging(
