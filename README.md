@@ -79,8 +79,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   recorded. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
   [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
 - **Source Control**: your repository in a bar at the right - what is staged and what is not, each
-  file's diff, stage, commit as yourself, and a discard KOLONİ keeps to bring back; a secret is never
-  shown and never staged without your word. [Source Control](docs/use/source-control.md)
+  file's diff, stage, commit as yourself, fetch, pull and push, and a discard KOLONİ keeps to bring
+  back; a secret is never shown and never staged without your word, and a push to main asks once
+  more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
   **Checked** under the answer says what passed and what did not. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a

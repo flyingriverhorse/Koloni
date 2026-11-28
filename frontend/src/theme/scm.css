@@ -72,6 +72,19 @@
   margin: 0;
 }
 
+/* Fetch, Pull, Push: one line of small buttons, and under them what git said. */
+.scm-sync {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scm-said {
+  flex: 0 0 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .scm-commit,
 .scm-identity {
   display: flex;

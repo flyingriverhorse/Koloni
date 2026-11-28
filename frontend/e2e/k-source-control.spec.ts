@@ -12,6 +12,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 // (as 70-git has it). Real git; no model is asked anything.
 const REPO = path.join(os.tmpdir(), `koloni-e2e-scm-${APP_PORT}`)
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'scm-shots')
+const ORIGIN = `${REPO}-origin.git`
 const empty = `${REPO}.gitconfig`
 const git = (...args: string[]) =>
   execFileSync('git', args, {
@@ -24,6 +25,7 @@ const git = (...args: string[]) =>
 
 test.beforeAll(() => {
   rmSync(REPO, { recursive: true, force: true })
+  rmSync(ORIGIN, { recursive: true, force: true })
   mkdirSync(REPO, { recursive: true })
   writeFileSync(empty, '')
   writeFileSync(path.join(REPO, 'hello.py'), "print('hi')\n")
@@ -34,6 +36,10 @@ test.beforeAll(() => {
   git('config', 'commit.gpgsign', 'false')
   git('add', '-A')
   git('commit', '-q', '-m', 'first')
+  // A remote that is a folder on this machine: nothing goes over a network.
+  git('init', '-q', '--bare', '-b', 'main', ORIGIN)
+  git('remote', 'add', 'origin', ORIGIN)
+  git('push', '-q', '-u', 'origin', 'main')
   writeFileSync(path.join(REPO, 'hello.py'), "print('hi there')\n") // changed
   writeFileSync(path.join(REPO, 'notes.md'), 'a note\n') // new
   writeFileSync(path.join(REPO, '.env'), 'TOKEN=made-up-for-the-test\n') // a secret by its name
@@ -111,6 +117,16 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(bar.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
+
+  // One commit ahead of origin: Push says so, and asks once more before main - not now, and nothing is sent.
+  await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
+  await bar.getByRole('button', { name: 'Push ↑1' }).click()
+  const toMain = bar.getByRole('alertdialog')
+  await expect(toMain).toContainText('Push straight to main on origin?')
+  await toMain.getByRole('button', { name: 'Not now' }).click()
+  expect(git('rev-parse', 'origin/main')).toBe(git('rev-parse', 'HEAD~1'))
+  await bar.getByRole('button', { name: 'Fetch' }).click()
+  await expect(bar.getByRole('status')).toBeVisible()
 
   // A discard KOLONİ keeps, and brings back.
   await bar.getByRole('button', { name: 'Discard the changes in notes.md' }).click()

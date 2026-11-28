@@ -282,3 +282,68 @@ describe("the bar's words", () => {
     expect(letterOf(entry('a', 'X'))).toEqual({ letter: 'X', words: 'changed', tone: 'warn' })
   })
 })
+
+describe('fetch, pull and push in the bar', () => {
+  it('fetches, and says what git said', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'From origin\n * branch main', ask: null })
+    await userEvent.click(await screen.findByRole('button', { name: 'Fetch' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/fetch', {})
+    expect(await screen.findByRole('status')).toHaveTextContent('From origin')
+  })
+
+  it('pushes what is ahead, and asks once more before main', async () => {
+    shown()
+    const where = { branch: 'main', remote: 'origin', to: 'main' }
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+    await userEvent.click(await screen.findByRole('button', { name: 'Push ↑2' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Push straight to main on origin?')
+    post.mockResolvedValueOnce({ said: '', ask: null, ...where })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { protected: true })
+    expect(await screen.findByRole('status')).toHaveTextContent('Done: git had nothing to say.')
+  })
+
+  it('publishes a branch that is on no remote only after asking, and keeps that yes for the next question', async () => {
+    shown(state({ upstream: null, ahead: null, behind: null }))
+    const where = { branch: 'main', remote: 'origin', to: 'main' }
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ said: null, ask: 'publish', ...where })
+      .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+      .mockResolvedValueOnce({ said: 'branch main set up to track origin/main', ask: null, ...where })
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish branch' }))
+    expect(screen.getByRole('button', { name: 'Pull' })).toBeDisabled() // (nothing to pull from yet)
+    let dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('main is not on origin yet. Publish it there? It leaves this machine.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
+    dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true })
+    expect(await screen.findByRole('status')).toHaveTextContent('set up to track origin/main')
+  })
+
+  it('pulls forward; offers a rebase only where the histories have parted; not under an agent’s work', async () => {
+    const { answers } = shown(state({ ahead: 0, behind: 3 }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Fast-forward', ask: null })
+    await userEvent.click(await screen.findByRole('button', { name: 'Pull ↓3' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', {})
+    expect(screen.queryByRole('button', { name: 'Pull, rebase' })).toBeNull()
+    answers.git = state({ ahead: 1, behind: 3 })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Pull, rebase' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', { rebase: true })
+    answers.git = state({ ahead: 1, behind: 3, busy: 'Coder is at work' })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pull ↓3' })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Push ↑1' })).toBeEnabled()
+  })
+
+  it('has no such buttons where HEAD is on no branch', async () => {
+    shown(state({ branch: null, detached: true, upstream: null }))
+    expect(await screen.findByText('no branch (detached)')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fetch' })).toBeNull()
+  })
+})

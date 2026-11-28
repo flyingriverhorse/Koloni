@@ -2,7 +2,7 @@
 is at its size limit)."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -115,3 +115,30 @@ class GitCommitOut(BaseModel):
 
     commit: str | None
     busy: str | None
+
+
+class GitPullIn(BaseModel):
+    """`rebase`: put your own commits onto what the upstream has, where a plain step forward
+    is not possible."""
+
+    rebase: bool = False
+
+
+class GitPushIn(BaseModel):
+    """`publish`, `protected`: the user was asked (`GitSyncOut.ask`) and said yes."""
+
+    publish: bool = False
+    protected: bool = False
+
+
+class GitSyncOut(BaseModel):
+    """What git said of a fetch, a pull or a push - or, of a push, nothing sent and `ask`: the
+    branch is on no remote yet ("publish"), or it would go to main, master or the remote's
+    default branch ("protected"); ask, and send again with the yes. `branch`, `remote`, `to`:
+    what a push is of and where it goes."""
+
+    said: str | None
+    ask: Literal["publish", "protected"] | None = None
+    branch: str | None = None
+    remote: str | None = None
+    to: str | None = None

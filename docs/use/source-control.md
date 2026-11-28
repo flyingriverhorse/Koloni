@@ -5,10 +5,10 @@ it: what changed, each file's diff, stage, commit, discard. Open it with the but
 top bar (`⑂ main · 3 changed`); it stays open as you move between pages, and is remembered on this machine.
 The button is only there where the project's folder is the top folder of a git repository.
 
-Everything in the bar is your own click on your own repository. Nothing in it is an agent's doing, and
-nothing leaves your machine: this version does not fetch, pull or push from the bar.
+Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
+Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
 
-![The Source Control bar: the branch, the message box, the changed files with their letters and one file's diff](../images/source-control.png)
+![The Source Control bar: the branch with Fetch, Pull and Push, the message box, the changed files with their letters and one file's diff](../images/source-control.png)
 
 ## What it shows
 
@@ -30,6 +30,27 @@ Click a file's name to see its diff under it: in **Staged changes** what the com
 
 The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
 the page; **↻** reads it now.
+
+## Fetch, pull and push
+
+Under the branch, three buttons do what you would type in a terminal, with your remote, your
+credentials and your hooks:
+
+- **Fetch** (`git fetch`) reads what the remote has. No file of yours and no branch moves; the
+  `↑ ↓` numbers are up to date afterwards.
+- **Pull ↓N** (`git pull --ff-only`) steps your branch forward to what its upstream has, and only where
+  that is a plain step forward: no merge is made unasked. Where your commits and the remote's have
+  parted, **Pull, rebase** appears beside it (`git pull --rebase`: your commits are put onto theirs;
+  git refuses over files you have not committed). Pull waits while an agent works in the project.
+- **Push ↑N** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
+  if the remote has moved on, git refuses and says so. Two pushes ask once more:
+    - a branch that is on no remote yet - the button reads **Publish branch**: "feat/halve is not on
+      origin yet. Publish it there? It leaves this machine.";
+    - a push to `main`, `master` or the remote's default branch: "Push straight to main on origin?".
+
+What git said is shown under the buttons; what it refused, as an error, in its words. A remote that
+would run a program (`ext::`) or use plain `http` is not reached; a missing credential fails instead
+of waiting for a prompt, after at most two minutes.
 
 ## Stage and commit
 
@@ -88,8 +109,9 @@ reached through a link out of the project is not staged at all.
 
 ## Where it stops
 
-- No fetch, pull, push, branches, stashes, tags or history in the bar yet. The branch is switched from the
-  top bar's git map ([Where the work is](workspace.md)); the rest is done with git itself.
+- No branches, stashes, tags, merges or history in the bar yet, and no force push. The branch is
+  switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
+  itself.
 - A whole folder is not staged or discarded in one click: the bar works on the files git lists.
 - A file in conflict has no diff in the bar.
 - A request that does not come from KOLONİ's own page - a command an agent runs against the app's

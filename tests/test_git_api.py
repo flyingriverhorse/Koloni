@@ -532,3 +532,88 @@ def test_the_discards_table_comes_and_goes(tmp_path):
     assert named == ["id", "project_id", "path", "kind", "content", "mode", "left", "created_at"]
     command.downgrade(cfg, "0198")
     assert "git_discards" not in tables() and "runs" in tables()
+
+
+# --- fetch, pull, push -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def origin(repo, tmp_path):
+    """A bare origin the project's `main` is pushed to and follows."""
+    bare = tmp_path / "origin.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    run(repo, "remote", "add", "origin", str(bare))
+    run(repo, "push", "-q", "-u", "origin", "main")
+    return bare
+
+
+def test_a_push_is_asked_about_once_more_to_main_and_for_a_branch_not_on_the_remote(
+    page, repo, origin
+):
+    client, at = page
+    (repo / "a.txt").write_bytes(b"x\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    mine = run(repo, "rev-parse", "HEAD")
+    where = {"branch": "main", "remote": "origin", "to": "main"}
+    asked = client.post(f"{at}/push", json={}).json()
+    assert asked == {"said": None, "ask": "protected", **where}
+    assert run(origin, "rev-parse", "main") != mine  # (nothing was sent)
+    done = client.post(f"{at}/push", json={"protected": True}).json()
+    assert done["ask"] is None and run(origin, "rev-parse", "main") == mine
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    where = {"branch": "feat/halve", "remote": "origin", "to": "feat/halve"}
+    assert client.post(f"{at}/push", json={}).json() == {"said": None, "ask": "publish", **where}
+    assert "feat/halve" not in run(origin, "branch", "--list")
+    done = client.post(f"{at}/push", json={"publish": True}).json()
+    assert done["ask"] is None and run(origin, "rev-parse", "feat/halve") == mine
+    assert state(client, at)["upstream"] == "origin/feat/halve"
+
+
+def test_a_fetch_and_a_pull_and_no_pull_under_an_agent_s_work(
+    page, repo, origin, tmp_path, wait_run
+):
+    client, at = page
+    clone = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(clone))
+    (clone / "theirs.txt").write_bytes(b"theirs\n")
+    run(clone, "add", "theirs.txt")
+    run(
+        clone,
+        *(
+            "-c",
+            "user.name=Else",
+            "-c",
+            "user.email=else@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ),
+        *("commit", "-q", "-m", "theirs"),
+    )
+    run(clone, "push", "-q", "origin", "main")
+    assert client.post(f"{at}/fetch").status_code == 200
+    assert state(client, at)["behind"] == 1
+    why = at_work(client, at, wait_run)
+    answer = client.post(f"{at}/pull", json={})
+    assert answer.status_code == 409 and answer.json()["detail"] == why
+    assert not (repo / "theirs.txt").exists()
+    # (a fetch and a push touch no file of the project: they do not wait)
+    assert client.post(f"{at}/fetch").status_code == 200
+
+
+def test_a_pull_steps_forward_and_what_git_refuses_is_a_422_in_its_words(page, repo, origin):
+    client, at = page
+    answer = client.post(f"{at}/pull", json={})
+    assert answer.status_code == 200 and answer.json()["ask"] is None
+    run(repo, "remote", "set-url", "origin", str(repo.parent / "not-there.git"))
+    for path in ("fetch", "pull"):
+        answer = client.post(f"{at}/{path}", json={})
+        assert answer.status_code == 422 and answer.json()["detail"].startswith(
+            f"git {path} failed"
+        )
+
+
+def test_fetch_pull_and_push_are_taken_from_the_app_s_own_page_only(page, repo, origin):
+    client, at = page
+    del client.headers["Origin"]
+    for path in ("fetch", "pull", "push"):
+        assert client.post(f"{at}/{path}", json={"protected": True}).status_code == 403, path

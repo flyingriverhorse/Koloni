@@ -660,3 +660,18 @@ from app.git.status import (  # noqa: E402, F401
     unsaved,
     where,
 )
+from app.git.sync import (  # noqa: E402, F401
+    _QUIET,
+    NO_BRANCH,
+    NO_REMOTE,
+    NO_UPSTREAM,
+    PROTECTED,
+    SYNC_SECONDS,
+    _head_branch,
+    _ran,
+    _setting,
+    fetch,
+    pull,
+    push,
+    target,
+)

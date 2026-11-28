@@ -3068,7 +3068,7 @@ export interface paths {
         /**
          * Git Discard
          * @description Each file's bytes are on record before it is touched: a discard whose record was lost
-         *     could not be brought back.
+         *     could not be brought back. The record stays wherever the file went, whatever git said.
          */
         post: operations["git_discard_api_projects__project_id__git_discard_post"];
         delete?: never;
@@ -3090,8 +3090,27 @@ export interface paths {
          * Git Discard Undo
          * @description Bring a discarded change back, once: the file as it was thrown away. Not over a file
          *     written since (422, and the record stays), nor while a turn of the project works (409).
+         *     A record whose discard was cut short is looked at first: where its file is what a discard
+         *     leaves it is brought back; where nothing was thrown away the record just goes.
          */
         post: operations["git_discard_undo_api_projects__project_id__git_discards__discard_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Fetch */
+        post: operations["git_fetch_api_projects__project_id__git_fetch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3112,6 +3131,45 @@ export interface paths {
          */
         put: operations["git_identity_api_projects__project_id__git_identity_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Pull */
+        post: operations["git_pull_api_projects__project_id__git_pull_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Push
+         * @description A push of the branch to its upstream is the click's own word. Two things are asked once
+         *     more: a branch that is on no remote yet (it leaves the machine for the first time), and a
+         *     push to main, master or the remote's default branch.
+         */
+        post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7542,6 +7600,34 @@ export interface components {
             paths: string[];
         };
         /**
+         * GitPullIn
+         * @description `rebase`: put your own commits onto what the upstream has, where a plain step forward
+         *     is not possible.
+         */
+        GitPullIn: {
+            /**
+             * Rebase
+             * @default false
+             */
+            rebase: boolean;
+        };
+        /**
+         * GitPushIn
+         * @description `publish`, `protected`: the user was asked (`GitSyncOut.ask`) and said yes.
+         */
+        GitPushIn: {
+            /**
+             * Protected
+             * @default false
+             */
+            protected: boolean;
+            /**
+             * Publish
+             * @default false
+             */
+            publish: boolean;
+        };
+        /**
          * GitReportOut
          * @description What an agent said it did in git (report_git), and whether git shows it now.
          */
@@ -7631,6 +7717,25 @@ export interface components {
              * @default false
              */
             new: boolean;
+        };
+        /**
+         * GitSyncOut
+         * @description What git said of a fetch, a pull or a push - or, of a push, nothing sent and `ask`: the
+         *     branch is on no remote yet ("publish"), or it would go to main, master or the remote's
+         *     default branch ("protected"); ask, and send again with the yes. `branch`, `remote`, `to`:
+         *     what a push is of and where it goes.
+         */
+        GitSyncOut: {
+            /** Ask */
+            ask?: ("publish" | "protected") | null;
+            /** Branch */
+            branch?: string | null;
+            /** Remote */
+            remote?: string | null;
+            /** Said */
+            said: string | null;
+            /** To */
+            to?: string | null;
         };
         /** GitWorktreeOut */
         GitWorktreeOut: {
@@ -17866,6 +17971,37 @@ export interface operations {
             };
         };
     };
+    git_fetch_api_projects__project_id__git_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     git_identity_api_projects__project_id__git_identity_put: {
         parameters: {
             query?: never;
@@ -17888,6 +18024,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_pull_api_projects__project_id__git_pull_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitPullIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_push_api_projects__project_id__git_push_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitPushIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
                 };
             };
             /** @description Validation Error */

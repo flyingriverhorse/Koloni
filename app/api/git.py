@@ -6,7 +6,11 @@ Reads are the app's (`require_origin`). Whatever changes something is taken from
 page only (`require_own_origin`: a command an agent runs against the app's address is not the
 user's click) and waits its turn at the project's one way in (`AgentRunner.switching`), as a
 branch switch does. A discard is not made while a turn of the project works or a Take in waits;
-a commit then asks first. One file's diff is `/changes/diff` with a `side`."""
+a commit then asks first. One file's diff is `/changes/diff` with a `side`.
+
+Fetch, pull and push are the user's own too (`app.git.sync`): a fetch and a push touch no file of
+the project and do not wait at its way in (they may take as long as the network does); a pull moves
+the files, so it waits there and is not made under an agent's work."""
 
 import asyncio
 from pathlib import Path
@@ -27,9 +31,12 @@ from app.schemas_git import (
     GitDiscardIn,
     GitIdentity,
     GitPathsIn,
+    GitPullIn,
+    GitPushIn,
     GitStagedOut,
     GitStageIn,
     GitStateOut,
+    GitSyncOut,
 )
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
@@ -250,3 +257,35 @@ async def git_identity(
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         return await _done(git.set_identity, Path(project.root_path), body.name, body.email)
+
+
+@router.post("/fetch", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
+async def git_fetch(project_id: str, session: Session = Depends(get_session)):
+    project = _project(session, project_id)
+    return {"said": await _done(git.fetch, Path(project.root_path))}
+
+
+@router.post("/pull", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
+async def git_pull(
+    project_id: str, body: GitPullIn, request: Request, session: Session = Depends(get_session)
+):
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        return {"said": await _done(git.pull, Path(project.root_path), body.rebase)}
+
+
+@router.post("/push", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
+async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(get_session)):
+    """A push of the branch to its upstream is the click's own word. Two things are asked once
+    more: a branch that is on no remote yet (it leaves the machine for the first time), and a
+    push to main, master or the remote's default branch."""
+    root = Path(_project(session, project_id).root_path)
+    to = await _done(git.target, root)
+    where = {"branch": to["branch"], "remote": to["remote"], "to": to["to"]}
+    if to["publish"] and not body.publish:
+        return {"said": None, "ask": "publish", **where}
+    if to["protected"] and not body.protected:
+        return {"said": None, "ask": "protected", **where}
+    return {"said": await _done(git.push, root, body.publish), **where}

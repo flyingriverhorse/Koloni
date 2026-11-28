@@ -1,7 +1,7 @@
 import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { GitCommitted, GitDiscarded, GitEntry, GitState } from '../api/types'
+import type { GitCommitted, GitDiscarded, GitEntry, GitState, GitSynced } from '../api/types'
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
@@ -12,8 +12,9 @@ import { letterOf, movedKey, names, unstaged, upstreamLine, useScm, type ScmList
  * and what is not, each file's diff, stage and unstage, a discard KOLONİ keeps to bring back, your own commit and its
  * undo. Your clicks, on your repository: nothing here is an agent's doing, and nothing leaves the machine.
  * Read again as it opens, after each click, at a turn's end and as you come back to the page.
- * shortcut: fetch, pull, push, branches, stashes and the graph are not here yet (the top bar's git map switches
- * branches); they come with their own parts of the bar.
+ * Fetch, Pull and Push are your own too, as you would type them: they are the only things here that reach a remote.
+ * shortcut: branches, stashes, tags and the graph are not here yet (the top bar's git map switches branches); they
+ * come with their own parts of the bar.
  */
 export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
@@ -66,9 +67,12 @@ type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: bo
 function useActions(projectId: string, reload: () => void, ask: Ask) {
   const [working, setWorking] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
+  // (what git said of a fetch, a pull or a push that went well)
+  const [note, setNote] = useState<string | null>(null)
   const send = <T,>(path: string, body?: unknown, then?: (answer: T) => void) => {
     setWorking(true)
     setSaid(null)
+    setNote(null)
     api
       .post<T>(`/projects/${projectId}/git/${path}`, body)
       .then(
@@ -113,9 +117,30 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
           'Wait',
         )
     })
+  // A push asks once more for a branch that leaves the machine for the first time, and for main.
+  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean> = {}) =>
+    send<GitSynced>(path, body, answer => {
+      if (answer.ask === 'publish')
+        ask(
+          `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
+          'Publish',
+          () => sync(path, { ...body, publish: true }),
+          'Not now',
+        )
+      else if (answer.ask === 'protected')
+        ask(
+          `Push straight to ${answer.to} on ${answer.remote}?`,
+          `Push to ${answer.to}`,
+          () => sync(path, { ...body, protected: true }),
+          'Not now',
+        )
+      else setNote(answer.said || 'Done: git had nothing to say.')
+    })
   return {
     working,
     said,
+    note,
+    sync,
     setSaid,
     stage,
     discard,
@@ -210,6 +235,7 @@ function Repository({
         <b className="mono">{git.branch ?? 'no branch (detached)'}</b>
         <span className="muted">{upstreamLine(git)}</span>
       </p>
+      <Sync git={git} actions={actions} />
       {git.under_way && <p className="scm-note">{git.under_way} is under way: finish or abort it with git.</p>}
       {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
       {!git.identity && <Identity projectId={projectId} onSaid={reload} />}
@@ -294,6 +320,51 @@ function Repository({
       )}
       <Discards git={git} actions={actions} />
     </>
+  )
+}
+
+/**
+ * Fetch, Pull and Push, as you would type them - the only buttons here that reach a remote. Pull steps the branch
+ * forward and no more; where your commits and the remote's have parted, "Pull, rebase" is offered beside it.
+ */
+function Sync({ git, actions }: { git: GitState; actions: Actions }) {
+  if (!git.branch) return null
+  const parted = !!git.ahead && !!git.behind
+  const cannotPull = actions.working || !git.upstream || !!git.busy
+  return (
+    <div className="scm-sync">
+      <button type="button" className="btn btn-small" disabled={actions.working} onClick={() => actions.sync('fetch')}>
+        Fetch
+      </button>
+      <button
+        type="button"
+        className="btn btn-small"
+        disabled={cannotPull}
+        title={git.busy ?? 'git pull --ff-only: the branch steps forward to what its upstream has'}
+        onClick={() => actions.sync('pull')}
+      >
+        Pull{git.behind ? ` ↓${git.behind}` : ''}
+      </button>
+      {parted && (
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={cannotPull}
+          title="git pull --rebase: your commits are put onto what the upstream has"
+          onClick={() => actions.sync('pull', { rebase: true })}
+        >
+          Pull, rebase
+        </button>
+      )}
+      <button type="button" className="btn btn-small" disabled={actions.working} onClick={() => actions.sync('push')}>
+        {git.upstream ? `Push${git.ahead ? ` ↑${git.ahead}` : ''}` : 'Publish branch'}
+      </button>
+      {actions.note && (
+        <p role="status" className="muted scm-note scm-said">
+          {actions.note}
+        </p>
+      )}
+    </div>
   )
 }
 
