@@ -423,8 +423,16 @@ def stage(
         core._done(project, git, "add", take, *hooks, "add", "--all", **off)
         core._only_those(project, git, take, hooks, off)
     if filters is not None and (raw := core._raw_staged(project, git, take, filters)):
-        core.unstage(project, raw, no_hooks)
-        raise core.Refused(f"{core.FILTER_NAMED}: {', '.join(raw)[:300]}")
+        named = ", ".join(raw)[:300]
+        try:
+            core.unstage(project, raw, no_hooks)
+        except core.Refused as refused:
+            raise core.Refused(
+                f"a filter its attributes name now was not asked about, and it could not be taken "
+                f"out again ({refused}): {named} is staged as its raw bytes - unstage it"
+            ) from None
+        rest = ", ".join(path for path in take if path not in raw)[:300]
+        raise core.Refused(f"{core.FILTER_NAMED}: {named}" + (f" (staged: {rest})" if rest else ""))
     return left
 
 

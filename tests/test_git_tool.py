@@ -801,16 +801,32 @@ def test_an_unasked_stage_runs_no_filter_on_another_file_git_reads_again(
     assert "fresh.txt" in run(repo, "diff", "--cached", "--name-only").split()
 
 
-def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(repo, tmp_path):  # noqa: F811
+def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(
+    repo,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
     """Where the attributes name a filter between the look and the add (nobody asked about it): the
-    file went in with the filter off - as its raw bytes - so it is taken out again, and refused."""
+    file went in with the filter off - as its raw bytes - so it is taken out again, and refused,
+    saying which of the call's files stayed staged. Where it cannot be taken out, that is said."""
     run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
     (repo / ".gitattributes").write_text("*.dat filter=mark\n")
     (repo / "new.dat").write_text("new\n")
-    with pytest.raises(git.Refused, match="not asked about"):
-        git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=[])
+    (repo / "plain.md").write_text("plain\n")
+    with pytest.raises(git.Refused, match="not asked about.*new.dat.*staged: plain.md"):
+        git.stage(repo, ["new.dat", "plain.md"], no_hooks=tmp_path / "no-hooks", filters=[])
     assert not (repo / "filter-ran.txt").exists()
-    assert "new.dat" not in run(repo, "diff", "--cached", "--name-only")
+    assert run(repo, "diff", "--cached", "--name-only").split() == ["plain.md"]
+    real = git.unstage
+
+    def refuses(*args, **more):
+        raise git.Refused("held")
+
+    monkeypatch.setattr(git, "unstage", refuses)
+    with pytest.raises(git.Refused, match="could not be taken out.*new.dat is staged as its raw"):
+        git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=[])
+    monkeypatch.setattr(git, "unstage", real)
+    git.unstage(repo, ["new.dat"], tmp_path / "no-hooks")
     # (approved for that filter: it runs, as the user's own add would)
     git.stage(repo, ["new.dat"], no_hooks=tmp_path / "no-hooks", filters=["mark"])
     assert (repo / "filter-ran.txt").exists()
