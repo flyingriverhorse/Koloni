@@ -59,6 +59,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Browser**: an agent's headless Chrome profile is now given up to ~10 s (was 2 s) to be taken away when the browser ends, so a busy Windows machine no longer leaves it behind.
 - **Away**: Go away's line now names the Orchestrator's own tasks when it runs on Claude Code or GitHub Copilot CLI as a session (the default), not "Tick the tasks in Change"; Codex, agy and Claude Code run step by step still name none.
 - **Away**: with git 2.56, a night of two jobs that each push no longer says of the later one "Changed outside its branch: remote-tracking branches", nor holds its push for a second **Run** over it: that git writes `origin/koloni/…` as KOLONİ pushes the earlier job's branch, and the night's own branches' remote-tracking refs are not counted now. Any other remote-tracking branch that moves is still said ([docs](automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
+- **Notifications**: the desktop notices of background agents that end at the same moment are shown one at a time, in the order the agents ended; they came in any order ([docs](use/talk-while-agents-work.md#when-an-agent-ends-and-nobody-is-looking)).
 
 ### Security
 
