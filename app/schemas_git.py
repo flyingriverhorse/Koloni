@@ -49,7 +49,8 @@ class GitDiscardOut(BaseModel):
 class GitStateOut(BaseModel):
     """The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-    the project at work, a Take in that waits."""
+    the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
+    none does, there is nowhere to publish a branch to."""
 
     branch: str | None
     detached: bool
@@ -64,6 +65,7 @@ class GitStateOut(BaseModel):
     conflicted: list[GitEntryOut]
     under_way: str | None
     identity: GitIdentity | None
+    remotes: bool
     busy: str | None
     discards: list[GitDiscardOut]
 

@@ -22,7 +22,8 @@ wrote or showed, and what waits for you". Its number is what waits for you in th
 - **Working copies**: each sub-agent's copy ("*name*'s copy").
 
 Git's own lists - what is staged and what is not - with stage, commit and discard are in
-[Source Control](source-control.md), the bar at the right.
+[Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
+of its own: "calc.py (Staged)" or "calc.py (Changes)".
 
 ## Working copies
 
@@ -304,10 +305,10 @@ Where the work is - how each piece of work stands, in words - is in the
 edge, in three folded sections under its file lists. They read git and change nothing but the branch you
 switch to:
 
-- **Agents' copies · this chat**: "working" (**See changes**), "finished, waits for you" (**Take in…**),
+- **Agents' copies** (of this chat): "working" (**See changes**), "finished, waits for you" (**Take in…**),
   or "kept" (**Look**).
-- **Other branches**: "not joined" or "joined ✓", how many commits ahead and behind, with **Look** and
-  **Switch to**.
+- **Branches**: the other branches - "not joined" or "joined ✓", how many commits ahead and behind, with
+  **Look** and **Switch to**.
 - **Said, not seen in git**: what an agent said it made, but git does not show.
 
 While a branch is open in the Workspace (**Look**), it shows read only, against your branch, with **Back

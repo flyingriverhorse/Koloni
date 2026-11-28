@@ -7860,7 +7860,8 @@ export interface components {
          * GitStateOut
          * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
          *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-         *     the project at work, a Take in that waits.
+         *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
+         *     none does, there is nowhere to publish a branch to.
          */
         GitStateOut: {
             /** Ahead */
@@ -7882,6 +7883,8 @@ export interface components {
             /** Discards */
             discards: components["schemas"]["GitDiscardOut"][];
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Remotes */
+            remotes: boolean;
             /** Staged */
             staged: components["schemas"]["GitEntryOut"][];
             /** Stashes */

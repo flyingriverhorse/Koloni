@@ -97,14 +97,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     .click()
   const map = page.getByRole('complementary', { name: 'Source control' })
   await expect(map).toBeVisible()
-  const copies = map.getByRole('group', { name: 'Agents’ copies · this chat' })
-  const others = map.getByRole('group', { name: 'Other branches' })
-  await expect(copies.locator('summary')).toHaveText(
-    /^Agents’ copies · this chat2Coder · working · Coder 2 · finished/,
-    READ,
-  )
+  const copies = map.getByRole('group', { name: 'Agents’ copies' })
+  const others = map.getByRole('group', { name: 'Branches' })
+  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · finished/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  await expect(others.locator('summary')).toHaveText(/^Other branches2(docs · spike|spike · docs)$/)
+  await expect(others.locator('summary')).toHaveText(/^Branches2(docs · spike|spike · docs)$/)
   await expect(map.locator('.git-row').first()).toBeHidden()
   await copies.locator('summary').click()
   await others.locator('summary').click()
@@ -137,7 +134,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
   await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
   // (The other two as the server lists them, the latest committed to first: spike, or - their commits in one second -
-  // docs, by name; either order, as Other branches above, and each of them once.)
+  // docs, by name; either order, as Branches above, and each of them once.)
   const DOCS = /^docs[0-9a-f]{7} · .* ago$/
   const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
   const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)

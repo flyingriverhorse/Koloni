@@ -16,6 +16,8 @@ interface Props {
   className: string
   title: string
   children: ReactNode
+  /** Asked to open from elsewhere (the bar's ⋯: Switch to…, New branch… - on its form where `naming`), once each. */
+  asked?: { n: number; naming: boolean } | null
 }
 
 /**
@@ -24,9 +26,12 @@ interface Props {
  * another, and one that cannot be switched to says why. Arrows move, Esc or a click elsewhere closes; the rest of
  * what git knows is in the Source Control bar.
  */
-export function BranchPicker({ projectId, git, className, title, children }: Props) {
+export function BranchPicker({ projectId, git, className, title, children, asked }: Props) {
   // K-git-not: New branch, folded until its row is picked.
   const [naming, setNaming] = useState(false)
+  // (an ask made before it was drawn is not one for it)
+  const [took, setTook] = useState(asked?.n ?? 0)
+  const [nameAsked, setNameAsked] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const field = useRef<HTMLInputElement>(null)
   // The panel takes Esc first: in the open New branch it folds that, not the picker.
@@ -37,6 +42,17 @@ export function BranchPicker({ projectId, git, className, title, children }: Pro
     return false
   })
   useWatch(open)
+  if (asked && asked.n !== took) {
+    setTook(asked.n)
+    setNameAsked(asked.naming)
+    setOpen(true)
+  }
+  // (New branch once the picker took the focus as it opened - its field's, else the name's empty field folds again)
+  useEffect(() => {
+    if (!open || !nameAsked) return
+    setNameAsked(false)
+    setNaming(true)
+  }, [open, nameAsked])
   const id = useId()
   const { switching, refused, switchTo } = useSwitch(projectId)
   const done = () => {

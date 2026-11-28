@@ -1,57 +1,111 @@
 # Source Control
 
 **Source Control** is your project's own git repository in a bar at the right of the page, as an editor has
-it: what changed, each file's diff, stage, commit, discard. A narrow strip stands at the right edge of every
-page of the workspace - the chat, the Canvas, the others; not over Settings - with one button, **Source
-Control**, and on it how many files changed. Click it to open the bar beside the strip; click it again, or the
-bar's **✕**, to close it. It stays open as you move between pages, and is remembered on this machine. The
-strip, and the bar with it, is only there where the project's folder is the top folder of a git repository.
-In a narrow window the bar lies over the page; the strip keeps its place. There a button of the bar that opens
-something on the Canvas - **See changes**, **Take in…**, **Look** - closes the bar first, so that what it
-opens is in sight. What these open is on the Canvas page: from another page they take you there.
+it: what changed, each file's diff, stage, commit, discard, the branch's graph. A narrow strip stands at the
+right edge of every page of the workspace - the chat, the Canvas, the others; not over Settings - with one
+button, **Source Control**, and on it how many files changed. Click it to open the bar beside the strip; click
+it again, or the bar's **✕**, to close it. It stays open as you move between pages, and is remembered on this
+machine. The strip, and the bar with it, is only there where the project's folder is the top folder of a git
+repository. In a narrow window the bar lies over the page; the strip keeps its place. There what the bar
+opens on the Canvas - a file's diff, ⋯'s **Open the Workspace**, **Take in…**, **Look** - closes the bar
+first, so that what it opens is in sight. What these open is on the Canvas page: from another page they take
+you there.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
-Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
+Only **Sync Changes**, **Publish branch**, **Fetch**, **Pull** and **Push** reach a remote, and only when you
+press them.
 
-![The Source Control bar: the branch with Fetch, Pull and Push, the message box, the changed files with their letters and one file's diff](../images/source-control.png)
+![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/halve and v0.1](../images/source-control.png)
 
-## What it shows
+## The bar
 
-- **The branch**, and how far it is from its upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is
-  fetched to say it. A branch with no upstream says "not on a remote yet", one with no commit yet
-  "origin/main (no commit yet)"; a HEAD on no branch says "no branch (detached)". Click the branch to
-  [switch to another or make one](#branches). **See changes** beside it opens the [Workspace](workspace.md).
-- **Staged changes**: what the next commit holds.
-- **Changes**: what is not staged - changed, deleted and new files together.
-- **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
-  **Mark as resolved** (the `+` on its row) stages it.
+- **Its head**: **SOURCE CONTROL**, then **Ask Orchestrator** ([below](#ask-the-orchestrator-from-the-bar)),
+  **↻** (read git now), **⋯** (every git command of the bar, [below](#every-command-in)) and **✕**.
+- **The branch** - click it to [switch to another or make one](#branches) - and how far it is from its
+  upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is fetched to say it. A branch with no upstream
+  says "not on a remote yet", one with no commit yet "origin/main (no commit yet)"; a HEAD on no branch says
+  "no branch (detached)".
+- **The message box**, with **✎** at its right where something is staged, and under it the one main button
+  ([Stage and commit](#stage-and-commit), [Fetch, pull and push](#fetch-pull-and-push)).
+- **Staged changes**: what the next commit holds. **Changes**: what is not staged - changed, deleted and new
+  files together. **In conflict**: files a merge or rebase could not join; resolve the file in your editor, then
+  **Mark as resolved** (the `+` on its row) stages it. **▾** / **▸** at a list's head folds it or opens it
+  again - kept while the page is open; its own buttons stay at its right.
 - **Discarded**: what you threw away from the bar and can still bring back.
-- **Stashes**: what you set aside, while there is any ([Stashes](#stashes)).
-- **Agents' copies · this chat**, **Other branches** and **Said, not seen in git**, each folded until
-  you open it, with its count and a line of what is in it ([Where the work is](#where-the-work-is)).
-- **History**, folded until you open it: the branch's last 30 commits, newest first - short id,
-  subject, who and when, and the branches and tags that point at each. Read only. A branch of
-  your own named as a remote's would be (`origin/main`), or `HEAD`, shows as git tells it apart:
-  `heads/origin/main`.
+- Under them, each folded until you open it - folded, with its count and a line of what is in it:
+  **Agents' copies**, **Branches** and **Said, not seen in git** ([Where the work is](#where-the-work-is)) and
+  **Stashes** ([Stashes](#stashes)); last, **Graph**, open as the bar opens ([The graph](#the-graph)).
 
-Each file has one letter: **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had),
-**U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
-lists. Agents' scratch files and KOLONİ's own files under `.koloni/` are not listed.
+A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
+**M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
+**!** in conflict. A file that is staged and then changed again is in both lists. Agents' scratch files and
+KOLONİ's own files under `.koloni/` are not listed.
 
-Beside a file, "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
-into the project, and when. It is not a claim about what is in the file now: you, or a command, may
-have changed it since. A file no agent's change reached has no name beside it.
+Beside a file, the chip "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
+into the project, and when. It is not a claim about what is in the file now: you, or a command, may have
+changed it since. A file no agent's change reached has no chip.
 
-Click a file's name to see its diff under it: in **Staged changes** what the commit would change, in
-**Changes** what is not staged yet. A diff over 256 KB, or of a file that is not text, says so instead.
+Click a file - its name, or anywhere on its row but its buttons - to see its diff in the
+[Workspace](workspace.md) on the Canvas, wide - over the canvas, as an editor opens a diff in its main area: from
+the open chat's column to the bar, so that the chat and its message box stay in sight (**Shrink workspace** puts
+the window back as it was; **Expand workspace**, your own, takes the whole stage) - from **Staged changes** what the
+commit would change, from **Changes** what is not staged yet. In a window narrower than 1380 px, where that would
+leave the diff too little room, it covers the chat too. The Workspace's files are folded at first, so that the code
+has the window: **Show files** at its left edge brings them back. It opens on one tab of its own - "calc.py (Staged)",
+"calc.py (Changes)" - which the next file you click takes over, titled with the file's path, the side, the branch
+and, where the row says so, the last agent on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The
+row is marked as the one open. The diff follows what moves your repository, the bar open or not: it is read again
+after each click in the bar, when a turn ends, when a change is applied or undone or work is taken in, and when the
+branch is switched - so what you stage and commit is what you saw - and closed once its file has nothing left on
+that side (staged, unstaged, committed or discarded). Its **✕**, the tab's own, or closing the Workspace (**Esc**)
+closes it; the keyboard's focus goes back to the file's row while the bar is open. A Workspace made anew without it
+- another chat, a branch looked at - closes it too, and its row is no longer marked. A diff over 256 KB, or of a
+file that is not text, says so instead. A secret's diff is never opened, and a file in conflict has none.
+
+In **Staged changes** and **Changes** a row's buttons - **+**, **−**, **↶** - show while the pointer is over the
+row or the row holds the keyboard's focus (Tab from the file's name reaches them), and always where a pointer
+cannot hover or is coarse - a touch screen, a laptop with one too - so that a finger never taps one it cannot see;
+the letter and the list's own buttons always show.
 
 The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
 the page; **↻** reads it now.
 
+### Every command, in ⋯
+
+**⋯** in the bar's head opens one list of every git command the bar has, in groups under small headings - the
+arrow keys move through it, **Home** and **End** go to its first and last, **Enter** picks, **Esc** closes, and so
+does the focus leaving it (**Tab**): one of the bar's menus is open at a time:
+
+- **Pull · Push**: **Pull**, **Push**, **Fetch**, **Pull (rebase)** ([Fetch, pull and push](#fetch-pull-and-push)).
+- **Commit**: **Commit**, **Commit and push**, **Amend the last commit**, **Undo the last commit**.
+- **Changes**: **Stage all** (secrets left out), **Unstage all**, **Discard all…** (asked first).
+- **Branch**: **New branch…** and **Switch to…** (the branch picker), **Open the Workspace**.
+- **Stash**: **Stash**, **Stash, with new files** and, while there are stashes, **Apply**, **Pop** and
+  **Drop** the newest - drop asked first.
+- **Git identity…** (where git does not know who commits: its form) and **Discarded files (bring back)…**
+  (their list).
+
+Each does what its button does, with the same questions. One that cannot be done now stays in the list, off,
+and says why under its name - "The branch is on no remote yet.", "Nothing is staged.", and while something the
+bar asked git for is still running, "Wait for what is running to end.". **Fetch** is there on a HEAD that is on no
+branch too. **Commit**, **Commit and push** and **Amend the last commit** say under their names what is ticked
+([Stage and commit](#stage-and-commit)): "signed off · no hooks".
+
+## The graph
+
+**Graph**, open as the bar opens (fold it if you like), draws the branch's last 30 commits, newest first by date -
+each above its parents, whatever their dates say, so a branch merged in with old commits keeps none of the newest
+out of the 30 - as an editor's graph does: a dot a commit, in lanes - a branch merged in runs in a lane of its own from where it left to where it joined. Three
+lanes are drawn at most: a commit in a lane past them is a hollow dot beside them, joined by no line, so that no
+line seems to join it to another. Beside each: its subject, who made it, and the branches and tags that point at
+it, as chips - a branch here, a remote's branch (`origin/main`) and a tag each in its own colour, and named so
+for a screen reader. Its short id and when are in its tooltip. Read only. A branch of your own named as a
+remote's would be (`origin/main`) shows as git tells it apart: `heads/origin/main`. **⇣** at its right fetches.
+
 ## Branches
 
-Click the branch in the bar, or the git button in the top bar (`⑂ main · 3 changed`), to open the branch
-picker, as an editor has it:
+Click the branch in the bar, or the git button in the top bar (`⑂ main · 3 changed`), or ⋯'s **Switch to…**,
+to open the branch picker, as an editor has it (⋯'s **New branch…** opens it on its name field):
 
 - A field that filters the list as you type.
 - **+ New branch…** asks for a name, makes the branch where the project stands and switches to it.
@@ -65,7 +119,7 @@ listed."
 While a turn works in the project, a Take in waits, or files are not committed, the picker says "Can't
 switch branches now" and why, and its rows are off. A branch that is open in a worktree of its own says
 "open in its own folder": git switches to it only there. A remote's branches are not in the picker; they
-are under **Other branches** below, with **Look**.
+are under **Branches** below, with **Look**.
 
 ## Where the work is
 
@@ -73,11 +127,11 @@ Under the file lists, three sections say in words how each piece of work stands.
 you open them; folded, each shows its count and a line of what is in it. They read git and change nothing
 but the branch you switch to.
 
-- **Agents' copies · this chat**: "working" (**See changes**), "finished, waits for you" (**Take in…**),
+- **Agents' copies** (of this chat): "working" (**See changes**), "finished, waits for you" (**Take in…**),
   or "kept" (**Look**).
-- **Other branches**: "not joined" or "joined ✓", how many commits ahead and behind, the last commit, with
-  **Look** and **Switch to**. While you can't switch, it says why.
-- **Said, not seen in git**: what an agent said it made, but git does not show.
+- **Branches**: the other branches - "not joined" or "joined ✓", how many commits ahead and behind, the last
+  commit, with **Look** and **Switch to**. While you can't switch, it says why.
+- **Said, not seen in git**, right after them: what an agent said it made, but git does not show.
 
 **Show git**, on KOLONİ's line in the chat about a turn's git, opens the bar, the keyboard's focus on its
 heading. More on copies and branches
@@ -85,20 +139,34 @@ in [the Workspace](workspace.md#branches).
 
 ## Fetch, pull and push
 
-Under the branch, three buttons do what you would type in a terminal, with your remote, your
+Under the message box is one main button. With something staged it is **✓ Commit N staged**
+([Stage and commit](#stage-and-commit)). With nothing staged:
+
+- **Sync Changes**, where the branch is behind its upstream or ahead of it - one of the two - does that one
+  thing: **Sync Changes ↓M** pulls (⋯'s **Pull**, a plain step forward), **Sync Changes ↑N** pushes (⋯'s
+  **Push**), with its own questions; what git said is shown under the branch.
+- Where it is both - your commits and the remote's have parted - no pull can step forward and git would refuse
+  it, so there is no Sync: **Commit 0 staged**, off, says under it "Your commits and the remote's have parted: ⋯ ›
+  Pull (rebase), then push."
+- **Publish branch**, where the branch is on no remote yet and the repository has a remote to publish it to: ⋯'s
+  **Push**, which asks first. A repository with no remote at all is offered no Publish.
+- Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
+
+In **⋯**, under **Pull · Push**, four do what you would type in a terminal, with your remote, your
 credentials and your hooks:
 
 - **Fetch** (`git fetch`) reads what the remote has. No file of yours and no branch moves; the
-  `↑ ↓` numbers are up to date afterwards.
-- **Pull ↓N** (`git pull --ff-only`) steps your branch forward to what its upstream has, and only where
+  `↑ ↓` numbers are up to date afterwards. **⇣** at the Graph's right does the same.
+- **Pull** (`git pull --ff-only`) steps your branch forward to what its upstream has, and only where
   that is a plain step forward: no merge is made unasked. Where your commits and the remote's have
-  parted, **Pull, rebase** appears beside it (`git pull --rebase`: your commits are put onto theirs).
+  parted, **Pull (rebase)** does (`git pull --rebase`: your commits are put onto theirs); elsewhere it is
+  off, and says so.
   A rebase that meets a conflict is aborted and your branch is as it was: the bar says so, and you
   rebase with git itself. Neither pull stashes anything: over files you have not committed git
   refuses, in its words. Pull waits while an agent works in the project.
-- **Push ↑N** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
+- **Push** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
   if the remote has moved on, git refuses and says so. Three pushes ask once more:
-    - a branch that is on no remote yet - the button reads **Publish branch**: "feat/halve is not on
+    - a branch that is on no remote yet - the main button reads **Publish branch**: "feat/halve is not on
       origin yet. Publish it there? It leaves this machine.";
     - a push that goes elsewhere than a plain `git push` would - an upstream of another name, or a
       remote your settings name for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`): "Push
@@ -107,7 +175,7 @@ credentials and your hooks:
       (A remote you added by hand may not have told git its default branch: then `main` and `master`
       are the ones asked about.)
 
-What git said is shown under the buttons; what it refused, as an error, in its words - a name and a
+What git said is shown under the branch; what it refused, as an error, in its words - a name and a
 password in an address taken out. A remote that would run a program (`ext::`) or use plain `http` is
 not reached, whatever the repository's settings allow; a missing credential fails instead of waiting
 for a prompt in a terminal, after at most two minutes.
@@ -115,17 +183,33 @@ for a prompt in a terminal, after at most two minutes.
 ## Stage and commit
 
 - **+** on a file stages it, **−** takes it out again. **Stage all except secrets** (the `+` on the
-  **Changes** line) and **Unstage all** do the whole list - past 5,000 files, in pieces one after another
-  (as **Discard all changes** does), with one question for what they answered.
-- Write a message and press **Commit N staged**. The commit is yours: your name and e-mail, your
-  repository's hooks.
-- Under **More**: **Sign off** adds a `Signed-off-by` line; **Amend the last commit** changes the last
-  commit instead (its message, and whatever is staged) - only while that commit is on no remote;
-  **Skip the repository's commit hooks** commits without them, this once; **Undo last commit** takes the
-  last commit back and keeps its changes staged - only a commit that is on no remote, is not a merge and
-  is not the repository's first, and not while a merge, a rebase or the like is under way.
+  **Changes** line, ⋯'s **Stage all**) and **Unstage all** do the whole list - past 5,000 files, in pieces one
+  after another (as **Discard all changes** does), with one question for what they answered.
+- Write a message - the box says `Message (Ctrl+Enter to commit on "main")` - and press **✓ Commit N
+  staged**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) in the box. The commit is yours: your name and e-mail,
+  your repository's hooks. Where the button is off - nothing staged, no message, git does not know who
+  you are - it says why under it, and the keys do nothing.
+- **▾** beside the main button opens more ways to commit (the arrow keys move, **Enter** picks, **Esc**
+  closes): **Commit and push** commits, then pushes as **Push** does - with its questions; a "Not now"
+  leaves the commit made and nothing pushed; **Amend the last commit** changes the last commit instead
+  (its message, and whatever is staged, if anything) - "Only while it is on no remote.", it says under
+  its name, and it is off where the branch's upstream has the last commit already. One that cannot be
+  made now is in the list, off, with why under its name.
+- Under them, in the same menu, two choices that stay ticked while you stay in the project: **Sign off
+  (Signed-off-by)** adds a `Signed-off-by` line to every commit you make while it is ticked - the main
+  button, **Ctrl+Enter**, **Commit and push**, **Amend the last commit** and ⋯'s **Commit** alike; **Skip the
+  repository's commit hooks** commits without them, the same way. Each ticked is said where you commit: the
+  main button then reads **✓ Commit N staged · signed off · no hooks** (in its name too), and ⋯'s ways to commit
+  say "signed off · no hooks" under their names - so no commit goes without its hooks unseen.
+- What you write and tick stays while you stay in the project, with the bar closed too - in a narrow window a
+  file's diff closes it, and opened again it shows it all. Going to another project drops it. A commit made
+  empties the message - not one you wrote while it was on its way - and keeps the ticks.
+- ⋯'s **Undo the last commit** takes the last commit back and keeps its changes staged - only a commit
+  that is on no remote, is not a merge and is not the repository's first, and not while a merge, a rebase
+  or the like is under way.
 - Where git does not know who you are, the bar asks for a name and an e-mail and saves them for this
-  repository alone (`git config --local`); until then nothing is committed.
+  repository alone (`git config --local`); until then nothing is committed. ⋯'s **Git identity…** takes
+  you to that form.
 
 ## Discard, and bring back
 
@@ -149,18 +233,19 @@ run, so a file comes back as a checkout would write it. If KOLONİ was stopped i
 the row is still under **Discarded**: **Bring back** looks at the file first, brings it back where it was
 thrown away, and just drops the row where it was not.
 
-**Discard all changes** asks first.
+**Discard all changes** asks first; a list past 5,000 files goes in pieces, one after another, and what cannot be
+kept in any of them is asked about once.
 
 ## Stashes
 
-Under **More**, **Stash changes** sets aside what changed (`git stash`): the folder is then as the last
+In **⋯**, under **Stash**, **Stash** sets aside what changed (`git stash`): the folder is then as the last
 commit has it. **Stash, with new files** takes the new files too. Neither takes anything in
 `.koloni/` - KOLONİ's own folder stays as it is, and the bar says what of it was left. While a change
 in `.koloni/` is staged, the stash waits: git makes a stash of the whole index, so it would go in -
 unstage it first. A stash never leaves your machine.
 
-While there are stashes, the bar lists them under **Stashes**, newest first, each with what git or you
-said of it:
+While there are stashes, the bar lists them under **Stashes** - folded, its count and the newest's words -
+newest first, each with what git or you said of it (⋯'s **Apply**, **Pop** and **Drop** are the newest's):
 
 - **Apply** brings it back and keeps it; **Pop** brings it back and drops it once it went on cleanly.
   Where it meets a conflict git says so, the stash is kept, and the files show under **In conflict**;
@@ -188,7 +273,7 @@ reached through a link out of the project is not staged at all.
 ## While agents work
 
 - **Stage** and **unstage** always work: the index is yours.
-- **Discard**, **Bring back** and **Undo last commit** wait while an agent works in a turn of the project
+- **Discard**, **Bring back** and **Undo the last commit** wait while an agent works in a turn of the project
   or a finished copy waits for your **Take in**: the bar says who ("Coder is at work"), and the buttons
   are shut.
 - **Commit** asks first - "A commit now may take half-done files. Commit anyway?".
@@ -275,8 +360,8 @@ The commit is yours all the same - your name and e-mail, your hooks - as when yo
 
 ### Ask the Orchestrator, from the bar
 
-Under the commit box, **Ask the Orchestrator** offers what fits how the repository stands: **Write the
-commit message** (something is staged), **Split into small commits** (more than one file changed),
+**Ask Orchestrator**, in the bar's head, offers what fits how the repository stands (it is not there while
+nothing does): **Write the commit message** (something is staged - also **✎** at the message box's right), **Split into small commits** (more than one file changed),
 **Review before I push** (commits are ahead, or the branch is on no remote yet) and **Resolve the
 conflict** (a merge or rebase is stuck). Each writes a sentence into the message box of the open chat,
 after what you typed there. Nothing is sent until you send it - change the words first if you like -
@@ -284,18 +369,18 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
 
 ## Where it stops
 
-- No tags, merges, rebases of your own, graph of all branches or a commit's own diff in the bar or in
-  the Orchestrator's tool
+- No tags, merges, rebases of your own, a graph of the branches HEAD does not hold, or a commit's own
+  diff in the bar or in the Orchestrator's tool
   yet, no deleting or renaming of a branch, no local branch made from a remote's, and no force push.
   The rest is done with git itself.
-- Beside the open bar the [Workspace](workspace.md) is narrow, and a narrow Workspace folds its file
-  tree behind **Show files** - also the line that says which branch **Look** shows. Close the bar, or
-  press **Show files**.
+- Beside the open bar the [Workspace](workspace.md) is narrow - but for a file's diff the bar opens, which
+  opens wide - and a narrow Workspace folds its file tree behind **Show files** - also the line that says
+  which branch **Look** shows. Close the bar, or press **Show files**.
 - A whole folder is not staged or discarded in one click: the bar works on the files git lists.
 - Fetch, Pull and Push speak `https`, `ssh` and to a folder on this machine. A transport your own git
   settings add (`persistent-https`, a `codecommit::` helper and the like) is not used from here.
 - A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short: it runs to
   its end.
-- A file in conflict has no diff in the bar.
+- A file in conflict has no diff.
 - A request that does not come from KOLONİ's own page - a command an agent runs against the app's
   address, another site in your browser - stages, commits and discards nothing.

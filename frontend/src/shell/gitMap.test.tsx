@@ -311,7 +311,7 @@ test('a section of where the work is reads git again as it opens - and no more w
       <SourceControl projectId="p" />
     </>,
   )
-  const others = await screen.findByRole('group', { name: 'Other branches' })
+  const others = await screen.findByRole('group', { name: 'Branches' })
   await act(() => vi.advanceTimersByTimeAsync(500))
   const before = reads()
   act(() => (others.querySelector('summary') as HTMLElement).click())
@@ -714,28 +714,28 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   const section = (name: string) => within(bar).getByRole('group', { name })
   const fold = (name: string) => section(name).querySelector('summary') as HTMLElement
   // Folded until asked for: each its name, its count, and a line of what is in it.
-  await within(bar).findByRole('group', { name: 'Other branches' })
+  await within(bar).findByRole('group', { name: 'Branches' })
   expect(
-    ['Agents’ copies · this chat', 'Other branches', 'Said, not seen in git'].map(name => [
+    ['Agents’ copies', 'Branches', 'Said, not seen in git'].map(name => [
       section(name).hasAttribute('open'),
       fold(name).textContent,
     ]),
   ).toEqual([
-    [false, 'Agents’ copies · this chat1Docs writer · finished, waits for you'],
-    [false, 'Other branches3feature · origin/feature · side'],
+    [false, 'Agents’ copies1Docs writer · finished, waits for you'],
+    [false, 'Branches3feature · origin/feature · side'],
     [false, 'Said, not seen in git1Coder said it made the branch gone'],
   ])
   expect(screen.queryByText('Where the work is')).toBeNull()
   expect(bar.querySelector('.git-dot, .git-legend')).toBeNull()
   // (Take in… is on the copy's card, in the agent's window)
-  await userEvent.click(fold('Agents’ copies · this chat'))
-  expect(section('Agents’ copies · this chat')).toHaveTextContent('Docs writer · finished, waits for you')
+  await userEvent.click(fold('Agents’ copies'))
+  expect(section('Agents’ copies')).toHaveTextContent('Docs writer · finished, waits for you')
   await userEvent.click(within(bar).getByRole('button', { name: 'Take in…' }))
   expect(useApp.getState().selectedNodeId).toBe('agent:docs')
   // K-dallar: a branch is looked at read only, a local one switched to.
-  const others = section('Other branches')
+  const others = section('Branches')
   const asked = read.mock.calls.length
-  await userEvent.click(fold('Other branches'))
+  await userEvent.click(fold('Branches'))
   // (git is read again as a section opens)
   await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(asked))
   expect(others).toHaveTextContent('Branch feature · not joined1 commit ahead of main')
@@ -766,8 +766,9 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   expect(await within(others).findByText(`Can't switch branches now: ${why}.`)).toBeInTheDocument()
   expect(within(others).getByRole('button', { name: 'Switch to' })).toBeDisabled()
   expect(within(others).getByRole('button', { name: 'Switch to' })).toHaveAttribute('title', why)
-  // See changes, beside the bar's branch: the Workspace, on the project.
-  await userEvent.click(within(bar).getByRole('button', { name: 'See changes' }))
+  // ⋯'s Open the Workspace (it was See changes, beside the bar's branch): the Workspace, on the project.
+  await userEvent.click(within(bar).getByRole('button', { name: 'Git commands' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Open the Workspace' }))
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesRef).toBeNull()
   read.mockRestore()

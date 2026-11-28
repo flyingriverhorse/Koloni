@@ -226,7 +226,8 @@ def state(project: Path) -> dict | None:
     its upstream and how far ahead and behind it is as git knows here (nothing is
     fetched), what is staged, changed, untracked and in conflict - each by its path, one letter
     and whether its name is a secret's -, what is under way (a merge, a rebase), how many
-    stashes (None: this git does not say), and who the user is to git. Read only, in one
+    stashes (None: this git does not say), who the user is to git and whether the repository
+    has any remote (`remotes`: `git remote` lists one). Read only, in one
     look's time, no program of the repository's run. None where the project is no repository's
     top folder or git does not answer in time.
     shortcut: every row is sent, as `changes` sends them (100k untracked files: one list); cap
@@ -251,12 +252,14 @@ def state(project: Path) -> dict | None:
         if listed is None:
             return None
         who = core.identity(project)
+        # (a remote at all: where there is none, a branch has nowhere to be published)
+        remotes = bool((core._said(project, git, until, "remote") or "").split())
     except core.Refused:
         return None
     seen = core._parsed(listed)
     if seen["stashes"] is None and core._version(git)[1] >= core.STASH_COUNTED:
         seen["stashes"] = 0
-    return {**seen, "under_way": core._under_way(folder), "identity": who}
+    return {**seen, "under_way": core._under_way(folder), "identity": who, "remotes": remotes}
 
 
 def _done(project: Path, git: str, what: str, paths: list[str], *args: str, **more: str) -> None:
