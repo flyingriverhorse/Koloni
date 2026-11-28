@@ -18,7 +18,9 @@
   border-left: 1px solid var(--border);
 }
 
-/* In a narrow window it lies over the page, as the inspector does - both beside the strip, not over it. */
+/* In a narrow window it lies over the page, as the inspector does - both beside the strip, not over it. (The bar's
+   buttons that open the inspector or the Workspace close it below this width: SourceControl.tsx's OVER_THE_PAGE - keep
+   the two in step.) */
 @media (max-width: 1199px) {
   .scm {
     position: absolute;
@@ -34,7 +36,7 @@
   }
 }
 
-/* The strip: on every page while the project is a git repository. Narrow, so that it takes little of the page in a
+/* The strip: beside every page of the workspace while the project is a git repository. Narrow, so that it takes little of the page in a
    narrow window too; its button is the icon buttons' own, pressed while the bar is open. */
 .scm-strip {
   flex: none;

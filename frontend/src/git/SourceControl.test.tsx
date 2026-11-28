@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
@@ -6,6 +6,7 @@ import type { GitEntry, GitState, GitStatus } from '../api/types'
 import { SourceControl } from './SourceControl'
 import { letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
 import { useApp } from '../state/store'
+import { agent, convState } from '../test-fixtures'
 
 const entry = (path: string, letter: string, over: Partial<GitEntry> = {}): GitEntry => ({
   path,
@@ -34,22 +35,25 @@ const state = (over: Partial<GitState> = {}): GitState => ({
   ...over,
 })
 
-/** The bar, open, on a repository that answers `git` (the latest given: a later read sees a later state). */
+/** The bar, open, on a repository that answers `git` (the latest given: a later read sees a later state) - the top
+ *  bar's read of git saying it is one (`top`). */
 function shown(git: GitState | null = state()) {
   const answers = { git }
   const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     if (path.endsWith('/git/state')) return answers.git as never
     return { diff: `--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old line\n+new line of ${path}` } as never
   })
-  useScm.setState({ open: true })
+  useScm.setState({ open: true, git: top(), gitOf: 'p1' })
   render(<SourceControl projectId="p1" />)
   return { get, answers }
 }
 
-beforeEach(() => useScm.setState({ open: false, git: null }))
+const closed = { open: false, git: null, gitOf: null, focusAsked: false }
+beforeEach(() => useScm.setState(closed))
 afterEach(() => {
   vi.restoreAllMocks()
-  useScm.setState({ open: false, git: null })
+  vi.unstubAllGlobals()
+  useScm.setState(closed)
 })
 
 /** The project's git as the top bar read it: what the strip, the bar's branch and its sections show. */
@@ -65,13 +69,27 @@ const top = (over: Partial<GitStatus> = {}): GitStatus => ({
   ...over,
 })
 
+/** Another local branch, as the top bar read it. */
+const feature: GitStatus['branches'][number] = {
+  name: 'feature',
+  ref: 'refs/heads/feature',
+  remote: false,
+  ahead: 1,
+  behind: 0,
+  joined: false,
+  worktree: null,
+  sha: 'a1b2c3d',
+  subject: 'fix the login',
+  last_at: null,
+}
+
 describe('the strip at the right edge', () => {
   it('is there while the project is a git repository: one button with how many files changed, which opens and closes the bar - and asks nothing itself', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue(state())
     render(<SourceControl projectId="p1" />)
     // (no git read yet, or no repository: no strip)
     expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
-    act(() => useScm.setState({ git: top() }))
+    act(() => useScm.setState({ git: top(), gitOf: 'p1' }))
     const strip = screen.getByRole('navigation', { name: 'Side bars' })
     const button = within(strip).getByRole('button', { name: 'Source Control, 3 changed' })
     expect(within(strip).getAllByRole('button')).toEqual([button])
@@ -95,7 +113,7 @@ describe('the strip at the right edge', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close Source Control' }))
     expect(button).toHaveAttribute('aria-pressed', 'false')
     // Nothing changed: no count, in its name or on it.
-    act(() => useScm.setState({ git: top({ changed: 0 }) }))
+    act(() => useScm.setState({ git: top({ changed: 0 }), gitOf: 'p1' }))
     expect(within(strip).getByRole('button', { name: 'Source Control' })).toBe(button)
     expect(button.querySelector('.scm-count')).toBeNull()
   })
@@ -109,8 +127,28 @@ describe('the Source Control bar', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
+  it('is not drawn for a project the top bar did not read as a git repository, though it was left open', () => {
+    const get = vi.spyOn(api, 'get')
+    useScm.setState({ open: true })
+    render(<SourceControl projectId="p1" />)
+    expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it("keeps where the work is - the top bar's read of git - where its own read of the repository has nothing", async () => {
+    shown(null)
+    act(() => useScm.setState({ git: top({ branches: [feature] }), gitOf: 'p1' }))
+    expect(await screen.findByText(/not the top folder of a git repository/)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Other branches' })).toHaveTextContent('Other branches1feature')
+    vi.restoreAllMocks()
+    vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'the server is not reached'))
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('the server is not reached')
+    expect(screen.getByRole('group', { name: 'Other branches' })).toBeInTheDocument()
+  })
+
   it("opens the branch picker from its branch, and asks for the top bar's read of git with each of its own", async () => {
-    useScm.setState({ git: top({ branches: [] }) })
     shown()
     const bar = await screen.findByRole('complementary', { name: 'Source control' })
     const branch = await within(bar).findByRole('button', { name: 'feat/halve' })
@@ -478,7 +516,7 @@ describe('stashes in the bar', () => {
       if (path.endsWith('/git/stashes')) return [stash] as never
       return state({ stashes: 1 }) as never
     })
-    useScm.setState({ open: true })
+    useScm.setState({ open: true, git: top(), gitOf: 'p1' })
     render(<SourceControl projectId="p1" />)
     return get
   }
@@ -514,6 +552,63 @@ describe('stashes in the bar', () => {
   })
 })
 
+describe('what the bar opens on the canvas', () => {
+  /** The bar beside a copy that waits for you and another branch - both unfolded - in a window where it lies over the
+   *  page (`narrow`) or one where it does not. */
+  async function bar(narrow: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: narrow && query === '(max-width: 1199px)' }))
+    vi.spyOn(api, 'get').mockResolvedValue(state() as never)
+    useApp.setState({
+      conv: convState({
+        agents: [agent('r', 'completed', { id: 'docs', name: 'Docs writer', copy: { state: 'own' } })],
+        merges: [
+          {
+            id: 'g',
+            run_id: 'r',
+            agent_id: 'docs',
+            status: 'pending',
+            files: [],
+            kept_in: null,
+            created_at: '2026-11-28T00:00:00Z',
+            decided_at: null,
+          },
+        ],
+      }),
+      selectedNodeId: null,
+      filesOpen: false,
+      filesRef: null,
+    })
+    useScm.setState({ open: true, git: top({ branches: [feature] }), gitOf: 'p' })
+    render(<SourceControl projectId="p" />)
+    const shown = await screen.findByRole('complementary', { name: 'Source control' })
+    for (const name of ['Agents’ copies · this chat', 'Other branches'])
+      await userEvent.click(within(shown).getByRole('group', { name }).querySelector('summary') as HTMLElement)
+    return shown
+  }
+
+  it.each([
+    ['See changes', () => expect(useApp.getState().filesOpen).toBe(true)],
+    ['Take in…', () => expect(useApp.getState().selectedNodeId).toBe('agent:docs')],
+    ['Look', () => expect(useApp.getState().filesRef).toBe('refs/heads/feature')],
+  ])(
+    '%s opens it, the bar closed first where it lies over the page - and left open where it does not',
+    async (name, opened) => {
+      for (const narrow of [true, false]) {
+        const pressed = within(await bar(narrow)).getByRole('button', { name })
+        await userEvent.click(pressed)
+        opened()
+        expect(useScm.getState().open).toBe(!narrow)
+        expect(screen.queryAllByRole('complementary', { name: 'Source control' })).toHaveLength(narrow ? 0 : 1)
+        // (closed, the focus on the strip's button - not lost with the one pressed)
+        const strip = within(screen.getByRole('navigation', { name: 'Side bars' })).getByRole('button')
+        expect(document.activeElement).toBe(narrow ? strip : pressed)
+        cleanup()
+        vi.restoreAllMocks()
+      }
+    },
+  )
+})
+
 describe('History in the bar', () => {
   it('is read only once it is opened, and lists the last commits with what points at them', async () => {
     const commits = [
@@ -538,7 +633,7 @@ describe('History in the bar', () => {
       if (path.includes('/git/log')) return commits as never
       return state() as never
     })
-    useScm.setState({ open: true })
+    useScm.setState({ open: true, git: top(), gitOf: 'p1' })
     render(<SourceControl projectId="p1" />)
     const summary = await screen.findByText('History')
     expect(get.mock.calls.filter(([path]) => String(path).includes('/git/log'))).toEqual([])

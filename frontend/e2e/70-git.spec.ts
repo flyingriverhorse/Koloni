@@ -167,8 +167,18 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
   await expect(status).toBeFocused()
-  await map.getByRole('button', { name: 'Close Source Control' }).click()
+  // In a narrow window the bar lies over the page: Take in… in it closes it first - the inspector it opens is in sight.
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await row(/^Coder 2 · /)
+    .getByRole('button', { name: 'Take in…' })
+    .click()
   await expect(map).toBeHidden()
+  await expect(inspector).toBeVisible()
+  await expect(inspector).toContainText('Coder 2')
+  // (the focus on the strip's button, not lost with the bar)
+  await expect(page.getByRole('navigation', { name: 'Side bars' }).getByRole('button')).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   // The agent window: its working copy so far, its diff in the Workspace.
   await page
@@ -181,7 +191,6 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     await expect(
       page.locator('.react-flow__node-agent').filter({ has: page.locator('.node-title', { hasText: name }) }),
     ).toContainText('1 file')
-  const inspector = page.getByRole('complementary', { name: 'Inspector' })
   // In a narrow window the inspector lies over the page - beside Source Control's strip, not over it: the strip's
   // button can still be pressed.
   await page.setViewportSize({ width: 1100, height: 900 })

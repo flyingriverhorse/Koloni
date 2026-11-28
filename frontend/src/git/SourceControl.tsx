@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, ArrowsClockwise, GitBranch, Minus, Plus, X } from '@phosphor-icons/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
@@ -16,9 +16,9 @@ import {
   requests,
   unstaged,
   upstreamLine,
+  useGit,
   useScm,
   useSwitch,
-  useWatch,
   type ScmList,
 } from './scm'
 
@@ -29,38 +29,55 @@ import {
  * Read again as it opens, after each click, at a turn's end and as you come back to the page.
  * Fetch, Pull and Push are your own too, as you would type them: they are the only things here that reach a remote.
  * Under the file lists, folded: where the work is - the agents' copies, the other branches, what was said (it was
- * the top bar's map). The bar is opened from the strip at the page's right edge, which stands there on every page
- * while the project is a git repository.
+ * the top bar's map). The bar is opened from the strip at the page's right edge, which stands there beside every page
+ * of the workspace while the project is a git repository - and the bar only with it.
  * shortcut: tags and the graph are not here yet; they come with their own parts of the bar.
  */
 export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
-  // (the top bar's read of git: no request of the strip's own)
-  const changed = useScm(s => s.git?.changed)
+  // (the top bar's read of git, of this project: no request of the strip's own)
+  const changed = useGit(projectId)?.changed
+  if (changed === undefined) return null
   return (
     <>
       {open && <Bar key={projectId} projectId={projectId} />}
-      {changed !== undefined && (
-        <nav className="scm-strip" aria-label="Side bars">
-          <button
-            type="button"
-            className="icon-btn"
-            aria-pressed={open}
-            aria-label={changed > 0 ? `Source Control, ${changed} changed` : 'Source Control'}
-            title="Source Control: what changed, stage, commit, discard"
-            onClick={() => useScm.getState().setOpen(!open)}
-          >
-            <GitBranch size={19} />
-            {changed > 0 && (
-              <span className="tag tag-warn scm-count" aria-hidden>
-                {changed}
-              </span>
-            )}
-          </button>
-        </nav>
-      )}
+      <nav className="scm-strip" aria-label="Side bars">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-pressed={open}
+          aria-label={changed > 0 ? `Source Control, ${changed} changed` : 'Source Control'}
+          title="Source Control: what changed, stage, commit, discard"
+          onClick={() => useScm.getState().setOpen(!open)}
+        >
+          <GitBranch size={19} />
+          {changed > 0 && (
+            <span className="tag tag-warn scm-count" aria-hidden>
+              {changed}
+            </span>
+          )}
+        </button>
+      </nav>
     </>
   )
+}
+
+/** Where the bar lies over the page: theme/scm.css's `@media (max-width: 1199px)` line - keep the two in step. */
+const OVER_THE_PAGE = '(max-width: 1199px)'
+
+/**
+ * Before the bar opens something on the canvas - the inspector, the Workspace: where the bar lies over the page, it
+ * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the strip's button,
+ * as a panel gives it back to what opened it (`usePanel`), not lost with the button pressed.
+ * shortcut: from a page other than the Canvas nothing shows - the inspector and the Workspace are the canvas's, and
+ * the bar has no way to the Canvas page (App's own `show`); give it one if that is missed.
+ */
+function makeWay(open: () => void) {
+  if (window.matchMedia?.(OVER_THE_PAGE).matches) {
+    useScm.getState().setOpen(false)
+    document.querySelector<HTMLElement>('.scm-strip button')?.focus()
+  }
+  open()
 }
 
 type Read = { git: GitState | null } | { failed: string } | null
@@ -222,10 +239,21 @@ function Bar({ projectId }: { projectId: string }) {
   const { read, stamp, reload } = useGitState(projectId)
   const confirm = useConfirm()
   const actions = useActions(projectId, reload, confirm.ask)
+  // (Show git: the focus to the heading, as a panel takes it as it opens - `usePanel`)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusAsked = useScm(s => s.focusAsked)
+  useEffect(() => {
+    if (!focusAsked) return
+    heading.current?.focus()
+    useScm.setState({ focusAsked: false })
+  }, [focusAsked])
+  const git = read && 'git' in read ? read.git : undefined
   return (
     <aside className="scm" aria-label="Source control">
       <header className="scm-head">
-        <h2 className="kicker">Source control</h2>
+        <h2 ref={heading} tabIndex={-1} className="kicker">
+          Source control
+        </h2>
         <span className="scm-fill" />
         <button type="button" className="icon-btn" aria-label="Read git again" title="Read git again" onClick={reload}>
           <ArrowsClockwise size={16} />
@@ -246,16 +274,16 @@ function Bar({ projectId }: { projectId: string }) {
             {read.failed}
           </div>
         )}
-        {read && 'git' in read && read.git === null && (
+        {git === null && (
           <p className="muted scm-note">
             This project's folder is not the top folder of a git repository, or git did not answer: there is nothing to
             show here.
           </p>
         )}
-        {read && 'git' in read && read.git && (
+        {git && (
           <Repository
             projectId={projectId}
-            git={read.git}
+            git={git}
             stamp={stamp}
             actions={actions}
             reload={reload}
@@ -263,6 +291,9 @@ function Bar({ projectId }: { projectId: string }) {
             asking={confirm.shown()}
           />
         )}
+        {/* (from the top bar's read of git alone: there whatever the bar's own read answered) */}
+        <Work projectId={projectId} />
+        {git && <History projectId={projectId} stamp={stamp} />}
       </div>
     </aside>
   )
@@ -383,8 +414,6 @@ function Repository({
       )}
       <Discards git={git} actions={actions} />
       <Stashes projectId={projectId} git={git} stamp={stamp} actions={actions} ask={ask} />
-      <Work projectId={projectId} />
-      <History projectId={projectId} stamp={stamp} />
     </>
   )
 }
@@ -395,7 +424,7 @@ function Repository({
  */
 function Branch({ projectId, git }: { projectId: string; git: GitState }) {
   // (the picker's branches are the top bar's read of git; until it answered, the name alone)
-  const top = useScm(s => s.git)
+  const top = useGit(projectId)
   const name = git.branch ?? 'no branch (detached)'
   return (
     <div className="scm-branch">
@@ -414,7 +443,7 @@ function Branch({ projectId, git }: { projectId: string; git: GitState }) {
       )}
       <span className="muted">{upstreamLine(git)}</span>
       <span className="scm-fill" />
-      <button type="button" className="btn btn-small" onClick={() => useApp.getState().openFiles()}>
+      <button type="button" className="btn btn-small" onClick={() => makeWay(() => useApp.getState().openFiles())}>
         See changes
       </button>
     </div>
@@ -427,7 +456,7 @@ function Branch({ projectId, git }: { projectId: string; git: GitState }) {
  * folded, a line of what is in it. From the top bar's read of git; nothing here changes but the branch switched to.
  */
 function Work({ projectId }: { projectId: string }) {
-  const git = useScm(s => s.git)
+  const git = useGit(projectId)
   const conv = useApp(s => (s.conv?.conversation.project_id === projectId ? s.conv : null))
   const { switching, refused, switchTo } = useSwitch(projectId)
   if (!git) return null
@@ -468,12 +497,17 @@ function Work({ projectId }: { projectId: string }) {
 /** A folded section's line: the branches by name, a copy by its agent and how it stands, the rest in its own words. */
 const hint = (row: Row) => row.branch?.name ?? (row.act ? `${row.what} · ${row.state}` : row.what)
 
-/** One section of where the work is. Open, git is read again, and every few seconds: a turn's agents move on. */
+/**
+ * One section of where the work is. Opened, git is read again: a turn's agents move on. Not every few seconds while it
+ * is open - it is read again at a turn's end, after each click in the bar and as you come back to the page.
+ */
 function WorkSection({ title, rows, children }: { title: string; rows: Row[]; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  useWatch(open)
   return (
-    <details className="scm-more scm-work" aria-label={title} onToggle={event => setOpen(event.currentTarget.open)}>
+    <details
+      className="scm-more scm-work"
+      aria-label={title}
+      onToggle={event => event.currentTarget.open && useScm.getState().readAgain()}
+    >
       <summary>
         <span className="kicker">{title}</span>
         <span className="tag">{rows.length}</span>
@@ -499,7 +533,9 @@ function WorkRow({
   const { act, branch } = row
   // See changes: the copy's diff in the Workspace; Take in… and Look: the agent's window, where its card is.
   const see = (agentId: string, copy: boolean) =>
-    copy ? useApp.getState().openFiles(`copy:${agentId}`) : useApp.getState().select(`agent:${agentId}`)
+    makeWay(() =>
+      copy ? useApp.getState().openFiles(`copy:${agentId}`) : useApp.getState().select(`agent:${agentId}`),
+    )
   return (
     <li className="git-row">
       <span className="git-what">
@@ -520,7 +556,7 @@ function WorkRow({
           type="button"
           className="btn btn-small"
           title={`${branch.name}'s files in the Workspace, read only - nothing is switched`}
-          onClick={() => useApp.getState().lookAt(branch.ref)}
+          onClick={() => makeWay(() => useApp.getState().lookAt(branch.ref))}
         >
           Look
         </button>

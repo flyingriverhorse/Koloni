@@ -80,6 +80,9 @@ function runTag(conv: ConvState, run: Run) {
         {run.status === 'waiting_approval' ? named && (named.name || named.role_name) : LABEL[run.status][0]}
         {run.status !== 'waiting_approval' &&
           (named ? ` · ${named.name || named.role_name}` : atWork > 1 && ` · ${atWork} agents`)}
+        {/* (its word for a screen reader: the dot alone says nothing there - "Coder 2, waits for you", never a "2 waits"
+            count read off the bar) */}
+        {run.status === 'waiting_approval' && <span className="visually-hidden">, {WAITS}</span>}
       </span>
       <span className="mono muted topbar-tokens">{partTokens(conv, run) ?? tokens(turnTokens(conv, run))}</span>
       {full && <Contexts conv={conv} run={run} label={full} />}

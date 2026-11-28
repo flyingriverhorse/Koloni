@@ -15,16 +15,21 @@ test('a turn waiting on a question waits for you: the dot, with its word as its 
   expect(container.querySelector('.tag-warn > .dot')).toBeInTheDocument()
   expect(container.querySelector('.tag-warn')).toHaveAttribute('title', 'waits for you')
   expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
+  // A screen reader is told in words what the dot says: hidden from sight, the width as it was.
+  expect(container.querySelector('.tag-warn')).toHaveTextContent(/^, waits for you$/)
+  expect(screen.getByText(', waits for you')).toHaveClass('visually-hidden')
 })
 
-test('a turn waiting on something else is the same: the dot, no words', () => {
+test('a turn waiting on something else is the same: the dot, its words for a screen reader alone', () => {
   const conv = convState({
     runs: [run('r', 'waiting_approval')],
     agents: [agent('r')],
     questions: [question('q', 'r', { status: 'answered', answer: 'hey' })],
   })
   const { container } = render(<RunStatus conv={conv} connection="open" />)
-  expect(container.querySelector('.tag-warn')).toHaveTextContent(/^$/)
+  const tag = container.querySelector('.tag-warn') as HTMLElement
+  expect(tag).toHaveTextContent(/^, waits for you$/)
+  expect(within(tag).getByText(', waits for you')).toHaveClass('visually-hidden')
 })
 
 test('reconnecting is said on its own; a turn in its word and colour, the one sub-agent at work by name, and its tokens', () => {

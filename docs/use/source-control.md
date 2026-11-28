@@ -2,11 +2,13 @@
 
 **Source Control** is your project's own git repository in a bar at the right of the page, as an editor has
 it: what changed, each file's diff, stage, commit, discard. A narrow strip stands at the right edge of every
-page - the chat, the Canvas, the others - with one button, **Source Control**, and on it how many files
-changed. Click it to open the bar beside the strip; click it again, or the bar's **✕**, to close it. It stays
-open as you move between pages, and is remembered on this machine. The strip is only there where the
-project's folder is the top folder of a git repository. In a narrow window the bar lies over the page; the
-strip keeps its place.
+page of the workspace - the chat, the Canvas, the others; not over Settings - with one button, **Source
+Control**, and on it how many files changed. Click it to open the bar beside the strip; click it again, or the
+bar's **✕**, to close it. It stays open as you move between pages, and is remembered on this machine. The
+strip, and the bar with it, is only there where the project's folder is the top folder of a git repository.
+In a narrow window the bar lies over the page; the strip keeps its place. There a button of the bar that opens
+something on the Canvas - **See changes**, **Take in…**, **Look** - closes the bar first, so that what it
+opens is in sight. What these open is on the Canvas page: from another page, go to the Canvas to see it.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press them.
@@ -55,6 +57,9 @@ picker, as an editor has it:
   another branch, how many commits it is ahead of yours. Click a branch to switch to it.
 
 The arrow keys move through the rows, **Enter** picks one, **Esc** or a click elsewhere closes the picker.
+What you type that fits no row says "No branch matches." KOLONİ reads the 50 branches committed to most
+recently, local and remote together; in a repository with more, the picker says "Only the 50 most recent are
+listed."
 While a turn works in the project, a Take in waits, or files are not committed, the picker says "Can't
 switch branches now" and why, and its rows are off. A branch that is open in a worktree of its own says
 "open in its own folder": git switches to it only there. A remote's branches are not in the picker; they
@@ -72,7 +77,8 @@ but the branch you switch to.
   **Look** and **Switch to**. While you can't switch, it says why.
 - **Said, not seen in git**: what an agent said it made, but git does not show.
 
-**Show git**, on KOLONİ's line in the chat about a turn's git, opens the bar. More on copies and branches
+**Show git**, on KOLONİ's line in the chat about a turn's git, opens the bar, the keyboard's focus on its
+heading. More on copies and branches
 in [the Workspace](workspace.md#branches).
 
 ## Fetch, pull and push

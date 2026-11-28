@@ -16,7 +16,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
-  useScm.setState({ open: false })
+  useScm.setState({ open: false, focusAsked: false })
 })
 
 const PICKER = { name: 'Switch to a branch' }
@@ -267,7 +267,7 @@ test('B-186: the top bar reads git again as a change reaches the project after i
   read.mockRestore()
 })
 
-test('the open picker reads git again a few seconds after each answer; a closed one does not', async () => {
+test('the open picker reads git again a few seconds after each answer - not while the page is out of sight; a closed one does not', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const read = vi.spyOn(api, 'get').mockResolvedValue(git())
   useApp.setState({ conv: null })
@@ -283,6 +283,42 @@ test('the open picker reads git again a few seconds after each answer; a closed 
   // (the one already asked for is the last)
   await act(() => vi.advanceTimersByTimeAsync(9000))
   expect(read).toHaveBeenCalledTimes(4)
+  // Open while the page is out of sight (another tab in front): read as it opens, then nothing; in sight again, read.
+  const sight = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await act(async () => button.click())
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(5))
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(read).toHaveBeenCalledTimes(5)
+  sight.mockReturnValue('visible')
+  await act(() => vi.advanceTimersByTimeAsync(3000))
+  expect(read).toHaveBeenCalledTimes(6)
+  read.mockRestore()
+})
+
+test('a section of where the work is reads git again as it opens - and no more while it stays open', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const read = vi
+    .spyOn(api, 'get')
+    .mockImplementation(
+      async (path: string) => (path.endsWith('/git') ? git({ branches: [branch('feature')] }) : null) as never,
+    )
+  const reads = () => read.mock.calls.filter(([path]) => String(path).endsWith('/git')).length
+  useApp.setState({ conv: null })
+  useScm.setState({ open: true })
+  render(
+    <>
+      <GitStatus projectId="p" />
+      <SourceControl projectId="p" />
+    </>,
+  )
+  const others = await screen.findByRole('group', { name: 'Other branches' })
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  const before = reads()
+  act(() => (others.querySelector('summary') as HTMLElement).click())
+  await waitFor(() => expect(reads()).toBe(before + 1))
+  expect(others).toHaveAttribute('open')
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(reads()).toBe(before + 1)
   read.mockRestore()
 })
 
@@ -463,6 +499,8 @@ test('the branch picker: New branch and the local branches, the one the project 
   // (read again as it opens)
   await userEvent.click(screen.getByRole('button', { name: /⑂ feature/ }))
   expect(await screen.findByText(`Can't switch branches now: ${why}.`)).toBeInTheDocument()
+  // (said with the field, too: a screen reader reads why beside it)
+  expect(screen.getByRole('combobox', PICKER)).toHaveAccessibleDescription(`Can't switch branches now: ${why}.`)
   for (const name of [/New branch/, /^main/]) {
     const row = screen.getByRole('option', { name })
     expect(row).toHaveAttribute('aria-disabled', 'true')
@@ -734,6 +772,84 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   expect(useApp.getState().filesRef).toBeNull()
   read.mockRestore()
   post.mockRestore()
+})
+
+test('the picker keeps its row by name: read again in another order, Enter switches to the same branch', async () => {
+  const read = vi
+    .spyOn(api, 'get')
+    .mockResolvedValue(git({ branches: [branch('alpha'), branch('beta'), branch('gamma')] }))
+  const post = vi.spyOn(api, 'post').mockResolvedValue(git({ branch: 'beta' }))
+  useApp.setState({ conv: null })
+  render(<GitStatus projectId="p" />)
+  await userEvent.click(await screen.findByRole('button', { name: /main · 4 changed/ }))
+  const chosen = () => screen.getByRole('option', { selected: true })
+  // (New branch, main, alpha, beta: the fourth)
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+  expect(chosen()).toHaveTextContent(/^beta/)
+  read.mockResolvedValue(git({ branches: [branch('beta'), branch('gamma'), branch('alpha')] }))
+  act(() => useScm.getState().readAgain())
+  await waitFor(() => expect(screen.getAllByRole('option')[2]).toHaveTextContent(/^beta/))
+  expect(chosen()).toHaveTextContent(/^beta/)
+  await userEvent.keyboard('{Enter}')
+  expect(post).toHaveBeenCalledWith('/projects/p/git/switch', { name: 'beta', new: false })
+})
+
+test('the picker says, with its field, that no branch matches what is typed, and that it lists only the latest 50', async () => {
+  const fifty = Array.from({ length: 50 }, (_, n) => branch(`b${n}`))
+  const read = vi.spyOn(api, 'get').mockResolvedValue(git({ branches: fifty }))
+  useApp.setState({ conv: null })
+  render(<GitStatus projectId="p" />)
+  await userEvent.click(await screen.findByRole('button', { name: /main · 4 changed/ }))
+  const field = screen.getByRole('combobox', PICKER)
+  const latest = 'Only the 50 most recent are listed.'
+  expect(screen.getByText(latest)).toHaveClass('muted')
+  expect(field).toHaveAccessibleDescription(latest)
+  expect(screen.queryByText('No branch matches.')).toBeNull()
+  await userEvent.type(field, 'zzz')
+  expect(screen.getByText('No branch matches.')).toHaveClass('muted')
+  expect(field).toHaveAccessibleDescription(`No branch matches. ${latest}`)
+  // (fewer than the server lists: all of them are here)
+  read.mockResolvedValue(git({ branches: fifty.slice(1) }))
+  act(() => useScm.getState().readAgain())
+  await waitFor(() => expect(screen.queryByText(latest)).toBeNull())
+  expect(field).toHaveAccessibleDescription('No branch matches.')
+})
+
+test('another project’s git is not shown under this one until this one’s is read: no strip, no branch, no bar', () => {
+  vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}) as never)
+  useApp.setState({ conv: null })
+  useScm.setState({ open: true, git: git(), gitOf: 'A' })
+  render(
+    <>
+      <GitStatus projectId="B" />
+      <SourceControl projectId="B" />
+    </>,
+  )
+  expect(screen.queryByRole('button', { name: /main/ })).toBeNull()
+  expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+  expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
+  expect(screen.queryByRole('group')).toBeNull()
+})
+
+test('Show git takes the focus to the bar’s heading - as it opens, and when it was open already', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.endsWith('/git') ? git() : null) as never)
+  useApp.setState({ conv: null })
+  render(
+    <>
+      <button type="button">elsewhere</button>
+      <GitStatus projectId="p" />
+      <SourceControl projectId="p" />
+    </>,
+  )
+  await screen.findByRole('button', { name: /main · 4 changed/ })
+  const showGit = () => act(() => useApp.getState().showGit())
+  showGit()
+  const heading = await screen.findByRole('heading', { name: 'Source control' })
+  await waitFor(() => expect(heading).toHaveFocus())
+  screen.getByRole('button', { name: 'elsewhere' }).focus()
+  showGit()
+  await waitFor(() => expect(heading).toHaveFocus())
+  expect(useScm.getState().focusAsked).toBe(false)
 })
 
 test('New branch says where the branch is made; open, Create waits for a name', async () => {

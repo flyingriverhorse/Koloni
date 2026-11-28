@@ -19,8 +19,10 @@ interface Scm {
   /** How many times that read was asked for again: as a picker or a section opens, after a click in the bar. */
   asked: number
   readAgain(): void
-  /** How many pickers and sections on where the work is are open: while one is, git is read every few seconds. */
+  /** How many branch pickers are open: while one is, git is read every few seconds. */
   watching: number
+  /** "Show git" asked for the bar: its heading takes the focus as it is drawn (or at once, open already). */
+  focusAsked: boolean
 }
 
 /**
@@ -38,7 +40,11 @@ export const useScm = create<Scm>()(set => ({
   asked: 0,
   readAgain: () => set(s => ({ asked: s.asked + 1 })),
   watching: 0,
+  focusAsked: false,
 }))
+
+/** The top bar's read of git, of this project alone: another project's, read before this one's answered, is none. */
+export const useGit = (projectId: string) => useScm(s => (s.gitOf === projectId ? s.git : null))
 
 // The branch last read, of which project: only another one after it, in the same project, is a switch - not the first
 // read, nor the same after a failed one.
@@ -59,7 +65,7 @@ export function forget() {
   useScm.setState({ git: null, gitOf: null })
 }
 
-/** While `on` - a picker or a section open: git is read as it opens, and again a few seconds after each answer. */
+/** While `on` - a branch picker open: git is read as it opens, and again a few seconds after each answer. */
 export function useWatch(on: boolean) {
   useEffect(() => {
     if (!on) return

@@ -6,6 +6,8 @@ import { usePanel } from '../shell/usePanel'
 import { pickRows, type PickRow, useSwitch, useWatch } from './scm'
 
 const NEW = '+ New branch…'
+/** The most branches the server lists, the latest committed to first (app/git/status.py's MOST_LISTED). */
+const LISTED = 50
 
 interface Props {
   projectId: string
@@ -80,7 +82,6 @@ export function BranchPicker({ projectId, git, className, title, children }: Pro
                 onFold={() => setNaming(false)}
               />
             )}
-            {git.switch_blocked && <p className="muted git-note">Can't switch branches now: {git.switch_blocked}.</p>}
             {refused && (
               <p role="alert" className="git-note">
                 {refused}
@@ -110,14 +111,19 @@ function Branches({
   children: ReactNode
 }) {
   const [words, setWords] = useState('')
-  const [at, setAt] = useState(0)
+  // The row the arrows are on, by its branch's name (New branch's: ''): a list read again in another order keeps it.
+  // (one gone, or filtered out: the first)
+  const [at, setAt] = useState('')
   const list = useId()
   // (after the panel took the focus as it opened: `usePanel`)
   useEffect(() => field.current?.focus(), [field])
   const wanted = fold(words.trim())
   // (null: New branch)
   const shown = [null, ...pickRows(git)].filter(row => fold(row ? row.name : NEW).includes(wanted))
-  const active = Math.min(at, shown.length - 1)
+  const active = Math.max(
+    0,
+    shown.findIndex(row => (row?.name ?? '') === at),
+  )
   const why = (row: PickRow | null) => (row ? row.why : git.switch_blocked)
   const pick = (row: PickRow | null | undefined) => {
     if (row === undefined || why(row) || (busy && !row?.here)) return
@@ -128,12 +134,26 @@ function Branches({
     if (shown.length === 0) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      setAt((active + (event.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length)
+      setAt(shown[(active + (event.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length]?.name ?? '')
     } else if (event.key === 'Enter') {
       event.preventDefault()
       pick(shown[active])
     }
   }
+  // What is said beside the rows, each read with the field: why nothing switches now; under them, that nothing fits
+  // what is typed, and that the list stops at the server's latest.
+  const notes = {
+    blocked: git.switch_blocked && `Can't switch branches now: ${git.switch_blocked}.`,
+    none: shown.length === 0 && 'No branch matches.',
+    more: git.branches.length >= LISTED && `Only the ${LISTED} most recent are listed.`,
+  }
+  const note = (key: keyof typeof notes) =>
+    notes[key] && (
+      <p id={`${list}-${key}`} className="muted git-note">
+        {notes[key]}
+      </p>
+    )
+  const described = Object.entries(notes).flatMap(([key, said]) => (said ? [`${list}-${key}`] : []))
   return (
     <>
       <input
@@ -145,14 +165,16 @@ function Branches({
         aria-controls={list}
         aria-autocomplete="list"
         aria-activedescendant={shown.length > 0 ? `${list}-${active}` : undefined}
+        aria-describedby={described.join(' ') || undefined}
         placeholder="Switch to a branch…"
         value={words}
         onChange={event => {
           setWords(event.target.value)
-          setAt(0)
+          setAt('')
         }}
         onKeyDown={onKeyDown}
       />
+      {note('blocked')}
       {children}
       <ul id={list} role="listbox" aria-label="Branches" className="palette-list">
         {shown.map((row, index) => (
@@ -176,6 +198,8 @@ function Branches({
           />
         ))}
       </ul>
+      {note('none')}
+      {note('more')}
     </>
   )
 }

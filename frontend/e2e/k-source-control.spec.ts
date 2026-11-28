@@ -156,6 +156,23 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await open.click()
   await page.setViewportSize({ width: 1440, height: 900 })
 
+  // Stash: what changed is set aside - listed under Stashes with what git says of it - and Pop brings it back.
+  // (the bar sends no message of its own: git's "WIP on main: …" is the one listed)
+  await bar.locator('.scm-commit summary').click()
+  await bar.getByRole('button', { name: 'Stash changes' }).click()
+  const stashes = bar.getByRole('region', { name: 'Stashes' })
+  await expect(stashes.getByRole('listitem')).toHaveText([/^WIP on main: [0-9a-f]{7,} first/], READ)
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'notes.mdU'])
+  // (as the last commit has it - in the line endings the server's git writes on this machine)
+  expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi'\)\r?\n$/)
+  await stashes.getByRole('button', { name: /^Pop the stash/ }).click()
+  await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'hello.pyM', 'notes.mdU'], READ)
+  await expect(stashes).toHaveCount(0)
+  expect(git('stash', 'list')).toBe('')
+  expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi there'\)\r?\n$/)
+  // (More folded again, as it was)
+  await bar.locator('.scm-commit summary').click()
+
   // One file's diff; a secret's is never asked for.
   await changes.getByRole('button', { name: 'hello.py', exact: true }).click()
   await expect(changes.locator('.scm-diff')).toContainText("print('hi there')")
@@ -187,6 +204,11 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(bar.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
   expect(git('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
+  // History, opened: the branch's last commits, newest first - the one just made on top.
+  await bar.locator('.scm-history summary').click()
+  const history = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
+  await expect(history.first()).toContainText('Say hi there', READ)
+  await expect(history.nth(1)).toContainText('first')
 
   // One commit ahead of origin: Push says so, and asks once more before main - not now, and nothing is sent.
   await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
@@ -220,11 +242,12 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await bar.getByRole('alertdialog').getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(REPO, '.env'))).toBe(true)
 
-  // Undo the commit: its change is staged again.
+  // Undo the commit: its change is staged again (its diff, opened before the commit, open again with it).
   await bar.getByText('More').click()
   await bar.getByRole('button', { name: 'Undo last commit' }).click()
-  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
+  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText([/^hello\.pyM/])
   expect(git('log', '-1', '--format=%s')).toBe('first')
+  await expect(history.first()).toContainText('first', READ)
 
   // The bar stays open over a reload; closed, it stays closed.
   await page.reload()
