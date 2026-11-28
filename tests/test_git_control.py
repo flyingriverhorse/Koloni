@@ -566,6 +566,15 @@ def test_an_error_in_the_middle_of_a_discard_leaves_every_record_saying_how_its_
     assert (repo / "new.txt").read_bytes() == b"new\n"
 
 
+def test_a_discard_refused_before_anything_was_tried_leaves_no_record_pending(repo, monkeypatch):
+    (repo / "a.txt").write_bytes(b"my work\n")
+    records = git.thrown(repo, ["a.txt"])
+    monkeypatch.setattr(git, "find", lambda: None)  # (git is gone meanwhile)
+    assert refused(git.discard, repo, records, repo.parent / "no-hooks") == git.NOT_FOUND
+    assert [(one["gone"], one["left"] == git.PENDING) for one in records] == [(False, False)]
+    assert (repo / "a.txt").read_bytes() == b"my work\n"
+
+
 def test_a_discard_runs_no_hook_of_the_repository(repo):
     hook = repo / ".git" / "hooks" / "post-checkout"
     hook.parent.mkdir(exist_ok=True)
@@ -598,14 +607,34 @@ def test_of_one_request_what_is_past_what_is_kept_is_not_kept_and_is_asked_about
 
 
 def test_nothing_is_staged_through_a_link_out_of_the_project(repo, tmp_path):
+    """Git walks into a junction (Windows) and lists what is behind it: none of that is staged.
+    A symbolic link it lists as one entry: staged, it is the link itself - where it leads - and
+    nothing from outside."""
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "theirs.txt").write_bytes(b"not the project's\n")
     link(outside, repo / "way-out")
-    listed = [one["path"] for one in git.state(repo)["untracked"]]
-    for path in [one for one in listed if one.startswith("way-out")]:
-        assert "goes through, a link" in refused(git.stage, repo, [path])
-    assert git.state(repo)["staged"] == []
+    listed = [one["path"] for one in git.state(repo)["untracked"] if one["path"] != "a.txt"]
+    assert listed and all(path.startswith("way-out") for path in listed)
+    for path in listed:
+        if path == "way-out":
+            git.stage(repo, [path])
+        else:
+            assert "goes through, a link" in refused(git.stage, repo, [path])
+    index = run(repo, "ls-files", "--stage")
+    assert "way-out/" not in index
+    if listed == ["way-out"]:  # (a link, by its mode: a line of text, not the folder's files)
+        assert [line.split()[0] for line in index.splitlines() if "way-out" in line] == ["120000"]
+
+
+def test_a_folder_the_user_put_a_file_in_the_place_of_is_staged_with_what_went(repo):
+    """Not "a file that became a folder": the deletions under the path are the add's own."""
+    (repo / "src" / "keep.txt").unlink()
+    (repo / "src").rmdir()
+    (repo / "src").write_bytes(b"a file now\n")
+    git.stage(repo, ["src/keep.txt"])  # (the deletion, staged first: it stays staged)
+    assert git.stage(repo, ["src"]) == []
+    assert paths(git.state(repo)["staged"]) == [("src", "A"), ("src/keep.txt", "D")]
 
 
 def test_a_file_with_another_name_is_not_staged_until_the_user_was_asked(repo, tmp_path):
@@ -711,6 +740,17 @@ def test_a_record_whose_discard_was_cut_short_is_looked_at_before_it_is_brought_
     (repo / "new.txt").write_bytes(b"another one\n")
     assert refused(git.left_after, repo, "a.txt", "changed", b"my work\n") == git.CHANGED_SINCE
     assert refused(git.left_after, repo, "new.txt", "untracked", b"new\n") == git.CHANGED_SINCE
+    # a file of that name git does not track or watch is nobody's discard
+    run(repo, "restore", "a.txt")
+    run(repo, "update-index", "--assume-unchanged", "a.txt")
+    (repo / "a.txt").write_bytes(b"the user's own, unwatched\n")
+    assert refused(git.left_after, repo, "a.txt", "changed", b"my work\n") == git.CHANGED_SINCE
+    run(repo, "update-index", "--no-assume-unchanged", "a.txt")
+    run(repo, "rm", "-q", "--cached", "a.txt")
+    assert refused(git.left_after, repo, "a.txt", "changed", b"my work\n") == git.CHANGED_SINCE
+    (repo / ".gitignore").write_bytes(b"ignored.txt\n")
+    (repo / "ignored.txt").write_bytes(b"the user's own, ignored\n")
+    assert refused(git.left_after, repo, "ignored.txt", "deleted", None) == git.CHANGED_SINCE
     # a pending record is never written back by itself
     assert refused(git.put_back, repo, "a.txt", b"my work\n", 0, git.PENDING) == git.CHANGED_SINCE
 

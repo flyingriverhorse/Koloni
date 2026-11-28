@@ -280,8 +280,11 @@ def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str],
 def _only_those(project: Path, git: str, asked: list[str]) -> None:
     """After an add: nothing under one of the paths asked for is staged - a file that became a
     folder between the look and the add would have brought all that is in it. What it brought
-    is taken out again, and the add Refused."""
-    code, out, _said = core._in(project, git, "diff", "--cached", "--name-only", "-z")
+    is taken out again, and the add Refused. (What went out under it - a folder the user put a
+    file in the place of - is the add's own doing, and stays staged.)"""
+    code, out, _said = core._in(
+        project, git, "diff", "--cached", "--name-only", "-z", "--diff-filter=d", "--no-renames"
+    )
     names = out.decode("utf-8", "surrogateescape").split("\0") if code == 0 else []
     under = [name for name in names if any(name.startswith(f"{path}/") for path in asked)]
     if under:
@@ -366,7 +369,7 @@ def _kept_bytes(place: Path) -> bytes | None:
             return None
         with os.fdopen(os.open(place, flags), "rb") as file:
             found = os.fstat(file.fileno())
-            plain = stat.S_ISREG(found.st_mode) and found.st_nlink == 1
+            plain = stat.S_ISREG(found.st_mode) and found.st_nlink <= 1
             if not plain or found.st_size > core.DISCARD_MOST:
                 return None
             data = file.read(core.DISCARD_MOST + 1)
@@ -491,9 +494,10 @@ def discard(project: Path, records: list[Discarded], no_hooks: Path) -> list[Dis
     The repository's hooks are not run (a post-checkout hook would run at the restore): git's
     hooks folder is an empty one, made in `no_hooks` - a folder of KOLONİ's - for this alone.
     Its filters are: a file comes back as a checkout would write it."""
-    git, _folder = core.repository(project)
-    tried = [one for one in records if core._as_read(project, one)]
+    tried: list = []
     try:
+        git, _folder = core.repository(project)
+        tried += [one for one in records if core._as_read(project, one)]
         no_hooks.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
             restored = core._restored(
@@ -518,9 +522,11 @@ def discard(project: Path, records: list[Discarded], no_hooks: Path) -> list[Dis
 def left_after(project: Path, rel: str, kind: str, content: bytes | None) -> str | None:
     """For a record whose discard was cut short before what it left was written down (`PENDING`:
     the server stopped): what stands at the path, where that is what a discard leaves - nothing,
-    of a new file; of a changed or deleted one, the file as it is staged (git finds nothing
-    unstaged in it). `PENDING` where the file is still what was read: nothing was thrown away.
-    Refused (`CHANGED_SINCE`) for anything else."""
+    of a new file; of a changed or deleted one, the file as it is staged: one git tracks and
+    watches (`ls-files -v` says H - not an untracked or ignored file of that name, nor one
+    flagged assume-unchanged or skip-worktree, of which git would find nothing unstaged whatever
+    they hold), with nothing unstaged in it. `PENDING` where the file is still what was read:
+    nothing was thrown away. Refused (`CHANGED_SINCE`) for anything else."""
     rel = core._rel(rel)
     now = core._sha(core._inside(project, rel, last_too=False))
     if now == (None if content is None else hashlib.sha256(content).hexdigest()):
@@ -529,7 +535,12 @@ def left_after(project: Path, rel: str, kind: str, content: bytes | None) -> str
         return None
     if kind != "untracked" and now != core.OTHER:
         git, _folder = core.repository(project)
-        if core._in(project, git, "diff", "--quiet", "--no-ext-diff", "--", rel)[0] == 0:
+        code, out, _said = core._in(project, git, "ls-files", "-v", "-z", "--", rel)
+        watched = code == 0 and out.decode("utf-8", "surrogateescape") == f"H {rel}\0"
+        if (
+            watched
+            and core._in(project, git, "diff", "--quiet", "--no-ext-diff", "--", rel)[0] == 0
+        ):
             return now
     raise core.Refused(core.CHANGED_SINCE)
 
