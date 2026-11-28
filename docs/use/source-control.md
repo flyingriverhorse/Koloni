@@ -118,8 +118,9 @@ reached through a link out of the project is not staged at all.
 ## The Orchestrator's git tool
 
 In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
-one action a call: `status`, `stage`, `unstage`, `commit`, `fetch`, `pull`, `push`, and `pr_comments`
-(one pull request's reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
+one action a call: `status`, `stage`, `unstage`, `commit`, `fetch`, `pull`, `push`, `pull_request`
+(open one of the branch, once it is pushed, with your own `gh`) and `pr_comments` (one pull request's
+reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 
 It is held as a command is. For each action KOLONİ itself writes the command line it stands for -
 `git add -- calc.py`, `git commit -m 'Add halve(x)'`, `git push origin feat/halve` - and that line
@@ -128,7 +129,7 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage`, `unstage` and `commit` are done without a card, as a file's edit is; `fetch`, `pull` and `push` are cards. |
+| **Auto-edit** | `stage`, `unstage` and `commit` are done without a card, as a file's edit is; `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 `status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
@@ -144,6 +145,9 @@ What no level and no word of yours opens for the tool:
   `git push` would, is a card at every level, Full auto too.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it.
+- A pull request is opened only of a branch that is on the remote as it stands here: the push is its
+  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title …`;
+  the description goes to `gh` from a file.
 
 The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
 

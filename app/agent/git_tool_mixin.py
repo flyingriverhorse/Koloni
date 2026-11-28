@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, parked
+from app import git, git_looks, parked
 from app.agent.ctx import Ctx
 from app.command_runner import refused_by_rule, rejected
 from app.db.models import Command, Conversation, now
@@ -37,7 +37,21 @@ if TYPE_CHECKING:
 # The actions that change nothing outside the repository on this machine: at Auto-edit they are
 # not asked about, as a file's edit is not.
 LOCAL = frozenset({"stage", "unstage", "commit"})
-ACTIONS = ("status", "stage", "unstage", "commit", "fetch", "pull", "push", "pr_comments")
+ACTIONS = (
+    "status",
+    "stage",
+    "unstage",
+    "commit",
+    "fetch",
+    "pull",
+    "push",
+    "pull_request",
+    "pr_comments",
+)
+TITLE_MOST = 200
+BODY_MOST = 20_000
+# A branch's plain name, as `judge._BRANCH` reads one on a line.
+_BRANCH = re.compile(r"(?!.*\.\.)[A-Za-z0-9_][\w./-]*")
 NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
@@ -161,6 +175,8 @@ class GitToolMixin:
             rebase = args.get("rebase") is True
             how = "--rebase" if rebase else "--ff-only"
             return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
+        if action == "pull_request":
+            return self._git_pull_request(root, args)
         return self._git_push(root, args)
 
     def _git_staging(
@@ -254,6 +270,51 @@ class GitToolMixin:
         # (asked at every level: main, master, the default branch - and a push that goes
         # elsewhere than a plain `git push` would)
         return _line(*words), bool(to["protected"] or to["elsewhere"]), push
+
+    def _git_pull_request(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the
+        remote's default branch where none is given): opened with the user's own gh (`git.open_pr`:
+        the body from a file, each value after "=", gh's own hooks folder empty). Only where the
+        branch is on the remote and nothing of it waits to be pushed - the request is of what
+        was pushed, and a push is its own action, asked about as one."""
+        title, body, into = args.get("title"), args.get("body") or "", args.get("into")
+        if not isinstance(title, str) or not title.strip() or len(title) > TITLE_MOST:
+            raise ToolError("title: the pull request's title, one line")
+        if not isinstance(body, str) or len(body) > BODY_MOST:
+            raise ToolError("body: the pull request's description")
+        repo, why = git.pr_ready(root)
+        if repo is None:
+            raise ToolError(f"pull_request is not available: {why or git.NO_ANSWER}")
+        to = git.target(root)
+        seen = git.state(root)
+        if to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0:
+            raise ToolError(
+                f"{to['branch']} is not on {to['remote']} as it stands here: push it first "
+                "(the push action), then open the pull request"
+            )
+        into = into if isinstance(into, str) and into else git_looks.default_branch(root)
+        if not into or not _BRANCH.fullmatch(into) or not _BRANCH.fullmatch(to["branch"]):
+            raise ToolError("into: the branch the pull request asks to go into, by its plain name")
+        if into == to["branch"]:
+            raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
+        subject = " ".join(title.split())
+
+        def open_it() -> str:
+            url = git.open_pr(
+                root,
+                repo,
+                to["branch"],
+                into,
+                subject,
+                body,
+                self.settings.runtime_root / "no-hooks",
+            )
+            return f"Opened {url}"
+
+        words = ["gh", "pr", "create", "--head", to["branch"], "--base", into]
+        return _line(*words, "--title", _subject(subject)), False, open_it
 
     async def _git_gate(
         self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool

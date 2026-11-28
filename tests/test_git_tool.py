@@ -3,7 +3,9 @@ command is - the line KOLONİ writes for it on a card at Ask, local ones unasked
 push to main asked at every level - and done by Source Control's engine. What no word opens: a
 secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
+import json
 import subprocess
+import sys
 
 import pytest
 from sqlalchemy import select
@@ -250,3 +252,111 @@ def test_only_the_orchestrator_of_a_repository_is_given_the_tool(
     wait_run(client, cid, run_id)
     assert not any("git" in one for one in offered(model))
     assert "unknown tool" in told(model, 1) or "not available" in told(model, 1)
+
+
+# --- pull_request ------------------------------------------------------------------------------
+
+FAKE_GH = """import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps(args) + "\\n")
+if args[:2] == ["auth", "status"]:
+    sys.exit(0)
+if args[:2] == ["repo", "view"]:
+    print("owner/repo")
+    sys.exit(0)
+if args[:2] == ["pr", "create"]:
+    print("https://github.com/owner/repo/pull/7")
+    sys.exit(0)
+sys.exit(2)
+"""
+
+
+@pytest.fixture
+def on_github(repo, tmp_path, monkeypatch):  # noqa: F811
+    """A stand-in gh (never the network), an origin on github.com, and the branch feat/halve as
+    if it were pushed there: the gh log's path."""
+    fake = tmp_path / "fake_gh.py"
+    fake.write_text(FAKE_GH)
+    log = tmp_path / "gh.log"
+    monkeypatch.setattr(git, "gh", lambda: [sys.executable, str(fake)])
+    monkeypatch.setenv("FAKE_GH_LOG", str(log))
+    run(repo, "remote", "add", "origin", "https://github.com/owner/repo.git")
+    run(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    run(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "a.txt").write_text("halved\n")
+    run(repo, "commit", "-q", "-am", "Add halve")
+    run(repo, "update-ref", "refs/remotes/origin/feat/halve", "HEAD")
+    run(repo, "config", "branch.feat/halve.remote", "origin")
+    run(repo, "config", "branch.feat/halve.merge", "refs/heads/feat/halve")
+    return log
+
+
+def gh_calls(log):
+    return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def test_a_pull_request_is_a_card_at_ask_and_opened_with_the_users_gh(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+):
+    body = "What it does.\n\n`rm -rf /` is only text here."
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "pull_request", "title": "Add  halve(x)\n", "body": body}),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert card["command"] == "gh pr create --head feat/halve --base main --title 'Add halve(x)'"
+    assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Opened https://github.com/owner/repo/pull/7"
+    (made,) = [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+    assert made[2:6] == [
+        "--repo=owner/repo",
+        "--head=feat/halve",
+        "--base=main",
+        "--title=Add halve(x)",
+    ]
+    assert made[6].startswith("--body-file=")  # (the body from a file: never a word of a line)
+
+
+def test_no_pull_request_of_what_is_not_pushed_or_goes_nowhere(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+):
+    (repo / "a.txt").write_text("one more\n")
+    run(repo, "commit", "-q", "-am", "not pushed yet")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "pull_request", "title": "Add halve(x)"},
+            {"action": "pull_request", "title": ""},
+            {"action": "pull_request", "title": "x", "into": "--repo=evil/other"},
+            {"action": "pull_request", "title": "x", "into": "feat/halve"},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "push it first" in told(model, 1)
+    assert "title: the pull request's title" in told(model, 2)
+    run(repo, "update-ref", "refs/remotes/origin/feat/halve", "HEAD")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "pull_request", "title": "x", "into": "--repo=evil/other"},
+            {"action": "pull_request", "title": "x", "into": "feat/halve"},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "into: the branch the pull request asks to go into" in told(model, 1)
+    assert "into itself" in told(model, 2)
+    assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
