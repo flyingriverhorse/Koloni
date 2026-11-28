@@ -44,9 +44,11 @@ export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
   // (the top bar's read of git, of this project: no request of the strip's own)
   const changed = useGit(projectId)?.changed
-  // (another project: the commit written for the one before is not this one's)
+  // (another project: the commit written for the one before is not this one's; nor is the diff open in the Workspace -
+  // closed as the project changes, before the Workspace made anew reads it: `ScmDiff`)
   useEffect(() => {
     if (useScm.getState().draft?.of !== projectId) useScm.setState({ draft: null })
+    return () => useScm.setState({ diff: null })
   }, [projectId])
   if (changed === undefined) return null
   return (

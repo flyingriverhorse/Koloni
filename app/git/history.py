@@ -71,8 +71,13 @@ def log(project: Path, most: int = 50) -> list[dict] | None:
             until,
             "log",
             f"--max-count={most}",
-            # (a child before its parents, whatever their dates say: the Graph's lanes lean on it)
-            "--topo-order",
+            # (a child before its parents, whatever their dates say - the Graph's lanes lean on it
+            # -, else by date: a merged branch's old commits keep no newer one out of the window,
+            # as topological order did; the git tool reads the same 30)
+            # shortcut: git walks the whole history for this order where the repository has no
+            # commit-graph file; read in git's plain order (the Graph skips a parent drawn already)
+            # if a large repository's Graph or git tool's log is seen to wait on it.
+            "--date-order",
             *core.READ_PLAIN,
             "--decorate=full",
             "-z",

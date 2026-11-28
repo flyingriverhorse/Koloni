@@ -64,9 +64,9 @@ export function CommitBox({ git, actions, draft }: { git: GitState; actions: Act
 
 /**
  * The one main button, filled: Commit N staged (and what is ticked: "· signed off · no hooks"); with nothing staged,
- * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote; else Commit, off - why,
- * under it: where the histories have parted, or there is no remote to publish to, that. ▾ beside it (`children`): more
- * ways to commit, whichever it is.
+ * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote and there is one; else
+ * Commit, off - why, under it: where the histories have parted, that. ▾ beside it (`children`): more ways to commit,
+ * whichever it is.
  */
 function MainButton({
   git,

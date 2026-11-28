@@ -67,7 +67,7 @@ def test_a_merge_has_both_its_parents(repo):
 def test_a_commit_comes_before_its_parents_whatever_their_dates(repo, monkeypatch):
     """A clock set wrong makes a child older than its parent: in git's default order (by date) the
     parent C of a merged branch's B is listed before B - and the Graph drew a line from B to the
-    bottom. In topological order every child comes before its parents."""
+    bottom. Asked for in date order (`--date-order`), every child comes before its parents."""
     base = run(repo, "rev-parse", "HEAD")
     monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-02T00:00:00")
     parent = commit(repo, "c.txt")
@@ -82,6 +82,27 @@ def test_a_commit_comes_before_its_parents_whatever_their_dates(repo, monkeypatc
     assert order.index(child) < order.index(parent) < order.index(base), order
     for at, one in enumerate(git.log(repo)):
         assert all(order.index(sha) > at for sha in one["parents"]), (at, order)
+
+
+def test_the_branch_s_newest_commits_stay_in_a_short_window_after_a_merge_of_old_ones(
+    repo, monkeypatch
+):
+    """A side branch of old commits merged: the last few commits read (the git tool reads 30, the
+    Graph as many) are still the branch's newest - topological order put the merged branch's old
+    ones right under the merge, and the newest work out of the window."""
+    run(repo, "switch", "-q", "-c", "side")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2001-01-01T00:00:00")
+    for name in ("s1.txt", "s2.txt", "s3.txt"):
+        commit(repo, name)
+    run(repo, "switch", "-q", "main")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-01T00:00:00")
+    older = commit(repo, "m1.txt")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-01T00:01:00")
+    newer = commit(repo, "m2.txt")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2030-01-02T00:00:00")
+    run(repo, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
+    shown = git.log(repo, most=3)
+    assert [one["sha"] for one in shown[1:]] == [newer, older], [one["subject"] for one in shown]
 
 
 def test_what_a_commit_says_of_itself_is_one_cut_line_of_text(repo):

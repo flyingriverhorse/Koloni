@@ -199,3 +199,21 @@ it('opens with its files folded - the code has the window - a button away; a win
   rerender(<FilesWindow key="another way" {...props({ at: { key: null, n: 2 } })} />)
   expect(screen.getByRole('tree')).toBeInTheDocument()
 })
+
+it("is closed as the project changes under it - a chat moved to another: nothing of the old one's is read under the new", async () => {
+  useScm.setState({ git: top, gitOf: 'p' })
+  // (as the app lays them: the Workspace in the chat, the bar's strip after it - the Workspace made anew on the
+  // project, asked for the bar's diff still)
+  const both = (id: string) => (
+    <>
+      <FilesWindow key={id} {...props({ project: { id, root_path: `C:/work/${id}` } })} />
+      <SourceControl projectId={id} />
+    </>
+  )
+  const { rerender } = render(both('p'))
+  await screen.findByText(/new line of/)
+  rerender(both('q'))
+  await waitFor(() => expect(useScm.getState().diff).toBeNull())
+  expect(get.mock.calls.filter(([path]) => String(path).startsWith('/projects/q/changes/diff'))).toEqual([])
+  expect(within(tabs()).queryByRole('tab')).toBeNull()
+})

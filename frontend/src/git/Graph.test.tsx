@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
@@ -26,7 +26,7 @@ const commits: GitCommitRow[] = [
 ]
 
 /** The Graph alone, on a log that answers `log`. */
-function graph(log: GitCommitRow[], stamp = '') {
+function graph(log: GitCommitRow[] | null, stamp = '') {
   const get = vi.spyOn(api, 'get').mockResolvedValue(log as never)
   const props = { projectId: 'p1', remotes: ['origin'], working: false, onFetch: () => {} }
   const shown = render(<Graph {...props} stamp={stamp} />)
@@ -131,6 +131,17 @@ describe('the Graph in the bar', () => {
     again('another click')
     await userEvent.click(group.querySelector('summary') as HTMLElement)
     await vi.waitFor(() => expect(reads(get)).toBe(3))
+  })
+
+  it('says "No commit yet." only where git said so - where it did not answer, that, as the bar says it', async () => {
+    graph([])
+    expect(await screen.findByText('No commit yet.')).toBeInTheDocument()
+    cleanup()
+    vi.restoreAllMocks()
+    // (null: the look ran out, or git failed)
+    graph(null)
+    expect(await screen.findByText('git did not answer: there is nothing to show here.')).toBeInTheDocument()
+    expect(screen.queryByText('No commit yet.')).toBeNull()
   })
 
   it('draws three lanes at most: a commit past them is a hollow dot beyond them, no line drawn from or into it', async () => {

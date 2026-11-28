@@ -672,6 +672,27 @@ describe('the Source Control bar', () => {
   })
 
   it.each([
+    ['in the same project while the commit runs', false],
+    ['in another project and back, before its answer', true],
+  ])('keeps a message written since the commit was made - %s', async (_, away) => {
+    shown()
+    let made: (answer: unknown) => void = () => {}
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(resolve => (made = resolve)))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Commit message' }), 'Words')
+    await userEvent.click(screen.getByRole('button', { name: 'Commit 1 staged' }))
+    for (const projectId of away ? ['p2', 'p1'] : []) {
+      cleanup()
+      useScm.setState({ open: true, git: top(), gitOf: projectId })
+      render(<SourceControl projectId={projectId} />)
+    }
+    const message = await screen.findByRole('textbox', { name: 'Commit message' })
+    await userEvent.type(message, ' written since')
+    await act(async () => made({ commit: 'abc123', busy: null }))
+    expect(message).toHaveValue(away ? ' written since' : 'Words written since')
+    expect(useScm.getState().draft?.message).toBe(away ? ' written since' : 'Words written since')
+  })
+
+  it.each([
     ['publish', 'feat/halve is not on origin yet. Publish it there? It leaves this machine.', 'Publish'],
     ['elsewhere', 'Push feat/halve to develop on origin? A plain git push would not send it there.', 'Push there'],
     ['protected', 'Push straight to develop on origin?', 'Push to develop'],
@@ -770,8 +791,8 @@ describe('the main button under the message box', () => {
     // (both: the histories have parted - a pull that only steps forward is refused, so no Sync)
     expect(mainOf(state({ staged: [], ahead: 1, behind: 3 }))).toBe('parted')
     expect(mainOf(state({ staged: [], upstream: null, ahead: null, behind: null }))).toBe('publish')
-    // (no remote at all: nowhere to publish to)
-    expect(mainOf(state({ staged: [], upstream: null, ahead: null, behind: null, remotes: false }))).toBe('no remote')
+    // (no remote at all: a repository of its own - nowhere to publish to, and nothing to say of it)
+    expect(mainOf(state({ staged: [], upstream: null, ahead: null, behind: null, remotes: false }))).toBe('commit')
     expect(mainOf(state({ staged: [], ahead: 0 }))).toBe('commit')
     // (a merge whose conflicts are resolved is committed with nothing more staged)
     expect(mainOf(state({ staged: [], under_way: 'a merge' }))).toBe('commit')
@@ -826,11 +847,11 @@ describe('the main button under the message box', () => {
     expect(screen.queryByRole('button', { name: /^Sync Changes/ })).toBeNull()
   })
 
-  it('offers no Publish where the repository has no remote at all: Commit, off, and why', async () => {
+  it('offers no Publish where the repository has no remote at all - a plain state, nothing said of remotes', async () => {
     shown(state({ staged: [], upstream: null, ahead: null, behind: null, remotes: false }))
     const off = await screen.findByRole('button', { name: 'Commit 0 staged' })
     expect(off).toBeDisabled()
-    expect(off).toHaveAccessibleDescription('This repository has no remote yet.')
+    expect(off).toHaveAccessibleDescription('Stage what the commit is to hold first.')
     expect(screen.queryByRole('button', { name: 'Publish branch' })).toBeNull()
   })
 })

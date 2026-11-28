@@ -76,7 +76,8 @@ export function Graph({
     if (!open) return
     let gone = false
     api.get<GitCommitRow[] | null>(`/projects/${projectId}/git/log?most=${HISTORY}`).then(
-      found => !gone && setRead(found ?? []),
+      // (none: the look ran out, or git failed - in the bar's own words for a read git did not answer, not "No commit yet.")
+      found => !gone && setRead(found ?? { failed: 'git did not answer: there is nothing to show here.' }),
       error => !gone && setRead({ failed: errorText(error) }),
     )
     return () => {

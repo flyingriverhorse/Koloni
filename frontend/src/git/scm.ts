@@ -132,24 +132,24 @@ export function keepDiff(git: GitState) {
   if (open && !list.some(one => one.path === open.path)) useScm.setState({ diff: null })
 }
 
-/** Why the main button is Commit, off, where nothing staged can be synced or published - said under it. */
+/** Why the main button is Commit, off, where nothing staged can be synced - said under it. */
 export const OFF_WHY = {
   // (a pull steps forward only: git refuses histories that parted, and the push would never be sent)
   parted: "Your commits and the remote's have parted: ⋯ › Pull (rebase), then push.",
-  'no remote': 'This repository has no remote yet.',
 }
 
 /**
  * The main button under the message box: Commit what is staged (or a merge whose conflicts are resolved); with nothing
  * staged, Sync where the branch is ahead of its upstream or behind it - one of the two; both: the histories `parted`
- * -, Publish where it has no upstream and the repository a remote (`no remote` where it has none); else Commit, off.
+ * -, Publish where it has no upstream and the repository a remote (none: a repository of its own, nothing said of it);
+ * else Commit, off.
  */
 export function mainOf(git: GitState): 'commit' | 'sync' | 'publish' | keyof typeof OFF_WHY {
   if (git.staged.length > 0 || git.under_way === 'a merge') return 'commit'
   const apart = git.branch && git.upstream ? [git.ahead, git.behind].filter(Boolean).length : 0
   if (apart > 0) return apart === 1 ? 'sync' : 'parted'
   if (!git.branch || git.upstream || !git.born) return 'commit'
-  return git.remotes ? 'publish' : 'no remote'
+  return git.remotes ? 'publish' : 'commit'
 }
 
 /** Why a commit - an amend, with `amend` - cannot be made now, in words; undefined where it can. */

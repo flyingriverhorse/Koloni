@@ -24,7 +24,8 @@ export function ScmDiff({ projectId }: { projectId: string }) {
   const [path, side] = [diff?.path, diff?.side]
   const key = `${side}:${path}`
   useEffect(() => {
-    if (!path || !side) return
+    // (closed since it was drawn - the project changed under it, `SourceControl`: never read under another project)
+    if (!path || !side || useScm.getState().diff?.path !== path) return
     let gone = false
     const of = `${side}:${path}`
     api.get<{ diff: string }>(`/projects/${projectId}/changes/diff?path=${encodeURIComponent(path)}&side=${side}`).then(

@@ -93,9 +93,9 @@ branch too. **Commit**, **Commit and push** and **Amend the last commit** say un
 
 ## The graph
 
-**Graph**, open as the bar opens (fold it if you like), draws the branch's last 30 commits, newest first and in
-topological order - each above its parents, whatever their dates say - as an editor's graph does: a dot a
-commit, in lanes - a branch merged in runs in a lane of its own from where it left to where it joined. Three
+**Graph**, open as the bar opens (fold it if you like), draws the branch's last 30 commits, newest first by date -
+each above its parents, whatever their dates say, so a branch merged in with old commits keeps none of the newest
+out of the 30 - as an editor's graph does: a dot a commit, in lanes - a branch merged in runs in a lane of its own from where it left to where it joined. Three
 lanes are drawn at most: a commit in a lane past them is a hollow dot beside them, joined by no line, so that no
 line seems to join it to another. Beside each: its subject, who made it, and the branches and tags that point at
 it, as chips - a branch here, a remote's branch (`origin/main`) and a tag each in its own colour, and named so
@@ -149,8 +149,7 @@ Under the message box is one main button. With something staged it is **✓ Comm
   it, so there is no Sync: **Commit 0 staged**, off, says under it "Your commits and the remote's have parted: ⋯ ›
   Pull (rebase), then push."
 - **Publish branch**, where the branch is on no remote yet and the repository has a remote to publish it to: ⋯'s
-  **Push**, which asks first. Where the repository has no remote at all, **Commit 0 staged**, off, says "This
-  repository has no remote yet."
+  **Push**, which asks first. A repository with no remote at all is offered no Publish.
 - Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
 
 In **⋯**, under **Pull · Push**, four do what you would type in a terminal, with your remote, your
@@ -195,15 +194,15 @@ for a prompt in a terminal, after at most two minutes.
   (its message, and whatever is staged, if anything) - "Only while it is on no remote.", it says under
   its name, and it is off where the branch's upstream has the last commit already. One that cannot be
   made now is in the list, off, with why under its name.
-- Under them, in the same menu, two choices that stay ticked while the page is open: **Sign off
+- Under them, in the same menu, two choices that stay ticked while you stay in the project: **Sign off
   (Signed-off-by)** adds a `Signed-off-by` line to every commit you make while it is ticked - the main
   button, **Ctrl+Enter**, **Commit and push**, **Amend the last commit** and ⋯'s **Commit** alike; **Skip the
   repository's commit hooks** commits without them, the same way. Each ticked is said where you commit: the
   main button then reads **✓ Commit N staged · signed off · no hooks** (in its name too), and ⋯'s ways to commit
   say "signed off · no hooks" under their names - so no commit goes without its hooks unseen.
-- What you write and tick is kept while the page is open, for this project: the bar closed and opened again -
-  in a narrow window a file's diff closes it - shows it all again. A commit made empties the message and keeps
-  the ticks; another project's bar starts empty.
+- What you write and tick stays while you stay in the project, with the bar closed too - in a narrow window a
+  file's diff closes it, and opened again it shows it all. Going to another project drops it. A commit made
+  empties the message - not one you wrote while it was on its way - and keeps the ticks.
 - ⋯'s **Undo the last commit** takes the last commit back and keeps its changes staged - only a commit
   that is on no remote, is not a merge and is not the repository's first, and not while a merge, a rebase
   or the like is under way.
