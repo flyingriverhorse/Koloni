@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { api, errorText } from '../api/client'
+import type { GitCommitRow } from '../api/types'
+import { when } from '../canvas/turns'
+import { lanesOf, refKind, type Lanes } from './lanes'
+
+/** How many commits the Graph reads. */
+const HISTORY = 30
+/** The most lanes drawn: one past them is drawn in the last (theme/scm.css colours them, by lane). */
+const LANES = 3
+const [STEP, PAD, ROW] = [12, 8, 24]
+
+/** A lane's x; one past the last drawn is drawn in it. */
+const x = (lane: number) => PAD + Math.min(lane, LANES - 1) * STEP
+const tone = (lane: number) => `scm-lane-${Math.min(lane, LANES - 1)}`
+/** From (x1, y1) down to (x2, y2): straight, or bending from one lane into another. */
+const line = (x1: number, y1: number, x2: number, y2: number) =>
+  x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
+
+/** One row's drawing: decoration only - the row's text says everything (`aria-hidden`). */
+function Lines({ row, wide }: { row: Lanes; wide: number }) {
+  const middle = ROW / 2
+  return (
+    <svg aria-hidden className="scm-lines" width={x(wide) + PAD} height={ROW}>
+      {row.by.map(i => (
+        <path key={`by${i}`} className={tone(i)} d={line(x(i), 0, x(i), ROW)} />
+      ))}
+      {row.up.map(i => (
+        <path key={`up${i}`} className={tone(i)} d={line(x(i), 0, x(row.at), middle)} />
+      ))}
+      {row.down.map(([from, to]) => (
+        <path key={`down${to}`} className={tone(to)} d={line(x(from), middle, x(to), ROW)} />
+      ))}
+      <circle className={tone(row.at)} cx={x(row.at)} cy={middle} r={4.2} />
+    </svg>
+  )
+}
+
+/**
+ * GRAPH, folded until asked for (it was History): the branch's last commits, newest first, drawn in lanes - each its
+ * subject, its author and the branches and tags that point at it (HEAD is the first row), its short id and when in its
+ * title. Read only; what a commit says of itself is its author's words, shown as text. ⇣ beside it fetches.
+ */
+export function Graph({
+  projectId,
+  stamp,
+  remotes,
+  working,
+  onFetch,
+}: {
+  projectId: string
+  stamp: string
+  remotes: string[]
+  working: boolean
+  onFetch: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [read, setRead] = useState<GitCommitRow[] | { failed: string } | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let gone = false
+    api.get<GitCommitRow[] | null>(`/projects/${projectId}/git/log?most=${HISTORY}`).then(
+      found => !gone && setRead(found ?? []),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, open, stamp])
+  return (
+    <div className="scm-graph">
+      <details className="scm-more scm-work" aria-label="Graph" onToggle={event => setOpen(event.currentTarget.open)}>
+        <summary>
+          <span className="kicker">Graph</span>
+        </summary>
+        {read && 'failed' in read && <p className="muted scm-note">{read.failed}</p>}
+        {Array.isArray(read) && read.length === 0 && <p className="muted scm-note">No commit yet.</p>}
+        {Array.isArray(read) && read.length > 0 && <Commits commits={read} remotes={remotes} />}
+      </details>
+      <button
+        type="button"
+        className="icon-btn scm-graph-fetch"
+        aria-label="Fetch"
+        title="git fetch: what the remote has - no file of yours moves"
+        disabled={working}
+        onClick={onFetch}
+      >
+        <span aria-hidden>⇣</span>
+      </button>
+    </div>
+  )
+}
+
+const KIND_WORDS = { tag: 'tag', remote: 'remote branch', local: 'branch' }
+
+/** A branch or tag that points at a commit: a chip coloured by its kind - and its kind in words, for a screen reader. */
+function Ref({ ref_, kind }: { ref_: string; kind: keyof typeof KIND_WORDS }) {
+  return (
+    <span className={`scm-ref scm-ref-${kind}`}>
+      <span className="visually-hidden">{KIND_WORDS[kind]} </span>
+      {ref_.replace(/^tag: /, '')}
+    </span>
+  )
+}
+
+function Commits({ commits, remotes }: { commits: GitCommitRow[]; remotes: string[] }) {
+  const rows = lanesOf(commits)
+  const wide = Math.max(0, ...rows.flatMap(row => [row.at, ...row.by, ...row.down.map(([, to]) => to)]))
+  return (
+    <ol className="scm-commits" aria-label="The last commits">
+      {commits.map((one, n) => {
+        const at = one.at !== null ? when(new Date(one.at * 1000).toISOString()) : ''
+        return (
+          <li key={one.sha} title={[one.sha.slice(0, 7), one.author, at].filter(Boolean).join(' · ')}>
+            <Lines row={rows[n]} wide={wide} />
+            <span className="visually-hidden">{one.sha.slice(0, 7)} </span>
+            <span className="scm-subject">{one.subject}</span>
+            <span className="muted scm-by">{one.author}</span>
+            {at && <span className="visually-hidden"> · {at}</span>}
+            {one.refs
+              .filter(ref => ref !== 'HEAD')
+              .map(ref => (
+                <Ref key={ref} ref_={ref} kind={refKind(ref, remotes)} />
+              ))}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

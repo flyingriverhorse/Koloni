@@ -25,6 +25,10 @@ interface Scm {
   focusAsked: boolean
   /** The file whose diff the bar opened in the Workspace (`SCM_DIFF`), until it is closed there or has none left. */
   diff: ScmDiff | null
+  /** The bar's file lists folded, by their names - while the page is open. */
+  folded: Record<string, boolean>
+  /** ⋯'s New branch… or Switch to…: the bar's branch picker opens (on New branch where `naming`), once each. */
+  pickAsked: { n: number; naming: boolean } | null
 }
 
 /** Which side of a file a diff of the bar shows: what is staged of it, or what is not staged yet - and in words. */
@@ -58,7 +62,40 @@ export const useScm = create<Scm>()(set => ({
   watching: 0,
   focusAsked: false,
   diff: null,
+  folded: {},
+  pickAsked: null,
 }))
+
+/** Where the bar lies over the page: theme/scm.css's `@media (max-width: 1199px)` line - keep the two in step. */
+const OVER_THE_PAGE = '(max-width: 1199px)'
+
+/**
+ * Before the bar opens something on the canvas - the inspector, the Workspace: where the bar lies over the page, it
+ * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the strip's button,
+ * as a panel gives it back to what opened it (`usePanel`), not lost with the button pressed.
+ * The inspector and the Workspace are the canvas's: from another page the Canvas is asked for first (`OPEN_CANVAS`).
+ */
+export function makeWay(open: () => void) {
+  if (window.matchMedia?.(OVER_THE_PAGE).matches) {
+    useScm.getState().setOpen(false)
+    document.querySelector<HTMLElement>('.scm-strip button')?.focus()
+  }
+  window.dispatchEvent(new Event(OPEN_CANVAS))
+  open()
+}
+
+/**
+ * A request for the Orchestrator, put into the message box of the open chat (after what is typed there) - yours to
+ * change, and sent only when you send it.
+ */
+export function askOrchestrator(text: string) {
+  const state = useApp.getState()
+  const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
+  const was = state.drafts[key] ?? ''
+  state.setDraft(key, `${was}${was && !was.endsWith('\n') ? '\n\n' : ''}${text}`)
+  state.showChatTab('Chat', true)
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer-input')?.focus())
+}
 
 /**
  * The bar's diff closed - its ✕, or the Workspace closed under it: the focus back on its row while the bar is open;

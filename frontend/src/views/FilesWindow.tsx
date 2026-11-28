@@ -108,6 +108,16 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
   }
 }
 
+/**
+ * Whether the window is wide: as asked (Expand), or while it shows Source Control's diff - as an editor opens one in
+ * its main area -, where Shrink puts it back as it was (and Expand again widens it).
+ */
+function useWide(asked: boolean, chosen: string | null, onExpand: () => void) {
+  const [shrunk, setShrunk] = useState(false)
+  const scm = chosen === SCM_DIFF && !asked
+  return { expanded: asked || (scm && !shrunk), toggle: () => (scm ? setShrunk(!shrunk) : onExpand()) }
+}
+
 /** The window's class and its place: wide when expanded, else as tall as `height` of the canvas and where it was moved to. */
 const frameOf = (expanded: boolean, moved: boolean, height: number, spot: CSSProperties) => ({
   className: `view-panel${expanded ? ' view-panel-wide' : ''}${moved ? ' moved' : ''}`,
@@ -135,7 +145,7 @@ export function FilesWindow({
   open,
   at: asked,
   height,
-  expanded,
+  expanded: expandedAsked,
   onExpand,
   onClose,
   onSeen,
@@ -183,6 +193,7 @@ export function FilesWindow({
   const box = useRef<HTMLElement>(null)
   const tabList = useRef<HTMLDivElement>(null)
   const move = useMove('koloni-view-spot', box)
+  const { expanded, toggle } = useWide(expandedAsked, chosen, onExpand)
   const moved = move.moved && !expanded
   const who = (id: string | null) => {
     const agent = agents.find(a => a.id === id)
@@ -533,7 +544,7 @@ export function FilesWindow({
         className="icon-btn"
         aria-label={expanded ? 'Shrink workspace' : 'Expand workspace'}
         title={expanded ? 'Shrink workspace' : 'Expand workspace'}
-        onClick={onExpand}
+        onClick={toggle}
       >
         {expanded ? <ArrowsIn size={14} /> : <ArrowsOut size={14} />}
       </button>

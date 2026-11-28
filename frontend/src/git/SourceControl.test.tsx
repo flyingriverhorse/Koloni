@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { GitEntry, GitState, GitStatus } from '../api/types'
+import { lanesOf, refKind } from './lanes'
 import { SourceControl } from './SourceControl'
 import {
   OPEN_CANVAS,
@@ -61,7 +62,17 @@ function shown(git: GitState | null = state()) {
   return { get, answers }
 }
 
-const closed = { open: false, git: null, gitOf: null, focusAsked: false, diff: null }
+const closed = { open: false, git: null, gitOf: null, focusAsked: false, diff: null, folded: {}, pickAsked: null }
+
+/**
+ * A menu of the bar opened - ⋯ (Git commands), ▾ (More ways to commit), Ask Orchestrator - and one of its entries
+ * picked; a choice (`menuitemcheckbox`) leaves the menu open, so it is closed after.
+ */
+async function pick(menu: string, entry: string, role: 'menuitem' | 'menuitemcheckbox' = 'menuitem') {
+  await userEvent.click(screen.getByRole('button', { name: menu }))
+  await userEvent.click(within(screen.getByRole('menu', { name: menu })).getByRole(role, { name: entry }))
+  if (role === 'menuitemcheckbox') await userEvent.keyboard('{Escape}')
+}
 beforeEach(() => useScm.setState(closed))
 afterEach(() => {
   vi.restoreAllMocks()
@@ -153,12 +164,12 @@ describe('the Source Control bar', () => {
     shown(null)
     act(() => useScm.setState({ git: top({ branches: [feature] }), gitOf: 'p1' }))
     expect(await screen.findByText(/not the top folder of a git repository/)).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Other branches' })).toHaveTextContent('Other branches1feature')
+    expect(screen.getByRole('group', { name: 'Branches' })).toHaveTextContent('Branches1feature')
     vi.restoreAllMocks()
     vi.spyOn(api, 'get').mockRejectedValue(new ApiError(500, 'the server is not reached'))
     await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('the server is not reached')
-    expect(screen.getByRole('group', { name: 'Other branches' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Branches' })).toBeInTheDocument()
   })
 
   it("opens the branch picker from its branch, and asks for the top bar's read of git with each of its own", async () => {
@@ -431,17 +442,15 @@ describe('the Source Control bar', () => {
     const commit = screen.getByRole('button', { name: 'Commit 0 staged' })
     expect(commit).toBeDisabled()
     expect(commit).toHaveAccessibleDescription('Stage what the commit is to hold first.')
-    await userEvent.click(screen.getByText('More'))
-    await userEvent.click(screen.getByRole('checkbox', { name: /Skip the repository's commit hooks/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Amend the last commit' }))
+    await pick('More ways to commit', "Skip the repository's commit hooks", 'menuitemcheckbox')
+    await pick('More ways to commit', 'Amend the last commit')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
       message: 'Better words',
       amend: true,
       signoff: false,
       hooks: false,
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Undo last commit' }))
+    await pick('Git commands', 'Undo the last commit')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', undefined)
   })
 
@@ -521,27 +530,15 @@ describe('the Source Control bar', () => {
     shown()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc123', busy: null, said: '', ask: null })
     const message = await screen.findByRole('textbox', { name: 'Commit message' })
-    await userEvent.click(screen.getByText('More'))
-    const signoff = screen.getByRole('checkbox', { name: 'Sign off (Signed-off-by)' })
+    const tick = () => pick('More ways to commit', 'Sign off (Signed-off-by)', 'menuitemcheckbox')
     /** Each way of committing, once, with a message: whether each was signed off. */
     const each = async () => {
       const ways: [string, () => Promise<void>][] = [
         ['the button', () => userEvent.click(screen.getByRole('button', { name: /^Commit 1 staged/ }))],
         ['Ctrl+Enter', () => userEvent.type(message, '{Control>}{Enter}{/Control}')],
-        [
-          'Commit and push',
-          async () => {
-            await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
-            await userEvent.click(screen.getByRole('menuitem', { name: 'Commit and push' }))
-          },
-        ],
-        [
-          'Amend the last commit',
-          async () => {
-            await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
-            await userEvent.click(screen.getByRole('menuitem', { name: 'Amend the last commit' }))
-          },
-        ],
+        ['Commit and push', () => pick('More ways to commit', 'Commit and push')],
+        ['Amend the last commit', () => pick('More ways to commit', 'Amend the last commit')],
+        ['⋯ Commit', () => pick('Git commands', 'Commit')],
       ]
       const signed: Record<string, boolean> = {}
       for (const [name, commit] of ways) {
@@ -555,7 +552,7 @@ describe('the Source Control bar', () => {
       }
       return signed
     }
-    await userEvent.click(signoff)
+    await tick()
     // While ticked the main button says so, in its name too.
     expect(screen.getByRole('button', { name: 'Commit 1 staged · signed off' })).toBeInTheDocument()
     expect(await each()).toEqual({
@@ -563,16 +560,23 @@ describe('the Source Control bar', () => {
       'Ctrl+Enter': true,
       'Commit and push': true,
       'Amend the last commit': true,
+      '⋯ Commit': true,
     })
     // (it stays ticked from one commit to the next, as it did)
-    expect(signoff).toBeChecked()
-    await userEvent.click(signoff)
+    await userEvent.click(screen.getByRole('button', { name: 'More ways to commit' }))
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Sign off (Signed-off-by)' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await userEvent.keyboard('{Escape}')
+    await tick()
     expect(screen.getByRole('button', { name: 'Commit 1 staged' })).toBeInTheDocument()
     expect(await each()).toEqual({
       'the button': false,
       'Ctrl+Enter': false,
       'Commit and push': false,
       'Amend the last commit': false,
+      '⋯ Commit': false,
     })
   })
 
@@ -709,21 +713,26 @@ describe('the main button under the message box', () => {
 })
 
 describe('fetch, pull and push in the bar', () => {
-  it('fetches, and says what git said', async () => {
+  it('fetches - from ⋯ and from the Graph’s ⇣ - and says what git said', async () => {
     shown()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'From origin\n * branch main', ask: null })
-    await userEvent.click(await screen.findByText('More'))
-    await userEvent.click(screen.getByRole('button', { name: 'Fetch' }))
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    await pick('Git commands', 'Fetch')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/fetch', {})
     expect(await screen.findByRole('status')).toHaveTextContent('From origin')
+    post.mockClear()
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Graph' }).parentElement!).getByRole('button', { name: 'Fetch' }),
+    )
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/fetch', {})
   })
 
   it('pushes what is ahead, and asks once more before main', async () => {
     shown()
     const where = { branch: 'main', remote: 'origin', to: 'main' }
     const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
-    await userEvent.click(await screen.findByText('More'))
-    await userEvent.click(screen.getByRole('button', { name: 'Push ↑2' }))
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    await pick('Git commands', 'Push')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Push straight to main on origin?')
@@ -741,11 +750,9 @@ describe('fetch, pull and push in the bar', () => {
       .mockResolvedValueOnce({ said: null, ask: 'publish', ...where })
       .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
       .mockResolvedValueOnce({ said: 'branch main set up to track origin/main', ask: null, ...where })
-    // (the main button, with nothing staged; under More, Push asks the same)
+    // (the main button, with nothing staged; ⋯'s Push asks the same)
     await userEvent.click(await screen.findByRole('button', { name: 'Publish branch' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
-    expect(screen.getByRole('button', { name: 'Pull' })).toBeDisabled() // (nothing to pull from yet)
-    expect(screen.getByRole('button', { name: 'Push' })).toBeInTheDocument()
     let dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('main is not on origin yet. Publish it there? It leaves this machine.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
@@ -753,28 +760,47 @@ describe('fetch, pull and push in the bar', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Push to main' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true, ...where })
     expect(await screen.findByRole('status')).toHaveTextContent('set up to track origin/main')
+    // (nothing to pull from yet: off, and why)
+    await userEvent.click(screen.getByRole('button', { name: 'Git commands' }))
+    const pull = screen.getByRole('menuitem', { name: 'Pull' })
+    expect(pull).toHaveAttribute('aria-disabled', 'true')
+    expect(pull).toHaveAccessibleDescription('The branch is on no remote yet.')
   })
 
-  it('pulls forward; offers a rebase only where the histories have parted; not under an agent’s work', async () => {
+  it('pulls forward; a rebase only where the histories have parted; not under an agent’s work - each off with why', async () => {
     const { answers } = shown(state({ ahead: 0, behind: 3 }))
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Fast-forward', ask: null })
-    await userEvent.click(await screen.findByRole('button', { name: 'Pull ↓3' }))
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    await pick('Git commands', 'Pull')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', {})
-    expect(screen.queryByRole('button', { name: 'Pull, rebase' })).toBeNull()
+    post.mockClear()
+    await pick('Git commands', 'Pull (rebase)')
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByRole('menuitem', { name: 'Pull (rebase)' })).toHaveAccessibleDescription(
+      "Your commits and the remote's have not parted: Pull steps forward.",
+    )
+    await userEvent.keyboard('{Escape}')
     answers.git = state({ ahead: 1, behind: 3 })
     await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Pull, rebase' }))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', { rebase: true })
+    await screen.findByRole('button', { name: /Commit 1 staged/ })
+    await waitFor(async () => {
+      await pick('Git commands', 'Pull (rebase)')
+      expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', { rebase: true })
+    })
     answers.git = state({ ahead: 1, behind: 3, busy: 'Coder is at work' })
     await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Pull ↓3' })).toBeDisabled())
-    expect(screen.getByRole('button', { name: 'Push ↑1' })).toBeEnabled()
+    await screen.findByText(/Nothing is discarded or taken back meanwhile/)
+    await userEvent.click(screen.getByRole('button', { name: 'Git commands' }))
+    expect(screen.getByRole('menuitem', { name: 'Pull' })).toHaveAccessibleDescription('Coder is at work')
+    expect(screen.getByRole('menuitem', { name: 'Push' })).not.toHaveAttribute('aria-disabled')
   })
 
-  it('has no such buttons where HEAD is on no branch', async () => {
+  it('has none of them where HEAD is on no branch: each off, and why', async () => {
     shown(state({ branch: null, detached: true, upstream: null }))
     expect(await screen.findByText('no branch (detached)')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Fetch' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Git commands' }))
+    for (const name of ['Pull', 'Push', 'Fetch', 'Pull (rebase)'])
+      expect(screen.getByRole('menuitem', { name })).toHaveAccessibleDescription('HEAD is on no branch.')
   })
 })
 
@@ -814,16 +840,46 @@ describe('Ask the Orchestrator in the bar', () => {
     )
   })
 
-  it('writes the request into the message box after what is typed there, and sends nothing', async () => {
+  it('writes the request into the message box after what is typed there, from the head’s Ask Orchestrator - and sends nothing', async () => {
     shown()
     const post = vi.spyOn(api, 'post')
     useApp.setState({ projectId: 'p1', drafts: { 'new in p1': 'One more thing.' } })
-    await userEvent.click(await screen.findByText('Ask the Orchestrator'))
-    await userEvent.click(screen.getByRole('button', { name: 'Write the commit message' }))
+    const ask = await screen.findByRole('button', { name: 'Ask Orchestrator' })
+    // (in the bar's head, before ↻)
+    expect(ask.closest('header')).not.toBeNull()
+    ask.focus()
+    await userEvent.keyboard('{Enter}')
+    const menu = screen.getByRole('menu', { name: 'Ask Orchestrator' })
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.getAttribute('aria-label')),
+    ).toEqual(['Write the commit message', 'Split into small commits', 'Review before I push'])
+    await userEvent.keyboard('{ArrowDown}{Enter}')
     expect(useApp.getState().drafts['new in p1']).toBe(
       'One more thing.\n\nLook at what is staged and commit it with your git tool, with a message that says what it does and why.',
     )
     expect(post).not.toHaveBeenCalled()
+    // (nothing fits: no button)
+    cleanup()
+    shown(state({ staged: [], changed: [], untracked: [], ahead: 0 }))
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    expect(screen.queryByRole('button', { name: 'Ask Orchestrator' })).toBeNull()
+  })
+
+  it('offers ✎ in the message box where something is staged: the same request, into the chat’s message box', async () => {
+    const { answers } = shown()
+    useApp.setState({ projectId: 'p1', drafts: {} })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Let the Orchestrator write it from the staged diff' }),
+    )
+    expect(useApp.getState().drafts['new in p1']).toBe(
+      'Look at what is staged and commit it with your git tool, with a message that says what it does and why.',
+    )
+    answers.git = state({ staged: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
+    await screen.findByRole('button', { name: /^Sync Changes/ })
+    expect(screen.queryByRole('button', { name: 'Let the Orchestrator write it from the staged diff' })).toBeNull()
   })
 })
 
@@ -840,23 +896,27 @@ describe('stashes in the bar', () => {
     return get
   }
 
-  it('sets what changed aside, with the new files where asked', async () => {
-    shown()
+  it('sets what changed aside from ⋯, with the new files where asked', async () => {
+    const { get } = shown()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Saved working directory' })
-    await userEvent.click(await screen.findByText('More'))
-    await userEvent.click(screen.getByRole('button', { name: 'Stash changes' }))
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    await pick('Git commands', 'Stash')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stash', { untracked: false })
-    await userEvent.click(screen.getByRole('button', { name: 'Stash, with new files' }))
+    await pick('Git commands', 'Stash, with new files')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stash', { untracked: true })
-    // (no stash: the list is not even asked for)
-    expect(screen.queryByRole('region', { name: 'Stashes' })).toBeNull()
+    // (no stash: the list is not even asked for, nor the newest offered)
+    expect(screen.queryByRole('group', { name: 'Stashes' })).toBeNull()
+    expect(get.mock.calls.filter(([path]) => String(path).includes('/git/stashes'))).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Git commands' }))
+    expect(screen.queryByRole('menuitem', { name: 'Pop the newest stash' })).toBeNull()
   })
 
-  it('lists them, brings one back by the commit it is, and asks before it drops one', async () => {
+  it('lists them under STASHES, brings one back by the commit it is, and asks before it drops one', async () => {
     withAStash()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: '' })
-    const stashes = await screen.findByRole('region', { name: 'Stashes' })
-    expect(within(stashes).getByText('On main: for later')).toBeInTheDocument()
+    const stashes = await screen.findByRole('group', { name: 'Stashes' })
+    // (folded: its count and the newest's words)
+    expect(stashes.querySelector('summary')).toHaveTextContent('Stashes1On main: for later')
     await userEvent.click(within(stashes).getByRole('button', { name: /^Apply the stash/ }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/apply', { sha: stash.sha, pop: false })
     await userEvent.click(within(stashes).getByRole('button', { name: /^Pop the stash/ }))
@@ -868,6 +928,152 @@ describe('stashes in the bar', () => {
     expect(dialog).toHaveTextContent('What it holds is gone for good.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Drop it' }))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/drop', { sha: stash.sha })
+    // ⋯ has the newest too - the same calls, the same question.
+    await pick('Git commands', 'Pop the newest stash')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/apply', { sha: stash.sha, pop: true })
+    post.mockClear()
+    await pick('Git commands', 'Drop the newest stash…')
+    expect(post).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Drop it' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/drop', { sha: stash.sha })
+  })
+})
+
+describe('the bar as the draft has it', () => {
+  it('has in its head SOURCE CONTROL, Ask Orchestrator, ↻, ⋯ and ✕ - and under the lists the sections in order', async () => {
+    shown(state({ stashes: 1 }))
+    vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path.endsWith('/git/stashes')) return [{ index: 0, sha: 'b'.repeat(40), at: null, message: 'WIP' }] as never
+      return state({ stashes: 1 }) as never
+    })
+    act(() =>
+      useScm.setState({
+        git: top({ branches: [feature], reports: [{ agent: 'Coder', said: 'made a branch', seen: false }] as never }),
+      }),
+    )
+    const bar = await screen.findByRole('complementary', { name: 'Source control' })
+    await userEvent.click(within(bar).getByRole('button', { name: 'Read git again' }))
+    const head = bar.querySelector('header') as HTMLElement
+    expect(
+      within(head)
+        .getAllByRole('button')
+        .map(one => one.getAttribute('aria-label')),
+    ).toEqual(['Ask Orchestrator', 'Read git again', 'Git commands', 'Close Source Control'])
+    // The branch row: the branch and how far it is - nothing else.
+    expect(within(bar.querySelector('.scm-branch') as HTMLElement).getAllByRole('button')).toHaveLength(1)
+    expect(within(bar).queryByRole('button', { name: 'See changes' })).toBeNull()
+    await within(bar).findByRole('group', { name: 'Stashes' })
+    const sections = Array.from(bar.querySelectorAll('details')).map(one => one.getAttribute('aria-label'))
+    expect(sections.filter(name => name !== 'Said, not seen in git')).toEqual(['Branches', 'Stashes', 'Graph'])
+    // (Branches folded: its count, and its line)
+    expect(within(bar).getByRole('group', { name: 'Branches' }).querySelector('summary')).toHaveTextContent(
+      'Branches1feature',
+    )
+    // (no More, no History of their own any more)
+    expect(within(bar).queryByText('More')).toBeNull()
+    expect(within(bar).queryByText('History')).toBeNull()
+  })
+
+  it('folds a list by its head - ▾ / ▸ - and remembers it while the page is open; its own buttons stay', async () => {
+    shown()
+    const staged = await screen.findByRole('region', { name: 'Staged changes' })
+    const fold = within(staged).getByRole('button', { name: 'Staged changes' })
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(fold).toHaveTextContent('▾Staged changes1')
+    await userEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveTextContent('▸Staged changes1')
+    expect(within(staged).queryByRole('listitem')).toBeNull()
+    expect(within(staged).getByRole('button', { name: 'Unstage all' })).toBeInTheDocument()
+    // (the bar closed and opened again: still folded)
+    cleanup()
+    shown()
+    const again = await screen.findByRole('region', { name: 'Staged changes' })
+    expect(within(again).getByRole('button', { name: 'Staged changes' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(screen.getByRole('region', { name: 'Changes' })).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('shows a file by its name, its folder after it, and the last agent on record as a chip', async () => {
+    const by = { agent: 'Coder', at: '2026-11-27T22:16:00', conversation_id: 'c1' }
+    shown(state({ staged: [entry('tests/test_calc.py', 'A', { by })] }))
+    const staged = await screen.findByRole('region', { name: 'Staged changes' })
+    const row = within(staged).getByRole('listitem')
+    const name = within(row).getByRole('button', { name: 'tests/test_calc.py' })
+    expect(name).toHaveTextContent(/^test_calc\.py$/)
+    expect(row.querySelector('.scm-folder')).toHaveTextContent('tests')
+    expect(row.querySelector('.scm-who')).toHaveTextContent(/^Coder · /)
+    expect(row.lastElementChild).toHaveTextContent('A')
+  })
+
+  it('has every git command of the bar in ⋯, by group, each calling what its button calls - off with why', async () => {
+    shown(state({ identity: { name: 'The User', email: 'user@example.com' } }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [], discarded: [], stayed: [], not_kept: [] })
+    await screen.findByRole('textbox', { name: 'Commit message' })
+    const more = screen.getByRole('button', { name: 'Git commands' })
+    more.focus()
+    await userEvent.keyboard('{Enter}')
+    const menu = screen.getByRole('menu', { name: 'Git commands' })
+    const names = within(menu)
+      .getAllByRole('group')
+      .map(group => [
+        group.querySelector('.scm-menu-head')?.textContent ?? '',
+        within(group)
+          .getAllByRole('menuitem')
+          .map(item => item.getAttribute('aria-label')),
+      ])
+    expect(names).toEqual([
+      ['Pull · Push', ['Pull', 'Push', 'Fetch', 'Pull (rebase)']],
+      ['Commit', ['Commit', 'Commit and push', 'Amend the last commit', 'Undo the last commit']],
+      ['Changes', ['Stage all', 'Unstage all', 'Discard all…']],
+      ['Branch', ['New branch…', 'Switch to…', 'Open the Workspace']],
+      ['Stash', ['Stash', 'Stash, with new files']],
+      ['', ['Git identity…', 'Discarded files (bring back)…']],
+    ])
+    // (each group named by its heading, for a screen reader)
+    expect(within(menu).getByRole('group', { name: 'Commit' })).toBeInTheDocument()
+    // The keyboard goes through them all, over the groups.
+    await userEvent.keyboard('{ArrowUp}')
+    expect(within(menu).getByRole('menuitem', { name: 'Discarded files (bring back)…' })).toHaveFocus()
+    expect(within(menu).getByRole('menuitem', { name: 'Git identity…' })).toHaveAccessibleDescription(
+      'git commits here as The User <user@example.com>.',
+    )
+    expect(within(menu).getByRole('menuitem', { name: 'Discarded files (bring back)…' })).toHaveAccessibleDescription(
+      'Nothing discarded to bring back.',
+    )
+    await userEvent.keyboard('{Escape}')
+    expect(more).toHaveFocus()
+    // Stage all, as the Changes line's +: secrets left out.
+    await pick('Git commands', 'Stage all')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['README.md', 'notes.md'],
+      secrets_too: false,
+    })
+    await pick('Git commands', 'Unstage all')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/unstage', { paths: ['calc.py'] })
+    // Discard all asks first, as its button does.
+    post.mockClear()
+    await pick('Git commands', 'Discard all…')
+    expect(post).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard all' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', {
+      paths: ['.env', 'README.md', 'notes.md'],
+      for_good: false,
+    })
+  })
+
+  it("opens the branch picker from ⋯ - on New branch for New branch… - and takes the focus to git's identity", async () => {
+    shown(state({ identity: null }))
+    await screen.findByRole('form', { name: 'Git identity' })
+    await pick('Git commands', 'Switch to…')
+    expect(screen.getByRole('dialog', { name: 'Switch to a branch' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Switch to a branch' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Switch to a branch' })).toBeNull()
+    await pick('Git commands', 'New branch…')
+    expect(await screen.findByRole('textbox', { name: /branch/i })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}{Escape}')
+    await pick('Git commands', 'Git identity…')
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus()
   })
 })
 
@@ -900,7 +1106,7 @@ describe('what the bar opens on the canvas', () => {
     useScm.setState({ open: true, git: top({ branches: [feature] }), gitOf: 'p' })
     render(<SourceControl projectId="p" />)
     const shown = await screen.findByRole('complementary', { name: 'Source control' })
-    for (const name of ['Agents’ copies · this chat', 'Other branches'])
+    for (const name of ['Agents’ copies', 'Branches'])
       await userEvent.click(within(shown).getByRole('group', { name }).querySelector('summary') as HTMLElement)
     return shown
   }
@@ -914,7 +1120,6 @@ describe('what the bar opens on the canvas', () => {
         expect(useScm.getState().diff?.path).toBe('calc.py')
       },
     ],
-    ['See changes', () => expect(useApp.getState().filesOpen).toBe(true)],
     ['Take in…', () => expect(useApp.getState().selectedNodeId).toBe('agent:docs')],
     ['Look', () => expect(useApp.getState().filesRef).toBe('refs/heads/feature')],
   ])(
@@ -939,45 +1144,105 @@ describe('what the bar opens on the canvas', () => {
       }
     },
   )
+
+  it('opens the Workspace from ⋯ (it was See changes), the bar closed first where it lies over the page', async () => {
+    for (const narrow of [true, false]) {
+      await bar(narrow)
+      const canvas = vi.fn()
+      window.addEventListener(OPEN_CANVAS, canvas)
+      await pick('Git commands', 'Open the Workspace')
+      window.removeEventListener(OPEN_CANVAS, canvas)
+      expect(canvas).toHaveBeenCalledTimes(1)
+      expect(useApp.getState()).toMatchObject({ filesOpen: true, filesAt: { key: null } })
+      expect(useScm.getState().open).toBe(!narrow)
+      cleanup()
+      vi.restoreAllMocks()
+    }
+  })
 })
 
-describe('History in the bar', () => {
-  it('is read only once it is opened, and lists the last commits with what points at them', async () => {
-    const commits = [
+describe('the Graph in the bar', () => {
+  const sha = (one: string) => one.repeat(40).slice(0, 40)
+  // main merged a feature: two lanes that part and join; origin/main a remote's branch, v0.1 a tag.
+  const commits = [
+    {
+      sha: sha('m'),
+      parents: [sha('a'), sha('b')],
+      at: 1764300000,
+      author: 'The User',
+      refs: ['HEAD', 'main', 'origin/main'],
+      subject: 'Merge feature',
+    },
+    { sha: sha('a'), parents: [sha('c')], at: null, author: 'The User', refs: [], subject: 'Fix login redirect' },
+    {
+      sha: sha('b'),
+      parents: [sha('c')],
+      at: null,
+      author: 'Coder',
+      refs: ['feature'],
+      subject: '<b>Add halve(x)</b>',
+    },
+    { sha: sha('c'), parents: [], at: null, author: 'The User', refs: ['tag: v0.1'], subject: 'Set up the project' },
+  ]
+
+  it('draws lanes that part at a merge and join where the branch began; a history in a line is one lane', () => {
+    expect(lanesOf(commits)).toEqual([
       {
-        sha: 'a91c2e0' + '0'.repeat(33),
-        parents: ['3be71f4'],
-        at: 1764300000,
-        author: 'The User',
-        refs: ['main', 'HEAD'],
-        subject: 'Add test_halve',
+        at: 0,
+        up: [],
+        by: [],
+        down: [
+          [0, 0],
+          [0, 1],
+        ],
       },
-      {
-        sha: '3be71f4' + '0'.repeat(33),
-        parents: [],
-        at: null,
-        author: 'Coder',
-        refs: [],
-        subject: '<b>Add halve(x)</b>',
-      },
+      { at: 0, up: [0], by: [1], down: [[0, 0]] },
+      { at: 1, up: [1], by: [0], down: [[1, 0]] },
+      { at: 0, up: [0], by: [], down: [] },
+    ])
+    const line = [
+      { sha: sha('x'), parents: [sha('y')] },
+      { sha: sha('y'), parents: [sha('z')] },
+      { sha: sha('z'), parents: [] },
     ]
+    expect(lanesOf(line).map(row => row.at)).toEqual([0, 0, 0])
+    expect(lanesOf(line).flatMap(row => [...row.by, ...row.down.map(([, to]) => to)])).toEqual([0, 0])
+    expect(refKind('origin/main', ['origin'])).toBe('remote')
+    expect(refKind('feat/halve', ['origin'])).toBe('local')
+    expect(refKind('tag: v0.1', ['origin'])).toBe('tag')
+  })
+
+  it('is read only once it is opened: each commit its subject, author and refs - coloured by kind - the dots drawn aside', async () => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
       if (path.includes('/git/log')) return commits as never
       return state() as never
     })
     useScm.setState({ open: true, git: top(), gitOf: 'p1' })
     render(<SourceControl projectId="p1" />)
-    const summary = await screen.findByText('History')
+    const graph = await screen.findByRole('group', { name: 'Graph' })
     expect(get.mock.calls.filter(([path]) => String(path).includes('/git/log'))).toEqual([])
-    await userEvent.click(summary)
+    await userEvent.click(graph.querySelector('summary') as HTMLElement)
     const list = await screen.findByRole('list', { name: 'The last commits' })
     expect(get).toHaveBeenCalledWith('/projects/p1/git/log?most=30')
-    const [newest, oldest] = within(list).getAllByRole('listitem')
-    expect(newest).toHaveTextContent('a91c2e0 Add test_halve')
-    expect(within(newest).getByText('main')).toBeInTheDocument()
-    expect(newest).toHaveTextContent('The User ·')
-    // (a commit's own words are text, whatever they look like)
-    expect(oldest).toHaveTextContent('<b>Add halve(x)</b>')
-    expect(oldest.querySelector('b')).toBeNull()
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows.map(row => row.querySelector('.scm-subject')?.textContent)).toEqual([
+      'Merge feature',
+      'Fix login redirect',
+      '<b>Add halve(x)</b>',
+      'Set up the project',
+    ])
+    // (HEAD is the first row: no chip of its own)
+    expect(Array.from(rows[0].querySelectorAll('.scm-ref')).map(one => [one.className, one.textContent])).toEqual([
+      ['scm-ref scm-ref-local', 'branch main'],
+      ['scm-ref scm-ref-remote', 'remote branch origin/main'],
+    ])
+    expect(rows[3].querySelector('.scm-ref')).toHaveClass('scm-ref-tag')
+    expect(rows[3].querySelector('.scm-ref')).toHaveTextContent('tag v0.1')
+    expect(rows[2]).toHaveTextContent('Coder')
+    // (a commit's own words are text, whatever they look like; its drawing is not read out)
+    expect(rows[2].querySelector('b')).toBeNull()
+    for (const row of rows) expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(rows[0].querySelectorAll('svg path')).toHaveLength(2)
+    expect(rows[0].querySelector('svg')).toHaveAttribute('height', '24')
   })
 })

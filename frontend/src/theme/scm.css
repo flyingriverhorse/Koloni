@@ -130,19 +130,54 @@
   margin: 0;
 }
 
-/* Under More, Fetch, Pull, Push: one line of small buttons. */
-.scm-sync {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* The head's Ask Orchestrator: a small pill, as the draft has it. */
+.scm-ask {
+  margin-right: 4px;
+  padding: 2px 9px;
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: var(--text-meta);
 }
 
-/* The one main button under the message box - Commit, Sync Changes or Publish branch - and ▾ joined to its right. */
+/* The message, and ✎ at its right: the Orchestrator writes it, from the staged diff. */
+.scm-message {
+  position: relative;
+}
+
+.scm-message textarea {
+  width: 100%;
+  padding-right: 34px;
+}
+
+.scm-message textarea::placeholder {
+  color: var(--muted);
+}
+
+.scm-pen {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+}
+
+/* The one main button under the message box - Commit, Sync Changes or Publish branch - filled in the accent, and ▾
+   joined to its right: the same control. */
 .scm-go {
   display: flex;
 }
 
-.scm-go > .btn:first-child {
+.scm-fill-btn {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.scm-fill-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.scm-go > .scm-fill-btn:first-child {
   flex: 1;
   min-width: 0;
   border-top-right-radius: 0;
@@ -151,18 +186,47 @@
 
 .scm-ways {
   flex: none;
-  margin-left: -1px;
-  padding-inline: 8px;
+  padding-inline: 9px;
+  border-left-color: color-mix(in srgb, var(--surface) 45%, var(--accent));
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
 
-/* A way to commit: its name, and under it its rule or why it cannot be done now; one that cannot: quieter. */
-.scm-menu button {
+/* A menu of the bar: its groups one under another, each under a small heading; an entry's name, and under it its rule
+   or why it cannot be done now; one that cannot: quieter. A choice: its tick before its name. */
+.scm-menu {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+
+.scm-menu-group + .scm-menu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-menu-head {
+  margin: 0;
+  padding: 4px 8px 2px;
+}
+
+.scm-menu [role='menuitem'] {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
+  width: 100%;
   text-align: left;
+}
+
+.scm-menu [role='menuitemcheckbox'] {
+  width: 100%;
+  text-align: left;
+}
+
+.scm-check {
+  flex: none;
+  width: 12px;
+  color: var(--accent);
 }
 
 .scm-menu small {
@@ -217,45 +281,95 @@
   color: var(--muted);
 }
 
-.scm-more label {
-  display: block;
-  margin-top: 6px;
+/* GRAPH: one commit a row, 24 px high - its lanes drawn, its subject, who, and the branches and tags at it. */
+.scm-graph {
+  position: relative;
 }
 
-.scm-more .btn {
-  margin-top: 8px;
+.scm-graph-fetch {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  width: 26px;
+  height: 26px;
 }
 
-/* History: one commit a line - its short id, its subject, what points at it; who and when under it. */
-.scm-history ol {
+.scm-graph > details > summary {
+  padding-right: 30px;
+}
+
+.scm-commits {
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.scm-history li {
-  padding: 3px 0;
-  overflow-wrap: anywhere;
+.scm-commits li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  white-space: nowrap;
 }
 
-.scm-history .tag {
-  margin-left: 6px;
+.scm-lines {
+  flex: none;
 }
 
-.scm-history small {
-  display: block;
+.scm-lines path {
+  fill: none;
+  stroke-width: 2;
+}
+
+.scm-lane-0 {
+  stroke: var(--code-title);
+  fill: var(--code-title);
+}
+
+.scm-lane-1 {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+
+.scm-lane-2 {
+  stroke: var(--code-keyword);
+  fill: var(--code-keyword);
 }
 
 .scm-subject {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text);
+  text-overflow: ellipsis;
 }
 
-/* Ask the Orchestrator: its requests, one beside another. */
-.scm-ask .btn {
-  margin-right: 6px;
+.scm-by {
+  flex: none;
 }
 
-.scm-list ul {
+/* A branch or tag at a commit: a small outlined chip, coloured by its kind - a branch here, a remote's, a tag. */
+.scm-ref {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: var(--text-kicker);
+}
+
+.scm-ref-local {
+  color: var(--code-title);
+}
+
+.scm-ref-remote {
+  color: var(--code-keyword);
+}
+
+.scm-ref-tag {
+  color: var(--ok);
+}
+
+.scm-list ul,
+.scm-stashes {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -275,7 +389,32 @@
   margin: 0;
 }
 
-/* A file: its path (a button that opens its diff in the Workspace), what is said of it, its buttons, its letter. */
+/* A list's head: ▾ / ▸, its name in small capitals and its count - one button that folds it. */
+.scm-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.scm-fold:hover {
+  background: var(--hover);
+}
+
+.scm-twisty {
+  width: 10px;
+  color: var(--muted);
+  font-size: var(--text-kicker);
+}
+
+/* A file: its name (a button that opens its diff in the Workspace), its folder, what is said of it, its buttons, its
+   letter. */
 .scm-row {
   display: flex;
   flex-wrap: wrap;
@@ -317,6 +456,22 @@
 .scm-row small {
   flex: none;
   font-size: var(--text-meta);
+}
+
+/* A file's folder, after its name: cut short first. */
+.scm-row .scm-folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The last agent on record of a file, as a small chip. */
+.scm-who {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
 }
 
 .scm-path {

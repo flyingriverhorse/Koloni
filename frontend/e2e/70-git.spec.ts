@@ -97,14 +97,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     .click()
   const map = page.getByRole('complementary', { name: 'Source control' })
   await expect(map).toBeVisible()
-  const copies = map.getByRole('group', { name: 'Agents’ copies · this chat' })
-  const others = map.getByRole('group', { name: 'Other branches' })
-  await expect(copies.locator('summary')).toHaveText(
-    /^Agents’ copies · this chat2Coder · working · Coder 2 · finished/,
-    READ,
-  )
+  const copies = map.getByRole('group', { name: 'Agents’ copies' })
+  const others = map.getByRole('group', { name: 'Branches' })
+  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · finished/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  await expect(others.locator('summary')).toHaveText(/^Other branches2(docs · spike|spike · docs)$/)
+  await expect(others.locator('summary')).toHaveText(/^Branches2(docs · spike|spike · docs)$/)
   await expect(map.locator('.git-row').first()).toBeHidden()
   await copies.locator('summary').click()
   await others.locator('summary').click()

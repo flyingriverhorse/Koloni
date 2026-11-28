@@ -1,29 +1,29 @@
 import { ArrowCounterClockwise, ArrowsClockwise, GitBranch, Minus, Plus, X } from '@phosphor-icons/react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
+import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
 import { useConfirm } from '../shell/Confirm'
 import { SECTIONS, gitRows, type Row } from '../shell/gitMap'
-import { usePanel } from '../shell/usePanel'
 import { useApp } from '../state/store'
+import { fileName } from '../views/views'
+import { AskMenu, BarMenu } from './BarMenu'
 import { BranchPicker } from './BranchPicker'
+import { CommitBox } from './CommitBox'
+import { dropStash, useDraft, type Draft } from './commit'
+import { Graph } from './Graph'
 import {
-  OPEN_CANVAS,
   SCM_DIFF,
   keepDiff,
   letterOf,
-  listed,
-  mainOf,
+  makeWay,
   movedKey,
   names,
-  requests,
   unstaged,
   upstreamLine,
   useGit,
   useScm,
   useSwitch,
-  whyNot,
   type ScmList,
   type Side,
 } from './scm'
@@ -35,10 +35,10 @@ import {
  * an agent's doing, and nothing leaves the machine. Read again as it opens, after each click, at a turn's end and as
  * you come back to the page.
  * Sync, Publish, Fetch, Pull and Push are your own too, as you would type them: the only things here that reach a remote.
- * Under the file lists, folded: where the work is - the agents' copies, the other branches, what was said (it was
- * the top bar's map). The bar is opened from the strip at the page's right edge, which stands there beside every page
- * of the workspace while the project is a git repository - and the bar only with it.
- * shortcut: tags and the graph are not here yet; they come with their own parts of the bar.
+ * Under the file lists, folded: where the work is - the agents' copies, the branches, what was said (it was the top
+ * bar's map) -, the stashes and the graph. The bar is opened from the strip at the page's right edge, which stands
+ * there beside every page of the workspace while the project is a git repository - and the bar only with it.
+ * shortcut: no remotes or tags of their own here yet; they come with their own parts of the bar.
  */
 export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
@@ -67,24 +67,6 @@ export function SourceControl({ projectId }: { projectId: string }) {
       </nav>
     </>
   )
-}
-
-/** Where the bar lies over the page: theme/scm.css's `@media (max-width: 1199px)` line - keep the two in step. */
-const OVER_THE_PAGE = '(max-width: 1199px)'
-
-/**
- * Before the bar opens something on the canvas - the inspector, the Workspace: where the bar lies over the page, it
- * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the strip's button,
- * as a panel gives it back to what opened it (`usePanel`), not lost with the button pressed.
- * The inspector and the Workspace are the canvas's: from another page the Canvas is asked for first (`OPEN_CANVAS`).
- */
-function makeWay(open: () => void) {
-  if (window.matchMedia?.(OVER_THE_PAGE).matches) {
-    useScm.getState().setOpen(false)
-    document.querySelector<HTMLElement>('.scm-strip button')?.focus()
-  }
-  window.dispatchEvent(new Event(OPEN_CANVAS))
-  open()
 }
 
 type Read = { git: GitState | null } | { failed: string } | null
@@ -135,7 +117,7 @@ function useGitState(projectId: string) {
   return { read, stamp: `${moved} ${switches} ${asked}`, reload }
 }
 
-type Ask = ReturnType<typeof useConfirm>['ask']
+export type Ask = ReturnType<typeof useConfirm>['ask']
 type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: boolean; anyway?: boolean }
 
 /**
@@ -255,12 +237,64 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
   }
 }
 
-type Actions = ReturnType<typeof useActions>
+export type Actions = ReturnType<typeof useActions>
+
+/** The stashes, read while the repository says there are some - newest first. */
+function useStashes(projectId: string, some: boolean, stamp: string) {
+  const [found, setFound] = useState<GitStash[]>([])
+  useEffect(() => {
+    if (!some) return setFound([])
+    let gone = false
+    api.get<GitStash[] | null>(`/projects/${projectId}/git/stashes`).then(
+      read => !gone && setFound(read ?? []),
+      () => !gone && setFound([]),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, some, stamp])
+  return found
+}
+
+/** The paths that take these files out of what is staged: a renamed one by both its names. */
+function staged(entries: GitEntry[]): string[] {
+  return entries.flatMap(one => (one.was ? [one.path, one.was] : [one.path]))
+}
+
+/** The lists' own buttons - stage all but the secrets, unstage all, discard all (asked first) - for their heads and ⋯. */
+function changesOf(git: GitState, actions: Actions, ask: Ask) {
+  const rest = unstaged(git)
+  const toStage = rest.filter(one => !one.secret).map(one => one.path)
+  return {
+    rest,
+    toStage,
+    stageAll: () => actions.stage(toStage),
+    unstageAll: () => actions.unstage(staged(git.staged)),
+    discardAll: () =>
+      ask(
+        `Discard all ${rest.length} changes? KOLONİ keeps what it can, to bring back.`,
+        'Discard all',
+        () => actions.discard(rest.map(one => one.path)),
+        'Keep',
+      ),
+  }
+}
+
+export type Changes = ReturnType<typeof changesOf>
+
+/** The remotes the top bar's read of git names (`origin` too): what tells a remote's branch from a local one. */
+function useRemotes(projectId: string, git: GitState | null | undefined) {
+  const top = useGit(projectId)
+  const named = (top?.branches ?? []).filter(one => one.remote).map(one => one.name.split('/')[0])
+  return [...new Set(['origin', ...named, ...(git?.upstream ? [git.upstream.split('/')[0]] : [])])]
+}
 
 function Bar({ projectId }: { projectId: string }) {
   const { read, stamp, reload } = useGitState(projectId)
   const confirm = useConfirm()
   const actions = useActions(projectId, reload, confirm.ask)
+  // (the message, sign-off and the hooks: for the box and for ⋯, as long as the bar is open)
+  const draft = useDraft(actions)
   // (Show git: the focus to the heading, as a panel takes it as it opens - `usePanel`)
   const heading = useRef<HTMLHeadingElement>(null)
   const focusAsked = useScm(s => s.focusAsked)
@@ -270,6 +304,10 @@ function Bar({ projectId }: { projectId: string }) {
     useScm.setState({ focusAsked: false })
   }, [focusAsked])
   const git = read && 'git' in read ? read.git : undefined
+  const stashes = useStashes(projectId, !!git && git.stashes !== 0, stamp)
+  const remotes = useRemotes(projectId, git)
+  const picker = !!useGit(projectId)
+  const repo = git ? { git, changes: changesOf(git, actions, confirm.ask) } : null
   return (
     <aside className="scm" aria-label="Source control">
       <header className="scm-head">
@@ -277,9 +315,13 @@ function Bar({ projectId }: { projectId: string }) {
           Source control
         </h2>
         <span className="scm-fill" />
+        {repo && <AskMenu git={repo.git} />}
         <button type="button" className="icon-btn" aria-label="Read git again" title="Read git again" onClick={reload}>
           <ArrowsClockwise size={16} />
         </button>
+        {repo && (
+          <BarMenu {...repo} actions={actions} draft={draft} stashes={stashes} picker={picker} ask={confirm.ask} />
+        )}
         <button
           type="button"
           className="icon-btn"
@@ -291,63 +333,71 @@ function Bar({ projectId }: { projectId: string }) {
         </button>
       </header>
       <div className="scm-body">
-        {read && 'failed' in read && (
-          <div role="alert" className="alert">
-            {read.failed}
-          </div>
-        )}
-        {git === null && (
-          <p className="muted scm-note">
-            This project's folder is not the top folder of a git repository, or git did not answer: there is nothing to
-            show here.
-          </p>
-        )}
-        {git && (
+        <NotRead read={read} />
+        {repo && (
           <Repository
+            {...repo}
             projectId={projectId}
-            git={git}
-            stamp={stamp}
             actions={actions}
+            draft={draft}
             reload={reload}
-            ask={confirm.ask}
             asking={confirm.shown()}
           />
         )}
         {/* (from the top bar's read of git alone: there whatever the bar's own read answered) */}
         <Work projectId={projectId} />
-        {git && <History projectId={projectId} stamp={stamp} />}
+        <Stashes git={git} stashes={stashes} actions={actions} ask={confirm.ask} />
+        {repo && (
+          <Graph
+            projectId={projectId}
+            stamp={stamp}
+            remotes={remotes}
+            working={actions.working}
+            onFetch={() => actions.sync('fetch')}
+          />
+        )}
       </div>
     </aside>
+  )
+}
+
+/** Why there is nothing to show: the read failed, or the project's folder is no repository's top. */
+function NotRead({ read }: { read: Read }) {
+  if (read && 'failed' in read)
+    return (
+      <div role="alert" className="alert">
+        {read.failed}
+      </div>
+    )
+  if (!read || 'failed' in read || read.git !== null) return null
+  return (
+    <p className="muted scm-note">
+      This project's folder is not the top folder of a git repository, or git did not answer: there is nothing to show
+      here.
+    </p>
   )
 }
 
 function Repository({
   projectId,
   git,
-  stamp,
   actions,
+  draft,
+  changes,
   reload,
-  ask,
   asking,
 }: {
   projectId: string
   git: GitState
-  stamp: string
   actions: Actions
+  draft: Draft
+  changes: Changes
   reload: () => void
-  ask: Ask
   asking: ReactNode
 }) {
-  const rest = unstaged(git)
+  const { rest } = changes
   // (the diff open in the Workspace follows what is true: closed where its file has nothing left on that side)
   useEffect(() => keepDiff(git), [git])
-  const discardAll = () =>
-    ask(
-      `Discard all ${rest.length} changes? KOLONİ keeps what it can, to bring back.`,
-      'Discard all',
-      () => actions.discard(rest.map(one => one.path)),
-      'Keep',
-    )
   return (
     <>
       <Branch projectId={projectId} git={git} />
@@ -360,8 +410,7 @@ function Repository({
       {git.under_way && <p className="scm-note">{git.under_way} is under way: finish or abort it with git.</p>}
       {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
       {!git.identity && <Identity projectId={projectId} onSaid={reload} />}
-      <CommitBox git={git} actions={actions} />
-      <AskOrchestrator git={git} />
+      <CommitBox git={git} actions={actions} draft={draft} />
       {actions.said && (
         <div role="alert" className="alert">
           {actions.said}
@@ -373,7 +422,7 @@ function Repository({
         list="staged"
         entries={git.staged}
         head={
-          <IconAction label="Unstage all" onClick={() => actions.unstage(staged(git.staged))} busy={actions.working}>
+          <IconAction label="Unstage all" onClick={changes.unstageAll} busy={actions.working}>
             <Minus size={14} />
           </IconAction>
         }
@@ -407,13 +456,13 @@ function Repository({
         entries={rest}
         head={
           <>
-            <IconAction label="Discard all changes" onClick={discardAll} busy={actions.working || !!git.busy}>
+            <IconAction label="Discard all changes" onClick={changes.discardAll} busy={actions.working || !!git.busy}>
               <ArrowCounterClockwise size={14} />
             </IconAction>
             <IconAction
               label="Stage all except secrets"
-              onClick={() => actions.stage(rest.filter(one => !one.secret).map(one => one.path))}
-              busy={actions.working || rest.every(one => one.secret)}
+              onClick={changes.stageAll}
+              busy={actions.working || changes.toStage.length === 0}
             >
               <Plus size={14} />
             </IconAction>
@@ -438,18 +487,18 @@ function Repository({
         <p className="muted scm-note">Nothing changed: the folder is as the last commit has it.</p>
       )}
       <Discards git={git} actions={actions} />
-      <Stashes projectId={projectId} git={git} stamp={stamp} actions={actions} ask={ask} />
     </>
   )
 }
 
 /**
- * The branch, which opens the picker (as the top bar's git button does), how far it is from its upstream, and See
- * changes: the Workspace - the project's tree and what this chat changed.
+ * The branch, which opens the picker (as the top bar's git button does - and ⋯'s New branch… and Switch to…), and how
+ * far it is from its upstream.
  */
 function Branch({ projectId, git }: { projectId: string; git: GitState }) {
   // (the picker's branches are the top bar's read of git; until it answered, the name alone)
   const top = useGit(projectId)
+  const asked = useScm(s => s.pickAsked)
   const name = git.branch ?? 'no branch (detached)'
   return (
     <div className="scm-branch">
@@ -459,7 +508,9 @@ function Branch({ projectId, git }: { projectId: string; git: GitState }) {
           git={top}
           className="btn btn-small scm-pick mono"
           title="Switch to another branch, or make one"
+          asked={asked}
         >
+          <GitBranch size={13} aria-hidden />
           {name}
           <span aria-hidden> ▾</span>
         </BranchPicker>
@@ -467,18 +518,22 @@ function Branch({ projectId, git }: { projectId: string; git: GitState }) {
         <b className="mono">{name}</b>
       )}
       <span className="muted">{upstreamLine(git)}</span>
-      <span className="scm-fill" />
-      <button type="button" className="btn btn-small" onClick={() => makeWay(() => useApp.getState().openFiles())}>
-        See changes
-      </button>
     </div>
   )
 }
 
+/** The bar's names of where the work is, as the draft has them (the top bar's map named them at more length). */
+const TITLES: Record<(typeof SECTIONS)[number][0], string> = {
+  copies: 'Agents’ copies',
+  branches: 'Branches',
+  said: 'Said, not seen in git',
+}
+
 /**
  * Where the work is (slice 70; it was the top bar's map), under the file lists: the open chat's copies, the other
- * branches, and what an agent said that git does not show - each a section folded until asked for, with its count and,
- * folded, a line of what is in it. From the top bar's read of git; nothing here changes but the branch switched to.
+ * branches, and what an agent said that git does not show (right after the branches) - each a section folded until
+ * asked for, with its count and, folded, a line of what is in it. From the top bar's read of git; nothing here changes
+ * but the branch switched to.
  */
 function Work({ projectId }: { projectId: string }) {
   const git = useGit(projectId)
@@ -488,11 +543,11 @@ function Work({ projectId }: { projectId: string }) {
   const work = gitRows(git, conv)
   return (
     <>
-      {SECTIONS.map(([section, title]) => {
+      {SECTIONS.map(([section]) => {
         const rows = work.filter(row => row.section === section)
         if (rows.length === 0) return null
         return (
-          <WorkSection key={section} title={title} rows={rows}>
+          <WorkSection key={section} title={TITLES[section]} rows={rows}>
             {section === 'branches' && git.switch_blocked && (
               <p className="muted git-note">Can't switch branches now: {git.switch_blocked}.</p>
             )}
@@ -605,52 +660,6 @@ function WorkRow({
   )
 }
 
-/**
- * Under More: Fetch, Pull and Push, as you would type them - with Sync and Publish the only buttons here that reach a
- * remote. Pull steps the branch forward and no more; where your commits and the remote's have parted, "Pull, rebase" is
- * offered beside it.
- */
-function SyncButtons({ git, actions }: { git: GitState; actions: Actions }) {
-  if (!git.branch) return null
-  const parted = !!git.ahead && !!git.behind
-  const cannotPull = actions.working || !git.upstream || !!git.busy
-  return (
-    <div className="scm-sync">
-      <button type="button" className="btn btn-small" disabled={actions.working} onClick={() => actions.sync('fetch')}>
-        Fetch
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={cannotPull}
-        title={git.busy ?? 'git pull --ff-only: the branch steps forward to what its upstream has'}
-        onClick={() => actions.sync('pull')}
-      >
-        Pull{git.behind ? ` ↓${git.behind}` : ''}
-      </button>
-      {parted && (
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={cannotPull}
-          title="git pull --rebase: your commits are put onto what the upstream has"
-          onClick={() => actions.sync('pull', { rebase: true })}
-        >
-          Pull, rebase
-        </button>
-      )}
-      <button type="button" className="btn btn-small" disabled={actions.working} onClick={() => actions.sync('push')}>
-        Push{git.ahead ? ` ↑${git.ahead}` : ''}
-      </button>
-    </div>
-  )
-}
-
-/** The paths that take these files out of what is staged: a renamed one by both its names. */
-function staged(entries: GitEntry[]): string[] {
-  return entries.flatMap(one => (one.was ? [one.path, one.was] : [one.path]))
-}
-
 function IconAction({
   label,
   onClick,
@@ -686,9 +695,33 @@ const openDiff = (one: GitEntry, side: Side) =>
     useApp.getState().openFiles(SCM_DIFF)
   })
 
+/** A list's head: ▾ / ▸ folds it (remembered while the page is open), its name, how many; its own buttons at the right. */
+function ListHead({ title, count, head }: { title: string; count: number; head?: ReactNode }) {
+  const folded = useScm(s => !!s.folded[title])
+  return (
+    <h3 className="scm-title">
+      <button
+        type="button"
+        className="scm-fold"
+        aria-expanded={!folded}
+        aria-label={title}
+        onClick={() => useScm.setState(s => ({ folded: { ...s.folded, [title]: !folded } }))}
+      >
+        <span aria-hidden className="scm-twisty">
+          {folded ? '▸' : '▾'}
+        </span>
+        <span className="kicker">{title}</span>
+        <span className="tag">{count}</span>
+      </button>
+      <span className="scm-fill" />
+      {head}
+    </h3>
+  )
+}
+
 /**
- * One list of the bar, folded away while it is empty: its files, each with its letter and its buttons - in Staged
- * changes and Changes those are in sight while the row is pointed at or holds the focus (theme/scm.css).
+ * One list of the bar, away while it is empty: its files, each with its letter and its buttons - in Staged changes and
+ * Changes those are in sight while the row is pointed at or holds the focus (theme/scm.css). Folded, its head alone.
  */
 function Files({
   title,
@@ -704,6 +737,7 @@ function Files({
   row: (entry: GitEntry) => ReactNode
 }) {
   const open = useScm(s => s.diff)
+  const folded = useScm(s => !!s.folded[title])
   // (the diff is open where the Workspace shows the project, not a branch looked at)
   const looking = useApp(s => s.filesOpen && s.filesRef === null)
   if (entries.length === 0) return null
@@ -711,29 +745,29 @@ function Files({
   const side = list === 'conflicted' ? null : list === 'staged' ? 'staged' : 'worktree'
   return (
     <section className={`scm-list${side ? ' scm-hover' : ''}`} aria-label={title}>
-      <h3 className="scm-title">
-        <span className="kicker">{title}</span>
-        <span className="tag">{entries.length}</span>
-        <span className="scm-fill" />
-        {head}
-      </h3>
-      <ul>
-        {entries.map(one => (
-          <FileRow
-            key={one.path}
-            one={one}
-            side={side}
-            selected={looking && open?.side === side && open.path === one.path}
-          >
-            {row(one)}
-          </FileRow>
-        ))}
-      </ul>
+      <ListHead title={title} count={entries.length} head={head} />
+      {!folded && (
+        <ul>
+          {entries.map(one => (
+            <FileRow
+              key={one.path}
+              one={one}
+              side={side}
+              selected={looking && open?.side === side && open.path === one.path}
+            >
+              {row(one)}
+            </FileRow>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
 
-/** A file of a list: its path (which opens its diff), what is said of it, its buttons, its letter. */
+/**
+ * A file of a list, as an editor has it: its name (which opens its diff; named by its whole path), its folder where it
+ * is not at the top, what is said of it - the last agent on record as a small chip -, its buttons, its letter.
+ */
 function FileRow({
   one,
   side,
@@ -748,24 +782,27 @@ function FileRow({
   const { letter, words, tone } = letterOf(one)
   // (a secret's diff is not shown, nor asked for)
   const diffed = side !== null && !one.secret
+  const folder = one.path.includes('/') ? one.path.slice(0, one.path.lastIndexOf('/')) : null
   return (
     <li className={`scm-row${selected ? ' scm-sel' : ''}`}>
       <button
         type="button"
         className="scm-path mono"
         data-diff={side ? `${side}:${one.path}` : undefined}
+        aria-label={one.path}
         aria-current={selected || undefined}
         disabled={!diffed}
         title={diffed ? `${one.path}: its diff, in the Workspace` : one.path}
         onClick={() => side && openDiff(one, side)}
       >
-        {one.path}
+        {fileName(one.path)}
       </button>
+      {folder && <small className="muted scm-folder">{folder}</small>}
       {one.was && <small className="muted">from {one.was}</small>}
       {one.secret && <small className="scm-secret">secret · diff hidden</small>}
       {one.by && (
         <small
-          className="muted"
+          className="muted scm-who"
           title={`${one.by.agent} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
         >
           {one.by.agent} · {when(one.by.at)}
@@ -777,286 +814,6 @@ function FileRow({
         {letter}
       </span>
     </li>
-  )
-}
-
-/**
- * "Ask the Orchestrator": what it can do here with its git tool, each a sentence put into the message box of the open
- * chat (after what is typed there) - yours to change, and sent only when you send it.
- */
-function AskOrchestrator({ git }: { git: GitState }) {
-  const offered = requests(git)
-  if (offered.length === 0) return null
-  const ask = (text: string) => {
-    const state = useApp.getState()
-    const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
-    const was = state.drafts[key] ?? ''
-    state.setDraft(key, `${was}${was && !was.endsWith('\n') ? '\n\n' : ''}${text}`)
-    state.showChatTab('Chat', true)
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer-input')?.focus())
-  }
-  return (
-    <details className="scm-more scm-ask">
-      <summary>Ask the Orchestrator</summary>
-      {offered.map(one => (
-        <button
-          key={one.label}
-          type="button"
-          className="btn btn-small"
-          title={`Writes into the message box: “${one.text}”`}
-          onClick={() => ask(one.text)}
-        >
-          {one.label}
-        </button>
-      ))}
-    </details>
-  )
-}
-
-/** How a commit is made from the bar: as it is or amending the last one - and pushed once it is made. */
-type How = { amend?: boolean; push?: boolean }
-
-/** The amend's rule, in sight before it is chosen (the server holds to it) - and why it is off where it is broken. */
-const AMEND_RULE = 'Only while it is on no remote.'
-
-/** Why the last commit cannot be amended now: the rule, where its upstream has it already; else as a commit. */
-const amendWhy = (git: GitState, message: string) =>
-  git.upstream && git.ahead === 0 ? AMEND_RULE : whyNot(git, message, true)
-
-/**
- * The message; under it the one main button (▾ beside it: more ways to commit); under More, what is used now and then:
- * sign-off and without the hooks - for every way of committing while ticked -, undo, Fetch / Pull / Push, stash.
- * Ctrl+Enter (⌘+Enter) in the message commits as the button would.
- */
-function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
-  const [message, setMessage] = useState('')
-  // (as long as the bar is open, as before: each commit made meanwhile is signed off)
-  const [signoff, setSignoff] = useState(false)
-  const [noHooks, setNoHooks] = useState(false)
-  const why = whyNot(git, message)
-  const ready = !actions.working && why === undefined
-  const commit = (how: How = {}) =>
-    actions.commit({ message, amend: !!how.amend, signoff, hooks: !noHooks }, () => {
-      setMessage('')
-      // (then the bar's own push, with its own questions: a "Not now" leaves the commit made and nothing pushed)
-      if (how.push) actions.sync('push')
-    })
-  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
-    event.preventDefault()
-    // (ready: something staged, a message, someone to commit as - where the main button is Commit, and on)
-    if (ready) commit()
-  }
-  return (
-    <div className="scm-commit">
-      <textarea
-        className="input"
-        aria-label="Commit message"
-        aria-keyshortcuts="Control+Enter Meta+Enter"
-        placeholder={`Message (Ctrl+Enter to commit${git.branch ? ` on "${git.branch}"` : ''})`}
-        rows={2}
-        maxLength={20000}
-        value={message}
-        onChange={event => setMessage(event.target.value)}
-        onKeyDown={onKey}
-      />
-      <MainButton
-        git={git}
-        actions={actions}
-        why={why}
-        signoff={signoff}
-        menu={[
-          ['Commit and push', why, () => commit({ push: true })],
-          ['Amend the last commit', amendWhy(git, message), () => commit({ amend: true }), AMEND_RULE],
-        ]}
-        onCommit={() => commit()}
-      />
-      <details className="scm-more">
-        <summary>More</summary>
-        <label>
-          <input type="checkbox" checked={signoff} onChange={event => setSignoff(event.target.checked)} /> Sign off
-          (Signed-off-by)
-        </label>
-        <label>
-          <input type="checkbox" checked={noHooks} onChange={event => setNoHooks(event.target.checked)} /> Skip the
-          repository's commit hooks
-        </label>
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={actions.working || !!git.busy}
-          title="takes the last commit back and keeps its changes staged; only a commit that is on no remote"
-          onClick={actions.undoCommit}
-        >
-          Undo last commit
-        </button>
-        <SyncButtons git={git} actions={actions} />
-        <StashButtons git={git} actions={actions} />
-      </details>
-    </div>
-  )
-}
-
-/**
- * A way to commit in the ▾ menu: its words, why it cannot be done now (none: it can), what it does - and the rule it
- * holds to, in sight before it is chosen.
- */
-type Way = [name: string, why: string | undefined, act: () => void, rule?: string]
-
-/**
- * The one main button: Commit N staged (and "signed off" while that is ticked); with nothing staged, Sync Changes where
- * the branch is ahead or behind, Publish branch where it is on no remote; else Commit, off - why, under it. ▾ beside
- * it: more ways to commit, whichever it is.
- */
-function MainButton({
-  git,
-  actions,
-  why,
-  signoff,
-  menu,
-  onCommit,
-}: {
-  git: GitState
-  actions: Actions
-  why: string | undefined
-  signoff: boolean
-  menu: Way[]
-  onCommit: () => void
-}) {
-  const reason = useId()
-  const main = mainOf(git)
-  const off = main === 'commit' && why !== undefined
-  return (
-    <>
-      <div className="scm-go">
-        {main === 'commit' && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={actions.working || off}
-            aria-describedby={off ? reason : undefined}
-            onClick={onCommit}
-          >
-            <span aria-hidden>✓ </span>Commit {git.staged.length} staged{signoff && ' · signed off'}
-          </button>
-        )}
-        {main === 'sync' && <SyncChanges git={git} actions={actions} />}
-        {main === 'publish' && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={actions.working}
-            title="git push: the branch goes to the remote for the first time - asked first"
-            onClick={() => actions.sync('push')}
-          >
-            Publish branch
-          </button>
-        )}
-        <CommitMenu ways={menu} working={actions.working} />
-      </div>
-      {off && (
-        <small id={reason} className="muted scm-note">
-          {why}
-        </small>
-      )}
-    </>
-  )
-}
-
-/**
- * Sync Changes: the existing pull where the branch is behind (a plain step forward), then the existing push where it
- * is ahead - each with its own questions. A pull refused pushes nothing; it waits while an agent works in the project.
- */
-function SyncChanges({ git, actions }: { git: GitState; actions: Actions }) {
-  const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
-  const busy = behind > 0 ? git.busy : null
-  // (what git said of the pull stays in sight over what it says of the push)
-  const push = ahead > 0 ? (said?: string) => actions.sync('push', {}, undefined, said) : undefined
-  return (
-    <button
-      type="button"
-      className="btn btn-primary"
-      disabled={actions.working || !!busy}
-      title={busy ?? 'git pull --ff-only where it is behind, then git push where it is ahead'}
-      onClick={() => (behind > 0 ? actions.sync('pull', {}, push) : push?.())}
-    >
-      Sync Changes ↑{ahead} ↓{behind}
-    </button>
-  )
-}
-
-/** Up and down move between a menu's items (as memory/records.tsx's menus do). */
-function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  const step = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[event.key]
-  if (!step) return
-  event.preventDefault()
-  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-  const at = items.indexOf(document.activeElement as HTMLElement)
-  items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length]?.focus()
-}
-
-/**
- * ▾ beside the main button: more ways to commit, as a small menu (`usePanel`: Esc or a click elsewhere closes it, the
- * focus back on ▾). One that cannot be done now stays in the list, off, says why under its name, and does nothing when
- * picked.
- */
-function CommitMenu({ ways, working }: { ways: Way[]; working: boolean }) {
-  const { open, setOpen, close, button, panel } = usePanel()
-  const id = useId()
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="btn btn-primary scm-ways"
-        aria-label="More ways to commit"
-        title="Commit and push · amend the last commit"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        <span aria-hidden>▾</span>
-      </button>
-      {open && (
-        <div
-          ref={panel}
-          tabIndex={-1}
-          className="allow-list-panel msg-menu scm-menu"
-          role="menu"
-          aria-label="More ways to commit"
-          onKeyDown={moveFocus}
-        >
-          {ways.map(([name, why, act, rule], n) => {
-            // (why it is off, and its rule, each once: the rule broken is the reason)
-            const note = [...new Set([why, rule])].filter(Boolean).join(' ')
-            // (and off while a request of the bar is on its way)
-            const off = why !== undefined || working
-            return (
-              <button
-                key={name}
-                type="button"
-                role="menuitem"
-                aria-label={name}
-                aria-describedby={note ? `${id}-${n}` : undefined}
-                aria-disabled={off || undefined}
-                onClick={() => {
-                  if (off) return
-                  close()
-                  act()
-                }}
-              >
-                {name}
-                {note && (
-                  <small id={`${id}-${n}`} className="muted">
-                    {note}
-                  </small>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </>
   )
 }
 
@@ -1104,72 +861,33 @@ function Identity({ projectId, onSaid }: { projectId: string; onSaid: () => void
   )
 }
 
-/** Under More: set what changed aside - and, with the second, the new files too. */
-function StashButtons({ git, actions }: { git: GitState; actions: Actions }) {
-  return (
-    <>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={actions.working || !!git.busy || git.staged.length + git.changed.length === 0}
-        title="git stash: what changed is set aside, and the folder is as the last commit has it"
-        onClick={() => actions.stash(false)}
-      >
-        Stash changes
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={actions.working || !!git.busy || listed(git) === 0}
-        title="git stash --include-untracked: the new files too"
-        onClick={() => actions.stash(true)}
-      >
-        Stash, with new files
-      </button>
-    </>
-  )
-}
-
 /**
- * What is set aside: each stash with what was said of it, to bring back (Apply keeps it, Pop drops it once it went
- * on cleanly) or to drop - asked first: what it holds is gone for good. Read while the repository says there are some.
+ * STASHES, folded while there are some (its count, and folded the newest's words): each stash with what was said of
+ * it, to bring back (Apply keeps it, Pop drops it once it went on cleanly) or to drop - asked first: what it holds is
+ * gone for good. Stash and the newest's Apply / Pop / Drop are in ⋯ too.
  */
 function Stashes({
-  projectId,
   git,
-  stamp,
+  stashes,
   actions,
   ask,
 }: {
-  projectId: string
-  git: GitState
-  stamp: string
+  git: GitState | null | undefined
+  stashes: GitStash[]
   actions: Actions
   ask: Ask
 }) {
-  const [found, setFound] = useState<GitStash[]>([])
-  const some = git.stashes !== 0
-  useEffect(() => {
-    if (!some) return setFound([])
-    let gone = false
-    api.get<GitStash[] | null>(`/projects/${projectId}/git/stashes`).then(
-      read => !gone && setFound(read ?? []),
-      () => !gone && setFound([]),
-    )
-    return () => {
-      gone = true
-    }
-  }, [projectId, some, stamp])
-  if (found.length === 0) return null
+  if (!git || stashes.length === 0) return null
   const off = actions.working || !!git.busy
   return (
-    <section className="scm-list" aria-label="Stashes">
-      <h3 className="scm-title">
+    <details className="scm-more scm-work" aria-label="Stashes">
+      <summary>
         <span className="kicker">Stashes</span>
-        <span className="tag">{found.length}</span>
-      </h3>
-      <ul>
-        {found.map(one => (
+        <span className="tag">{stashes.length}</span>
+        <span className="scm-hint">{stashes[0].message}</span>
+      </summary>
+      <ul className="scm-stashes">
+        {stashes.map(one => (
           <li key={one.sha} className="scm-row">
             <span className="scm-path" title={one.message}>
               {one.message}
@@ -1200,71 +918,13 @@ function Stashes({
               className="btn btn-small"
               aria-label={`Drop the stash “${one.message}”`}
               disabled={actions.working}
-              onClick={() =>
-                ask(
-                  `Drop the stash “${one.message}”? What it holds is gone for good.`,
-                  'Drop it',
-                  () => actions.stashDrop(one.sha),
-                  'Keep',
-                )
-              }
+              onClick={() => dropStash(one, actions, ask)}
             >
               Drop
             </button>
           </li>
         ))}
       </ul>
-    </section>
-  )
-}
-
-/** How many commits the History section reads. */
-const HISTORY = 30
-
-/**
- * History, folded until asked for: the branch's last commits, newest first - short id, subject, who and when, and the
- * branches and tags that point at it. Read only; what a commit says of itself is its author's words, shown as text.
- */
-function History({ projectId, stamp }: { projectId: string; stamp: string }) {
-  const [open, setOpen] = useState(false)
-  const [read, setRead] = useState<GitCommitRow[] | { failed: string } | null>(null)
-  useEffect(() => {
-    if (!open) return
-    let gone = false
-    api.get<GitCommitRow[] | null>(`/projects/${projectId}/git/log?most=${HISTORY}`).then(
-      found => !gone && setRead(found ?? []),
-      error => !gone && setRead({ failed: errorText(error) }),
-    )
-    return () => {
-      gone = true
-    }
-  }, [projectId, open, stamp])
-  return (
-    <details className="scm-more scm-history" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>History</summary>
-      {read && 'failed' in read && <p className="muted scm-note">{read.failed}</p>}
-      {Array.isArray(read) && read.length === 0 && <p className="muted scm-note">No commit yet.</p>}
-      {Array.isArray(read) && read.length > 0 && (
-        <ol aria-label="The last commits">
-          {read.map(one => (
-            <li key={one.sha}>
-              <span className="mono muted" title={one.sha}>
-                {one.sha.slice(0, 7)}
-              </span>{' '}
-              <span className="scm-subject">{one.subject}</span>
-              {one.refs.map(ref => (
-                <span key={ref} className="tag">
-                  {ref}
-                </span>
-              ))}
-              <small className="muted">
-                {one.author}
-                {one.at !== null && ` · ${when(new Date(one.at * 1000).toISOString())}`}
-              </small>
-            </li>
-          ))}
-        </ol>
-      )}
     </details>
   )
 }
@@ -1275,7 +935,7 @@ const WAS: Record<string, string> = { changed: 'its changes', deleted: 'its dele
 function Discards({ git, actions }: { git: GitState; actions: Actions }) {
   if (git.discards.length === 0) return null
   return (
-    <section className="scm-list" aria-label="Discarded">
+    <section className="scm-list scm-discards" aria-label="Discarded">
       <h3 className="scm-title">
         <span className="kicker">Discarded</span>
         <span className="tag">{git.discards.length}</span>

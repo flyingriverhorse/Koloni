@@ -156,12 +156,20 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await open.click()
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  // Stash: what changed is set aside - listed under Stashes with what git says of it - and Pop brings it back.
+  /** A menu of the bar - ⋯ (Git commands), ▾ (More ways to commit), Ask Orchestrator - and one of its entries picked. */
+  const command = async (menu: string, entry: string, role: 'menuitem' | 'menuitemcheckbox' = 'menuitem') => {
+    await bar.getByRole('button', { name: menu }).click()
+    await page.getByRole('menu', { name: menu }).getByRole(role, { name: entry, exact: true }).click()
+    if (role === 'menuitemcheckbox') await page.keyboard.press('Escape')
+  }
+
+  // Stash, from ⋯: what changed is set aside - listed under STASHES with what git says of it - and Pop brings it back.
   // (the bar sends no message of its own: git's "WIP on main: …" is the one listed)
-  await bar.locator('.scm-commit summary').click()
-  await bar.getByRole('button', { name: 'Stash changes' }).click()
-  const stashes = bar.getByRole('region', { name: 'Stashes' })
-  await expect(stashes.getByRole('listitem')).toHaveText([/^WIP on main: [0-9a-f]{7,} first/], READ)
+  await command('Git commands', 'Stash')
+  const stashes = bar.getByRole('group', { name: 'Stashes' })
+  await expect(stashes.locator('summary')).toHaveText(/^Stashes1WIP on main: [0-9a-f]{7,} first/, READ)
+  await stashes.locator('summary').click()
+  await expect(stashes.getByRole('listitem')).toHaveText([/^WIP on main: [0-9a-f]{7,} first/])
   await expect(changes.getByRole('listitem')).toHaveText(['.envsecret · diff hiddenU', 'notes.mdU'])
   // (as the last commit has it - in the line endings the server's git writes on this machine)
   expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi'\)\r?\n$/)
@@ -170,8 +178,6 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(stashes).toHaveCount(0)
   expect(git('stash', 'list')).toBe('')
   expect(readFileSync(path.join(REPO, 'hello.py'), 'utf8')).toMatch(/^print\('hi there'\)\r?\n$/)
-  // (More folded again, as it was)
-  await bar.locator('.scm-commit summary').click()
 
   // One file's diff opens in the Workspace on the canvas - wider than the bar, on the side of its list, titled with the
   // path, the side and the branch - its row marked as the one open. A click anywhere on the row past its name opens it
@@ -187,8 +193,10 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(workspace.locator('.view-where p')).toHaveText('hello.py · Changes · main')
   await expect(hello).toHaveAttribute('aria-current', 'true')
   await expect(bar.locator('.scm-diff')).toHaveCount(0)
+  // (wide, over the canvas - as an editor opens a diff in its main area: at least 1.5 times the bar, the chat open)
+  await expect(page.getByLabel('Message', { exact: true })).toBeAttached()
   const [diffBox, barBox] = [await workspace.boundingBox(), await bar.boundingBox()]
-  expect(diffBox?.width).toBeGreaterThan(barBox?.width as number)
+  expect(diffBox?.width).toBeGreaterThanOrEqual(1.5 * (barBox?.width as number))
   await expect(changes.getByRole('button', { name: '.env', exact: true })).toBeDisabled()
   // (a secret's row, clicked past its name: nothing - the diff open stays hello.py's)
   const envRow = changes.getByRole('listitem').filter({ hasText: '.env' })
@@ -254,9 +262,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
 
   // Committed by Ctrl+Enter in the message, as yourself and signed off (ticked, the main button says so); the main
   // button is then Sync Changes.
-  await bar.locator('.scm-commit summary').click()
-  await bar.getByRole('checkbox', { name: 'Sign off (Signed-off-by)' }).check()
-  await bar.locator('.scm-commit summary').click()
+  await command('More ways to commit', 'Sign off (Signed-off-by)', 'menuitemcheckbox')
   await expect(bar.getByRole('button', { name: 'Commit 1 staged · signed off' })).toBeEnabled()
   await message.press('Control+Enter')
   await expect(staged).toHaveCount(0)
@@ -265,8 +271,8 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   expect(git('log', '-1', '--format=%B')).toMatch(/^Signed-off-by: e2e <e2e@example\.com>$/m)
   expect(git('show', '--name-only', '--format=', 'HEAD')).toBe('hello.py')
   await expect(bar.getByRole('button', { name: 'Sync Changes ↑1 ↓0' })).toBeVisible(READ)
-  // History, opened: the branch's last commits, newest first - the one just made on top.
-  await bar.locator('.scm-history summary').click()
+  // The Graph, opened: the branch's last commits, newest first - the one just made on top.
+  await bar.getByRole('group', { name: 'Graph' }).locator('summary').click()
   const history = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
   await expect(history.first()).toContainText('Say hi there', READ)
   await expect(history.nth(1)).toContainText('first')
@@ -295,17 +301,43 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(menu).toHaveCount(0)
   await expect(ways).toBeFocused()
 
-  // One commit ahead of origin: Push, under More, says so, and asks once more before main - not now, nothing is sent.
+  // ⋯ in the head: every git command of the bar, by group, from the keyboard - each readable, in both themes.
+  const commands = bar.getByRole('button', { name: 'Git commands' })
+  await commands.focus()
+  await page.keyboard.press('Enter')
+  const all = page.getByRole('menu', { name: 'Git commands' })
+  await expect(all.locator('.scm-menu-head')).toHaveText(['Pull · Push', 'Commit', 'Changes', 'Branch', 'Stash'])
+  await page.keyboard.press('ArrowDown')
+  await expect(all.getByRole('menuitem', { name: 'Pull', exact: true })).toBeFocused()
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await all.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.screenshot({ path: path.join(SHOTS, 'commands-light.png') })
+  await page.keyboard.press('Escape')
+  await expect(commands).toBeFocused()
+  // Ask Orchestrator, beside it: the requests that fit how the repository stands.
+  await bar.getByRole('button', { name: 'Ask Orchestrator' }).click()
+  const asks = page.getByRole('menu', { name: 'Ask Orchestrator' })
+  await expect(asks.getByRole('menuitem', { name: 'Review before I push' })).toBeVisible()
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await asks.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.screenshot({ path: path.join(SHOTS, 'ask-light.png') })
+  await page.keyboard.press('Escape')
+
+  // One commit ahead of origin: ⋯'s Push asks once more before main - not now, and nothing is sent.
   await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
-  await bar.locator('.scm-commit summary').click()
-  await bar.getByRole('button', { name: 'Push ↑1' }).click()
+  await command('Git commands', 'Push')
   const toMain = bar.getByRole('alertdialog')
   await expect(toMain).toContainText('Push straight to main on origin?')
   await toMain.getByRole('button', { name: 'Not now' }).click()
   expect(git('rev-parse', 'origin/main')).toBe(git('rev-parse', 'HEAD~1'))
-  await bar.getByRole('button', { name: 'Fetch' }).click()
+  await command('Git commands', 'Fetch')
   await expect(bar.getByRole('status')).toBeVisible()
-  await bar.locator('.scm-commit summary').click()
 
   // A discard KOLONİ keeps, and brings back.
   await bar.getByRole('button', { name: 'Discard the changes in notes.md' }).click()
@@ -329,13 +361,11 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await bar.getByRole('alertdialog').getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(REPO, '.env'))).toBe(true)
 
-  // Undo the commit: its change is staged again.
-  await bar.getByText('More').click()
-  await bar.getByRole('button', { name: 'Undo last commit' }).click()
+  // Undo the commit, from ⋯: its change is staged again.
+  await command('Git commands', 'Undo the last commit')
   await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText([/^hello\.pyM/])
   expect(git('log', '-1', '--format=%s')).toBe('first')
   await expect(history.first()).toContainText('first', READ)
-  await bar.getByText('More').click()
 
   // Sync Changes: made again and one ahead, it pushes - asked once more before main, and sent with the yes.
   await message.fill('Say hi there')
@@ -375,9 +405,8 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   otherGit('add', 'later.md')
   otherGit('commit', '-q', '-m', 'From elsewhere')
   otherGit('push', '-q', 'origin', 'main')
-  await bar.getByText('More').click()
+  // (the Graph's ⇣)
   await bar.getByRole('button', { name: 'Fetch' }).click()
-  await bar.getByText('More').click()
   await bar.getByRole('button', { name: 'Sync Changes ↑0 ↓1' }).click({ timeout: READ.timeout })
   await expect(bar.getByRole('button', { name: 'Commit 0 staged' })).toBeVisible(READ)
   expect(git('log', '-1', '--format=%s')).toBe('From elsewhere')
@@ -390,6 +419,145 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await page.getByRole('button', { name: 'Close Source Control' }).click()
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Source Control/ })).toHaveAttribute('aria-pressed', 'false')
+})
+
+// The bar as the approved draft shows it (taslak 2, screen 2): a repository with a merged branch, a tag, a stash and
+// files staged, changed and new - its Graph drawn in lanes, a staged file's diff wide in the Workspace.
+const LOOK = `${REPO}-look`
+const lookGit = (...args: string[]) =>
+  execFileSync('git', args, {
+    cwd: LOOK,
+    env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+    stdio: 'pipe',
+  })
+    .toString()
+    .trim()
+
+test('Source Control as the draft has it: the Graph in lanes with branches and a tag, the stash, the diff wide', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  for (const folder of [LOOK, `${LOOK}-origin.git`]) rmSync(folder, { recursive: true, force: true })
+  mkdirSync(path.join(LOOK, 'tests'), { recursive: true })
+  writeFileSync(empty, '')
+  const put = (file: string, text: string) => writeFileSync(path.join(LOOK, file), text)
+  put('calc.py', 'def mean(values):\n    return sum(values) / len(values)\n')
+  put('README.md', '# calc\n')
+  lookGit('init', '-q', '-b', 'main')
+  lookGit('config', 'user.name', 'e2e')
+  lookGit('config', 'user.email', 'e2e@example.com')
+  lookGit('config', 'commit.gpgsign', 'false')
+  lookGit('add', '-A')
+  lookGit('commit', '-q', '-m', 'Set up the project')
+  lookGit('tag', 'v0.1')
+  lookGit('switch', '-q', '-c', 'feat/halve')
+  put('calc.py', 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    pass\n')
+  lookGit('commit', '-q', '-am', 'Add halve(x)')
+  lookGit('switch', '-q', 'main')
+  put('README.md', '# calc\n\nA small library.\n')
+  lookGit('commit', '-q', '-am', 'Describe the library')
+  lookGit('merge', '-q', '--no-ff', 'feat/halve', '-m', 'Merge feat/halve')
+  lookGit('init', '-q', '--bare', '-b', 'main', `${LOOK}-origin.git`)
+  lookGit('remote', 'add', 'origin', `${LOOK}-origin.git`)
+  lookGit('push', '-q', '-u', 'origin', 'main')
+  put('tests/test_calc.py', 'from calc import halve\n\n\ndef test_halve():\n    assert halve(4) == 2\n')
+  lookGit('add', 'tests/test_calc.py')
+  lookGit('commit', '-q', '-m', 'Add test_halve')
+  put('notes.md', 'for later\n')
+  lookGit('stash', 'push', '-q', '--include-untracked', '-m', 'for later')
+  put('calc.py', 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    return x / 2\n')
+  put('tests/test_more.py', 'def test_more():\n    assert True\n')
+  lookGit('add', 'calc.py', 'tests/test_more.py')
+  put('README.md', '# calc\n\nA small library: mean, halve.\n')
+  put('notes.md', 'a note\n')
+  put('.env', 'TOKEN=made-up-for-the-test\n')
+
+  const made = await page.request.post('/api/projects', { data: { root_path: LOOK }, headers: OWN })
+  expect(made.ok()).toBe(true)
+  const pid = (await made.json()).id
+  expect((await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })).ok()).toBe(true)
+  await page.goto('about:blank')
+  await page.goto(LINK)
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  const READ = { timeout: 15_000 }
+  const strip = page.getByRole('navigation', { name: 'Side bars' })
+  const opener = strip.getByRole('button', { name: /^Source Control/ })
+  await expect(opener).toBeVisible(READ)
+  if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
+  const bar = page.getByRole('complementary', { name: 'Source control' })
+  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveCount(2, READ)
+  await expect(bar.locator('.scm-branch')).toContainText('↑1 ↓0 · origin/main')
+  // The rows as the draft has them: the name, its folder, the letter.
+  await expect(bar.getByRole('region', { name: 'Staged changes' }).getByRole('listitem')).toHaveText([
+    'calc.pyM',
+    'test_more.pytestsA',
+  ])
+  // The sections under the lists, in the draft's order; the Graph opened: lanes that part and join, the refs.
+  await expect(bar.locator('details')).toHaveCount(3, READ)
+  expect(await bar.locator('details').evaluateAll(all => all.map(one => one.getAttribute('aria-label')))).toEqual([
+    'Branches',
+    'Stashes',
+    'Graph',
+  ])
+  await expect(bar.getByRole('group', { name: 'Stashes' }).locator('summary')).toHaveText(
+    /^Stashes1On main: for later$/,
+  )
+  await bar.getByRole('group', { name: 'Graph' }).locator('summary').click()
+  const commits = bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')
+  await expect(commits.locator('.scm-subject')).toHaveText(
+    [
+      'Add test_halve',
+      'Merge feat/halve',
+      /^(Describe the library|Add halve\(x\))$/,
+      /^(Describe the library|Add halve\(x\))$/,
+      'Set up the project',
+    ],
+    READ,
+  )
+  await expect(commits.nth(0).locator('.scm-ref-local')).toHaveText('branch main')
+  await expect(commits.nth(1).locator('.scm-ref-remote')).toHaveText('remote branch origin/main')
+  await expect(commits.nth(4).locator('.scm-ref-tag')).toHaveText('tag v0.1')
+  // (two lanes where the merged branch ran: the merge's dot draws its lines into both)
+  expect(await commits.nth(1).locator('svg path').count()).toBeGreaterThanOrEqual(3)
+  await expect(bar.locator('.scm-ref-local', { hasText: 'feat/halve' })).toHaveCount(1)
+  // A staged file's diff, wide, beside the bar.
+  await bar
+    .getByRole('region', { name: 'Staged changes' })
+    .getByRole('button', { name: 'calc.py', exact: true })
+    .click()
+  const workspace = page.getByRole('region', { name: 'Workspace' })
+  await expect(workspace.locator('.changes-body')).toContainText('return x / 2', READ)
+  await page.mouse.move(2, 2)
+  await bar.screenshot({ path: path.join(SHOTS, 'look-bar.png') })
+  // (with a message, the main button is on: as the draft shows it)
+  await bar.getByRole('textbox', { name: 'Commit message' }).fill('Add halve(x)')
+  await page.screenshot({ path: path.join(SHOTS, 'look-page.png') })
+  // Everything in it reads, in both themes - the filled button, the chips, the Graph's rows.
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    const pieces = await bar.evaluate(contrasts)
+    expect(pieces.length).toBeGreaterThanOrEqual(20)
+    expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // ⋯ open, and Ask Orchestrator open.
+  await bar.getByRole('button', { name: 'Git commands' }).click()
+  await expect(
+    page.getByRole('menu', { name: 'Git commands' }).getByRole('menuitem', { name: 'Pop the newest stash' }),
+  ).toBeVisible()
+  await page.screenshot({ path: path.join(SHOTS, 'look-commands.png') })
+  await page.keyboard.press('Escape')
+  await bar.getByRole('button', { name: 'Ask Orchestrator' }).click()
+  await expect(page.getByRole('menu', { name: 'Ask Orchestrator' })).toBeVisible()
+  await page.screenshot({ path: path.join(SHOTS, 'look-ask.png') })
+  await page.keyboard.press('Escape')
+  // At 700 px nothing scrolls sideways.
+  await page.setViewportSize({ width: 700, height: 800 })
+  if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
+  await expect(bar).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+    false,
+  )
 })
 
 // The Orchestrator's git tool, on a repository of its own beside the bar's.

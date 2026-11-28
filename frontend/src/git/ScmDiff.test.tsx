@@ -104,3 +104,20 @@ it("closes as the bar says it has nothing left on that side, and as the Workspac
   expect(useScm.getState().diff).toBeNull()
   expect(within(tabs()).queryByRole('tab')).toBeNull()
 })
+
+it('opens wide, over the canvas, as an editor opens a diff in its main area - Shrink puts it back, Expand again', async () => {
+  const onExpand = vi.fn()
+  render(<FilesWindow {...props({ onExpand })} />)
+  const window = screen.getByRole('region', { name: 'Workspace' })
+  await screen.findByText(/new line of/)
+  expect(window).toHaveClass('view-panel-wide')
+  await userEvent.click(screen.getByRole('button', { name: 'Shrink workspace' }))
+  expect(window).not.toHaveClass('view-panel-wide')
+  await userEvent.click(screen.getByRole('button', { name: 'Expand workspace' }))
+  expect(window).toHaveClass('view-panel-wide')
+  // (the window's own Expand is the chat's to keep: not asked for this)
+  expect(onExpand).not.toHaveBeenCalled()
+  // Another tab of it: as the window was.
+  act(() => useScm.setState({ diff: null }))
+  expect(window).not.toHaveClass('view-panel-wide')
+})
