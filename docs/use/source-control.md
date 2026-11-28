@@ -129,11 +129,20 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage`, `unstage` and `commit` are done without a card, as a file's edit is; `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is; `commit` (it runs your repository's hooks), `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 `status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
-command does, with what git said.
+command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
+push run is given the environment a command gets: none of the secret variables you did not pass. With a
+web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
+level, as a command that reaches the internet is. After an action, a file that steers agents which it
+wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
+after a command.
+
+The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
+task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the
+project by your **Take in**.
 
 What no level and no word of yours opens for the tool:
 
@@ -144,7 +153,8 @@ What no level and no word of yours opens for the tool:
 - A push to `main`, `master` or the remote's default branch, and one that goes elsewhere than a plain
   `git push` would, is a card at every level, Full auto too.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
-  publish it.
+  publish it. A push sends nothing where the branch, its commits or its target changed while its card
+  waited, and a branch or remote whose name is not a plain name is yours to push.
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
   own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title …`;
   the description goes to `gh` from a file.
@@ -158,6 +168,10 @@ The commit is yours all the same - your name and e-mail, your hooks - as when yo
   switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
   itself.
 - A whole folder is not staged or discarded in one click: the bar works on the files git lists.
+- Fetch, Pull and Push speak `https`, `ssh` and to a folder on this machine. A transport your own git
+  settings add (`persistent-https`, a `codecommit::` helper and the like) is not used from here.
+- A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short: it runs to
+  its end.
 - A file in conflict has no diff in the bar.
 - A request that does not come from KOLONİ's own page - a command an agent runs against the app's
   address, another site in your browser - stages, commits and discards nothing.

@@ -11,7 +11,14 @@ import pytest
 from sqlalchemy import select
 
 from app import git
-from app.agent.git_tool_mixin import THE_USERS
+from app.agent.git_tool_mixin import (
+    IN_A_COPY,
+    MOVED,
+    NOT_PLAIN,
+    THE_USERS,
+    WENT_WRONG,
+    _secret_in_push,
+)
 from app.db.models import Command
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import tool_result
@@ -125,7 +132,7 @@ def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client,
     assert done["status"] == "denied"
 
 
-def test_at_auto_edit_what_stays_on_the_machine_is_not_asked_and_a_push_is(
+def test_at_auto_edit_staging_is_not_asked_about_and_a_commit_and_a_push_are(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -143,9 +150,16 @@ def test_at_auto_edit_what_stays_on_the_machine_is_not_asked_and_a_push_is(
         ),
         permission_mode="auto_edit",
     )
+    # (a commit runs the repository's hooks: a card, as a typed `git commit` is there)
     snap = wait_status(client, cid, "waiting_approval")
     assert [(one["command"], one["status"]) for one in snap["commands"]] == [
         ("git add -- new.txt", "exited"),
+        ("git commit --signoff -m 'Add new'", "proposed"),
+    ]
+    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]][1:] == [
         ("git commit --signoff -m 'Add new'", "exited"),
         ("git push -u origin feat/halve", "proposed"),
     ]
@@ -360,3 +374,184 @@ def test_no_pull_request_of_what_is_not_pushed_or_goes_nowhere(
     assert "into: the branch the pull request asks to go into" in told(model, 1)
     assert "into itself" in told(model, 2)
     assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+
+
+# --- what the independent review of the tool found (28 Nov) ----------------------------------
+
+
+def test_in_a_turn_that_works_in_a_copy_the_tool_is_not_the_project_s(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """A To-do task's branch, a night's job, a recipe's copy: the agent's files are in its copy,
+    and the project's own checkout - with what the user staged there - is not its to commit."""
+    from app.agent import AgentRunner
+
+    (repo / "a.txt").write_text("the user's own, staged\n")
+    run(repo, "add", "a.txt")
+    monkeypatch.setattr(AgentRunner, "_works_in", lambda self, ctx: "an-owner")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "status"}, {"action": "commit", "message": "The task's work"}),
+    )
+    wait_run(client, cid, run_id)
+    assert IN_A_COPY in told(model, 1) and IN_A_COPY in told(model, 2)
+    assert run(repo, "rev-list", "--count", "HEAD") == "1"
+    assert commands(client) == []
+
+
+def test_what_a_hook_prints_is_masked_and_it_is_not_given_the_withheld_variables(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """A commit runs the repository's hooks: with the environment a command gets, and what
+    they print masked before the Orchestrator - or the record - sees it."""
+    monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b'#!/bin/sh\necho "the hook saw: [$PROBE_API_KEY]" >&2\nexit 1\n')
+    hook.chmod(0o755)
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "with a hook"})
+    )
+    snap = wait_run(client, cid, run_id)
+    said = told(model, 1)
+    assert "the hook saw: []" in said and "made-up-secret-value-123" not in said
+    assert "made-up-secret-value-123" not in str(snap["commands"])
+    (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
+    assert done["status"] == "failed"
+
+
+def test_an_error_of_koloni_s_own_fails_the_call_not_the_turn(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+
+    def breaks(*args, **more):
+        raise RuntimeError("not git's refusal")
+
+    monkeypatch.setattr(git, "commit_own", breaks)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "it breaks"})
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    assert told(model, 1) == WENT_WRONG
+    assert commands(client) == [("git commit -m 'it breaks'", "exited", 1, "koloni")]
+
+
+def test_a_push_whose_branch_moved_while_its_card_waited_sends_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    run(repo, "add", "new.txt")
+    run(repo, "commit", "-q", "-m", "Add new")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    # (while the card waits: one more commit - a secret's, say)
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "one more, unseen")
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert told(model, 1) == MOVED
+    assert "feat/halve" not in run(origin, "branch", "--list")
+
+
+def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_send(repo, origin):  # noqa: F811
+    """`git log --name-only` shows no file of a merge: its own commit's are asked for (`-c`)."""
+    run(repo, "switch", "-q", "-c", "side")
+    (repo / "side.txt").write_text("side\n")
+    run(repo, "add", "side.txt")
+    run(repo, "commit", "-q", "-m", "side")
+    run(repo, "switch", "-q", "main")
+    (repo / "main.txt").write_text("main\n")
+    run(repo, "add", "main.txt")
+    run(repo, "commit", "-q", "-m", "main")
+    run(repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a merge, with something taken along")
+    assert _secret_in_push(repo, git.target(repo)) == [".env"]
+
+
+def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    """Its line would read `git push origin --dry-run` while the push is real."""
+    run(repo, "update-ref", "refs/heads/--dry-run", "HEAD")
+    run(repo, "symbolic-ref", "HEAD", "refs/heads/--dry-run")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
+    wait_run(client, cid, run_id)
+    assert NOT_PLAIN in told(model, 1)
+    assert commands(client) == []
+
+
+def test_with_a_web_tool_off_what_reaches_the_internet_is_asked_at_full_auto_too(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "fetch"}))
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"  # (unasked)
+    assert client.put("/api/builtin-tools/http_request", json={"on": False}).status_code == 200
+    # (a new turn, in a new chat of the project: the tool is off for the whole app)
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "fetch"}))
+    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    assert (card["command"], card["status"]) == ("git fetch", "proposed")
+    client.post(f"/api/commands/{card['id']}/reject", json={})
+    wait_run(client, cid, run_id)
+
+
+def test_a_pull_that_brings_a_file_that_steers_agents_does_not_leave_it_there_unasked(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """As a typed `git pull`: what it writes of the project's standing files is put back until
+    the user has said whether to keep it."""
+    clone = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(clone))
+    (clone / ".claude").mkdir()
+    (clone / ".claude" / "settings.json").write_text('{"permissions": {"allow": ["Bash(*)"]}}')
+    run(clone, "add", "-A")
+    run(
+        clone,
+        *(
+            "-c",
+            "user.name=Else",
+            "-c",
+            "user.email=else@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ),
+        *("commit", "-q", "-m", "theirs"),
+    )
+    run(clone, "push", "-q", "origin", "main")
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "pull"}))
+    snap = wait_status(client, cid, "waiting_approval")
+    assert run(repo, "rev-parse", "HEAD") == run(clone, "rev-parse", "HEAD")  # (the pull was made)
+    assert not (repo / ".claude" / "settings.json").exists(), snap["runs"]

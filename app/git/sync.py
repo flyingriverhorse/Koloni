@@ -128,11 +128,15 @@ def pull(project: Path, rebase: bool = False) -> str:
     aborted (`ABORTED`, with git's words) - the bar has no way to go on with one - and the
     branch is as it was."""
     git, folder = core.repository(project)
+    # (Looked at before it is tried: the rebase aborted below is this pull's own, never one the
+    # user had under way.)
+    if under_way := core._under_way(folder):
+        raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
     how = ["--rebase"] if rebase else ["--ff-only"]
+    # (git before 2.27 takes --no-autostash with --rebase alone)
+    plain = [] if not rebase and core._version(git)[1] < (2, 27) else ["--no-autostash"]
     try:
-        return core._ran(
-            project, git, "pull", "pull", *how, "--no-autostash", "--no-recurse-submodules"
-        )
+        return core._ran(project, git, "pull", "pull", *how, *plain, "--no-recurse-submodules")
     except core.Refused as refused:
         if not rebase or core._under_way(folder) != "a rebase":
             raise

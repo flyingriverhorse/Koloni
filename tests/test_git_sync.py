@@ -253,8 +253,33 @@ def test_a_pull_stashes_nothing_whatever_the_repository_s_settings_say(repo, oth
 def test_a_password_in_an_address_is_not_repeated(repo, tmp_path):
     gone = (tmp_path / "not-there.git").as_posix()
     run(repo, "remote", "add", "origin", f"file://user:made-up-token@{gone}")
-    said = refused(git.fetch, repo)
-    assert "made-up-token" not in said and "//***@" in said
+    # (whether git repeats the address's sign-in part at all is the system's: only that the
+    # token is not there is asked of the run - the mask itself, of a line as git writes one)
+    assert "made-up-token" not in refused(git.fetch, repo)
+    line = "fatal: unable to access 'https://user:made-up-token@example.com/o/r.git/'"
+    assert git._IN_AN_ADDRESS.sub("//***@", line) == (
+        "fatal: unable to access 'https://***@example.com/o/r.git/'"
+    )
+
+
+def test_a_pull_leaves_a_rebase_it_did_not_start_as_it_is(repo, other):
+    """The user's own rebase, a conflict resolved by hand and staged: a pull refuses, and
+    aborts nothing."""
+    theirs = other("a.txt")
+    (repo / "a.txt").write_bytes(b"ours\n")
+    run(repo, "commit", "-q", "-am", "ours")
+    run(repo, "fetch", "-q", "origin")
+    assert subprocess.run(
+        ["git", "rebase", "origin/main"], cwd=repo, capture_output=True
+    ).returncode
+    (repo / "a.txt").write_bytes(b"resolved by hand\n")
+    run(repo, "add", "a.txt")
+    for rebase in (True, False):
+        assert "a rebase is under way" in refused(git.pull, repo, rebase=rebase)
+    seen = git.state(repo)
+    assert seen["under_way"] == "a rebase" and [one["path"] for one in seen["staged"]] == ["a.txt"]
+    assert (repo / "a.txt").read_bytes() == b"resolved by hand\n"
+    assert run(repo, "rev-parse", "origin/main") == theirs
 
 
 def test_a_remote_s_name_that_reads_like_an_option_is_a_name(repo, tmp_path):

@@ -18,6 +18,7 @@ constant made of another, is read once, when its module is imported - as it alwa
 """
 
 import contextlib
+import contextvars
 import os
 import re
 import shutil
@@ -108,14 +109,26 @@ def run(
     return process.returncode, out, err
 
 
+# The names of the environment's variables a git started for an agent's doing is not given - the
+# secret ones a command is not given either (`commands.held_back`): a hook, a filter or a
+# credential helper it runs would read them, and what they print goes to the agent. Set for the
+# call (`GitToolMixin`); empty for a look of KOLONİ's own and for the user's own click.
+WITHHELD: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar(
+    "WITHHELD", default=frozenset()
+)
+
+
 def _started(
     argv: list[str], cwd: Path, stdin: int, stderr: int, program: str, more: dict[str, str]
 ) -> tuple[subprocess.Popen, Job | None]:
     """git started as `run` starts it, its output piped: the process, and its job (Windows)."""
+    withheld = WITHHELD.get()
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.upper().startswith("KOLONI_") and key.upper() not in _ELSEWHERE
+        if not key.upper().startswith("KOLONI_")
+        and key.upper() not in _ELSEWHERE
+        and key not in withheld
     }
     # (Windows looks for a program in the folder it is started in first: not here. And
     # a look at the user's repository takes no lock it could do without: it neither
