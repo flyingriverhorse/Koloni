@@ -41,10 +41,21 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# The actions that change the index alone and run no program of the repository's: at Auto-edit they
-# are not asked about, as a file's edit is not. (Not commit: it runs the repository's hooks - a
-# typed `git commit` is a card there too.)
+# The actions that change the index alone: at Auto-edit they are not asked about, as a file's edit
+# is not - and so they are done with none of the repository's hooks (a `post-index-change` hook
+# would run unasked). (Not commit: it runs the repository's hooks - a typed `git commit` is a card
+# there too.)
 LOCAL = frozenset({"stage", "unstage"})
+# What a fetch, a pull and a push sign in with, of the variables a command is not given: the
+# tool's git keeps these - an ssh agent's socket is no secret by itself, and without it the push
+# the user approved cannot be made. Tokens stay withheld.
+SIGN_IN = frozenset(
+    {"SSH_AUTH_SOCK", "SSH_AGENT_PID", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_SSH", "GIT_SSH_COMMAND"}
+)
+NOT_SIGNED_IN = (
+    "\n(The tool's git is not given the secret variables of the environment a command is not "
+    "given: if the sign-in is a token there, the user does this themselves in Source Control.)"
+)
 IN_A_COPY = (
     "git is not available in a turn that works in a copy of the project: the tool works on the "
     "project's own repository, and this turn's work reaches it by the user's Take in"
@@ -176,13 +187,26 @@ class GitToolMixin:
         allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
         if not allowed:
             return "denied", said
+        return await self._git_done(ctx, call_id, action, line, command_id, run)
+
+    async def _git_done(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        action: str,
+        line: str,
+        command_id: str,
+        run: Callable[[], str],
+    ) -> tuple[str, str]:
+        """An action that may run, done: its call's status and what git said, its command's
+        row closed, and the look at the project's standing files after it."""
         # K-yazma-denetimi, as a command's: the project's standing files as they are before it,
         # and after it what it wrote of them (a pull brings a remote's `.claude/settings.json`) is
         # put back until the user has said whether to keep it.
         await self._keeps_answered(ctx)
         since = time.monotonic()
-        before = await asyncio.to_thread(standing_files, ctx.root)
-        withheld = self._git_withheld(ctx)
+        before = await asyncio.to_thread(standing_files, ctx.root or ".")
+        withheld = self._git_withheld(ctx, action)
 
         def do() -> str:
             token = git.WITHHELD.set(withheld)
@@ -193,11 +217,14 @@ class GitToolMixin:
 
         ran, code, done = False, 1, WENT_WRONG
         try:
-            # (what git and the repository's programs said, each secret KOLONİ knows masked)
+            # (what git and the repository's programs said, each secret KOLONİ itself knows
+            # masked; a secret variable of the environment they were not given: `WITHHELD`)
             code, done = 0, raw.hidden(await asyncio.to_thread(do))
             ran = True
         except git.Refused as refused:
             ran, done = True, raw.hidden(str(refused))
+            if action in ("fetch", "pull", "push") and withheld:
+                done += NOT_SIGNED_IN
         except Exception:  # (an error of KOLONİ's own: the call fails, not the turn)
             log.exception("run %s: the git tool's %s", ctx.run_id, action)
         finally:
@@ -208,16 +235,25 @@ class GitToolMixin:
             await self._own_command_looked(ctx, call_id, line, before, since, ran, True)
         return ("succeeded" if code == 0 else "failed"), done
 
-    def _git_withheld(self: "AgentRunner", ctx: Ctx) -> frozenset[str]:
+    def _git_withheld(self: "AgentRunner", ctx: Ctx, action: str) -> frozenset[str]:
         """The environment's secret variables a command of this project is not given
-        (`commands.held_back`, the project's `pass_env` let through): nor is the tool's git."""
+        (`commands.held_back`, the project's `pass_env` let through): nor is the tool's git - a
+        hook, a filter or a helper it runs would read them, and what they print goes to the
+        agent. But: what a fetch, a pull and a push sign in with (`SIGN_IN`) stays; and a pull
+        request is opened with the whole environment - gh runs no program of the repository's
+        (its hooks folder is an empty one), and the user's sign-in to gh may be a token there."""
+        if action == "pull_request":
+            return frozenset()
         with self._factory() as session:
             passed = session.scalar(
                 select(Project.pass_env)
                 .join(Conversation, Conversation.project_id == Project.id)
                 .where(Conversation.id == ctx.cid)
             )
-        return frozenset(held_back(os.environ, passed))
+        held = frozenset(held_back(os.environ, passed))
+        if action in ("fetch", "pull", "push"):
+            return frozenset(name for name in held if name.upper() not in SIGN_IN)
+        return held
 
     def _git_planned(
         self: "AgentRunner", root: Path, action: str, args: dict
@@ -253,7 +289,7 @@ class GitToolMixin:
         if action == "unstage":
 
             def unstage() -> str:
-                git.unstage(root, paths)
+                git.unstage(root, paths, self.settings.runtime_root / "no-hooks")
                 return f"Unstaged {len(paths)}: {', '.join(paths)}"
 
             return _line("git", "restore", "--staged", "--", *paths), False, unstage
@@ -268,7 +304,8 @@ class GitToolMixin:
             )
 
         def stage() -> str:
-            later = git.stage(root, take)  # (one that became a secret's link meanwhile)
+            # (`later`: one that became a secret's link meanwhile)
+            later = git.stage(root, take, no_hooks=self.settings.runtime_root / "no-hooks")
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
             out = [*left, *later]
@@ -378,7 +415,8 @@ class GitToolMixin:
             raise ToolError("into: the branch the pull request asks to go into, by its plain name")
         if into == to["branch"]:
             raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
-        subject = " ".join(title.split())
+        # (what goes out to GitHub: each secret KOLONİ knows masked, as what an agent says is)
+        subject, body = raw.hidden(" ".join(title.split())), raw.hidden(body)
 
         def open_it() -> str:
             url = git.open_pr(
@@ -393,7 +431,12 @@ class GitToolMixin:
             return f"Opened {url}"
 
         words = ["gh", "pr", "create", "--head", to["branch"], "--base", into]
-        return _line(*words, "--title", _subject(subject)), False, open_it
+        # (the title after "=", as gh is given it: one that starts with a dash is no option; the
+        # description is no word of a line - the line says that one goes along, and how long)
+        words.append(f"--title={_subject(subject)}")
+        if body:
+            words.append(f"--body=({len(body)} characters, not shown here)")
+        return _line(*words), False, open_it
 
     async def _git_gate(
         self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool

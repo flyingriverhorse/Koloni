@@ -16,6 +16,7 @@ import re
 import stat
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TypedDict
 
@@ -292,6 +293,19 @@ def _only_those(project: Path, git: str, asked: list[str]) -> None:
         raise core.Refused(core.BECAME_A_FOLDER)
 
 
+@contextlib.contextmanager
+def _hookless(no_hooks: Path | None) -> Iterator[tuple[str, ...]]:
+    """git's options for a run with none of the repository's hooks - its hooks folder an empty
+    one, made in `no_hooks` (a folder of KOLONİ's) for this alone; none where `no_hooks` is None:
+    the user's own click runs their hooks."""
+    if no_hooks is None:
+        yield ()
+        return
+    no_hooks.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
+        yield ("-c", f"core.hooksPath={empty}")
+
+
 def sorted_to_stage(
     project: Path, paths: list[str], secrets_too: bool = False
 ) -> tuple[list[str], list[str]]:
@@ -308,31 +322,37 @@ def sorted_to_stage(
     return [path for path in paths if path not in left], left
 
 
-def stage(project: Path, paths: list[str], secrets_too: bool = False) -> list[str]:
+def stage(
+    project: Path, paths: list[str], secrets_too: bool = False, no_hooks: Path | None = None
+) -> list[str]:
     """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
     resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
     through no link. A secret by its name, and a file that has another name elsewhere (a hard
     link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
-    asked: the paths left out."""
+    asked: the paths left out. `no_hooks`: without the repository's hooks (`_hookless`: a
+    `post-index-change` hook runs at every add) - for a stage nobody was asked about."""
     take, left = core.sorted_to_stage(project, paths, secrets_too)
     if take:
         git, _folder = core.repository(project)
-        core._done(project, git, "add", take, "add", "--all")
+        with core._hookless(no_hooks) as hooks:
+            core._done(project, git, "add", take, *hooks, "add", "--all")
         core._only_those(project, git, take)
     return left
 
 
-def unstage(project: Path, paths: list[str]) -> None:
+def unstage(project: Path, paths: list[str], no_hooks: Path | None = None) -> None:
     """Take these files out of what is staged (each one `state` lists as staged, or a renamed
-    one's old name); the folder's files stay as they are."""
+    one's old name); the folder's files stay as they are. `no_hooks`: as `stage`'s."""
     paths, _secret = core._listed_in(project, paths, "staged")
     if not paths:
         return
     git, _folder = core.repository(project)
-    if core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")[0] == 0:
-        core._done(project, git, "restore --staged", paths, "restore", "--staged")
-    else:  # (no commit yet: nothing to restore from - and `rm --cached` refuses a changed file)
-        core._done(project, git, "reset", paths, "reset", "-q")
+    born = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")[0] == 0
+    with core._hookless(no_hooks) as hooks:
+        if born:
+            core._done(project, git, "restore --staged", paths, *hooks, "restore", "--staged")
+        else:  # (no commit yet: nothing to restore from - `rm --cached` refuses a changed file)
+            core._done(project, git, "reset", paths, *hooks, "reset", "-q")
 
 
 def _inside(project: Path, rel: str, last_too: bool = True) -> Path:

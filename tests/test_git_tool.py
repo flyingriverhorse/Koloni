@@ -325,7 +325,11 @@ def test_a_pull_request_is_a_card_at_ask_and_opened_with_the_users_gh(
         permission_mode="ask",
     )
     card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert card["command"] == "gh pr create --head feat/halve --base main --title 'Add halve(x)'"
+    # (the description is no word of the line: the line says that one goes along, and how long)
+    assert card["command"] == (
+        "gh pr create --head feat/halve --base main '--title=Add halve(x)' "
+        f"'--body=({len(body)} characters, not shown here)'"
+    )
     assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
     client.post(f"/api/commands/{card['id']}/approve", json={})
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
@@ -555,3 +559,128 @@ def test_a_pull_that_brings_a_file_that_steers_agents_does_not_leave_it_there_un
     snap = wait_status(client, cid, "waiting_approval")
     assert run(repo, "rev-parse", "HEAD") == run(clone, "rev-parse", "HEAD")  # (the pull was made)
     assert not (repo / ".claude" / "settings.json").exists(), snap["runs"]
+
+
+# --- what the re-check of the tool found (28 Nov) --------------------------------------------
+
+
+def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_run, repo):  # noqa: F811
+    """At Auto-edit a stage is not asked about: so no program of the repository's runs with it.
+    (The user's own click in the bar runs their hooks, as a commit does.)"""
+    hook = repo / ".git" / "hooks" / "post-index-change"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b"#!/bin/sh\necho ran >> hook-ran.txt\n")
+    hook.chmod(0o755)
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new.txt"]},
+            {"action": "unstage", "paths": ["new.txt"]},
+        ),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Staged 1: new.txt" and told(model, 2) == "Unstaged 1: new.txt"
+    assert not (repo / "hook-ran.txt").exists()
+    assert [(status, code) for _line, status, code, _by in commands(client)] == [
+        ("exited", 0),
+        ("exited", 0),
+    ]
+
+
+def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("changed\n")
+    run(repo, "add", "a.txt")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "commit", "message": "Change a"}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    assert "a secret by its name is staged now" in told(model, 1)
+    assert run(repo, "rev-list", "--count", "HEAD") == "1"
+
+
+def test_a_push_keeps_what_it_signs_in_with_and_no_token(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    monkeypatch,
+):
+    """A pre-push hook stands in for whatever the push runs: it is given the ssh agent's
+    socket (without it the push the user said yes to cannot be made), and no token."""
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/made/up/agent.sock")
+    monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
+    hook = repo / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(b'#!/bin/sh\necho "sock=[$SSH_AUTH_SOCK] key=[$PROBE_API_KEY]" >&2\nexit 1\n')
+    hook.chmod(0o755)
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    run(repo, "add", "new.txt")
+    run(repo, "commit", "-q", "-m", "Add new")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="ask"
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    said = told(model, 1)
+    assert "sock=[/made/up/agent.sock] key=[]" in said
+    assert "The tool's git is not given the secret variables" in said  # (why a sign-in may fail)
+
+
+def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    on_github,
+    monkeypatch,
+    tmp_path,
+):
+    """gh runs no program of the repository's: the user's sign-in to gh - a token in the
+    environment, maybe - is its to use. What is sent is masked of each secret KOLONİ knows."""
+    from app import raw
+
+    seen = tmp_path / "gh-env.txt"
+    fake = tmp_path / "fake_gh.py"
+    fake.write_text(
+        FAKE_GH.replace(
+            'if args[:2] == ["pr", "create"]:',
+            'if args[:2] == ["pr", "create"]:\n'
+            f'    open(r"{seen}", "w").write(os.environ.get("GH_TOKEN", "none") + "|" + "|".join(args))',
+        )
+    )
+    monkeypatch.setenv("GH_TOKEN", "made-up-gh-token")
+    monkeypatch.setattr(raw, "hidden", lambda text: text.replace("s3cr3t-in-koloni", "***"))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {
+                "action": "pull_request",
+                "title": "-web: s3cr3t-in-koloni",
+                "body": "It holds s3cr3t-in-koloni.",
+            }
+        ),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    # (the title after "=": one that starts with a dash is no option on the line either)
+    assert "'--title=-web: ???'" in card["command"] and "s3cr3t" not in card["command"]
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    wait_run(client, cid, run_id)
+    token, *sent = seen.read_text().split("|")
+    assert token == "made-up-gh-token"
+    assert "--title=-web: ***" in sent and "s3cr3t-in-koloni" not in "|".join(sent)
+    body_file = next(one for one in sent if one.startswith("--body-file="))
+    assert body_file  # (its text was masked before it was written: read by the stand-in below)

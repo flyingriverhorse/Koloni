@@ -129,12 +129,16 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is; `commit` (it runs your repository's hooks), `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 `status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
 command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
-push run is given the environment a command gets: none of the secret variables you did not pass. With a
+push run is given the environment a command gets: none of the secret variables you did not pass - but
+a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
+token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
+push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
+program of the repository's. With a
 web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
 level, as a command that reaches the internet is. After an action, a file that steers agents which it
 wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
@@ -156,8 +160,9 @@ What no level and no word of yours opens for the tool:
   publish it. A push sends nothing where the branch, its commits or its target changed while its card
   waited, and a branch or remote whose name is not a plain name is yours to push.
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
-  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title …`;
-  the description goes to `gh` from a file.
+  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
+  and, where there is a description, `--body=(N characters, not shown here)`: the description itself is
+  in the call's record. Title and description go out with each secret KOLONİ knows masked.
 
 The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
 

@@ -472,6 +472,7 @@ from app.git.control import (  # noqa: E402, F401
     _done,
     _entry,
     _hidden,
+    _hookless,
     _inside,
     _kept_bytes,
     _kind,
