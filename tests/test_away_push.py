@@ -20,6 +20,7 @@ from app.agent.away_branch_mixin import (
     ASKED,
     ASKED_PR,
     CHECKS_NOT_GREEN,
+    JOB_ONLY,
     JUDGE_NONE,
     JUDGE_NOT_ASKED,
     JUDGE_OFF,
@@ -863,8 +864,11 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
     # the tool only took the ask: no card, no command, nothing promised - and no other action
     assert git_calls(client, job) == [
         ("succeeded", ASKED.format(branch=name)),
-        ("failed", f"error: {IN_A_COPY}"),
+        # (told what the tool takes in a job - seen live: the plain "not available in a copy"
+        # made a job's Orchestrator give the push up)
+        ("failed", f"error: {JOB_ONLY.format(branch=name)}"),
     ]
+    assert "push and pull_request" in JOB_ONLY and JOB_ONLY != IN_A_COPY
     assert not [one for one in commands_in(client, cid) if one["command"].startswith("git")]
     # ...the judge was asked the night's question once, of a push - of your words alone, newest
     # first (the task you wrote after your message), never the branch's name (KOLONİ's, not yours)
