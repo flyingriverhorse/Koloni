@@ -20,6 +20,9 @@ Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press th
 - **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
   **Mark as resolved** (the `+` on its row) stages it.
 - **Discarded**: what you threw away from the bar and can still bring back.
+- **Stashes**: what you set aside, while there is any ([Stashes](#stashes)).
+- **History**, folded until you open it: the branch's last 30 commits, newest first - short id,
+  subject, who and when, and the branches and tags that point at each. Read only.
 
 Each file has one letter: **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had),
 **U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
@@ -201,7 +204,8 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
 
 ## Where it stops
 
-- No tags, merges, rebases of your own or history in the bar or in the Orchestrator's tool
+- No tags, merges, rebases of your own, graph of all branches or a commit's own diff in the bar or in
+  the Orchestrator's tool
   yet, no deleting or renaming of a branch, and no force push. The branch is
   switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
   itself.

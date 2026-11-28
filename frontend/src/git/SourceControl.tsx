@@ -1,7 +1,7 @@
 import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
+import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
@@ -332,6 +332,7 @@ function Repository({
       )}
       <Discards git={git} actions={actions} />
       <Stashes projectId={projectId} git={git} stamp={stamp} actions={actions} ask={ask} />
+      <History projectId={projectId} stamp={stamp} />
     </>
   )
 }
@@ -765,6 +766,57 @@ function Stashes({
         ))}
       </ul>
     </section>
+  )
+}
+
+/** How many commits the History section reads. */
+const HISTORY = 30
+
+/**
+ * History, folded until asked for: the branch's last commits, newest first - short id, subject, who and when, and the
+ * branches and tags that point at it. Read only; what a commit says of itself is its author's words, shown as text.
+ */
+function History({ projectId, stamp }: { projectId: string; stamp: string }) {
+  const [open, setOpen] = useState(false)
+  const [read, setRead] = useState<GitCommitRow[] | { failed: string } | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let gone = false
+    api.get<GitCommitRow[] | null>(`/projects/${projectId}/git/log?most=${HISTORY}`).then(
+      found => !gone && setRead(found ?? []),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, open, stamp])
+  return (
+    <details className="scm-more scm-history" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>History</summary>
+      {read && 'failed' in read && <p className="muted scm-note">{read.failed}</p>}
+      {Array.isArray(read) && read.length === 0 && <p className="muted scm-note">No commit yet.</p>}
+      {Array.isArray(read) && read.length > 0 && (
+        <ol aria-label="The last commits">
+          {read.map(one => (
+            <li key={one.sha}>
+              <span className="mono muted" title={one.sha}>
+                {one.sha.slice(0, 7)}
+              </span>{' '}
+              <span className="scm-subject">{one.subject}</span>
+              {one.refs.map(ref => (
+                <span key={ref} className="tag">
+                  {ref}
+                </span>
+              ))}
+              <small className="muted">
+                {one.author}
+                {one.at !== null && ` · ${when(new Date(one.at * 1000).toISOString())}`}
+              </small>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
   )
 }
 

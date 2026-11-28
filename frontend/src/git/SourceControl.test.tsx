@@ -442,3 +442,44 @@ describe('stashes in the bar', () => {
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/drop', { sha: stash.sha })
   })
 })
+
+describe('History in the bar', () => {
+  it('is read only once it is opened, and lists the last commits with what points at them', async () => {
+    const commits = [
+      {
+        sha: 'a91c2e0' + '0'.repeat(33),
+        parents: ['3be71f4'],
+        at: 1764300000,
+        author: 'The User',
+        refs: ['main', 'HEAD'],
+        subject: 'Add test_halve',
+      },
+      {
+        sha: '3be71f4' + '0'.repeat(33),
+        parents: [],
+        at: null,
+        author: 'Coder',
+        refs: [],
+        subject: '<b>Add halve(x)</b>',
+      },
+    ]
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path.includes('/git/log')) return commits as never
+      return state() as never
+    })
+    useScm.setState({ open: true })
+    render(<SourceControl projectId="p1" />)
+    const summary = await screen.findByText('History')
+    expect(get.mock.calls.filter(([path]) => String(path).includes('/git/log'))).toEqual([])
+    await userEvent.click(summary)
+    const list = await screen.findByRole('list', { name: 'The last commits' })
+    expect(get).toHaveBeenCalledWith('/projects/p1/git/log?most=30')
+    const [newest, oldest] = within(list).getAllByRole('listitem')
+    expect(newest).toHaveTextContent('a91c2e0 Add test_halve')
+    expect(within(newest).getByText('main')).toBeInTheDocument()
+    expect(newest).toHaveTextContent('The User ·')
+    // (a commit's own words are text, whatever they look like)
+    expect(oldest).toHaveTextContent('<b>Add halve(x)</b>')
+    expect(oldest.querySelector('b')).toBeNull()
+  })
+})
