@@ -368,10 +368,10 @@ class GitToolMixin:
 
     def _git_planned(
         self: "AgentRunner", root: Path, action: str, args: dict
-    ) -> tuple[str, bool, Callable[[], str]]:
+    ) -> tuple[str, bool | str, Callable[[], str]]:
         """What an action is, before anyone is asked: the command line it stands for, whether it
-        is asked about at every level, and what does it. Refused (`git.Refused`, `ToolError`) by
-        what no word opens. Blocking: it reads the repository."""
+        is asked about at every level (a text: why, for its card), and what does it. Refused
+        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository."""
         if action in ("stage", "unstage"):
             return self._git_staging(root, action, args)
         if action == "commit":
@@ -392,7 +392,7 @@ class GitToolMixin:
 
     def _git_staging(
         self: "AgentRunner", root: Path, action: str, args: dict
-    ) -> tuple[str, bool, Callable[[], str]]:
+    ) -> tuple[str, bool | str, Callable[[], str]]:
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -418,7 +418,15 @@ class GitToolMixin:
                 f"{', '.join(left)[:300]}: {THE_USERS}"
             )
 
+        # A clean or process filter the files' attributes name runs as they are staged - a program
+        # of the user's settings an agent's `.gitattributes` can point at: asked at every level, its
+        # card says why (never staged without it: an LFS file would go in as its whole bytes).
+        filters = git.staging_filters(root, take)
+
         def stage() -> str:
+            # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
+            if git.staging_filters(root, take) != filters:
+                raise git.Refused("a filter would run on staging now: call stage again")
             # (`later`: one that became a secret's link meanwhile)
             later = git.stage(root, take, no_hooks=self.settings.runtime_root / "no-hooks")
             taken = [one for one in take if one not in later]
@@ -431,7 +439,8 @@ class GitToolMixin:
                 else ""
             )
 
-        return _line("git", "add", "--", *take), False, stage
+        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
+        return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
         self: "AgentRunner", root: Path, args: dict
@@ -626,7 +635,7 @@ class GitToolMixin:
         return _line(*words), False, open_it
 
     async def _git_gate(
-        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool
+        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool | str
     ) -> tuple[bool, str, str]:
         """The command's gate for an action's line, run at the project's top: whether it may be
         done, its command's id, and - where not - what the Orchestrator is told. At Auto-edit a
@@ -638,11 +647,15 @@ class GitToolMixin:
             )
         # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
-        ours = web_off or self._branch_asks(ctx, line, False)
+        ours = (
+            web_off
+            or self._branch_asks(ctx, line, False)
+            or (always if isinstance(always, str) else "")
+        )
         night = ours or self._night_asks(ctx, line, ".", ctx.root)
-        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=always or bool(ours))
+        night, judged = await self._judged(ctx, line, ".", night, asked_anyway=bool(always or ours))
         night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, judged), exempt=always or bool(ours)
+            ctx, line, ".", root, (night, judged), exempt=bool(always or ours)
         )
         if night:  # (on its card)
             self._set_call(ctx.cid, call_id, why_asked=night)
@@ -652,7 +665,7 @@ class GitToolMixin:
             ctx.agent_id,
             call_id,
             line,
-            always=always or bool(night),
+            always=bool(always or night),
             reads=mode == "auto_edit" and action in LOCAL,
             web_off=bool(web_off),
             cwd=".",

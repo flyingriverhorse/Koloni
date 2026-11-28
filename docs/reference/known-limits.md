@@ -231,6 +231,9 @@ messages.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
+- At Auto-edit a `git diff` or `git status` command runs unasked as a read, and git runs a clean filter
+  your git settings name on a file whose attributes (`.gitattributes`, which an agent may write) name it.
+  The `git` tool's `stage` asks first in that case; a typed `git diff` does not yet.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) is a net, not a wall:
     - It is a model's decision: it can call a risky command fine, and then the command runs, as it did
       at Full auto before the judge.

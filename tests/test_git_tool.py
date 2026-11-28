@@ -602,6 +602,38 @@ def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_ru
     ]
 
 
+def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_auto_edit(make_client, wait_run, repo):  # noqa: F811
+    """A clean filter the user's git settings name runs as a file is staged: where a path's
+    attributes (`.gitattributes`, which an agent may write) name one, the stage is asked about -
+    and approved, it runs with the filter, as the user's own `git add` would."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "plain.md").write_text("plain\n")
+    (repo / "new.dat").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["plain.md"]},
+            {"action": "stage", "paths": ["new.dat"]},
+        ),
+        permission_mode="auto_edit",
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- plain.md", "exited"),
+        ("git add -- new.dat", "proposed"),
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert (repo / "filter-ran.txt").exists()
+    assert "new.dat" in run(repo, "diff", "--cached", "--name-only")
+
+
 def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(
     make_client,
     wait_run,

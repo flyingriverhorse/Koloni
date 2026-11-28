@@ -209,7 +209,7 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; a `stage` whose files' attributes name a filter with a clean or process program in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a card at every level, saying which filter it would run, and approved it stages with that filter; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit

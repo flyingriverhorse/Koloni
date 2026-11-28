@@ -495,6 +495,7 @@ from app.git.control import (  # noqa: E402, F401
     set_identity,
     sorted_to_stage,
     stage,
+    staging_filters,
     state,
     thrown,
     undo_commit,

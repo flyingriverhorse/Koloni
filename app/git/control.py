@@ -326,6 +326,36 @@ def sorted_to_stage(
     return [path for path in paths if path not in left], left
 
 
+def staging_filters(project: Path, paths: list[str]) -> list[str]:
+    """The filter drivers staging these paths would run: each one their attributes name that
+    has a clean or process program in git's settings - read only, no driver run (`check-attr`).
+    All the drivers with a program where the attributes cannot be read."""
+    git, _folder = core.repository(project)
+    code, out, _said = core._in(
+        project,
+        git,
+        *core.UNASKED,
+        "config",
+        "--name-only",
+        "--get-regexp",
+        r"^filter\..*\.(clean|process)$",
+        seconds=core.SHORT_SECONDS,
+        **core.UNASKED_ENV,
+    )
+    lines = out.decode("utf-8", "surrogateescape").splitlines() if code == 0 else []
+    drivers = {line.strip()[len("filter.") :].rpartition(".")[0] for line in lines if line.strip()}
+    if not drivers:
+        return []
+    code, out, _said = core._fed(
+        project, git, core._nul(paths), *core.UNASKED, "check-attr", "-z", "--stdin", "filter"
+    )
+    if code != 0:
+        return sorted(drivers)
+    # (`-z`: path, attribute, value, each ended by a NUL)
+    values = out.decode("utf-8", "surrogateescape").split("\0")[2::3]
+    return sorted(drivers.intersection(values))
+
+
 def stage(
     project: Path, paths: list[str], secrets_too: bool = False, no_hooks: Path | None = None
 ) -> list[str]:
