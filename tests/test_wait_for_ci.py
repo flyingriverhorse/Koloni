@@ -8,8 +8,10 @@ is on GitHub. KOLONİ's clock is driven here: each look at it is 30 s later (a p
 
 import itertools
 import json
+import os
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -316,6 +318,21 @@ def test_workflows_on_pull_requests_are_seen(tmp_path):
     assert ci_checks.runs_on_prs(tmp_path)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a FIFO is POSIX's")
+def test_a_fifo_among_the_workflows_never_blocks(tmp_path):
+    # (an agent's command could make one; a plain open() of it waits for a writer forever)
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    os.mkfifo(folder / "a.yml")
+    (folder / "b.yml").write_text(WORKFLOW)
+    found: list[bool] = []
+    reading = threading.Thread(target=lambda: found.append(ci_checks.runs_on_prs(tmp_path)))
+    reading.daemon = True
+    reading.start()
+    reading.join(scaled(10))
+    assert found == [True]
+
+
 # --- with gh -----------------------------------------------------------------------------------
 
 
@@ -424,7 +441,8 @@ def test_a_head_that_stays_another_is_said_plainly(make_client, wait_run, gh, re
     gh.answer((1, RED))
     _model, told, _snap = waited(make_client, wait_run, repo, {"pull_request": 7})
     first, second, *_rest = told.splitlines()
-    assert first.startswith(ci_checks.RUNNING) and "aaaaaaaaaaaa, not " in second
+    assert first.startswith(ci_checks.RUNNING)
+    assert "head is aaaaaaaaaaaa, this branch here is at " in second
     assert "not of it" in second and ci_checks.FIX not in told and not calls(gh.log, "run")
 
 
@@ -446,8 +464,11 @@ def test_at_the_cap_still_running_with_what_finished(
     assert len(calls(gh.log, "pr", "checks")) == 1
 
 
-def test_a_word_of_the_users_ends_the_wait(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("head", [None, "a" * 40])
+def test_a_word_of_the_users_ends_the_wait(make_client, wait_run, gh, repo, monkeypatch, head):  # noqa: F811
     monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)  # (only the word ends it)
+    if head:  # (the previous push's checks: still said, beside the word)
+        monkeypatch.setenv("FAKE_HEAD", head)
     gh.answer((8, PENDING))
     client, model, cid, run_id = setup(
         make_client,
@@ -460,6 +481,7 @@ def test_a_word_of_the_users_ends_the_wait(make_client, wait_run, gh, repo, monk
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = tool_result(model.calls_of["Lead"][1], "w1")
     assert told.startswith(ci_checks.RUNNING) and told.splitlines()[1] == ci_checks.USER_WROTE
+    assert ("head is aaaaaaaaaaaa, this branch here is at " in told.splitlines()[2]) is bool(head)
     assert model.calls_of["Lead"][1][-1]["content"] == "how is CI?"  # (its next step reads it)
 
 

@@ -24,6 +24,7 @@ import asyncio
 import json
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import time
@@ -81,9 +82,9 @@ NO_ACTIONS = (
     "jobs is listed for it yet."
 )
 HEAD_DIFFERS = (
-    "The pull request's head is {head}, not {local}, the commit of its branch here: these checks "
-    "are not of it. GitHub has not taken the push yet, or the branch was not pushed (the git "
-    "tool's push)."
+    "The pull request's head is {head}, this branch here is at {local}: these checks are not of "
+    "it. GitHub has not taken the push yet, the branch was not pushed (the git tool's push), or "
+    "it is behind GitHub's."
 )
 
 # An Actions job's address, whole: only its job's digits go on to gh.
@@ -305,15 +306,25 @@ def runs_on_prs(project: Path) -> bool:
         found = sorted((project / ".github" / "workflows").iterdir())[:WORKFLOWS_MOST]
     except OSError:
         return False
+    # (a regular file alone: never a link, nor a FIFO an agent's command made - opened without
+    # waiting, then looked at, so none can block its thread)
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
     for one in found:
-        if one.suffix.lower() not in (".yml", ".yaml"):
+        if one.suffix.lower() not in (".yml", ".yaml") or one.is_symlink():
             continue
         try:
-            with one.open("rb") as file:
-                if b"pull_request" in file.read(WORKFLOW_BYTES):
-                    return True
+            held = os.open(one, flags | getattr(os, "O_BINARY", 0))
         except OSError:
             continue
+        try:
+            if stat.S_ISREG(os.fstat(held).st_mode) and b"pull_request" in os.read(
+                held, WORKFLOW_BYTES
+            ):
+                return True
+        except OSError:
+            continue
+        finally:
+            os.close(held)
     return False
 
 
@@ -411,11 +422,10 @@ async def waited(
         if await nap(min(POLL_SECONDS, left)):
             wrote = True
             break
-    note = early(said, rows, spent, actions) if said == GREEN else None
-    if not matched and local is not None:
-        note = HEAD_DIFFERS.format(head=head[:12], local=local[:12])
-    if wrote:
-        note = USER_WROTE
+    notes = [early(said, rows, spent, actions) if said == GREEN else None]
+    if not matched and local is not None:  # (said also where the user's word ended the wait)
+        notes = [HEAD_DIFFERS.format(head=head[:12], local=local[:12])]
+    note = "\n".join(one for one in [USER_WROTE if wrote else None, *notes] if one)
     said = RUNNING if note else said
     rows = ordered(rows)
     logs: list[tuple[int, str | None, str]] = []
