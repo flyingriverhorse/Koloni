@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app.agent.words import COMMAND_ENDED, COMMAND_LATER
+from app.agent.risk_judge_mixin import RiskJudgeMixin
+from app.agent.words import COMMAND_ENDED, COMMAND_LATER, COMMAND_STOPPED
 from app.db.models import ToolCall
 from app.model_client import StepResult, ToolCallRequest
 from tests.conftest import Gate
@@ -95,6 +96,7 @@ def test_command_output_reads_it_while_it_runs_and_stop_command_stops_it(
         step(call("list_dir", {}, "l1")),  # (it goes on)
         on(client, "command_output"),
         on(client, "stop_command"),
+        on(client, "command_output", running=False, call_as="o2"),
         text("stopped it"),
         text("read its end"),
     ]
@@ -106,8 +108,52 @@ def test_command_output_reads_it_while_it_runs_and_stop_command_stops_it(
     assert "runs in the background" in read and "first line" in read
     stopped = tool_result(model.calls_of["Lead"][4], "stop_command-k1")
     assert stopped == f"Command {row_id(client)} is stopped."
+    after = tool_result(model.calls_of["Lead"][5], "o2")  # (its record's, once stopped)
+    assert "has ended (" in after and "first line" in after, after
     assert executor.killed
     assert snap["commands"][0]["status"] in ("killed", "interrupted")
+    (its,) = [one for one in snap["tool_calls"] if one["id"] == row_id(client)]
+    assert (its["status"], its["result"]) == ("interrupted", COMMAND_STOPPED)  # (not "running")
+
+
+def test_a_background_command_stopped_while_it_is_checked_is_said_stopped(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Stopped before it is on record (Full auto's judge looks at it still): its call ends on
+    record, and command_output says stop_command stopped it."""
+    checked = []
+
+    async def held(_self, _ctx, _command, _cwd, _root, found, **_more):
+        checked.append(True)
+        await asyncio.Event().wait()  # (till it is stopped)
+        return found
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", held)
+    executor = ScriptedExecutor([])
+    client, model = make_client({"Lead": []}, executor=executor)
+
+    async def stop_once_checked(on_delta):
+        while not checked:
+            await asyncio.sleep(0.01)
+        return await on(client, "stop_command", running=False, call_as="s1")(on_delta)
+
+    model.by_agent["Lead"] += [
+        later("make x"),
+        stop_once_checked,
+        on(client, "command_output", running=False, call_as="o1"),
+        text("stopped it"),
+        text("spare"),  # (where something wakes it once more)
+    ]
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    call_id, calls = row_id(client), model.calls_of["Lead"]
+    assert tool_result(calls[2], "s1") == f"Command {call_id} is stopped."
+    read = tool_result(calls[3], "o1")
+    assert read == f"Command {call_id} ended before it started: stop_command stopped it."
+    (its,) = [one for one in snap["tool_calls"] if one["id"] == call_id]
+    assert (its["status"], its["result"]) == ("interrupted", COMMAND_STOPPED)
+    assert snap["commands"] == [] and executor.started == []
 
 
 def test_a_background_command_that_ended_is_read_from_its_record_and_not_stopped_again(

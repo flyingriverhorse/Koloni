@@ -24,6 +24,7 @@ from app.agent.words import (
     AGENT_TERMINAL,
     COMMAND_ENDED,
     COMMAND_LATER,
+    COMMAND_STOPPED,
     COMMANDS_FULL,
     HANDED,
     LISTEN,
@@ -238,15 +239,14 @@ class AtWorkMixin:
         call_id, command = found
         later = self._commands_later.get(call_id)
         if command is None and name == "command_output":
-            if later is None:
-                return f"Command {call_id} ended before it started: its call's result says why."
-            return f"Command {call_id} has not started yet: it is being checked, or its card waits."
+            return self._not_on_record(call_id, at_work=later is not None)
         if name == "stop_command":
             if later is None:
                 return f"Command {call_id} has already ended: there is nothing to stop."
             task = later[2]
             task.cancel()  # (its process, with what it started, ends as the turn's Stop ends one)
             await asyncio.wait({task}, timeout=STOP_WAIT)
+            self._command_stopped(ctx.cid, call_id)
             return f"Command {call_id} is stopped."
         if later is None:  # (over, its output handed already: again only as recall_output would)
             self._recallable_call(ctx, call_id)
@@ -278,6 +278,25 @@ class AtWorkMixin:
             f"{start}-{end} of {len(live)} of its output; for what it prints next, call again "
             f"with since={end}:\n{shown}"
         )
+
+    def _not_on_record(self: "AgentRunner", call_id: str, at_work: bool) -> str:
+        """command_output on a background command with no record of its own: checked still, or
+        ended before it was - stopped with stop_command, or refused (its call's result)."""
+        if at_work:
+            return f"Command {call_id} has not started yet: it is being checked, or its card waits."
+        with self._factory() as session:
+            stopped = session.get_one(ToolCall, call_id).result == COMMAND_STOPPED
+        why = "stop_command stopped it" if stopped else "its call's result says why"
+        return f"Command {call_id} ended before it started: {why}."
+
+    def _command_stopped(self: "AgentRunner", cid: str, call_id: str) -> None:
+        """stop_command's end of its background command's call on record - its cancel passes
+        through `_run_call`, which writes none. Only where it is still open: the turn's Stop ends
+        its own (`_interrupt_open_calls`), and one over by itself first keeps its own."""
+        with self._factory() as session:
+            if session.get_one(ToolCall, call_id).status not in ("pending", "running"):
+                return
+        self._set_call(cid, call_id, status="interrupted", result=COMMAND_STOPPED, ended_at=now())
 
     async def _at_work_call(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
