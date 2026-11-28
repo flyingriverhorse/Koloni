@@ -17,7 +17,7 @@ import json
 import os
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import timedelta
 from pathlib import Path
 
@@ -273,7 +273,7 @@ def refs(project: Path) -> dict[str, str] | None:
         exe,
         *git.UNASKED,
         "for-each-ref",
-        "--format=%(objectname) %(refname)",
+        "--format=%(objectname) %(refname) %(symref)",
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
@@ -282,11 +282,12 @@ def refs(project: Path) -> dict[str, str] | None:
     found: dict[str, str] = {}
     digests = {kind: hashlib.sha256() for kind in MOVED_ALL}
     for line in out.decode("utf-8", "replace").splitlines():
-        sha, _, ref = line.partition(" ")
+        sha, _, rest = line.partition(" ")
+        ref, _, symbolic = rest.partition(" ")
         kind = ref.split("/")[1] if ref.count("/") >= 2 else ""
-        # (a `koloni/` branch's remote-tracking ref by its name: git 2.56 writes the one of a branch
-        # KOLONİ pushes by origin's address - a night's own, `moved`)
-        if ref.startswith("refs/heads/") or ref == "refs/stash" or _remote_koloni(ref):
+        # (a `koloni/` branch's remote-tracking ref by its name - a newer git may write origin's
+        # one as KOLONİ pushes the branch, `moved` -, but a symbolic one: in the digest, said)
+        if ref.startswith("refs/heads/") or ref == "refs/stash" or _remote_koloni(ref, symbolic):
             found[ref] = sha
         else:
             group = kind if kind in ("tags", "remotes") else "other"
@@ -430,22 +431,34 @@ def _short(value: str | None) -> str:
     return value.removeprefix("refs/heads/") if value.startswith("refs/") else value[:7]
 
 
-def _remote_koloni(ref: str) -> bool:
-    """Whether `ref` is a remote-tracking ref of a `koloni/` branch: `refs/remotes/<r>/koloni/…`."""
-    return ref.startswith("refs/remotes/") and ref.split("/", 3)[-1].startswith(git.BRANCH_PREFIX)
+def _remote_koloni(ref: str, symbolic: str) -> bool:
+    """Whether `ref` is a remote-tracking ref, not symbolic, of a `koloni/` branch:
+    `refs/remotes/<r>/koloni/…`."""
+    return (
+        not symbolic
+        and ref.startswith("refs/remotes/")
+        and ref.split("/", 3)[-1].startswith(git.BRANCH_PREFIX)
+    )
 
 
-def moved(before: dict, after: dict, own: str | Iterable[str]) -> list[str]:
+# Where origin's remote-tracking refs are: origin, the remote KOLONİ pushes to (`git.push_address`).
+_ORIGINS = "refs/remotes/origin/"
+
+
+def moved(
+    before: dict, after: dict, own: str | Iterable[str], pushed: Mapping[str, str] | None = None
+) -> list[str]:
     """H2: what changed in the repository between `before` and `after` (`refs`) but the job's own
     branch `own` - or, a night's jobs, each of theirs (made, each pushed as its own) - in KOLONİ's
-    lines - at most `MOST_MOVED`, then how many more."""
+    lines - at most `MOST_MOVED`, then how many more. Nor origin's remote-tracking ref of a branch
+    KOLONİ pushed (`pushed`: the branch -> the commit it pushed) where it holds that commit."""
     names = [own] if isinstance(own, str) else list(own)
     ours = {f"refs/heads/{one}" for one in names}
+    pushed = pushed or {}
     lines = []
     for ref in sorted(set(before) | set(after)):
-        # (and their remote-tracking refs, `refs/remotes/<remote>/<branch>`)
-        theirs = ref.startswith("refs/remotes/") and ref.split("/", 3)[-1] in names
-        if ref in ours or theirs or before.get(ref) == after.get(ref):
+        sent = pushed.get(ref.removeprefix(_ORIGINS)) if ref.startswith(_ORIGINS) else None
+        if ref in ours or (sent and after.get(ref) == sent) or before.get(ref) == after.get(ref):
             continue
         if ref in MOVED_ALL:
             lines.append(f"Changed outside its branch: {MOVED_ALL[ref]}")

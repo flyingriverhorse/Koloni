@@ -1467,7 +1467,7 @@ def test_each_job_of_a_night_is_pushed_and_the_later_one_sees_nothing_moved(
         make_client, wait_run, repo, steps, task=tasks, known=answers
     )
     one, two = done["jobs"]
-    # (neither job counts a night's own push - nor its remote-tracking ref, which git 2.56 writes)
+    # (neither job counts a night's own push - nor its ref a newer git may write)
     tracking = git_run(repo, "for-each-ref", "refs/remotes")
     for job in (one, two):
         assert job["branch"]["moved"] == [] and job["branch"]["checks"] == "green", (job, tracking)

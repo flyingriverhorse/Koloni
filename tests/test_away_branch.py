@@ -230,23 +230,52 @@ def test_h2_sees_every_ref_the_stash_list_and_gits_own_files(repo):
 
 
 def test_h2_counts_no_remote_tracking_ref_of_the_jobs_own_pushed_branch(repo):
-    # (git 2.56 - CI's, 28 Nov - wrote `refs/remotes/origin/<branch>` as KOLONİ pushed a night's
-    # branch by origin's address: the later job's morning said "remote-tracking branches" moved)
+    # (CI, git 2.56, 28 Nov: the later job's morning said "remote-tracking branches" moved - a
+    # newer git may write `refs/remotes/origin/<branch>` as KOLONİ pushes a night's branch)
     from app.away_branch import refs
 
     head = run(repo, "rev-parse", "HEAD")
+    pushed = {"koloni/x": head, "koloni/y": head}
     before = refs(repo)
     run(repo, "update-ref", "refs/remotes/origin/koloni/x", head)
     run(repo, "update-ref", "refs/remotes/origin/koloni/y", head)
-    assert moved(before, refs(repo), {"koloni/x", "koloni/y"}) == []
+    assert moved(before, refs(repo), pushed, pushed) == []
     # (another day's koloni/ branch is the user's to count, by its name; any other as before)
-    assert moved(before, refs(repo), "koloni/x") == [
+    assert moved(before, refs(repo), "koloni/x", {"koloni/x": head}) == [
         f"Changed outside its branch: remotes/origin/koloni/y none → {head[:7]}"
     ]
     run(repo, "update-ref", "refs/remotes/origin/main", head)
     assert "Changed outside its branch: remote-tracking branches" in moved(
-        before, refs(repo), {"koloni/x", "koloni/y"}
+        before, refs(repo), pushed, pushed
     )
+
+
+def test_h2_counts_a_tracking_ref_of_the_nights_branch_not_at_what_koloni_pushed(repo):
+    # (the review: only origin's, only at the commit KOLONİ pushed - another remote's, another
+    # commit, a branch not pushed yet, or a symbolic one is said)
+    from app.away_branch import refs
+
+    head = run(repo, "rev-parse", "HEAD")
+    other = run(repo, "commit-tree", "HEAD^{tree}", "-m", "other")
+    before = refs(repo)
+    run(repo, "update-ref", "refs/remotes/evil/koloni/x", head)
+    run(repo, "update-ref", "refs/remotes/origin/koloni/x", other)
+    run(repo, "update-ref", "refs/remotes/origin/koloni/y", head)
+    found = moved(before, refs(repo), {"koloni/x", "koloni/y"}, {"koloni/x": head, "koloni/y": ""})
+    assert set(found) == {
+        f"Changed outside its branch: remotes/evil/koloni/x none → {head[:7]}",
+        f"Changed outside its branch: remotes/origin/koloni/x none → {other[:7]}",
+        f"Changed outside its branch: remotes/origin/koloni/y none → {head[:7]}",
+    }, found
+    after = refs(repo)
+    run(repo, "update-ref", "-d", "refs/remotes/origin/koloni/x")
+    run(repo, "symbolic-ref", "refs/remotes/origin/koloni/x", "refs/heads/main")
+    symbolic = refs(repo)
+    assert "refs/remotes/origin/koloni/x" not in symbolic
+    assert moved(after, symbolic, "koloni/x", {"koloni/x": head}) == [
+        "Changed outside its branch: remotes/origin/koloni/x " + other[:7] + " → none",
+        "Changed outside its branch: remote-tracking branches",
+    ]
 
 
 def test_the_config_digest_reads_every_scope_a_worktrees_config_too(repo, tmp_path):
@@ -305,6 +334,22 @@ def test_a_symbolic_remote_tracking_ref_never_sends_your_unpushed_commit(repo, t
         _push_pr(repo, runtime, copy)
     assert subprocess.run(["git", "cat-file", "-e", users], cwd=origin).returncode != 0
     assert git.unpushed_count(repo, copies.folders(runtime)) == (1, 0)  # (yours: noted)
+
+
+@pytest.mark.parametrize("target", ["refs/heads/main", "refs/heads/made-by-a-push"])
+def test_a_symbolic_tracking_ref_of_the_branch_stops_its_push(repo, tmp_path, target):
+    # (the review: git writes through a symbolic ref it updates - main moved to the pushed commit,
+    # a dangling one made a branch; `for-each-ref` does not even list a dangling one)
+    origin, runtime = with_origin(repo), tmp_path / "runtime"
+    run(repo, "remote", "add", "other", str(origin))
+    main = run(repo, "rev-parse", "main")
+    copy = _branch_on(repo, runtime)
+    run(repo, "symbolic-ref", f"refs/remotes/other/{copy.branch}", target)
+    with pytest.raises(git.Refused, match="points at another ref"):
+        _push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+    assert run(repo, "rev-parse", "main") == main
+    assert run(repo, "branch", "--list", "made-by-a-push") == ""
 
 
 def test_a_branch_deleted_on_origin_and_not_pruned_stops_no_pull_request(repo, tmp_path):
