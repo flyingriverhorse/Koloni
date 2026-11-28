@@ -223,8 +223,7 @@ class ProjectOut(Out):
     finish_way: FinishWay | None
     # Whether a fast model is asked, after each turn that completed, what the turn found.
     auto_notes: bool
-    # 22c: the other projects whose memory and earlier turns `recall` also looks in (ids),
-    # read only.
+    # 22c: other projects whose memory and earlier turns `recall` also looks in (ids), read only.
     memory_links: list[str]
     # Whether the Scout proposes follow-up tasks after a turn, and on which tier.
     suggest_tasks: bool
@@ -996,13 +995,15 @@ class FileChangeOut(BaseModel):
     tool_call_id: str | None
     path: str
     kind: Literal["create", "modify", "delete"]
-    # "in_copy": made in the agent's working copy; not in the project (yet). "discarded": it never
-    # reached the project and nobody said no - its copy was thrown away without anybody deciding
-    # (Stop, or a turn nobody watched), or the user said yes and the turn ended before it was made
-    # (Stop, a restart); "rejected" is the user's own no. "approved": the user's yes is there and
-    # its agent waits for a place among the agents at work before it is made. "merged": made in the
-    # agent's working copy to a file the project changed too - what the project got of it is the one
-    # change that joins the two (a record of its own, which can be reverted).
+    # "in_copy": made in the agent's working copy; not in the project (yet).
+    # "discarded": it never reached the project and nobody said no - its copy was thrown away
+    # without anybody deciding (Stop, or a turn nobody watched), or the user said yes and the turn
+    # ended before it was made (Stop, a restart); "rejected" is the user's own no.
+    # "approved": the user's yes is there and its agent waits for a place among the agents at work
+    # before it is made.
+    # "merged": made in the agent's working copy to a file the project changed too - what the
+    # project got of it is the one change that joins the two (a record of its own, which can be
+    # reverted).
     status: Literal[
         "proposed",
         "approved",
@@ -2520,8 +2521,7 @@ class Learned(BaseModel):
     labels: dict[str, int] | None = None
     # What it found while answering and was told to keep, in the guide as a single source.
     added: list[LearnedAdded] = []
-    # K-bilgi 8: the names a scan of the project's code found (its files: `guide_from`); None:
-    # not a scan.
+    # K-bilgi 8: names a scan of the project's code found (its files: `guide_from`); None: no scan.
     symbols: int | None = None
     # K-bilgi 5: how many of its pages or files changed since the learning before (read again,
     # gone); None: not known (its first learning, or one before this was counted).

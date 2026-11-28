@@ -1214,7 +1214,7 @@ class AgyClient(CodexNativeClient):
                 if self.reads and not failed:
                     # B-317 (R110): agy 1.4.x put a command it refused reading only down as done.
                     # Refused if its output begins with the measured words (what a command prints
-                    # can hold them further on), or its result names it as denied; else it ran.
+                    # can hold them later), or its result's denied actions list it; else it ran.
                     # shortcut: R110's stream was not kept, so this shape is a guess; capture
                     # one and keep it in tests/agy_streams.
                     denied = {**closed("denied"), "error": {"message": output or NAMED_DENIED}}
