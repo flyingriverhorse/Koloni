@@ -97,7 +97,7 @@ def test_a_stash_that_meets_a_conflict_says_so_and_is_kept(repo):
     (repo / "a.txt").write_bytes(b"committed meanwhile\n")
     run(repo, "commit", "-q", "-am", "meanwhile")
     said = refused(git.stash_apply, repo, git.stashes(repo)[0]["sha"], pop=True)
-    assert said.startswith("git stash failed:")
+    assert said.startswith(git.PARTLY_BACK)  # (said as it is: part of it is in the folder)
     assert len(git.stashes(repo)) == 1  # (a pop that met a conflict keeps the stash)
     assert [one["path"] for one in git.state(repo)["conflicted"]] == ["a.txt"]
 
@@ -112,3 +112,54 @@ def test_a_message_that_reads_like_an_option_is_a_message(repo):
 
 def test_a_folder_that_is_no_repository_has_no_stashes(tmp_path):
     assert git.stashes(tmp_path) is None
+
+
+def test_a_stash_is_brought_back_by_its_commit_whatever_came_meanwhile(repo, monkeypatch):
+    """Between the look and the deed another stash came: the one asked for is the one that
+    comes back, not the one that now stands in its place."""
+    (repo / "a.txt").write_bytes(b"the one asked for\n")
+    git.stash_put(repo, "asked for")
+    asked = git.stashes(repo)[0]["sha"]
+    nth = git._nth
+
+    def meanwhile(project, exe, sha):
+        found = nth(project, exe, sha)
+        (repo / "b.txt").write_bytes(b"another, meanwhile\n")
+        run(repo, "stash", "push", "-q", "-m", "came meanwhile")
+        return found
+
+    monkeypatch.setattr(git, "_nth", meanwhile)
+    git.stash_apply(repo, asked)
+    assert (repo / "a.txt").read_bytes() == b"the one asked for\n"
+    assert (repo / "b.txt").read_bytes() == b"b\n"
+
+
+def test_a_drop_that_hit_another_stash_puts_it_back_and_is_refused(repo, monkeypatch):
+    """git drops by place: where a stash came in the moment between, what was dropped is held
+    against what was asked for - another one is stored back, and nothing is lost."""
+    (repo / "a.txt").write_bytes(b"to drop\n")
+    git.stash_put(repo, "to drop")
+    asked = git.stashes(repo)[0]["sha"]
+    nth = git._nth
+
+    def meanwhile(project, exe, sha):
+        found = nth(project, exe, sha)
+        (repo / "b.txt").write_bytes(b"came meanwhile\n")
+        run(repo, "stash", "push", "-q", "-m", "came meanwhile")
+        return found  # (the place it had: another stash stands there now)
+
+    monkeypatch.setattr(git, "_nth", meanwhile)
+    assert refused(git.stash_drop, repo, asked) == git.NO_SUCH_STASH
+    monkeypatch.setattr(git, "_nth", nth)
+    held = git.stashes(repo)
+    assert asked in [one["sha"] for one in held] and len(held) == 2
+    newer = next(one["sha"] for one in held if one["sha"] != asked)
+    git.stash_apply(repo, newer)
+    assert (repo / "b.txt").read_bytes() == b"came meanwhile\n"
+
+
+def test_what_is_said_of_a_stash_is_one_cut_line(repo):
+    (repo / "a.txt").write_bytes(b"x\n")
+    git.stash_put(repo, "y" * 180)
+    (only,) = git.stashes(repo)
+    assert len(only["message"]) <= git.STASH_MESSAGE and "\n" not in only["message"]

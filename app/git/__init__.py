@@ -544,11 +544,11 @@ from app.git.copies import (  # noqa: E402, F401
     task_branch,
 )
 from app.git.history import (  # noqa: E402, F401
-    _FIELD,
-    _RECORD,
+    _FIELDS,
     LOG_MOST,
     NAME_MOST,
     SUBJECT_MOST,
+    _refs,
     log,
 )
 from app.git.merge import (  # noqa: E402, F401
@@ -644,6 +644,7 @@ from app.git.shelf import (  # noqa: E402, F401
     MOST_STASHES,
     NO_SUCH_STASH,
     NOTHING_TO_STASH,
+    PARTLY_BACK,
     STASH_MESSAGE,
     _nth,
     _stash,

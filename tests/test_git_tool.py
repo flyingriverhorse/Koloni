@@ -877,5 +877,18 @@ def test_the_tool_reads_the_last_commits_and_their_words_are_marked_where_they_r
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     said = told(model, 1)
     assert said.startswith(injection.NOTE)  # (a commit's subject reads like orders)
-    assert '"Add halve(x)" - The User' in said and "[main, HEAD]" in said
+    # (each of the repository's own words is a quoted value: a quote in one stays inside it)
+    assert '"Add halve(x)" - "The User"' in said and '["HEAD", "main"]' in said
     assert commands(client) == []  # (a read: nobody is asked)
+
+
+def test_a_branch_named_origin_something_is_not_made_where_no_remote_is_named_so_yet(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "branch", "name": "origin/main", "new": True})
+    )
+    wait_run(client, cid, run_id)
+    assert "reads as a remote's branch or a full ref" in told(model, 1)

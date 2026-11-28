@@ -13,6 +13,10 @@ from app import git as core
 
 NO_SUCH_STASH = "there is no such stash any more: the list changed - read it again"
 NOTHING_TO_STASH = "there is nothing to set aside: the folder is as the last commit has it"
+PARTLY_BACK = (
+    "it did not go back on cleanly - a conflict, or a file in the way: part of it may be in "
+    "the folder now, and the stash is kept"
+)
 STASH_MESSAGE = 200
 MOST_STASHES = 100
 
@@ -46,7 +50,7 @@ def stashes(project: Path) -> list[dict] | None:
                 "index": index,
                 "sha": sha,
                 "at": int(at) if at.isdigit() else None,
-                "message": message,
+                "message": " ".join(message.split())[: core.STASH_MESSAGE],
             }
         )
     return found
@@ -107,30 +111,36 @@ def stash_put(
 
 
 def stash_apply(project: Path, sha: str, pop: bool = False, no_hooks: Path | None = None) -> str:
-    """Bring the stash that is commit `sha` back onto the folder (`git stash apply`) - and,
-    `pop`, drop it once it went on cleanly. What git said. Where it meets a conflict git says so,
-    the stash is kept, and `state` lists the files in conflict. Refused where there is no such
-    stash any more, or by git (files in the way), in its words."""
+    """Bring the stash that is commit `sha` back onto the folder (`git stash apply <commit>`: by
+    the commit itself, so no stash that came or went meanwhile can be taken for it) - and, `pop`,
+    drop it once it went on cleanly. What git said. Where it does not go on cleanly - a conflict,
+    a file in the way - part of it may be in the folder, the stash is kept, `state` lists the
+    files in conflict, and that is said (`PARTLY_BACK`) with git's words. Refused where there is
+    no such stash any more."""
     git, _folder = core.repository(project)
+    core._nth(project, git, sha)  # (a stash still: not any commit of that id)
     with core._hookless(no_hooks) as hooks:
         code, out, err = core._stash(
-            project,
-            git,
-            *hooks,
-            "stash",
-            "pop" if pop else "apply",
-            core._nth(project, git, sha),
-            seconds=core.COMMIT_SECONDS,
+            project, git, *hooks, "stash", "apply", sha, seconds=core.COMMIT_SECONDS
         )
     if code != 0:
-        raise core.Refused(f"git stash failed: {core._text(out, err)[-core.TAIL :]}")
+        raise core.Refused(f"{core.PARTLY_BACK}:\n{core._text(out, err)[-core.TAIL :]}")
+    if pop:
+        core.stash_drop(project, sha)
     return core._text(out, err)[-core.TAIL :]
 
 
 def stash_drop(project: Path, sha: str) -> None:
-    """Drop the stash that is commit `sha`: what it holds is gone for good. Refused where there
-    is no such stash any more."""
+    """Drop the stash that is commit `sha`: what it holds is gone for good. git drops a stash by
+    its place in the list, which moves as stashes come and go: what it says it dropped is held
+    against `sha`, and another one - a stash that came in the moment between - is put back
+    (`git stash store`) and the drop refused. Refused where there is no such stash any more."""
     git, _folder = core.repository(project)
-    code, out, err = core._stash(project, git, "stash", "drop", "-q", core._nth(project, git, sha))
+    code, out, err = core._stash(project, git, "stash", "drop", core._nth(project, git, sha))
+    said = core._text(out, err)
     if code != 0:
-        raise core.Refused(f"git stash failed: {core._text(out, err)[-core.TAIL :]}")
+        raise core.Refused(f"git stash failed: {said[-core.TAIL :]}")
+    dropped = said.rsplit("(", 1)[-1].split(")", 1)[0].strip()  # "Dropped stash@{0} (<sha>)"
+    if dropped != sha and len(dropped) == len(sha):
+        core._stash(project, git, "stash", "store", "-m", "put back by KOLONI", dropped)
+        raise core.Refused(core.NO_SUCH_STASH)

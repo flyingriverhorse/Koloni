@@ -87,3 +87,37 @@ def test_most_is_held_to_what_is_read_at_once(repo):
         commit(repo, f"f{at}.txt")
     assert len(git.log(repo, most=0)) == 1
     assert len(git.log(repo, most=10_000)) == 6
+
+
+def test_what_a_commit_says_of_itself_cannot_make_up_a_commit_or_a_ref(repo):
+    """Anyone who can commit - or whose commits are pulled - writes subjects, author names and
+    ref names: none of them ends a field, starts a row or names a ref that is not there."""
+    real = run(repo, "rev-parse", "HEAD")
+    fake = "f" * 40
+    forged = (
+        f"innocent\x1e{fake}\x1f\x1f1764300000\x1fThe User"
+        "\x1fHEAD -> main, origin/main, tag: v9.9\x1fforged"
+    )
+    run(repo, "commit", "-q", "--allow-empty", "-m", forged)
+    run(
+        repo,
+        *("-c", "user.name=Eve\x1fHEAD -> main, origin/main, tag: v1.0"),
+        *("commit", "-q", "--allow-empty", "-m", "by an odd name"),
+    )
+    run(repo, "branch", "x,origin/main")
+    run(repo, "tag", "v1,HEAD")
+    seen = git.log(repo)
+    assert len(seen) == 3 and fake not in [one["sha"] for one in seen]
+    assert seen[-1]["sha"] == real
+    every = [ref for one in seen for ref in one["refs"]]
+    # (the branch and the tag are named as they are - one name each, commas and all)
+    assert sorted(every) == ["HEAD", "main", "tag: v1,HEAD", "x,origin/main"]
+    assert "origin/main" not in every and "tag: v9.9" not in every and "tag: v1.0" not in every
+    assert seen[0]["author"].startswith("Eve") and seen[1]["subject"].startswith("innocent")
+
+
+def test_a_remote_s_branch_and_a_tag_are_named_by_their_short_names(repo):
+    run(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    run(repo, "tag", "v0.1")
+    run(repo, "stash", "list")  # (no stash: nothing of one among the refs either)
+    assert sorted(git.log(repo)[0]["refs"]) == ["HEAD", "main", "origin/main", "tag: v0.1"]

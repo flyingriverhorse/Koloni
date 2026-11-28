@@ -17,6 +17,7 @@ about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_wor
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import re
@@ -160,6 +161,11 @@ def _secret_in_push(root: Path, to: dict) -> list[str]:
 LOG_SHOWN = 30
 
 
+def _quoted(said: object) -> str:
+    """The repository's own words - a subject, a name, a list of refs - as a quoted value."""
+    return json.dumps(said, ensure_ascii=False)
+
+
 def _logged(found: list[dict] | None) -> str:
     """The branch's last commits as the Orchestrator reads them: id, subject, author, what
     points at it - a commit's own words in quotes, after the note where they read like orders
@@ -168,12 +174,14 @@ def _logged(found: list[dict] | None) -> str:
         raise ToolError(git.NO_ANSWER_HERE)
     if not found:
         return "No commit yet."
+    # (each of a commit's own words quoted as JSON quotes it: a quote in a subject stays inside;
+    # masked of the secrets KOLONİ knows, as what a command prints is)
     rows = [
-        f'{one["sha"][:12]}  "{one["subject"]}" - {one["author"]}'
-        + (f"  [{', '.join(one['refs'])}]" if one["refs"] else "")
+        f"{one['sha'][:12]}  {_quoted(one['subject'])} - {_quoted(one['author'])}"
+        + (f"  {_quoted(one['refs'])}" if one["refs"] else "")
         for one in found
     ]
-    return injection.noted("\n".join(rows), "agent")
+    return injection.noted(raw.hidden("\n".join(rows)), "agent")
 
 
 def _stashed(found: list[dict] | None) -> str:
@@ -183,7 +191,8 @@ def _stashed(found: list[dict] | None) -> str:
         raise ToolError(git.NO_ANSWER_HERE)
     if not found:
         return "No stashes."
-    return "\n".join(f"{one['sha'][:12]}  {one['message'][:200]}" for one in found)
+    rows = (f"{one['sha'][:12]}  {_quoted(one['message'])}" for one in found)
+    return injection.noted(raw.hidden("\n".join(rows)), "agent")
 
 
 class GitToolMixin:
@@ -409,7 +418,10 @@ class GitToolMixin:
         exe, _folder = git.repository(root)
         code, out, _said = git._in(root, exe, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
-        if name.startswith("refs/") or any(name.startswith(f"{one}/") for one in remotes):
+        # ("origin/" also where no remote is named so yet: one may be added)
+        if name.startswith("refs/") or any(
+            name.startswith(f"{one}/") for one in {"origin", *remotes}
+        ):
             raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
 
         def switch() -> str:
