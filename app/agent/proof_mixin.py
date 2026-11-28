@@ -142,8 +142,8 @@ class Proof:
     style_set_up: bool = False
     # Plan decision 13: a recipe of the turn ran its own fix loop to its end - rounds never stack.
     recipe_spent: bool = False
-    # CL-321 Bulgu D: the turn's newest command that may have changed files off the record
-    # (`proof.unrecorded`, shortened); None: none. CL-329 G: the test files such commands
+    # CL-321 Bulgu D: the turn's first command that may have changed files off the record, and
+    # how many more (`proof.unrecorded`, shortened); None: none. CL-329 G: the test files they
     # deleted (git's word): "Test removed" each.
     unrecorded: str | None = None
     gone_tests: list[str] = field(default_factory=list)
@@ -526,7 +526,7 @@ class ProofMixin:
     ) -> tuple[str | None, list[str]]:
         """Review of CL-321 D: in a git project, unrecorded commands count only where git lists a
         file written since the first of them started (or committed since the turn began) - then
-        the newest said with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); none:
+        the first said with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); none:
         they changed nothing (a question's `python main.py`). Not a git project: the command
         alone, as it may have changed anything. And (CL-329 G) the test files they deleted -
         each a "Test removed" row, as one a change on record deleted."""

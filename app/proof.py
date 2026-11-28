@@ -575,10 +575,11 @@ def unrecorded(
     `black . && pytest -q`. Not KOLONİ's own: its end check's, nor one it ran with no tool call
     (a merge's or a take-in's check, in a working copy or the project - as S7's
     `_changed_by_command`); nor one in a working copy, whose changes are recorded as it is taken
-    in. The newest's line, shortened, and when the oldest started (an earlier `sed -i` wrote too);
-    None: none."""
+    in. The oldest's line - the first that may have written; live, the newest was a `gh pr create`
+    named for an earlier `git switch`'s file -, shortened, with how many more there are, and when
+    it started; None: none."""
     mine = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(PROOF_CALL))
-    newest, oldest = None, None
+    first, count = None, 0
     for line, started, cwd in session.execute(
         select(Command.command, Command.started_at, Command.cwd)
         .where(
@@ -591,11 +592,12 @@ def unrecorded(
         .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
     ):
         if _ran_in(cwd, folder) and may_write(line):
-            if newest is None:
-                said = " ".join(line.split())
-                newest = said if len(said) <= MOST_COMMAND else said[: MOST_COMMAND - 1] + "…"
-            oldest = started
-    return None if newest is None else (newest, oldest)
+            first, count = (" ".join(line.split()), started), count + 1
+    if first is None:
+        return None
+    said = first[0] if len(first[0]) <= MOST_COMMAND else first[0][: MOST_COMMAND - 1] + "…"
+    more = f" (+{count - 1} more command{'s' * (count > 2)})" if count > 1 else ""
+    return said + more, first[1]
 
 
 def _ran_in(cwd: str | None, folder: str | None) -> bool:
@@ -615,7 +617,10 @@ def may_write(line: str, nested: bool = False) -> bool:
     into a file (`cat a > b`, `git show HEAD:f > f`; not `2>&1`, `/dev/null`), a test run with
     an option that writes (`jest -u`, `--junitxml=a.py`: `ledger.test_writes`), a command
     substitution (`pytest -q $(sed -i …)`) and a line handed to a shell that may
-    (`bash -c "pytest -q > a.py"`; its quotes do not hide a `>` from cmd: `nested`)."""
+    (`bash -c "pytest -q > a.py"`; its quotes do not hide a `>` from cmd: `nested`).
+    shortcut: a line that only sends (`gh pr create`, `git push`; the `git` tool's own too) may as
+    well - `only_reads` is what runs unasked, no home for it, and a push runs a hook; leave the
+    tool's actions that write no file out in `unrecorded` if the count misleads."""
     if ledger.written_to(line) or "$(" in line or "`" in line:
         return True
     for words, _op in ledger._split(line):
