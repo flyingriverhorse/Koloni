@@ -853,3 +853,38 @@ async def test_devtools_active_port_held_open_by_chrome_is_waited_for(fake, tmp_
         assert refused == [0] and one.version == "FakeChrome/1.0"
     finally:
         await one.close()
+
+
+@pytest.mark.anyio
+async def test_close_keeps_trying_to_take_the_profile_away_while_chrome_holds_it(
+    tmp_path, monkeypatch
+):
+    # Chrome's children held its files longer than 2 s on a busy Windows machine.
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    one.profile.mkdir(parents=True)
+    real, tries = browser.shutil.rmtree, []
+
+    def held_for_three(path, ignore_errors):
+        tries.append(path)
+        if len(tries) > 3:
+            real(path)
+
+    monkeypatch.setattr(browser.shutil, "rmtree", held_for_three)
+    await one.close()
+    assert len(tries) == 4 and not one.profile.exists()
+
+
+@pytest.mark.anyio
+async def test_close_gives_up_on_a_profile_held_for_good_and_leaves_it_to_the_sweep(
+    tmp_path, monkeypatch
+):
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    one.profile.mkdir(parents=True)
+    monkeypatch.setattr(browser, "PROFILE_PAUSES", (0.01,) * 5)
+    monkeypatch.setattr(browser.shutil, "rmtree", lambda path, ignore_errors: None)
+    started = asyncio.get_running_loop().time()
+    await one.close()
+    assert one.profile.exists() and asyncio.get_running_loop().time() - started < scaled(5)
+    monkeypatch.undo()
+    browser.sweep(tmp_path / "scratch", set())
+    assert not one.profile.exists()

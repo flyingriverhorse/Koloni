@@ -48,8 +48,9 @@ its answer - "☾ Go away now? Add a bye line, Say hello twice · Until 08:00 ·
 Orchestrator itself put on To-do in that turn, each by its name: a task a sub-agent proposed (one
 of a CLI's own sub-agents too), or an earlier turn's, stays in the panel for you to tick. It names them
 only where KOLONİ tells the Orchestrator's own To-do work from that of its CLI's own sub-agents: an
-Orchestrator on an API model, or on Claude Code or GitHub Copilot CLI run **Native**. Any other CLI
-Orchestrator - Codex, agy, and Claude Code or Copilot run any way but **Native** - gets a line that
+Orchestrator on an API model, or on Claude Code or GitHub Copilot CLI (run **Native**, or as a
+session, whose own tools - and so sub-agents - are off). An Orchestrator on Codex (its own
+sub-agents are switched off, not told apart), agy, or Claude Code run step by step gets a line that
 names no task:
 "Tick the tasks to take in Change". The limits are only
 those it heard from you. Nothing starts before your Go away. Only

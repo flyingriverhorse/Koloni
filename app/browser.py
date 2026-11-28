@@ -86,6 +86,7 @@ WIDTH, HEIGHT = 1280, 720
 MAX_READ = 20_000
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
+PROFILE_PAUSES = (0.1, 0.2, 0.4, 0.8, *[1.0] * 9, 0)  # after each try; none after the last
 # A ceiling, not a pace: a cold start on a busy machine (a CI runner) went past 10 s.
 START_WAIT = 30.0
 # The keys Chrome needs a Windows key code for besides the name; Enter carries "\r" as its
@@ -1176,15 +1177,14 @@ class Browser:
         if self._process is not None:
             with contextlib.suppress(Exception):
                 await self._process.kill()
-                # (Its files are held until its last process is gone: measured, Chrome's
-                # profile would not go for a rmtree right after the kill.)
+                # (Its files stay held after the kill, longer when busy: ~10 s below, then `sweep`.)
                 await asyncio.wait_for(self._process.wait(), 5)
             self._process = None
-        for _ in range(20):
+        for pause in PROFILE_PAUSES:
             shutil.rmtree(self.profile, ignore_errors=True)
             if not self.profile.exists():
                 break
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(pause)
 
     # --- the protocol -------------------------------------------------------------------
 

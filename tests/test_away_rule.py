@@ -363,3 +363,24 @@ def test_an_answer_still_queued_for_the_orchestrator_is_not_given_once_you_are_b
     (waiting,) = [q for q in asked if q["status"] == "pending"]
     client.post(f"/api/questions/{waiting['id']}/answer", json={"answer": "by name"}, headers=OWN)
     wait_run(client, cid, run_id)
+
+
+@pytest.mark.parametrize(
+    ("kind", "tells"),
+    [
+        ("ClaudeSessionClient", True),  # its own tools are off: no sub-agent of its own
+        ("CopilotSessionClient", True),
+        ("CodexSessionClient", False),  # Codex's own sub-agents are switched off, not told apart
+        ("ClaudeCliClient", False),
+    ],
+)
+def test_go_aways_line_names_the_tasks_of_a_session_cli_whose_own_tools_are_off(kind, tells):
+    from types import SimpleNamespace
+
+    from app import model_cli, model_native, model_session
+    from app.agent.away_mixin import _tells_own_sub_agents
+
+    cls = next(
+        getattr(m, kind) for m in (model_session, model_native, model_cli) if hasattr(m, kind)
+    )
+    assert _tells_own_sub_agents(SimpleNamespace(model=object.__new__(cls))) is tells  # ty: ignore[invalid-argument-type]
