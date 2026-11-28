@@ -284,6 +284,30 @@ TRY_TOGETHER_SCHEMA = _fn(
     ["agents"],
 )
 
+# After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.ci_checks`).
+WAIT_FOR_CI_SCHEMA = _fn(
+    "wait_for_ci",
+    "Wait for GitHub's checks of a pull request of this project and be told what they say - what "
+    "KOLONİ cannot run here (end-to-end tests, other systems and Python versions, steps with "
+    "secrets). KOLONİ asks GitHub every 30 seconds until no check is pending, at most 30 minutes; "
+    "you take no step meanwhile. The first line of the answer is `CI: green`, `CI: red` (then the "
+    "end of the failed jobs' logs, and what KOLONİ read of the failures), `CI: still running` (the "
+    "wait's minutes are over: what finished so far) or `CI: none`. Call it after a push of a "
+    "branch whose pull request is open.",
+    {
+        "pull_request": {
+            "type": "integer",
+            "description": "Optional: the pull request's number; else the one of the branch the "
+            "project is on.",
+        },
+        "timeout_minutes": {
+            "type": "integer",
+            "description": "Optional: how long to wait, 1 to 30 minutes (30 when not given).",
+        },
+    },
+    [],
+)
+
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
 LEAD_TOOLS = frozenset(
     {
@@ -293,6 +317,7 @@ LEAD_TOOLS = frozenset(
         "git",
         "suggest_preference",
         "try_changes_together",
+        "wait_for_ci",
     }
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).

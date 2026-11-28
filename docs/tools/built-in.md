@@ -140,6 +140,30 @@ is not tried: a branch goes in by its merge. See
 A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md).
 
+### Waiting for GitHub's checks
+
+The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
+the project's origin is on github.com - not in an Away job or a To-do task's turn, not to a sub-agent,
+and not to a CLI Orchestrator (how long a CLI lets one tool call run is not measured yet). KOLONİ's
+own checks run your tests here; GitHub's checks run what it cannot: end-to-end tests, other systems
+and Python versions, steps with secrets. After a push it waits for the checks of a pull request - the
+number it gives, else the one of the branch the project is on - with your own `gh`: KOLONİ asks GitHub
+itself every 30 seconds until no check is pending, the Orchestrator takes no step meanwhile, and
+**Stop** ends the wait at once. It waits at most 30 minutes (`timeout_minutes`: 1 to 30). Its answer
+starts with:
+
+- `CI: green` - every check passed or was skipped;
+- `CI: red` - one failed or was cancelled: for at most two failed GitHub Actions jobs, what KOLONİ read
+  of their failing tests and the end of their failed steps' log (4,000 characters);
+- `CI: still running` - the 30 minutes (or the time given) are over: what has finished so far;
+- `CI: none` - GitHub reports no check for the pull request;
+
+then a line a check (name · workflow · result · how long it ran), at most 30. Where `gh` is not logged
+in, the origin is not the repository `gh` opens pull requests on, or the branch has no pull request, it
+says so. Everything GitHub says is data: masked as a command's output is, fenced, marked where it reads
+like orders. It only reads - no card, no judge. On red the Orchestrator may fix what failed and push
+again: that push goes through the **git** tool and is asked about as any push is.
+
 ## Big files
 
 - **Write files** and **Edit files** leave a file larger than 1 MiB alone, and do not make one larger

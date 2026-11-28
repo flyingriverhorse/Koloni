@@ -1,5 +1,5 @@
 """The Orchestrator's own tools beside its agents' work: its plan shown to the user, the advisor,
-its noted decisions, a pull request's feedback - `LeadToolsMixin` (0.1.11). Offered from
+its noted decisions, a pull request's feedback and checks - `LeadToolsMixin` (0.1.11). Offered from
 `AtWorkMixin._at_work_offered`, called through `AtWorkMixin._at_work_call`; what they keep of a
 turn goes with it (`_lead_tools_forget`)."""
 
@@ -13,6 +13,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import (
     advisor,
+    ci_checks,
     git,
     injection,
     masking,
@@ -57,6 +58,7 @@ from app.tools_at_work import (
     SUGGESTED_MOST,
     TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
+    WAIT_FOR_CI_SCHEMA,
 )
 
 if TYPE_CHECKING:
@@ -64,6 +66,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
+CI_NOT_HERE = (
+    "wait_for_ci is the Orchestrator's of an API model, in a turn the user watches, where gh is "
+    "installed and the project's origin is on GitHub"
+)
 
 
 class LeadToolsMixin(GitToolMixin, TogetherMixin):
@@ -107,6 +113,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             schemas.append(GIT_SCHEMA)
         if self._together_offered(ctx):
             schemas.append(TRY_TOGETHER_SCHEMA)
+        if self._wait_ci_offered(ctx):
+            schemas.append(WAIT_FOR_CI_SCHEMA)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
@@ -121,6 +129,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return self._suggest_preference(ctx, args)
         if name == "try_changes_together":
             return await self._try_together(ctx, args)
+        if name == "wait_for_ci":
+            return await self._wait_for_ci(ctx, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -193,6 +203,39 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         # (anyone on the internet writes there: the user is warned, as of a page or an MCP tool)
         self._orders(ctx, "web", "a pull request's reviews and comments", said, call_id)
         return text
+
+    # --- wait_for_ci -------------------------------------------------------------------------
+
+    def _wait_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether wait_for_ci is this agent's: the Orchestrator of an API model at its own work, in
+        a turn the user watches (not an Away job nor a To-do task's: no push waits there, and no
+        one waits for the answer), where gh is installed and the project's origin is on GitHub
+        (`_git_start`) - the same all through the turn.
+        shortcut: not a CLI's - its tool's time limit is not measured for a 30-minute wait; offer it
+        there once each CLI's is."""
+        return (
+            self._background_offered(ctx)
+            and self._answer_waits(ctx)
+            and bool(self._on_github.get(ctx.run_id))
+        )
+
+    async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """wait_for_ci: GitHub's checks of a pull request waited for and read (`ci_checks.waited`).
+        Only an int reaches gh from the model; refused, with why, where it is not offered or gh,
+        GitHub or the pull request is not there. The turn's Stop ends the wait and its gh."""
+        if not self._wait_ci_offered(ctx):
+            raise ToolError(CI_NOT_HERE)
+        number, minutes = args.get("pull_request"), args.get("timeout_minutes")
+        if number is not None and (type(number) is not int or not 0 < number < 10**9):
+            raise ToolError("pull_request: the pull request's number, as 12")
+        if minutes is not None and type(minutes) is not int:
+            raise ToolError("timeout_minutes: whole minutes, 1 to 30")
+        most = ci_checks.MOST_MINUTES
+        minutes = most if minutes is None else min(max(minutes, 1), most)
+        try:
+            return await ci_checks.waited(Path(ctx.root or "."), number, minutes)
+        except git.Refused as refused:
+            raise ToolError(str(refused)) from None
 
     # --- Task 9: ask_advisor ---------------------------------------------------------------
 
