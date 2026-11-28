@@ -968,7 +968,7 @@ def turn_note(
     said it did that git does not show ("said, not seen in git"). `before` and `after` are
     `where` at the turn's start and end; `cli`: the one CLI agent of the turn, named as the
     doer; None where there were none or several ("during this turn"). `said`: (agent, what
-    it reported). `own`: the branches KOLONİ's own `git` tool switched the project to on an
+    it reported). `own`: the branch KOLONİ's own `git` tool last switched the project to on an
     agent's call - the call is the report. None where there is nothing to say. Lines of text,
     never run anywhere."""
     lines = []

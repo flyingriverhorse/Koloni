@@ -9,11 +9,14 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import select
 
 from app import git
-from app.agent import git_prompt
+from app.agent import git_prompt, record_mixin
+from app.db.models import ToolCall
 from tests.conftest import Gate
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
@@ -331,6 +334,66 @@ def test_a_switch_past_the_git_tool_s_own_is_still_not_reported(make_client, wai
     assert sorted(t["status"] for t in snap["tool_calls"]) == ["failed", "succeeded"], snap
     assert git_lines(client, cid) == [
         "Local switched the project to branch other during this turn (it was on main). "
+        "Not reported."
+    ]
+
+
+def test_only_the_git_tool_s_last_switch_is_its_report(make_client, wait_run, repo):
+    # (The tool made fix-login and went back to main; a command of the agent's own then switched
+    # to fix-login, unsaid: the tool's earlier call is no report of that.)
+    held = Gate()
+    client, cid, run_id = with_the_git_tool(
+        make_client,
+        repo,
+        [
+            step(call("git", {"action": "branch", "name": "fix-login", "new": True}, "g1")),
+            step(call("git", {"action": "branch", "name": "main"}, "g2")),
+            held.step(text("done")),
+        ],
+    )
+    held.wait_partial()
+    run(repo, "switch", "-q", "fix-login")
+    held.release()
+    snap = wait_run(client, cid, run_id)
+    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 2, snap
+    assert git_lines(client, cid) == [
+        "Local switched the project to branch fix-login during this turn (it was on main). "
+        "Not reported."
+    ]
+    # A later call of that name which is a CLI's own tool, not KOLONİ's, reports nothing.
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        last = session.scalars(select(ToolCall).order_by(ToolCall.seq.desc())).first()
+        session.add(
+            ToolCall(
+                run_id=run_id,
+                agent_id=last.agent_id,
+                message_id=last.message_id,
+                seq=last.seq + 1,
+                provider_call_id="cli_1",
+                name="git",
+                arguments='{"action": "branch", "name": "fix-login"}',
+                status="succeeded",
+                origin="cli",
+            )
+        )
+        session.commit()
+    assert runner._switched_by_tool(run_id) == {"main"}
+
+
+def test_the_git_line_is_said_where_the_tool_s_calls_cannot_be_read(
+    make_client, wait_run, repo, monkeypatch
+):
+    def broken(_text):
+        raise RecursionError("too deep")
+
+    monkeypatch.setattr(record_mixin, "json", SimpleNamespace(loads=broken))
+    made = step(call("git", {"action": "branch", "name": "fix-login", "new": True}, "g1"))
+    client, cid, run_id = with_the_git_tool(make_client, repo, [made, text("done")])
+    wait_run(client, cid, run_id)
+    # (Nothing of its calls counts as a report then: the line is there, with "Not reported.")
+    assert git_lines(client, cid) == [
+        "Local switched the project to branch fix-login during this turn (it was on main). "
         "Not reported."
     ]
 
