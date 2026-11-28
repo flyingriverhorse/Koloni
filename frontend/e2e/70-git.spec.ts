@@ -136,12 +136,18 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await status.click()
   const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
   await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
+  // (The other two as the server lists them, the latest committed to first: spike, or - their commits in one second -
+  // docs, by name; either order, as Other branches above, and each of them once.)
+  const DOCS = /^docs[0-9a-f]{7} · .* ago$/
+  const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
+  const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)
   await expect(picker.getByRole('option')).toHaveText([
     '+ New branch…',
     /^main[0-9a-f]{7} · .* ago · 1 changed$/,
-    /^docs[0-9a-f]{7} · .* ago$/,
-    /^spike1 ahead · [0-9a-f]{7} · .* ago$/,
+    either,
+    either,
   ])
+  for (const one of [DOCS, SPIKE]) await expect(picker.getByRole('option').filter({ hasText: one })).toHaveCount(1)
   await expect(picker.getByRole('option', { name: /^main/ })).toHaveAttribute('aria-current', 'true')
   await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
   for (const name of [/New branch/, /^spike/]) {

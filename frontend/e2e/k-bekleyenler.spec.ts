@@ -59,7 +59,8 @@ for (const theme of ['light', 'dark'] as const) {
     const atWork = chat.locator('.at-work-line')
     await expect(atWork).toContainText('1 waits for you', { timeout: 20_000 })
     await atWork.click()
-    await chat.getByRole('button', { name: 'Open Ready for you' }).click()
+    // (exact: the at-work line's own - under the box, "N more wait elsewhere" opens it too where other chats wait)
+    await chat.getByRole('button', { name: 'Open Ready for you', exact: true }).click()
     await expect(panel).toBeFocused()
     await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
 

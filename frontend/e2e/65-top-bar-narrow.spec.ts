@@ -1,20 +1,28 @@
 // Slice 65: in a narrow window the top bar's "Recent" ("Turn 1 of 1" before slice 107) and the turn's state stand apart, not one over the other.
 import { expect, test, type Locator } from './fixtures'
-import { openFreshConversation } from './helpers'
+import { openFreshConversation, turnDown } from './helpers'
 
 const box = async (target: Locator) => (await target.boundingBox())!
+
+// The chat of the test: a change a failure leaves waiting is turned down after it - it holds hello.py from the specs after.
+let sent: string | null = null
+test.afterEach(async ({ request }) => {
+  if (sent) await turnDown(request, sent)
+  sent = null
+})
 
 for (const [width, title] of [
   [700, null],
   // where all but the title still fit on one line: a long title is what gives way
-  // (Wide letters: with the gear and Your data gone from the bar - tek-ev - a plain sixty fit at 900 px.)
-  [900, 'A CONVERSATION WITH A TITLE FAR TOO LONG FOR THE TOP BAR OF A WINDOW THIS NARROW TO SHOW IT WHOLE'],
+  // (Wide letters: with the gear and Your data gone from the bar - tek-ev - a plain sixty fit at 900 px; with the tag of
+  // where commands run and the Ready pill gone too - 0.1.11 - sixty capitals did: the widest letter, in words.)
+  [900, 'WWWW '.repeat(20).trim()],
 ] as const)
   test(`at ${width} px Recent and WAITS FOR YOU do not overlap, and both are on the screen${title ? ', with a long title' : ''}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
-    await openFreshConversation(page)
+    sent = await openFreshConversation(page)
     // (The first message is the conversation's title.)
     await page.getByLabel('Message', { exact: true }).fill(title ?? 'say hello instead of hi')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
