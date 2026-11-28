@@ -98,7 +98,8 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   [Waiting for you](../automation/overnight.md#waiting-for-you) is: its work is kept for your **Take
   in**, at Full auto too; in any other chat it is a turn of that chat, its work going into the
   project as the chat's level says. In a job whose branch you pushed, its button says so too - "adds
-  to the branch koloni/… that you pushed": its commits go on that branch. A chat you archived comes
+  to the branch koloni/… that you pushed" ("… that KOLONİ pushed as the job ended" where your own
+  words asked for that): its commits go on that branch. A chat you archived comes
   back. It is done only from KOLONİ's own page, once for a decision, and not while you are away
   ("You're away from this project: press I'm back first"), nor while a turn of its chat is at work,
   nor while its job still waits for what it parked ("decide what its job parked first": those go on

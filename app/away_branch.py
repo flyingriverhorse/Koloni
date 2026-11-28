@@ -22,7 +22,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import copies, git, raw, secret_set
+from app import copies, git, judge, raw, secret_set
 from app.commands import _TOKENS, _commands_in, _git_sub, _program
 from app.db.models import Agent, Run
 
@@ -85,7 +85,72 @@ PUSH_LINE = (
 PUSH_PR = " · opens a pull request into {into}"
 PUSH_LEFT = " · left out: {files} (a secret KOLONİ knows, or named as one)"  # (HIGH-1, W-1)
 PUSH_WHY = "A push leaves this machine: nothing goes up before you say so"
+# ...and of one KOLONİ did itself as the job ended (0.1.11, `Parked.data["by"]` "koloni").
+PUSHED_WHY = "KOLONİ pushed it as the job ended: your own words asked for it"
 MARKS = {"green": "✓", "red": "✗"}
+
+
+# 0.1.11: what of a sentence of the user's asks for a job's push as its turn ends (`asks_plainly`).
+# K5's own reader (`judge.ASKS`) picks a quote for a card the user still clicks; here nobody clicks,
+# so only these shapes ask. A push: the verb alone, or with one of these objects, then where to
+# (origin itself) and when (at the job's end) - nothing else after it...
+_WHEN = r"(?: when (?:you are |you're )?done| at the end)?"
+_PUSH = (
+    r"push(?: (?:it|this|that|them|the branch|the changes|the commits|the work|everything"
+    r"|what you (?:finish(?:ed)?|did)))?(?: to (?:origin|github|the remote))?" + _WHEN
+)
+_PUSH_TR = (
+    r"push(?: (?:et|edin|ediniz|etsene|edebilirsin|edebilirsiniz|edelim)"
+    r"|'?la(?:yın|yınız|sana|yabilirsin|yabilirsiniz|yalım)?)"
+)
+# ...a pull request: a verb, the thing, into the default branch at most.
+_REQUEST = (
+    r"(?:open|create|make|raise|send) (?:(?:a|an|the) )?(?:pull request|pr)"
+    r"(?: (?:into|to|against) (?:the )?(?:main|master)(?: branch)?)?" + _WHEN
+)
+_REQUEST_TR = (
+    r"(?:bir )?(?:pull request|pr)(?:'?[ıi])? (?:aç|oluştur)"
+    r"(?:ın|un|ınız|unuz|sana|abilirsin|abilirsiniz|alım)?"
+)
+_ONE = rf"(?:{_PUSH}|{_PUSH_TR}|{_REQUEST}|{_REQUEST_TR})"
+# The sentence: anything that names neither before it ("Change the greeting, then commit and"),
+# then such asks to its end, joined by a comma, "and", "then" or "ve".
+_ASKS = re.compile(
+    rf"(?P<before>(?:.*?[^\w'-])??)(?P<asks>{_ONE}(?:(?:, ?| )(?:(?:and|then|ve) )*{_ONE})*)"
+)
+_NAMES = {
+    "push": re.compile(r"\bpush"),
+    "pull_request": re.compile(r"\b(?:prs?|pull requests?)\b"),
+}
+# A day, a time or a putting off anywhere in it: not now, so not by itself.
+_PUT_OFF = re.compile(
+    r"\b(?:later|tomorrow|tonight|today|next|after|before|until|once|soon|morning|evening"
+    r"|weekend|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|sonra|önce|yarın|bugün|akşam|sabah|hafta\w*|pazartesi|salı|çarşamba|perşembe|cuma"
+    r"|cumartesi|pazar)\b"
+)
+# Somebody else's words in it: a quote's marks, a line quoted with `>`, "says", "pasted".
+_NOT_THEIRS = re.compile(
+    r"""["“”„«»‹›`]|(?<!\w)'|'(?!\w)|^>|\b(?:says?|said|saying|told|wrote|writes|pasted|quot\w*)\b"""
+)
+
+
+def asks_plainly(sentence: str, what: str) -> bool:
+    """Whether a sentence of the user's (`judge.asked_for`'s, as they wrote it) plainly asks for
+    `what` - "push" or "pull_request" - of a job's own branch: it ends in one of the shapes above
+    ("Push it.", "…, then commit and push it when done.", "push et", "Open a pull request.", "PR
+    aç"), names a push or a pull request nowhere else, and holds no day or putting off ("Push it
+    on Monday."), no quote and no reported speech. Any other object ("Push the footer down", "push
+    it to staging", "Push bildirimi ekle"), any other language, a sentence cut for its length:
+    not an ask. When in doubt it waits - the user's Run is always there."""
+    if len(sentence) > judge.QUOTE_CHARS:  # (never longer, of `asked_for`: nothing long is read)
+        return False
+    plain = judge._plain(sentence)
+    found = _ASKS.fullmatch(plain)
+    if found is None or _PUT_OFF.search(plain) or _NOT_THEIRS.search(plain):
+        return False
+    names_other = any(one.search(found["before"]) for one in _NAMES.values())
+    return not names_other and bool(_NAMES[what].search(found["asks"]))
 
 
 def mode_of(project: Path) -> tuple[str, str | None]:

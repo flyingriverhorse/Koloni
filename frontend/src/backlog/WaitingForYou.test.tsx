@@ -186,6 +186,16 @@ test('0.1.9: a push decided says what came of it, never “You said Run”', asy
   expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
 })
 
+test('0.1.11: a push KOLONİ did as the job ended says who pushed, never “You said Run”', async () => {
+  const why = 'KOLONİ pushed it as the job ended: your own words asked for it'
+  const result = 'Pushed koloni/x-ab12 to origin as 1234567 - no pull request was opened'
+  shown([row({ kind: 'push', decision: 'run', by: 'koloni', why, result, place: null })])
+  expect(await screen.findByText(why)).toBeTruthy()
+  expect(screen.getByText(result)).toBeTruthy()
+  expect(screen.queryByText('You said Run')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
+})
+
 test('0.1.9: a push row made again with a new commit forgets the notes seen of the old one', async () => {
   const push = row({ id: 'p1', kind: 'push', what: 'Push koloni/x-ab12 to origin', place: null, tip: 'aaa1111' })
   const notes = ['git’s config changed since the job began']

@@ -972,11 +972,12 @@ In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repo
 works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
 `commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
 it is refused with no card. The push waits for your **Run** in the morning - unless the job's
-Orchestrator asked for it with its git tool, your own words ask for it (the task you wrote, or your
-message in the chat you went away from) and its checks are green: then KOLONİ pushes the branch
-itself as the job's turn ends, the way your Run would
+Orchestrator asked for it with its git tool, your own words plainly ask for it (the task you wrote,
+or what you said as you went away) and its checks are green: then KOLONİ pushes the branch
+itself as the job's turn ends, by the path your Run takes
 ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
-opens that: an agent's task, a model's ask alone or checks that are not green leave it waiting.
+opens that: an agent's task, a model's ask alone, checks that are not green or web switched off on
+the Tools page leave it waiting.
 Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
 
 KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs

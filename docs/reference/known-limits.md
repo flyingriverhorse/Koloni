@@ -392,17 +392,31 @@ messages.
   `pushInsteadOf` of your own. Each of these the agent types itself is refused or asked on a card;
   what a script it runs does is not read.
 - A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
-  goes up as a job ends only where KOLONİ's reader finds a plain sentence of yours that asks for it
-  ("… and push it.", "Open a pull request.", "push et", "PR aç"): a question, a condition, "push it
-  tomorrow", a sentence that names another branch ("push it to main"), or a word of a push in the
-  task or in your last six messages of that chat that does not ask for one leaves it waiting for your
-  Run. A task an agent
-  proposed is never read, though you ticked it; nor is a task longer than 4,000 characters. "Green"
-  needs a test command of yours that passed: a job that changed only documents waits. The pull
-  request's description is KOLONİ's own (the task's title, the changed files, the checks): the title
-  and body the model gave are not used, and the Orchestrator's last answer is not in it. A later turn
-  of the job does not inherit the ask: its second try in the night pushes only where it asks again,
-  and its going-on turn in the morning, the night over, pushes nothing by itself.
+  goes up as a job ends only where KOLONİ's own reader - no model - finds a plain sentence of yours
+  that asks for it. What is read: the task you wrote yourself (title and detail, not its criteria)
+  and the message you went away on - that turn alone, never an older one of the chat. What asks:
+  only the plain shapes in English and Turkish ("Push it.", "… and push it when done.", "push et",
+  "Open a pull request.", "PR aç"), the push or the pull request at the sentence's end. Everything
+  else waits for your Run: a question, a condition, a day ("push it tomorrow"), another object or
+  place ("push it to staging", "push it to main"), quoted or reported words, any other language, a
+  sentence longer than 300 characters, words longer than 4,000 together. A rule or a preference
+  that names a push holds it back whichever way it reads - "Always push when done." too: they open
+  nothing. So does web switched off on the Tools page.
+- What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
+  to change and you approved, and a tree the Hive keeper drafted and you added. A task an agent
+  proposed is never read, though you ticked it for the night.
+- "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
+  your test command runs can make them green. Your own words are what holds a push, not the
+  checks. "Green" also needs a test command of yours that passed: a job that changed only documents
+  waits.
+- The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
+  environment's secret variables, the values you pass): a value of the project's own `.env` that an
+  agent copies into a file on its branch is not known to it.
+- The pull request's description is KOLONİ's own (the task's title, the changed files, the checks):
+  the title, body and target the model gave are not used, and the Orchestrator's last answer is not
+  in it. A later turn of the job does not inherit the ask: its second try in the night pushes only
+  where it asks again, and its going-on turn in the morning - or any turn that ends after you are
+  back - pushes nothing by itself.
 - Before any branch's push - ☾ Away's in the morning, a team's pull request - KOLONİ asks origin
   itself what its branches hold, and never reads your remote-tracking branches (`origin/*`) for it: a
   ref written in your repository (a script's `git update-ref`, a symbolic ref) cannot make your own

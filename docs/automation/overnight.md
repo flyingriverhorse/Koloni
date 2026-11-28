@@ -103,8 +103,8 @@ every job:
 | A git repository with an `origin` | works on its branch, commits there | its **push** waits under [Waiting for you](#waiting-for-you) - or is done already, where [your own words asked for it](#in-a-git-repository-each-job-on-its-own-branch) |
 
 - **Its first message** says so: the branch's name, commit as you go, never `git push` yourself -
-  where the task asks for a push or a pull request, ask for it with the git tool, and KOLONİ pushes
-  the branch itself. A CLI's instructions say the same. Only the files git tracks are in the
+  where the task asks for a push or a pull request, ask for it with the git tool: KOLONİ pushes
+  the branch itself where your own words asked for it. A CLI's instructions say the same. Only the files git tracks are in the
   worktree; what git ignores (`.env`, data, build output) is read in the project.
 - **Its git:** `git status`, `diff`, `log`, `add` and `commit` on its own branch run without a card. Its
   own `git push` in a shell is refused ("not with git push: where the task asks for a push or a pull
@@ -116,20 +116,27 @@ every job:
   all hold. The job's Orchestrator asked for it with its git tool (`push` or `pull_request`: the tool
   only notes the ask - no card, nothing pushed then). Your own words ask for it: the task you wrote
   on To-do yourself (its title and detail - a task an agent proposed is never your word, whatever it
-  says), or your own messages in the chat you went away from ("… and push it", "Open a pull
-  request."); a sentence of yours that names a push and does not ask for one ("Do not push
-  anything."), a preference or a project rule against it, leaves it waiting. And the turn completed
-  with KOLONİ's checks **green** - not red, not "not complete" (no test command, only documents
-  changed). Then KOLONİ pushes exactly as your **Run** in the morning would - one commit of its own,
-  the same look for secrets and at origin, none of your repository's hooks - and the row under
-  [Waiting for you](#waiting-for-you) is already decided: "Pushed koloni/fix-login-3f2a to origin as
-  3c4d5e6" ("; pull request: …" where you and the job both asked for one; KOLONİ writes it - the
-  title is the task's, never the model's). In every other case nothing goes up and the row waits for
-  you as before; the job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's
-  turn ended - its checks are not complete. Its push waits for you under Waiting for you."). Whatever
-  the morning's Run would show you first (commits of yours not on origin, git's config changed, a
-  place you kept out) is never pushed past: it waits. So does a job with a command or a question
-  parked for you.
+  says), or what you said in the message you went away on - that turn only, never an earlier one of
+  the chat. Only a plain sentence asks: "Push it.", "… then commit and push it when done.", "push
+  et", "Open a pull request.", "PR aç" - in English or Turkish, the push or the pull request at the
+  sentence's end. Anything else waits: another object ("Push the footer down", "push it to
+  staging"), a day or a putting off ("push it on Monday"), quoted or reported words, another
+  language; and a sentence of yours, a preference or a project rule that names a push without
+  plainly asking for one ("Do not push anything." - and "Always push when done." too: a rule opens
+  nothing). And the turn completed with KOLONİ's checks **green** - not red, not "not complete" (no
+  test command, only documents changed). Web switched off on the Tools page holds it back as well.
+  Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its own, the same
+  look for secrets and at origin, none of your repository's hooks - and the row under
+  [Waiting for you](#waiting-for-you) is decided and says who did it: "KOLONİ pushed it as the job
+  ended: your own words asked for it", "Pushed koloni/fix-login-3f2a to origin as 3c4d5e6 - no pull
+  request was opened" ("; pull request: …" where you and the job both asked for one; KOLONİ writes
+  it - the title is the task's, never the model's - whatever the row's own line says of the
+  project's way). In every other case nothing goes up and the row waits for you as before; the
+  job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's turn ended - its
+  checks are not complete. Its push waits for you under Waiting for you."). Unlike your Run, it
+  never goes past a note: whatever the morning would show you first (commits of yours not on
+  origin, git's config changed, a place you kept out) waits for you. So does a job with a command
+  or a question parked for you, and a turn that ends after you are back.
 - **A script's push** - a test or a build step that runs `git push` - fails inside the job's worktree:
   KOLONİ starts its commands with git set to push nowhere (a fetch still works). That is a safeguard,
   not a wall: see [Known limits](../reference/known-limits.md#away-on-a-branch).

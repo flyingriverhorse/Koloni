@@ -13,12 +13,15 @@ import pytest
 from sqlalchemy import select
 
 from app import away_branch, decisions, git, parked, raw
+from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
     ASKED_PR,
     CHECKS_NOT_GREEN,
     NIGHT_OVER,
     NO_ORIGIN,
+    NO_REQUEST,
+    NO_REQUEST_ASKED,
     NO_WORK,
     NOT_PUSHED,
     NOT_YOUR_WORDS,
@@ -26,10 +29,12 @@ from app.agent.away_branch_mixin import (
     PUSH_CONFIG,
     PUSH_WAITS,
     PUSHED_AS_ASKED,
+    WEB_OFF,
 )
 from app.agent.git_tool_mixin import IN_A_COPY
-from app.away_branch import HOOKS_MOVED
-from app.db.models import Agent, McpServer, Provider
+from app.away_branch import HOOKS_MOVED, PUSHED_WHY
+from app.db.models import Agent, AwayRun, McpServer, Provider
+from app.db.turn_models import Flag
 from app.model_client import ModelUnavailable
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (
@@ -682,19 +687,21 @@ def asked_night(
 ):
     """A night whose one job plays `steps`, main on a bare origin (not `origin`: no remote): the
     job is `task`, written by the user on To-do themselves (a list: a job each, in its order) - or,
-    None, the Orchestrator's own proposal (`plan`'s: an agent's task). `said`: one more message of the user's in the chat they
-    go away from; `rules`: the project's, saved by them; `known`: done to the client before they
-    go (a secret saved). (client, the night, the job, origin)."""
+    None, the Orchestrator's own proposal (`plan`'s: an agent's task). `said`: more messages of the
+    user's in the chat they go away from (one, or a list - each a turn of its own, the last the
+    turn they go away on); `rules`: the project's, saved by them; `known`: done to the client
+    before they go (a secret saved). (client, the night, the job, origin)."""
+    said = [said] if isinstance(said, str) else said or []
     bare = origin_of(repo) if origin else None
     if before is not None:
         before(repo)
     project = {"lead_work": "itself", **({"check_command": check_command} if check_command else {})}
     client, _model, pid, cid, run_id = evening(
-        make_client, repo, [*([text("noted")] if said else []), *steps], plan=plan, **project
+        make_client, repo, [*[text("noted") for _ in said], *steps], plan=plan, **project
     )
     wait_run(client, cid, run_id)
-    if said:
-        sent = client.post(f"/api/conversations/{cid}/messages", json={"content": said})
+    for one in said:
+        sent = client.post(f"/api/conversations/{cid}/messages", json={"content": one})
         wait_run(client, cid, sent.json()["run"]["id"])
     picked = {}
     if task is not None:
@@ -770,13 +777,17 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
         repo, "rev-parse", f"{tip}^{{tree}}"
     )
     assert git_run(origin, "log", "-1", "--format=%ae %P", sha) == f"koloni@localhost {main}"
-    # the morning sees it as a row the user said Run on: decided, with what came of it
+    # the morning sees a decided row that says who pushed - KOLONİ, never "you" - and what came
+    # of it: no pull request, though the row's own line may name one by the project's way
     row = row_now(client, done)
-    assert (row["decision"], row["result"]) == ("run", f"Pushed {name} to origin as {sha[:7]}")
+    assert (row["decision"], row["by"], row["why"]) == ("run", "koloni", PUSHED_WHY)
+    assert row["result"] == f"Pushed {name} to origin as {sha[:7]}{NO_REQUEST}"
     assert [(one["state"], one["sha"]) for one in push_records(client)] == [("pushed", sha)]
     assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
     with client.app.state.session_factory() as session:
-        assert decisions._pushed(session, cid) == f"adds to the branch {name} that you pushed"
+        assert decisions._pushed(session, cid) == (
+            f"adds to the branch {name} that KOLONİ pushed as the job ended"
+        )
     # the project's own checkout is as it was; the branch and its worktree stay for Take in
     assert git_run(repo, "rev-parse", "main") == main
     assert git_run(repo, "symbolic-ref", "--short", "HEAD") == "main"
@@ -788,7 +799,12 @@ def test_not_asked_by_the_job_the_push_waits_as_it_did(make_client, wait_run, re
     row = waits_unpushed(client, done, job, origin)
     assert row["result"] is None and push_records(client) == [] and koloni_said(client, job) == []
     assert push(client, done, row).status_code == 200  # (the user's Run, as ever)
-    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+    row = row_now(client, done)
+    assert (row["decision"], row["by"]) == ("run", None) and row["why"] != PUSHED_WHY
+    assert on_origin(origin, job["branch"]["name"])
+    with client.app.state.session_factory() as session:
+        said = decisions._pushed(session, job["conversation_id"])
+    assert said == f"adds to the branch {job['branch']['name']} that you pushed"
 
 
 AGENTS_TASK = {"jobs": [{"title": "Change the greeting and push it"}], "kept_out": []}
@@ -800,8 +816,32 @@ AGENTS_TASK = {"jobs": [{"title": "Change the greeting and push it"}], "kept_out
         (None, AGENTS_TASK, None),
         ({"title": "greet", "detail": "Change the greeting."}, ONE, None),
         (PUSH_IT, ONE, "Do the list. Do not push anything."),
+        (
+            {"title": "greet", "detail": "Change the greeting. Do not push."},
+            ONE,
+            "Do the list and push what you finish.",
+        ),
+        # (an earlier turn's sentence never opens it: only the turn they went away on is read)
+        (
+            None,
+            ONE,
+            ["Commit and push.", "What does hello.py do?", "Thanks.", "Rename nothing.", "ok"],
+        ),
+        # (no git push at all, or not an ask: K5's reader alone took each for one)
+        ({"title": "Push the footer down on mobile", "detail": ""}, ONE, None),
+        ({"title": "Push bildirimi ekle", "detail": ""}, ONE, None),
+        ({"title": "Bitte, push nicht!", "detail": ""}, ONE, None),
     ],
-    ids=["an_agents_task", "no_word_of_a_push", "a_message_says_no"],
+    ids=[
+        "an_agents_task",
+        "no_word_of_a_push",
+        "a_message_says_no",
+        "the_task_says_no",
+        "an_earlier_turns_message",
+        "the_footer",
+        "a_push_notification",
+        "german_no",
+    ],
 )
 def test_the_jobs_ask_alone_pushes_nothing_where_your_own_words_do_not_ask(
     make_client, wait_run, repo, task, plan, said
@@ -824,6 +864,71 @@ def test_your_message_in_the_chat_you_went_away_from_asks_too(make_client, wait_
         make_client, wait_run, repo, [git_asks(), *STEPS], task=None, said=said
     )
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+# The project's test as a script that reads hello.py: it passes until the greeting changes.
+READS_HELLO = (
+    "import sys\n"
+    "ok = 'hi' in open('hello.py').read()\n"
+    "print('===== 1 passed in 0.01s =====' if ok else '===== 1 failed in 0.01s =====')\n"
+    "sys.exit(0 if ok else 1)\n"
+)
+
+
+def test_red_checks_hold_the_push_back(make_client, wait_run, repo):
+    def strict(repo):
+        (repo / "check.py").write_text(READS_HELLO)
+        git_run(repo, "commit", "-qam", "a check that reads hello.py")
+        git_run(repo, "push", "-q", "origin", "main")
+
+    # (the job's own change breaks the test, and each round sent back leaves it so)
+    steps = [git_asks(), edit(), text("one done"), *[text("still broken") for _ in range(8)]]
+    client, done, job, origin = asked_night(make_client, wait_run, repo, steps, before=strict)
+    assert job["branch"]["checks"] == "red", job
+    waits_unpushed(client, done, job, origin)
+    why = CHECKS_NOT_GREEN.format(verdict="red")
+    assert koloni_said(client, job)[-1] == (
+        NOT_PUSHED.format(branch=job["branch"]["name"], why=why) + PUSH_WAITS
+    )
+
+
+def test_web_switched_off_on_the_tools_page_holds_the_push_back(make_client, wait_run, repo):
+    def web_off(client):
+        with client.app.state.session_factory() as session:
+            session.add(Flag(name="tool_off:http_request", value="1"))
+            session.commit()
+
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], known=web_off
+    )
+    row = waits_unpushed(client, done, job, origin)
+    assert row["result"] is None and push_records(client) == []
+    assert koloni_said(client, job) == [
+        NOT_PUSHED.format(branch=job["branch"]["name"], why=WEB_OFF) + PUSH_WAITS
+    ]
+
+
+def test_back_while_the_words_are_read_nothing_is_pushed(make_client, wait_run, repo, monkeypatch):
+    real = AgentRunner._words_ask
+
+    async def words_then_back(self, ctx, copy, into, asked):
+        way = await real(self, ctx, copy, into, asked)
+        with self._factory() as session:  # (as "I'm back" leaves the night: ended)
+            for night in session.scalars(select(AwayRun).where(AwayRun.status == "running")):
+                night.status = "ended"
+            session.commit()
+        assert way == "push"  # (the words asked: the night alone holds it back)
+        return way
+
+    monkeypatch.setattr(AgentRunner, "_words_ask", words_then_back)
+    client, done, job, origin = asked_night(make_client, wait_run, repo, [git_asks(), *STEPS])
+    cid = job["conversation_id"]
+    over = ("completed", "failed", "cancelled", "interrupted")
+    until(lambda: (runs := chat(client, cid)["runs"]) and runs[-1]["status"] in over, 90)
+    name = lead_record(client, cid)["on_branch"]
+    assert on_origin(origin, name) == "" and push_records(client) == []
+    assert row_now(client, done)["decision"] is None
+    assert koloni_said(client, job) == [NOT_PUSHED.format(branch=name, why=NIGHT_OVER) + PUSH_WAITS]
 
 
 def test_checks_not_green_the_push_waits_and_the_chat_says_so(make_client, wait_run, repo):
@@ -874,6 +979,10 @@ def test_a_pull_request_only_where_the_job_and_your_words_both_ask_for_one(
     # (once, of the job's branch into the project's, titled by the task - never the model's words)
     assert opened == ([("owner/repo", name, "main", "greet")] if came == "pull_request" else [])
     assert row["result"].endswith("pull request: https://github.com/o/r/pull/7") == bool(opened)
+    # (a push alone says so - and that the job's ask for one was not your words')
+    alone = NO_REQUEST + (NO_REQUEST_ASKED if action == "pull_request" else "")
+    assert row["result"].endswith(alone) == (came == "pushed")
+    assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
 
 
 def test_a_secret_its_agent_committed_is_refused_and_the_push_waits(make_client, wait_run, repo):
@@ -940,7 +1049,7 @@ def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_goin
     assert on_origin(origin, name) == ""
     (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
     assert decide(client, done["id"], line["id"], "run").status_code == 200
-    until(lambda: len(chat(client, cid)["runs"]) == 2)
+    until(lambda: len(chat(client, cid)["runs"]) >= 2)
     until(lambda: chat(client, cid)["runs"][1]["status"] == "completed")
     assert git_run(repo, "show", f"{name}:later.txt") == "later"
     waits_unpushed(client, done, job, origin)

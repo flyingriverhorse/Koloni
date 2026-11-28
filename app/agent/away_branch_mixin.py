@@ -22,10 +22,11 @@ from sqlalchemy.orm import Session
 from app import away, away_branch, checks_now, copies, git, judge, parked, raw, secret_set, web
 from app.agent.context_mixin import git_prompt
 from app.agent.ctx import Ctx
-from app.agent.judge_mixin import _refs
+from app.agent.judge_mixin import _refs, words_of_the_turn
 from app.agent.merge import _as_branch, _few, _git_parts, _kept_as, _kept_branch, _secret_forms
 from app.agent.story_branch_mixin import branch_there
 from app.agent.words import SECRET_IN_COPY
+from app.commands import web_off_reason
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Merge, Project, Run, now
 from app.project_view import standing as standing_files
@@ -92,26 +93,32 @@ _fenced = away_branch.fenced
 # - nothing is done then, and nothing promised: the turn's end decides (`_push_as_asked`).
 ASKED = (
     "Noted: nothing is pushed now. KOLONİ pushes {branch} to origin itself as this turn ends - as "
-    "one commit of its own - where the user's own words asked for it (the task they wrote, their "
-    "message as they went away), the work is committed and its checks have passed; else the push "
-    "waits for the user. Go on with the work."
+    "one commit of its own - where the user's own words asked for it (the task they wrote, or "
+    "what they said as they went away), the work is committed and its checks have passed; else "
+    "the push waits for the user. Go on with the work."
 )
 ASKED_PR = (
-    " The pull request too: KOLONİ opens it then, in its own words - the title and the body "
-    "given here are not used."
+    " The pull request too: KOLONİ opens it then, into the branch the job began from, in its own "
+    "words - the title, body, into and publish given here are not used."
 )
 NO_ORIGIN = "the project has no origin to push to: the branch stays here for the user's Take in"
 # ...and what the job's chat says as its turn ends: pushed, or why not - and where it waits.
-PUSHED_AS_ASKED = "KOLONİ: {said} - the job asked for it as your own words did, its checks green."
+PUSHED_AS_ASKED = (
+    "KOLONİ: {said}. The job asked for it, as your own words did, and its checks are green."
+)
+# (said of a push with no pull request - the row's own line names one by the project's way)
+NO_REQUEST = " - no pull request was opened"
+NO_REQUEST_ASKED = ": the job asked for one, your own words for a push alone"
 NOT_PUSHED = "KOLONİ: {branch} was not pushed as the job's turn ended - {why}."
 PUSH_WAITS = " Its push waits for you under Waiting for you."
 NO_WORK = "the turn did not end with work to push"
 NIGHT_OVER = "you are back, and KOLONİ pushes by itself only while you are away"
 OTHERS_FIRST = "other things of this job wait for your word first"
 CHECKS_NOT_GREEN = "its checks are {verdict}"
+WEB_OFF = "the web tools are switched off on the Tools page, and a push reaches the internet"
 NOT_YOUR_WORDS = (
-    "neither the task (where you wrote it yourself) nor your own messages as you went away ask "
-    "for a {what}"
+    "neither the task (where you wrote it yourself) nor what you said as you went away plainly "
+    "asks for a {what}"
 )
 ASKS_FIRST = "you are asked first: {notes}"
 
@@ -457,16 +464,19 @@ class AwayBranchMixin:
     async def _words_ask(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, into: str | None, asked: str
     ) -> str | None:
-        """Whether the user's own words ask for what the job asked (`asked`), read by K5's reader
+        """Whether the user's own words ask for what the job asked (`asked`): "pull_request"
+        (only where the job asked for one too), "push", or None. Read by K5's reader
         (`judge.asked_for`, of the line a push of the job's branch or its pull request stands
-        for): "pull_request" (only where the job asked for one too), "push", or None. Their
-        words: the task's title and detail where they wrote it themselves (`created_by` "user":
-        an agent's task is no word of theirs), and their own messages in the chat they went away
-        from (`_users_words`: `Run.by_user`'s) - read with either first, so one that names it and
-        does not ask leaves none. A pull request's words cover the push before it - not where
-        any of their words names a push and does not ask for one ("Never push.", a preference
-        or a rule). None too where the repository's branches cannot be read, the night is over,
-        or the task's text is longer than is read whole (`judge.MOST_CHARS`: never cut)."""
+        for), and the sentence it finds by this path's own strict one (`away_branch.asks_plainly`:
+        nobody clicks here). Their words: the task's title and detail where they wrote it
+        themselves (`created_by` "user": an agent's task is no word of theirs), and what they said
+        in the turn they went away on (`AwayRun.run_id`, where the app's own page started it:
+        `words_of_the_turn` - never an earlier turn's, as in the day) - read with either first, so
+        one that names it and does not ask leaves none. A pull request's words cover the push
+        before it - not where any of their words names a push and does not ask for one ("Never
+        push.", a preference or a rule: those open nothing). None too where the repository's
+        branches cannot be read, the night is over, or their words are longer than is read whole
+        (`judge.MOST_CHARS`: never cut)."""
         refs, name = await asyncio.to_thread(_refs, copy.project), copy.branch or ""
         if refs is None:
             return None
@@ -476,10 +486,15 @@ class AwayBranchMixin:
             if task is None or night is None:
                 return None
             rules = session.get_one(Project, task.project_id).rules
+            # (for their preferences and the rules; the chat's older messages are not read)
             texts = self._users_words(session, night.conversation_id, rules)
+            turn = session.get(Run, night.run_id)
+            started = turn is not None and turn.by_user
+            said = words_of_the_turn(session, night.run_id) if started else []
             own = task.created_by == "user"
             mine = [raw.hidden(f"{task.title}\n\n{task.detail or ''}")] if own else []
-        if sum(map(len, mine)) > judge.MOST_CHARS:
+        texts["message"] = [raw.hidden(one) for one in said]
+        if sum(map(len, [*mine, *texts["message"]])) > judge.MOST_CHARS:
             return None
         lines = {
             "push": ["git", "push", "origin", name],
@@ -490,7 +505,10 @@ class AwayBranchMixin:
         def asks(what: str) -> bool:
             doing = judge.action_of(shlex.join(lines[what]))
             return doing is not None and all(
-                judge.asked_for(doing, {**texts, "message": order}, known) for order in orders
+                away_branch.asks_plainly(
+                    judge.asked_for(doing, {**texts, "message": order}, known), what
+                )
+                for order in orders
             )
 
         every = [*texts["preferences"], *texts["rules"], *orders[0]]
@@ -504,13 +522,13 @@ class AwayBranchMixin:
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, held: dict, row_id: str | None
     ) -> None:
         """0.1.11: a job's turn ends whose Orchestrator asked for a push or a pull request
-        (`_job_asks`): KOLONİ pushes the branch itself, the way the morning's Run does
+        (`_job_asks`): KOLONİ pushes the branch itself, by the path of the morning's Run
         (`_push_held`: H3 - nothing seen of what it notes, so any note asks the user) - only
-        where its push row waits (the turn completed, the branch holds work), the night still runs
-        (not a going-on turn after it: the user is back, the push theirs), nothing else of the
-        job waits for the user (`parked.LAST`), its checks are green and the user's own words
-        ask for it (`_words_ask`). Then the row is decided as their Run decides it; in every
-        other case nothing goes up, the row waits as it does, and the job's chat says why."""
+        where its push row waits (the turn completed, the branch holds work), nothing holds it
+        back (`_push_stopped`, looked at again right before it goes) and the user's own words ask
+        for it (`_words_ask`). Then the row is decided "run" and says KOLONİ did it (`data["by"]`);
+        in every other case nothing goes up, the row waits as it does, and the job's chat says
+        why."""
         asked, name = held.get("asked"), copy.branch or ""
         if not asked:
             return
@@ -521,26 +539,19 @@ class AwayBranchMixin:
 
         if row_id is None:
             return not_pushed(NO_WORK, waits=False)
+        why = self._push_stopped(held, row_id, name)
+        way = None if why else await self._words_ask(ctx, copy, held.get("into"), asked)
+        if way is None:
+            return not_pushed(why or NOT_YOUR_WORDS.format(what=asked.replace("_", " ")))
+        # (once more: the user came back, or switched the web off, while the words were read)
+        if why := self._push_stopped(held, row_id, name):
+            return not_pushed(why)
         with self._factory() as session:
             task = session.get_one(BacklogTask, session.get_one(Parked, row_id).task_id)
-            others = session.scalar(
-                select(Parked.id)
-                .where(Parked.task_id == task.id, Parked.decision.is_(None), Parked.id != row_id)
-                .limit(1)
-            )
             night = session.get(AwayRun, task.away_run_id or "")
             agent = session.get_one(Agent, ctx.agent_id)
             root = session.get_one(Project, task.project_id).root_path
             words = (task.title, agent.name or agent.role_name, agent.report)
-        if night is None or night.status != "running":
-            return not_pushed(NIGHT_OVER)
-        if others:
-            return not_pushed(OTHERS_FIRST)
-        if held.get("checks") != checks_now.GREEN:
-            return not_pushed(CHECKS_NOT_GREEN.format(verdict=held.get("checks")))
-        way = await self._words_ask(ctx, copy, held.get("into"), asked)
-        if way is None:
-            return not_pushed(NOT_YOUR_WORDS.format(what=asked.replace("_", " ")))
         try:
             what = {"root": root, "way": way, **_push_words(*words)}
             done = await self._push_held(copy, held, night, what, [])
@@ -550,15 +561,43 @@ class AwayBranchMixin:
             return not_pushed(ASKS_FIRST.format(notes="; ".join(done["notes"])))
         refused = done["state"] == "refused"
         said = done["why"] if refused else parked.pushed_said(name, done)
-        with self._factory() as session:  # (as the user's Run leaves the row: `parked._push_now`)
+        if not refused and way == "push":  # (said plainly: the row's line names one by the project)
+            said += NO_REQUEST + (NO_REQUEST_ASKED if asked == "pull_request" else "")
+        with self._factory() as session:
             row = session.get_one(Parked, row_id)
             row.result = said
-            if not refused:
+            if not refused:  # (decided - and by KOLONİ: the page and the log never say "you")
                 row.decision, row.decided_at = "run", now()
+                row.data = {**row.data, "by": "koloni"}
             session.commit()
         self._pushed(ctx.agent_id, done)
         line = f"KOLONİ: {said}.{PUSH_WAITS}" if refused else PUSHED_AS_ASKED.format(said=said)
         self._koloni_line(ctx.cid, ctx.run_id, raw.hide(line, copy.every_secret()))
+
+    def _push_stopped(self: "AgentRunner", held: dict, row_id: str, name: str) -> str | None:
+        """Why a job's branch `name` is not pushed by itself whatever the user's words say, as
+        things stand now: the night is over (a going-on turn after it, the user back meanwhile:
+        the push is theirs), something else of the job waits for them (`parked.LAST`), its checks
+        are not green, or the web tools are off on the Tools page (a push is asked at every level
+        then, `_git_gate`). None: none of these."""
+        with self._factory() as session:
+            row = session.get_one(Parked, row_id)
+            night = session.get(AwayRun, row.away_run_id)
+            others = session.scalar(
+                select(Parked.id)
+                .where(Parked.task_id == row.task_id, Parked.decision.is_(None))
+                .where(Parked.id != row_id)
+                .limit(1)
+            )
+        if night is None or night.status != "running":
+            return NIGHT_OVER
+        if others:
+            return OTHERS_FIRST
+        if held.get("checks") != checks_now.GREEN:
+            return CHECKS_NOT_GREEN.format(verdict=held.get("checks"))
+        if web_off_reason(shlex.join(["git", "push", "origin", name]), self._off()):
+            return WEB_OFF
+        return None
 
     async def _origin_is(self: "AgentRunner", copy: copies.Copy) -> str:
         """`away_branch.origin_name`, off the event loop."""

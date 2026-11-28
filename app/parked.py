@@ -14,7 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import away, backlog, injection
-from app.away_branch import PUSH_WHY
+from app.away_branch import PUSH_WHY, PUSHED_WHY
 from app.cards import REASONS
 from app.commands import _BLOCKS, _parts, _program
 from app.copies import NOT_COPIED
@@ -341,8 +341,8 @@ def closed(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> 
 def _why(row: Parked) -> str:
     """Why it was parked, in KOLONİ's words alone: the card's family (`cards.REASONS`), the
     judge's own sentence; a question's reason, the Orchestrator's, quoted."""
-    if row.kind == "push":
-        return PUSH_WHY
+    if row.kind == "push":  # (never "before you say so" of one KOLONİ pushed itself)
+        return PUSHED_WHY if row.data.get("by") == "koloni" else PUSH_WHY
     if row.kind != "command":
         said = row.data.get("why") or COULD_NOT_ANSWER
         return said if said == COULD_NOT_ANSWER else f"The Orchestrator: {quoted(said)}"
@@ -400,6 +400,7 @@ def waiting(session: Session, night: AwayRun) -> list[dict]:
                 # (a push's: the commit it pushes, sent back with its Run - L9)
                 "tip": row.data.get("tip") if row.kind == "push" else None,
                 "opens_pr": opens_pr if row.kind == "push" else None,
+                "by": row.data.get("by") if row.kind == "push" else None,
                 # (L6: where it would run, the card's own sentence, a file an agent wrote it runs)
                 "place": where(session, row)[0] if row.kind == "command" else None,
                 "danger": row.data.get("danger") or None,
