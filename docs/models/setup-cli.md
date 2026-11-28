@@ -184,7 +184,9 @@ turn then waits for that call to end by its own limit - a command's time limit, 
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
 **Stop** ends the wait, and the call with it, at once. A question to you that is still open (ask_user,
 a folder or a secret asked for) is not waited for: nobody would read its card once the turn is over, so it
-closes with the turn, as before. Why Codex answered early is not known yet.
+closes with the turn, as before. Why Codex answered early is not known yet. With **Sign-in: Its own for KOLONİ**,
+the next turn does not go on in the thread of such a turn - it never saw that call's end -, but in a new one sent
+the whole chat.
 
 ## GitHub Copilot CLI
 

@@ -19,7 +19,7 @@ import app.web
 from app import browser
 from app.db.models import AllowedWeb
 from app.workspace import Workspace
-from tests.test_browser import FAKE, REAL, _calls, closed_server  # noqa: F401
+from tests.test_browser import FAKE, REAL, _calls, chrome_waits, closed_server  # noqa: F401
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import call, step
