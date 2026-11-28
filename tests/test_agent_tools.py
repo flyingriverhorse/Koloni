@@ -41,7 +41,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # stop_command, every agent's at its own work: k-araclar-018; and run_checks and read_status,
     # the Orchestrator's at its own work in a project: 0.1.9; and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
-    # and suggest_preference, the Orchestrator's: k-tercih)
+    # and suggest_preference, the Orchestrator's: k-tercih - not try_changes_together, offered only
+    # while two of its agents' work waits for Take in)
     assert model.tool_args[0] is not None and len(model.tool_args[0]) == 46
 
 

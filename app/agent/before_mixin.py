@@ -361,7 +361,7 @@ class BeforeMixin:
         """R: whether a command of the turn's agents that may write files ran (`proof.may_write`)
         - in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
         too. One that may have started counts: only a card turned down did not."""
-        mine = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(proof.PROOF_CALL))
+        mine = ledger.calls_named(proof.PROOF_CALL)
         runs = [ctx.run_id, *filter(None, [self._resumed_from.get(ctx.run_id)])]
         return any(
             proof.may_write(line)
@@ -424,8 +424,9 @@ class BeforeMixin:
                     .where(
                         Command.run_id == ctx.run_id,
                         _named(run.command),
-                        ToolCall.provider_call_id.startswith(proof.PROOF_CALL),
+                        ToolCall.provider_call_id.startswith(proof.PROOF_CALL, autoescape=True),
                         Command.exit_code == 0,
+                        ledger.on_the_work(),  # (never the old code's, nor work tried aside)
                     )
                     .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
                 )
@@ -472,10 +473,13 @@ class BeforeMixin:
                             .join(ToolCall, ToolCall.id == Command.tool_call_id)
                             .join(Run, Run.id == Command.run_id)
                             .where(
-                                ToolCall.provider_call_id.startswith(proof.PROOF_CALL),
+                                ToolCall.provider_call_id.startswith(
+                                    proof.PROOF_CALL, autoescape=True
+                                ),
                                 _named(run.command),
                                 Command.run_id != ctx.run_id,
                                 Command.status == "exited",
+                                ledger.on_the_work(),
                                 Run.conversation_id.in_(self._chats_of(session, project)),
                             )
                             .order_by(
@@ -648,7 +652,7 @@ class BeforeMixin:
         """Whether a command of this turn (not a test run, not a mere read, not KOLONİ's) may
         have changed the project: what it changed is not on record - no "before"."""
         with self._factory() as session:
-            mine = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(proof.PROOF_CALL))
+            mine = ledger.calls_named(proof.PROOF_CALL)
             lines = session.scalars(
                 select(Command.command).where(
                     Command.run_id == ctx.run_id,

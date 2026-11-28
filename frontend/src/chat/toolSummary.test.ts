@@ -133,3 +133,9 @@ test('k-canli-016: a look KOLONİ opened at a turn’s end reads as its own, not
   )
   expect(toolSummary({ ...look, provider_call_id: 'call_7' })).toBe('spawn_agent Security reviewer')
 })
+
+test('a test run of KOLONİ’s made aside says it runs in a temporary copy, never in the project', () => {
+  const ran = { name: 'run_command', arguments: JSON.stringify({ command: 'pytest -q' }) }
+  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_aside_1a2b' })).toBe('run_command · in a temporary copy')
+  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_1a2b' })).toBe('run_command')
+})
