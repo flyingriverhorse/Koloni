@@ -75,7 +75,7 @@ class CoverageMixin:
             run.command, tool, (out.relative_to(place) if run.cwd == "." else out).as_posix()
         )
         held.lines[(run.command, run.cwd)] = line
-        if run.yours or run.command.strip() in held.yes.get(run.cwd, set()):
+        if self._runs_unasked(ctx, run) or run.command.strip() in held.yes.get(run.cwd, set()):
             held.yes.setdefault(run.cwd, set()).add(line.strip())  # (its own leave: no card more)
         try:
             made, output = await self._tests_of(ctx, run, held, until)

@@ -143,7 +143,10 @@ every job:
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
   turn completed with KOLONİ's checks **green** - not red, not "not
-  complete" (no test command, only documents changed). Web switched off on the Tools page holds it
+  complete" (no test command, only documents changed, the pass that guessed the command: a guess's
+  pass is never green - but a guess that ran tests is saved as the project's test command, and the
+  next pass counts it as saved, the same job's end after its `run_checks` and the night's later
+  jobs too, so those can be green). Web switched off on the Tools page holds it
   back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
   own, the same look for secrets and at origin, none of your repository's hooks - and the row under
   [Waiting for you](#waiting-for-you) is decided and says who did it and on which sentence of yours:
@@ -253,7 +256,10 @@ skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
 card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are never
-parked. A job that waits is shown under **Waits for your word**, on the report and in **Ready for
+parked. While you're away the project's tests - your own command, one KOLONİ saved or one it
+guessed - run with no card of your level, as at Full auto, while the night runs (after it, a
+job's test run asks as in a turn you watch); a line that asks at every level, and below Full auto
+one whose program an agent wrote, still waits for you ([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
 you**.
 
 ## Step limits while away
@@ -331,7 +337,7 @@ lane. Under the lanes: what the marks mean, **Not checked** and what the night s
 of 5.00 USD").
 
 - **Not checked: N things** opens on the list, job by job, in the words of each job's last **Checked**
-  section of the night: tests not run (a guessed command while you were away, among others), a kind's
+  section of the night: tests not run (a command that reaches the internet while web is off, among others), a kind's
   check, the Reviewer or the live or browser try not done, **After a change** set to **Nothing** - and,
   where its push went, that GitHub's checks on it were not waited for (KOLONİ does not wait for them
   yet). A job with no **Checked** section of the night says "not known", never "nothing".

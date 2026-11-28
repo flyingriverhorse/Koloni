@@ -267,8 +267,9 @@ class KindsMixin:
             )
 
     def _style_may(self: "AgentRunner", ctx: Ctx, run: "proof_style.Run") -> str:
-        """As the project's test command (`ProofMixin._may_run_tests`): "ask" in a turn the user
-        is not away from - the level decides there, an Always rule covers it; else why not."""
+        """Its leave: "ask" - the level decides, an Always rule covers it - but not in a job's turn
+        (`_away_now`): there nobody is asked, and it is not run (unlike the test command since
+        28 Nov, `ProofMixin._runs_unasked`); else why not."""
         return "nobody is there to ask" if self._away_now(ctx) else "ask"
 
     async def _style_how(
