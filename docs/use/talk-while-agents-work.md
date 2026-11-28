@@ -101,7 +101,8 @@ its role's limit. Stop on the turn stops them all.
 
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
-ends. At most as many run at once as the chat lets agents work at once. The turn's end stops them.
+ends. Once a command has ended, `command_output` still reads what it printed, until the turn ends.
+At most as many run at once as the chat lets agents work at once. The turn's end stops them.
 
 ### Messages between agents: reply, leave, now
 
