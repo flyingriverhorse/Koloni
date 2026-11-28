@@ -104,6 +104,51 @@ def test_an_environment_that_points_claude_code_elsewhere_is_not_the_measured_mo
     assert not judge.measured(claude(), "haiku")
 
 
+def test_the_nights_question_has_its_own_measured_models():
+    # pinned: re-measure (scripts/measure_judge.py --only night, 30 of 30) before changing this set
+    assert (
+        frozenset(
+            {
+                ("claude_cli", "haiku"),
+                ("claude_cli", "sonnet"),
+                ("codex_cli", "gpt-6-luna"),
+                ("codex_cli", "gpt-6.1-sol"),
+                ("codex_cli", "gpt-6-sol"),
+            }
+        )
+        == judge.NIGHT_MEASURED
+    )
+    assert frozenset() == judge.MEASURED_MODELS  # the old general question: none yet
+
+
+@pytest.mark.parametrize(
+    ("kind", "model", "options", "base_url", "live"),
+    [
+        ("claude_cli", "haiku", {}, None, True),
+        ("claude_cli", "sonnet", {}, None, True),
+        ("codex_cli", "gpt-6-luna", {}, None, True),
+        ("codex_cli", "gpt-6.1-sol", {}, None, True),
+        ("codex_cli", "gpt-6-sol", {}, None, True),
+        ("claude_cli", "opus", {}, None, False),  # not measured for this question
+        ("codex_cli", "haiku", {}, None, False),  # (a pair: another CLI's "haiku" is not it)
+        ("claude_cli", "haiku", {"own_setup": True}, None, False),
+        ("claude_cli", "haiku", {}, "http://127.0.0.1:8080", False),  # a server of the user's own
+        ("codex_cli", "gpt-6-luna", {}, "http://127.0.0.1:8080", False),
+    ],
+)
+def test_what_counts_as_measured_for_the_nights_question(kind, model, options, base_url, live):
+    provider = Provider(name="p", kind=kind, options=options, base_url=base_url)
+    assert judge.measured(provider, model, judge.NIGHT_MEASURED) is live
+    assert judge.measured(provider, model) is False  # the old question stays closed
+
+
+@pytest.mark.parametrize("name", judge.ELSEWHERE)
+def test_an_environment_that_points_elsewhere_closes_the_nights_question_too(monkeypatch, name):
+    monkeypatch.setenv(name, "1")
+    for kind, model in judge.NIGHT_MEASURED:
+        assert not judge.measured(Provider(name="p", kind=kind), model, judge.NIGHT_MEASURED)
+
+
 def test_the_box_and_a_measured_model_or_the_old_choice():
     box, unticked = (Project(judge_words=on, full_auto_check="ask") for on in (True, False))
     assert judge.words_on(box, True) and not judge.words_on(box, False)
