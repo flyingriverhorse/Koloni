@@ -149,13 +149,14 @@ NAMED_IN_RULES = (
     "a preference or a project rule of yours names a push or a pull request: that is yours to "
     "settle"
 )
-# ({off}: Full auto's judge, or its box for your words)
-JUDGE_OFF = "KOLONİ's judge does not read your words in this project ({off} is off)"
-# Where no judge model may read them in the project at all (`_judge_model`)...
+JUDGE_OFF = "KOLONİ's judge does not read your words in this project (Full auto's judge is off)"
+# Where no judge model may read them for the night's question (`_judge_model`: its measured
+# models, `judge.NIGHT_MEASURED`)...
 JUDGE_NONE = (
-    "no judge model may read your words in this project: that needs a model to ask - your Judge "
-    "model (Settings › The app › Agents), or the Fast tier's first - and, unless Check what I "
-    "said first was on here before 0.1.9, one that passed its measurement (none has yet)"
+    "no judge model may read your words for this: that needs a model that passed this question's "
+    "measurement - Claude Code's haiku or sonnet, or Codex's gpt-6-luna, gpt-6-sol or "
+    "gpt-6.1-sol, on its own service - as your Judge model (Settings › The app › Agents) or, none "
+    "chosen, the Fast tier's first"
 )
 # ...and where one may, but could not be asked as the turn ended, or gave no answer.
 JUDGE_NOT_ASKED = (
@@ -528,7 +529,9 @@ class AwayBranchMixin:
         older turn's "push it" was said of other work) - each its own item, newest first, as the
         night's question says of them (a word sent later takes one back). Never asked where those
         words are longer than it reads whole (`judge.MOST_CHARS`: never cut), nor past a
-        preference or a project rule that names a push or a pull request (`judge.MENTIONS`)."""
+        preference or a project rule that names a push or a pull request (`judge.MENTIONS`), nor
+        where Full auto's judge is off (`JUDGE_OFF`) or no judge model may be asked the night's
+        question (`JUDGE_NONE`: one measured for it, `_judge_model`'s `night`)."""
         what = asked.replace("_", " ")
         with self._factory() as session:
             task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
@@ -551,10 +554,13 @@ class AwayBranchMixin:
             if task.created_by == "user":
                 own = "\n\n".join(one for one in (task.title, task.detail) if one)
                 timed.append((task.created_at, own))
-            on = project.full_auto_judge and project.judge_words
-            off = "Check what I said first" if project.full_auto_judge else "Full auto's judge"
+            # (0.1.11: the night's own question - no box of the project's; its model measured for
+            # it, `_judge_model`'s `night`)
+            on = project.full_auto_judge
             conversation = session.get_one(Conversation, ctx.cid)
-            asks = self._judge_model(session, ctx, conversation, project) if on else None
+            asks = (
+                self._judge_model(session, ctx, conversation, project, night=True) if on else None
+            )
             picked = asks() if asks else None
         words = [
             raw.hidden(one) for _at, one in sorted(timed, key=lambda one: one[0], reverse=True)
@@ -568,7 +574,7 @@ class AwayBranchMixin:
         if any(one.search(judge._plain(text)) for one in named for text in theirs):
             return None, NAMED_IN_RULES
         if not on:
-            return None, JUDGE_OFF.format(off=off)
+            return None, JUDGE_OFF
         if asks is None:
             return None, JUDGE_NONE
         if picked is None:

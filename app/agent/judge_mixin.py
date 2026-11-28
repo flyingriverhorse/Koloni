@@ -256,14 +256,21 @@ class JudgeMixin:
         return self._judgement(ctx, reason, cache[key])
 
     def _judge_model(
-        self: "AgentRunner", session, ctx: Ctx, conversation: Conversation, project: Project
+        self: "AgentRunner",
+        session,
+        ctx: Ctx,
+        conversation: Conversation,
+        project: Project,
+        night: bool = False,
     ) -> Callable[[], tuple[Ctx, str | None] | None] | None:
         """Whom the check of the user's words asks in `ctx`'s turn, the project's box on (§8):
         None where no judge model may be asked it - none to pick (`judge_pick`: the user's Judge
         model, else the Fast tier's first) or its check not live (`judge.words_on`) -; else what
         asks it, looked at as it is called (`_judging` looks at its cache first): the model as
         `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token limit,
-        or no room on its provider. `_judging`'s, and a job's push's (`_words_ask`)."""
+        or no room on its provider. `_judging`'s, and a job's push's (`_words_ask`, `night`: the
+        night's own question, live too where that model passed its measurement -
+        `judge.NIGHT_MEASURED` -, the box not needed)."""
         chosen = judge_chosen(session)
         fast = judge_pick(
             session,
@@ -277,7 +284,9 @@ class JudgeMixin:
         # (measured as it runs, and the user's own pick: a model asked because the chosen one
         # is down never makes the check live - `judge.words_on`)
         fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
-        if not judge.words_on(project, judge.measured(provider, fast[1]) and not fallback):
+        measured = judge.measured(provider, fast[1]) and not fallback
+        tonight = night and judge.measured(provider, fast[1], judge.NIGHT_MEASURED) and not fallback
+        if not (tonight or judge.words_on(project, measured)):
             return None
 
         def asking() -> tuple[Ctx, str | None] | None:
