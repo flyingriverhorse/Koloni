@@ -59,6 +59,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
     assert seen == {
         "branch": "main",
         "detached": False,
+        "born": True,
         "upstream": None,
         "ahead": None,
         "behind": None,
