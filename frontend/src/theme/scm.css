@@ -131,6 +131,30 @@
   margin-top: 8px;
 }
 
+/* History: one commit a line - its short id, its subject, what points at it; who and when under it. */
+.scm-history ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scm-history li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.scm-history .tag {
+  margin-left: 6px;
+}
+
+.scm-history small {
+  display: block;
+}
+
+.scm-subject {
+  color: var(--text);
+}
+
 /* Ask the Orchestrator: its requests, one beside another. */
 .scm-ask .btn {
   margin-right: 6px;

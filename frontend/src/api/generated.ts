@@ -3137,6 +3137,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/git/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Git Log */
+        get: operations["git_log_api_projects__project_id__git_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/git/pull": {
         parameters: {
             query?: never;
@@ -3189,6 +3206,80 @@ export interface paths {
         put?: never;
         /** Git Stage */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/stash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Stash
+         * @description It takes the changed files out of the folder: not under an agent's work (409).
+         */
+        post: operations["git_stash_api_projects__project_id__git_stash_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/stashes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Git Stashes */
+        get: operations["git_stashes_api_projects__project_id__git_stashes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/stashes/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Git Stash Apply */
+        post: operations["git_stash_apply_api_projects__project_id__git_stashes_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git/stashes/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Stash Drop
+         * @description Gone for good: the page asks before it sends this.
+         */
+        post: operations["git_stash_drop_api_projects__project_id__git_stashes_drop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7510,6 +7601,25 @@ export interface components {
             commit: string | null;
         };
         /**
+         * GitCommitRowOut
+         * @description One commit of the branch's history (`git.log`): what it says of itself is the
+         *     repository's words, one cut line each.
+         */
+        GitCommitRowOut: {
+            /** At */
+            at: number | null;
+            /** Author */
+            author: string;
+            /** Parents */
+            parents: string[];
+            /** Refs */
+            refs: string[];
+            /** Sha */
+            sha: string;
+            /** Subject */
+            subject: string;
+        };
+        /**
          * GitDiscardIn
          * @description `for_good`: the user was asked about what cannot be brought back (`not_kept`).
          */
@@ -7701,6 +7811,50 @@ export interface components {
         GitStagedOut: {
             /** Left Out */
             left_out: string[];
+        };
+        /**
+         * GitStashIn
+         * @description Set aside what changed; `untracked`: the new files too.
+         */
+        GitStashIn: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Untracked
+             * @default false
+             */
+            untracked: boolean;
+        };
+        /**
+         * GitStashOut
+         * @description One stash: its place in the list now, the commit it is (what it is named by when it is
+         *     brought back or dropped), what was said of it and when it was made (seconds).
+         */
+        GitStashOut: {
+            /** At */
+            at: number | null;
+            /** Index */
+            index: number;
+            /** Message */
+            message: string;
+            /** Sha */
+            sha: string;
+        };
+        /**
+         * GitStashPickIn
+         * @description A stash, by the commit it is; `pop`: drop it once it went back on cleanly.
+         */
+        GitStashPickIn: {
+            /**
+             * Pop
+             * @default false
+             */
+            pop: boolean;
+            /** Sha */
+            sha: string;
         };
         /**
          * GitStateOut
@@ -18070,6 +18224,39 @@ export interface operations {
             };
         };
     };
+    git_log_api_projects__project_id__git_log_get: {
+        parameters: {
+            query?: {
+                most?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitCommitRowOut"][] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     git_pull_api_projects__project_id__git_pull_post: {
         parameters: {
             query?: never;
@@ -18163,6 +18350,140 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GitStagedOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_stash_api_projects__project_id__git_stash_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitStashIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_stashes_api_projects__project_id__git_stashes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitStashOut"][] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_stash_apply_api_projects__project_id__git_stashes_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitStashPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_stash_drop_api_projects__project_id__git_stashes_drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitStashPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

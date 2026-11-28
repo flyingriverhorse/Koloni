@@ -1,12 +1,12 @@
 import { ArrowCounterClockwise, ArrowsClockwise, Minus, Plus, X } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { GitCommitted, GitDiscarded, GitEntry, GitState, GitSynced } from '../api/types'
+import type { GitCommitRow, GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import { when } from '../canvas/turns'
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
-import { letterOf, movedKey, names, requests, unstaged, upstreamLine, useScm, type ScmList } from './scm'
+import { letterOf, listed, movedKey, names, requests, unstaged, upstreamLine, useScm, type ScmList } from './scm'
 
 /**
  * Source Control (0.1.11): the project's own repository in a bar at the right, as an editor has it - what is staged
@@ -153,6 +153,11 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     commit,
     unstage: (paths: string[]) => send('unstage', { paths }),
     bringBack: (id: string) => send(`discards/${id}/undo`),
+    // Stashes: set aside (the new files too where asked), bring one back, drop one - each by the commit it is.
+    stash: (untracked: boolean) => send<GitSynced>('stash', { untracked }, answer => setNote(answer.said || null)),
+    stashApply: (sha: string, pop: boolean) =>
+      send<GitSynced>('stashes/apply', { sha, pop }, answer => setNote(answer.said || null)),
+    stashDrop: (sha: string) => send('stashes/drop', { sha }),
     undoCommit: () => send('commit/undo'),
   }
 }
@@ -326,6 +331,8 @@ function Repository({
         <p className="muted scm-note">Nothing changed: the folder is as the last commit has it.</p>
       )}
       <Discards git={git} actions={actions} />
+      <Stashes projectId={projectId} git={git} stamp={stamp} actions={actions} ask={ask} />
+      <History projectId={projectId} stamp={stamp} />
     </>
   )
 }
@@ -598,6 +605,7 @@ function CommitBox({ git, actions }: { git: GitState; actions: Actions }) {
         >
           Undo last commit
         </button>
+        <StashButtons git={git} actions={actions} />
       </details>
     </form>
   )
@@ -644,6 +652,171 @@ function Identity({ projectId, onSaid }: { projectId: string; onSaid: () => void
         </div>
       )}
     </form>
+  )
+}
+
+/** Under More: set what changed aside - and, with the second, the new files too. */
+function StashButtons({ git, actions }: { git: GitState; actions: Actions }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-small"
+        disabled={actions.working || !!git.busy || git.staged.length + git.changed.length === 0}
+        title="git stash: what changed is set aside, and the folder is as the last commit has it"
+        onClick={() => actions.stash(false)}
+      >
+        Stash changes
+      </button>
+      <button
+        type="button"
+        className="btn btn-small"
+        disabled={actions.working || !!git.busy || listed(git) === 0}
+        title="git stash --include-untracked: the new files too"
+        onClick={() => actions.stash(true)}
+      >
+        Stash, with new files
+      </button>
+    </>
+  )
+}
+
+/**
+ * What is set aside: each stash with what was said of it, to bring back (Apply keeps it, Pop drops it once it went
+ * on cleanly) or to drop - asked first: what it holds is gone for good. Read while the repository says there are some.
+ */
+function Stashes({
+  projectId,
+  git,
+  stamp,
+  actions,
+  ask,
+}: {
+  projectId: string
+  git: GitState
+  stamp: string
+  actions: Actions
+  ask: Ask
+}) {
+  const [found, setFound] = useState<GitStash[]>([])
+  const some = git.stashes !== 0
+  useEffect(() => {
+    if (!some) return setFound([])
+    let gone = false
+    api.get<GitStash[] | null>(`/projects/${projectId}/git/stashes`).then(
+      read => !gone && setFound(read ?? []),
+      () => !gone && setFound([]),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, some, stamp])
+  if (found.length === 0) return null
+  const off = actions.working || !!git.busy
+  return (
+    <section className="scm-list" aria-label="Stashes">
+      <h3 className="scm-title">
+        <span className="kicker">Stashes</span>
+        <span className="tag">{found.length}</span>
+      </h3>
+      <ul>
+        {found.map(one => (
+          <li key={one.sha} className="scm-row">
+            <span className="scm-path" title={one.message}>
+              {one.message}
+            </span>
+            <span className="scm-fill" />
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Apply the stash “${one.message}”`}
+              title="brings it back and keeps it"
+              disabled={off}
+              onClick={() => actions.stashApply(one.sha, false)}
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Pop the stash “${one.message}”`}
+              title="brings it back and drops it once it went on cleanly"
+              disabled={off}
+              onClick={() => actions.stashApply(one.sha, true)}
+            >
+              Pop
+            </button>
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Drop the stash “${one.message}”`}
+              disabled={actions.working}
+              onClick={() =>
+                ask(
+                  `Drop the stash “${one.message}”? What it holds is gone for good.`,
+                  'Drop it',
+                  () => actions.stashDrop(one.sha),
+                  'Keep',
+                )
+              }
+            >
+              Drop
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** How many commits the History section reads. */
+const HISTORY = 30
+
+/**
+ * History, folded until asked for: the branch's last commits, newest first - short id, subject, who and when, and the
+ * branches and tags that point at it. Read only; what a commit says of itself is its author's words, shown as text.
+ */
+function History({ projectId, stamp }: { projectId: string; stamp: string }) {
+  const [open, setOpen] = useState(false)
+  const [read, setRead] = useState<GitCommitRow[] | { failed: string } | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let gone = false
+    api.get<GitCommitRow[] | null>(`/projects/${projectId}/git/log?most=${HISTORY}`).then(
+      found => !gone && setRead(found ?? []),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, open, stamp])
+  return (
+    <details className="scm-more scm-history" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>History</summary>
+      {read && 'failed' in read && <p className="muted scm-note">{read.failed}</p>}
+      {Array.isArray(read) && read.length === 0 && <p className="muted scm-note">No commit yet.</p>}
+      {Array.isArray(read) && read.length > 0 && (
+        <ol aria-label="The last commits">
+          {read.map(one => (
+            <li key={one.sha}>
+              <span className="mono muted" title={one.sha}>
+                {one.sha.slice(0, 7)}
+              </span>{' '}
+              <span className="scm-subject">{one.subject}</span>
+              {one.refs.map(ref => (
+                <span key={ref} className="tag">
+                  {ref}
+                </span>
+              ))}
+              <small className="muted">
+                {one.author}
+                {one.at !== null && ` · ${when(new Date(one.at * 1000).toISOString())}`}
+              </small>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
   )
 }
 

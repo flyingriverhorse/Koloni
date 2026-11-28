@@ -677,3 +677,70 @@ def test_fetch_pull_and_push_are_taken_from_the_app_s_own_page_only(page, repo, 
     del client.headers["Origin"]
     for path in ("fetch", "pull", "push"):
         assert client.post(f"{at}/{path}", json={"protected": True}).status_code == 403, path
+
+
+# --- stashes ---------------------------------------------------------------------------------
+
+
+def test_what_changed_is_set_aside_listed_brought_back_and_dropped(page, repo):
+    client, at = page
+    assert client.get(f"{at}/stashes").json() == []
+    (repo / "a.txt").write_bytes(b"my work\n")
+    (repo / "new.txt").write_bytes(b"new\n")
+    assert client.post(f"{at}/stash", json={"message": "for later"}).status_code == 200
+    assert (repo / "a.txt").read_bytes() == b"a\n" and (repo / "new.txt").exists()
+    (only,) = client.get(f"{at}/stashes").json()
+    assert (only["index"], only["message"].endswith("for later")) == (0, True)
+    assert state(client, at)["stashes"] == 1
+    answer = client.post(f"{at}/stashes/apply", json={"sha": only["sha"]})
+    assert answer.status_code == 200 and (repo / "a.txt").read_bytes() == b"my work\n"
+    assert len(client.get(f"{at}/stashes").json()) == 1  # (applied: kept)
+    assert client.post(f"{at}/stashes/drop", json={"sha": only["sha"]}).status_code == 204
+    assert client.get(f"{at}/stashes").json() == []
+    # a stash that is not there any more, and what is no commit's id
+    answer = client.post(f"{at}/stashes/drop", json={"sha": only["sha"]})
+    assert answer.status_code == 422 and answer.json()["detail"] == git.NO_SUCH_STASH
+    for odd in ("stash@{0}", "--all", "0" * 39):
+        assert client.post(f"{at}/stashes/drop", json={"sha": odd}).status_code == 422
+    run(repo, "checkout", "--", "a.txt")
+    assert client.post(f"{at}/stash", json={}).status_code == 422  # (nothing to set aside)
+
+
+def test_stashes_are_the_user_s_own_and_not_made_under_an_agent_s_work(page, repo, wait_run):
+    client, at = page
+    (repo / "a.txt").write_bytes(b"my work\n")
+    client.post(f"{at}/stash", json={})
+    (only,) = client.get(f"{at}/stashes").json()
+    (repo / "a.txt").write_bytes(b"more work\n")
+    why = at_work(client, at, wait_run)
+    for path, body in (("stash", {}), ("stashes/apply", {"sha": only["sha"]})):
+        answer = client.post(f"{at}/{path}", json=body)
+        assert answer.status_code == 409 and answer.json()["detail"] == why, path
+    assert (repo / "a.txt").read_bytes() == b"more work\n"
+    del client.headers["Origin"]
+    for path, body in (
+        ("stash", {}),
+        ("stashes/apply", {"sha": only["sha"]}),
+        ("stashes/drop", {"sha": only["sha"]}),
+    ):
+        assert client.post(f"{at}/{path}", json=body).status_code == 403, path
+    client.headers["Origin"] = ORIGIN
+    assert len(client.get(f"{at}/stashes").json()) == 1
+
+
+# --- history ---------------------------------------------------------------------------------
+
+
+def test_the_branch_s_last_commits_are_read_from_the_page(page, repo):
+    client, at = page
+    (repo / "a.txt").write_bytes(b"x\n")
+    run(repo, "commit", "-q", "-am", "Change a")
+    newest, oldest = client.get(f"{at}/log").json()
+    assert (newest["subject"], newest["author"], newest["parents"]) == (
+        "Change a",
+        "The User",
+        [oldest["sha"]],
+    )
+    assert sorted(newest["refs"]) == ["HEAD", "main"]
+    assert len(client.get(f"{at}/log", params={"most": 1}).json()) == 1
+    assert client.get(f"{at}/log", params={"most": "many"}).status_code == 422

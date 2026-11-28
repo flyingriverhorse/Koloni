@@ -20,6 +20,9 @@ Only **Fetch**, **Pull** and **Push** reach a remote, and only when you press th
 - **In conflict**: files a merge or rebase could not join. Resolve the file in your editor, then
   **Mark as resolved** (the `+` on its row) stages it.
 - **Discarded**: what you threw away from the bar and can still bring back.
+- **Stashes**: what you set aside, while there is any ([Stashes](#stashes)).
+- **History**, folded until you open it: the branch's last 30 commits, newest first - short id,
+  subject, who and when, and the branches and tags that point at each. Read only.
 
 Each file has one letter: **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had),
 **U** new and not in git yet, **!** in conflict. A file that is staged and then changed again is in both
@@ -102,6 +105,22 @@ thrown away, and just drops the row where it was not.
 
 **Discard all changes** asks first.
 
+## Stashes
+
+Under **More**, **Stash changes** sets aside what changed (`git stash`): the folder is then as the last
+commit has it. **Stash, with new files** takes the new files too. A stash never leaves your machine.
+
+While there are stashes, the bar lists them under **Stashes**, newest first, each with what git or you
+said of it:
+
+- **Apply** brings it back and keeps it; **Pop** brings it back and drops it once it went on cleanly.
+  Where it meets a conflict git says so, the stash is kept, and the files show under **In conflict**.
+- **Drop** asks first: what the stash holds is gone for good.
+
+A stash is brought back or dropped as the commit it is, not by its place in the list - so a list that
+moved since you looked cannot make it another one. Stashing and bringing back wait while an agent works
+in the project.
+
 ## Secrets
 
 A file whose name is a secret's (`.env`, a key; [the security model](../security/model.md)) is listed with
@@ -122,8 +141,10 @@ reached through a link out of the project is not staged at all.
 ## The Orchestrator's git tool
 
 In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
-one action a call: `status`, `stage`, `unstage`, `commit`, `branch` (switch to a branch, or make one
-where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `branch`
+(switch to a branch, or make one
+where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`,
+`stash` (save, list, apply, pop, drop)
 (open one of the branch, once it is pushed, with your own `gh`) and `pr_comments` (one pull request's
 reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 
@@ -134,10 +155,11 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | Level | What happens |
 |---|---|
 | **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `fetch`, `pull`, `push` and `pull_request` are cards. |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
-`status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
+`status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
+says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a
 command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
 push run is given the environment a command gets: none of the secret variables you did not pass - but
 a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
@@ -160,7 +182,7 @@ What no level and no word of yours opens for the tool:
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
 - A push to `main`, `master` or the remote's default branch, and one that goes elsewhere than a plain
-  `git push` would, is a card at every level, Full auto too.
+  `git push` would, is a card at every level, Full auto too. So is dropping a stash.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed while its card
   waited, and a branch or remote whose name is not a plain name is yours to push.
@@ -182,7 +204,8 @@ and what the Orchestrator then does with its git tool goes by your level, as abo
 
 ## Where it stops
 
-- No stashes, tags, merges, rebases of your own or history in the bar or in the Orchestrator's tool
+- No tags, merges, rebases of your own, graph of all branches or a commit's own diff in the bar or in
+  the Orchestrator's tool
   yet, no deleting or renaming of a branch, and no force push. The branch is
   switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
   itself.

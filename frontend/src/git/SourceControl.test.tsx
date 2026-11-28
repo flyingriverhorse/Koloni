@@ -398,3 +398,88 @@ describe('Ask the Orchestrator in the bar', () => {
     expect(post).not.toHaveBeenCalled()
   })
 })
+
+describe('stashes in the bar', () => {
+  const stash = { index: 0, sha: 'a'.repeat(40), at: 1764300000, message: 'On main: for later' }
+  /** The bar on a repository with one stash; what it asks of `/git/stashes` is answered here. */
+  function withAStash() {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path.endsWith('/git/stashes')) return [stash] as never
+      return state({ stashes: 1 }) as never
+    })
+    useScm.setState({ open: true })
+    render(<SourceControl projectId="p1" />)
+    return get
+  }
+
+  it('sets what changed aside, with the new files where asked', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Saved working directory' })
+    await userEvent.click(await screen.findByText('More'))
+    await userEvent.click(screen.getByRole('button', { name: 'Stash changes' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stash', { untracked: false })
+    await userEvent.click(screen.getByRole('button', { name: 'Stash, with new files' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stash', { untracked: true })
+    // (no stash: the list is not even asked for)
+    expect(screen.queryByRole('region', { name: 'Stashes' })).toBeNull()
+  })
+
+  it('lists them, brings one back by the commit it is, and asks before it drops one', async () => {
+    withAStash()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: '' })
+    const stashes = await screen.findByRole('region', { name: 'Stashes' })
+    expect(within(stashes).getByText('On main: for later')).toBeInTheDocument()
+    await userEvent.click(within(stashes).getByRole('button', { name: /^Apply the stash/ }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/apply', { sha: stash.sha, pop: false })
+    await userEvent.click(within(stashes).getByRole('button', { name: /^Pop the stash/ }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/apply', { sha: stash.sha, pop: true })
+    post.mockClear()
+    await userEvent.click(within(stashes).getByRole('button', { name: /^Drop the stash/ }))
+    expect(post).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('What it holds is gone for good.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Drop it' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stashes/drop', { sha: stash.sha })
+  })
+})
+
+describe('History in the bar', () => {
+  it('is read only once it is opened, and lists the last commits with what points at them', async () => {
+    const commits = [
+      {
+        sha: 'a91c2e0' + '0'.repeat(33),
+        parents: ['3be71f4'],
+        at: 1764300000,
+        author: 'The User',
+        refs: ['main', 'HEAD'],
+        subject: 'Add test_halve',
+      },
+      {
+        sha: '3be71f4' + '0'.repeat(33),
+        parents: [],
+        at: null,
+        author: 'Coder',
+        refs: [],
+        subject: '<b>Add halve(x)</b>',
+      },
+    ]
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path.includes('/git/log')) return commits as never
+      return state() as never
+    })
+    useScm.setState({ open: true })
+    render(<SourceControl projectId="p1" />)
+    const summary = await screen.findByText('History')
+    expect(get.mock.calls.filter(([path]) => String(path).includes('/git/log'))).toEqual([])
+    await userEvent.click(summary)
+    const list = await screen.findByRole('list', { name: 'The last commits' })
+    expect(get).toHaveBeenCalledWith('/projects/p1/git/log?most=30')
+    const [newest, oldest] = within(list).getAllByRole('listitem')
+    expect(newest).toHaveTextContent('a91c2e0 Add test_halve')
+    expect(within(newest).getByText('main')).toBeInTheDocument()
+    expect(newest).toHaveTextContent('The User ·')
+    // (a commit's own words are text, whatever they look like)
+    expect(oldest).toHaveTextContent('<b>Add halve(x)</b>')
+    expect(oldest.querySelector('b')).toBeNull()
+  })
+})

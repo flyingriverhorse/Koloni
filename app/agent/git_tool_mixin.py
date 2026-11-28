@@ -17,6 +17,7 @@ about at every level. Sub-agents are not given the tool (`LeadToolsMixin._at_wor
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import re
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, git_looks, parked, raw, stories
+from app import git, git_looks, injection, parked, raw, stories
 from app.agent.ctx import Ctx
 from app.command_runner import refused_by_rule, rejected
 from app.commands import held_back, web_off_reason
@@ -68,6 +69,7 @@ WENT_WRONG = "KOLONİ could not do it: an error of its own, on its log"
 _REMOTE = re.compile(r"[A-Za-z0-9_][\w.-]*")
 ACTIONS = (
     "status",
+    "log",
     "stage",
     "unstage",
     "commit",
@@ -76,6 +78,7 @@ ACTIONS = (
     "pull",
     "push",
     "pull_request",
+    "stash",
     "pr_comments",
 )
 TITLE_MOST = 200
@@ -107,9 +110,12 @@ def _texts(seen: dict) -> str:
     said = [
         f"On {seen['branch'] or 'no branch (detached HEAD)'}"
         + (
-            f", upstream {seen['upstream']} (ahead {seen['ahead']}, behind {seen['behind']})"
-            if seen["upstream"]
-            else ", on no remote yet"
+            ", on no remote yet"
+            if not seen["upstream"]
+            # (as the bar says it: the branch it followed is not there as git knows here)
+            else f", upstream {seen['upstream']} (gone)"
+            if seen["ahead"] is None or seen["behind"] is None
+            else f", upstream {seen['upstream']} (ahead {seen['ahead']}, behind {seen['behind']})"
         )
         + (f"; {seen['under_way']} is under way" if seen["under_way"] else "")
         + "."
@@ -155,6 +161,43 @@ def _secret_in_push(root: Path, to: dict) -> list[str]:
     return sorted(name for name in names if is_secret(name))
 
 
+LOG_SHOWN = 30
+
+
+def _quoted(said: object) -> str:
+    """The repository's own words - a subject, a name, a list of refs - as a quoted value."""
+    return json.dumps(said, ensure_ascii=False)
+
+
+def _logged(found: list[dict] | None) -> str:
+    """The branch's last commits as the Orchestrator reads them: id, subject, author, what
+    points at it - a commit's own words in quotes, after the note where they read like orders
+    (`injection.noted`: anyone who can commit writes there)."""
+    if found is None:
+        raise ToolError(git.NO_ANSWER_HERE)
+    if not found:
+        return "No commit yet."
+    # (each of a commit's own words quoted as JSON quotes it: a quote in a subject stays inside;
+    # masked of the secrets KOLONİ knows, as what a command prints is)
+    rows = [
+        f"{one['sha'][:12]}  {_quoted(one['subject'])} - {_quoted(one['author'])}"
+        + (f"  {_quoted(one['refs'])}" if one["refs"] else "")
+        for one in found
+    ]
+    return injection.noted(raw.hidden("\n".join(rows)), "agent")
+
+
+def _stashed(found: list[dict] | None) -> str:
+    """The stashes as the Orchestrator reads them: each by the id it is brought back or dropped
+    by (the first 12 of its commit) and what was said of it."""
+    if found is None:
+        raise ToolError(git.NO_ANSWER_HERE)
+    if not found:
+        return "No stashes."
+    rows = (f"{one['sha'][:12]}  {_quoted(one['message'])}" for one in found)
+    return injection.noted(raw.hidden("\n".join(rows)), "agent")
+
+
 class GitToolMixin:
     """The `git` tool of the Orchestrator at its own work (`LeadToolsMixin` offers and takes it)."""
 
@@ -183,6 +226,10 @@ class GitToolMixin:
                 if seen is None:
                     raise ToolError(git.NO_ANSWER_HERE)
                 return "succeeded", _texts(seen)
+            if action == "log":
+                return "succeeded", _logged(await asyncio.to_thread(git.log, root, LOG_SHOWN))
+            if action == "stash" and args.get("what") == "list":
+                return "succeeded", _stashed(await asyncio.to_thread(git.stashes, root))
             line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
@@ -286,6 +333,8 @@ class GitToolMixin:
             return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
         if action == "pull_request":
             return self._git_pull_request(root, args)
+        if action == "stash":
+            return self._git_stash(root, args)
         return self._git_push(root, args)
 
     def _git_staging(
@@ -372,7 +421,10 @@ class GitToolMixin:
         exe, _folder = git.repository(root)
         code, out, _said = git._in(root, exe, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
-        if name.startswith("refs/") or any(name.startswith(f"{one}/") for one in remotes):
+        # ("origin/" also where no remote is named so yet: one may be added)
+        if name.startswith("refs/") or any(
+            name.startswith(f"{one}/") for one in {"origin", *remotes}
+        ):
             raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
 
         def switch() -> str:
@@ -380,6 +432,51 @@ class GitToolMixin:
             return f"Made {name} and switched to it." if new else f"Switched to {name}."
 
         return _line("git", "switch", *(["-c"] if new else []), name), False, switch
+
+    def _git_stash(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Set aside what changed, or bring a stash back, or drop one - one named by the id
+        `stash list` gave it (a stash is the commit it is: the list moves as stashes come and
+        go). A drop throws work away for good: asked about at every level. None of the
+        repository's hooks run."""
+        what, no_hooks = args.get("what"), self.settings.runtime_root / "no-hooks"
+        if what == "save":
+            message, untracked = args.get("message") or "", args.get("untracked") is True
+            if not isinstance(message, str) or len(message) > MESSAGE_MOST:
+                raise ToolError("message: one line for the list")
+            words = ["git", "stash", "push", *(["-u"] if untracked else [])]
+            words += ["-m", _subject(message)] if message.strip() else []
+            return (
+                _line(*words),
+                False,
+                lambda: git.stash_put(root, message, untracked, no_hooks) or "Set aside.",
+            )
+        if what not in ("apply", "pop", "drop"):
+            raise ToolError("what: one of save, list, apply, pop, drop")
+        named = args.get("stash")
+        held = git.stashes(root) or []
+        found = [
+            one["sha"]
+            for one in held
+            if isinstance(named, str) and len(named) >= 7 and one["sha"].startswith(named)
+        ]
+        if len(found) != 1:
+            raise ToolError("stash: the id of one stash, as stash list says it")
+        sha = found[0]
+        if what == "drop":
+
+            def drop() -> str:
+                git.stash_drop(root, sha)
+                return f"Dropped {sha[:12]}."
+
+            return _line("git", "stash", "drop", sha[:12]), True, drop
+        pop = what == "pop"
+        return (
+            _line("git", "stash", what, sha[:12]),
+            False,
+            lambda: git.stash_apply(root, sha, pop, no_hooks) or "Brought back.",
+        )
 
     def _git_push(
         self: "AgentRunner", root: Path, args: dict

@@ -543,6 +543,14 @@ from app.git.copies import (  # noqa: E402, F401
     reopen_worktree,
     task_branch,
 )
+from app.git.history import (  # noqa: E402, F401
+    _FIELDS,
+    LOG_MOST,
+    NAME_MOST,
+    SUBJECT_MOST,
+    _refs,
+    log,
+)
 from app.git.merge import (  # noqa: E402, F401
     GIT_OWN,
     HALF_SAID,
@@ -631,6 +639,19 @@ from app.git.remote import (  # noqa: E402, F401
 from app.git.secrets import (  # noqa: E402, F401
     held_since,
     holding,
+)
+from app.git.shelf import (  # noqa: E402, F401
+    MOST_STASHES,
+    NO_SUCH_STASH,
+    NOTHING_TO_STASH,
+    PARTLY_BACK,
+    STASH_MESSAGE,
+    _nth,
+    _stash,
+    stash_apply,
+    stash_drop,
+    stash_put,
+    stashes,
 )
 from app.git.status import (  # noqa: E402, F401
     BRANCHES,
