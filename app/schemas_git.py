@@ -159,3 +159,27 @@ class GitSyncOut(BaseModel):
     branch: str | None = None
     remote: str | None = None
     to: str | None = None
+
+
+class GitStashOut(BaseModel):
+    """One stash: its place in the list now, the commit it is (what it is named by when it is
+    brought back or dropped), what was said of it and when it was made (seconds)."""
+
+    index: int
+    sha: str
+    at: int | None
+    message: str
+
+
+class GitStashIn(BaseModel):
+    """Set aside what changed; `untracked`: the new files too."""
+
+    message: str = Field(default="", max_length=200)
+    untracked: bool = False
+
+
+class GitStashPickIn(BaseModel):
+    """A stash, by the commit it is; `pop`: drop it once it went back on cleanly."""
+
+    sha: str = Field(pattern=r"^[0-9a-f]{40}$")
+    pop: bool = False

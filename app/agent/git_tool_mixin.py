@@ -76,6 +76,7 @@ ACTIONS = (
     "pull",
     "push",
     "pull_request",
+    "stash",
     "pr_comments",
 )
 TITLE_MOST = 200
@@ -155,6 +156,16 @@ def _secret_in_push(root: Path, to: dict) -> list[str]:
     return sorted(name for name in names if is_secret(name))
 
 
+def _stashed(found: list[dict] | None) -> str:
+    """The stashes as the Orchestrator reads them: each by the id it is brought back or dropped
+    by (the first 12 of its commit) and what was said of it."""
+    if found is None:
+        raise ToolError(git.NO_ANSWER_HERE)
+    if not found:
+        return "No stashes."
+    return "\n".join(f"{one['sha'][:12]}  {one['message'][:200]}" for one in found)
+
+
 class GitToolMixin:
     """The `git` tool of the Orchestrator at its own work (`LeadToolsMixin` offers and takes it)."""
 
@@ -183,6 +194,8 @@ class GitToolMixin:
                 if seen is None:
                     raise ToolError(git.NO_ANSWER_HERE)
                 return "succeeded", _texts(seen)
+            if action == "stash" and args.get("what") == "list":
+                return "succeeded", _stashed(await asyncio.to_thread(git.stashes, root))
             line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
@@ -286,6 +299,8 @@ class GitToolMixin:
             return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
         if action == "pull_request":
             return self._git_pull_request(root, args)
+        if action == "stash":
+            return self._git_stash(root, args)
         return self._git_push(root, args)
 
     def _git_staging(
@@ -380,6 +395,51 @@ class GitToolMixin:
             return f"Made {name} and switched to it." if new else f"Switched to {name}."
 
         return _line("git", "switch", *(["-c"] if new else []), name), False, switch
+
+    def _git_stash(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Set aside what changed, or bring a stash back, or drop one - one named by the id
+        `stash list` gave it (a stash is the commit it is: the list moves as stashes come and
+        go). A drop throws work away for good: asked about at every level. None of the
+        repository's hooks run."""
+        what, no_hooks = args.get("what"), self.settings.runtime_root / "no-hooks"
+        if what == "save":
+            message, untracked = args.get("message") or "", args.get("untracked") is True
+            if not isinstance(message, str) or len(message) > MESSAGE_MOST:
+                raise ToolError("message: one line for the list")
+            words = ["git", "stash", "push", *(["-u"] if untracked else [])]
+            words += ["-m", _subject(message)] if message.strip() else []
+            return (
+                _line(*words),
+                False,
+                lambda: git.stash_put(root, message, untracked, no_hooks) or "Set aside.",
+            )
+        if what not in ("apply", "pop", "drop"):
+            raise ToolError("what: one of save, list, apply, pop, drop")
+        named = args.get("stash")
+        held = git.stashes(root) or []
+        found = [
+            one["sha"]
+            for one in held
+            if isinstance(named, str) and len(named) >= 7 and one["sha"].startswith(named)
+        ]
+        if len(found) != 1:
+            raise ToolError("stash: the id of one stash, as stash list says it")
+        sha = found[0]
+        if what == "drop":
+
+            def drop() -> str:
+                git.stash_drop(root, sha)
+                return f"Dropped {sha[:12]}."
+
+            return _line("git", "stash", "drop", sha[:12]), True, drop
+        pop = what == "pop"
+        return (
+            _line("git", "stash", what, sha[:12]),
+            False,
+            lambda: git.stash_apply(root, sha, pop, no_hooks) or "Brought back.",
+        )
 
     def _git_push(
         self: "AgentRunner", root: Path, args: dict

@@ -632,6 +632,18 @@ from app.git.secrets import (  # noqa: E402, F401
     held_since,
     holding,
 )
+from app.git.shelf import (  # noqa: E402, F401
+    MOST_STASHES,
+    NO_SUCH_STASH,
+    NOTHING_TO_STASH,
+    STASH_MESSAGE,
+    _nth,
+    _stash,
+    stash_apply,
+    stash_drop,
+    stash_put,
+    stashes,
+)
 from app.git.status import (  # noqa: E402, F401
     BRANCHES,
     FIELD_CHARS,

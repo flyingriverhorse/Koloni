@@ -791,3 +791,65 @@ def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_t
     assert said[0].startswith("On main") and "new.txt" in said[0]
     assert said[1] == "Staged 1: new.txt" and said[2].startswith("Committed ")
     assert run(repo, "log", "-1", "--format=%s") == "Add new"
+
+
+# --- stash -------------------------------------------------------------------------------------
+
+
+def test_the_tool_sets_work_aside_reads_the_stashes_and_brings_one_back(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("my work\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stash", "what": "save", "message": "for later; rm -rf /"},
+            {"action": "stash", "what": "list"},
+        ),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert card["command"] == "git stash push -m 'for later; rm -rf /'"
+    assert (repo / "a.txt").read_text() == "my work\n"
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert (repo / "a.txt").read_text() == "one\ntwo\n"
+    (only,) = git.stashes(repo)
+    assert told(model, 2).startswith(only["sha"][:12]) and "for later" in told(model, 2)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stash", "what": "pop", "stash": only["sha"][:12]})
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert (repo / "a.txt").read_text() == "my work\n" and git.stashes(repo) == []
+
+
+def test_a_stash_is_dropped_only_on_a_card_at_full_auto_too_and_by_its_id(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("my work\n")
+    git.stash_put(repo, "keep this")
+    (only,) = git.stashes(repo)
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stash", "what": "drop", "stash": "stash@{0}"},
+            {"action": "stash", "what": "drop", "stash": only["sha"][:6]},
+            {"action": "stash", "what": "sideways"},
+            {"action": "stash", "what": "drop", "stash": only["sha"][:12]},
+        ),
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == (f"git stash drop {only['sha'][:12]}", "proposed")
+    assert len(git.stashes(repo)) == 1
+    client.post(f"/api/commands/{card['id']}/reject", json={})
+    wait_run(client, cid, run_id)
+    for at in (1, 2):
+        assert "stash: the id of one stash" in told(model, at)
+    assert "what: one of save, list, apply, pop, drop" in told(model, 3)
+    assert len(git.stashes(repo)) == 1

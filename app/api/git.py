@@ -35,6 +35,9 @@ from app.schemas_git import (
     GitPushIn,
     GitStagedOut,
     GitStageIn,
+    GitStashIn,
+    GitStashOut,
+    GitStashPickIn,
     GitStateOut,
     GitSyncOut,
 )
@@ -295,3 +298,50 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
         if to[ask] and not (getattr(body, ask) and same):
             return {"said": None, "ask": ask, **where}
     return {"said": await _done(git.push, root, body.publish), **where}
+
+
+# --- stashes: what is set aside (it never leaves the machine) ---------------------------------
+
+
+@router.get(
+    "/stashes", response_model=list[GitStashOut] | None, dependencies=[Depends(require_origin)]
+)
+def git_stashes(project_id: str, session: Session = Depends(get_session)):
+    return git.stashes(Path(_project(session, project_id).root_path))
+
+
+@router.post("/stash", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
+async def git_stash(
+    project_id: str, body: GitStashIn, request: Request, session: Session = Depends(get_session)
+):
+    """It takes the changed files out of the folder: not under an agent's work (409)."""
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        said = await _done(git.stash_put, Path(project.root_path), body.message, body.untracked)
+    return {"said": said}
+
+
+@router.post(
+    "/stashes/apply", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)]
+)
+async def git_stash_apply(
+    project_id: str, body: GitStashPickIn, request: Request, session: Session = Depends(get_session)
+):
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        if why := _busy(session, project):
+            raise HTTPException(409, why)
+        said = await _done(git.stash_apply, Path(project.root_path), body.sha, body.pop)
+    return {"said": said}
+
+
+@router.post("/stashes/drop", status_code=204, dependencies=[Depends(require_own_origin)])
+async def git_stash_drop(
+    project_id: str, body: GitStashPickIn, request: Request, session: Session = Depends(get_session)
+):
+    """Gone for good: the page asks before it sends this."""
+    project = _project(session, project_id)
+    async with request.app.state.runner.switching(project.root_path):
+        await _done(git.stash_drop, Path(project.root_path), body.sha)

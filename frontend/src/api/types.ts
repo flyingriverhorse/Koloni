@@ -127,6 +127,7 @@ export type GitEntry = Schemas['GitEntryOut']
 export type GitDiscarded = Schemas['GitDiscardedOut']
 export type GitCommitted = Schemas['GitCommitOut']
 export type GitSynced = Schemas['GitSyncOut']
+export type GitStash = Schemas['GitStashOut']
 /** One of the last works KOLONİ has on record of a file (K-devir-4): the line over it in the Workspace. */
 export type FileHistory = Schemas['FileHistoryOut']
 export type Handed = Schemas['HandedOut']
