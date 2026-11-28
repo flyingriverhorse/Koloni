@@ -1,0 +1,679 @@
+/* Source Control (0.1.11): the project's repository in a bar at the right of the page, under the top bar - beside the
+   strip at the page's very edge, whose button opens it. */
+
+:root {
+  --scm-size: 400px;
+  --scm-strip: 46px;
+}
+
+.scm {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--scm-size);
+  /* (the strip keeps its place at the edge) */
+  max-width: calc(100% - var(--scm-strip));
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+/* In a narrow window it lies over the page, as the inspector does - both beside the strip, not over it. (The bar's
+   buttons that open the inspector or the Workspace close it below this width: SourceControl.tsx's OVER_THE_PAGE - keep
+   the two in step.) */
+@media (max-width: 1199px) {
+  .scm {
+    position: absolute;
+    top: 0;
+    right: var(--scm-strip);
+    bottom: 0;
+    z-index: 9;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .workspace:has(> .scm-strip) > .inspector {
+    right: var(--scm-strip);
+  }
+}
+
+/* The strip: beside every page of the workspace while the project is a git repository. Narrow, so that it takes little of the page in a
+   narrow window too; its button is the icon buttons' own, pressed while the bar is open. */
+.scm-strip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: var(--scm-strip);
+  padding-top: 10px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+.scm-strip .icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+/* How many files changed, at the button's corner: a warning tag, as the rail's count is. */
+.scm-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: var(--text-kicker);
+  font-weight: var(--weight-strong);
+  pointer-events: none;
+}
+
+.scm-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.scm-head .kicker {
+  margin: 0;
+}
+
+.scm-fill {
+  flex: 1;
+}
+
+.scm-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 14px 16px;
+  overflow-y: auto;
+}
+
+.scm-branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+/* The branch, which opens the picker: a long name is cut short. */
+.scm-pick {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-strong);
+}
+
+.scm-pick[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.scm-branch .muted,
+.scm-note {
+  font-size: var(--text-meta);
+}
+
+.scm-note {
+  margin: 0;
+}
+
+/* The head's Ask Orchestrator: a small pill, as the draft has it. */
+.scm-ask {
+  margin-right: 4px;
+  padding: 2px 9px;
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: var(--text-meta);
+}
+
+/* The message, and ✎ at its right: the Orchestrator writes it, from the staged diff. */
+.scm-message {
+  position: relative;
+}
+
+.scm-message textarea {
+  width: 100%;
+  padding-right: 34px;
+}
+
+.scm-message textarea::placeholder {
+  color: var(--muted);
+}
+
+.scm-pen {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+}
+
+/* The one main button under the message box - Commit, Sync Changes or Publish branch - filled in the accent, and ▾
+   joined to its right: the same control. */
+.scm-go {
+  display: flex;
+}
+
+.scm-fill-btn {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.scm-fill-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.scm-go > .scm-fill-btn:first-child {
+  flex: 1;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.scm-ways {
+  flex: none;
+  padding-inline: 9px;
+  border-left-color: color-mix(in srgb, var(--surface) 45%, var(--accent));
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* A menu of the bar: its groups one under another, each under a small heading; an entry's name, and under it its rule
+   or why it cannot be done now; one that cannot: quieter. A choice: its tick before its name. */
+.scm-menu {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+
+.scm-menu-group + .scm-menu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-menu-head {
+  margin: 0;
+  padding: 4px 8px 2px;
+}
+
+.scm-menu [role='menuitem'] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  width: 100%;
+  text-align: left;
+}
+
+.scm-menu [role='menuitemcheckbox'] {
+  width: 100%;
+  text-align: left;
+}
+
+.scm-check {
+  flex: none;
+  width: 12px;
+  color: var(--accent);
+}
+
+.scm-menu small {
+  font-size: var(--text-meta);
+}
+
+.scm-menu [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.scm-said {
+  flex: 0 0 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.scm-commit,
+.scm-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scm-commit textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.scm-identity {
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.scm-identity p {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+
+.scm-identity .btn {
+  align-self: flex-start;
+}
+
+.scm-more {
+  font-size: var(--text-meta);
+}
+
+.scm-more summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+/* A file's diff the bar opened, wide in the Workspace (FilesWindow's useWide): over the canvas only - from the open
+   chat's column, whose message box stays in sight, to the bar (the stage ends there) - where that leaves it some 420 px:
+   beside a 420 px chat and the 400 px bar, from a 1380 px window (measured: e2e/k-source-control). In a narrower window
+   it covers the whole stage, the chat too, as Expand - the user's own - does.
+   shortcut: 1380 px holds for the chat's default 420 px - a chat widened leaves the diff narrower (some 320 px at 1380,
+   the chat held to 60% of the stage); tie the rule to the room left beside the chat (a container query on the stage)
+   if that is met. */
+@media (min-width: 1380px) {
+  .chat:not(.chat-closed) ~ .view-panel-scm {
+    left: calc(var(--chat-w) + 14px);
+  }
+}
+
+/* GRAPH: one commit a row, 24 px high - its lanes drawn, its subject, who, and the branches and tags at it. */
+.scm-graph {
+  position: relative;
+}
+
+.scm-graph-fetch {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  width: 26px;
+  height: 26px;
+}
+
+.scm-graph > details > summary {
+  padding-right: 30px;
+}
+
+.scm-commits {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* (in the bar's width whatever its names: the subject, then who and the chips, cut short - each whole in its title) */
+.scm-commits li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.scm-commits li > :not(svg) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scm-lines {
+  flex: none;
+}
+
+.scm-lines path {
+  fill: none;
+  stroke-width: 2;
+}
+
+.scm-lane-0 {
+  stroke: var(--code-title);
+  fill: var(--code-title);
+}
+
+.scm-lane-1 {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+
+.scm-lane-2 {
+  stroke: var(--code-keyword);
+  fill: var(--code-keyword);
+}
+
+/* A commit in a lane past the third: hollow, beyond them, joined to none (Graph.tsx). */
+.scm-lines .scm-beyond {
+  fill: var(--panel);
+  stroke-width: 1.6;
+}
+
+.scm-subject {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.scm-by {
+  flex: 0 1 auto;
+}
+
+.scm-commits .scm-subject {
+  flex: 0 3 auto;
+}
+
+/* A branch or tag at a commit: a small outlined chip, coloured by its kind - a branch here, a remote's, a tag. */
+.scm-ref {
+  flex: 0 1 auto;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: var(--text-kicker);
+}
+
+.scm-ref-local {
+  color: var(--code-title);
+}
+
+.scm-ref-remote {
+  color: var(--code-keyword);
+}
+
+.scm-ref-tag {
+  color: var(--ok);
+}
+
+.scm-list ul,
+.scm-stashes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scm-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.scm-title .kicker {
+  margin: 0;
+}
+
+/* A list's head: ▾ / ▸, its name in small capitals and its count - one button that folds it. */
+.scm-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.scm-fold:hover {
+  background: var(--hover);
+}
+
+.scm-twisty {
+  width: 10px;
+  color: var(--muted);
+  font-size: var(--text-kicker);
+}
+
+/* A file: its name (a button that opens its diff in the Workspace), its folder, what is said of it, its buttons, its
+   letter. */
+.scm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.scm-row:hover {
+  background: var(--hover);
+}
+
+/* The row whose diff is open in the Workspace. */
+.scm-row.scm-sel {
+  background: var(--accent-soft);
+}
+
+/* In Staged changes and Changes a row's buttons are in sight while it is pointed at, holds the focus or is the one
+   open - always on a touch screen; hidden, they are still there for the keyboard and a screen reader. The letter and
+   the list's own buttons stay in sight. */
+.scm-hover .scm-row .scm-act {
+  opacity: 0;
+}
+
+.scm-hover .scm-row:hover .scm-act,
+.scm-hover .scm-row:focus-within .scm-act,
+.scm-hover .scm-sel .scm-act {
+  opacity: 1;
+}
+
+/* (any-pointer: a laptop with a touch screen hovers with its mouse, yet a finger taps what it cannot see) */
+@media (hover: none), (any-pointer: coarse) {
+  .scm-hover .scm-row .scm-act {
+    opacity: 1;
+  }
+}
+
+.scm-row small {
+  flex: none;
+  font-size: var(--text-meta);
+}
+
+/* A file's folder, after its name: cut short first. */
+.scm-row .scm-folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The last agent on record of a file, as a small chip. */
+.scm-who {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.scm-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-mono);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* (a long path keeps its end: the file's name) */
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+
+button.scm-path:not(:disabled) {
+  cursor: pointer;
+}
+
+/* The whole row opens the diff, as an editor's does: the name's button reaches over it (its focus ring stays on the
+   name); the row's buttons and what has a title of its own lie over that. */
+.scm-row {
+  position: relative;
+}
+
+button.scm-path:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.scm-row > .scm-act,
+.scm-row > [title]:not(.scm-path) {
+  position: relative;
+}
+
+button.scm-path:not(:disabled):hover,
+button.scm-path[aria-current='true'] {
+  color: var(--accent);
+}
+
+.scm-secret {
+  color: var(--del);
+}
+
+.scm-act {
+  width: 24px;
+  height: 24px;
+  color: var(--text);
+}
+
+.scm-act:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.scm-letter {
+  flex: none;
+  width: 14px;
+  font-family: var(--mono);
+  font-size: var(--text-mono);
+  font-weight: 600;
+  text-align: center;
+}
+
+.scm-ok {
+  color: var(--ok);
+}
+
+.scm-warn {
+  color: var(--accent);
+}
+
+.scm-del {
+  color: var(--del);
+}
+
+.scm-new {
+  color: var(--code-title);
+}
+
+/* Where the work is, under the file lists: each section a line - its name, its count and, while it is folded, what is
+   in it - with the rows of theme/commands.css (.git-row) under it once opened. */
+.scm-work {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-work > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  list-style: none;
+}
+
+.scm-work > summary::-webkit-details-marker {
+  display: none;
+}
+
+.scm-work > summary::before {
+  content: '▸';
+  flex: none;
+  width: 10px;
+  font-size: var(--text-kicker);
+}
+
+.scm-work[open] > summary::before {
+  content: '▾';
+}
+
+.scm-work .kicker {
+  white-space: nowrap;
+}
+
+.scm-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scm-work[open] .scm-hint {
+  display: none;
+}
+
+.scm-work .git-branches {
+  margin-top: 6px;
+}
+
+.scm-work .git-row .btn {
+  margin-top: 0;
+}
+
+/* The branch picker (shell/usePanel.ts), from the top bar's git button and the bar's branch: a field, New branch, the
+   local branches - the palette's rows, the one the project is on with its mark. */
+.git-pick {
+  gap: 6px;
+  padding: 8px;
+}
+
+.git-pick .palette-list {
+  max-height: min(50vh, 320px);
+}
+
+.git-pick .palette-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.git-pick-head {
+  margin-top: 4px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.git-pick-mark {
+  flex: none;
+  display: grid;
+  width: 12px;
+  color: var(--accent);
+}
+
+/* One that cannot be switched to now: quieter, and its title says why. */
+.git-pick .palette-row[aria-disabled='true'] .palette-name {
+  color: var(--muted);
+}

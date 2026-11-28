@@ -210,16 +210,18 @@ class TalkMixin:
         if not isinstance(command_id, str) or not command_id.strip():
             raise ToolError("missing required argument: id")
         waits = command_wait.until_of(args) if name == "command_output" else None
+        since = args.get("since")
+        if (
+            name == "command_output"
+            and since is not None
+            and (isinstance(since, bool) or not isinstance(since, int) or since < 0)
+        ):
+            raise ToolError("argument since must be a whole number, 0 or more")
         if (later := self._command_later_of(ctx, command_id.strip())) is not None:  # (Task 8)
-            return await self._command_later_call(ctx, name, later, args.get("since"), waits)
+            return await self._command_later_call(ctx, name, later, since, waits)
         command = self.commands.server(ctx.cid, command_id.strip())
         if name == "stop_command":
             return await self.commands.stop_own(command, ctx.agent_id)
-        since = args.get("since")
-        if since is not None and (
-            isinstance(since, bool) or not isinstance(since, int) or since < 0
-        ):
-            raise ToolError("argument since must be a whole number, 0 or more")
         # Read again only where recall_output would give its command's output again: not one
         # read on the user's word for that once (a line that names a secret file), nor another
         # topic's, nor - below the lead - another line's.

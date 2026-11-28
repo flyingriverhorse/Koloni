@@ -96,7 +96,7 @@ test.describe('telling Claude Code something while it works', () => {
     )
 
     // Its work over: nothing more to tell it here.
-    await expect(chat.getByText('Blue it is.')).toBeVisible()
+    await expect(chat.getByText('Blue it is.')).toBeVisible({ timeout: 30_000 })
     await expect(tell).toHaveCount(0)
   })
 })

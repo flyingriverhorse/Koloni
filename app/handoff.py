@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import git, injection, raw
+from app import git, injection, ledger, raw
 from app import memory as kept
 from app.db.models import (
     Agent,
@@ -420,7 +420,7 @@ def block(session: Session, root: str, agent: Agent, title: str) -> str:
     )
     command = session.execute(
         select(Command.command, Command.exit_code)
-        .where(Command.agent_id == agent.id, Command.exit_code.is_not(None))
+        .where(Command.agent_id == agent.id, Command.exit_code.is_not(None), ledger.on_the_work())
         .order_by(Command.created_at.desc(), Command.id.desc())
         .limit(1)
     ).first()
@@ -512,6 +512,37 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
         }
         for change, agent, conversation in rows
     ] or None
+
+
+# The most files of one answer whose last agent is looked up (`last_on`).
+LAST_ON_MOST = 500
+
+
+def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, dict]:
+    """0.1.11, Source Control: for each of these files of the project, the last agent whose
+    change of it KOLONİ has on record as in the project (taken in) - its name, when, its chat.
+    Not who wrote what is in the file now: the user, or a command, may have changed it since.
+    shortcut: the first `LAST_ON_MOST` paths alone; and the path as the agent wrote it, exactly
+    (`on_file`)."""
+    asked = [path for path in paths[:LAST_ON_MOST] if not in_scratch(path)]
+    if not asked:
+        return {}
+    rows = session.execute(
+        select(FileChange.path, FileChange.created_at, Agent.name, Agent.role_name, Conversation.id)
+        .join(Agent, Agent.id == FileChange.agent_id)
+        .join(Run, Run.id == FileChange.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            FileChange.path.in_(asked),
+            FileChange.status.in_(("applied", "merged")),
+        )
+        .order_by(FileChange.created_at.desc(), FileChange.id.desc())
+    ).all()
+    found: dict[str, dict] = {}
+    for path, at, name, role, cid in rows:  # (newest first: the first of a path is its last)
+        found.setdefault(path, {"agent": name or role, "at": at, "conversation_id": cid})
+    return found
 
 
 def commits(root: str) -> str:

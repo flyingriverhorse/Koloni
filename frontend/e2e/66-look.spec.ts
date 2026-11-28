@@ -24,12 +24,13 @@ for (const theme of ['light', 'dark'] as const)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     const nav = page.getByRole('navigation', { name: 'Main' })
-    // A question waiting for the user: the Ready button counts it, and the top bar's pill (tek-ev §1).
+    // A question waiting for the user: the rail's Work button counts it (tek-ev §1; the top bar has no pill for it).
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('review the greeting carefully')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.locator('.ready-pill')).toHaveText(/^\d+ waits?$/)
+    await expect(nav.locator('.rail-badge')).toHaveText(/^\d+$/)
     await expect(nav.locator('.rail-badge')).toBeVisible()
+    await expect(page.locator('.topbar')).not.toContainText(/\d+ waits?/)
     // Two digits still fit on the button, inside the rail. (Polled, and found from the rail in the one measure: the
     // badge is drawn again as the count comes in - a badge found first was once gone from the page when measured.)
     await expect

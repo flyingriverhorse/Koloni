@@ -3,7 +3,7 @@ import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import { OWN, contrasts, openFreshConversation, rail } from './helpers'
 
-// tek-ev §1: Ready for you. Two chats each ask to run a command; the top bar's pill opens the panel - this chat's card
+// tek-ev §1: Ready for you. Two chats each ask to run a command; the line under the box opens the panel - this chat's card
 // first, the other chat's under Elsewhere - and a Run once there is the chat's own decision: the card is answered in
 // its chat too. The page has the same list. Nothing leaves the machine: the fake model plays it.
 // (READY_SHOTS: a folder to keep the panel's and the page's pictures in.)
@@ -26,7 +26,7 @@ const commandOf = async (page: Page, id: string) =>
   ((await (await page.request.get(`/api/conversations/${id}`)).json()).commands as { status: string }[])[0]?.status
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Ready for you (${theme}): the pill opens the panel, this chat first; Run once there answers the other chat's card`, async ({
+  test(`Ready for you (${theme}): the chat opens the panel, this chat first; Run once there answers the other chat's card`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -38,14 +38,16 @@ for (const theme of ['light', 'dark'] as const) {
     const two = await asking(page, second)
     const chat = page.getByRole('region', { name: 'Chat' })
 
-    // The pill: how many wait anywhere (other specs' chats may wait too); the chat's line says the rest are elsewhere.
-    const pill = page.locator('.ready-pill')
-    await expect(pill).toHaveText(/^\d+ wait$/)
+    // The rail's badge: how many wait anywhere, two or more (other specs' chats may wait too); the chat's line says the
+    // rest are elsewhere, and opens the panel.
+    const badge = page.getByRole('navigation', { name: 'Main' }).locator('.rail-badge')
+    await expect.poll(async () => Number(await badge.textContent())).toBeGreaterThanOrEqual(2)
+    await expect(page.locator('.ready-pill')).toHaveCount(0)
     await expect(chat.locator('.composer-waits')).toHaveAccessibleName(
       /^Open Ready for you: \d+ more waits? elsewhere$/,
       { timeout: 15_000 },
     )
-    await pill.click()
+    await chat.locator('.composer-waits').click()
     const panel = page.getByRole('complementary', { name: /^Ready for you · \d+$/ })
     await expect(panel).toBeFocused()
     const here = panel.getByRole('heading', { name: 'This chat · 1' })

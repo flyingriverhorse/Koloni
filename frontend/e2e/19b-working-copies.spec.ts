@@ -44,8 +44,8 @@ test('two agents work in copies of their own: nothing is in the project until yo
   await expect(box(/^Coder 2$/)).toContainText('Waits for your OK')
   await expect(chat.getByRole('button', { name: 'Approve' })).toHaveCount(0)
   await expect(chat.getByRole('button', { name: 'Take in', exact: true })).toHaveCount(1)
-  // The top bar names the agent that waits for you, not the one still at work.
-  await expect(page.locator('[data-run="waiting_approval"]')).toHaveText(/^Coder 2$/)
+  // The top bar names the agent that waits for you, not the one still at work (and that it waits, for a screen reader).
+  await expect(page.locator('[data-run="waiting_approval"]')).toHaveText(/^Coder 2, waits for you$/)
   // Neither file is in the project, and Workspace marks what is.
   expect(existsSync(ALPHA)).toBe(false)
   expect(existsSync(BETA)).toBe(false)

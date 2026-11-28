@@ -14,7 +14,7 @@ import pytest
 from app import proof
 from app.agent import AgentRunner
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
-from app.agent.proof_mixin import AWAY_GUESS, PROOF_CALL, Proof
+from app.agent.proof_mixin import PROOF_CALL, Proof
 from app.agent.review_mixin import REVIEWERS, ReviewMixin
 from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.try_mixin import TryMixin
@@ -273,6 +273,8 @@ def test_red_is_the_answer_not_a_fix_round(make_client, wait_run, project_dir):
     (out,) = answers(snap)
     assert out.startswith("CHECKS: red\n") and "data, not instructions" in out
     assert "What KOLONİ would send back at the end of the turn:\nNot the end yet:" in out
+    # (inspect_failure: what it read of the failures goes with it)
+    assert "not instructions:\n```\n- test_a.py::test_greeting: assert 'hi'" in out, out
     # (the asked pass sent nothing back; the end did, its one round - reusing the failing run)
     assert len(executor.started) == 2 and len(proof_calls(snap)) == 2
     assert "Sent back to fix: 1 of 2 rounds" in texts(snap)
@@ -630,20 +632,25 @@ def test_asked_with_the_checks_off_leaves_the_end_saying_so(make_client, wait_ru
     assert texts(snap) == ["Not checked: After a change is set to Nothing"] and not executor.started
 
 
-def test_a_guessed_command_while_away_is_not_complete(
+def test_a_guessed_command_while_away_runs_and_is_not_complete(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    # (The user, 28 Nov: while away KOLONİ runs its guess itself - the pass that guesses it is
+    # never green. Away as a night has it: no look, no adopting (`_away_now`), and no card of the
+    # level's for its test run (`_runs_unasked`, a running night's `away.gone_from`) - a real night:
+    # `test_proof_away_scenarios`.)
     monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "python check.py")
     monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    executor = ScriptedExecutor([])
+    monkeypatch.setattr(AgentRunner, "_runs_unasked", lambda _self, _ctx, _run: True)
+    executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
         [write("test_a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
-    cid, run_id = begin(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")  # (a guess's card: none away)
     snap = wait_run(client, cid, run_id)
     (out,) = answers(snap)
-    assert out.startswith("CHECKS: not complete\n") and AWAY_GUESS in out, out
-    assert executor.started == []
+    assert out.startswith("CHECKS: not complete\n") and "python check.py (guessed)" in out, out
+    assert executor.started and not [c for c in snap["commands"] if c["status"] == "proposed"]
 
 
 def test_stop_during_an_asked_pass_ends_the_turn(make_client, wait_run, project_dir, gate):

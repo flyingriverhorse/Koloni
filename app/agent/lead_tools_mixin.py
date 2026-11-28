@@ -1,9 +1,10 @@
 """The Orchestrator's own tools beside its agents' work: its plan shown to the user, the advisor,
-its noted decisions, a pull request's feedback - `LeadToolsMixin` (0.1.11). Offered from
+its noted decisions, a pull request's feedback and checks - `LeadToolsMixin` (0.1.11). Offered from
 `AtWorkMixin._at_work_offered`, called through `AtWorkMixin._at_work_call`; what they keep of a
 turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
+import contextlib
 import logging
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import (
     advisor,
+    ci_checks,
     git,
     injection,
     masking,
@@ -24,7 +26,10 @@ from app import (
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.judge_mixin import words_of_the_turn
+from app.agent.proof_mixin import Proof
+from app.agent.together_mixin import TogetherMixin
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
 from app.model_client import OwnStop
@@ -36,6 +41,7 @@ from app.tools import ToolError
 from app.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
+    GIT_SCHEMA,
     LINE_MOST,
     NOT_SAID,
     NOT_THEIRS,
@@ -45,14 +51,15 @@ from app.tools_at_work import (
     NOTED_MOST,
     PLAN_SHOWN,
     QUOTE_LEAST,
-    READ_PR_FEEDBACK_SCHEMA,
     READS_AS_ORDERS,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     SUGGESTED_FULL,
     SUGGESTED_INSTEAD,
     SUGGESTED_MOST,
+    TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
+    WAIT_FOR_CI_SCHEMA,
 )
 
 if TYPE_CHECKING:
@@ -60,9 +67,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
+CI_NOT_HERE = (
+    "wait_for_ci is the Orchestrator's of an API model, in a turn the user watches, where gh is "
+    "installed and the project's origin is on GitHub"
+)
 
 
-class LeadToolsMixin:
+class LeadToolsMixin(GitToolMixin, TogetherMixin):
     def _lead_tools_init(self: "AgentRunner") -> None:
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # Task 5: the Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
@@ -71,6 +82,8 @@ class LeadToolsMixin:
         self._advised: dict[str, int] = {}
         # Task 11: whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
+        # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
+        self._together_held: dict[str, Proof] = {}
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""
@@ -84,20 +97,25 @@ class LeadToolsMixin:
         (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work
         whose tools let it open agents - not a sub-agent, an answer, a discussion, a plan turn
         (`PLAN_TOOLS`), a comparison's side (`NOT_IN_A_SIDE`) or a role with no spawn_agent.
-        update_plan and read_pr_feedback hold to more where they are called, as they are offered."""
+        update_plan and git's pr_comments hold to more where they are called."""
         return not (ctx.depth or ctx.answering or ctx.discussion) and "spawn_agent" in ctx.tools
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn, nor a comparison's side) - each where it
-        is this one's. The same all through a turn: the tools are the prompt cache's first part."""
+        is this one's. The same all through a turn: the tools are the prompt cache's first part -
+        but try_changes_together, offered only while two agents' work waits (`TogetherMixin`)."""
         if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)
             schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)  # (the user, 28 Nov)
-        if self._on_github.get(ctx.run_id):
-            schemas.append(READ_PR_FEEDBACK_SCHEMA)
+        if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
+            schemas.append(GIT_SCHEMA)
+        if self._together_offered(ctx):
+            schemas.append(TRY_TOGETHER_SCHEMA)
+        if self._wait_ci_offered(ctx):
+            schemas.append(WAIT_FOR_CI_SCHEMA)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
@@ -110,8 +128,10 @@ class LeadToolsMixin:
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
-        if name == "read_pr_feedback":
-            return await self._read_pr_feedback(ctx, call_id, args)
+        if name == "try_changes_together":
+            return await self._try_together(ctx, args)
+        if name == "wait_for_ci":
+            return await self._wait_for_ci(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -138,7 +158,7 @@ class LeadToolsMixin:
         done = sum(one["status"] == "completed" for one in plan["plan"])
         return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
 
-    # --- Task 11: the turn's git, and read_pr_feedback ------------------------------------
+    # --- Task 11: the turn's git, and the git tool's pr_comments --------------------------
 
     async def _git_start(self: "AgentRunner", ctx: Ctx) -> None:
         """The project's git as the turn begins (slice 70): what a CLI of it is told, and
@@ -149,7 +169,7 @@ class LeadToolsMixin:
         shortcut: also a turn none of whose agents turns out to be a CLI or run a command;
         which will is not known yet as it begins.
         Task 11 (0.1.11, moved here from `LoopMixin` to make room there): and, where gh is
-        installed, whether the project's origin is on GitHub - read_pr_feedback is offered by it,
+        installed, whether the project's origin is on GitHub - git's pr_comments goes by it,
         the same all through the turn (`_pr_offered`). At Full auto, what a push goes by as it
         begins ("push", `push_judge.at_start`): a push of the feature branch the judge decides
         is compared with it (`_push_takes`) - a turn begun at another level has none: a card."""
@@ -166,7 +186,7 @@ class LeadToolsMixin:
             seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
 
     async def _read_pr_feedback(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """read_pr_feedback: one pull request's reviews, comments, line comments and checks, read
+        """git's pr_comments: one pull request's reviews, comments, line comments and checks, read
         with the user's own gh off the event loop (`pr_feedback.read`) - data, masked, cut, framed.
         Only where it was offered (gh installed, origin on GitHub: `_git_start`); else, or where gh
         is not logged in or the pull request is another repository's, refused with why."""
@@ -176,13 +196,63 @@ class LeadToolsMixin:
         root = Path(ctx.root or ".")
         if not self._on_github.get(ctx.run_id):
             _repo, why = await asyncio.to_thread(git.pr_ready, root)
-            raise ToolError(f"read_pr_feedback is not available: {why or git.NO_ANSWER}")
+            raise ToolError(f"pr_comments is not available: {why or git.NO_ANSWER}")
         try:
             text, said = await asyncio.to_thread(pr_feedback.read, root, str(raw))
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         # (anyone on the internet writes there: the user is warned, as of a page or an MCP tool)
         self._orders(ctx, "web", "a pull request's reviews and comments", said, call_id)
+        return text
+
+    # --- wait_for_ci -------------------------------------------------------------------------
+
+    def _wait_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether wait_for_ci is this agent's: the Orchestrator of an API model at its own work, in
+        a turn the user watches (not an Away job nor a To-do task's: no push waits there, and no
+        one waits for the answer), not one that works in a copy (the project's repository is not
+        its own: `IN_A_COPY`), where gh is installed and the project's origin is on GitHub
+        (`_git_start`) - the same all through the turn.
+        shortcut: not a CLI's - its tool's time limit is not measured for a 30-minute wait; offer it
+        there once each CLI's is."""
+        return (
+            self._background_offered(ctx)
+            and self._answer_waits(ctx)
+            and self._works_in(ctx) is None
+            and bool(self._on_github.get(ctx.run_id))
+        )
+
+    async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+        """wait_for_ci: GitHub's checks of a pull request waited for and read (`ci_checks.waited`).
+        Only an int reaches gh from the model; refused, with why, where it is not offered or gh,
+        GitHub or the pull request is not there. While it waits the Orchestrator's place is free
+        (`_handing_over`, as `_held_for_work`) and a word of the user's ends the wait: its next
+        step answers it. What GitHub says that reads like orders warns the user, as pr_comments'
+        does. The turn's Stop ends the wait and its gh."""
+        if not self._wait_ci_offered(ctx):
+            raise ToolError(CI_NOT_HERE)
+        number, minutes = args.get("pull_request"), args.get("timeout_minutes")
+        if number is not None and (type(number) is not int or not 0 < number < 10**9):
+            raise ToolError("pull_request: the pull request's number, as 12")
+        if minutes is not None and type(minutes) is not int:
+            raise ToolError("timeout_minutes: whole minutes, 1 to 30")
+        most = ci_checks.MOST_MINUTES
+        minutes = most if minutes is None else min(max(minutes, 1), most)
+
+        async def nap(seconds: float) -> bool:
+            if not self._word_in(ctx):  # (looked at and armed with nothing awaited between)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._word_comes(ctx), seconds)
+            return self._word_in(ctx)
+
+        try:
+            async with self._handing_over(ctx):
+                text, said = await ci_checks.waited(Path(ctx.root or "."), number, minutes, nap)
+                if self._word_in(ctx):  # (before its wait ends: it takes no place)
+                    self._listening.add(ctx.agent_id)  # (its next step answers the word)
+        except git.Refused as refused:
+            raise ToolError(str(refused)) from None
+        self._orders(ctx, "web", "a pull request's checks", said, call_id)
         return text
 
     # --- Task 9: ask_advisor ---------------------------------------------------------------
@@ -418,7 +488,7 @@ class LeadToolsMixin:
 
 def _on_github(root: Path) -> bool:
     """Whether gh is installed and the project's origin is on github.com - read from its config,
-    never from GitHub: read_pr_feedback asks gh whether it is logged in when it is called."""
+    never from GitHub: git's pr_comments asks gh whether it is logged in when it is called."""
     return git.gh() is not None and git.github_remote(root)
 
 

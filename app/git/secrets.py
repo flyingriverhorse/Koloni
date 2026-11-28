@@ -1,0 +1,121 @@
+"""Whether a commit, or any commit of a branch, holds a secret KOLONİ knows - asked before a branch
+is kept or pushed. Fails closed. Part of `app.git`."""
+
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+
+from app import git as core
+
+
+def holding(project: Path, tip: str, paths: Iterable[str], needles: Sequence[bytes]) -> list[str]:
+    """Of these files at the commit `tip` (`branch_look`'s), those whose content there - what a
+    merge of it brings in - or whose path holds any of `needles` (bytes; MEDIUM-3): read from git's
+    objects, as stored, no filter. Fails closed: a file that cannot be read counts as holding one -
+    but a submodule, which has no content here. `paths`: files the branch did not delete. Refused
+    as `repository`."""
+    git, _folder = core.repository(project)
+    found = []
+    for path in paths if needles else ():
+        code, out, _said = core._in(
+            project,
+            git,
+            *core.UNASKED,
+            "cat-file",
+            "blob",
+            f"{tip}:{path}",
+            seconds=core.SHORT_SECONDS,
+            **core.UNASKED_ENV,
+        )
+        if code != 0:
+            kind = core._in(
+                project,
+                git,
+                *core.UNASKED,
+                "cat-file",
+                "-t",
+                f"{tip}:{path}",
+                seconds=core.SHORT_SECONDS,
+                **core.UNASKED_ENV,
+            )[1].strip()
+            if kind != b"commit":
+                found.append(path)
+        elif any(needle in out or needle in path.encode() for needle in needles):
+            found.append(path)
+    return found
+
+
+def held_since(
+    project: Path, start: str, tip: str, needles: Sequence[bytes], branch: str | None = None
+) -> bool:
+    """D2: whether a commit from `start` to `tip` (the agents' steps a squashed branch keeps; a root
+    commit's files too) holds one of `needles` (bytes) in its message or a file it wrote (`holding`)
+    - with `branch`, one its reflog names (amended away). Fails closed: unlisted, it holds one."""
+    if not needles:
+        return False
+    git, _folder = core.repository(project)
+    logged: list[str] = []
+    if branch is not None:
+        code, out, _said = core._in(
+            project,
+            git,
+            *core.UNASKED,
+            "rev-list",
+            "-g",
+            f"refs/heads/{branch}",
+            seconds=core.SHORT_SECONDS,
+            **core.UNASKED_ENV,
+        )
+        if code != 0:
+            return True
+        logged = out.decode("ascii", "replace").split()
+    code, out, _said = core._in(
+        project,
+        git,
+        *core.UNASKED,
+        "rev-list",
+        f"^{start}",
+        tip,
+        *logged,
+        seconds=core.SHORT_SECONDS,
+        **core.UNASKED_ENV,
+    )
+    if code != 0:
+        return True
+    for commit in out.decode("ascii", "replace").split():
+        code, raw, _said = core._in(
+            project,
+            git,
+            *core.UNASKED,
+            "cat-file",
+            "commit",
+            commit,
+            seconds=core.SHORT_SECONDS,
+            **core.UNASKED_ENV,
+        )
+        if code != 0 or any(needle in raw for needle in needles):
+            return True
+        code, files, _said = core._in(
+            project,
+            git,
+            *core.UNASKED,
+            "diff-tree",
+            "--no-commit-id",
+            "--root",
+            "-m",
+            "-r",
+            "-z",
+            "--name-only",
+            "--diff-filter=d",
+            "--no-renames",
+            commit,
+            seconds=core.SHORT_SECONDS,
+            **core.UNASKED_ENV,
+        )
+        if code != 0 or core.holding(
+            project,
+            commit,
+            {one.decode("utf-8", "replace") for one in files.split(b"\0") if one},
+            needles,
+        ):
+            return True
+    return False

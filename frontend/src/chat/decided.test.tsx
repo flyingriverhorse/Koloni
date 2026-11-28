@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BacklogTask, Provider } from '../api/types'
@@ -8,7 +8,7 @@ import { agent, command, conversation, convState, question, run } from '../test-
 import { WaitingList } from './MessageList'
 import { decidedOf, waitingOf } from './waiting'
 import { OPEN_DECISIONS, decidedSentence } from '../ready/decisionLog'
-import { DecidedLine } from './DecidedLine'
+import { DecidedChip, DecidedLine } from './DecidedLine'
 
 /** K-vekil-karar: "When you're away" in the chat's settings, and "Decided for you" in Ready for you - a project's chat
  *  says it in one line (its decisions are on the Ready for you page: ready/decisions.test.tsx); a chat with no folder,
@@ -112,7 +112,7 @@ test('the box says who decided each, as Ready for you’s Decided for you does',
 
 test('a project’s chat says it in one line - no box -, and Ready for you opens at its Decided for you', async () => {
   const inProject = convState({ ...state, conversation })
-  // (K1: the project's count - Not seen's and the pill's, every chat's - not this chat's three)
+  // (K1: the project's count - Not seen's, every chat's - not this chat's three)
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 5 },
   })
@@ -125,6 +125,38 @@ test('a project’s chat says it in one line - no box -, and Ready for you opens
   window.removeEventListener(OPEN_DECISIONS, asked)
   // (the page's App opens Ready for you, its Decided for you in view)
   expect(asked).toHaveBeenCalledTimes(1)
+})
+
+test('beside the chat’s tabs it is "5 decided for you": the whole sentence its title and description; shown as the line is - a project’s chat, something decided', async () => {
+  const board = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 5 }
+  useApp.setState({ board })
+  const inProject = convState({ ...state, conversation })
+  const { container, rerender } = render(<DecidedChip conv={inProject} />)
+  const chip = screen.getByRole('button', { name: '5 decided for you' })
+  const said = '5 things were decided for you in this project. Open in Ready for you'
+  expect(chip).toHaveAttribute('title', said)
+  expect(chip).toHaveAccessibleDescription(said)
+  const asked = vi.fn()
+  window.addEventListener(OPEN_DECISIONS, asked)
+  await userEvent.click(chip)
+  window.removeEventListener(OPEN_DECISIONS, asked)
+  expect(asked).toHaveBeenCalledTimes(1)
+  // (what waits here besides is in its sentence)
+  const asks = convState({
+    conversation,
+    runs: [run('r', 'waiting_approval')],
+    commands: [command('k', 'r', { status: 'proposed' })],
+  })
+  rerender(<DecidedChip conv={asks} />)
+  expect(screen.getByRole('button', { name: '5 decided for you' })).toHaveAccessibleDescription(
+    '5 things were decided for you in this project and 1 waits for you here. Open in Ready for you',
+  )
+  // A chat with no folder has no decision log to open: nothing; nor where nothing was decided.
+  rerender(<DecidedChip conv={state} />)
+  expect(container).toBeEmptyDOMElement()
+  act(() => useApp.setState({ board: { ...board, decided: 0 } }))
+  rerender(<DecidedChip conv={inProject} />)
+  expect(container).toBeEmptyDOMElement()
 })
 
 test('the line counts what was decided and what waits besides, and is not there where nothing was decided', () => {

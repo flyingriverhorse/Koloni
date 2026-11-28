@@ -19,6 +19,9 @@ export const LEVELS: Record<PermissionMode, { name: string; short: string; says:
   },
 }
 
+/** Full auto where commands run on this machine, not in Docker: said on the level's control and in its menu. */
+export const RUNS_UNASKED = 'Commands run on this machine without asking.'
+
 /** What Plan first does (slice 49). */
 export const PLAN_FIRST = 'Each new message gets a plan to approve before anything changes'
 

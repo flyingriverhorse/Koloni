@@ -1,0 +1,162 @@
+"""Source Control (0.1.11): the user's own fetch, pull and push of the project's repository, from
+KOLONİ's page. Part of `app.git`.
+
+Each is what the user would type in a terminal - `git fetch`, `git pull --ff-only`, `git push` - run
+as they would run it: their remote, their credentials, their hooks. Not an agent's push: that one is
+`remote.push_one`, which sends one commit of KOLONİ's making to a branch of KOLONİ's naming and
+reads nothing of the repository's it could be steered by. Here the branch and the remote are the
+user's own, and the click is theirs (the routes take it from the app's own page only).
+
+What still holds: no protocol that runs a program (`ext::`) and no plain http (`remote.PUSH_OWN`),
+no terminal prompt (a missing credential fails, it does not hang), nothing forced, no tag sent
+along, a branch named to git by its full ref - never as a word git could read as an option.
+"""
+
+import re
+from pathlib import Path
+
+from app import git as core
+
+NO_BRANCH = "HEAD is on no branch: switch to one first"
+NO_REMOTE = "the repository has no remote to reach"
+NO_UPSTREAM = "the branch is on no remote yet: publish it first"
+SYNC_SECONDS = 120.0
+# The names a push never goes to without the user being asked once more, beside the remote's own
+# default branch.
+PROTECTED = ("main", "master")
+# No terminal prompt; and the protocols git may speak, said in its environment - which a setting
+# of the repository cannot widen (`protocol.ext.allow=always` in its config beats `-c
+# protocol.allow=never`, and an `ext::` remote runs its program).
+_QUIET = {"GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file:https:ssh"}
+# A name and a password in an address git repeats (`https://user:token@host/...`).
+_IN_AN_ADDRESS = re.compile(r"//[^/@\s]+@")
+ABORTED = "The rebase met a conflict and was aborted: the branch is as it was."
+
+
+def _head_branch(project: Path, git: str) -> str:
+    """The branch HEAD is on. Refused (`NO_BRANCH`) where it is on none. (By its full ref: a
+    short name is "heads/main" where a tag is named main too.)"""
+    code, out, _said = core._in(project, git, "symbolic-ref", "-q", "HEAD")
+    ref = out.decode("utf-8", "replace").strip()
+    if code != 0 or not ref.startswith("refs/heads/"):
+        raise core.Refused(core.NO_BRANCH)
+    return ref.removeprefix("refs/heads/")
+
+
+def _setting(project: Path, git: str, key: str) -> str:
+    code, out, _said = core._in(project, git, "config", "--get", key)
+    return out.decode("utf-8", "replace").strip() if code == 0 else ""
+
+
+def _ran(project: Path, git: str, what: str, *args: str) -> str:
+    """One of the user's own network commands, run: what git said, its last lines - a name and
+    a password in an address taken out. Refused, with those lines, where git did not end well -
+    or not in `SYNC_SECONDS`."""
+    under_way = core._under_way(core.repository(project)[1])
+    if under_way and what == "pull":
+        raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
+    code, out, said = core._in(
+        project, git, *core.PUSH_OWN, *args, seconds=core.SYNC_SECONDS, **core._QUIET
+    )
+    words = core._IN_AN_ADDRESS.sub("//***@", core._text(out, said))[-core.TAIL :]
+    if code != 0:
+        raise core.Refused(f"git {what} failed: {words}")
+    return words
+
+
+def _default(project: Path, git: str, remote: str) -> str:
+    """The remote's default branch as the repository knows it (`refs/remotes/<remote>/HEAD`);
+    "" where it does not."""
+    head = f"refs/remotes/{remote}/"
+    code, out, _said = core._in(project, git, "symbolic-ref", "-q", f"{head}HEAD")
+    ref = out.decode("utf-8", "replace").strip()
+    return ref.removeprefix(head) if code == 0 and ref.startswith(head) else ""
+
+
+def target(project: Path) -> dict:
+    """Where a push of the branch HEAD is on would go: `branch`, the `remote` and the branch
+    `to` there - its upstream; where it has none, a branch of its own name on "origin" (or on
+    the one remote there is), and `publish` True: it is not there yet. `protected`: `to` is
+    main, master or that remote's default branch. `elsewhere`: not where a plain `git push`
+    would send it without being told - an upstream of another name (git refuses that push), or
+    a remote the repository's settings name for pushes (`branch.<name>.pushRemote`,
+    `remote.pushDefault`: the branch goes there by its own name). Each of the three is the
+    caller's to ask about. Refused where HEAD is on no branch or the repository has no remote.
+    shortcut: a remote whose default branch the repository does not know (no
+    `refs/remotes/<remote>/HEAD`: a remote added by hand) protects main and master alone; ask
+    the remote (`ls-remote --symref`) if that bites."""
+    git, _folder = core.repository(project)
+    branch = core._head_branch(project, git)
+    remote = core._setting(project, git, f"branch.{branch}.remote")
+    merged = core._setting(project, git, f"branch.{branch}.merge")
+    pushes = core._setting(project, git, f"branch.{branch}.pushRemote") or core._setting(
+        project, git, "remote.pushDefault"
+    )
+    publish = not (remote and remote != "." and merged.startswith("refs/heads/"))
+    if publish:
+        code, out, _said = core._in(project, git, "remote")
+        remotes = out.decode("utf-8", "replace").split() if code == 0 else []
+        if not remotes:
+            raise core.Refused(core.NO_REMOTE)
+        remote = "origin" if "origin" in remotes else remotes[0]
+    to = branch if publish else merged.removeprefix("refs/heads/")
+    apart = bool(pushes) and pushes != remote
+    if apart:  # (as git has it: to the remote for pushes, by the branch's own name)
+        remote, to, publish = pushes, branch, False
+    return {
+        "branch": branch,
+        "remote": remote,
+        "to": to,
+        "publish": publish,
+        "protected": to.casefold() in core.PROTECTED or to == core._default(project, git, remote),
+        "elsewhere": apart or to != branch,
+    }
+
+
+def fetch(project: Path) -> str:
+    """`git fetch`, of the branch's remote (or origin): what git said. The working tree and the
+    branches are not touched; what `state` says of ahead and behind is up to date afterwards."""
+    git, _folder = core.repository(project)
+    return core._ran(project, git, "fetch", "fetch", "--no-recurse-submodules")
+
+
+def pull(project: Path, rebase: bool = False) -> str:
+    """`git pull --ff-only` - the branch moves on to what its upstream has, and only where that
+    is a plain step forward - or, `rebase`, the user's own commits put onto it (`--rebase`).
+    Never an autostash: git refuses over files not committed, in its words. What git said.
+    Refused while a merge, a rebase or the like is under way; a rebase that meets a conflict is
+    aborted (`ABORTED`, with git's words) - the bar has no way to go on with one - and the
+    branch is as it was."""
+    git, folder = core.repository(project)
+    # (Looked at before it is tried: the rebase aborted below is this pull's own, never one the
+    # user had under way.)
+    if under_way := core._under_way(folder):
+        raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
+    how = ["--rebase"] if rebase else ["--ff-only"]
+    # (git before 2.27 takes --no-autostash with --rebase alone)
+    plain = [] if not rebase and core._version(git)[1] < (2, 27) else ["--no-autostash"]
+    try:
+        return core._ran(project, git, "pull", "pull", *how, *plain, "--no-recurse-submodules")
+    except core.Refused as refused:
+        if not rebase or core._under_way(folder) != "a rebase":
+            raise
+        code, out, said = core._in(project, git, "rebase", "--abort", seconds=core.SYNC_SECONDS)
+        if code != 0:
+            raise core.Refused(
+                f"{refused}\nand git rebase --abort failed: {core._text(out, said)[-core.TAIL :]}"
+            ) from None
+        raise core.Refused(f"{core.ABORTED}\n{refused}") from None
+
+
+def push(project: Path, publish: bool = False) -> str:
+    """Push the branch HEAD is on to where `target` says, nothing forced, no tag along: what git
+    said. A branch that is on no remote yet goes up only with `publish` (and follows it from
+    then on); without, Refused (`NO_UPSTREAM`). Whether a push to a `protected` branch, or one
+    that goes `elsewhere`, is asked about once more is the caller's (the route asks)."""
+    to = core.target(project)
+    if to["publish"] and not publish:
+        raise core.Refused(core.NO_UPSTREAM)
+    git, _folder = core.repository(project)
+    spec = f"refs/heads/{to['branch']}:refs/heads/{to['to']}"
+    follow = ["--set-upstream"] if to["publish"] else []
+    return core._ran(project, git, "push", "push", *follow, "--", to["remote"], spec)

@@ -1191,8 +1191,8 @@ class AgentRunner(
         self._decisions: dict[str, asyncio.Future[str]] = {}
         # What goes out in a minute, for each conversation: searches, and requests.
         self._searches, self._requests = web.Rate(10), web.Rate(30)
-        # And what is shown on the user's desktop in a minute.
-        self._toasts = web.Rate(6)
+        # And what is shown on the user's desktop in a minute - one at a time (`_tell_done`).
+        self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # K-bekleyen: conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # ...and the questions the Lead answers at once for them (night, Full auto): not told
@@ -6075,7 +6075,7 @@ class AgentRunner(
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
         elif request.name in AT_WORK_TOOLS:  # (0.1.11: beside the turn's agents)
-            status, output = "succeeded", await self._at_work_call(ctx, call_id, request)
+            status, output = await self._at_work_call(ctx, call_id, request)
         elif request.name in BROWSER_TOOLS:
             status, output = "succeeded", await self._browser(ctx, ws, call_id, request.name, args)
         elif request.name in WEB_SCHEMAS:

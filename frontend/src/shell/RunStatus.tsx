@@ -69,12 +69,20 @@ function runTag(conv: ConvState, run: Run) {
   const full = leadContext(conv, run)
   return (
     <>
-      <span className={LABEL[run.status][1]} data-run={run.status}>
+      {/* (Waiting: the dot and whom, its word in its title - how many wait, and the way there, is the rail's Work
+          badge: tek-ev §1; the top bar's Ready pill went in 0.1.11.) */}
+      <span
+        className={LABEL[run.status][1]}
+        data-run={run.status}
+        title={run.status === 'waiting_approval' ? WAITS : undefined}
+      >
         <span className="dot" />
-        {/* (Waiting: the dot and whom - how many wait, and the way there, is the Ready pill beside it: tek-ev §1.) */}
         {run.status === 'waiting_approval' ? named && (named.name || named.role_name) : LABEL[run.status][0]}
         {run.status !== 'waiting_approval' &&
           (named ? ` · ${named.name || named.role_name}` : atWork > 1 && ` · ${atWork} agents`)}
+        {/* (its word for a screen reader: the dot alone says nothing there - "Coder 2, waits for you", never a "2 waits"
+            count read off the bar) */}
+        {run.status === 'waiting_approval' && <span className="visually-hidden">, {WAITS}</span>}
       </span>
       <span className="mono muted topbar-tokens">{partTokens(conv, run) ?? tokens(turnTokens(conv, run))}</span>
       {full && <Contexts conv={conv} run={run} label={full} />}

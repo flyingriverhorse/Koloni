@@ -8,6 +8,11 @@ and commands run; only harmful or risky actions ask" - **Plan first**, and in a 
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
 level says "· no checks"). Each chat has its own level.
 
+At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
+mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
+screen reader says it with the level. The closed chat's small message box, which does not show the level,
+says it in a line of its own.
+
 | Level | In short |
 |---|---|
 | **Ask before changes** | Each file change and each command waits for your card. |
@@ -417,10 +422,16 @@ get a card, at any level. You decide once, when their work comes back:
 Files that steer agents are held for your card at every level.
 
 The Orchestrator's own tools beside its agents - `agents_at_work`, `update_plan`, `stop_agent`,
-`ask_advisor`, `note_decision`, `read_pr_feedback` - ask no card at any level: they change nothing in
+`ask_advisor`, `note_decision` - ask no card at any level: they change nothing in
 the project. `ask_advisor` sends what it asks, masked, to your Advisor model (by default on another
-provider than the Orchestrator's), and `read_pr_feedback` reads with your own `gh`; see
+provider than the Orchestrator's). Its `git` tool is held as a command is - its `status` and
+`pr_comments` only read (the second with your own `gh`), its other actions go by your level; see
+[Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
+Its `try_changes_together` changes nothing in the project either, but runs the project's own test
+commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them: a saved one no
+**Always** rule covers waits on its card below Full auto, and so does one that would run a program an
+agent wrote, as any command there would.
 
 Whether opening a sub-agent asks first is set under Settings › This project › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card at Ask before changes when
@@ -530,7 +541,7 @@ a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 202
   user." - and goes on. You
   see the sentence: the command's row says **refused**, with **KOLONİ's judge refused: …** under it, and
   Ready for you lists it in its **Decided for you** column with the judge's sentence until you click OK
-  (the top bar's pill says "1 decided" and opens it; so does the chat's one line about it). Where KOLONİ keeps the line (see **Its card**
+  ("1 decided for you" beside the chat's tabs says it and opens it). Where KOLONİ keeps the line (see **Its card**
   below for which lines it keeps), the same line is refused again in that turn without asking the model;
   any other line is asked about each time it runs. After **3** refusals in a row - counted for all its
   agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -
@@ -814,6 +825,10 @@ yours names it". It works only:
 - or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
   works as it did, and you may untick it and tick it again.
 
+While you're away it is also what reads your words for a job's push as the job ends, with a
+question of the night's own: where it works, a job's branch goes up only on its yes on a sentence
+of yours; where it does not, that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
+
 With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
 the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
 cover it - its run runs, its refusal refuses, and its ask (a condition of yours, "ask me first") keeps
@@ -968,9 +983,17 @@ can only read, search and ask you. It cannot write or run anything, at any level
 
 In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
 works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
-`commit` on that branch - runs at every level without a card. Its `git push` never runs: "KOLONİ pushes
-this branch when the user says yes: go on" - the push waits for your **Run** in the morning. Anything
-else of git (switching branches, reset, stash, fetch, config) is parked for you.
+`commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
+it is refused with no card. The push waits for your **Run** in the morning - unless the job's
+Orchestrator asked for it with its git tool, [Check what I said first](#check-what-i-said-first)'s judge
+finds your own words ask for it (the task you wrote, or what you said in the turn you went away on,
+where it still ran then or had ended at most 30 minutes before) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
+the path your Run takes
+([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
+opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a preference or
+a rule of yours that names a push or a pull request, checks that are not green or web switched off on the Tools page
+leave it waiting.
+Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
 
 KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks

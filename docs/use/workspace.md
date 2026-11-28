@@ -21,6 +21,10 @@ wrote or showed, and what waits for you". Its number is what waits for you in th
 - **Previews**: dev servers agents started.
 - **Working copies**: each sub-agent's copy ("*name*'s copy").
 
+Git's own lists - what is staged and what is not - with stage, commit and discard are in
+[Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
+of its own: "calc.py (Staged)" or "calc.py (Changes)".
+
 ## Working copies
 
 Each sub-agent changes files in its own copy of the project (where it is, [below](#where-copies-and-worktrees-are)).
@@ -122,6 +126,19 @@ A team's recipe keeps its work in one copy until you press **Take in** on the **
 
 *A team's work waits under **Ready to take in** until you press **Take in**.*
 
+### Trying several agents' work together
+
+Each agent's copy is checked on its own; two agents' work can still break each other once both are in.
+While the work of two or more of its agents waits for your Take in - on their cards, or kept in their
+copies - and the project has a test command of its own, the Orchestrator of an API model can try them
+together first (**try_changes_together**): KOLONİ brings their changes, in the order it names them,
+into a temporary copy of the project - as Take in would, a file two of them changed merged line by
+line - and runs the project's tests there. It answers "green", "red" (with the end of what failed),
+"conflict" (which file, and whose lines clash - nothing is resolved and no test runs) or "not
+complete". Your project, the agents' copies and their cards stay as they were: Take in is still yours,
+card by card, and the temporary copy is removed every time. See
+[Built-in tools](../tools/built-in.md).
+
 ## Branches
 
 The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open
@@ -175,7 +192,7 @@ worktree of another KOLONİ on its own `koloni/…` branch - but a commit you ma
 onto such a branch, or one a branch, tag or other remote of yours holds too, stays yours; a worktree
 of yours whose branch you deleted still holds your commits.
 
-The Inspector and **Where the work is** label such an agent "works on branch koloni/*name*" (an agent
+The Inspector and [Source Control](source-control.md#where-the-work-is) label such an agent "works on branch koloni/*name*" (an agent
 in a plain copy: "works in its own copy").
 
 The branch starts from your folder as it is, not only from your last commit: your edits, staged files
@@ -278,15 +295,21 @@ team's recipe and a job while you're away keep their copy on a Stop as well. Eve
 word, in any chat, is listed in Settings › The app › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 
-The git button in the top bar ("⑂ main · 4 changed") opens **Where the work is**. It reads git and changes
-nothing but the branch you switch to. It has three parts, each saying in words how a piece of work stands:
+The git button in the top bar ("⑂ main · 4 changed") opens the
+[branch picker](source-control.md#branches): a field that filters, **+ New branch…**, and the local
+branches - click one to switch to it. While a turn works or files are not committed, it says why you
+can't switch.
 
-- **Your branch**: what is not saved in git yet (**See changes**), the last commit, and **+ New branch**.
-  While a turn works or files are not committed, it says why you can't switch.
-- **Agents' copies · this chat**: "working" (**See changes**), "finished, waits for you" (**Take in…**),
+Where the work is - how each piece of work stands, in words - is in the
+[Source Control](source-control.md#where-the-work-is) bar, opened from the strip at the page's right
+edge, in three folded sections under its file lists. They read git and change nothing but the branch you
+switch to:
+
+- **Agents' copies** (of this chat): "working" (**See changes**), "finished, waits for you" (**Take in…**),
   or "kept" (**Look**).
-- **Other branches**: "not joined" or "joined ✓", how many commits ahead and behind, with **Look** and
-  **Switch to**. What an agent said it made, but git does not show, is listed last.
+- **Branches**: the other branches - "not joined" or "joined ✓", how many commits ahead and behind, with
+  **Look** and **Switch to**.
+- **Said, not seen in git**: what an agent said it made, but git does not show.
 
 While a branch is open in the Workspace (**Look**), it shows read only, against your branch, with **Back
 to the project**.

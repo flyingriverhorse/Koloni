@@ -16,7 +16,7 @@ from app.proof import TESTS_OFF
 from app.schemas_decisions import Decision
 
 # A Checked note's rows that say a check was not done (`proof.row`), by their kind and state: any
-# that did not run ("not_run": the tests - no command, a guessed one while away, none collected, a
+# that did not run ("not_run": the tests - no command, one held by web off, none collected, a
 # masked exit -, a kind's check, the Reviewer, a stronger model), the live or browser try's notes
 # (not tried: no preview, nobody watching, the tests still failing; no verdict), the notes that
 # nothing was - After a change set to Nothing, off for this chat, a recipe's Checks step that checks

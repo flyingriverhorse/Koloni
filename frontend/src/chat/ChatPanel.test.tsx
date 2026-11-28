@@ -601,6 +601,34 @@ test('tek-ev decision 2: "N more wait elsewhere" only while something waits outs
   expect(useApp.getState().readyPanel.open).toBe(true)
 })
 
+test('the chat says what was decided for you beside its tabs - no line of its own -, and opens Ready for you’s Decided for you', async () => {
+  const board = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 6 }
+  useApp.setState({ conv: state, projectId: 'p', board })
+  const { container } = render(<ChatPanel />)
+  const row = container.querySelector('.chat-top') as HTMLElement
+  const chip = within(row).getByRole('button', { name: '6 decided for you' })
+  const said = '6 things were decided for you in this project. Open in Ready for you'
+  expect(chip).toHaveAttribute('title', said)
+  expect(chip).toHaveAccessibleDescription(said)
+  // (after the tabs, before the count and Hide chat: at the row's right)
+  expect(Array.from(row.children, one => one.className)).toEqual([
+    'tabs chat-tabs',
+    'link-btn decided-chip',
+    'visually-hidden',
+    'mono muted chat-count',
+    'icon-btn',
+  ])
+  expect(container.querySelector('.decided-line')).toBeNull()
+  const asked = vi.fn()
+  window.addEventListener('koloni:open-decisions', asked)
+  await userEvent.click(chip)
+  window.removeEventListener('koloni:open-decisions', asked)
+  expect(asked).toHaveBeenCalledTimes(1)
+  // Nothing decided: nothing beside the tabs.
+  act(() => useApp.setState({ board: { ...board, decided: 0 } }))
+  expect(within(row).queryByRole('button', { name: /decided for you/ })).toBeNull()
+})
+
 test('closed, the small box still says that commands run on this machine without asking, in Full auto', () => {
   closed()
   const auto = { ...state, conversation: { ...state.conversation, permission_mode: 'full_auto' as const } }

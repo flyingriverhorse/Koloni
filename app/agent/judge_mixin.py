@@ -7,6 +7,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,7 +18,7 @@ from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.commands import _reasons, harm_class, with_cwd
-from app.db.models import Conversation, Message, Provider, Run, project_of
+from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.providers import ask_once
 from app.roles import LEAD, find_role
 from app.team import judge_chosen, judge_pick, would_run
@@ -41,13 +42,18 @@ def words_of_the_turn(session, run_id: str) -> list[str]:
     the words they sent into it (Send now) - newest first, as `judge.asked_for` reads them; never
     an agent's line nor KOLONİ's note (role "agent"). Whose turn it is (`Run.by_user`) its caller
     asks. Also suggest_preference's (`LeadToolsMixin`): its quote must be of these."""
-    return list(
-        session.scalars(
-            select(Message.content)
-            .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
-            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-        )
+    return [content for _at, content in said_in_turn(session, run_id)]
+
+
+def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
+    """`words_of_the_turn`'s, each with when it was written - a job's push puts the user's own
+    task among them by its time (`AwayBranchMixin._words_ask`)."""
+    found = session.execute(
+        select(Message.created_at, Message.content)
+        .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
+        .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
     )
+    return [(at, content) for at, content in found]
 
 
 # Said once in the chat when the check stands aside for the rest of a turn (`_judgement`).
@@ -215,20 +221,7 @@ class JudgeMixin:
                 or self._away_holds(session, ctx, line)
             ):
                 return reason, None
-            chosen = judge_chosen(session)
-            fast = judge_pick(
-                session,
-                would_run(session, find_role(session, LEAD), conversation),
-                self.providers,
-                chosen,
-            )
-            if fast is None:
-                return reason, None
-            provider = session.get_one(Provider, fast[0].provider_id)
-            # (measured as it runs, and the user's own pick: a model asked because the chosen one
-            # is down never makes the check live - `judge.words_on`)
-            fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
-            if not judge.words_on(project, judge.measured(provider, fast[1]) and not fallback):
+            if (asks := self._judge_model(session, ctx, conversation, project)) is None:
                 return reason, None
             # (A job's: the chat the user went away from - never its task's own words.)
             night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
@@ -242,14 +235,9 @@ class JudgeMixin:
             )
             if key in (cache := self._judge_cache.setdefault(ctx.run_id, {})):
                 return self._judgement(ctx, reason, cache[key])
-            limit = project.turn_token_limit
-            if (
-                limit
-                and self._turn_spent(session, ctx.run_id)[0] > limit
-                or not self._has_room(session, provider, project)
-            ):
+            if (picked := asks()) is None:
                 return reason, None
-            asking, mode = self._on(session, ctx, *fast)
+            asking, mode = picked
         asked = judge.prompt(
             texts,
             {
@@ -266,6 +254,43 @@ class JudgeMixin:
         got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd)
         cache[key] = self._this_turns_word(ctx, command, got)
         return self._judgement(ctx, reason, cache[key])
+
+    def _judge_model(
+        self: "AgentRunner", session, ctx: Ctx, conversation: Conversation, project: Project
+    ) -> Callable[[], tuple[Ctx, str | None] | None] | None:
+        """Whom the check of the user's words asks in `ctx`'s turn, the project's box on (§8):
+        None where no judge model may be asked it - none to pick (`judge_pick`: the user's Judge
+        model, else the Fast tier's first) or its check not live (`judge.words_on`) -; else what
+        asks it, looked at as it is called (`_judging` looks at its cache first): the model as
+        `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token limit,
+        or no room on its provider. `_judging`'s, and a job's push's (`_words_ask`)."""
+        chosen = judge_chosen(session)
+        fast = judge_pick(
+            session,
+            would_run(session, find_role(session, LEAD), conversation),
+            self.providers,
+            chosen,
+        )
+        if fast is None:
+            return None
+        provider = session.get_one(Provider, fast[0].provider_id)
+        # (measured as it runs, and the user's own pick: a model asked because the chosen one
+        # is down never makes the check live - `judge.words_on`)
+        fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
+        if not judge.words_on(project, judge.measured(provider, fast[1]) and not fallback):
+            return None
+
+        def asking() -> tuple[Ctx, str | None] | None:
+            limit = project.turn_token_limit
+            if (
+                limit
+                and self._turn_spent(session, ctx.run_id)[0] > limit
+                or not self._has_room(session, provider, project)
+            ):
+                return None
+            return self._on(session, ctx, *fast)
+
+        return asking
 
     def _this_turns_word(
         self: "AgentRunner", ctx: Ctx, command: str, got: dict | None
@@ -334,6 +359,19 @@ class JudgeMixin:
         None where it failed, timed out (Full auto's judge's limits) or said nothing that can be
         read - a run never beside a line that forbids what `names` reads, nor in a folder
         (`where`) its line does not name (`judge._elsewhere`). Stop goes on as Stop."""
+        said = await self._judge_said(ctx, asking, mode, asked)
+        got = None if said is None else judge.verdict(said, texts, names, where)
+        if got is None:
+            return None
+        return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}
+
+    async def _judge_said(
+        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+    ) -> str | None:
+        """`_judge_asks`' request - and a ☾ Away job's push's (`_judge_reads`): what the judge's
+        model answered `asked` (a reasoning model's thinking taken off, `_answer`), in the turn's
+        usage (`_own_request`); None where it failed or timed out (Full auto's judge's limits).
+        Stop goes on as Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -352,10 +390,7 @@ class JudgeMixin:
         except Exception:
             log.warning("run %s: the check of the user's words failed", ctx.run_id, exc_info=True)
             return None
-        got = judge.verdict(_answer(said), texts, names, where)
-        if got is None:
-            return None
-        return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}
+        return _answer(said)
 
     def _stood_aside(self: "AgentRunner", run_id: str) -> bool:
         """Whether the check stands aside for the rest of turn `run_id`: it refused

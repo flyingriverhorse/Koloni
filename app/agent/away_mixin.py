@@ -49,6 +49,7 @@ from app.db.models import (
 )
 from app.model_cli import CliStepClient
 from app.model_native import ClaudeNativeClient, CopilotNativeClient
+from app.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.roles import LEAD, title_of
 from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
@@ -67,12 +68,17 @@ AWAY_TOLD = (
 
 
 def branch_held(
-    session: Session, project_id: str, but_run: str | None = None, copies: bool = False
+    session: Session,
+    project_id: str,
+    but_run: str | None = None,
+    copies: bool = False,
+    but_agent: str | None = None,
 ) -> tuple[str, str] | None:
     """K-dallar: whose work a switch of the project's branch would go under, and why in the
     git map's words, with what to do - an agent at work in a turn of the project that is not
-    over (but `but_run`, the asking agent's own: there only one at work in a copy, `copies`),
-    a Take in that waits, or a kept copy. None for none."""
+    over (but `but_run`, the asking agent's own: there only one at work in a copy, `copies`, or
+    any but the asking agent itself, `but_agent`), a Take in that waits, or a kept copy. None
+    for none."""
     runs = (
         select(Run.id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -85,6 +91,8 @@ def branch_held(
             whose_work,
             and_(Agent.run_id == (but_run or ""), Agent.copy["state"].as_string() == "own"),
         )
+    if but_agent:
+        whose_work = or_(whose_work, and_(Agent.run_id == (but_run or ""), Agent.id != but_agent))
     found = session.execute(
         select(Agent.name, Agent.role_name)
         .where(whose_work, Agent.status.not_in(AGENT_TERMINAL))
@@ -122,9 +130,11 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
     """☾ Away: whether KOLONİ tells the Orchestrator's own calls of its tools from those of a
     sub-agent of its CLI's own - always on a model KOLONİ steps (none such), on Claude Code, whose
     hook names them (`USED_INSIDE`), and since 0.1.11 on Copilot, whose sub-agents' events and
-    requests carry their agentId and who may use none of KOLONİ's tools (`copilot_own_agents`).
+    requests carry their agentId and who may use none of KOLONİ's tools (`copilot_own_agents`) -
+    and Claude Code and Copilot run as a session, whose own tools are all switched off
+    (`ClaudeSessionClient`, `CopilotSessionClient`): they have no sub-agents of their own.
     shortcut: Codex's own sub-agents are switched off, not told apart (`CodexCliClient.NO_AGENTS`):
-    its Go away line takes no task; add it here if they are ever let run."""
+    its Go away line takes no task (nor agy's); add it here if they are ever let run."""
     model = ctx.model
     if not isinstance(model, CliStepClient):
         return True
@@ -133,6 +143,7 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
         and model.command == "claude"
         or isinstance(model, CopilotNativeClient)
         and model.command == "copilot"
+        or isinstance(model, ClaudeSessionClient | CopilotSessionClient)
     )
 
 
@@ -512,8 +523,9 @@ class AwayMixin(AwayBranchMixin):
             return harms(command, not self._full_auto(ctx))
         copy = self._copies.get(self._away_jobs[ctx.run_id])
         # shortcut: a job's agent runs its tests with its own line, judged as any command (R147:
-        # a pipe into a filter no longer asks); have KOLONİ run the project's test command for
-        # it, unasked, if a test line is still seen to make a night's job wait.
+        # a pipe into a filter no longer asks) - KOLONİ's own run of the project's test command
+        # goes with no card of the level's while the night runs (`_runs_unasked`, 28 Nov); point
+        # the agent at run_checks if its own test line is still seen to make a night's job wait.
         return (
             harms(command)
             or runs_another(command)

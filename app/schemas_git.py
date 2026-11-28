@@ -1,0 +1,200 @@
+"""Source Control's requests and answers (0.1.11, `app.api.git`), beside `app.schemas` (that file
+is at its size limit)."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+# One path of the project, as git names it; what it may be is the engine's to say (`git._rel`).
+GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
+# shortcut: one request names at most this many files; the bar sends a list in pieces past it.
+MOST_PATHS = 5000
+
+
+class GitByOut(BaseModel):
+    """The last agent whose change of a file KOLONİ has on record as in the project
+    (`handoff.last_on`) - not who wrote what is in it now."""
+
+    agent: str
+    at: datetime
+    conversation_id: str
+
+
+class GitEntryOut(BaseModel):
+    """One file of a list: its path, git's letter for it (M, A, D, R, C, T, U, ?), the name it had
+    (a rename), and whether its name is a secret's."""
+
+    path: str
+    letter: str
+    was: str | None = Field(default=None, validation_alias="from")
+    secret: bool
+    by: GitByOut | None = None
+
+
+class GitIdentity(BaseModel):
+    name: str = Field(max_length=200)
+    email: str = Field(max_length=200)
+
+
+class GitDiscardOut(BaseModel):
+    """A discard that can be brought back."""
+
+    id: str
+    path: str
+    kind: str
+    created_at: datetime
+
+
+class GitStateOut(BaseModel):
+    """The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
+    has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
+    the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
+    none does, there is nowhere to publish a branch to."""
+
+    branch: str | None
+    detached: bool
+    born: bool
+    upstream: str | None
+    ahead: int | None
+    behind: int | None
+    stashes: int | None
+    staged: list[GitEntryOut]
+    changed: list[GitEntryOut]
+    untracked: list[GitEntryOut]
+    conflicted: list[GitEntryOut]
+    under_way: str | None
+    identity: GitIdentity | None
+    remotes: bool
+    busy: str | None
+    discards: list[GitDiscardOut]
+
+
+class GitPathsIn(BaseModel):
+    paths: list[GitPath] = Field(min_length=1, max_length=MOST_PATHS)
+
+
+class GitStageIn(GitPathsIn):
+    """`secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`)."""
+
+    secrets_too: bool = False
+
+
+class GitStagedOut(BaseModel):
+    """`left_out`: the secrets by their names that were not staged - ask, and send them again."""
+
+    left_out: list[str]
+
+
+class GitDiscardIn(GitPathsIn):
+    """`for_good`: the user was asked about what cannot be brought back (`not_kept`)."""
+
+    for_good: bool = False
+
+
+class GitDiscardedRow(BaseModel):
+    """One file a discard threw away: `id` to bring it back by, None where it cannot be."""
+
+    id: str | None
+    path: str
+    kind: str
+
+
+class GitDiscardedOut(BaseModel):
+    """What a discard did. `not_kept`: nothing was touched - these could not be brought back
+    (too big, a link, a secret); ask, and send again with `for_good`. Else `discarded` - each
+    with the id to bring it back by, None where it cannot be - and `stayed`: the files that
+    were written meanwhile, or that git or the system would not let go."""
+
+    discarded: list[GitDiscardedRow]
+    stayed: list[str]
+    not_kept: list[str]
+
+
+class GitCommitIn(BaseModel):
+    """`anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
+    False: without the repository's commit hooks."""
+
+    message: str = Field(min_length=1, max_length=20_000)
+    amend: bool = False
+    signoff: bool = False
+    hooks: bool = True
+    anyway: bool = False
+
+
+class GitCommitOut(BaseModel):
+    """The commit made - or none and `busy`: an agent is at work in the project, whose
+    half-done files a commit now may take; ask, and send again with `anyway`."""
+
+    commit: str | None
+    busy: str | None
+
+
+class GitPullIn(BaseModel):
+    """`rebase`: put your own commits onto what the upstream has, where a plain step forward
+    is not possible."""
+
+    rebase: bool = False
+
+
+class GitPushIn(BaseModel):
+    """`publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
+    to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+    place opens no other."""
+
+    publish: bool = False
+    protected: bool = False
+    elsewhere: bool = False
+    branch: str | None = Field(default=None, max_length=300)
+    remote: str | None = Field(default=None, max_length=300)
+    to: str | None = Field(default=None, max_length=300)
+
+
+class GitSyncOut(BaseModel):
+    """What git said of a fetch, a pull or a push - or, of a push, nothing sent and `ask`: the
+    branch is on no remote yet ("publish"), it would go to a branch of another name or to a
+    remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
+    ("protected"); ask, and send again with the yes and what was asked about. `branch`,
+    `remote`, `to`: what a push is of and where it goes."""
+
+    said: str | None
+    ask: Literal["publish", "elsewhere", "protected"] | None = None
+    branch: str | None = None
+    remote: str | None = None
+    to: str | None = None
+
+
+class GitStashOut(BaseModel):
+    """One stash: its place in the list now, the commit it is (what it is named by when it is
+    brought back or dropped), what was said of it and when it was made (seconds)."""
+
+    index: int
+    sha: str
+    at: int | None
+    message: str
+
+
+class GitStashIn(BaseModel):
+    """Set aside what changed; `untracked`: the new files too."""
+
+    message: str = Field(default="", max_length=200)
+    untracked: bool = False
+
+
+class GitStashPickIn(BaseModel):
+    """A stash, by the commit it is; `pop`: drop it once it went back on cleanly."""
+
+    sha: str = Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+    pop: bool = False
+
+
+class GitCommitRowOut(BaseModel):
+    """One commit of the branch's history (`git.log`): what it says of itself is the
+    repository's words, one cut line each."""
+
+    sha: str
+    parents: list[str]
+    at: int | None
+    author: str
+    refs: list[str]
+    subject: str

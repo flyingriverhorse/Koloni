@@ -1,0 +1,291 @@
+"""Source Control's fetch, pull and push (0.1.11, `app.git.sync`): the user's own, to a remote that
+is a folder on this machine - no network. Every repository here is made by the test, with real git."""
+
+import subprocess
+
+import pytest
+
+from app import git
+from tests.test_git_view import run
+from tests.test_take_in_scenarios import needs_git, repository
+
+pytestmark = needs_git
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    # (Nothing of the user's own git settings - a signing key, a hook - in these commits.)
+    empty = tmp_path / "gitconfig"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    folder = tmp_path / "repo"
+    folder.mkdir()
+    (folder / "a.txt").write_bytes(b"a\n")
+    repository(folder)
+    return folder
+
+
+@pytest.fixture
+def origin(repo, tmp_path):
+    """A bare origin the repository's `main` is pushed to and follows."""
+    bare = tmp_path / "origin.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    run(repo, "remote", "add", "origin", str(bare))
+    run(repo, "push", "-q", "-u", "origin", "main")
+    return bare
+
+
+@pytest.fixture
+def other(origin, tmp_path):
+    """Someone else's clone of the origin: `commit(name)` there puts a commit on origin's main."""
+    clone = tmp_path / "other"
+    run(tmp_path, "clone", "-q", str(origin), str(clone))
+    for key, value in (("user.name", "Someone Else"), ("user.email", "else@example.com")):
+        run(clone, "config", key, value)
+    run(clone, "config", "commit.gpgsign", "false")
+
+    def commit(name: str) -> str:
+        run(clone, "pull", "-q", "--ff-only", "origin", "main")  # (what was pushed since)
+        (clone / name).write_bytes(name.encode())
+        run(clone, "add", name)
+        run(clone, "commit", "-q", "-m", name)
+        run(clone, "push", "-q", "origin", "main")
+        return run(clone, "rev-parse", "HEAD")
+
+    return commit
+
+
+def refused(what, *args, **more) -> str:
+    with pytest.raises(git.Refused) as told:
+        what(*args, **more)
+    return str(told.value)
+
+
+def own(repo, name: str) -> str:
+    (repo / name).write_bytes(name.encode())
+    run(repo, "add", name)
+    run(repo, "commit", "-q", "-m", name)
+    return run(repo, "rev-parse", "HEAD")
+
+
+def test_a_fetch_says_how_far_behind_the_branch_is_and_touches_nothing_else(repo, other):
+    theirs = other("theirs.txt")
+    assert git.state(repo)["behind"] == 0  # (as git knows here: nothing was fetched)
+    git.fetch(repo)
+    seen = git.state(repo)
+    assert (seen["ahead"], seen["behind"]) == (0, 1)
+    assert run(repo, "rev-parse", "origin/main") == theirs
+    assert not (repo / "theirs.txt").exists()
+
+
+def test_a_pull_steps_the_branch_forward_and_only_forward(repo, other):
+    theirs = other("theirs.txt")
+    git.pull(repo)
+    assert run(repo, "rev-parse", "HEAD") == theirs
+    assert (repo / "theirs.txt").read_bytes() == b"theirs.txt"
+    # two histories: no merge is made unasked
+    other("more.txt")
+    mine = own(repo, "mine.txt")
+    assert refused(git.pull, repo).startswith("git pull failed:")
+    assert run(repo, "rev-parse", "HEAD") == mine
+    # with rebase, the user's commit goes onto theirs
+    git.pull(repo, rebase=True)
+    assert run(repo, "log", "--format=%s", "-3").splitlines() == [
+        "mine.txt",
+        "more.txt",
+        "theirs.txt",
+    ]
+    assert git.state(repo)["under_way"] is None
+
+
+def test_a_pull_is_not_started_while_something_is_under_way(repo, origin):
+    (repo / ".git" / "rebase-merge").mkdir()
+    assert "a rebase is under way" in refused(git.pull, repo)
+
+
+def test_a_push_sends_the_branch_to_its_upstream_and_nothing_is_forced(repo, origin, other):
+    mine = own(repo, "mine.txt")
+    assert git.target(repo) == {
+        "branch": "main",
+        "remote": "origin",
+        "to": "main",
+        "publish": False,
+        "protected": True,
+        "elsewhere": False,
+    }
+    git.push(repo)
+    assert run(origin, "rev-parse", "main") == mine
+    assert git.state(repo)["ahead"] == 0
+    # origin moved on meanwhile: the push is refused in git's words, origin keeps what it has
+    theirs = other("theirs.txt")
+    own(repo, "second.txt")
+    assert refused(git.push, repo).startswith("git push failed:")
+    assert run(origin, "rev-parse", "main") == theirs
+
+
+def test_a_branch_that_is_on_no_remote_goes_up_only_when_it_is_published(repo, origin):
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    mine = own(repo, "halve.txt")
+    to = git.target(repo)
+    assert (to["to"], to["publish"], to["protected"]) == ("feat/halve", True, False)
+    assert refused(git.push, repo) == git.NO_UPSTREAM
+    assert "feat/halve" not in run(origin, "branch", "--list")
+    git.push(repo, publish=True)
+    assert run(origin, "rev-parse", "feat/halve") == mine
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["ahead"]) == ("origin/feat/halve", 0)
+    assert git.target(repo)["publish"] is False
+
+
+def test_the_remote_s_own_default_branch_is_protected_whatever_its_name(repo, tmp_path):
+    bare = tmp_path / "trunk.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "trunk", str(bare))
+    run(repo, "branch", "-m", "trunk")
+    run(repo, "remote", "add", "origin", str(bare))
+    run(repo, "push", "-q", "-u", "origin", "trunk")
+    run(repo, "remote", "set-head", "origin", "trunk")
+    assert git.target(repo)["protected"] is True
+    run(repo, "switch", "-q", "-c", "side")
+    assert git.target(repo)["protected"] is False
+
+
+def test_nothing_is_pushed_from_no_branch_or_to_no_remote(repo):
+    assert refused(git.target, repo) == git.NO_REMOTE
+    assert refused(git.push, repo, publish=True) == git.NO_REMOTE
+    run(repo, "checkout", "-q", "--detach")
+    assert refused(git.target, repo) == git.NO_BRANCH
+    assert refused(git.push, repo) == git.NO_BRANCH
+
+
+def test_a_remote_that_would_run_a_program_is_not_reached(repo, tmp_path):
+    """`ext::` runs a command as the transport: never, for a fetch or a push - not even where a
+    setting of the repository allows it (`protocol.ext.allow`, which beats `protocol.allow`)."""
+    marker = tmp_path / "ran.txt"
+    # (as `ext::` spells a space inside a word: "% ")
+    words = f"sh -c echo% ran% >% {marker.as_posix().replace(' ', '% ')}"
+    run(repo, "remote", "add", "origin", f"ext::{words}")
+    for allowed in (False, True):
+        if allowed:
+            run(repo, "config", "protocol.ext.allow", "always")
+        assert refused(git.fetch, repo).startswith("git fetch failed:")
+        assert refused(git.push, repo, publish=True).startswith("git push failed:")
+        assert not marker.exists(), allowed
+
+
+def test_the_guard_of_the_test_above_has_teeth(repo, tmp_path):
+    """Plain git, with the setting, does run it: the spelling is one that would."""
+    marker = tmp_path / "ran.txt"
+    words = f"sh -c echo% ran% >% {marker.as_posix().replace(' ', '% ')}"
+    run(repo, "config", "protocol.ext.allow", "always")
+    subprocess.run(["git", "fetch", f"ext::{words}"], cwd=repo, capture_output=True)
+    if not marker.exists():
+        pytest.skip("this git or this system runs no ext:: program even when allowed")
+
+
+def test_a_push_that_goes_elsewhere_than_a_plain_one_says_so(repo, origin, tmp_path):
+    """An upstream of another name (plain `git push` refuses it), and a remote set for pushes."""
+    run(repo, "push", "-q", "origin", "main:develop")
+    run(repo, "fetch", "-q", "origin")
+    run(repo, "switch", "-q", "-c", "feature", "--track", "origin/develop")
+    to = git.target(repo)
+    assert (to["to"], to["elsewhere"], to["publish"]) == ("develop", True, False)
+    fork = tmp_path / "fork.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(fork))
+    run(repo, "remote", "add", "fork", str(fork))
+    run(repo, "switch", "-q", "main")
+    assert git.target(repo)["elsewhere"] is False
+    run(repo, "config", "remote.pushDefault", "fork")
+    to = git.target(repo)
+    assert (to["remote"], to["to"], to["elsewhere"], to["protected"]) == (
+        "fork",
+        "main",
+        True,
+        True,
+    )
+    run(repo, "config", "--unset", "remote.pushDefault")
+    run(repo, "config", "branch.main.pushRemote", "fork")
+    assert git.target(repo)["remote"] == "fork"
+    # and that is where the push goes: as git itself would send it
+    mine = own(repo, "mine.txt")
+    git.push(repo)
+    assert run(fork, "rev-parse", "main") == mine
+    assert run(origin, "rev-parse", "main") != mine
+
+
+def test_a_tag_or_a_branch_of_a_like_name_does_not_change_what_a_push_is(repo, origin):
+    """By full refs: `--short` says "heads/main" beside a tag named main, and
+    "remotes/origin/main" beside a local branch named origin/main."""
+    run(repo, "remote", "set-head", "origin", "main")
+    run(repo, "tag", "main")
+    run(repo, "branch", "origin/main", "HEAD")
+    to = git.target(repo)
+    assert (to["branch"], to["to"], to["publish"], to["protected"]) == ("main", "main", False, True)
+    mine = own(repo, "mine.txt")
+    git.push(repo)
+    assert run(origin, "rev-parse", "refs/heads/main") == mine
+
+
+def test_a_rebase_that_meets_a_conflict_is_aborted_and_the_branch_is_as_it_was(repo, other):
+    theirs = other("a.txt")  # (their a.txt, another text than ours)
+    (repo / "a.txt").write_bytes(b"ours\n")
+    run(repo, "commit", "-q", "-am", "ours")
+    mine = run(repo, "rev-parse", "HEAD")
+    said = refused(git.pull, repo, rebase=True)
+    assert said.startswith(git.ABORTED) and "git pull failed:" in said
+    seen = git.state(repo)
+    assert (seen["under_way"], seen["branch"], seen["conflicted"]) == (None, "main", [])
+    assert run(repo, "rev-parse", "HEAD") == mine
+    assert (repo / "a.txt").read_bytes() == b"ours\n"
+    assert run(repo, "rev-parse", "origin/main") == theirs  # (what was fetched stays fetched)
+
+
+def test_a_pull_stashes_nothing_whatever_the_repository_s_settings_say(repo, other):
+    other("a.txt")
+    run(repo, "config", "merge.autoStash", "true")
+    run(repo, "config", "rebase.autoStash", "true")
+    (repo / "a.txt").write_bytes(b"not committed\n")
+    assert refused(git.pull, repo).startswith("git pull failed:")
+    assert (repo / "a.txt").read_bytes() == b"not committed\n"
+    assert git.state(repo)["stashes"] in (0, None)
+
+
+def test_a_password_in_an_address_is_not_repeated(repo, tmp_path):
+    gone = (tmp_path / "not-there.git").as_posix()
+    run(repo, "remote", "add", "origin", f"file://user:made-up-token@{gone}")
+    # (whether git repeats the address's sign-in part at all is the system's: only that the
+    # token is not there is asked of the run - the mask itself, of a line as git writes one)
+    assert "made-up-token" not in refused(git.fetch, repo)
+    line = "fatal: unable to access 'https://user:made-up-token@example.com/o/r.git/'"
+    assert git._IN_AN_ADDRESS.sub("//***@", line) == (
+        "fatal: unable to access 'https://***@example.com/o/r.git/'"
+    )
+
+
+def test_a_pull_leaves_a_rebase_it_did_not_start_as_it_is(repo, other):
+    """The user's own rebase, a conflict resolved by hand and staged: a pull refuses, and
+    aborts nothing."""
+    theirs = other("a.txt")
+    (repo / "a.txt").write_bytes(b"ours\n")
+    run(repo, "commit", "-q", "-am", "ours")
+    run(repo, "fetch", "-q", "origin")
+    assert subprocess.run(
+        ["git", "rebase", "origin/main"], cwd=repo, capture_output=True
+    ).returncode
+    (repo / "a.txt").write_bytes(b"resolved by hand\n")
+    run(repo, "add", "a.txt")
+    for rebase in (True, False):
+        assert "a rebase is under way" in refused(git.pull, repo, rebase=rebase)
+    seen = git.state(repo)
+    assert seen["under_way"] == "a rebase" and [one["path"] for one in seen["staged"]] == ["a.txt"]
+    assert (repo / "a.txt").read_bytes() == b"resolved by hand\n"
+    assert run(repo, "rev-parse", "origin/main") == theirs
+
+
+def test_a_remote_s_name_that_reads_like_an_option_is_a_name(repo, tmp_path):
+    """The branch's remote is read from the repository's settings: it goes to git after `--`."""
+    marker = tmp_path / "ran.txt"
+    run(repo, "config", "branch.main.remote", f"--receive-pack=echo ran > {marker.as_posix()}")
+    run(repo, "config", "branch.main.merge", "refs/heads/main")
+    assert refused(git.push, repo).startswith("git push failed:")
+    assert not marker.exists()

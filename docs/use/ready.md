@@ -19,27 +19,34 @@ question off.
   decided for you in the project, with **OK** and **Change** (see [Decisions](decisions.md)) - and
   **To-do**. Each tab says its count: "Ready for you · 2", what waits for your word; "To-do · 5", the
   tasks not done yet.
-- **The pill in the top bar**, such as "2 wait". It opens the **Ready for you** panel - on the Work
-  page, where the list is, it shows the **Ready for you** tab instead. When nothing waits but things
-  were decided for you, it says how many wait for your OK in the project ("5 decided"), the count
-  **Not seen** lists - or, in a chat with no folder, in that chat.
 - **In the chat**, where the card was asked. A closed chat's line says how many wait for you, and a
-  chat says under its message box when more wait elsewhere ("2 more wait elsewhere").
+  chat says under its message box when more wait elsewhere ("2 more wait elsewhere"). While a turn
+  works, the line over the chat says how many wait in it ("1 waits for you").
+- **In the chat, what was decided for you**: when things were decided for you in the project and wait
+  for your OK, the chat says how many beside its **Chat · Talk · Notes** tabs - "5 decided for you",
+  the count **Not seen** lists. Click it to open Ready for you with **Decided for you** in view. A
+  chat with no folder has no such count: its own are in the panel's **This chat**.
+
+The top bar no longer has a pill for what waits (it said "2 wait" or "5 decided" until 0.1.11): the
+count of what waits is on the rail's **Work**, and "5 decided for you" beside the chat's tabs is now
+where you see that something was decided for you.
 - Ctrl+K lists **Work › Ready for you** and **Work › To-do** - "work", "ready" or "to-do" finds them -,
   each opening Work on its tab.
 
 ### The panel
 
-The **Ready for you** panel opens from the right. Esc closes it.
+The **Ready for you** panel opens from the right, over the page you are on. Esc closes it. It opens
+from the chat: **Open Ready for you** under the line over a working chat ("1 waits for you"), **details →**
+on a card's line, "2 more wait elsewhere" under the message box, and **Open the list →** on the canvas.
 
 - **This chat** lists what waits in the open chat in two parts: **Needs your answer** (questions and
   approvals) and **Ready to take in** (work in a copy), then one line on what was decided for you in
-  the project and waits for your OK - the pill's count, **Not seen**'s -, with **Open in Ready for you**.
+  the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
 - **Elsewhere** lists what waits in other chats, the To-do list, memory and work while you're away.
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
-<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the pill opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
+<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
 
 *Ready for you: the panel answers this chat, the page goes to another.*
 
@@ -59,7 +66,7 @@ Some ways in open a tab of their own:
 
 - **Ready for you**: KOLONİ opened the morning after a night, the top bar's ☾ Away line, **Open in
   Ready for you** (a chat's line, Usage's Today), **Open all as a page →** on the panel, **Go to Ready
-  for you** on Chats, **Open on Ready for you** on Tools, and the top bar's pill while you are on Work.
+  for you** on Chats, and **Open on Ready for you** on Tools.
 - **To-do**: Ctrl+K's **Work › To-do**, a chat's **Open it in To-do**, **The task** on a decision, and
   the canvas's **To-do →** and its Scout's node.
 
@@ -129,7 +136,9 @@ What waits:
   (**Add** / **Reject**). See [Memory](../memory.md).
 - **Last night**: what the night's jobs parked for you, and the jobs that wait. A job's push comes first:
   **Push** - **Push and open PR** where the project's way is a pull request - or **Not now**; where
-  KOLONİ notes something first, its notes and **Push anyway**. Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
+  KOLONİ notes something first, its notes and **Push anyway**. (A push the job asked for and [your own
+  words asked for](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch), its checks
+  green, went up as the job ended: its row is decided already, with what came of it.) Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
   of [Waiting for you](../automation/overnight.md#waiting-for-you), decided only once you are back and
   the job is not at work; a row that cannot be decided now says why. A job that waits for something
   else is answered in its chat (**Open its chat to answer**).

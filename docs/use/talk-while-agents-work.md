@@ -101,7 +101,8 @@ its role's limit. Stop on the turn stops them all.
 
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
-ends. At most as many run at once as the chat lets agents work at once. The turn's end stops them.
+ends. Once a command has ended, `command_output` still reads what it printed, until the turn ends.
+At most as many run at once as the chat lets agents work at once. The turn's end stops them.
 
 ### Messages between agents: reply, leave, now
 
@@ -216,7 +217,9 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   characters. It changes nothing by itself. **Change** takes your own words: while that turn is still
   at work they go into it as your message ("I change your decision …: …"), else a turn of KOLONİ's
   in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).
-- **read_pr_feedback** - one pull request of the project's GitHub repository, by its number or address:
+- **git** - the project's own repository, one action a call, held as a command is: see
+  [Source Control](source-control.md#the-orchestrators-git-tool). Its **pr_comments** action reads one
+  pull request of the project's GitHub repository, by its number or address:
   the review decision, the checks that failed or have not ended, each review and comment with who wrote
   it, and the comments on lines. It is read with your own `gh` - offered where `gh` is installed and the
   project's origin is on github.com; not logged in, it says so - and it only reads: there is no way to
@@ -227,3 +230,13 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   Your preferences, quoted from your prose of the turn: added at once with **Undo** in the chat, or - with
   **New preferences from your words** at **Ask me first** - on a card with **Add** and **Not now**. See
   [Memory](../memory.md#who-writes-what).
+- **try_changes_together** - an API model's, only while the work of two or more of its agents waits for
+  your Take in and the project has a test command of its own: their changes tried together in a
+  temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
+  complete". Nothing of your project or of their copies changes, and their cards wait on. See
+  [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
+- **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
+  after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
+  the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself
+  every 30 seconds. A message you send meanwhile ends the wait: it answers you first. See
+  [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).

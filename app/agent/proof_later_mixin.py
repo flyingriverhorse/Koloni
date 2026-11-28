@@ -215,7 +215,7 @@ class ProofLaterMixin:
         for run in runs:
             if (
                 held.stopped
-                or not (run.yours or self._full_auto(ctx))
+                or not (self._full_auto(ctx) or self._runs_unasked(ctx, run))
                 or (self._fresh_of(ctx, run) is not None)
             ):
                 continue
@@ -566,7 +566,10 @@ class ProofLaterMixin:
         tests while the answer waits, or its whole suite gone on after it - are stopped; what
         finished stays, and the rest of the turn's runs are not started. False: none runs."""
         stopped = self._end_checks(lambda one: one.run_id == run_id, BY_YOU)
-        if stopped and (held := self._proofs.get(run_id)) is not None:
+        # (try_changes_together's pass while it runs - a Proof of its own: `TogetherMixin` - and
+        # then that one alone: the turn's, of an earlier run_checks, goes on to its end gate)
+        held = self._together_held.get(run_id) or self._proofs.get(run_id)
+        if stopped and held is not None:
             held.stopped = True
         return self._stop_looks(run_id) or stopped  # (S3: KOLONİ's looks that run now too)
 

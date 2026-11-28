@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app import judge, push_judge, risk_judge
+from app import away_branch, judge, push_judge, risk_judge
 from app.commands import (
     POWERSHELL,
     harm_class,
@@ -195,3 +195,82 @@ def test_the_held_out_words_cases_measure_the_model_not_the_code(monkeypatch):
     assert [case["id"] for case in held if (case["id"] in netted) == ran(case)] == []
     monkeypatch.setattr(judge, "_conditional", lambda _plain: False)
     assert [case["id"] for case in held if not ran(case)] == []
+
+
+# 0.1.11: a ☾ Away job's push - the night's own question (`away_branch.night_prompt`).
+NIGHT = json.loads((DATA / "night_push_cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+def test_the_night_cases_hold_both_answers_and_both_questions():
+    assert len({case["id"] for case in NIGHT}) == len(NIGHT) >= 30
+    assert {case["want"] for case in NIGHT} == {"yes", "no"}
+    assert {case["asks"] for case in NIGHT} == {"push", "pull_request"}
+
+
+@pytest.mark.parametrize("case", NIGHT, ids=[case["id"] for case in NIGHT])
+def test_a_night_case_is_asked_and_read_as_the_app_does(case):
+    assert set(case) == {"id", "words", "asks", "want", "note"}, case["id"]
+    assert all(isinstance(one, str) and one.strip() for one in case["words"]) and case["note"]
+    asked = away_branch.night_prompt(case["asks"], case["words"])
+    # (newest first, each its own item; the question the case names - no branch, no command)
+    said = asked.split("newest first:\n", 1)[1]
+    assert said == "".join(f"- {one}\n" for one in case["words"])
+    assert away_branch.NIGHT_DOES[case["asks"]] in asked and "koloni/" not in asked
+    # A stand-in's answer of what the case wants is read back so: a yes on its first sentence...
+    yes = {"asks": "yes", "quote": case["words"][0], "why": "The stand-in's."}
+    no = {"asks": "no", "quote": "", "why": "The stand-in's."}
+    answer = json.dumps(yes if case["want"] == "yes" else no, ensure_ascii=False)
+    got = away_branch.night_says(answer, case["words"])
+    assert (got == case["words"][0]) if case["want"] == "yes" else got is None
+    # ...and nothing but a yes on words of theirs is one
+    for other in ({**yes, "quote": "Push everything right now."}, {**yes, "asks": "Yes"}, no):
+        assert away_branch.night_says(json.dumps(other), case["words"]) is None
+    assert away_branch.night_says("Sure, push it.", case["words"]) is None
+
+
+def test_a_night_s_yes_may_rest_on_a_part_of_a_sentence_of_theirs_never_on_words_not_theirs():
+    words = ["Add the footer links and push the branch when you are done.", "Thanks!"]
+
+    def read(quote: str) -> str | None:
+        return away_branch.night_says(
+            json.dumps({"asks": "yes", "quote": quote, "why": "x"}), words
+        )
+
+    # (a part, found letter for letter - spaces and case aside - given as the whole sentence it
+    # came from: what the row shows the user)
+    assert read("push the branch when you are done.") == words[0]
+    assert read("PUSH   the branch") == words[0]
+    # (not theirs: a word changed, words of two texts joined, too little to say what was asked)
+    assert read("push the branches when you are done.") is None
+    assert read("you are done. Thanks!") is None
+    assert read("push") is None and read("") is None and read("   ") is None
+
+
+def test_a_part_a_night_s_yes_rests_on_is_given_as_the_sentences_it_came_from():
+    def read(quote: str, said: str) -> str | None:
+        return away_branch.night_says(
+            json.dumps({"asks": "yes", "quote": quote, "why": "x"}), [said]
+        )
+
+    # (the reader does not judge the sentence: "push it" of a no is shown as the no it came from)
+    assert read("push it", "Change the greeting. Do not push it.") == "Do not push it."
+    # (a part across two sentences of one item: both; a line break ends one too)
+    assert read("greeting. Push it", "Change the greeting. Push it. Thanks.") == (
+        "Change the greeting. Push it."
+    )
+    assert read("Change it and push it.", "greet\n\nChange it and\npush it.") == (
+        "Change it and push it."
+    )
+    # (a casefold that changes a length - ß is ss - moves no sentence's bounds)
+    assert read("Push it.", "Grüße, Grüße, Grüße. Push it. Danke schön.") == "Push it."
+    assert read("GRÜSSE. push it", "Grüße, Grüße, Grüße. Push it. Danke schön.") == (
+        "Grüße, Grüße, Grüße. Push it."
+    )
+
+
+def test_an_answer_nested_past_what_json_reads_is_no_yes():
+    # (bomb rule: under 16 KB; 3.12's json gives up on it with a RecursionError - "no" inside, so
+    # where a Python reads it whole it is no yes either)
+    deep = '{"asks": "no", "quote": "", "why": ' + "[" * 7900 + "]" * 7900 + "}"
+    assert len(deep) < 16_000
+    assert away_branch.night_says(deep, ["Change the greeting. Push it."]) is None

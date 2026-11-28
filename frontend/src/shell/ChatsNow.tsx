@@ -28,7 +28,7 @@ function useRoomUnder() {
 
 /**
  * The Chats page's Now (0.1.10), over every folder, on top of the page and in sight while the list scrolls: a cell for
- * each thing that waits for your word - Ready for you's rows, as the top bar's pill counts them -, for each chat whose
+ * each thing that waits for your word - Ready for you's rows, as the rail's badge counts them -, for each chat whose
  * last turn ended where you have not looked since, for each chat at work, and for each chat stuck or done today - in
  * that order, herdr's of what needs you most; one sentence that counts them, and the way to Ready for you, where what
  * waits is answered. Then what the cells mean.

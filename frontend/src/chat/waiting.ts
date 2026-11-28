@@ -163,7 +163,7 @@ export const decidedOf = (conv: ConvState): Question[] =>
 
 /** The Scout's proposals of this chat the Orchestrator decided at Full auto, not yet OK'd: one added and still on the
  *  list, or one said no to and still proposed (the user's own word since takes it off).
- *  shortcut: shown in the chat's Decided for you only - the pill's "decided" count, Ready's Told you and the canvas count
+ *  shortcut: shown in the chat's Decided for you only - Ready's Told you and the canvas count
  *  `decidedOf` alone; count these there too if one is missed. */
 export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): BacklogTask[] =>
   (backlog ?? []).filter(

@@ -27,6 +27,7 @@ nav = [
     { "Ready and approval cards" = "use/ready.md" },
     { "Decisions" = "use/decisions.md" },
     { "Working copies and Take in" = "use/workspace.md" },
+    { "Source Control" = "use/source-control.md" },
     { "Checked" = "use/checked.md" },
     { "Plan first" = "use/plan-first.md" },
     { "Compare" = "use/compare.md" },

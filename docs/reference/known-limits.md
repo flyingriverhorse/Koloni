@@ -163,7 +163,7 @@ messages.
 - The line over the chat says the Orchestrator's step from the plan it shows (`update_plan`, or a
   Codex Orchestrator's own); Claude Code's own to-do list is not read, so a Claude Code Orchestrator
   shows no step. `ask_advisor` and `note_decision` have not been tried with a live model yet; what
-  `read_pr_feedback` reads is as `gh` gave it on 27 Nov 2026 (`gh pr view --json` for reviews,
+  the `git` tool's `pr_comments` reads is as `gh` gave it on 27 Nov 2026 (`gh pr view --json` for reviews,
   comments and checks; `gh api` for the comments on lines, the first 100).
 
 ## Git
@@ -231,6 +231,12 @@ messages.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.
+- A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
+  runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
+  agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The
+  tool's switch to a branch that is there, a stash brought back and a pull ask first only where a
+  `.gitattributes` in the folder is changed or new: attributes the other branch, the stash or the remote
+  brings are not read first.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) is a net, not a wall:
     - It is a model's decision: it can call a risky command fine, and then the command runs, as it did
       at Full auto before the judge.
@@ -391,6 +397,59 @@ messages.
   replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`) all push - and so does a `pushurl` or a longer
   `pushInsteadOf` of your own. Each of these the agent types itself is refused or asked on a card;
   what a script it runs does is not read.
+- A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
+  goes up as a job ends only where KOLONİ's judge - the model of Check what I said first, asked a
+  question of the night's own - answers yes, quoting words of yours. No judge model has
+  passed the day's measurement yet, so today this works only in a project where you had turned
+  Check what I said first on before 0.1.9, with its box still ticked, Full auto's judge on, and a
+  model to ask (your Judge model, or else the Fast tier's first); elsewhere, or with the judge not
+  to be asked just then (the turn's token limit, no room, no answer in time), the push waits for
+  your Run - nothing else reads your words for it. What is read: the task you wrote yourself (title and detail, not its criteria)
+  and what you said in the half hour before you went away - the turn you went away on, where it
+  still ran or had ended at most 30 minutes before, never an older one of the chat. Words longer
+  than 4,000 characters together are not read: the push waits. A rule or a preference that names a
+  push or a pull request holds it back whichever way it reads - "Always push when done." too. So
+  does web switched off on the Tools page.
+- A rule or a preference holds a push back only where it names a push or a pull request in those
+  words ("push", "PR", "pull request"): "Nothing goes to GitHub without my OK." names neither and
+  holds nothing back - and the judge is never shown your rules.
+- The judge can misread a sentence. Measured on 28 Nov 2026 with Claude Code's haiku on thirty
+  sentences (`scripts/measure_judge.py --only night`, tests/data/night_push_cases.json) - one model
+  and thirty sentences: it answered all thirty rightly - eleven asks let go ("push it tonight",
+  "bitince pushla", "open a PR for it"), nineteen held back ("Push the footer down on mobile", "Out
+  of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
+  was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
+  değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
+  be read wrongly, either way. Only Claude Code's haiku was measured on this question: whichever
+  judge model the project uses is the one asked. The words it quotes must be found, letter for
+  letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the
+  job's own new `koloni/…` branch on your own origin, as one commit, by the path your Run takes:
+  never main, never a branch of yours, never past what the morning would show you first - and,
+  where the job asked for one, the pull request a wrong yes to that question opens for it.
+- KOLONİ does not check what the sentence a yes rests on says: a yes on words of yours is taken,
+  and the row shows the whole sentence it rested on (a yes on "push it" of "Do not push it." pushes,
+  and the row shows "Do not push it.").
+- A task you edited after you sent a message still stands, in the question, as older than that
+  message: your words are put newest first by when each was written, and a task keeps no time of its
+  edits.
+- A task of several lines is given to the judge as you wrote it: a list in it ("- push it") looks
+  like more of the question's own items - each one word of yours, newest first - not like lines of
+  one task.
+- What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
+  to change and you approved, and a tree the Hive keeper drafted and you added. A task an agent
+  proposed is never read, though you ticked it for the night.
+- "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
+  your test command runs can make them green. Your own words, as the judge reads them, are what
+  holds a push, not the checks. "Green" also needs a test command of yours that passed: a job that changed only documents
+  waits.
+- The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
+  environment's secret variables, the values you pass): a value of the project's own `.env` that an
+  agent copies into a file on its branch is not known to it.
+- The pull request's description is KOLONİ's own (the task's title, the changed files, the checks):
+  the title, body and target the model gave are not used, and the Orchestrator's last answer is not
+  in it. A later turn of the job does not inherit the ask: its second try in the night pushes only
+  where it asks again, and its going-on turn in the morning - or any turn that ends after you are
+  back - pushes nothing by itself.
 - Before any branch's push - ☾ Away's in the morning, a team's pull request - KOLONİ asks origin
   itself what its branches hold, and never reads your remote-tracking branches (`origin/*`) for it: a
   ref written in your repository (a script's `git update-ref`, a symbolic ref) cannot make your own

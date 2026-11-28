@@ -12,6 +12,7 @@ import {
   say,
   settled,
   shot,
+  turnDown,
 } from './helpers'
 import { FAKE_CLAUDE, FAKE_MCP, MCP_PLAN, MCP_RECORD, PYTHON } from './paths.mjs'
 
@@ -447,6 +448,15 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
   }
 })
 
+// The chat the contrast walk below sends "edit the greeting" in: its change, if a failure left it waiting, is turned
+// down after the test - it holds hello.py, which the specs after this one change too. (After each, not in `finally`:
+// after a timeout `finally` runs only once the page is gone, and its requests are refused.)
+let walked: string | null = null
+test.afterEach(async ({ request }) => {
+  if (walked) await turnDown(request, walked)
+  walked = null
+})
+
 for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme every text of the screens slice 31 changed stands out from what it is on (contrast 4.5 or more)`, async ({
     page,
@@ -478,7 +488,7 @@ for (const theme of ['light', 'dark'] as const)
       return pieces
     }
     try {
-      await openFreshConversation(page)
+      walked = await openFreshConversation(page)
       expect(await page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(theme === 'dark')
       const chat = page.getByRole('region', { name: 'Chat' })
       const model = await longModelName(page)
@@ -525,6 +535,9 @@ for (const theme of ['light', 'dark'] as const)
       await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({
         timeout: 20_000,
       })
+      // (Recent closed, as above: open, its list lies over the chat's top row - Hide chat too, since the top bar's tag
+      // of where commands run went, 0.1.11.)
+      await page.keyboard.press('Escape')
       // Closed, the chat is a small box (slice 38e): its line says in honey what waits for the user.
       await chat.getByRole('button', { name: 'Hide chat' }).click()
       await expect(chat.getByText('1 waits for you')).toBeVisible()

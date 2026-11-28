@@ -170,5 +170,5 @@ export function chatOf(item: ReadyItem): string | null {
 /** A row's element, by its key: where the panel is asked to bring one into view. */
 export const readyId = (key: string) => `ready-${key}`
 
-/** The panel's element: what the top bar's pill controls. */
+/** The panel's element. */
 export const READY_PANEL = 'ready-panel'

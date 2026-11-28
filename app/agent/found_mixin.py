@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import ci_commands, finish_tests, injection, proof, test_found
+from app import ci_commands, finish_tests, injection, ledger, proof, test_found
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.commands import is_allowed, rules_here
@@ -211,7 +211,8 @@ class FoundMixin:
     def _agents_test(self: "AgentRunner", ctx: Ctx, held: "Proof") -> TestRun | None:
         """Plan decision 9: with none saved, the newest test line an agent of the turn ran in its
         own work that really ran tests (`test_found.tryable`, some passed or failed) - adopted:
-        saved, and run as the project's. Only in a turn the user is there for - not away."""
+        saved, and run as the project's. Not in a job's turn (`_away_now`: its night's, or one
+        that goes on after it) - though its tests run there unasked while the night runs."""
         if self._away_now(ctx):
             return None
         with self._factory() as session:
@@ -221,6 +222,7 @@ class FoundMixin:
                     Command.run_id == ctx.run_id,
                     Command.status == "exited",
                     Command.exit_code.is_not(None),
+                    ledger.on_the_work(),  # (a run aside is no agent's in its work)
                 )
                 .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
             ):
@@ -352,7 +354,7 @@ class FoundMixin:
         """Plan decision 11: with nothing else to run, the project's Fast-tier model is asked once
         a project (again only where its parts changed) which command runs its tests - shown what
         KOLONİ read (`test_found.digest`), no tool, nothing run. Each command it names is a guess,
-        tried and saved only if it really runs tests. Only in a turn the user is there for.
+        tried and saved only if it really runs tests. Not in a job's turn (`_away_now`).
         shortcut: one request on KOLONİ's digest rather than an agent with read tools; give it
         read tools if the digest is seen to miss what it needs."""
         if self._away_now(ctx):

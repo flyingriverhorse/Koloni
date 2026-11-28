@@ -2558,7 +2558,7 @@ class SpawnMixin:
         declined (it never ran), a recipe step's (an allowance of its own) or KOLONİ's own look -
         a review, a try, a stronger model's diagnosis or fix - bound by the Fix rounds instead
         (k-canli-016: three Coders of the Orchestrator's left no room for a review's re-look)."""
-        looks = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(PROOF_CALL))
+        looks = ledger.calls_named(PROOF_CALL)
         return (
             session.scalar(
                 select(func.count())
