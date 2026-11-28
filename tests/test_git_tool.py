@@ -26,6 +26,8 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_native_agent import start as native_start
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -748,3 +750,44 @@ def test_a_branch_named_as_a_remote_s_is_not_made(make_client, wait_run, repo, o
     wait_run(client, cid, run_id)
     assert "reads as a remote's branch or a full ref" in told(model, 1)
     assert run(repo, "branch", "--list", "origin/main") == ""
+
+
+# --- a CLI Orchestrator, over KOLONİ's bridge ------------------------------------------------
+
+
+def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_the_bridge(
+    native_app,  # noqa: F811
+    wait_run,
+    repo,  # noqa: F811
+):
+    """Codex at work natively (its stand-in): the tool is one of KOLONİ's it is offered, its
+    stage at Auto-edit is done unasked, its commit waits on a card as an API model's does."""
+    (repo / "new.txt").write_text("new\n")
+    client, provider, _default = native_app(
+        [
+            {"koloni": "git", "args": {"action": "status"}},
+            {"koloni": "git", "args": {"action": "stage", "paths": ["new.txt"]}},
+            {"koloni": "git", "args": {"action": "commit", "message": "Add new"}},
+            {"say": "Done."},
+        ]
+    )
+    cid, run_id = native_start(client, repo, provider, mode="auto_edit")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- new.txt", "exited"),
+        ("git commit -m 'Add new'", "proposed"),
+    ]
+    assert run(repo, "rev-list", "--count", "HEAD") == "1"
+    client.post(
+        f"/api/commands/{snap['commands'][-1]['id']}/approve",
+        json={},
+        headers={"Origin": "http://127.0.0.1:8790"},
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    seen = native_app.record()
+    assert "git" in seen["tools"]
+    said = [one["content"][0]["text"] for one in seen["results"]]
+    assert said[0].startswith("On main") and "new.txt" in said[0]
+    assert said[1] == "Staged 1: new.txt" and said[2].startswith("Committed ")
+    assert run(repo, "log", "-1", "--format=%s") == "Add new"
