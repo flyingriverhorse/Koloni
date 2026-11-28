@@ -96,7 +96,7 @@ const KIND_WORDS = { tag: 'tag', remote: 'remote branch', local: 'branch' }
 /** A branch or tag that points at a commit: a chip coloured by its kind - and its kind in words, for a screen reader. */
 function Ref({ ref_, kind }: { ref_: string; kind: keyof typeof KIND_WORDS }) {
   return (
-    <span className={`scm-ref scm-ref-${kind}`}>
+    <span className={`scm-ref scm-ref-${kind}`} title={ref_.replace(/^tag: /, '')}>
       <span className="visually-hidden">{KIND_WORDS[kind]} </span>
       {ref_.replace(/^tag: /, '')}
     </span>

@@ -782,11 +782,10 @@ describe('fetch, pull and push in the bar', () => {
     await userEvent.keyboard('{Escape}')
     answers.git = state({ ahead: 1, behind: 3 })
     await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
-    await screen.findByRole('button', { name: /Commit 1 staged/ })
-    await waitFor(async () => {
-      await pick('Git commands', 'Pull (rebase)')
-      expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', { rebase: true })
-    })
+    // (the read is in: the histories have parted)
+    await screen.findByText('↑1 ↓3 · origin/feat/halve')
+    await pick('Git commands', 'Pull (rebase)')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/pull', { rebase: true })
     answers.git = state({ ahead: 1, behind: 3, busy: 'Coder is at work' })
     await userEvent.click(screen.getByRole('button', { name: 'Read git again' }))
     await screen.findByText(/Nothing is discarded or taken back meanwhile/)
@@ -1244,5 +1243,41 @@ describe('the Graph in the bar', () => {
     for (const row of rows) expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(rows[0].querySelectorAll('svg path')).toHaveLength(2)
     expect(rows[0].querySelector('svg')).toHaveAttribute('height', '24')
+  })
+
+  it('draws at most three lanes: a fourth is drawn in the third, in its colour', async () => {
+    // (an octopus merge of four: four lanes open under it)
+    const four = [
+      {
+        sha: sha('o'),
+        parents: [sha('a'), sha('b'), sha('c'), sha('d')],
+        at: null,
+        author: 'u',
+        refs: [],
+        subject: 'o',
+      },
+      ...['a', 'b', 'c', 'd'].map(one => ({
+        sha: sha(one),
+        parents: [sha('r')],
+        at: null,
+        author: 'u',
+        refs: [],
+        subject: one,
+      })),
+      { sha: sha('r'), parents: [], at: null, author: 'u', refs: [], subject: 'r' },
+    ]
+    expect(lanesOf(four).map(row => row.at)).toEqual([0, 0, 1, 2, 3, 0])
+    vi.spyOn(api, 'get').mockImplementation(
+      async (path: string) => (path.includes('/git/log') ? four : state()) as never,
+    )
+    useScm.setState({ open: true, git: top(), gitOf: 'p1' })
+    render(<SourceControl projectId="p1" />)
+    await userEvent.click((await screen.findByRole('group', { name: 'Graph' })).querySelector('summary') as HTMLElement)
+    const rows = within(await screen.findByRole('list', { name: 'The last commits' })).getAllByRole('listitem')
+    // (the third lane's x - 8 + 2 × 12 - and its colour, for the third and the fourth alike)
+    const dot = (n: number) => rows[n].querySelector('circle') as SVGCircleElement
+    expect([dot(3).getAttribute('cx'), dot(4).getAttribute('cx')]).toEqual(['32', '32'])
+    expect(dot(4)).toHaveClass('scm-lane-2')
+    expect(rows[0].querySelector('svg')).toHaveAttribute('width', '40')
   })
 })

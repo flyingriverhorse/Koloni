@@ -551,13 +551,25 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
   await expect(page.getByRole('menu', { name: 'Ask Orchestrator' })).toBeVisible()
   await page.screenshot({ path: path.join(SHOTS, 'look-ask.png') })
   await page.keyboard.press('Escape')
-  // At 700 px nothing scrolls sideways.
-  await page.setViewportSize({ width: 700, height: 800 })
-  if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
-  await expect(bar).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-    false,
-  )
+  // Long names at a commit - a branch and its remote's twin - are cut short in the Graph: the bar does not scroll
+  // sideways; nor does the page at 700 px.
+  const long = 'koloni/a-branch-with-a-name-far-longer-than-the-bar-is-wide'
+  lookGit('branch', long)
+  lookGit('push', '-q', 'origin', long)
+  await bar.getByRole('button', { name: 'Read git again' }).click()
+  await expect(commits.nth(0).locator('.scm-ref-remote')).toHaveText(`remote branch origin/${long}`, READ)
+  const sideways = () =>
+    bar.locator('.scm-body').evaluate(body => ({ scroll: body.scrollWidth, client: body.clientWidth }))
+  for (const width of [1440, 700]) {
+    await page.setViewportSize({ width, height: 800 })
+    if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
+    await expect(bar).toBeVisible()
+    const { scroll, client } = await sideways()
+    expect(scroll).toBeLessThanOrEqual(client)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    )
+  }
 })
 
 // The Orchestrator's git tool, on a repository of its own beside the bar's.

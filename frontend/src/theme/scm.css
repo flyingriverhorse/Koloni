@@ -304,12 +304,20 @@
   list-style: none;
 }
 
+/* (in the bar's width whatever its names: the subject, then who and the chips, cut short - each whole in its title) */
 .scm-commits li {
   display: flex;
   align-items: center;
   gap: 6px;
   height: 24px;
+  overflow: hidden;
   white-space: nowrap;
+}
+
+.scm-commits li > :not(svg) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .scm-lines {
@@ -344,12 +352,16 @@
 }
 
 .scm-by {
-  flex: none;
+  flex: 0 1 auto;
+}
+
+.scm-commits .scm-subject {
+  flex: 0 3 auto;
 }
 
 /* A branch or tag at a commit: a small outlined chip, coloured by its kind - a branch here, a remote's, a tag. */
 .scm-ref {
-  flex: none;
+  flex: 0 1 auto;
   padding: 0 6px;
   border: 1px solid currentColor;
   border-radius: 8px;
