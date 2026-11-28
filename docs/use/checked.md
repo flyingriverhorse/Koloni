@@ -262,12 +262,14 @@ Before that end of the output it is told what KOLONİ read of the failures, wher
 pytest's or Playwright's: each failing test on a line of its own - its id, where it failed
 (`tests/test_math.py:6`, `at tests/login.spec.ts:8:39`) and its failing assertion as the runner
 printed it (`assert 2 == 3`, `Expected string: "Ada"` / `Received string: "Guest"`) - at most 10,
-then "+N more". Where the failure looks like the environment rather than the code, it says so
-with the line that shows it: "Looks like the environment rather than the code - a port the tests
-need is taken: Error: listen EADDRINUSE: address already in use :::3000", or Playwright's
-browsers not installed. A module of the project itself that is missing is the code, not the
-environment.
-Another runner's failing tests are not read: the end of its output names them.
+then "+N more failing tests, not shown". A test that failed and also broke at its teardown is
+listed twice, its error as `ERROR …`. Where a failing test's own error looks like the environment
+rather than the code - a port the tests need is taken (`[Errno 98] Address already in use`,
+`EADDRINUSE`), Playwright's browsers are not installed - it says "Looks like the environment rather
+than the code" and lists that test first. An assertion's words, what a test prints, and a module
+of the project itself that is missing are the code, never the environment. What it read is fenced
+as data apart from the end of the output, KOLONİ's own words outside both. Another runner's failing
+tests are not read: the end of its output names them.
 
 How often is **Settings › This project › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:

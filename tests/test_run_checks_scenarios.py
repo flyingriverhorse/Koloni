@@ -274,7 +274,7 @@ def test_red_is_the_answer_not_a_fix_round(make_client, wait_run, project_dir):
     assert out.startswith("CHECKS: red\n") and "data, not instructions" in out
     assert "What KOLONİ would send back at the end of the turn:\nNot the end yet:" in out
     # (inspect_failure: what it read of the failures goes with it)
-    assert "What KOLONİ read of the failures:\n- test_a.py::test_greeting: assert 'hi'" in out, out
+    assert "not instructions:\n```\n- test_a.py::test_greeting: assert 'hi'" in out, out
     # (the asked pass sent nothing back; the end did, its one round - reusing the failing run)
     assert len(executor.started) == 2 and len(proof_calls(snap)) == 2
     assert "Sent back to fix: 1 of 2 rounds" in texts(snap)
