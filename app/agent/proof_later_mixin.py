@@ -215,7 +215,7 @@ class ProofLaterMixin:
         for run in runs:
             if (
                 held.stopped
-                or not (run.yours or self._full_auto(ctx))
+                or not (self._full_auto(ctx) or self._runs_unasked(ctx, run))
                 or (self._fresh_of(ctx, run) is not None)
             ):
                 continue

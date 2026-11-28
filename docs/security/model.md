@@ -136,7 +136,9 @@ for it. With the judge off or not to be asked, the push waits - no pattern
 reads your words in its place -, and a rule or a preference that names a push or a pull request
 holds it back whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
-green. Web switched off on the Tools page holds the push back; what your Run would show you first
+green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, one it
+saved or one it guessed -, and a test run executes the project's test code, which an agent may have
+written this turn: at night as in the day at Full auto. Web switched off on the Tools page holds the push back; what your Run would show you first
 is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ
 knows - not a value of the project's own `.env` an agent copied onto its branch. None
 of these is a wall: a script in the job reaches your repository as you could. See

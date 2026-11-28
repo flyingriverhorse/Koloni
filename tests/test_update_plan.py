@@ -41,8 +41,17 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
     steps[1] = {"step": f"Read the key {SECRET} " + "x" * 300, "status": "completed"}
     steps[2] = {"step": "Build it", "status": "inProgress"}
     steps[3] = {"step": "Re​ad‮ it", "status": "pending"}  # (nothing unseen kept)
+    watchers = []
+
+    def make_watching(
+        scripts,
+    ):  # (before the run starts: its event goes LIVE_SECONDS after the plan)
+        client, model = make_client(scripts)
+        watchers.append(watched(client))
+        return client, model
+
     client, model, cid, run_id = setup(
-        make_client,
+        make_watching,
         project_dir,
         {
             "Lead": [
@@ -51,7 +60,7 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
             ],
         },
     )
-    sent = watched(client)
+    (sent,) = watchers
     held.wait_partial()
     deadline = time.monotonic() + scaled(5)
     while not sent and time.monotonic() < deadline:

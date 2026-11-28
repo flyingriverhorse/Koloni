@@ -216,8 +216,8 @@ test, or no test tool, is never saved, and a command of yours is never replaced.
 Settings › This project › When the work is done shows each saved command under **Found by KOLONİ** as
 soon as it is saved, where it came from and when. **Forget it** clears them; they are found again
 at the next change. A saved command runs as the project's for this check only, and below **Full
-auto** on a card until you say **Always** on it (see [Asking](#asking)). Agents do not get to run
-it unasked. To make it yours, set it as a part's test command on the project map.
+auto** on a card until you say **Always** on it - while you're away, with no card of your level (see
+[Asking](#asking)). Agents do not get to run it unasked. To make it yours, set it as a part's test command on the project map.
 
 Where KOLONİ reads a count from the runner's summary (pytest, jest, vitest, go, cargo, dotnet,
 Maven, Gradle, RSpec, PHPUnit), the line gives it. Any other runner is judged by its exit code
@@ -243,15 +243,32 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 - A command KOLONİ saved (see [Saved by KOLONİ](#saved-by-koloni)) is not a
   leave of yours: at **Ask before changes** and **Auto-edit files** it waits on a card like a
   guess. **Always** on that card (or on the guess's card before it was saved) keeps it as yours
-  for that very line in this project: from then on it runs without a card, in every chat, and
-  while you're away. An **Always run** rule you gave another command's card (`python -m pytest`)
+  for that very line in this project: from then on it runs without a card, in every chat. An
+  **Always run** rule you gave another command's card (`python -m pytest`)
   lets it run without a card in that chat only. **Forget it** forgets that too. At **Full auto**
   it runs by itself.
-- While you're away (a job of **Away**) a guessed
-  command is not run: the section says "Tests not run: a guessed command, you were away", and the
-  job finishes. Nor is a saved command you have not said **Always** to: "Tests not run: a saved
-  command no Always rule covers, you were away". Your own command still runs. A To-do task's turn in a
-  chat asks as any turn of that chat does (a chat's To-do queue waits while you're away).
+- While you're away - a job of **Away** while its night runs, or the chat you went away from -
+  KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
+  command, one it saved, or one it guessed. Nobody is there to answer a card, and a card would hold
+  the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
+  that goes on after your decisions in the morning, ask as a turn you watch.
+  The pass that guesses a command is "not complete" - a guess's pass is never green. A guess that
+  ran tests is saved as the project's test command, and the next pass counts it as saved - the
+  same job's end after its `run_checks`, the night's later jobs too -, so those checks can be green.
+  What it still does not run unasked: a command that reaches the internet while web is off on the
+  Tools page (the section says why); the lines of your CI until you approve them once (**Run
+  these**); a line that asks at every level - it deletes, sends something off this machine, names a
+  secret, `.koloni/` or a file that steers later turns, or searches a folder that holds a secret -
+  and, in a job, also one that hands a command to a shell or another program (`cmd /c …`, `bash -c
+  …`, a pipe into anything but a filter), one that installs packages or deletes where the job's copy
+  links your project's dependency folders, one that names your project's own folder from the copy,
+  and,
+  on a job's branch, one that reaches your repository's shared git; and, below **Full auto** as for
+  your own command, a line whose program an agent wrote (`./run.sh` it made that night). Those wait
+  for you on a card, and the job with them. A line that names a place you kept out is refused, not
+  asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
+  fail](#when-the-tests-fail).) A To-do task's turn in a chat asks as any turn of that chat does (a
+  chat's To-do queue waits while you're away).
 
 The run shows in the turn like any command, as KOLONİ's own. The Orchestrator does not see it
 in its history: it is told the result when the tests fail.
@@ -899,7 +916,8 @@ work or tells you. It never assumes the condition holds.
 - **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; no
   line failed, even one failing before this turn; none was not run or still running; the Reviewer
   does not hold; no test was deleted or loosened. Anything else that is not red is not complete:
-  only documents changed, no test command, a guessed command while you're away, a check that broke.
+  only documents changed, no test command, a guessed command (even one that passed), a check that
+  broke.
   A turn that changed nothing - or whose checks are off - gets "KOLONİ found nothing of this turn to
   check" and no test runs.
 - **No fix round:** a red answer is the tool's answer, not a round of **Fix rounds** - the turn's

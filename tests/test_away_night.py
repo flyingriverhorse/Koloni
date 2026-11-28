@@ -12,8 +12,8 @@ from sqlalchemy import event
 
 from app import away_night, decisions, injection, proof, raw
 from app.agent.kinds_mixin import NOT_REACHED
-from app.agent.proof_mixin import AWAY_GUESS
 from app.agent.try_mixin import NO_DEV, NOT_TRIED
+from app.commands import web_off_reason
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Merge, Message, Question, Run
 from tests.test_decisions import chat
@@ -81,7 +81,8 @@ def row(kind, state, text, guessed=False):
 
 
 # A Checked note's rows as KOLONİ writes them (`proof.row`, its own sentences): what was not done...
-GUESSED = proof.NOT_RUN.format(why=AWAY_GUESS)
+# (a guess held by web off - since 28 Nov a guess itself runs while you are away)
+GUESSED = proof.NOT_RUN.format(why=web_off_reason("pip install -e . && pytest", {"http_request"}))
 UNCHECKED = [
     row("tests", "not_run", GUESSED, guessed=True),
     row("tests", "not_run", proof.NO_COMMAND),
@@ -225,7 +226,10 @@ def test_not_checked_is_read_from_the_last_checked_note_by_kind_and_state(client
         *(one["text"] for one in UNCHECKED),
         away_night.GITHUB,  # (its push went: GitHub's checks were not waited for)
     ]
-    assert GUESSED == "Tests not run: a guessed command, you were away"
+    assert GUESSED == (
+        "Tests not run: web is off on the Tools page (http_request is off); this command reaches "
+        "the internet: a package install - asked at every level"
+    )
     # No Checked note of the night: not known, never "nothing".
     assert found["Docs pass"]["not_checked"] is None
 

@@ -110,6 +110,15 @@ ASKED = (
     "task they wrote, or what they said just before they went away), the work is committed and "
     "its checks have passed; else the push waits for the user. Go on with the work."
 )
+# ...and what any other action of the tool is answered there: said where the tool is first tried,
+# so that its plain refusal in a copy is not read as "no git tool here" (seen live, 28 Nov: a job's
+# Orchestrator called status first, and never asked for the push its task wanted).
+JOB_ONLY = (
+    "in this job the git tool takes two actions only - push and pull_request, of the job's own "
+    "branch {branch}: call one where the task asks for it, and KOLONİ sends the branch itself as "
+    "this turn ends (where the user's own words ask for it and its checks have passed). Read and "
+    "commit here with git in the shell; the project's own checkout is not this turn's"
+)
 ASKED_PR = (
     " The pull request too: KOLONİ opens it then, into the branch the job began from, in its own "
     "words - the title, body, into and publish given here are not used."
@@ -487,20 +496,20 @@ class AwayBranchMixin:
         ["asked"]`: "push", or "pull_request" once one was asked for). Nothing is done here, no
         card made, the project's own checkout never read: KOLONİ pushes the job's branch itself as
         the turn ends (`_push_as_asked`), or the row waits. `ToolError` where the project has no
-        origin; None for any other action and any other turn in a copy (`IN_A_COPY`)."""
+        origin, and for any other action in such a job (`JOB_ONLY`: what the tool takes there);
+        None for any other turn in a copy (`IN_A_COPY`)."""
         copy = self._copies.get(ctx.agent_id)
-        if (
-            action not in ("push", "pull_request")
-            or ctx.run_id not in self._away_jobs
-            or copy is None
-            or not copy.branch
-        ):
+        if ctx.run_id not in self._away_jobs or copy is None or not copy.branch:
             return None
         with self._factory() as session:
             record = session.get_one(Agent, ctx.agent_id).copy or {}
         held = record.get("away")
         if not isinstance(held, dict):
             return None
+        if action not in ("push", "pull_request"):
+            if held.get("mode") != "push":
+                return None  # (no origin: nothing of the tool is for this job - `IN_A_COPY`)
+            raise ToolError(JOB_ONLY.format(branch=copy.branch))
         if held.get("mode") != "push":
             raise ToolError(NO_ORIGIN)
         asked = "pull_request" if "pull_request" in (action, held.get("asked")) else "push"

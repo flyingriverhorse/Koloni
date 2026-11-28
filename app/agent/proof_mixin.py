@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import failures, injection, ledger, proof, proof_before, proof_related, recipe_run
+from app import away, failures, injection, ledger, proof, proof_before, proof_related, recipe_run
 from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
@@ -72,12 +72,6 @@ SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
 # A pass that saw no change of the turn on record (Fix it's kept work is the held turn's): any
 # made after it is later - never "no pass made" (None).
 NO_CHANGE_SEEN = datetime.min.replace(tzinfo=UTC)
-# Plan decision 8: while the user is away (an Away job, a To-do turn) nobody is there to say yes to
-# a guess - it is not run; the user's own saved command still is.
-AWAY_GUESS = "a guessed command, you were away"
-# ...nor is a command KOLONİ saved that no Always rule covers (option A, 22 Nov: a save is no
-# leave of the user's).
-AWAY_SAVED = "a saved command no Always rule covers, you were away"
 # What of the failing output goes back to the Orchestrator: its last lines, cut by characters too.
 TESTS_TAIL_CHARS = 4000
 
@@ -872,15 +866,26 @@ class ProofMixin:
         user only walked off counts as watched; keep a presence beat if that is met."""
         return ctx.run_id in self._away_jobs
 
+    def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
+        """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
+        own command - or any while they are away (`away.gone_from`: the chat they went away from,
+        or a job's while its night runs): nobody is there to answer one, so it runs as at Full
+        auto (the user, 28 Nov). Not `_away_now`: a job still at work after I'm back, and its
+        going-on turn after the morning's decisions, are the user's again. What asks at every
+        level still asks - and, below Full auto, a line whose program an agent wrote (W2,
+        `commands.run`'s `planted`), as for the user's own command."""
+        if run.yours:
+            return True
+        with self._factory() as session:
+            return away.gone_from(session, ctx.cid) is not None
+
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Lead's own run_command would be: "ask" - the user's own command, an Always run
         rule, the part's own test and Full auto pass unasked, a guess - or a command KOLONİ saved
-        that no Always rule covers (option A) - at Ask or Auto-edit gets one card a turn, and is
-        not run while the user is away; else why not."""
+        that no Always rule covers (option A) - at Ask or Auto-edit gets one card a turn in a turn
+        the user watches (`_runs_unasked`); else why not."""
         if off := web_off_reason(run.command, self._off()):
             return off
-        if not run.yours and self._away_now(ctx):
-            return AWAY_SAVED if run.saved else AWAY_GUESS
         return "ask"
 
     async def _run_tests(
@@ -906,7 +911,7 @@ class ProofMixin:
                 proof.NOT_RUN.format(why="the Orchestrator's answer is not on record"),
                 run.command,
             ), ""
-        if run.yours:  # (the user's own command, in its folder: no card of the level's for it)
+        if self._runs_unasked(ctx, run):  # (in its folder: no card of the level's for it)
             held.yes.setdefault(run.cwd, set()).add(run.command.strip())
         slot = self._slot(runs)
         try:

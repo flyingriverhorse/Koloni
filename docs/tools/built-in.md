@@ -126,7 +126,7 @@ the order given - file by file as Take in brings it, a file two of them changed 
 what Take in leaves out or refuses (a file holding a secret given in the turn, a link out of the
 copy) is not brought, and named - and runs the project's test commands there, as `run_checks` runs
 them (never a guess; a saved one no **Always** rule covers, or one that would run a program an agent
-wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
+wrote, on its card below Full auto - while you're away, a saved one with no card). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
 the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
 brought, a file that could not be read, a command not run). It never writes
