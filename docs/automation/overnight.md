@@ -115,22 +115,23 @@ every job:
   (since 0.1.11) is done as the job's turn ends, without waiting for the morning. Three things must
   all hold. The job's Orchestrator asked for it with its git tool (`push` or `pull_request`: the tool
   only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#check-what-i-said-first)
-  reads your own words and finds that they ask for it - no pattern of KOLONİ's holds it to some
-  wordings or languages; which sentences it lets go is for its measurement to show. Your words
-  are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is never
-  your word, whatever it says) and what you said in the half hour before you went away: the turn
-  you went away on, where it still ran then or had ended at most 30 minutes before - each message of
-  it, newest first, so a later "Actually, don't." is read after the ask it takes back; never an
-  earlier turn of the chat. The judge gets only these, with your preferences and the project's
-  saved rules - never an agent's words - and is asked once of the push's line, `git push origin
-  koloni/…` (where the job asked for a pull request, first of its `gh pr create` line, then of the
-  push's). It lets the push go only where it answers "run" on a whole sentence of yours that it
-  quotes and KOLONİ finds in those words, beside no line of yours that names a push and says no.
-  As by day, a sentence that sets a condition ("… and push it when you are done", "bitince"), says
-  no ("Don't forget to push it.") or is shorter than 12 characters ("Push it.") never lets it go,
-  whatever the judge says: the push waits for you. Its prompt is the day's: it lets a command run
-  only on a line that names that action and its target, and never on one limited in time ("tonight",
-  "once") - so a plain "Fix the login, then push it." is what it is most likely to read as an ask.
+  reads your own words with a question of the night's own - did you ask for this work to be pushed
+  (or a pull request opened for it) once it is done? - and answers yes, quoting your sentence. Your
+  words are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is
+  never your word, whatever it says) and what you said in the half hour before you went away: the
+  turn you went away on, where it still ran then or had ended at most 30 minutes before - each
+  message of it, newest first, so a later "Actually, don't." is read after the ask it takes back;
+  never an earlier turn of the chat. The judge gets only these - never an agent's words, the
+  branch's name, your preferences or the project's rules (those are looked at before it is asked) -
+  and is asked once of a push (where the job asked for a pull request, first of that, then of the
+  push alone). It understands wordings such as "push it when you are done", "push the fix",
+  "bitince pushla" or "open a PR for it", in any language; "show me first" or "get my approval",
+  "out of scope", another day ("push it next week") or a word taken back make it say no, and where
+  it is not sure it may say no too - then the push waits for you. The push goes only on its yes
+  resting on a whole sentence of yours that KOLONİ finds in your words. It can misread a sentence
+  (see [Known limits](../reference/known-limits.md#away-on-a-branch) for how it was measured): what
+  then goes up is only the job's own new `koloni/…` branch on your own origin, as one commit -
+  never main, never your own branches.
   It reads your words only where **Check what I said first** works in the project (Full auto's
   judge's box for your words: a judge model that passed its measurement - none has yet - or the
   project's choice from before 0.1.9). With it off, or with no judge model that may be asked
@@ -143,8 +144,8 @@ every job:
   own, the same look for secrets and at origin, none of your repository's hooks - and the row under
   [Waiting for you](#waiting-for-you) is decided and says who did it and on which sentence of yours:
   "KOLONİ pushed it as the job ended: your own words asked for it", "Pushed koloni/fix-login-3f2a to
-  origin as 3c4d5e6 - no pull request was opened - KOLONİ's judge read your words: "Fix the login,
-  then push it."" ("; pull request: …" where you and the job both asked for one;
+  origin as 3c4d5e6 - no pull request was opened - KOLONİ's judge read your words: "Fix the login
+  and push it when you are done."" ("; pull request: …" where you and the job both asked for one;
   KOLONİ writes it - the title is the task's, never the model's - whatever the row's own line says
   of the project's way). In every other case nothing goes up and the row waits for you as before;
   the job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's turn ended -

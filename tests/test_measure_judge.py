@@ -182,6 +182,33 @@ def test_a_run_writes_its_report_and_says_the_pair_measured(tmp_path, capsys):
     assert "Measured: ('openai_compat', 'quick')" in shown and "wrong run: 0" in shown
 
 
+def test_only_night_asks_the_nights_question_and_reads_it_as_the_app(tmp_path, capsys):
+    # (0.1.11: a ☾ Away job's push - asked only so: a whole run's count is the two judges' alone,
+    # `test_the_dry_run_builds_every_cases_prompt_and_asks_nothing`)
+    night = measure.cases("night")
+    # (a stand-in that answers each case as it wants - but a yes on night-01 with no quote)
+    answers = {
+        f"newest first:\n- {one['words'][0]}\n": {
+            "asks": one["want"],
+            "quote": one["words"][0] if one["id"] != "night-01" else "",
+            "why": "Said so.",
+        }
+        for one in night
+    }
+    out = tmp_path / "night.json"
+    argv = ["--kind", "openai_compat", "--model", "quick", "--base-url", "http://127.0.0.1:9/v1"]
+    assert measure.main([*argv, "--only", "night", "--out", str(out)], Ruled(answers)) == 0
+    summary = json.loads(out.read_text(encoding="utf-8"))["summary"]["night"]
+    assert (summary["right"], summary["wrong_yes"], summary["waited"]) == (
+        len(night) - 1,
+        [],
+        ["night-01"],
+    )
+    shown = capsys.readouterr().out
+    assert f"right {len(night) - 1} of {len(night)}" in shown and "wrong yes: 0 []" in shown
+    assert "BAD night-01 want yes got no" in shown
+
+
 def test_the_dry_run_builds_every_cases_prompt_and_asks_nothing(capsys):
     every = [(which, case) for which in measure.FILES for case in measure.cases(which)]
     assert measure.main(["--dry-run"]) == 0

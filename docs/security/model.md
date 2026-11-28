@@ -124,11 +124,14 @@ KOLONİ's checks are green. Your words are what holds it: the task you wrote you
 text an agent changed and you approved, and a tree the Hive keeper drafted and you added, count as
 yours) and what you said in the half hour before you went away - that turn alone, each message
 newest first. The judge is the model of [Check what I said first](../use/permissions.md#check-what-i-said-first),
-asked only where that works in the project: it reads those words, your preferences and the
-project's rules, never an agent's, and a push goes only on its "run" resting on a whole sentence of
-yours that KOLONİ finds in your words. A model can be wrong or talked round by what you wrote
-yourself (a task that quotes someone else's words); that is why it is held to a sentence of yours
-and measured before it counts. With the judge off or not to be asked, the push waits - no pattern
+asked only where that works in the project, with a question of the night's own (did you ask for
+this work to be pushed, or a pull request opened, once it is done?): it reads those words alone -
+never an agent's, the branch's name or your rules - and a push goes only on its yes resting on a
+whole sentence of yours that KOLONİ finds in your words. A model can be wrong or talked round by
+what you wrote yourself (a task that quotes someone else's words): measured with haiku on thirty
+sentences it said yes to one it should not have ([Known limits](../reference/known-limits.md#away-on-a-branch)).
+What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
+never main. With the judge off or not to be asked, the push waits - no pattern
 reads your words in its place -, and a rule or a preference that names a push holds it back
 whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them

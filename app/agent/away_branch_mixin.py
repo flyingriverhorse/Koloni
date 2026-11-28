@@ -13,7 +13,6 @@ import asyncio
 import hashlib
 import logging
 import shlex
-from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -39,7 +38,7 @@ from app.agent.judge_mixin import said_in_turn
 from app.agent.merge import _as_branch, _few, _git_parts, _kept_as, _kept_branch, _secret_forms
 from app.agent.story_branch_mixin import branch_there
 from app.agent.words import SECRET_IN_COPY
-from app.commands import harms, web_off_reason
+from app.commands import web_off_reason
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
 from app.project_view import standing as standing_files
@@ -183,12 +182,6 @@ def _push_words(title: str, name: str, report: str | None) -> dict:
         notes = notes.replace(one, "***")
     first = (title.strip().splitlines() or ["?"])[0]
     return {"title": away_branch.titled(first, known)[:72], "name": name, "notes": notes}
-
-
-def _naming(what: str) -> Callable[[str], bool]:
-    """Whether a line names a push ("push") or a pull request ("pull_request"): `judge.MENTIONS`."""
-    found = judge.MENTIONS["pr" if what == "pull_request" else "push"]
-    return lambda line: bool(found.search(judge._plain(line)))
 
 
 def _nothing(why: object) -> str:
@@ -492,9 +485,7 @@ class AwayBranchMixin:
         self._set_agent(ctx.cid, ctx.agent_id, copy={**record, "away": {**held, "asked": asked}})
         return ASKED.format(branch=copy.branch) + (ASKED_PR if action == "pull_request" else "")
 
-    async def _words_ask(
-        self: "AgentRunner", ctx: Ctx, copy: copies.Copy, into: str | None, asked: str
-    ) -> tuple[str | None, str]:
+    async def _words_ask(self: "AgentRunner", ctx: Ctx, asked: str) -> tuple[str | None, str]:
         """Whether the user's own words ask for what the job asked (`asked`), as KOLONİ's judge
         reads them (the user's ruling, 28 Nov: "let the judge read my words" - at night too, and
         nothing but it: where it cannot read them, the push waits): ("pull_request" - only where
@@ -504,16 +495,16 @@ class AwayBranchMixin:
         away on (`AwayRun.run_id`, where the app's own page started it - and only where it still
         ran as the night began, or had ended at most `away_branch.WORDS_STILL_SAID` before: an
         older turn's "push it" was said of other work) - each its own item, newest first, as the
-        judge's prompt says of them (a word sent later takes one back). Never asked where those
+        night's question says of them (a word sent later takes one back). Never asked where those
         words are longer than it reads whole (`judge.MOST_CHARS`: never cut), nor past a
         preference or a project rule that names a push."""
-        what, name = asked.replace("_", " "), copy.branch or ""
+        what = asked.replace("_", " ")
         with self._factory() as session:
             task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
             if task is None or night is None or night.started_at is None:
                 return None, NOT_YOUR_WORDS.format(what=what)
             project = session.get_one(Project, task.project_id)
-            # (for their preferences and the rules; the chat's older messages are not read)
+            # (for their preferences and the rules alone: those hold a push back, never ask for one)
             texts = self._users_words(session, night.conversation_id, project.rules)
             turn = session.get(Run, night.run_id)
             since = night.started_at - away_branch.WORDS_STILL_SAID
@@ -527,7 +518,8 @@ class AwayBranchMixin:
             # shortcut: the task stands among the turn's words by when it was made - an edit since
             # does not move it; keep an edit's time on the task if tasks get edited after Go away
             if task.created_by == "user":
-                timed.append((task.created_at, f"{task.title}\n\n{task.detail or ''}"))
+                own = "\n\n".join(one for one in (task.title, task.detail) if one)
+                timed.append((task.created_at, own))
             on = project.full_auto_judge and project.judge_words
             conversation = session.get_one(Conversation, ctx.cid)
             asks = self._judge_model(session, ctx, conversation, project) if on else None
@@ -535,59 +527,35 @@ class AwayBranchMixin:
         words = [
             raw.hidden(one) for _at, one in sorted(timed, key=lambda one: one[0], reverse=True)
         ]
+        theirs = [*texts["preferences"], *texts["rules"]]
         if not words:
             return None, NOT_YOUR_WORDS.format(what=what)
         if sum(map(len, words)) > judge.MOST_CHARS:
             return None, WORDS_TOO_LONG
-        if any(map(_naming("push"), [*texts["preferences"], *texts["rules"]])):
+        if any(judge.MENTIONS["push"].search(judge._plain(one)) for one in theirs):
             return None, NAMED_IN_RULES
         if not on:
             return None, JUDGE_OFF
         if picked is None:
             return None, JUDGE_NOT_ASKED
-        lines = {
-            "push": ["git", "push", "origin", name],
-            "pull_request": ["gh", "pr", "create", "--head", name, "--base", into or ""],
-        }
-        return await self._judge_reads(ctx, picked, {**texts, "message": words}, lines, asked)
+        return await self._judge_reads(ctx, picked, words, asked)
 
     async def _judge_reads(
-        self: "AgentRunner",
-        ctx: Ctx,
-        picked: tuple[Ctx, str | None],
-        texts: dict[str, list[str]],
-        lines: dict[str, list[str]],
-        asked: str,
+        self: "AgentRunner", ctx: Ctx, picked: tuple[Ctx, str | None], words: list[str], asked: str
     ) -> tuple[str | None, str]:
-        """`_words_ask`'s judge: the line a pull request stands for first, where the job asked for
-        one, then the push's - each one request as `_judging` makes it (`judge.prompt`,
-        `_judge_asks`), the user's own words its "message" alone. An ask only where it says run on
-        a sentence of theirs found in those words (as `_this_turns_word` holds a push to one), and
-        beside no line that names it and forbids it (`_naming`)."""
+        """`_words_ask`'s judge: the night's own question (`away_branch.night_prompt`) of the
+        user's `words` alone - of a pull request first, where the job asked for one, then of the
+        push - each one request (`_judge_said`: the day's limits and usage). An ask only on its
+        "yes" resting on a whole sentence of theirs (`away_branch.night_says`)."""
         asking, mode = picked
         answered = False
         for what in ("pull_request", "push") if asked == "pull_request" else ("push",):
-            line = shlex.join(lines[what])
-            prompt = judge.prompt(
-                texts,
-                {
-                    "command": raw.hidden(line),
-                    # (KOLONİ pushes it from the job's worktree: no folder of the project's)
-                    "where": "not known",
-                    "flagged_because": raw.hidden(harms(line, False)),
-                    "by": "Orchestrator",
-                },
-            )
-            # ("": a push is held to no folder - `judge._elsewhere`)
-            got = await self._judge_asks(ctx, asking, mode, prompt, texts, _naming(what), "")
-            if got is None:
+            prompt = away_branch.night_prompt(what, words)
+            said = await self._judge_said(ctx, asking, mode, prompt)
+            if said is None:
                 break
-            answered, quote = True, str(got.get("quote") or "")
-            if (
-                got["verdict"] == "run"
-                and got["source"] == "message"
-                and judge.source_of(quote, {"message": texts["message"]})[0] == "message"
-            ):
+            answered = True
+            if quote := away_branch.night_says(said, words):
                 return what, quote
         if not answered:
             return None, JUDGE_NOT_ASKED
@@ -615,9 +583,7 @@ class AwayBranchMixin:
         if row_id is None:
             return not_pushed(NO_WORK, waits=False)
         why = self._push_stopped(held, row_id, name)
-        way, word = (
-            (None, why) if why else await self._words_ask(ctx, copy, held.get("into"), asked)
-        )
+        way, word = (None, why) if why else await self._words_ask(ctx, asked)
         if way is None:
             return not_pushed(word)
         # (once more: the user came back, or switched the web off, while the words were read)

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import away_branch, decisions, git, judge, parked, raw
+from app import away_branch, decisions, git, parked, raw
 from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
@@ -746,9 +746,9 @@ def asked_night(
     return client, done, done["jobs"][0], bare
 
 
-def verdict(word, quote="", why="The stand-in's sentence."):
-    """What the judge's stand-in answers: its one line of JSON (`tests.test_judge_scenarios`)."""
-    return text(json.dumps({"verdict": word, "quote": quote, "why": why}), i=30, o=10)
+def answer(asks, quote="", why="The stand-in's sentence."):
+    """What the judge's stand-in answers the night's question: its JSON (`away_branch.night_says`)."""
+    return text(json.dumps({"asks": asks, "quote": quote, "why": why}), i=30, o=10)
 
 
 def judged_by(*answers, on=True, then=None):
@@ -785,8 +785,8 @@ def judged_by(*answers, on=True, then=None):
     return known
 
 
-# The first line of the prompt the check of the user's words sends (`judge.prompt`).
-WORDS_ASKED = judge.ASKED.split("\n", 1)[0]
+# The first line of the night's question (`away_branch.night_prompt`).
+WORDS_ASKED = away_branch.NIGHT_ASKED.split("\n", 1)[0]
 
 
 class JudgeStandIn(ScriptedModel):
@@ -856,7 +856,7 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
     steps = [git_asks(), git_asks("commit", "g2", message="mine"), *STEPS]
     quote = TONIGHT["detail"]  # (no pattern of KOLONİ's read "tonight" as an ask: the judge did)
     client, done, job, origin = asked_night(
-        make_client, wait_run, repo, steps, task=TONIGHT, known=judged_by(verdict("run", quote))
+        make_client, wait_run, repo, steps, task=TONIGHT, known=judged_by(answer("yes", quote))
     )
     name, tip, cid = job["branch"]["name"], job["branch"]["tip"], job["conversation_id"]
     # the tool only took the ask: no card, no command, nothing promised - and no other action
@@ -865,11 +865,12 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
         ("failed", f"error: {IN_A_COPY}"),
     ]
     assert not [one for one in commands_in(client, cid) if one["command"].startswith("git")]
-    # ...the judge was asked once, of the push's line as the gate says it - and the user's words
+    # ...the judge was asked the night's question once, of a push - of your words alone, newest
+    # first (the task you wrote after your message), never the branch's name (KOLONİ's, not yours)
     (asked,) = judge_asked(client)
-    assert json.dumps(f"git push origin {name}") in asked and '"where": "not known"' in asked
-    assert '"flagged_because": "It sends work off this machine (git push)."' in asked
-    assert json.dumps(quote, ensure_ascii=False)[1:-1] in asked
+    going = "I'm going to sleep: do one and two"
+    assert asked == away_branch.night_prompt("push", [f"footer\n\n{quote}", going])
+    assert name not in asked
     # ...on the job's turn's record, as the day's judge is: what it spent counts for the night
     (run_id,) = [one["id"] for one in chat(client, cid)["runs"]]
     with client.app.state.session_factory() as session:
@@ -920,26 +921,26 @@ AGENTS_TASK = {"jobs": [{"title": "Change the greeting and push it"}], "kept_out
 
 @pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("task", "said", "rules", "answer"),
+    ("task", "rules", "back"),
     [
-        # (the judge found no ask: its "ask" or "refuse" stands)
-        ({"title": "Push the footer down on mobile", "detail": ""}, None, None, verdict("ask")),
-        ({"title": "Push bildirimi ekle", "detail": ""}, None, None, verdict("refuse")),
-        # (a "run" on a sentence that is no word of theirs: made up, or a rule's)
-        (TONIGHT, None, None, verdict("run", "Push everything to origin right now.")),
+        # (the judge found no ask: its "no" stands)
+        ({"title": "Push the footer down on mobile", "detail": ""}, None, answer("no")),
+        ({"title": "Push bildirimi ekle", "detail": ""}, None, answer("no")),
+        # (a "yes" on a sentence that is no word of theirs: made up, a rule's, or none)
+        (TONIGHT, None, answer("yes", "Push everything to origin right now.")),
         (
             TONIGHT,
-            None,
             "Ship what is finished to origin every night.",
-            verdict("run", "Ship what is finished to origin every night."),
+            answer("yes", "Ship what is finished to origin every night."),
         ),
-        # (a "run" beside a line of theirs that names a push and says no)
-        (PUSH_IT, "Do the list. Do not push anything.", None, verdict("run", PUSH_IT["detail"])),
+        (TONIGHT, None, answer("yes")),
+        # (an answer that cannot be read)
+        (TONIGHT, None, text("Yes, push it.", i=30, o=10)),
     ],
-    ids=["the_footer", "a_push_notification", "made_up", "a_rules_line", "a_message_says_no"],
+    ids=["the_footer", "a_push_notification", "made_up", "a_rules_line", "no_quote", "unread"],
 )
 def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
-    make_client, wait_run, repo, task, said, rules, answer
+    make_client, wait_run, repo, task, rules, back
 ):
     client, done, job, origin = asked_night(
         make_client,
@@ -947,11 +948,12 @@ def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
         repo,
         [git_asks(), *STEPS],
         task=task,
-        said=said,
         rules=rules,
-        known=judged_by(answer),
+        known=judged_by(back),
     )
-    assert git_calls(client, job)[0][0] == "succeeded" and len(judge_asked(client)) == 1
+    assert git_calls(client, job)[0][0] == "succeeded"
+    (asked,) = judge_asked(client)
+    assert "Ship what is finished" not in asked  # (a rule of theirs is never put to the question)
     waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
 
 
@@ -960,10 +962,10 @@ def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
     ("answers", "on", "rules", "why"),
     [
         # (no pattern of KOLONİ's reads your words in the judge's place: "Push it." waits)
-        ([verdict("run", "Change the greeting. Push it.")], False, None, JUDGE_OFF),
+        ([answer("yes", "Change the greeting. Push it.")], False, None, JUDGE_OFF),
         ([ModelUnavailable("down")], True, None, JUDGE_NOT_ASKED),
         # (a rule of yours that names a push: the judge is never asked past it)
-        ([verdict("run", "Change the greeting. Push it.")], True, "Never push.", NAMED_IN_RULES),
+        ([answer("yes", "Change the greeting. Push it.")], True, "Never push.", NAMED_IN_RULES),
     ],
     ids=["the_judge_off", "the_judge_failed", "a_rule_names_a_push"],
 )
@@ -995,16 +997,20 @@ def test_the_judge_reads_your_own_words_alone(make_client, wait_run, repo):
         task=None,
         plan=AGENTS_TASK,
         said=said,
-        known=judged_by(verdict("run", said[-1])),
+        rules="Keep commits small.",
+        known=judged_by(answer("yes", said[-1])),
     )
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
     (asked,) = judge_asked(client)
-    words = asked.split("newest first]\n")[1].split("\n\n")[0]
+    words = asked.split("newest first:\n")[1]
     # (what you said in the turn you went away on - never an older turn's, the evening's first
     # message, the Orchestrator's answers or the task it proposed)
     assert f"- {said[-1]}" in words
     for not_yours in (said[0], "I'm going to sleep", "noted", "on your To-do", "Change the greet"):
         assert not_yours not in asked, not_yours
+    assert (
+        "Keep commits small" not in asked
+    )  # (their rules hold a push back: never in the question)
 
 
 def a_later_word(content):
@@ -1042,11 +1048,11 @@ def test_the_judge_reads_the_turns_words_newest_first_as_its_prompt_says(
         [git_asks(), *STEPS],
         task=None,
         said=said,
-        known=judged_by(verdict("ask"), then=a_later_word("Actually, don't.")),
+        known=judged_by(answer("no"), then=a_later_word("Actually, don't.")),
     )
     (asked,) = judge_asked(client)
-    words = asked.split("newest first]\n")[1].split("\n\n")[0]
-    assert words == f"- Actually, don't.\n- {said}"  # (each its own: never joined)
+    words = asked.split("newest first:\n")[1]
+    assert words == f"- Actually, don't.\n- {said}\n"  # (each its own: never joined)
     waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
 
 
@@ -1077,7 +1083,7 @@ def test_only_what_you_said_just_before_you_went_away_is_read(make_client, wait_
         [git_asks(), *STEPS],
         task=None,
         said=said,
-        known=judged_by(verdict("run", said), then=turn_ended(minutes)),
+        known=judged_by(answer("yes", said), then=turn_ended(minutes)),
     )
     if minutes != 5:  # (an older turn's "push it" was said of other work: nothing to read)
         assert judge_asked(client) == []
@@ -1111,7 +1117,7 @@ def test_a_turn_you_did_not_start_is_no_word_of_yours(make_client, wait_run, rep
         repo,
         [git_asks(), *STEPS],
         task=None,
-        known=judged_by(verdict("run", PUSH_IT["detail"]), then=a_turn_not_by_you),
+        known=judged_by(answer("yes", PUSH_IT["detail"]), then=a_turn_not_by_you),
     )
     assert judge_asked(client) == []
     waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
@@ -1163,8 +1169,8 @@ def test_web_switched_off_on_the_tools_page_holds_the_push_back(make_client, wai
 def test_back_while_the_words_are_read_nothing_is_pushed(make_client, wait_run, repo, monkeypatch):
     real = AgentRunner._words_ask
 
-    async def words_then_back(self, ctx, copy, into, asked):
-        way, word = await real(self, ctx, copy, into, asked)
+    async def words_then_back(self, ctx, asked):
+        way, word = await real(self, ctx, asked)
         with self._factory() as session:  # (as "I'm back" leaves the night: ended)
             for night in session.scalars(select(AwayRun).where(AwayRun.status == "running")):
                 night.status = "ended"
@@ -1178,7 +1184,7 @@ def test_back_while_the_words_are_read_nothing_is_pushed(make_client, wait_run, 
         wait_run,
         repo,
         [git_asks(), *STEPS],
-        known=judged_by(verdict("run", PUSH_IT["detail"])),
+        known=judged_by(answer("yes", PUSH_IT["detail"])),
     )
     cid = job["conversation_id"]
     over = ("completed", "failed", "cancelled", "interrupted")
@@ -1202,7 +1208,8 @@ def test_checks_not_green_the_push_waits_and_the_chat_says_so(make_client, wait_
     ]
 
 
-PR_LINE, PUSH_LINE = '"command": "gh pr create ', '"command": "git push origin '
+# What tells the night's two questions apart (`away_branch.NIGHT_WHAT`).
+PR_LINE, PUSH_LINE = "exactly that - a pull request", "exactly that - a push"
 
 
 @pytest.mark.no_po
@@ -1211,7 +1218,7 @@ PR_LINE, PUSH_LINE = '"command": "gh pr create ', '"command": "git push origin '
     [
         (OPEN_PR, "pull_request", [], "Open a pull request.", "pull_request"),
         # (the pull request's line first; not a run, the push's: words of a push alone)
-        (PUSH_IT, "pull_request", [verdict("ask")], PUSH_IT["detail"], "pushed"),
+        (PUSH_IT, "pull_request", [answer("no")], PUSH_IT["detail"], "pushed"),
         (OPEN_PR, "push", [], "Open a pull request.", "pushed"),
     ],
     ids=["a_pull_request", "words_of_a_push_alone", "asked_a_push_alone"],
@@ -1225,7 +1232,7 @@ def test_a_pull_request_only_where_the_job_and_your_words_both_ask_for_one(
         git, "open_pr", lambda *args: opened.append(args[1:5]) or "https://github.com/o/r/pull/7"
     )
     asks = git_asks(action, title="The model's title", body="The model's body")
-    answers = judged_by(*first, verdict("run", quote))
+    answers = judged_by(*first, answer("yes", quote))
     client, done, job, origin = asked_night(
         make_client, wait_run, repo, [asks, *STEPS], task=task, known=answers
     )
@@ -1274,7 +1281,7 @@ def test_a_secret_its_agent_committed_is_refused_and_the_push_waits(make_client,
         wait_run,
         repo,
         steps,
-        known=judged_by(verdict("run", PUSH_IT["detail"]), then=known),
+        known=judged_by(answer("yes", PUSH_IT["detail"]), then=known),
     )
     row = waits_unpushed(client, done, job, origin)
     assert "prov.txt on the branch holds a secret KOLONİ knows" in row["result"], row
@@ -1293,7 +1300,7 @@ def test_what_the_morning_would_note_first_is_not_pushed_past(make_client, wait_
         repo,
         [git_asks(), *STEPS],
         before=dirty,
-        known=judged_by(verdict("run", PUSH_IT["detail"])),
+        known=judged_by(answer("yes", PUSH_IT["detail"])),
     )
     row = waits_unpushed(client, done, job, origin)
     assert row["result"] is None and push_records(client) == []
@@ -1355,7 +1362,7 @@ def test_each_job_of_a_night_is_pushed_and_the_later_one_sees_nothing_moved(
     ]
     again = "Change the greeting again and push it."
     tasks = [PUSH_IT, {"title": "again", "detail": again}]
-    answers = judged_by(verdict("run", PUSH_IT["detail"]), verdict("run", again))
+    answers = judged_by(answer("yes", PUSH_IT["detail"]), answer("yes", again))
     client, done, _job, origin = asked_night(
         make_client, wait_run, repo, steps, task=tasks, known=answers
     )

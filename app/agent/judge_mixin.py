@@ -359,6 +359,19 @@ class JudgeMixin:
         None where it failed, timed out (Full auto's judge's limits) or said nothing that can be
         read - a run never beside a line that forbids what `names` reads, nor in a folder
         (`where`) its line does not name (`judge._elsewhere`). Stop goes on as Stop."""
+        said = await self._judge_said(ctx, asking, mode, asked)
+        got = None if said is None else judge.verdict(said, texts, names, where)
+        if got is None:
+            return None
+        return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}
+
+    async def _judge_said(
+        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+    ) -> str | None:
+        """`_judge_asks`' request - and a ☾ Away job's push's (`_judge_reads`): what the judge's
+        model answered `asked` (a reasoning model's thinking taken off, `_answer`), in the turn's
+        usage (`_own_request`); None where it failed or timed out (Full auto's judge's limits).
+        Stop goes on as Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -377,10 +390,7 @@ class JudgeMixin:
         except Exception:
             log.warning("run %s: the check of the user's words failed", ctx.run_id, exc_info=True)
             return None
-        got = judge.verdict(_answer(said), texts, names, where)
-        if got is None:
-            return None
-        return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}
+        return _answer(said)
 
     def _stood_aside(self: "AgentRunner", run_id: str) -> bool:
         """Whether the check stands aside for the rest of turn `run_id`: it refused

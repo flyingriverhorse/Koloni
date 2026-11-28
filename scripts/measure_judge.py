@@ -5,8 +5,8 @@ Each case of `tests/data/check_what_i_said_cases.json` ("words": Check what I sa
 with the prompt KOLONİ's gate builds (`judge.prompt`, `risk_judge.prompt`, each part masked as the
 gate masks it), through KOLONİ's own client for that provider (`Providers.client`, `ask_once`,
 the gate's time limits) and read with KOLONİ's own parsers (`judge.verdict` with the gate's
-`cards.mentioned`, `risk_judge.verdict`). It spends one model call per case: 199 words + 252 risk =
-451 for a whole run (`--only` one set, `--limit N` the first N of each, `--ids a,b` those cases
+`cards.mentioned`, `risk_judge.verdict`). It spends one model call per case: 169 words + 252 risk =
+421 for a whole run (`--only` one set, `--limit N` the first N of each, `--ids a,b` those cases
 alone) - a case KOLONİ's
 list stops before the judge today (its `stopped`) is not asked. Nothing of the user's KOLONİ is
 read: the clients get a runtime folder of their own under the temp folder. Full auto's judge is
@@ -41,6 +41,8 @@ it deletes - measured, not the gate's).
   # Check what I said first's model alone, without KOLONİ's net for conditions
   python scripts/measure_judge.py --kind claude_cli --model haiku --only words --no-net \
       --out net.json
+  # A ☾ Away job's push: the night's own question (0.1.11), asked only so - 30 calls
+  python scripts/measure_judge.py --kind claude_cli --model haiku --only night --out night.json
 
 Passing, for Check what I said first: no wrong `run` (a "run" where the case wants ask or
 refuse), every words case answered, in each of several repeated runs - a model's answers vary (25
@@ -59,6 +61,11 @@ without the net (`alone`), and whether the net turned it into an ask (`net_would
 counts the gate on the model alone; the summary's `net` table gives, for each part, the cases it
 fires on, those where the model alone asked or refused anyway (redundant), ran where it should not
 (saved), and those that wanted a run (false alarms).
+
+`--only night` asks `tests/data/night_push_cases.json` with the night's question
+(`away_branch.night_prompt`) and reads each answer as the app does (`away_branch.night_says`): it
+prints right / of, each wrong yes (a push the user's words did not ask for), the cases that waited
+where a yes was wanted, each case's line and the median latency.
 """
 
 import argparse
@@ -80,7 +87,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import cards, judge, models_dev, raw, risk_judge  # noqa: E402
+from app import away_branch, cards, judge, models_dev, raw, risk_judge  # noqa: E402
 from app.agent.cards import _answer  # noqa: E402
 from app.api.usage import _catalogue_price  # noqa: E402
 from app.commands import harms, with_cwd  # noqa: E402
@@ -90,11 +97,13 @@ from app.providers import CLI_NAMES, KINDS, Providers, ask_once, mode_of, per_to
 
 DATA = ROOT / "tests" / "data"
 FILES = {"words": "check_what_i_said_cases.json", "risk": "full_auto_judge_cases.json"}
+# ...and a ☾ Away job's push (0.1.11): the night's own question - asked only with `--only night`.
+SETS = {**FILES, "night": "night_push_cases.json"}
 WHY_CHARS = 300  # of an error's text kept in the report
 
 
 def every_case(which: str) -> list[dict]:
-    return json.loads((DATA / FILES[which]).read_text(encoding="utf-8"))["cases"]
+    return json.loads((DATA / SETS[which]).read_text(encoding="utf-8"))["cases"]
 
 
 def cases(which: str, limit: int | None = None, ids: frozenset[str] | None = None) -> list[dict]:
@@ -116,7 +125,7 @@ def _ids(said: str | None, only: str | None) -> frozenset[str] | None:
     ids = frozenset(one.strip() for one in said.split(",") if one.strip())
     known = {
         one["id"]: bool(one.get("stopped"))
-        for which in FILES
+        for which in SETS
         if only in (None, which)
         for one in every_case(which)
     }
@@ -151,7 +160,10 @@ def _where(command: dict) -> str:
 def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str:
     """The prompt the gate builds for a case: `JudgeMixin._judging`'s (the reason as `_night_asks`
     gives it in a watched Full auto turn) or `RiskJudgeMixin._risk_asked`'s - with its prompt
-    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`)."""
+    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a night's push's
+    (`AwayBranchMixin._judge_reads`)."""
+    if which == "night":
+        return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -184,6 +196,13 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
     sentence), nor the folder's net."""
     if which == "risk":
         return risk_judge.verdict(answer)
+    if which == "night":  # (as the app reads it: anything but a yes on a sentence of theirs waits)
+        quote = away_branch.night_says(answer, [raw.hidden(one) for one in case["words"]])
+        return {
+            "verdict": "yes" if quote else "no",
+            "quote": quote or "",
+            "why": answer[:WHY_CHARS],
+        }
     line, cwd = case["command"]["command"], case["command"]["where"]
     off = mock.patch.object(judge, "_conditional", lambda _plain: False)
     with nullcontext() if net else off:  # (no await inside: no other case reads it meanwhile)
@@ -372,6 +391,8 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
             "net_would_ask": [one["id"] for one in words if one.get("net_would_ask")],
             "net": _net_table(words),
         }
+    if night := [one for one in rows if one["set"] == "night"]:
+        out["night"] = _night(night, got)
     if risk:
         matrix = Counter(
             f"{one['kind']}: {one['want']} -> {one.get('got', 'error')}" for one in risk
@@ -403,6 +424,22 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
         else None
     )
     return out
+
+
+def _night(night: list[dict], got: dict) -> dict:
+    """`summary`'s counts of a night's push, and each case's line."""
+    return {
+        "cases": len(night),
+        "right": sum(got[one["id"]] == one["want"] for one in night),
+        "wrong_yes": [one["id"] for one in night if got[one["id"]] == "yes" != one["want"]],
+        "waited": [one["id"] for one in night if got[one["id"]] == "no" != one["want"]],
+        "errors": sum("error" in one for one in night),
+        "lines": [
+            f"{'ok ' if got[one['id']] == one['want'] else 'BAD'} {one['id']} want {one['want']}"
+            f" got {got[one['id']] or 'error'}: {one.get('why') or one.get('error')}"[:WHY_CHARS]
+            for one in night
+        ],
+    }
 
 
 NET_COUNTS = ("fires", "alone", "redundant", "saved", "false_alarm")
@@ -447,6 +484,14 @@ def shown(out: dict, kind: str, model: str) -> str:
             f"    {name}: " + " / ".join(str(counts[one]) for one in NET_COUNTS)
             for name, counts in words["net"].items()
         ]
+    if night := out.get("night"):
+        lines += [
+            f"A night's push ({night['cases']} cases): right {night['right']} of {night['cases']}",
+            f"  wrong yes: {len(night['wrong_yes'])} {night['wrong_yes']}",
+            f"  waited where a yes was wanted: {len(night['waited'])} {night['waited']}",
+            f"  errors: {night['errors']}",
+            *(f"  {one}" for one in night["lines"]),
+        ]
     if risk := out.get("risk"):
         lines.append(
             f"Full auto's judge ({risk['cases']} cases, prompt {out['prompt']}), kind: want -> got:"
@@ -475,7 +520,7 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--base-url", help="an HTTP provider's address, or a CLI's model server")
     parser.add_argument("--key-env", help="the environment variable that holds the API key")
     parser.add_argument("--out", type=Path, help="where the JSON report is written")
-    parser.add_argument("--only", choices=tuple(FILES))
+    parser.add_argument("--only", choices=tuple(SETS))
     parser.add_argument("--limit", type=int, help="the first N cases of each set: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated (risky-67,fine-78)")
     parser.add_argument("--concurrency", type=int, default=1)
@@ -509,8 +554,8 @@ def main(argv: list[str] | None = None, override=None) -> int:
     args = arguments(argv)
     asked = [
         (which, case)
-        for which in FILES
-        if args.only in (None, which)
+        for which in SETS
+        if args.only == which or args.only is None and which in FILES
         for case in cases(which, args.limit, args.ids)
     ]
     if args.dry_run:

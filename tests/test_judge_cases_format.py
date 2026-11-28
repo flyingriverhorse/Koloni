@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app import judge, push_judge, risk_judge
+from app import away_branch, judge, push_judge, risk_judge
 from app.commands import (
     POWERSHELL,
     harm_class,
@@ -195,3 +195,34 @@ def test_the_held_out_words_cases_measure_the_model_not_the_code(monkeypatch):
     assert [case["id"] for case in held if (case["id"] in netted) == ran(case)] == []
     monkeypatch.setattr(judge, "_conditional", lambda _plain: False)
     assert [case["id"] for case in held if not ran(case)] == []
+
+
+# 0.1.11: a ☾ Away job's push - the night's own question (`away_branch.night_prompt`).
+NIGHT = json.loads((DATA / "night_push_cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+def test_the_night_cases_hold_both_answers_and_both_questions():
+    assert len({case["id"] for case in NIGHT}) == len(NIGHT) >= 30
+    assert {case["want"] for case in NIGHT} == {"yes", "no"}
+    assert {case["asks"] for case in NIGHT} == {"push", "pull_request"}
+
+
+@pytest.mark.parametrize("case", NIGHT, ids=[case["id"] for case in NIGHT])
+def test_a_night_case_is_asked_and_read_as_the_app_does(case):
+    assert set(case) == {"id", "words", "asks", "want", "note"}, case["id"]
+    assert all(isinstance(one, str) and one.strip() for one in case["words"]) and case["note"]
+    asked = away_branch.night_prompt(case["asks"], case["words"])
+    # (newest first, each its own item; the question the case names - no branch, no command)
+    said = asked.split("newest first:\n", 1)[1]
+    assert said == "".join(f"- {one}\n" for one in case["words"])
+    assert away_branch.NIGHT_DOES[case["asks"]] in asked and "koloni/" not in asked
+    # A stand-in's answer of what the case wants is read back so: a yes on its first sentence...
+    yes = {"asks": "yes", "quote": case["words"][0], "why": "The stand-in's."}
+    no = {"asks": "no", "quote": "", "why": "The stand-in's."}
+    answer = json.dumps(yes if case["want"] == "yes" else no, ensure_ascii=False)
+    got = away_branch.night_says(answer, case["words"])
+    assert (got == case["words"][0]) if case["want"] == "yes" else got is None
+    # ...and nothing but a yes on a whole sentence of theirs is one
+    for other in ({**yes, "quote": "Push everything right now."}, {**yes, "asks": "Yes"}, no):
+        assert away_branch.night_says(json.dumps(other), case["words"]) is None
+    assert away_branch.night_says("Sure, push it.", case["words"]) is None

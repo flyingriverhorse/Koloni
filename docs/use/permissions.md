@@ -816,9 +816,9 @@ yours names it". It works only:
 - or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
   works as it did, and you may untick it and tick it again.
 
-While you're away it is also what reads your words for a job's push as the job ends: where it
-works, a job's branch goes up only on its "run" on a sentence of yours; where it does not, that
-push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
+While you're away it is also what reads your words for a job's push as the job ends, with a
+question of the night's own: where it works, a job's branch goes up only on its yes on a sentence
+of yours; where it does not, that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
 
 With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
 the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
