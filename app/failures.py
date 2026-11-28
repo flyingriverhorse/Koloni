@@ -189,14 +189,18 @@ def _sections(lines: list[str], inside: bool) -> tuple[list[Failure], bool]:
     """pytest's FAILURES and ERRORS sections - from the start where `inside` - each its headline,
     `E` lines and last `path.py:N` location (where it failed); and whether their banner was seen.
     A test's captured output is its own words: past its header nothing is read until a line of
-    pytest's as wide as that header. shortcut: output a test prints that wide (pytester's) can
-    still pass for pytest's - the summary's reason picks the section (`_paired`)."""
+    pytest's as wide as that header - and pytest's has a title: a bare rule of `=` or `_` a test
+    printed (a report's) is still its output. shortcut: a titled line a test prints that wide
+    (pytester's, "=== totals ===") can still pass for pytest's. Such a banner ends the sections,
+    and a later test keeps its summary's reason alone - reading on past a banner KOLONİ does not
+    know would take a plugin's section (pytest-cov's `_ coverage: … _`) for a test. Of such a
+    headline, the summary's reason picks the section (`_paired`)."""
     found: list[Failure] = []
     now: Failure | None = None
     banner, captured = False, 0
     for line in lines:
         sep = _sep(line)
-        if captured and not (sep in ("=", "_") and len(line) >= captured):
+        if captured and not (sep in ("=", "_") and len(line) >= captured and line.strip(sep)):
             continue
         captured = 0
         if sep == "=":

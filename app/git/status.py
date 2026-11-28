@@ -9,6 +9,7 @@ import re
 import shutil
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path, PureWindowsPath
 
 from app import git as core
@@ -955,16 +956,23 @@ def foreign_folder(path: str, project: Path) -> bool:
 
 
 def turn_note(
-    project: Path, before: dict, after: dict, cli: str | None, said: list[tuple[str, dict]]
+    project: Path,
+    before: dict,
+    after: dict,
+    cli: str | None,
+    said: list[tuple[str, dict]],
+    own: Iterable[str] = (),
 ) -> str | None:
     """What a turn did to the project's git, for the chat: its branch switched, a worktree
     opened - each "not reported" where no agent said so with report_git - and what an agent
     said it did that git does not show ("said, not seen in git"). `before` and `after` are
     `where` at the turn's start and end; `cli`: the one CLI agent of the turn, named as the
     doer; None where there were none or several ("during this turn"). `said`: (agent, what
-    it reported). None where there is nothing to say. Lines of text, never run anywhere."""
+    it reported). `own`: the branch KOLONİ's own `git` tool last switched the project to on an
+    agent's call - the call is the report. None where there is nothing to say. Lines of text,
+    never run anywhere."""
     lines = []
-    told_branches = {one.get("branch") for _who, one in said}
+    told_branches = {one.get("branch") for _who, one in said} | set(own)
     told_folders = {
         core.folder_key(one["worktree"], project) for _who, one in said if one.get("worktree")
     }

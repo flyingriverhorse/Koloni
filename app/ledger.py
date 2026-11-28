@@ -319,6 +319,30 @@ def written_to(line: str) -> list[str]:
     return found
 
 
+# The lines KOLONİ's `git` tool writes for its actions that change no file of the project
+# (`GitToolMixin`): staging, unstaging, a commit, a new branch where the project stands, a fetch,
+# a push, a pull request.
+_GIT_TOOL_KEEPS = (
+    "git add ",
+    "git restore --staged ",
+    "git commit ",
+    "git switch -c ",
+    "git fetch",
+    "git push ",
+    "gh pr create ",
+)
+
+
+def tool_wrote_nothing(tool: str, origin: str, line: str) -> bool:
+    """Whether a command on record is an action of KOLONİ's own `git` tool that changes no file of
+    the project (`_GIT_TOOL_KEEPS`; its line is KOLONİ's own words). Its switch to a branch that
+    was there (`git switch x`) and its pull rewrite them, and so may an action it is given later:
+    those, an agent's own command and a CLI's own tool of that name (`origin`) are `may_write`'s.
+    shortcut: a file a commit's or a push's hook wrote (a formatter's) is not seen; count them if
+    a hook's change goes unchecked."""
+    return tool == "git" and origin == "koloni" and line.startswith(_GIT_TOOL_KEEPS)
+
+
 def _split(line: str) -> list[tuple[list[str], str]]:
     """A line's parts as its shell splits them, each with the operator after it ("" at its end) -
     a redirection off them (`> out.txt`, `2>&1`: no word of the command's; `written_to` reads

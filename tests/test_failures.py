@@ -433,6 +433,86 @@ ERROR tests/a/test_same.py::test_both - RuntimeError: teardown broke
 """
 
 
+# pytest 9.1, measured: a failing test prints a banner of its own, a line of 80 `=` - wider than
+# pytest's 79 -, and another test fails after it.
+PYTEST_BANNER = r"""============================= test session starts =============================
+platform win32 -- Python 3.12.12, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\proj
+collected 3 items
+
+tests\test_banner.py FF.                                                 [100%]
+
+================================== FAILURES ===================================
+_________________________________ test_report _________________________________
+
+    def test_report():
+        print("=" * 80)
+        print("REPORT")
+        print("=" * 80)
+>       assert 1 == 2
+E       assert 1 == 2
+
+tests\test_banner.py:5: AssertionError
+---------------------------- Captured stdout call -----------------------------
+================================================================================
+REPORT
+================================================================================
+_________________________________ test_after __________________________________
+
+    def test_after():
+>       assert "a" == "b"
+E       AssertionError: assert 'a' == 'b'
+E
+E         - b
+E         + a
+
+tests\test_banner.py:9: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_banner.py::test_report - assert 1 == 2
+FAILED tests/test_banner.py::test_after - AssertionError: assert 'a' == 'b'
+========================= 2 failed, 1 passed in 0.05s =========================
+"""
+
+# ...and with -rP, the printing test failing last: no summary, PASSES right after its output.
+PYTEST_BANNER_PASSES = r"""============================= test session starts =============================
+platform win32 -- Python 3.12.12, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\proj
+collected 3 items
+
+tests\test_banner.py FF.                                                 [100%]
+
+================================== FAILURES ===================================
+_________________________________ test_after __________________________________
+
+    def test_after():
+>       assert "a" == "b"
+E       AssertionError: assert 'a' == 'b'
+E
+E         - b
+E         + a
+
+tests\test_banner.py:2: AssertionError
+_________________________________ test_report _________________________________
+
+    def test_report():
+        print("=" * 80)
+        print("REPORT")
+        print("=" * 80)
+>       assert 1 == 2
+E       assert 1 == 2
+
+tests\test_banner.py:9: AssertionError
+---------------------------- Captured stdout call -----------------------------
+================================================================================
+REPORT
+================================================================================
+=================================== PASSES ====================================
+__________________________________ test_fine __________________________________
+---------------------------- Captured stdout call -----------------------------
+================================================================================
+========================= 2 failed, 1 passed in 0.05s =========================
+"""
+
 REVIEWED = [
     Failure(
         "tests/a/test_same.py::test_both",
@@ -551,6 +631,41 @@ def test_a_section_printed_in_captured_output_is_the_tests_own_words():
     twin = forged.replace("___ test_b ___", sep("_", "test_b"))
     assert failures.read(PYTEST, twin + summary)[1] == Failure(
         "t.py::test_b", "t.py:9", ["assert 'real' == 'b'"]
+    )
+
+
+def test_a_wide_line_of_equals_a_test_printed_does_not_end_the_reading():
+    # (It ended the FAILURES section: each later failing test got its summary's reason alone.)
+    after = ["AssertionError: assert 'a' == 'b'", "- b", "+ a"]
+    assert failures.read(PYTEST, PYTEST_BANNER) == [
+        Failure("tests/test_banner.py::test_report", r"tests\test_banner.py:5", ["assert 1 == 2"]),
+        Failure("tests/test_banner.py::test_after", r"tests\test_banner.py:9", after),
+    ]
+    # (a bare rule of `_` is no test's headline either)
+    assert failures.read(PYTEST, PYTEST_BANNER.replace("=" * 80, "_" * 80)) == failures.read(
+        PYTEST, PYTEST_BANNER
+    )
+    # (-rP, no summary: PASSES ends the captured output, and a passing test under it is no failing
+    # one)
+    both = [
+        Failure("test_after", r"tests\test_banner.py:2", after),
+        Failure("test_report", r"tests\test_banner.py:9", ["assert 1 == 2"]),
+    ]
+    assert failures.read(PYTEST, PYTEST_BANNER_PASSES) == both
+    # (...nor is a plugin's section under a banner of its own, as pytest-cov's)
+    plugin = (
+        f"{PYTEST_BANNER_PASSES.partition('=' * 35 + ' PASSES ')[0]}"
+        f"{sep('=', 'tests coverage')}\n"
+        f"{sep('_', 'coverage: platform win32, python 3.12.12-final-0')}\n\n"
+        "Name    Stmts   Miss  Cover\n---------------------------\na.py        4      1    75%\n"
+        f"{sep('=', '2 failed, 1 passed in 0.05s')}\n"
+    )
+    assert "tests coverage" in plugin and failures.read(PYTEST, plugin) == both
+    # (shortcut: a titled line a test prints as wide as pytest's still ends the sections - the
+    # later test keeps its summary's reason alone, never another's)
+    titled = PYTEST_BANNER.replace("=" * 80, sep("=", "my report"))
+    assert failures.read(PYTEST, titled)[1] == Failure(
+        "tests/test_banner.py::test_after", None, ["AssertionError: assert 'a' == 'b'"]
     )
 
 
@@ -746,6 +861,7 @@ def test_a_long_hostile_output_is_read_in_little_time():
         "    '=' * 4000 + ' FAILURES ' + '=' * 4000 + '\\n' + '_' * 8000,\n"
         "    '=== FAILURES ===\\n___ t ___\\n' + 'a.py:1' * 2600,\n"
         "    '=== FAILURES ===\\n___ t ___\\n' + ('-' * 40 + '\\n___ x ___\\n') * 300,\n"
+        "    '=== FAILURES ===\\n___ t ___\\n' + '-' * 40 + '\\n' + ('=' * 99 + '\\n') * 150,\n"
         "    'E ' + 'Error:' * 2600,\n"
         "    '1) [p] › a:1:1 › t\\n' * 800,\n"
         "    'Expected' + ' ' * 16000,\n"

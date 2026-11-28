@@ -59,9 +59,13 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   made by a command are not recorded". In a git project such commands count only where git lists
   a file written since the first of them began, or one committed during the turn, and the line
   names them ("… did not record: gen.py - python gen_it.py"): a `python main.py` that only
-  answered changes nothing. A tracked test file such a command deleted is said "Test removed", as
-  one deleted on record is. A turn whose commands only read or ran tests is still a turn that
-  changed nothing.
+  answered changes nothing. The command named is the first of the turn that may have written, with
+  how many more there were ("calc.py - git switch feat/halve (+1 more command)"). Of what the
+  Orchestrator's [git tool](source-control.md#the-orchestrators-git-tool) did, only what changes
+  the project's files counts - a switch to a branch that was there, a pull, a stash -, not a new branch,
+  staging, a commit, a fetch, a push or a pull request. A tracked test file such a command deleted
+  is said "Test removed", as one deleted on record is. A turn whose commands only read or ran tests
+  is still a turn that changed nothing.
 - Where the work now is: in the project, or in the Orchestrator's own working copy (a team's
   branch, or a job while you're away). Work that waits in **Ready for you** is not part of it.
 - Once, after the turn's work is in: the agents run only the tests near their change while
@@ -1119,7 +1123,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
 | – No review: changes made by a command are not recorded | The turn's only change was a command's: there is no diff for a Reviewer to read. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A file git tracks changed while one of KOLONİ's own runs went on - by the run, or by you meanwhile. **Put back** (your click) restores each still as the run left it. |
-| – A command of this turn may have changed files KOLONİ did not record: `files` - `command` | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The tests ran on them. |
+| – A command of this turn may have changed files KOLONİ did not record: `files` - `command` (+2 more commands) | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The first such command of the turn is named, with how many more there were. The tests ran on them. |
 | – Review not run: `why` | It could not look: it failed, it was refused, or the turn's token limit was reached. |
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
 | – No review: After a change is Tests only / the tests still fail / the recipe's own Review step looked it over | Why no Reviewer looked. |
