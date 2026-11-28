@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import earlier
 from app import memory as kept
 from app.agent.cards import _answer, _then, outside_a_copy
 from app.agent.ctx import Ctx
@@ -21,6 +20,7 @@ from app.agent.words import MAX_WHY
 from app.api.usage import month_spend
 from app.copilot_offers import LISTED_REFUSED, offered
 from app.db.models import Agent, Conversation, Message, Provider, Run
+from app.memory import earlier
 from app.model_client import ModelClient, ModelUnavailable, OwnStop
 from app.providers import TIERS, NotListed, allowed, ask_once, list_providers, mode_of, own_request
 from app.serialize import agent_out, run_out

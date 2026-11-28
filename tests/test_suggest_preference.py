@@ -8,8 +8,8 @@ their quote above it, for their Add or Not now."""
 import pytest
 
 from app import memory as kept
-from app import preference_words
 from app.db.models import Message, UserPreferences
+from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_OPEN, NOT_SAID, SUGGESTED_FULL
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

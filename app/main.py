@@ -36,7 +36,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backup as backups
-from app import copies, earlier, models_dev, raw
+from app import copies, models_dev, raw
 from app.agent import (
     AgentRunner,
     recover_copies,
@@ -104,6 +104,7 @@ from app.events import EventBus
 from app.executors.docker import kill_containers
 from app.extensions import mcp_client
 from app.local_server import LocalServer
+from app.memory import earlier
 from app.model_agy import sweep_homes
 from app.model_client import ModelClient
 from app.model_native import sweep_codex_threads, sweep_copilot_homes

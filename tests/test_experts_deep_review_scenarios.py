@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import knowledge
+from app.memory import knowledge
 from app.toolbox import web
 from tests.test_chat_flow import text
 from tests.test_experts_deep_scenarios import FOLDER, PAGE, PRICE, deep, known, pages

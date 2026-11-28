@@ -12,9 +12,9 @@ import pytest
 from sqlalchemy import select
 
 from app import agent as runner
-from app import earlier
 from app import memory as kept
 from app.db.models import Memory, OwnRequest, Project
+from app.memory import earlier
 from app.model_client import ModelUnavailable
 from tests.test_chat_flow import text
 from tests.test_earlier import a_turn, db  # noqa: F401  (a fixture)

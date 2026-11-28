@@ -3,7 +3,7 @@ Nothing is read and nothing leaves this machine: a name is never looked up here.
 
 import pytest
 
-from app import knowledge
+from app.memory import knowledge
 
 
 def kept(*sources: str) -> list[str]:

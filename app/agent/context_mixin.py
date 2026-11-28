@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import attachments, catalog, earlier, knowledge, knows, koloni, models_dev, project_notes
+from app import attachments, catalog, koloni, models_dev
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce, announce_memory
@@ -60,6 +60,7 @@ from app.db.models import (
     project_of,
 )
 from app.executors.host import shell_name, shell_writes
+from app.memory import earlier, knowledge, knows, project_notes
 from app.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.providers import ask_once, list_providers
 from app.shell.commands import recallable

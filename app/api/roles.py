@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import knows
 from app.api import knowledge_page
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.providers import apply_choice
@@ -27,6 +26,7 @@ from app.db.models import (
     Team,
     now,
 )
+from app.memory import knows
 from app.model_client import EFFORTS, ModelUnavailable, OwnStop
 from app.providers import (
     TIERS,

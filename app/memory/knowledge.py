@@ -248,7 +248,7 @@ def local_folder(text: str, root: str | None = None) -> str:
     return str(real)
 
 
-# K-bilgi 6: notes KOLONİ writes from what the user accepts at a turn's end (`app.project_notes`) -
+# K-bilgi 6: notes KOLONİ writes from what the user accepts at a turn's end (`project_notes`) -
 # its knowledge's only source; nothing to learn.
 NOTES = "notes:"
 
@@ -1372,7 +1372,7 @@ def _read_repo(
 ) -> tuple[list, list[dict], int, dict]:
     """`_repo`'s reading of the tree at `clone`; `within`: a local folder's paths as `_counted`
     counted them, the only ones scanned, kept or read (a clone's whole tree was counted)."""
-    from app import code_map  # (it imports this module)
+    from app.memory import code_map  # (it imports this module)
 
     where = f"{folder_of(knowledge)}/{KEPT}"
     _stopped(tries)
@@ -1430,7 +1430,7 @@ def _keep(
     a file's and a folder's) is left out and said. None under a hidden folder or one CLI agents
     load by themselves (`.claude`, `.agents`), nor a path not of plain names. Returns those left
     out, and why."""
-    from app import code_map  # (it imports this module)
+    from app.memory import code_map  # (it imports this module)
 
     kept = _kept_of(root, folder_of(knowledge))
     new, unkept = kept / f"{FILES}.new", []

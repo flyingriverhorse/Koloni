@@ -9,7 +9,7 @@ import json
 import shutil
 from types import SimpleNamespace
 
-from app import knowledge
+from app.memory import knowledge
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import PAY, READS, _learned, _pages, _pid

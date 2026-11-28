@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 import pytest
 from alembic import command as alembic
 
-from app import earlier
 from app import memory as kept
 from app.db.models import (
     Agent,
@@ -26,6 +25,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.memory import earlier
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_recall_scenarios import ORIGIN, project, recalled, turn

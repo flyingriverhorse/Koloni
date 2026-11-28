@@ -1114,7 +1114,7 @@ LEARN_SCHEMA = _fn(
     },
     [],
 )
-# K-bilgi part 3: offered to a role that uses knowledge of the project (`app.knows`), whatever
+# K-bilgi part 3: offered to a role that uses knowledge of the project (`knows`), whatever
 # its opener has: it reads only that knowledge's pages, on this machine.
 LOOKUP_SCHEMA = _fn(
     "lookup",

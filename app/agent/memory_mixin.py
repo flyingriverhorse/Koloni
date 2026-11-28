@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import earlier, injection, knows, koloni, project_map
+from app import injection, koloni, project_map
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
@@ -26,6 +26,7 @@ from app.agent.words import (
     NO_STEPS_LEFT,
 )
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall, now
+from app.memory import earlier, knows
 from app.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import LOOKUP, find_role

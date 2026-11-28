@@ -24,7 +24,8 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from app import knowledge, koloni, project_files
+from app import koloni, project_files
+from app.memory import knowledge
 from app.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
 from app.toolbox import web
 from app.views import Refused

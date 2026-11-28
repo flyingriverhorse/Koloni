@@ -13,7 +13,6 @@ from pydantic import ValidationError
 from sqlalchemy import literal_column, select, text
 from sqlalchemy.orm import Session
 
-from app import knowledge, knows
 from app import memory as kept
 from app.agent.ctx import Ctx
 from app.agent.words import LEADS_LATER
@@ -27,6 +26,7 @@ from app.db.models import (
     Role,
     Run,
 )
+from app.memory import knowledge, knows
 from app.model_client import ModelUnavailable
 from app.providers import NotListed, allowed, ask_once, mode_of
 from app.schemas import Knowledge

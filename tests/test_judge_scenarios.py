@@ -446,10 +446,10 @@ def test_only_the_users_own_page_writes_what_the_check_goes_by():
     assert (
         where(r"\bchange_rules\(")
         == where(r"\bchange_preferences\(")
-        == ["api/memory.py", "memory.py"]
+        == ["api/memory.py", "memory/__init__.py"]
     )
-    assert where(r"(?<!class )UserPreferences\(") == ["memory.py"]
-    assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory.py"]
+    assert where(r"(?<!class )UserPreferences\(") == ["memory/__init__.py"]
+    assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory/__init__.py"]
 
 
 @pytest.mark.no_po

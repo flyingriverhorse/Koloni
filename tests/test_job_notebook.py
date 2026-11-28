@@ -123,8 +123,8 @@ def test_a_turn_belongs_to_its_job_and_its_agents_keep_three_notes_a_turn_there(
 def test_an_agents_note_never_passes_for_the_users(client, project_dir):
     """An agent's note says it is an agent's wherever the notebook goes - a task's message too -
     and that message's notebook is never indexed as the user's words: recall finds it not."""
-    from app import earlier
     from app.db.models import Message
+    from app.memory import earlier
     from app.todo import backlog
 
     pid, (tid,) = setup(client, project_dir, "fix the parser")

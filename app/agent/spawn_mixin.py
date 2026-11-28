@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import copies, git, injection, knowledge, knows, project_map, project_notes
+from app import copies, git, injection, project_map
 from app import memory as kept
 from app.agent.cards import (
     _asked_about,
@@ -80,6 +80,7 @@ from app.db.models import (
 )
 from app.limits import another_account, has_room
 from app.limits import window as limit_window
+from app.memory import knowledge, knows, project_notes
 from app.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.providers import (
     TIERS,

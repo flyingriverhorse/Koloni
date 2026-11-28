@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import copies, knows
+from app import copies
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
@@ -35,6 +35,7 @@ from app.db.models import (
     project_of,
 )
 from app.extensions import mcp_client
+from app.memory import knows
 from app.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here

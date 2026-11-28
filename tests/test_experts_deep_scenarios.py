@@ -11,7 +11,7 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from app import knowledge
+from app.memory import knowledge
 from app.toolbox import web
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN

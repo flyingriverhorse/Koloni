@@ -67,7 +67,7 @@ class Project(Base):
     rules: Mapped[str | None] = mapped_column(Text, default=None)
     # When the rules last changed; None when they never did, or did before this was kept.
     rules_changed_at: Mapped[datetime | None] = mapped_column(default=None)
-    # 0.1.10: the Project notes, the rules' second box (`app.project_notes`): not the user's rules.
+    # 0.1.10: the Project notes, the rules' second box (`project_notes`): not the user's rules.
     project_notes: Mapped[str | None] = mapped_column(Text, default=None)
     # The user's own SearXNG, asked first by `web_search`; and which is tried first after
     # it, the built-in search ("builtin") or a CLI ("cli").

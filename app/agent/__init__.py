@@ -63,8 +63,6 @@ from app import (
     copies,
     git,
     injection,
-    knowledge,
-    knows,
     koloni,
     project_map,
     project_view,
@@ -359,6 +357,7 @@ from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
 from app.limits import at_limit
+from app.memory import knowledge, knows
 from app.model_client import ModelClient, ToolCallRequest
 from app.model_native import Steer
 from app.project_view import standing as standing_files

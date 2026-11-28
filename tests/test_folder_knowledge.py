@@ -15,7 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import git, knowledge, schemas, workspace
+from app import git, schemas, workspace
+from app.memory import knowledge
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import _pid

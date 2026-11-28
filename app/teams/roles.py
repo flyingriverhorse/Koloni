@@ -103,7 +103,7 @@ LEAD = "Lead"
 # role's tools, as `show` is to every agent (`app.agent`), not one a role lists. What it may hold:
 # reading, and talking with the team - no web of its own, no agent or role it opens.
 LEARN = "learn"
-# K-bilgi part 3: offered so too, to any role that uses a knowledge (`app.knows`) - it reads only
+# K-bilgi part 3: offered so too, to any role that uses a knowledge (`knows`) - it reads only
 # that knowledge's pages. Not in `EXPERT_MAY`, as no role lists it.
 LOOKUP = "lookup"
 EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)

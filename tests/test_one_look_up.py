@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import knows
 from app.agent import AgentRunner
+from app.memory import knows
 from app.toolbox.tools import LOOKUP_SCHEMA, RECALL_SCHEMA, ToolError
 
 

@@ -39,7 +39,7 @@ def _project(project_dir) -> str:
 
 
 def test_a_scan_finds_defs_imports_callers_and_tests_and_skips_secrets(project_dir):
-    from app import code_map
+    from app.memory import code_map
 
     root = _project(project_dir)
     record = code_map.scan(root, CODE)
@@ -74,7 +74,7 @@ def test_a_scan_finds_defs_imports_callers_and_tests_and_skips_secrets(project_d
 
 
 def test_a_rescan_reads_only_the_changed_files(monkeypatch, project_dir):
-    from app import code_map
+    from app.memory import code_map
 
     root = _project(project_dir)
     code_map.scan(root, CODE)
@@ -94,7 +94,7 @@ def test_a_rescan_reads_only_the_changed_files(monkeypatch, project_dir):
 
 
 def test_lookup_says_who_calls_a_name_and_where_it_is(project_dir):
-    from app import code_map, knows
+    from app.memory import code_map, knows
 
     root = _project(project_dir)
     code_map.scan(root, CODE)
@@ -149,7 +149,7 @@ def test_the_page_scans_the_code_for_nothing_and_tries_it_with_no_model(make_cli
 def test_a_map_roles_brief_names_the_callers_of_what_its_task_names(
     make_client, wait_run, project_dir
 ):
-    from app import code_map, knows
+    from app.memory import code_map, knows
     from tests.test_spawn import begin, spawn
 
     client, model = make_client(
@@ -192,7 +192,7 @@ def test_a_map_roles_brief_names_the_callers_of_what_its_task_names(
 def test_a_big_python_file_is_read_line_by_line_and_a_generated_one_is_skipped(
     monkeypatch, project_dir
 ):
-    from app import code_map
+    from app.memory import code_map
 
     root = _project(project_dir)
     big = (
@@ -220,7 +220,7 @@ def test_a_big_python_file_is_read_line_by_line_and_a_generated_one_is_skipped(
 
 
 def test_a_graph_not_of_a_scans_shape_is_read_as_none(project_dir):
-    from app import code_map, knows
+    from app.memory import code_map, knows
 
     root = _project(project_dir)
     code = project_dir / ".koloni" / "knowledge" / "code"
@@ -242,7 +242,7 @@ def test_a_graph_not_of_a_scans_shape_is_read_as_none(project_dir):
 def test_a_graph_past_its_cap_keeps_fewer_callers_and_is_read_at_the_next_rescan(
     monkeypatch, project_dir
 ):
-    from app import code_map
+    from app.memory import code_map
 
     root = _project(project_dir)
     (project_dir / "many.py").write_text(
@@ -266,7 +266,7 @@ def test_a_graph_past_its_cap_keeps_fewer_callers_and_is_read_at_the_next_rescan
 
 
 def test_the_topic_code_is_the_scans_and_its_expert_asks_lookup(client, project_dir):
-    from app import code_map, knowledge
+    from app.memory import code_map, knowledge
 
     pid = _pid(client, project_dir)
     taken = client.post(
@@ -287,7 +287,7 @@ def test_the_topic_code_is_the_scans_and_its_expert_asks_lookup(client, project_
 def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir):
     """B-371: a class's methods (`Class.method`, and the bare name), `self.x()` and `this.x()`
     calls as their callers - said "maybe" where two definitions share the name."""
-    from app import code_map, knows
+    from app.memory import code_map, knows
 
     root = _project(project_dir)
     (project_dir / "server.py").write_text(
@@ -344,7 +344,7 @@ def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir
 
 
 def test_a_graph_of_an_older_scan_is_read_again_whole(project_dir):
-    from app import code_map
+    from app.memory import code_map
 
     root = _project(project_dir)
     code_map.scan(root, CODE)

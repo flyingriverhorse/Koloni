@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import copy_git, git, knowledge, knows, koloni, project_files, project_map, shared, views
+from app import copy_git, git, koloni, project_files, project_map, shared, views
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
@@ -33,6 +33,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.memory import knowledge, knows
 from app.schemas import (
     AllowedWebOut,
     ChatRulesOut,

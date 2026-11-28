@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy import select
 
-from app import earlier
 from app import memory as kept
 from app.db.models import Memory, Project
+from app.memory import earlier
 from tests.test_earlier import a_turn
 
 ORIGIN = "http://127.0.0.1:8790"

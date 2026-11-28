@@ -2053,7 +2053,7 @@ class Knowledge(BaseModel):
     weekly: bool = False
     # It may search the web while answering, where its guide and pages have no answer (each
     # search costs); asked as any search is. None (not said): an expert of a topic to research
-    # does (`app.knowledge.checked`).
+    # does (`app.memory.knowledge.checked`).
     search_answering: bool | None = None
 
     @field_validator("topic")

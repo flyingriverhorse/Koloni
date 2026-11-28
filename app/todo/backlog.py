@@ -10,7 +10,7 @@ from collections.abc import Callable
 from sqlalchemy import and_, case, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import copies, earlier
+from app import copies
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
@@ -33,6 +33,7 @@ from app.db.models import (
     now,
 )
 from app.masking import masked
+from app.memory import earlier
 from app.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted

@@ -14,7 +14,7 @@ Contract:
 import asyncio
 import json
 
-from app import knowledge
+from app.memory import knowledge
 from tests.test_experts_research_scenarios import searcher
 from tests.test_experts_scenarios import EXPERT, MD, OPEN, SITE, Site, asker, known, learn
 from tests.test_knowledge_page import expert

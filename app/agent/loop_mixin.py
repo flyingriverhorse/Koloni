@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, or_, select
 
-from app import away, cli_surface, earlier, injection, knowledge, knows, project_map, raw
+from app import away, cli_surface, injection, project_map, raw
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -38,6 +38,7 @@ from app.db.models import (
     now,
 )
 from app.limits import classify
+from app.memory import earlier, knowledge, knows
 from app.model_client import (
     ModelClient,
     ModelInfo,
