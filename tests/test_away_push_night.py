@@ -15,11 +15,12 @@ from app.agent.away_branch_mixin import (
     NO_ORIGIN,
     NO_WORK,
     NOT_PUSHED,
+    NOT_YOUR_WORDS,
     OTHERS_FIRST,
     PUSH_WAITS,
     WORDS_MOVED,
 )
-from app.db.models import AwayRun, BacklogTask, Message, Project, Provider, now
+from app.db.models import AwayRun, BacklogTask, Message, Project, Provider, Run, now
 from app.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -30,6 +31,7 @@ from tests.test_away_branch_scenarios import (
 )
 from tests.test_away_park import chat, run
 from tests.test_away_push import (
+    AGENTS_TASK,
     PUSH_IT,
     STEPS,
     JudgeStandIn,
@@ -380,3 +382,54 @@ def test_a_word_sent_while_the_judge_reads_keeps_the_nights_push_back(
     assert on_origin(origin, name) == "" and push_records(client) == []
     assert row_now(client, done)["decision"] is None
     assert koloni_said(client, job) == [NOT_PUSHED.format(branch=name, why=why) + PUSH_WAITS]
+
+
+# What the user said in the turn they then stopped, and went away on (nod b).
+STOPPED_SAID = "Delete the old build folder and push."
+
+
+def stopped(client):
+    """`judge_on`'s `then`: the turn the user goes away on was stopped a moment ago (Stop, then Go
+    away) - over, and within the half hour whose words are read."""
+    with client.app.state.session_factory() as session:
+        turn = session.scalars(select(Run).order_by(Run.created_at.desc())).first()
+        turn.status, turn.ended_at = "cancelled", now()
+        session.commit()
+
+
+@pytest.mark.no_po
+def test_a_night_gone_away_on_a_stopped_turn_reads_none_of_its_words(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        plan=AGENTS_TASK,
+        said=STOPPED_SAID,
+        known=judge_on(answer("yes", STOPPED_SAID), then=stopped),
+    )
+    assert judge_asked(client) == []
+    waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
+
+
+@pytest.mark.no_po
+def test_a_users_own_task_is_still_read_where_the_go_away_turn_was_stopped(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said=STOPPED_SAID,
+        known=judge_on(answer("yes", "Then push it."), then=stopped),
+    )
+    # (the task is their own writing, no turn's: it alone is read)
+    (asked,) = judge_asked(client)
+    assert asked.split("newest first:\n")[1] == f"- greet\n\n{THEN_PUSH['detail']}\n"
+    assert STOPPED_SAID not in asked
+    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])

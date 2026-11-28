@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import select
 
 from app import judge
+from app.agent.judge_mixin import JudgeMixin
 from app.config import load_settings
 from app.db.models import Message, Project, Provider, Run, now
 from app.main import create_app
@@ -369,3 +370,25 @@ def test_a_second_change_while_the_check_reads_is_the_card(app_with, wait_run, p
     card = carded(client, cid, run_id, wait_run)
     assert card["judged"] is None, card
     assert len(words_asked(asked)) == 2 and executor.started == [], len(words_asked(asked))
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed", "interrupted"])
+def test_a_stopped_turns_words_are_not_shown_to_the_judge(client, project_dir, status):
+    # (nod b: Stop pressed, or a crash - that turn's "push it" is no leave for any judge)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    turns = [("completed", "Tidy the docs."), (status, "Delete the old build folder and push.")]
+    with client.app.state.session_factory() as session:
+        for at, (was, said) in enumerate([*turns, ("running", "Go on.")]):
+            turn = Run(conversation_id=cid, status=was, by_user=True)
+            session.add(turn)
+            session.flush()
+            when = now() + timedelta(seconds=at)  # (each after the one before: never the same)
+            session.add(
+                Message(
+                    conversation_id=cid, run_id=turn.id, role="user", content=said, created_at=when
+                )
+            )
+        session.commit()
+        read = JudgeMixin._users_words(session, cid, None)["message"]
+    assert read == ["Go on.", "Tidy the docs."]

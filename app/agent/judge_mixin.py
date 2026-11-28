@@ -37,17 +37,29 @@ def _names_git(command: str) -> bool:
     )
 
 
+# Nod b (0.1.11): how a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
+# are no leave - stopped (Stop), failed, or cut off by a restart: no judge is shown them
+# (`_users_words`, the night's `_night_words`).
+# shortcut: a stopped turn's prohibition is dropped with its permissions; keep it once the prompt
+# can mark words as "said, not asked" (needs its own measurement). Standing prohibitions belong in
+# the preferences and the project's rules, which are always read.
+NO_LEAVE = ("failed", "cancelled", "interrupted")
+
+
 def words_of_the_turn(session, run_id: str) -> list[str]:
     """K5's reader (`_said_so`): the user's own messages of a turn - the one that started it and
     the words they sent into it (Send now) - newest first, as `judge.asked_for` reads them; never
     an agent's line nor KOLONİ's note (role "agent"). Whose turn it is (`Run.by_user`) its caller
-    asks. Also suggest_preference's (`LeadToolsMixin`): its quote must be of these."""
+    asks. Also suggest_preference's (`LeadToolsMixin`): its quote must be of these. Read by the
+    turn that runs, of its own words, so no status is looked at (`NO_LEAVE`): a Stop cancels it at
+    its next await and a failed or cut-off turn reads nothing more."""
     return [content for _at, content in said_in_turn(session, run_id)]
 
 
 def said_in_turn(session, run_id: str) -> list[tuple[datetime, str]]:
     """`words_of_the_turn`'s, each with when it was written - a job's push puts the user's own
-    task among them by its time (`AwayBranchMixin._words_ask`)."""
+    task among them by its time (`AwayBranchMixin._night_words`, which reads them only of a turn
+    not ended so: `NO_LEAVE`)."""
     found = session.execute(
         select(Message.created_at, Message.content)
         .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
@@ -356,7 +368,8 @@ class JudgeMixin:
     def _users_words(session, cid: str, rules: str | None) -> dict[str, list[str]]:
         """What the judge reads (`judge.said`), each masked: the user's preferences, this
         project's `rules` as saved, and their own messages in chat `cid` - those whose turn the
-        app's own page started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs."""
+        app's own page started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs, nor
+        one of a turn that was stopped or failed (`NO_LEAVE`)."""
         messages = session.scalars(
             select(Message.content)
             .join(Run, Run.id == Message.run_id)
@@ -365,6 +378,7 @@ class JudgeMixin:
                 Message.role == "user",
                 Message.agent_id.is_(None),
                 Run.by_user.is_(True),
+                Run.status.not_in(NO_LEAVE),
             )
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(judge.MOST_MESSAGES)

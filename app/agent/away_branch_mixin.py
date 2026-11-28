@@ -34,7 +34,7 @@ from app import (
 )
 from app.agent.context_mixin import git_prompt
 from app.agent.ctx import Ctx
-from app.agent.judge_mixin import said_in_turn
+from app.agent.judge_mixin import NO_LEAVE, said_in_turn
 from app.agent.merge import _as_branch, _few, _git_parts, _kept_as, _kept_branch, _secret_forms
 from app.agent.story_branch_mixin import branch_there
 from app.agent.words import SECRET_IN_COPY
@@ -579,8 +579,9 @@ class AwayBranchMixin:
         "user": an agent's task is no word of theirs), and what they said in the turn they went
         away on (`AwayRun.run_id`, where the app's own page started it - and only where it still
         ran as the night began, or had ended at most `away_branch.WORDS_STILL_SAID` before: an
-        older turn's "push it" was said of other work) - each its own item, newest first, as the
-        night's question says of them (a word sent later takes one back)."""
+        older turn's "push it" was said of other work -, never one stopped or failed: `NO_LEAVE`)
+        - each its own item, newest first, as the night's question says of them (a word sent later
+        takes one back)."""
         task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
         if task is None or night is None or night.started_at is None:
             return None
@@ -588,10 +589,12 @@ class AwayBranchMixin:
         texts = self._users_words(session, night.conversation_id, project.rules)
         turn = session.get(Run, night.run_id)
         since = night.started_at - away_branch.WORDS_STILL_SAID
-        # (one not ended - and not on record as over either - still ran as the night began)
+        # (one not ended - and not on record as over either - still ran as the night began; one
+        # stopped or failed is no leave, nod b)
         fresh = (
             turn is not None
             and turn.by_user
+            and turn.status not in NO_LEAVE
             and (turn.ended_at >= since if turn.ended_at else turn.status not in backlog.ENDED)
         )
         timed = said_in_turn(session, night.run_id) if fresh else []
