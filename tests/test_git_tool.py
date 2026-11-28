@@ -4,6 +4,7 @@ push to main asked at every level - and done by Source Control's engine. What no
 secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -662,6 +663,58 @@ def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_auto_edit(make_clien
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert (repo / "filter-ran.txt").exists()
     assert "new.dat" in run(repo, "diff", "--cached", "--name-only")
+
+
+@pytest.mark.parametrize(("key", "mode"), [("process", "auto_edit"), ("clean", "full_auto")])
+def test_a_filter_s_stage_is_a_card_for_a_process_driver_and_at_full_auto(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    key,
+    mode,
+):
+    """A long-running `process` driver runs on staging as a clean one does; and the card is asked at
+    Full auto too."""
+    from tests.test_full_auto_harm import why_asked
+
+    run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "new.dat").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": ["new.dat"]}), permission_mode=mode
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- new.dat", "proposed")
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
+def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
+    """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
+    filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off
+    (taking a file out of the index reads none of its bytes)."""
+    run(repo, "switch", "-q", "--orphan", "fresh")
+    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+    (repo / "x.dat").write_text("x\n")
+    (repo / "y.dat").write_text("y\n")
+    run(repo, "add", "x.dat", "y.dat")
+    (repo / "filter-ran.txt").unlink()
+    # (x.dat as it was, but touched: git reads it again where it looks)
+    later = (repo / "x.dat").stat().st_mtime + 5
+    os.utime(repo / "x.dat", (later, later))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "unstage", "paths": ["y.dat"]}),
+        permission_mode="auto_edit",
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Unstaged 1: y.dat"
+    assert not (repo / "filter-ran.txt").exists()
+    assert run(repo, "diff", "--cached", "--name-only").split() == ["x.dat"]
 
 
 def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(

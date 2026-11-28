@@ -253,8 +253,9 @@ def state(project: Path) -> dict | None:
     return {**seen, "under_way": core._under_way(folder), "identity": who}
 
 
-def _done(project: Path, git: str, what: str, paths: list[str], *args: str) -> None:
-    """A git command over paths, read from its stdin (any number of them, any characters)."""
+def _done(project: Path, git: str, what: str, paths: list[str], *args: str, **more: str) -> None:
+    """A git command over paths, read from its stdin (any number of them, any characters).
+    `more`: further variables for its environment."""
     code, out, said = core._fed(
         project,
         git,
@@ -262,6 +263,8 @@ def _done(project: Path, git: str, what: str, paths: list[str], *args: str) -> N
         *args,
         "--pathspec-from-file=-",
         "--pathspec-file-nul",
+        seconds=core.SHORT_SECONDS,
+        **more,
     )
     if code != 0:
         raise core.Refused(f"git {what} failed: {core._text(out, said)[-core.TAIL :]}")
@@ -376,17 +379,23 @@ def stage(
 
 def unstage(project: Path, paths: list[str], no_hooks: Path | None = None) -> None:
     """Take these files out of what is staged (each one `state` lists as staged, or a renamed
-    one's old name); the folder's files stay as they are. `no_hooks`: as `stage`'s."""
+    one's old name); the folder's files stay as they are. `no_hooks`: as `stage`'s - and with no
+    filter of the repository's either: git reads the index's files again as it writes it (all of
+    them at a `reset`, a racily clean one at any write), and a file a clean filter is named for
+    would run it. Taking a file out of the index reads none of its bytes: no filter is needed."""
     paths, _secret = core._listed_in(project, paths, "staged")
     if not paths:
         return
     git, _folder = core.repository(project)
     born = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")[0] == 0
+    off = core._no_filters(project, git, core.SHORT_SECONDS) if no_hooks else {}
     with core._hookless(no_hooks) as hooks:
         if born:
-            core._done(project, git, "restore --staged", paths, *hooks, "restore", "--staged")
+            core._done(
+                project, git, "restore --staged", paths, *hooks, "restore", "--staged", **off
+            )
         else:  # (no commit yet: nothing to restore from - `rm --cached` refuses a changed file)
-            core._done(project, git, "reset", paths, *hooks, "reset", "-q")
+            core._done(project, git, "reset", paths, *hooks, "reset", "-q", **off)
 
 
 def _inside(project: Path, rel: str, last_too: bool = True) -> Path:
