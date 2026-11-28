@@ -182,6 +182,28 @@ test('the project’s git in the top bar, its branch picker, where the work is i
       page.locator('.react-flow__node-agent').filter({ has: page.locator('.node-title', { hasText: name }) }),
     ).toContainText('1 file')
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  // In a narrow window the inspector lies over the page - beside Source Control's strip, not over it: the strip's
+  // button can still be pressed.
+  await page.setViewportSize({ width: 1100, height: 900 })
+  // (Polled: the inspector slides in - 160 ms - and is measured where it comes to rest.)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
+        const [over, strip] = [box('.inspector'), box('.scm-strip')]
+        const position = getComputedStyle(document.querySelector('.inspector') as Element).position
+        return { position, beside: over?.right === strip?.left, edge: strip?.right }
+      }),
+    )
+    .toEqual({ position: 'absolute', beside: true, edge: 1100 })
+  const stripButton = page
+    .getByRole('navigation', { name: 'Side bars' })
+    .getByRole('button', { name: /^Source Control/ })
+  await stripButton.click()
+  await expect(stripButton).toHaveAttribute('aria-pressed', 'true')
+  await stripButton.click()
+  await expect(stripButton).toHaveAttribute('aria-pressed', 'false')
+  await page.setViewportSize({ width: 1440, height: 900 })
   await inspector.getByRole('button', { name: 'Open window' }).click()
   const own = page.getByRole('region', { name: 'Agent window' })
   const copy = own.locator('.working-copy')

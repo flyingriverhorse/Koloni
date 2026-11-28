@@ -620,6 +620,14 @@ test('the top bar has no Ready pill (0.1.11): what the Lead decided for you is t
   expect(document.getElementById('ready-panel')).toBeNull()
   act(() => useApp.getState().showReady(true))
   expect(document.getElementById('ready-panel')).not.toBeNull()
+  // (It was k-vekil-karar's, through the pill: nothing of this chat waits - its list is empty, and what was decided
+  // is one line with the way to its page, not a box of the panel's own.)
+  const panel = within(screen.getByRole('complementary', { name: /^Ready for you/ }))
+  expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeInTheDocument()
+  expect(panel.queryByRole('region', { name: /Decided for you/ })).toBeNull()
+  expect(panel.queryByRole('region', { name: 'Needs your answer' })).toBeNull()
+  expect(panel.getByText('1 thing was decided for you in this project.')).toBeInTheDocument()
+  expect(panel.getByRole('button', { name: 'Open in Ready for you' })).toBeInTheDocument()
   act(() => useApp.getState().showReady(false))
   expect(document.getElementById('ready-panel')).toBeNull()
   // On the Work page the list itself is there: no panel over it.

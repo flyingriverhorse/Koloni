@@ -712,10 +712,14 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   // A switch the server refuses says why where it was clicked; one it makes is the top bar's branch too.
   await userEvent.click(switches[0])
   expect(await within(others).findByRole('alert')).toHaveTextContent('Coder started meanwhile')
+  const ownReads = () => read.mock.calls.filter(([path]) => String(path).endsWith('/git/state')).length
+  const before = ownReads()
   await userEvent.click(within(others).getAllByRole('button', { name: 'Switch to' })[0])
   expect(post).toHaveBeenLastCalledWith('/projects/p/git/switch', { name: 'feature', new: false })
   expect(await screen.findByRole('button', { name: '⑂ feature' })).toBeInTheDocument()
   expect(useApp.getState().gitBranch).toBe('feature')
+  // (on another branch the bar's own lists are others: read again)
+  await waitFor(() => expect(ownReads()).toBeGreaterThan(before))
   expect(within(others).queryByRole('alert')).toBeNull()
   // Not while something holds the project: said in the section, and on its button.
   const why = 'Coder is at work — wait for the turn to end'

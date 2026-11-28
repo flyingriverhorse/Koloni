@@ -25,7 +25,7 @@ question off.
 - **In the chat, what was decided for you**: when things were decided for you in the project and wait
   for your OK, the chat says how many beside its **Chat · Talk · Notes** tabs - "5 decided for you",
   the count **Not seen** lists. Click it to open Ready for you with **Decided for you** in view. A
-  chat with no folder lists its own under **Decided for you**.
+  chat with no folder has no such count: its own are in the panel's **This chat**.
 
 The top bar no longer has a pill for what waits (it said "2 wait" or "5 decided" until 0.1.11): the
 count of what waits is on the rail's **Work**, and "5 decided for you" beside the chat's tabs is now

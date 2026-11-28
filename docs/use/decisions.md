@@ -51,7 +51,8 @@ Choose the period: **Since I left** (since your last ☾ Away began; shown, and 
 the project had one), **Today** (since midnight here) or **Week** (since Monday). **Not seen** lists
 what waits for your OK in the whole project, however old. The chat's "5 decided for you" says the same
 count: **Not seen**'s, of every chat of the project. A chat with no
-folder has no decision log: it lists its own under **Decided for you** in the chat.
+folder has no decision log, and nothing beside its tabs: its own are in the **Ready for you** panel's
+**This chat**, under **Decided for you while you were away**.
 
 Each row says when, who, the chat it is in (or To-do), what was decided, the question, command or task
 it was about, and the reason in quotes. The newest come first. Five rows show, then **Show all**. A
