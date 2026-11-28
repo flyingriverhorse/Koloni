@@ -114,11 +114,11 @@ class AtWorkMixin:
         self._stopped_one: dict[str, str] = {}
         # D1: the API Orchestrator's background spawns answered "started" (`_said_at_once`).
         self._went_on_calls: set[str] = set()
-        # Task 8: its background commands at work, by their call's id: (its turn, its task).
-        self._commands_later: dict[str, tuple[str, asyncio.Task]] = {}
-        # Codex P2 (PR #32): and those of them over, by their call's id: its turn - still read with
-        # command_output from their record till the turn's end (`_shut_door`).
-        self._commands_over: dict[str, str] = {}
+        # Task 8: its background commands at work, by their call's id: (its turn, its agent, its
+        # task) - and those of them over: (its turn, its agent), still read with command_output
+        # from their record till the turn's end (`_shut_door`; Codex P2 on PR #32).
+        self._commands_later: dict[str, tuple[str, str, asyncio.Task]] = {}
+        self._commands_over: dict[str, tuple[str, str]] = {}
         # D2: the user's words sent into a turn that no step of its Orchestrator read yet (by
         # the turn), what wakes its waits for them, the turns whose door is shut, the
         # Orchestrators that answer one now (no writes), and what each was sent at its step.
@@ -176,7 +176,7 @@ class AtWorkMixin:
         its record's result is what it printed once it ends, when a note of KOLONİ's wakes the
         Orchestrator (`team_requests.woken`). Held to the chat's spawn_max_parallel at once (its
         others named); stopped with stop_command, the turn's Stop, and the turn's end."""
-        mine = [one for one, (run, _task) in self._commands_later.items() if run == ctx.run_id]
+        mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
         with self._factory() as session:
             most = settings_of(session, session.get_one(Conversation, ctx.cid)).spawn_max_parallel
         if len(mine) >= most:
@@ -184,12 +184,12 @@ class AtWorkMixin:
         alone = {key: value for key, value in args.items() if key != "background"}
         later = replace(request, arguments=json.dumps(alone))
         task = asyncio.ensure_future(self._command_comes(ctx, call_id, later))
-        self._commands_later[call_id] = (ctx.run_id, task)
+        self._commands_later[call_id] = (ctx.run_id, ctx.agent_id, task)
 
         def over(_done: asyncio.Future) -> None:
             self._commands_later.pop(call_id, None)
             if ctx.run_id not in self._door_shut:  # (one over after `_shut_door`: never kept)
-                self._commands_over[call_id] = ctx.run_id
+                self._commands_over[call_id] = (ctx.run_id, ctx.agent_id)
 
         task.add_done_callback(over)
         self._answers_out.setdefault(ctx.agent_id, []).append(task)
@@ -216,9 +216,10 @@ class AtWorkMixin:
                     or_(Command.tool_call_id == given, Command.id == given),
                 )
             )
-            later = self._commands_later.get(given)
-            if command is None:  # (asked for before it is on record: its check, its card)
-                return (given, None) if later is not None and later[0] == ctx.run_id else None
+            if command is None:  # (not on record: its check yet - or it ended before it was)
+                later, whose = self._commands_later.get(given), (ctx.run_id, ctx.agent_id)
+                mine = later is not None and later[:2] == whose
+                return (given, None) if mine or self._commands_over.get(given) == whose else None
             if command.tool_call_id not in self._commands_later | self._commands_over:
                 return None
             session.expunge(command)
@@ -235,15 +236,20 @@ class AtWorkMixin:
         """command_output and stop_command on one of its background commands (`_serving_call`);
         `waits`: the text command_output waits for in its output first, and how long."""
         call_id, command = found
+        later = self._commands_later.get(call_id)
         if command is None and name == "command_output":
+            if later is None:
+                return f"Command {call_id} ended before it started: its call's result says why."
             return f"Command {call_id} has not started yet: it is being checked, or its card waits."
         if name == "stop_command":
-            if (later := self._commands_later.get(call_id)) is None:
+            if later is None:
                 return f"Command {call_id} has already ended: there is nothing to stop."
-            task = later[1]
+            task = later[2]
             task.cancel()  # (its process, with what it started, ends as the turn's Stop ends one)
             await asyncio.wait({task}, timeout=STOP_WAIT)
             return f"Command {call_id} is stopped."
+        if later is None:  # (over, its output handed already: again only as recall_output would)
+            self._recallable_call(ctx, call_id)
         seen = ""
         if waits is not None:  # (in what it may read: kept, its secrets hidden)
             seen = await command_wait.waited(
@@ -680,17 +686,17 @@ class AtWorkMixin:
         in a turn of their own (`_requeue`); a word about an agent its note was not read of is
         said in the chat. Never raises: the rest of the turn's end goes on."""
         try:
-            unheard = self._unheard.pop(run_id, [])
-            unread = self._told_lead_unread(run_id)
-            self._told_lead.pop(run_id, None)
-            self._word.pop(run_id, None)
             # (Shut for good: a second Stop may leave the turn before it is on record as over.)
             # shortcut: a turn's id stays in the set for KOLONİ's life - drop it once the turn is
             # over on record if that is ever felt.
             self._door_shut.add(run_id)
             self._commands_over = {
-                k: run for k, run in self._commands_over.items() if run != run_id
+                k: whose for k, whose in self._commands_over.items() if whose[0] != run_id
             }
+            unheard = self._unheard.pop(run_id, [])
+            unread = self._told_lead_unread(run_id)
+            self._told_lead.pop(run_id, None)
+            self._word.pop(run_id, None)
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
             for agent_id in mine:
