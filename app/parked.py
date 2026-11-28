@@ -14,7 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import away, backlog, injection
-from app.away_branch import PUSH_WHY
+from app.away_branch import PUSH_WHY, PUSHED_WHY
 from app.cards import REASONS
 from app.commands import _BLOCKS, _parts, _program
 from app.copies import NOT_COPIED
@@ -273,7 +273,13 @@ async def _push_now(
         return done["why"]
     if done["state"] == "rejected":
         return f"Rejected: {row.data.get('branch')} stays as it is"
-    said = f"Pushed {row.data.get('branch')} to origin as {done['sha'][:7]}"
+    return pushed_said(row.data.get("branch"), done)
+
+
+def pushed_said(branch: str | None, done: dict) -> str:
+    """A push row's result once its branch is on origin (`push_away_branch`'s "pushed" or
+    "pull_request") - the user's Run, or the job's own ask as its turn ended."""
+    said = f"Pushed {branch} to origin as {done['sha'][:7]}"
     if done.get("url"):
         said += f"; pull request: {done['url']}"
     return said + (f" ({done['why']})" if done.get("why") else "")
@@ -335,8 +341,8 @@ def closed(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> 
 def _why(row: Parked) -> str:
     """Why it was parked, in KOLONİ's words alone: the card's family (`cards.REASONS`), the
     judge's own sentence; a question's reason, the Orchestrator's, quoted."""
-    if row.kind == "push":
-        return PUSH_WHY
+    if row.kind == "push":  # (never "before you say so" of one KOLONİ pushed itself)
+        return PUSHED_WHY if row.data.get("by") == "koloni" else PUSH_WHY
     if row.kind != "command":
         said = row.data.get("why") or COULD_NOT_ANSWER
         return said if said == COULD_NOT_ANSWER else f"The Orchestrator: {quoted(said)}"
@@ -394,6 +400,7 @@ def waiting(session: Session, night: AwayRun) -> list[dict]:
                 # (a push's: the commit it pushes, sent back with its Run - L9)
                 "tip": row.data.get("tip") if row.kind == "push" else None,
                 "opens_pr": opens_pr if row.kind == "push" else None,
+                "by": row.data.get("by") if row.kind == "push" else None,
                 # (L6: where it would run, the card's own sentence, a file an agent wrote it runs)
                 "place": where(session, row)[0] if row.kind == "command" else None,
                 "danger": row.data.get("danger") or None,

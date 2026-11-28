@@ -1593,10 +1593,12 @@ class CodexNativeClient(CliStepClient):
         turn_id: object = None  # its turn's, while it runs: what a steer is sent into
         deliveries = Deliveries()  # (C2: what is steered into it, till each is settled)
         numbers = itertools.count(4)  # (1 to 3: its start and its turn's)
-        # Its thread's size (its last request's input) and window, as it last said them.
-        size: dict[str, object] = {"used": None, "window": None}
-        compacted = {"by": False}  # (whether it compacted its thread: its own summary, unread)
+        size: dict[str, object] = {"used": None, "window": None}  # (its last input; window)
+        marks = {"compacted": False, "outran": False}  # (its own summary, unread; Codex L2)
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
+
+        def outlived() -> bool:  # (L2: a call of KOLONİ's at work - but a question: none reads it)
+            return any(name not in QUESTIONS for name in server.at_work)
 
         def end_now() -> None:
             if job:
@@ -1716,7 +1718,7 @@ class CodexNativeClient(CliStepClient):
                         elif method == "turn/completed":
                             if params.get("threadId") != thread_id:
                                 continue  # (another thread's: one of its own agents', say)
-                            turn_id = None  # (nothing more is steered into it)
+                            turn_id, marks["outran"] = None, outlived()  # (none steered in now)
                             turn = _dict(params.get("turn"))
                             if turn.get("status") == "completed":
                                 usage = {} if usage is None else usage
@@ -1737,7 +1739,7 @@ class CodexNativeClient(CliStepClient):
                                 # 0.1.8: on the agent's record (measured on 0.164.0: the item, of
                                 # thread/compact/start; that its own compaction says the same is
                                 # not measured) - not a session's, which keeps none.
-                                compacted["by"] = True
+                                marks["compacted"] = True
                                 if not isinstance(self, CodexSessionClient):
                                     line = _copilot_line(
                                         "compaction", CODEX_COMPACTED, server="codex"
@@ -1918,12 +1920,10 @@ class CodexNativeClient(CliStepClient):
             if commentary and not spoke:  # pyrefly: ignore[redundant-condition]  # (set in `read`)
                 await on_text(commentary)
 
-            # Codex L2: a call of KOLONİ's still running when its turn completed is waited for -
-            # said first, so that it goes with its answer - but a question: nobody reads its card.
-            def outlived() -> bool:
-                return any(name not in QUESTIONS for name in server.at_work)
-
-            waited = usage is not None and broke is None and not server.ended and outlived()
+            # L2: read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
+            # bridge brings after turn/completed and over before the CLI ends is seen by neither.
+            marks["outran"] = marks["outran"] or outlived()
+            waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
                 await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
@@ -1937,7 +1937,7 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={"id": thread_id, "kept": not waited and not compacted["by"]}
+                session={"id": thread_id, "kept": not waited and not marks["compacted"]}
                 if isinstance(thread_id, str)
                 else None,
                 context_window=count_of(size["window"]),

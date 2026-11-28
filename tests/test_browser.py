@@ -16,6 +16,7 @@ import pytest
 
 from app import browser, injection
 from app.workspace import Workspace
+from tests.conftest import scaled
 from tests.test_attachment_agents import seeing
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_parallel import until
@@ -341,18 +342,27 @@ def test_the_browser_ends_with_its_agent_and_its_profile_goes(
     assert (project_dir / ".koloni" / "tmp" / "browser").is_dir()
 
 
-@pytest.mark.skipif(
-    browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
-    reason="no Chrome or Edge on this machine",
-)
-@pytest.mark.anyio
-async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(
-    served, tmp_path, monkeypatch
-):
-    # A real Chrome starts in ~1 s; with every core busy (a full verify) it took more than the
-    # 30 s it is given. What it does is tested here, not how fast: it is waited for longer.
+@pytest.fixture
+def chrome_waits(monkeypatch):
+    # A real Chrome starts in ~1 s; with every core busy (a full verify, a CI runner) it took
+    # more than the 30 s it is given. What it does is tested, not how fast: it is waited for
+    # longer.
     monkeypatch.setattr(browser, "START_WAIT", 120.0)
     monkeypatch.setattr(browser, "LOAD_WAIT", 40.0)
+
+
+def REAL(test):
+    """A test on the real Chrome or Edge of this machine (skipped where there is none), with
+    the waits of a busy one (`chrome_waits`)."""
+    return pytest.mark.skipif(
+        browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
+        reason="no Chrome or Edge on this machine",
+    )(pytest.mark.usefixtures("chrome_waits")(test))
+
+
+@REAL
+@pytest.mark.anyio
+async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(served, tmp_path):
     one = browser.Browser(tmp_path / "scratch", "agent1")
     command = browser.find_browser()
     assert command is not None
@@ -381,14 +391,8 @@ async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(
         process = one._process._process  # type: ignore[union-attr]
     finally:
         await one.close()
-    assert await asyncio.wait_for(process.wait(), 10) is not None
+    assert await asyncio.wait_for(process.wait(), scaled(10)) is not None
     assert not one.profile.exists()
-
-
-REAL = pytest.mark.skipif(
-    browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
-    reason="no Chrome or Edge on this machine",
-)
 
 
 @pytest.fixture
@@ -657,9 +661,13 @@ def test_after_a_drop_only_an_open_starts_a_new_browser(
 
 @REAL
 @pytest.mark.anyio
-async def test_the_real_chrome_ends_when_a_page_drops_its_connection(tmp_path, closed_server):
+async def test_the_real_chrome_ends_when_a_page_drops_its_connection(
+    tmp_path, closed_server, monkeypatch
+):
     """Re-review HIGH 1: a console message over max_size dropped the connection; the page's
     POST to a closed port went through afterwards."""
+    # (Its open waits its whole LOAD_WAIT for a page that drops the connection: 43 s at 40.)
+    monkeypatch.setattr(browser, "LOAD_WAIT", 10.0)
     port, asked = closed_server
 
     class Huge(http.server.BaseHTTPRequestHandler):
@@ -685,7 +693,7 @@ async def test_the_real_chrome_ends_when_a_page_drops_its_connection(tmp_path, c
     try:
         with contextlib.suppress(browser.BrowserError):
             await one.open(f"http://127.0.0.1:{page.server_address[1]}/")
-        assert await asyncio.wait_for(process.wait(), 10) is not None
+        assert await asyncio.wait_for(process.wait(), scaled(10)) is not None
         await asyncio.sleep(2.5)  # (past the page's timer)
         assert one.gone and asked == []
         with pytest.raises(browser.BrowserError, match="the browser ended"):
@@ -746,7 +754,9 @@ async def test_the_real_chrome_guards_a_sandboxed_frame_and_answers_a_click_that
         assert (await one.click_at(*await one.point("#b", None, None, None))).startswith(
             "clicked #b"
         )
-        assert asyncio.get_running_loop().time() - started < 5
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
+        # wait - 50 s on Windows CI - stays under what a held click takes)
+        assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
         assert "the page tried to open a window; it was closed" in one.refused()
     finally:
         await one.close()
@@ -812,7 +822,9 @@ async def test_the_real_chrome_dismisses_a_dialog_and_answers_at_once(tmp_path):
             "clicked #b"
         )
         assert (await one.read()).startswith("file:")  # (not held by the dialog)
-        assert asyncio.get_running_loop().time() - started < 5
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
+        # wait - 50 s on Windows CI - stays under what a held click takes)
+        assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
         assert "the page showed a dialog: clicked it; it was dismissed" in one.refused()
     finally:
         await one.close()
@@ -841,3 +853,38 @@ async def test_devtools_active_port_held_open_by_chrome_is_waited_for(fake, tmp_
         assert refused == [0] and one.version == "FakeChrome/1.0"
     finally:
         await one.close()
+
+
+@pytest.mark.anyio
+async def test_close_keeps_trying_to_take_the_profile_away_while_chrome_holds_it(
+    tmp_path, monkeypatch
+):
+    # Chrome's children held its files longer than 2 s on a busy Windows machine.
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    one.profile.mkdir(parents=True)
+    real, tries = browser.shutil.rmtree, []
+
+    def held_for_three(path, ignore_errors):
+        tries.append(path)
+        if len(tries) > 3:
+            real(path)
+
+    monkeypatch.setattr(browser.shutil, "rmtree", held_for_three)
+    await one.close()
+    assert len(tries) == 4 and not one.profile.exists()
+
+
+@pytest.mark.anyio
+async def test_close_gives_up_on_a_profile_held_for_good_and_leaves_it_to_the_sweep(
+    tmp_path, monkeypatch
+):
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    one.profile.mkdir(parents=True)
+    monkeypatch.setattr(browser, "PROFILE_PAUSES", (0.01,) * 5)
+    monkeypatch.setattr(browser.shutil, "rmtree", lambda path, ignore_errors: None)
+    started = asyncio.get_running_loop().time()
+    await one.close()
+    assert one.profile.exists() and asyncio.get_running_loop().time() - started < scaled(5)
+    monkeypatch.undo()
+    browser.sweep(tmp_path / "scratch", set())
+    assert not one.profile.exists()

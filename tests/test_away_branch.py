@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from app import copies, git
+from app.agent.away_branch_mixin import JUDGE_NONE, JUDGE_NOT_ASKED, NAMED_IN_RULES, NOT_JUDGED
 from app.away_branch import LFS, SUBMODULE, mode_of, moved, pushes
 from tests.conftest import scaled
 from tests.test_git_view import run
@@ -341,3 +342,12 @@ def test_moved_counts_a_kolonis_branch_of_another_day():
     assert moved(before, after, {"koloni/x"}) == [
         "Changed outside its branch: koloni/old-1a2b 1111111 → 3333333"
     ]
+
+
+def test_why_a_job_s_push_waits_is_said_truly_of_each_case_it_is_said_in():
+    # (each is said of more than one case: the 28 Nov recheck found them saying less - tests/
+    # test_away_push.py has where each is said)
+    assert "a push or a pull request" in NAMED_IN_RULES
+    assert "could read and find in them" in NOT_JUDGED  # (a no, an unread answer, not yours)
+    assert "just then" in JUDGE_NOT_ASKED and "did not answer" in JUDGE_NOT_ASKED
+    assert "Settings › The app › Agents" in JUDGE_NONE and "measurement" in JUDGE_NONE

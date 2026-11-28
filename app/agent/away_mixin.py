@@ -49,6 +49,7 @@ from app.db.models import (
 )
 from app.model_cli import CliStepClient
 from app.model_native import ClaudeNativeClient, CopilotNativeClient
+from app.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.roles import LEAD, title_of
 from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
@@ -129,9 +130,11 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
     """☾ Away: whether KOLONİ tells the Orchestrator's own calls of its tools from those of a
     sub-agent of its CLI's own - always on a model KOLONİ steps (none such), on Claude Code, whose
     hook names them (`USED_INSIDE`), and since 0.1.11 on Copilot, whose sub-agents' events and
-    requests carry their agentId and who may use none of KOLONİ's tools (`copilot_own_agents`).
+    requests carry their agentId and who may use none of KOLONİ's tools (`copilot_own_agents`) -
+    and Claude Code and Copilot run as a session, whose own tools are all switched off
+    (`ClaudeSessionClient`, `CopilotSessionClient`): they have no sub-agents of their own.
     shortcut: Codex's own sub-agents are switched off, not told apart (`CodexCliClient.NO_AGENTS`):
-    its Go away line takes no task; add it here if they are ever let run."""
+    its Go away line takes no task (nor agy's); add it here if they are ever let run."""
     model = ctx.model
     if not isinstance(model, CliStepClient):
         return True
@@ -140,6 +143,7 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
         and model.command == "claude"
         or isinstance(model, CopilotNativeClient)
         and model.command == "copilot"
+        or isinstance(model, ClaudeSessionClient | CopilotSessionClient)
     )
 
 

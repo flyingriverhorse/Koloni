@@ -48,7 +48,8 @@ class Decision(BaseModel):
     undo: Literal["change", "change_and_redo", "none"]
     undo_reason: str | None  # (where it is "none": why, in plain words)
     # What Change and redo would add to, where it says more than "a new turn": the branch of a job
-    # you pushed ("adds to the branch koloni/… that you pushed"). None: nothing more.
+    # you pushed ("adds to the branch koloni/… that you pushed" - or "that KOLONİ pushed as the job
+    # ended"). None: nothing more.
     undo_note: str | None = None
     # Whether the user said OK to it: a card's answer, a sub-agent opened or not, a command run or
     # not run on their words or refused by the judge, a To-do choice; None for one with no OK (a

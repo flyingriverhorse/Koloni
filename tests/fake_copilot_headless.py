@@ -145,7 +145,17 @@ numbers = iter(range(1000, 10**6))
 
 
 def save() -> None:
-    Path(plan["record"]).write_text(json.dumps(record), encoding="utf-8")
+    # Whole or not at all, as fake_claude_native_cli.py's: a test polling the record (`sent`)
+    # read it between write_text's truncate and its write, and found no JSON (CI, 3.13).
+    kept = Path(plan["record"])
+    writing = kept.with_name(f"{kept.name}.{os.getpid()}.writing")
+    writing.write_text(json.dumps(record), encoding="utf-8")
+    for _ in range(100):
+        try:
+            os.replace(writing, kept)
+            return
+        except PermissionError:  # (on Windows: read just then)
+            time.sleep(0.01)
 
 
 def send(message: dict) -> None:

@@ -263,16 +263,29 @@ def test_on_the_users_own_sign_in_no_thread_is_kept_nor_written(codex, tmp_path)
     assert seen["thread_method"] == "thread/start" and not codex.runtime.exists()
 
 
-def test_a_turn_that_outran_kolonis_call_keeps_no_thread(codex, tmp_path):
+@pytest.mark.parametrize("slow_end", [False, True])
+def test_a_turn_that_outran_kolonis_call_keeps_no_thread(codex, tmp_path, monkeypatch, slow_end):
+    if slow_end:
+        # (CI, 3.14: its CLI took longer to end than the call took to end after its turn - a
+        # busy runner - and the call, over by then, was not seen: its thread was kept.)
+        real = CodexNativeClient._end
+
+        async def ended(*args, **kwargs):
+            await real(*args, **kwargs)
+            await asyncio.sleep(scaled(1.0))
+
+        monkeypatch.setattr(CodexNativeClient, "_end", staticmethod(ended))
     tools = [
         {
             "type": "function",
             "function": {"name": "run_command", "description": "Run.", "parameters": {}},
         }
     ]
-    runs = tmp_path / "runs.log"
+    runs, at_work = tmp_path / "runs.log", tmp_path / "at-work"
 
     async def call(name):
+        # (Its turn goes on once KOLONİ has the call: not ended before the call came, `after`.)
+        at_work.write_text("", encoding="utf-8")
         # On past its turn's end (Codex L2): until it said its turn is over, and a while after.
         for _ in range(int(scaled(30) / 0.02)):
             if runs.exists() and "end" in runs.read_text(encoding="utf-8"):
@@ -282,7 +295,12 @@ def test_a_turn_that_outran_kolonis_call_keeps_no_thread(codex, tmp_path):
         return True, "exit code 0"
 
     script = [
-        {"koloni": "run_command", "args": {"command": "python -u wait.py"}, "pending": True},
+        {
+            "koloni": "run_command",
+            "args": {"command": "python -u wait.py"},
+            "pending": True,
+            "after": str(at_work),
+        },
         {"say": "It is still running."},
     ]
     result, _ = run(codex(script, runs=str(runs)), tmp_path, FIRST, tools=tools, call=call)
