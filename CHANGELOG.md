@@ -68,6 +68,7 @@ How to write an entry (every release looks the same):
 - **Chat**: Checked's "A command of this turn may have changed files KOLONİ did not record: …" names the first command of the turn that may have written, and how many more there were ("calc.py - git switch feat/halve (+1 more command)"). It named only the newest, which could be one that changed nothing - a `git push` after the `git switch` that did ([docs](docs/use/checked.md)).
 - **Agents**: Codex run **Native** with **Sign-in: Its own for KOLONİ** no longer goes on, the next turn, in a thread whose turn ended before one of KOLONİ's tools it called had: whether a call was still at work is read as its turn ends. It was read only once Codex had been ended - seconds later on a busy machine -, and a call that ended meanwhile was missed: the thread, which never saw that call's end, was kept and gone on in, and its answer did not say the turn had waited for the call - that line was missing at any **Sign-in**, and is said now ([docs](docs/models/setup-cli.md#codex)).
 - **Browser**: an agent's headless Chrome profile is now given up to ~10 s (was 2 s) to be taken away when the browser ends, so a busy Windows machine no longer leaves it behind.
+- **Away**: Go away's line now names the Orchestrator's own tasks when it runs on Claude Code or GitHub Copilot CLI as a session (the default), not "Tick the tasks in Change"; Codex and agy still name none.
 
 ### Security
 
