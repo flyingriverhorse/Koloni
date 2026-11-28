@@ -726,3 +726,21 @@ def test_stashes_are_the_user_s_own_and_not_made_under_an_agent_s_work(page, rep
         assert client.post(f"{at}/{path}", json=body).status_code == 403, path
     client.headers["Origin"] = ORIGIN
     assert len(client.get(f"{at}/stashes").json()) == 1
+
+
+# --- history ---------------------------------------------------------------------------------
+
+
+def test_the_branch_s_last_commits_are_read_from_the_page(page, repo):
+    client, at = page
+    (repo / "a.txt").write_bytes(b"x\n")
+    run(repo, "commit", "-q", "-am", "Change a")
+    newest, oldest = client.get(f"{at}/log").json()
+    assert (newest["subject"], newest["author"], newest["parents"]) == (
+        "Change a",
+        "The User",
+        [oldest["sha"]],
+    )
+    assert sorted(newest["refs"]) == ["HEAD", "main"]
+    assert len(client.get(f"{at}/log", params={"most": 1}).json()) == 1
+    assert client.get(f"{at}/log", params={"most": "many"}).status_code == 422

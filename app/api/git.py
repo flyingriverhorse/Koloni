@@ -27,6 +27,7 @@ from app.db.models import Project
 from app.schemas_git import (
     GitCommitIn,
     GitCommitOut,
+    GitCommitRowOut,
     GitDiscardedOut,
     GitDiscardIn,
     GitIdentity,
@@ -345,3 +346,13 @@ async def git_stash_drop(
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         await _done(git.stash_drop, Path(project.root_path), body.sha)
+
+
+# --- history: the last commits HEAD holds, read only -----------------------------------------
+
+
+@router.get(
+    "/log", response_model=list[GitCommitRowOut] | None, dependencies=[Depends(require_origin)]
+)
+def git_log(project_id: str, most: int = 50, session: Session = Depends(get_session)):
+    return git.log(Path(_project(session, project_id).root_path), most)

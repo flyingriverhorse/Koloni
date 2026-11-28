@@ -3137,6 +3137,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/git/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Git Log */
+        get: operations["git_log_api_projects__project_id__git_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/git/pull": {
         parameters: {
             query?: never;
@@ -7582,6 +7599,25 @@ export interface components {
             busy: string | null;
             /** Commit */
             commit: string | null;
+        };
+        /**
+         * GitCommitRowOut
+         * @description One commit of the branch's history (`git.log`): what it says of itself is the
+         *     repository's words, one cut line each.
+         */
+        GitCommitRowOut: {
+            /** At */
+            at: number | null;
+            /** Author */
+            author: string;
+            /** Parents */
+            parents: string[];
+            /** Refs */
+            refs: string[];
+            /** Sha */
+            sha: string;
+            /** Subject */
+            subject: string;
         };
         /**
          * GitDiscardIn
@@ -18175,6 +18211,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_log_api_projects__project_id__git_log_get: {
+        parameters: {
+            query?: {
+                most?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitCommitRowOut"][] | null;
                 };
             };
             /** @description Validation Error */

@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, git_looks, parked, raw, stories
+from app import git, git_looks, injection, parked, raw, stories
 from app.agent.ctx import Ctx
 from app.command_runner import refused_by_rule, rejected
 from app.commands import held_back, web_off_reason
@@ -68,6 +68,7 @@ WENT_WRONG = "KOLONİ could not do it: an error of its own, on its log"
 _REMOTE = re.compile(r"[A-Za-z0-9_][\w.-]*")
 ACTIONS = (
     "status",
+    "log",
     "stage",
     "unstage",
     "commit",
@@ -156,6 +157,25 @@ def _secret_in_push(root: Path, to: dict) -> list[str]:
     return sorted(name for name in names if is_secret(name))
 
 
+LOG_SHOWN = 30
+
+
+def _logged(found: list[dict] | None) -> str:
+    """The branch's last commits as the Orchestrator reads them: id, subject, author, what
+    points at it - a commit's own words in quotes, after the note where they read like orders
+    (`injection.noted`: anyone who can commit writes there)."""
+    if found is None:
+        raise ToolError(git.NO_ANSWER_HERE)
+    if not found:
+        return "No commit yet."
+    rows = [
+        f'{one["sha"][:12]}  "{one["subject"]}" - {one["author"]}'
+        + (f"  [{', '.join(one['refs'])}]" if one["refs"] else "")
+        for one in found
+    ]
+    return injection.noted("\n".join(rows), "agent")
+
+
 def _stashed(found: list[dict] | None) -> str:
     """The stashes as the Orchestrator reads them: each by the id it is brought back or dropped
     by (the first 12 of its commit) and what was said of it."""
@@ -194,6 +214,8 @@ class GitToolMixin:
                 if seen is None:
                     raise ToolError(git.NO_ANSWER_HERE)
                 return "succeeded", _texts(seen)
+            if action == "log":
+                return "succeeded", _logged(await asyncio.to_thread(git.log, root, LOG_SHOWN))
             if action == "stash" and args.get("what") == "list":
                 return "succeeded", _stashed(await asyncio.to_thread(git.stashes, root))
             line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)

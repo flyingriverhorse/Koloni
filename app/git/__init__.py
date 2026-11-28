@@ -543,6 +543,14 @@ from app.git.copies import (  # noqa: E402, F401
     reopen_worktree,
     task_branch,
 )
+from app.git.history import (  # noqa: E402, F401
+    _FIELD,
+    _RECORD,
+    LOG_MOST,
+    NAME_MOST,
+    SUBJECT_MOST,
+    log,
+)
 from app.git.merge import (  # noqa: E402, F401
     GIT_OWN,
     HALF_SAID,

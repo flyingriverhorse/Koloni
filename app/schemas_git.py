@@ -183,3 +183,15 @@ class GitStashPickIn(BaseModel):
 
     sha: str = Field(pattern=r"^[0-9a-f]{40}$")
     pop: bool = False
+
+
+class GitCommitRowOut(BaseModel):
+    """One commit of the branch's history (`git.log`): what it says of itself is the
+    repository's words, one cut line each."""
+
+    sha: str
+    parents: list[str]
+    at: int | None
+    author: str
+    refs: list[str]
+    subject: str

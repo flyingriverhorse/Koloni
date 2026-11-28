@@ -138,7 +138,8 @@ reached through a link out of the project is not staged at all.
 ## The Orchestrator's git tool
 
 In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
-one action a call: `status`, `stage`, `unstage`, `commit`, `branch` (switch to a branch, or make one
+one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `branch`
+(switch to a branch, or make one
 where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`,
 `stash` (save, list, apply, pop, drop)
 (open one of the branch, once it is pushed, with your own `gh`) and `pr_comments` (one pull request's
@@ -154,7 +155,8 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 | **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - and with none of your repository's hooks; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
-`status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
+`status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
+says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a
 command does, with what git said - each secret KOLONİ knows masked. What a commit's hooks, a pull or a
 push run is given the environment a command gets: none of the secret variables you did not pass - but
 a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
