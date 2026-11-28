@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import backlog, stories
 from app.agent import announce
 from app.api.deps import get_session, require_own_origin
 from app.db.models import (
@@ -24,6 +23,7 @@ from app.db.models import (
 from app.schemas import GoalIn, GoalOut, GoalPatch, StoryIn, StoryOut, StoryPatch, TodoTreeOut
 from app.serialize import message_out
 from app.team import quoted
+from app.todo import backlog, stories
 
 router = APIRouter(prefix="/api", tags=["backlog"])
 OWN = [Depends(require_own_origin)]

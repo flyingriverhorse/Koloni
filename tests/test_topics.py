@@ -15,11 +15,11 @@ import pytest
 from alembic import command
 from sqlalchemy import select
 
-from app import topics
 from app.board import PUSHED
 from app.config import load_settings
 from app.db.models import Agent, Run, Topic, now
 from app.main import create_app
+from app.todo import topics
 from app.tools import earlier_line
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

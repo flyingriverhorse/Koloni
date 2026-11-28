@@ -90,7 +90,7 @@ class Ctx:
     # of the agent can be held to what that provider may run now.
     provider_id: str | None = None
     model_name: str | None = None
-    # The agent of an earlier turn of the topic it goes on from (`app.topics`): what
+    # The agent of an earlier turn of the topic it goes on from (`app.todo.topics`): what
     # that one did and said, and the ones before it, is where its history begins.
     continues_id: str | None = None
     # How far its role lets one agent go, as the role stood when it was opened: model

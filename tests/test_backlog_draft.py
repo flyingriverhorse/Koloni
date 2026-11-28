@@ -7,9 +7,9 @@ import json
 import pytest
 from sqlalchemy import delete, select
 
-from app import backlog, stories
 from app.api import backlog as backlog_api
 from app.db import models
+from app.todo import backlog, stories
 from tests.test_backlog import setup
 from tests.test_chat_flow import text
 from tests.test_team import team  # noqa: F401  (a fixture)
@@ -313,7 +313,7 @@ def test_a_tree_is_refused_whole_where_it_reaches_another_project(client, projec
 # process of its own with a time limit, never in the test's own (AGENTS.md: at most ~16 KB in).
 CHILD = """
 import json, sys
-from app import backlog
+from app.todo import backlog
 out = []
 for said in json.loads(sys.stdin.read()):
     try:

@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select, update
 
 from app import (
-    backlog,
     board,
     command_wait,
     copies,
@@ -21,9 +20,7 @@ from app import (
     knows,
     models_dev,
     recipe_run,
-    stories,
     team_requests,
-    topics,
     views,
 )
 from app.agent import message_modes
@@ -54,6 +51,7 @@ from app.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_rol
 from app.schemas import RecipeAgents, RecipeGraph
 from app.serialize import board_post_out, message_out
 from app.team import guide, quoted
+from app.todo import backlog, stories, topics
 from app.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,

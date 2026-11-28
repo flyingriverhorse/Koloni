@@ -13,7 +13,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import away, backlog, injection
+from app import away, injection
 from app.away_branch import PUSH_WHY, PUSHED_WHY
 from app.cards import REASONS
 from app.commands import _BLOCKS, _parts, _program
@@ -31,6 +31,7 @@ from app.db.models import (
     now,
 )
 from app.team import quoted
+from app.todo import backlog
 
 # To the agent whose command was parked (CLI: `deny(text, fixed=True)`).
 PARKED = (

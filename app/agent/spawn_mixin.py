@@ -30,7 +30,6 @@ from app import (
     project_notes,
     recipe_run,
     team_requests,
-    topics,
 )
 from app import memory as kept
 from app.agent.cards import (
@@ -142,6 +141,7 @@ from app.team import (
     would_run,
 )
 from app.team import find as find_entry
+from app.todo import topics
 from app.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
 
 if TYPE_CHECKING:

@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app import backlog, decisions, earlier, stories, topics
+from app import decisions, earlier
 from app.agent import announce
 from app.api.deps import get_session, require_own_origin
 from app.api.recipes import Asked, ask_in_turn, askers, chat_of
@@ -29,6 +29,7 @@ from app.schemas import (
     TodoTreeIn,
 )
 from app.serialize import conversation_out
+from app.todo import backlog, stories, topics
 
 router = APIRouter(prefix="/api", tags=["backlog"])
 OWN = [Depends(require_own_origin)]

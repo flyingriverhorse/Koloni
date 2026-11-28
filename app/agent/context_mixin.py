@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from app import (
     attachments,
-    backlog,
     board,
     browser,
     catalog,
@@ -31,8 +30,6 @@ from app import (
     project_notes,
     proof,
     record,
-    stories,
-    topics,
 )
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
@@ -82,6 +79,7 @@ from app.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.providers import ask_once, list_providers
 from app.roles import LEAD, LEARN, find_role, shown_name, tools_off
 from app.team import asked_how_hard, guide, quoted, would_run
+from app.todo import backlog, stories, topics
 from app.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.workspace import WorkspaceError, in_scratch, never
 

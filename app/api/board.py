@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import and_, func, literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
-from app import backlog, decisions
+from app import decisions
 from app.agent import AGENT_TERMINAL, _line_on_record
 from app.api.deps import get_session
 from app.changes import in_copy
@@ -24,6 +24,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.schemas import BoardOut
+from app.todo import backlog
 
 router = APIRouter(prefix="/api", tags=["board"])
 

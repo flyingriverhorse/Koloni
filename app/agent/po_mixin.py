@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import literal_column, select
 
-from app import backlog, earlier, injection, raw, stories, topics
+from app import earlier, injection, raw
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, announce
 from app.agent.questions_mixin import LEAD_LANGUAGE
@@ -29,6 +29,7 @@ from app.providers import ask_once, mode_of
 from app.roles import LEAD, find_role
 from app.serialize import run_out
 from app.team import Entry, Would, another_account_of, asked_how_hard, quoted, would_run
+from app.todo import backlog, stories, topics
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

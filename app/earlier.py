@@ -29,10 +29,10 @@ from sqlalchemy import bindparam, func, literal_column, select, text
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app import stories
 from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Message, Run
 from app.roles import shown_name
 from app.team import quoted
+from app.todo import stories
 from app.workspace import Workspace, WorkspaceError
 
 logger = logging.getLogger(__name__)

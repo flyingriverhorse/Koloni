@@ -10,7 +10,7 @@ from collections.abc import Callable
 from sqlalchemy import and_, case, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import copies, earlier, stories, topics
+from app import copies, earlier
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
@@ -32,11 +32,12 @@ from app.db.models import (
     new_chat,
     now,
 )
-from app.likeness import alike as alike
 from app.masking import masked
 from app.roles import HIVE_KEEPER
 from app.serialize import conversation_out, message_out, run_out, topic_out
 from app.team import quoted
+from app.todo import stories, topics
+from app.todo.likeness import alike as alike
 
 log = logging.getLogger(__name__)
 PRIORITIES = stories.PRIORITIES

@@ -3,9 +3,10 @@ finished gets one fix round, then is stuck and the next goes on; a limit stops t
 
 from types import SimpleNamespace
 
-from app import agent, backlog
+from app import agent
 from app.db.models import Agent, BacklogTask, Merge, Run
 from app.model_client import ModelUnavailable
+from app.todo import backlog
 from tests.test_backlog import setup
 from tests.test_backlog_auto import auto, run_todo, tasks, until, worked
 from tests.test_chat_flow import text

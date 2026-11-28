@@ -8,13 +8,13 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import select
 
-from app import topics
 from app.config import load_settings
 from app.db.models import Agent, Provider, Role, Run
 from app.main import create_app
 from app.model_native import CopilotNativeClient
 from app.model_session import CopilotSessionClient, why_picked
 from app.team import Entry
+from app.todo import topics
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_copilot_agent import FAKE, HEADLESS, PAGE, start

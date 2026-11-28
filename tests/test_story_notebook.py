@@ -12,9 +12,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app import agent, backlog, stories
+from app import agent
 from app.db.models import BacklogTask, Project, Run, Story, Topic, now
 from app.model_client import ModelUnavailable
+from app.todo import backlog, stories
 from tests.conftest import scaled
 from tests.test_agent_writes import edit, wait_status
 from tests.test_backlog import run_todo, setup
@@ -293,7 +294,7 @@ def test_words_that_hide_a_phrase_or_end_one_at_the_cut_are_left_out():
 
 def test_a_long_note_costs_no_more_than_its_cut():  # (a bomb probe: 16 KB, in a child, timed)
     code = (  # (the second with what nobody sees in it: masked three times - `_masked_line`)
-        "import time; from app import stories; t = time.perf_counter(); z = chr(0x200B); "
+        "import time; from app.todo import stories; t = time.perf_counter(); z = chr(0x200B); "
         "said = [stories._said(one, None) for one in ('-----BEGIN PRIVATE KEY----- ' + 'a b ' * "
         "4000, ('-----BEGIN PRIVATE KEY-----' + z + 'a ') * 540)]; "
         "print(max(len(one or '') for one in said), time.perf_counter() - t)"

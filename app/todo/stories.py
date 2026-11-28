@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import case, func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import injection, raw, topics
+from app import injection, raw
 from app.commands import OutputMask, secret_values
 from app.db.models import (
     Agent,
@@ -29,6 +29,7 @@ from app.db.models import (
     now,
 )
 from app.team import quoted
+from app.todo import topics
 from app.workspace import in_scratch
 
 log = logging.getLogger(__name__)

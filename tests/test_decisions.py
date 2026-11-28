@@ -431,8 +431,9 @@ def test_a_secret_with_a_space_written_across_a_line_break_is_masked(monkeypatch
 
 
 def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
-    from app import backlog, judge, risk_judge
+    from app import judge, risk_judge
     from app.agent.cards import lead_pick
+    from app.todo import backlog
 
     # (A model's JSON as it writes them: "\ud83d" alone - and a pair, an emoji, which stays one.)
     lone, emoji, fffd = "\ud83d", "\U0001f600", "\N{REPLACEMENT CHARACTER}"
@@ -484,8 +485,9 @@ def test_a_record_that_holds_a_lone_surrogate_is_read_everywhere(client, tmp_pat
 
 
 def test_a_reason_is_masked_before_it_is_cut(monkeypatch):
-    from app import backlog, risk_judge
+    from app import risk_judge
     from app.agent.cards import LEAD_WHY_CHARS, lead_pick
+    from app.todo import backlog
 
     monkeypatch.setattr(raw, "_known", lambda fresh=False: raw.spellings([SECRET]))
     why = "w" * 296 + " " + SECRET  # (cut after the mask, nothing of it is left at the edge)
@@ -565,7 +567,7 @@ def test_only_the_newest_are_given_and_it_says_there_were_more(client, tmp_path,
 
 
 def test_a_task_turned_down_that_you_said_ok_to_leaves_the_log(client, tmp_path):
-    from app import backlog
+    from app.todo import backlog
 
     pid, cid = chat(client, tmp_path / "a")
     ids = seed(client, pid, cid)

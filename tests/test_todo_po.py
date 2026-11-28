@@ -13,10 +13,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import agent, backlog
+from app import agent
 from app.agent import po_mixin
 from app.db.models import Agent, BacklogTask, Discussion, Project, Run, Topic
 from app.team import Entry, quoted
+from app.todo import backlog
 from tests.test_away_scenarios import ended as night_over
 from tests.test_away_scenarios import go_away, to_do
 from tests.test_backlog import setup
@@ -586,7 +587,7 @@ def test_markdown_marks_aside_the_source_still_has_to_be_said_and_each_drop_is_l
         }
     )
     noted, many = {}, {}
-    with caplog.at_level("INFO", logger="app.backlog"):
+    with caplog.at_level("INFO", logger="app.todo.backlog"):
         found = backlog.proposed(
             said, sources, ["Fix the parser"], ["Write release notes"], "r-1", noted
         )

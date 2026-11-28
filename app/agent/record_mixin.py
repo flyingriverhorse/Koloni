@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
-from app import away, backlog, board, earlier, git, recipe_run
+from app import away, board, earlier, git, recipe_run
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.words import UNFINISHED
@@ -46,6 +46,7 @@ from app.serialize import (
     tool_call_out,
     web_request_out,
 )
+from app.todo import backlog
 from app.workspace import in_scratch
 
 if TYPE_CHECKING:

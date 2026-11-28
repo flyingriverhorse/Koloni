@@ -4,7 +4,7 @@ end on, the joiners inside a word - and a trigger's name going through it."""
 
 import pytest
 
-from app.topics import one_line, title_from
+from app.todo.topics import one_line, title_from
 
 ZWSP, BOM, LRM, ZWJ, ZWNJ = "​", "﻿", "‎", "‍", "‌"
 LINK = "https://example.com/" + "a" * 60

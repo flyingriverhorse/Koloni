@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import backlog, copies, git, stories
+from app import copies, git
 from app.agent.ctx import Ctx, announce
 from app.agent.merge import _secret_forms
 from app.db.models import Agent, BacklogTask, Run, Story, now
 from app.team import only_in_project
+from app.todo import backlog, stories
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, _LeadTurn

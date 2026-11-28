@@ -82,7 +82,6 @@ from app import (
     signs,
     team_requests,
     test_found,
-    topics,
     views,
     web,
 )
@@ -423,6 +422,7 @@ from app.schemas import (
 )
 from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
 from app.team import Entry, only_in_project, quoted, would_run
+from app.todo import topics
 from app.tools import (
     BACKLOG_TOOLS,
     BROWSER_TOOLS,

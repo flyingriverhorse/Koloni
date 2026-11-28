@@ -375,7 +375,7 @@ class Run(Base):
     unattended: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     trigger_id: Mapped[str | None] = mapped_column(String(32), default=None)
     trigger_name: Mapped[str | None] = mapped_column(String(80), default=None)
-    # The piece of work this turn goes on with (app.topics). None only for a turn that
+    # The piece of work this turn goes on with (app.todo.topics). None only for a turn that
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
@@ -1680,7 +1680,7 @@ class BacklogTask(Base):
     away_why: Mapped[str | None] = mapped_column(Text, default=None)
     # ☾ Away: the chat an agent proposed it in - ticked there in the Away panel. None: the user's.
     proposed_in: Mapped[str | None] = mapped_column(String(32), default=None)
-    # How it stands in its chat's queue (`app.backlog.go_on`): {"after": the ids of the tasks
+    # How it stands in its chat's queue (`app.todo.backlog.go_on`): {"after": the ids of the tasks
     # it waits for (the user's), "place": its place in the queue, "fix": why its fix round is
     # due, "fixed": it had it, "stuck": why it is blocked, "held": Stop everything cut its turn -
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import away, backlog, ci_commands
+from app import away, ci_commands
 from app.agent import TERMINAL
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS
 from app.api.conversations import new_turn, queue_or_start
@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.schemas_at_work import PostMessageOut, RunSpentOut
 from app.serialize import conversation_out, message_out, run_out
+from app.todo import backlog
 from app.tools import ToolError
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])

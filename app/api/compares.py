@@ -11,7 +11,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import topics
 from app.agent import (
     OUTSIDE_A_COPY,
     TERMINAL,
@@ -41,6 +40,7 @@ from app.roles import shown_name
 from app.schemas import CompareChoice, CompareIn, CompareOut, CompareStarted
 from app.serialize import conversation_out, message_out, run_out, topic_out
 from app.team import not_listed
+from app.todo import topics
 from app.workspace import in_scratch
 
 router = APIRouter(prefix="/api", tags=["compares"])

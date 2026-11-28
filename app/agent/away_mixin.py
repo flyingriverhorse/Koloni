@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, backlog, copies, parked
+from app import away, away_branch, copies, parked
 from app.agent.away_branch_mixin import AwayBranchMixin
 from app.agent.ctx import TERMINAL, Ctx, announce, to_its_end
 from app.agent.risk_judge_mixin import (
@@ -53,6 +53,7 @@ from app.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.roles import LEAD, title_of
 from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
+from app.todo import backlog
 from app.tools import ToolError
 from app.workspace import Workspace
 

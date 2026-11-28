@@ -31,7 +31,7 @@ from app.db.models import Agent, BacklogTask, Command, Conversation, Merge, Ques
 from app.db.turn_models import NotedDecision
 from app.judge import whole
 from app.schemas_decisions import Decision, DecisionLink, DecisionLog
-from app.stories import BLANK_LOOKING
+from app.todo.stories import BLANK_LOOKING
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 # Rows, the newest: a night of a long To-do may have more (`DecisionLog.more`). Only those are

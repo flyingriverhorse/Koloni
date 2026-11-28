@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import away_branch, backlog, git, web
+from app import away_branch, git, web
 from app.api.usage import money, month_spend, over_budget, spend
 from app.commands import _words
 from app.db.away_models import Parked
@@ -46,6 +46,7 @@ from app.handoff import ENDED
 from app.roles import LEAD, find_role
 from app.serialize import message_out
 from app.team import quoted, would_run
+from app.todo import backlog
 
 log = logging.getLogger(__name__)
 # No stop time unless the Lead or the user sets one (the user, 6 Nov): the jobs, each held to

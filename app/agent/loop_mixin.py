@@ -20,7 +20,6 @@ from sqlalchemy import func, or_, select
 
 from app import (
     away,
-    backlog,
     cli_surface,
     earlier,
     injection,
@@ -64,6 +63,7 @@ from app.providers import mode_of
 from app.roles import LEARN, LOOKUP, find_role, shown_name
 from app.serialize import agent_out, message_out, run_out
 from app.team import ClosedToAgents, quoted, tier_of
+from app.todo import backlog
 from app.tools import ToolError
 from app.workspace import in_scratch
 

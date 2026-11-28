@@ -7,12 +7,12 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.backlog import LISTED
 from app.model_client import EFFORTS
 from app.providers import CLI_COMMANDS, TIERS
 from app.roles import shown_name
 from app.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
 from app.team import CONVERSATION, describe, quoted, tier_range
+from app.todo.backlog import LISTED
 from app.workspace import (
     HARD_LINK,
     MAX_READ_BYTES,
@@ -875,7 +875,7 @@ _TASK_STORY = {
         "whatever its case, or a new one; leave it out for a task that stands alone.",
     },
 }
-# The project's To-do list (`app.backlog`): what is added or changed waits for the user's word.
+# The project's To-do list (`app.todo.backlog`): what is added or changed waits for the user's word.
 BACKLOG_SCHEMAS = {
     "read_backlog": _fn(
         "read_backlog",

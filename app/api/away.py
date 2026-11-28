@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, away_night, backlog, parked
+from app import away, away_branch, away_night, parked
 from app.agent import announce
 from app.agent.away_branch_mixin import night_base
 from app.api.deps import get_session, require_own_origin
@@ -21,6 +21,7 @@ from app.db.models import AwayRun, BacklogTask, Conversation, Project, Run, now
 from app.schemas import AwayOut
 from app.schemas_away import AwayGoIn
 from app.serialize import message_out
+from app.todo import backlog
 
 router = APIRouter(prefix="/api", tags=["away"])
 OWN = [Depends(require_own_origin)]
