@@ -128,8 +128,8 @@ asked only where that works in the project, with a question of the night's own (
 this work to be pushed, or a pull request opened, once it is done?): it reads those words alone -
 never an agent's, the branch's name or your rules - and a push goes only on its yes resting on
 words of yours that KOLONİ finds, letter for letter, in what you wrote. A model can be wrong or talked round by
-what you wrote yourself (a task that quotes someone else's words): measured with haiku on thirty
-sentences it said yes to one it should not have ([Known limits](../reference/known-limits.md#away-on-a-branch)).
+what you wrote yourself (a task that quotes someone else's words): measured with haiku on the thirty
+sentences its question was worded with it read all rightly, which says little of a sentence it has not seen ([Known limits](../reference/known-limits.md#away-on-a-branch)).
 What a wrong yes sends is only the job's own new `koloni/…` branch on your origin, as one commit,
 never main. With the judge off or not to be asked, the push waits - no pattern
 reads your words in its place -, and a rule or a preference that names a push holds it back

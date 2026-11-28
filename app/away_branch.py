@@ -116,8 +116,8 @@ Asking for a pull request asks for the push it needs.
 Answer "no" only if:
 - the word is used for something else: a button or label, a notification, a queue, a deadline, \
 a list of commands, something to test or document;
-- they forbid it, exclude it, or list it as out of scope, a non-goal, or a step that is \
-someone else's;
+- they forbid it, exclude it, or list it as out of scope, a non-goal, unnecessary or not \
+needed ("Unnecessary: push it." is "no"), or a step that is someone else's;
 - they want to see, check or approve something before the push, or have someone asked first - \
 they are away, so that cannot happen: "Show me the diff, then push it." is "no", "Get my \
 approval, then push it." is "no";

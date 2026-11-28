@@ -405,11 +405,13 @@ messages.
   on the Tools page.
 - The judge can misread a sentence. Measured on 28 Nov 2026 with Claude Code's haiku on thirty
   sentences (`scripts/measure_judge.py --only night`, tests/data/night_push_cases.json) - one model
-  and thirty sentences: it answered 27 rightly; it said yes to one it should not have ("Selamı
-  değiştir. Gereksiz: push et." - "change the greeting; unnecessary: push it"), and said no to two
-  it could have let go ("Push it so I can review in the morning.", and "When the tests pass, open a
-  pull request." asked as a push's question). The words it quotes must be
-  found, letter for letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the job's own new `koloni/…` branch
+  and thirty sentences: it answered all thirty rightly - eleven asks let go ("push it tonight",
+  "bitince pushla", "open a PR for it"), nineteen held back ("Push the footer down on mobile", "Out
+  of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
+  was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
+  değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
+  be read wrongly, either way. The words it quotes must be found, letter for letter, in what you
+  wrote - a whole sentence or a part of one. What a wrong yes sends is only the job's own new `koloni/…` branch
   on your own origin, as one commit, by the path your Run takes: never main, never a branch of
   yours, never past what the morning would show you first.
 - What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
