@@ -46,6 +46,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the line at a chat's top no longer starts "While you were away," - the Orchestrator notes a decision in a turn you watch too: "1 thing was decided for you in this project and 1 waits for you here." ([docs](use/decisions.md)).
 - **Chat**: going away from a chat whose Orchestrator is GitHub Copilot CLI run Native, the Go away line names and takes the tasks the Orchestrator itself put on To-do in that turn, as with Claude Code - it named none ("Tick the tasks to take in Change"); a task one of Copilot's own sub-agents tries to add is refused, as all KOLONİ's tools are to them ([docs](automation/overnight.md)).
 - **Memory**: the hint by a suggested preference on the Memory page said nothing enters your preferences unless you add it - at **New preferences from your words**: **Add them, tell me** the Orchestrator adds a plain rule of yours itself. It now says that a suggestion, the summariser's or the Orchestrator's from your own words, enters only when you add it, and that at Add them, tell me the Orchestrator adds a plain rule itself, with **Undo** in its chat ([docs](memory.md#the-kinds-of-memory)).
+- **Agents**: a test run whose output mentions "command not found" or a missing module is no longer taken for one that could not start when its tests ran and failed: it is "Tests failed" and goes back to the Orchestrator to fix, as any failing run ([docs](use/checked.md#what-each-line-means)).
 
 ### Security
 
