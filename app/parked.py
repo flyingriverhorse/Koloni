@@ -273,7 +273,13 @@ async def _push_now(
         return done["why"]
     if done["state"] == "rejected":
         return f"Rejected: {row.data.get('branch')} stays as it is"
-    said = f"Pushed {row.data.get('branch')} to origin as {done['sha'][:7]}"
+    return pushed_said(row.data.get("branch"), done)
+
+
+def pushed_said(branch: str | None, done: dict) -> str:
+    """A push row's result once its branch is on origin (`push_away_branch`'s "pushed" or
+    "pull_request") - the user's Run, or the job's own ask as its turn ended."""
+    said = f"Pushed {branch} to origin as {done['sha'][:7]}"
     if done.get("url"):
         said += f"; pull request: {done['url']}"
     return said + (f" ({done['why']})" if done.get("why") else "")

@@ -391,6 +391,18 @@ messages.
   replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`) all push - and so does a `pushurl` or a longer
   `pushInsteadOf` of your own. Each of these the agent types itself is refused or asked on a card;
   what a script it runs does is not read.
+- A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
+  goes up as a job ends only where KOLONİ's reader finds a plain sentence of yours that asks for it
+  ("… and push it.", "Open a pull request.", "push et", "PR aç"): a question, a condition, "push it
+  tomorrow", a sentence that names another branch ("push it to main"), or a word of a push in the
+  task or in your last six messages of that chat that does not ask for one leaves it waiting for your
+  Run. A task an agent
+  proposed is never read, though you ticked it; nor is a task longer than 4,000 characters. "Green"
+  needs a test command of yours that passed: a job that changed only documents waits. The pull
+  request's description is KOLONİ's own (the task's title, the changed files, the checks): the title
+  and body the model gave are not used, and the Orchestrator's last answer is not in it. A later turn
+  of the job does not inherit the ask: its second try in the night pushes only where it asks again,
+  and its going-on turn in the morning, the night over, pushes nothing by itself.
 - Before any branch's push - ☾ Away's in the morning, a team's pull request - KOLONİ asks origin
   itself what its branches hold, and never reads your remote-tracking branches (`origin/*`) for it: a
   ref written in your repository (a script's `git update-ref`, a symbolic ref) cannot make your own

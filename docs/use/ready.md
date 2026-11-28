@@ -129,7 +129,9 @@ What waits:
   (**Add** / **Reject**). See [Memory](../memory.md).
 - **Last night**: what the night's jobs parked for you, and the jobs that wait. A job's push comes first:
   **Push** - **Push and open PR** where the project's way is a pull request - or **Not now**; where
-  KOLONİ notes something first, its notes and **Push anyway**. Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
+  KOLONİ notes something first, its notes and **Push anyway**. (A push the job asked for and [your own
+  words asked for](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch), its checks
+  green, went up as the job ended: its row is decided already, with what came of it.) Then each command it parked, **Run** or **Reject**, and each question, its answer - the rows
   of [Waiting for you](../automation/overnight.md#waiting-for-you), decided only once you are back and
   the job is not at work; a row that cannot be decided now says why. A job that waits for something
   else is answered in its chat (**Open its chat to answer**).

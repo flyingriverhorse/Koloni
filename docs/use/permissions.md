@@ -970,9 +970,14 @@ can only read, search and ask you. It cannot write or run anything, at any level
 
 In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
 works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
-`commit` on that branch - runs at every level without a card. Its `git push` never runs: "KOLONİ pushes
-this branch when the user says yes: go on" - the push waits for your **Run** in the morning. Anything
-else of git (switching branches, reset, stash, fetch, config) is parked for you.
+`commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
+it is refused with no card. The push waits for your **Run** in the morning - unless the job's
+Orchestrator asked for it with its git tool, your own words ask for it (the task you wrote, or your
+message in the chat you went away from) and its checks are green: then KOLONİ pushes the branch
+itself as the job's turn ends, the way your Run would
+([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
+opens that: an agent's task, a model's ask alone or checks that are not green leave it waiting.
+Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
 
 KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks

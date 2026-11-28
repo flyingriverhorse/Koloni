@@ -3,6 +3,8 @@ branch of its own, `koloni/<task>`, in a worktree of the project's repository, a
 KOLONİ commits what is left at its end and keeps the worktree for the user's Take in - and, where
 the project has an `origin`, its push waits for the user's Run in the morning (Waiting for you):
 one commit by KOLONİ (`git.push_one`), a pull request where the project's `finish_way` says so.
+0.1.11: where the job's Orchestrator asked for it with the git tool, the user's own words ask for
+it and its checks are green, KOLONİ pushes it the same way as the job's turn ends.
 Nothing goes into the project without the user's Take in (or their own `git merge`).
 
 What is here only reads: which way a job works (`mode_of`), whether a line pushes (`pushes`),
@@ -28,22 +30,32 @@ from app.db.models import Agent, Run
 AWAY_BRANCH_JOB = (
     "The user is away (☾ Away): this is a task of their To-do list, worked through while they "
     "are away. It works on a git branch of its own, {branch}, in a worktree of the project's "
-    "repository: commit there as you go (git add, git commit). Do not push: KOLONİ pushes this "
-    "branch when the user says yes. Nothing of it goes into the project meanwhile - the user "
-    "takes it in when back. Only the files git tracks are here; what git ignores (.env, data, "
-    "build output) is read in the project. What needs the user's word waits for them, and this "
-    "job waits with it while the next one goes on: decide what you can yourself, and end with a "
-    "short report. Where the job needs what is not here, change nothing and end your report "
-    "with the line `Needs the project itself: <what is not here>`: it then waits for the user."
+    "repository: commit there as you go (git add, git commit). Never run git push yourself: "
+    "where the task asks for a push or a pull request, ask for it with the git tool (action push "
+    "or pull_request) - KOLONİ then pushes this branch itself as the turn ends, where the user's "
+    "own words asked for it and its checks have passed; else it waits for the user's yes. "
+    "Nothing of it goes into the project meanwhile - the user takes it in when back. Only the "
+    "files git tracks are here; what git ignores (.env, data, build output) is read in the "
+    "project. What needs the user's word waits for them, and this job waits with it while the "
+    "next one goes on: decide what you can yourself, and end with a short report. Where the job "
+    "needs what is not here, change nothing and end your report with the line `Needs the project "
+    "itself: <what is not here>`: it then waits for the user."
 )
 # A CLI's git section in such a job (`git_prompt`'s place).
 AWAY_GIT = (
     "Git: you work on the branch {branch}, in a worktree of the project's repository. Commit "
-    "there as you go; do not push, switch branches or merge - KOLONİ pushes this branch when the "
-    "user says yes."
+    "there as you go; do not push, switch branches or merge. Where the task asks for a push or a "
+    "pull request, the Orchestrator asks for it with its git tool (action push or pull_request): "
+    "KOLONİ then pushes this branch itself as the turn ends, where the user's own words asked "
+    "for it and its checks have passed - else it waits for the user's yes."
 )
-# What an agent's own `git push` there is answered (no card: the morning asks it once).
-PUSH_REFUSED = "KOLONİ pushes this branch when the user says yes: go on"
+# What an agent's own `git push` there is answered (no card: KOLONİ pushes it, or the morning asks).
+PUSH_REFUSED = (
+    "not with git push: where the task asks for a push or a pull request, the Orchestrator asks "
+    "for it with its git tool (action push or pull_request), and KOLONİ pushes this branch itself "
+    "as the turn ends where the user's own words asked for it and its checks have passed - else "
+    "when the user says yes: go on"
+)
 # Where the job could not be put on its branch after all, as it starts.
 NOT_ON_BRANCH_NOW = "KOLONİ: this job works in a copy, not on a branch: {why}."
 NO_GIT_NOW = "the project is not a git repository now"

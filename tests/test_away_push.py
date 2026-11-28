@@ -12,23 +12,40 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import away_branch, git, parked, raw
-from app.agent.away_branch_mixin import PUSH_CONFIG
+from app import away_branch, decisions, git, parked, raw
+from app.agent.away_branch_mixin import (
+    ASKED,
+    ASKED_PR,
+    CHECKS_NOT_GREEN,
+    NO_ORIGIN,
+    NOT_PUSHED,
+    NOT_YOUR_WORDS,
+    OTHERS_FIRST,
+    PUSH_CONFIG,
+    PUSH_WAITS,
+    PUSHED_AS_ASKED,
+)
+from app.agent.git_tool_mixin import IN_A_COPY
 from app.away_branch import HOOKS_MOVED
 from app.db.models import Agent, McpServer, Provider
 from app.model_client import ModelUnavailable
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (
+    MORNING,
+    ONE,
     branch_night,
+    lead_record,
     name_of,
     origin_of,
     repo,  # noqa: F401  (a fixture)
 )
-from tests.test_away_park import run
-from tests.test_away_scenarios import ORIGIN
-from tests.test_away_waiting import waiting
+from tests.test_away_park import chat, commands_in, run
+from tests.test_away_scenarios import ORIGIN, ended, evening, go_away
+from tests.test_away_waiting import decide, waiting
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
+from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
@@ -631,3 +648,299 @@ def test_a_later_jobs_push_sees_what_an_earlier_job_planted(make_client, wait_ru
         "Changed outside its branch: other refs (replace objects, notes, ...)"
         in (asked.json()["detail"]["notes"])
     )
+
+
+# --- 0.1.11: the job's own ask (the git tool's push / pull_request), done as its turn ends --------
+
+# A task the user wrote on To-do themselves, whose words ask for a push.
+PUSH_IT = {"title": "greet", "detail": "Change the greeting, then commit and push it."}
+OPEN_PR = {"title": "greet", "detail": "Change the greeting. Open a pull request."}
+GREEN = f"{sys.executable} check.py"
+
+
+def git_asks(action="push", id="g1", **more):
+    """The job's Orchestrator calls the git tool."""
+    return step(call("git", {"action": action, **more}, id))
+
+
+def asked_night(
+    make_client,
+    wait_run,
+    repo,
+    steps,
+    task=PUSH_IT,
+    said=None,
+    before=None,
+    known=None,
+    plan=ONE,
+    origin=True,
+    check_command=GREEN,
+    rules=None,
+):
+    """A night whose one job plays `steps`, main on a bare origin (not `origin`: no remote): the
+    job is `task`, written by the user on To-do themselves - or, None, the Orchestrator's own
+    proposal (`plan`'s: an agent's task). `said`: one more message of the user's in the chat they
+    go away from; `rules`: the project's, saved by them; `known`: done to the client before they
+    go (a secret saved). (client, the night, the job, origin)."""
+    bare = origin_of(repo) if origin else None
+    if before is not None:
+        before(repo)
+    project = {"lead_work": "itself", **({"check_command": check_command} if check_command else {})}
+    client, _model, pid, cid, run_id = evening(
+        make_client, repo, [*([text("noted")] if said else []), *steps], plan=plan, **project
+    )
+    wait_run(client, cid, run_id)
+    if said:
+        sent = client.post(f"/api/conversations/{cid}/messages", json={"content": said})
+        wait_run(client, cid, sent.json()["run"]["id"])
+    picked = {}
+    if task is not None:
+        made = client.post(f"/api/projects/{pid}/backlog", json=task)
+        assert made.status_code == 201, made.text
+        picked = {"task_ids": [made.json()["id"]]}
+    if rules:
+        saved = client.put(f"/api/projects/{pid}/rules", json={"rules": rules}, headers=ORIGIN)
+        assert saved.status_code == 200, saved.text
+    if known is not None:
+        known(client)
+    assert go_away(client, cid, **picked).status_code == 200
+    done = ended(client, pid)
+    (job,) = done["jobs"]
+    return client, done, job, bare
+
+
+def koloni_said(client, job):
+    """KOLONİ's own lines in the job's chat."""
+    messages = chat(client, job["conversation_id"])["messages"]
+    return [one["content"] for one in messages if one["role"] == "koloni"]
+
+
+def git_calls(client, job):
+    """(status, result) of each call of the git tool in the job's chat."""
+    calls = chat(client, job["conversation_id"])["tool_calls"]
+    return [(one["status"], one["result"]) for one in calls if one["name"] == "git"]
+
+
+def push_records(client):
+    with client.app.state.session_factory() as session:
+        return [
+            agent.copy["away"]["push"]
+            for agent in session.scalars(select(Agent))
+            if "push" in ((agent.copy or {}).get("away") or {})
+        ]
+
+
+def not_the_projects(_root):
+    raise AssertionError("a job's ask never reads the project's own checkout")
+
+
+def waits_unpushed(client, done, job, origin):
+    """Nothing of the job's is on origin, and its push row waits for the user as it did."""
+    row = row_now(client, done)
+    assert row["decision"] is None and row["closed"] is None, row
+    assert on_origin(origin, job["branch"]["name"]) == ""
+    return row
+
+
+def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
+    make_client, wait_run, repo, monkeypatch
+):
+    monkeypatch.setattr(git, "target", not_the_projects)
+    main = git_run(repo, "rev-parse", "main")
+    steps = [git_asks(), git_asks("commit", "g2", message="mine"), *STEPS]
+    client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
+    name, tip, cid = job["branch"]["name"], job["branch"]["tip"], job["conversation_id"]
+    # the tool only took the ask: no card, no command, nothing promised - and no other action
+    assert git_calls(client, job) == [
+        ("succeeded", ASKED.format(branch=name)),
+        ("failed", f"error: {IN_A_COPY}"),
+    ]
+    assert not [one for one in commands_in(client, cid) if one["command"].startswith("git")]
+    # ...and as the turn ended KOLONİ pushed the branch: ONE commit of its own, on origin's main
+    sha = git_run(origin, "rev-parse", f"refs/heads/{name}")
+    assert git_run(origin, "rev-parse", f"{sha}^{{tree}}") == git_run(
+        repo, "rev-parse", f"{tip}^{{tree}}"
+    )
+    assert git_run(origin, "log", "-1", "--format=%ae %P", sha) == f"koloni@localhost {main}"
+    # the morning sees it as a row the user said Run on: decided, with what came of it
+    row = row_now(client, done)
+    assert (row["decision"], row["result"]) == ("run", f"Pushed {name} to origin as {sha[:7]}")
+    assert [(one["state"], one["sha"]) for one in push_records(client)] == [("pushed", sha)]
+    assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
+    with client.app.state.session_factory() as session:
+        assert decisions._pushed(session, cid) == f"adds to the branch {name} that you pushed"
+    # the project's own checkout is as it was; the branch and its worktree stay for Take in
+    assert git_run(repo, "rev-parse", "main") == main
+    assert git_run(repo, "symbolic-ref", "--short", "HEAD") == "main"
+    assert git_run(repo, "rev-parse", name) == tip and job["kept"]
+
+
+def test_not_asked_by_the_job_the_push_waits_as_it_did(make_client, wait_run, repo):
+    client, done, job, origin = asked_night(make_client, wait_run, repo, STEPS)
+    row = waits_unpushed(client, done, job, origin)
+    assert row["result"] is None and push_records(client) == [] and koloni_said(client, job) == []
+    assert push(client, done, row).status_code == 200  # (the user's Run, as ever)
+    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+AGENTS_TASK = {"jobs": [{"title": "Change the greeting and push it"}], "kept_out": []}
+
+
+@pytest.mark.parametrize(
+    ("task", "plan", "said"),
+    [
+        (None, AGENTS_TASK, None),
+        ({"title": "greet", "detail": "Change the greeting."}, ONE, None),
+        (PUSH_IT, ONE, "Do the list. Do not push anything."),
+    ],
+    ids=["an_agents_task", "no_word_of_a_push", "a_message_says_no"],
+)
+def test_the_jobs_ask_alone_pushes_nothing_where_your_own_words_do_not_ask(
+    make_client, wait_run, repo, task, plan, said
+):
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], task=task, plan=plan, said=said
+    )
+    assert git_calls(client, job)[0][0] == "succeeded"
+    row = waits_unpushed(client, done, job, origin)
+    assert row["result"] is None and push_records(client) == []
+    why = NOT_YOUR_WORDS.format(what="push")
+    assert koloni_said(client, job) == [
+        NOT_PUSHED.format(branch=job["branch"]["name"], why=why) + PUSH_WAITS
+    ]
+
+
+def test_your_message_in_the_chat_you_went_away_from_asks_too(make_client, wait_run, repo):
+    said = "Work through the To-do list and push what you finish."
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], task=None, said=said
+    )
+    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+def test_checks_not_green_the_push_waits_and_the_chat_says_so(make_client, wait_run, repo):
+    # (no test command of the user's: the checks are "not complete" - never a guess)
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], check_command=None
+    )
+    assert job["branch"]["checks"] != "green"
+    waits_unpushed(client, done, job, origin)
+    why = CHECKS_NOT_GREEN.format(verdict=job["branch"]["checks"])
+    assert koloni_said(client, job) == [
+        NOT_PUSHED.format(branch=job["branch"]["name"], why=why) + PUSH_WAITS
+    ]
+
+
+@pytest.mark.parametrize(
+    ("task", "action", "rules", "came"),
+    [
+        (OPEN_PR, "pull_request", None, "pull_request"),
+        (PUSH_IT, "pull_request", None, "pushed"),  # (their words ask for a push alone)
+        (OPEN_PR, "push", None, "pushed"),  # (a pull request's words cover its push)
+        (OPEN_PR, "pull_request", "Never push.", None),  # (...not where a rule of theirs says no)
+    ],
+    ids=["a_pull_request", "words_of_a_push_alone", "asked_a_push_alone", "a_rule_says_no"],
+)
+def test_a_pull_request_only_where_the_job_and_your_words_both_ask_for_one(
+    make_client, wait_run, repo, monkeypatch, task, action, rules, came
+):
+    opened = []
+    monkeypatch.setattr(git, "pr_ready", lambda project: ("owner/repo", None))
+    monkeypatch.setattr(
+        git, "open_pr", lambda *args: opened.append(args[1:5]) or "https://github.com/o/r/pull/7"
+    )
+    asks = git_asks(action, title="The model's title", body="The model's body")
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [asks, *STEPS], task=task, rules=rules
+    )
+    name = job["branch"]["name"]
+    ((status, told),) = git_calls(client, job)
+    assert status == "succeeded" and told.endswith(ASKED_PR) == (action == "pull_request")
+    if came is None:
+        waits_unpushed(client, done, job, origin)
+        assert opened == [] and push_records(client) == []
+        return
+    row = row_now(client, done)
+    assert row["decision"] == "run" and on_origin(origin, name)
+    assert [one["state"] for one in push_records(client)] == [came]
+    # (once, of the job's branch into the project's, titled by the task - never the model's words)
+    assert opened == ([("owner/repo", name, "main", "greet")] if came == "pull_request" else [])
+    assert row["result"].endswith("pull request: https://github.com/o/r/pull/7") == bool(opened)
+
+
+def test_a_secret_its_agent_committed_is_refused_and_the_push_waits(make_client, wait_run, repo):
+    secret = "tok-0123456789abcdef-kept-by-koloni"
+
+    def known(client):
+        kept_as_an_mcp_value(client, secret)
+        raw.read_again()
+
+    steps = [
+        git_asks(),
+        edit(),
+        write("prov.txt", f"token = {secret}\n", "w1"),
+        run("git add prov.txt", "c1"),
+        run("git commit -m prov", "c2"),
+        write("new.txt", "new\n", "w2"),
+        text("one done"),
+    ]
+    client, done, job, origin = asked_night(make_client, wait_run, repo, steps, known=known)
+    row = waits_unpushed(client, done, job, origin)
+    assert "prov.txt on the branch holds a secret KOLONİ knows" in row["result"], row
+    assert [one["state"] for one in push_records(client)] == ["refused"]
+    assert koloni_said(client, job)[-1] == f"KOLONİ: {row['result']}.{PUSH_WAITS}"
+
+
+def test_what_the_morning_would_note_first_is_not_pushed_past(make_client, wait_run, repo):
+    def dirty(repo):
+        (repo / "mine.txt").write_text("USER-UNCOMMITTED\n")
+
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], before=dirty
+    )
+    row = waits_unpushed(client, done, job, origin)
+    assert row["result"] is None and push_records(client) == []
+    (line,) = koloni_said(client, job)
+    assert "you are asked first: " in line and "began from your folder" in line
+    assert line.endswith(PUSH_WAITS)
+    # (the user's Run notes the same, and Run anyway pushes it - never their own file)
+    assert push_through(client, done, row).status_code == 200
+    sent = git_run(origin, "ls-tree", "-r", "--name-only", f"refs/heads/{job['branch']['name']}")
+    assert "new.txt" in sent.split() and "mine.txt" not in sent.split()
+
+
+def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_going_on_turn(
+    make_client, wait_run, repo
+):
+    steps = [
+        git_asks(),
+        edit(),
+        run(MORNING, "c1"),
+        text("one done"),
+        write("later.txt", "later\n"),  # (the going-on turn, the user back)
+        text("went on"),
+    ]
+    client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
+    name, cid = job["branch"]["name"], job["conversation_id"]
+    assert (job["state"], job["why"]) == ("waits", "1 parked")
+    assert koloni_said(client, job)[-1] == (
+        NOT_PUSHED.format(branch=name, why=OTHERS_FIRST) + PUSH_WAITS
+    )
+    assert on_origin(origin, name) == ""
+    (line,) = [one for one in waiting(client, done["id"]) if one["kind"] == "command"]
+    assert decide(client, done["id"], line["id"], "run").status_code == 200
+    until(lambda: len(chat(client, cid)["runs"]) == 2)
+    until(lambda: chat(client, cid)["runs"][1]["status"] == "completed")
+    # (the ask was its turn's own: the going-on turn, which did not ask, pushes nothing)
+    assert "asked" not in lead_record(client, cid)["away"]
+    assert git_run(repo, "show", f"{name}:later.txt") == "later"
+    waits_unpushed(client, done, job, origin)
+
+
+def test_with_no_origin_the_jobs_ask_is_told_so(make_client, wait_run, repo):
+    client, _done, job, _origin = asked_night(
+        make_client, wait_run, repo, [git_asks(), *STEPS], origin=False
+    )
+    assert job["mode"] == "branch"
+    assert git_calls(client, job) == [("failed", f"error: {NO_ORIGIN}")]
+    assert koloni_said(client, job) == []

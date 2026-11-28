@@ -100,15 +100,36 @@ every job:
 |---|---|---|
 | No git; a folder inside a repository; HEAD on no branch; no commit yet; a merge or rebase under way; a git submodule; files in Git LFS | works in a copy, as above | **Take in**; its row says "In a copy: …" and why |
 | A git repository with no remote called `origin` | works on its branch, commits there | "No remote: merge it with git, or Take in." |
-| A git repository with an `origin` | works on its branch, commits there | its **push** waits under [Waiting for you](#waiting-for-you) |
+| A git repository with an `origin` | works on its branch, commits there | its **push** waits under [Waiting for you](#waiting-for-you) - or is done already, where [your own words asked for it](#in-a-git-repository-each-job-on-its-own-branch) |
 
-- **Its first message** says so: the branch's name, commit as you go, do not push - KOLONİ pushes this
-  branch when you say yes. A CLI's instructions say the same. Only the files git tracks are in the
+- **Its first message** says so: the branch's name, commit as you go, never `git push` yourself -
+  where the task asks for a push or a pull request, ask for it with the git tool, and KOLONİ pushes
+  the branch itself. A CLI's instructions say the same. Only the files git tracks are in the
   worktree; what git ignores (`.env`, data, build output) is read in the project.
 - **Its git:** `git status`, `diff`, `log`, `add` and `commit` on its own branch run without a card. Its
-  own `git push` is refused with "KOLONİ pushes this branch when the user says yes: go on" - no card,
-  nothing parked. What reaches the rest of your repository (switching branches, reset, stash, fetch,
-  config) is parked for you as any card is.
+  own `git push` in a shell is refused ("not with git push: where the task asks for a push or a pull
+  request, the Orchestrator asks for it with its git tool …") - no card, nothing parked. What reaches
+  the rest of your repository (switching branches, reset, stash, fetch, config) is parked for you as
+  any card is.
+- **A push you asked for in your own words**
+  (since 0.1.11) is done as the job's turn ends, without waiting for the morning. Three things must
+  all hold. The job's Orchestrator asked for it with its git tool (`push` or `pull_request`: the tool
+  only notes the ask - no card, nothing pushed then). Your own words ask for it: the task you wrote
+  on To-do yourself (its title and detail - a task an agent proposed is never your word, whatever it
+  says), or your own messages in the chat you went away from ("… and push it", "Open a pull
+  request."); a sentence of yours that names a push and does not ask for one ("Do not push
+  anything."), a preference or a project rule against it, leaves it waiting. And the turn completed
+  with KOLONİ's checks **green** - not red, not "not complete" (no test command, only documents
+  changed). Then KOLONİ pushes exactly as your **Run** in the morning would - one commit of its own,
+  the same look for secrets and at origin, none of your repository's hooks - and the row under
+  [Waiting for you](#waiting-for-you) is already decided: "Pushed koloni/fix-login-3f2a to origin as
+  3c4d5e6" ("; pull request: …" where you and the job both asked for one; KOLONİ writes it - the
+  title is the task's, never the model's). In every other case nothing goes up and the row waits for
+  you as before; the job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's
+  turn ended - its checks are not complete. Its push waits for you under Waiting for you."). Whatever
+  the morning's Run would show you first (commits of yours not on origin, git's config changed, a
+  place you kept out) is never pushed past: it waits. So does a job with a command or a question
+  parked for you.
 - **A script's push** - a test or a build step that runs `git push` - fails inside the job's worktree:
   KOLONİ starts its commands with git set to push nowhere (a fetch still works). That is a safeguard,
   not a wall: see [Known limits](../reference/known-limits.md#away-on-a-branch).
@@ -339,7 +360,9 @@ of all), on the summary and on the report.
   in), its work kept for your Take in - at Full auto too - and the judge looks at its
   commands. It does not start where the project is over its monthly budget: the job then waits with
   why. A message of yours in that chat meanwhile waits behind it.
-- **A job's push** (a git repository with an `origin`): "Push koloni/fix-login-3f2a to origin
+- **A job's push** (a git repository with an `origin`; not one KOLONİ did already because [your own
+  words asked for it](#in-a-git-repository-each-job-on-its-own-branch) - that row is decided, with what came of
+  it): "Push koloni/fix-login-3f2a to origin
   (github.com/…) — one commit by KOLONİ, 5 files · checks ✓ at 3c4d5e6", and "· opens a pull request
   into main" where the project's **How a team's finished branch reaches yours** is **Open a pull
   request** ([Settings](../settings.md)). **Run** pushes the

@@ -117,7 +117,12 @@ In a git repository a job works on a branch of its own in a worktree of your rep
 its `.git` is yours. Its own `git push` is refused; what reaches the rest of your repository is
 parked. A script's push is set to fail there (git's `pushInsteadOf`), your branches, stash, tags,
 remotes and git's config are compared before and after the job, and its push in the morning goes up
-only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's - none
+only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's.
+Since 0.1.11 the same push is done as the job ends where three things hold together: the job's
+Orchestrator asked for it with its git tool, your own words ask for it - the task you wrote yourself
+or your own message in the chat you went away from, read by KOLONİ's own reader, never by a model;
+an agent's task, a tool's result or a file is no word of yours - and KOLONİ's checks are green. What
+your Run would show you first is never pushed past: it waits for you. None
 of these is a wall: a script in the job reaches your repository as you could. See
 [Known limits](../reference/known-limits.md#away-on-a-branch).
 

@@ -186,6 +186,13 @@ What no level and no word of yours opens for the tool:
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed while its card
   waited, and a branch or remote whose name is not a plain name is yours to push.
+- In a turn that works in a copy of the project (a To-do task's, a recipe's, a ☾ Away job's) the tool
+  does nothing to your repository: "git is not available in a turn that works in a copy …". One
+  exception, since 0.1.11: in a ☾ Away job on its own branch `push` and `pull_request` are taken as an
+  ask - nothing is done then, no card - and KOLONİ pushes the job's branch itself as the turn ends,
+  where your own words (the task you wrote, or your message in the chat you went away from) ask for
+  it and its checks are green; otherwise its push waits for you
+  ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
   own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
   and, where there is a description, `--body=(N characters, not shown here)`: the description itself is
