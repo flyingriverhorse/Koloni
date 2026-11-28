@@ -856,6 +856,45 @@ def test_where_a_filter_is_attached_a_commit_a_stash_and_a_new_branch_are_cards_
     assert not (repo / "filter-ran.txt").exists()
 
 
+@pytest.mark.parametrize("committed", [False, True])
+def test_a_switch_where_a_gitattributes_changed_is_a_card_if_it_names_a_filter(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    committed,
+):
+    """A switch to a branch that is there writes its files through the filters their attributes
+    name - attributes an agent may have written into the folder. Where a `.gitattributes` is changed
+    or new there and names a driver for a file, the switch is a card at every level; attributes
+    as committed (Git LFS's) ask nothing."""
+    from tests.test_full_auto_harm import why_asked
+
+    for key in ("clean", "smudge"):
+        run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
+    run(repo, "switch", "-q", "-c", "other")
+    (repo / "a.txt").write_text("two two\n")
+    run(repo, "commit", "-q", "-a", "-m", "two")
+    run(repo, "switch", "-q", "main")
+    (repo / ".gitattributes").write_text("a.txt filter=mark\n")
+    if committed:
+        run(repo, "add", ".gitattributes")
+        run(repo, "commit", "-q", "-m", "attributes")
+    (repo / "filter-ran.txt").unlink(missing_ok=True)
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "branch", "name": "other"})
+    )
+    if committed:
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
+        return
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git switch other", "proposed")
+    ]
+    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    assert not (repo / "filter-ran.txt").exists()
+
+
 def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
     """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
     filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off

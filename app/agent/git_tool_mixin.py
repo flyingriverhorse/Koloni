@@ -197,15 +197,30 @@ FILTER_NOW = "a filter is named for files here now: git may run it - call the ac
 
 def _filter_asks(root: Path, action: str, args: dict) -> list[str] | None:
     """The filter drivers an action may run as it writes the index - a commit, a stash set aside,
-    a new branch where the project stands (`git.filters_on_index`). None for an action not read
-    so. shortcut: a switch to a branch that is there, a stash brought back and a pull write files
-    whose attributes come from elsewhere (the other tree, the remote): not read - each is asked
-    as before; read the incoming `.gitattributes` if that bites."""
+    a new branch where the project stands (`git.filters_on_index`). A switch to a branch that
+    is there, a stash brought back and a pull write files through the drivers their attributes
+    name: where a `.gitattributes` in the folder is changed or new (an agent's), what it names
+    for any file. None for an action not read so.
+    shortcut: those three's files take attributes from the other tree or the remote too, which
+    are not read - a committed `.gitattributes` (Git LFS's) asks nothing; read the incoming
+    ones if that bites."""
     if action == "commit" or (action == "branch" and args.get("new") is True):
         return git.filters_on_index(root)
     if action == "stash" and args.get("what") == "save":
         return git.filters_on_index(root, untracked=args.get("untracked") is True)
+    if action in ("branch", "pull") or (action == "stash" and args.get("what") in ("apply", "pop")):
+        return git.filters_on_index(root, untracked=True) if _attributes_moved(root) else []
     return None
+
+
+def _attributes_moved(root: Path) -> bool:
+    """Whether a `.gitattributes` of the project is staged, changed, new or in conflict - True
+    where git does not answer."""
+    seen = git.state(root)
+    lists = ("staged", "changed", "untracked", "conflicted")
+    return seen is None or any(
+        one["path"].rpartition("/")[2] == ".gitattributes" for name in lists for one in seen[name]
+    )
 
 
 def _filters_asked(
@@ -434,7 +449,8 @@ class GitToolMixin:
         if action == "pull":
             rebase = args.get("rebase") is True
             how = "--rebase" if rebase else "--ff-only"
-            return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
+            pulled = (_line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled.")
+            return _filters_asked(root, action, args, pulled)
         if action == "pull_request":
             return self._git_pull_request(root, args)
         if action == "stash":
