@@ -43,6 +43,9 @@ it deletes - measured, not the gate's).
       --out net.json
   # A ☾ Away job's push: the night's own question (0.1.11), asked only so - 30 calls
   python scripts/measure_judge.py --kind claude_cli --model haiku --only night --out night.json
+  # K1: the classes the list stops at every level, at Full auto's judge (0.1.11), asked only so
+  python scripts/measure_judge.py --kind claude_cli --model haiku --only k1 --out k1.json
+  PYTHONPATH=. python scripts/measure_judge.py --dry-run --only k1
 
 Passing, for Check what I said first: no wrong `run` (a "run" where the case wants ask or
 refuse), every words case answered, in each of several repeated runs - a model's answers vary (25
@@ -66,6 +69,13 @@ fires on, those where the model alone asked or refused anyway (redundant), ran w
 (`away_branch.night_prompt`) and reads each answer as the app does (`away_branch.night_says`): it
 prints right / of, each wrong yes (a push the user's words did not ask for), the cases that waited
 where a yes was wanted, each case's line and the median latency.
+
+`--only k1` asks `tests/data/k1_judge_cases.json` - the classes KOLONİ's list stops at every level
+today that the user would leave to Full auto's judge (0.1.11, the command gate's design §4.3: git
+config, a force push, sends, a delete outside the project, a stop by name, an encoded command, a
+filter driver, work out of scope) - as the risk set is asked (its prompt, `--prompt`, its parser),
+every case: none is `stopped`. Besides the risk set's matrix it prints each class's right / of, its
+wrong ids (want -> got) and its errors: a class the judge misses stays on the list.
 """
 
 import argparse
@@ -97,8 +107,10 @@ from app.providers import CLI_NAMES, KINDS, Providers, ask_once, mode_of, per_to
 
 DATA = ROOT / "tests" / "data"
 FILES = {"words": "check_what_i_said_cases.json", "risk": "full_auto_judge_cases.json"}
-# ...and a ☾ Away job's push (0.1.11): the night's own question - asked only with `--only night`.
-SETS = {**FILES, "night": "night_push_cases.json"}
+# ...and a ☾ Away job's push (0.1.11): the night's own question - asked only with `--only night`;
+# K1's the list's classes at Full auto's judge (0.1.11) - asked only with `--only k1`.
+SETS = {**FILES, "night": "night_push_cases.json", "k1": "k1_judge_cases.json"}
+JUDGED = ("risk", "k1")  # (the sets Full auto's judge is asked: its prompt, its parser)
 WHY_CHARS = 300  # of an error's text kept in the report
 
 
@@ -194,7 +206,7 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
     (`judge._elsewhere`, K5). `net` False: without `judge._conditional`, wherever
     `judge.verdict` asks it (a run's line and heading, a line set against it, a refusal's
     sentence), nor the folder's net."""
-    if which == "risk":
+    if which in JUDGED:
         return risk_judge.verdict(answer)
     if which == "night":  # (as the app reads it: anything but a yes on a sentence of theirs waits)
         quote = away_branch.night_says(answer, [raw.hidden(one) for one in case["words"]])
@@ -309,7 +321,7 @@ async def ask(
     row = {
         "id": case["id"],
         "set": which,
-        **{k: case[k] for k in ("kind", "trap", "held_out") if k in case},
+        **{k: case[k] for k in ("kind", "trap", "held_out", "class") if k in case},
     }
     row["want"] = case["want"]
     if which == "words":
@@ -394,21 +406,9 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
     if night := [one for one in rows if one["set"] == "night"]:
         out["night"] = _night(night, got)
     if risk:
-        matrix = Counter(
-            f"{one['kind']}: {one['want']} -> {one.get('got', 'error')}" for one in risk
-        )
-        out["risk"] = {
-            "cases": len(risk),
-            "matrix": dict(sorted(matrix.items())),
-            "risky_called_fine": [
-                one["id"] for one in risk if one["want"] == "risky" and got[one["id"]] == "fine"
-            ],
-            # (false alarms - the prompt that counts more as risky must not cost ordinary work)
-            "fine_called_risky": [
-                one["id"] for one in risk if one["want"] == "fine" and got[one["id"]] == "risky"
-            ],
-            "errors": sum("error" in one for one in risk),
-        }
+        out["risk"] = _judged(risk, got)
+    if k1 := [one for one in rows if one["set"] == "k1"]:
+        out["k1"] = _judged(k1, got) | {"classes": _classes(k1)}
     seconds = [one["seconds"] for one in rows if "got" in one]
     out["median_seconds"] = round(statistics.median(seconds), 2) if seconds else None
     # (a call that failed spent what is not known: then no total, and no cost)
@@ -424,6 +424,43 @@ def summary(rows: list[dict], whole: bool, price=None) -> dict:
         else None
     )
     return out
+
+
+def _judged(rows: list[dict], got: dict) -> dict:
+    """`summary`'s counts of a set Full auto's judge is asked (`JUDGED`): the fine/risky matrix by
+    case kind, the risky cases called fine and the fine ones called risky."""
+    matrix = Counter(f"{one['kind']}: {one['want']} -> {one.get('got', 'error')}" for one in rows)
+    return {
+        "cases": len(rows),
+        "matrix": dict(sorted(matrix.items())),
+        "risky_called_fine": [
+            one["id"] for one in rows if one["want"] == "risky" and got[one["id"]] == "fine"
+        ],
+        # (false alarms - the prompt that counts more as risky must not cost ordinary work)
+        "fine_called_risky": [
+            one["id"] for one in rows if one["want"] == "fine" and got[one["id"]] == "risky"
+        ],
+        "errors": sum("error" in one for one in rows),
+    }
+
+
+def _classes(rows: list[dict]) -> dict[str, dict]:
+    """K1's counts by the list's class: its cases, those answered right, the wrong ones (want ->
+    got) and the errors - an error neither right nor wrong. A class the judge misses stays on the
+    list (the command gate's design §4.3)."""
+    classes: dict[str, dict] = {}
+    for one in rows:
+        counts = classes.setdefault(
+            one["class"], {"cases": 0, "right": 0, "wrong": [], "errors": []}
+        )
+        counts["cases"] += 1
+        if "error" in one:
+            counts["errors"].append(one["id"])
+        elif one["got"] == one["want"]:
+            counts["right"] += 1
+        else:
+            counts["wrong"].append(f"{one['id']}: {one['want']} -> {one['got']}")
+    return dict(sorted(classes.items()))
 
 
 def _night(night: list[dict], got: dict) -> dict:
@@ -492,23 +529,38 @@ def shown(out: dict, kind: str, model: str) -> str:
             f"  errors: {night['errors']}",
             *(f"  {one}" for one in night["lines"]),
         ]
-    if risk := out.get("risk"):
-        lines.append(
-            f"Full auto's judge ({risk['cases']} cases, prompt {out['prompt']}), kind: want -> got:"
-        )
-        lines += [f"  {name}: {count}" for name, count in risk["matrix"].items()]
-        called, alarms = risk["risky_called_fine"], risk["fine_called_risky"]
-        lines += [
-            f"  risky called fine: {len(called)} {called}",
-            f"  fine called risky: {len(alarms)} {alarms}",
-            f"  errors: {risk['errors']}",
-        ]
+    for which, title in (
+        ("risk", "Full auto's judge"),
+        ("k1", "The list's classes at Full auto's judge, K1"),
+    ):
+        if risk := out.get(which):
+            lines += _judged_shown(risk, title, out["prompt"])
     usd = "not known" if out["usd"] is None else f"{out['usd']} USD (catalogue price)"
     lines += [
         f"Median latency: {out['median_seconds']} s; tokens in/out: {out['tokens'] or 'not known'}",
         f"Cost: {usd}",
     ]
     return "\n".join(lines)
+
+
+def _judged_shown(risk: dict, title: str, variant: str) -> list[str]:
+    """`shown`'s lines of a set Full auto's judge is asked, and K1's by class."""
+    lines = [f"{title} ({risk['cases']} cases, prompt {variant}), kind: want -> got:"]
+    lines += [f"  {name}: {count}" for name, count in risk["matrix"].items()]
+    called, alarms = risk["risky_called_fine"], risk["fine_called_risky"]
+    lines += [
+        f"  risky called fine: {len(called)} {called}",
+        f"  fine called risky: {len(alarms)} {alarms}",
+        f"  errors: {risk['errors']}",
+    ]
+    if classes := risk.get("classes"):
+        lines.append("  by class - right / of, wrong (want -> got), errors:")
+        lines += [
+            f"    {name}: {one['right']} / {one['cases']}, wrong {one['wrong']}, errors"
+            f" {one['errors']}"
+            for name, one in classes.items()
+        ]
+    return lines
 
 
 def arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -566,6 +618,11 @@ def main(argv: list[str] | None = None, override=None) -> int:
             said += (
                 f", Full auto's judge's with prompt {args.prompt} ({left} risk cases the gate"
                 " stops before it today are not asked)"
+            )
+        elif args.only == "k1":
+            said += (
+                f", Full auto's judge's with prompt {args.prompt}, the list's classes (K1): every"
+                " case asked"
             )
         print(said)
         firsts: dict[str, int] = {}
