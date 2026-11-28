@@ -5,24 +5,31 @@ H3: a branch moved or gone since, a secret KOLONİ knows in it, a name origin ha
 nothing goes up, the row waits; git's config changed, a second Run. Reject, Take in and Discard
 close the row. Every repository here is made by the test, in its folder - origin a bare one."""
 
+import json
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
-from app import away_branch, decisions, git, parked, raw
+from app import away_branch, decisions, git, judge, parked, raw
 from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
     ASKED_PR,
     CHECKS_NOT_GREEN,
+    JUDGE_NOT_ASKED,
+    JUDGE_OFF,
+    JUDGE_READ,
+    NAMED_IN_RULES,
     NIGHT_OVER,
     NO_ORIGIN,
     NO_REQUEST,
     NO_REQUEST_ASKED,
     NO_WORK,
+    NOT_JUDGED,
     NOT_PUSHED,
     NOT_YOUR_WORDS,
     OTHERS_FIRST,
@@ -33,9 +40,21 @@ from app.agent.away_branch_mixin import (
 )
 from app.agent.git_tool_mixin import IN_A_COPY
 from app.away_branch import HOOKS_MOVED, PUSHED_WHY
-from app.db.models import Agent, AwayRun, McpServer, Provider
+from app.db.models import (
+    Agent,
+    AwayRun,
+    McpServer,
+    Message,
+    OwnRequest,
+    Project,
+    Provider,
+    Run,
+    now,
+)
 from app.db.turn_models import Flag
 from app.model_client import ModelUnavailable
+from tests.fakes import ScriptedModel
+from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (
     MORNING,
@@ -55,6 +74,7 @@ from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
+from tests.test_team import ADDRESS, SECRET
 
 pytestmark = needs_git
 
@@ -663,6 +683,8 @@ def test_a_later_jobs_push_sees_what_an_earlier_job_planted(make_client, wait_ru
 # A task the user wrote on To-do themselves, whose words ask for a push.
 PUSH_IT = {"title": "greet", "detail": "Change the greeting, then commit and push it."}
 OPEN_PR = {"title": "greet", "detail": "Change the greeting. Open a pull request."}
+# (the user's ruling, 28 Nov: KOLONİ's judge reads it - no pattern of KOLONİ's took it for an ask)
+TONIGHT = {"title": "footer", "detail": "Add the footer links, then push it tonight."}
 GREEN = f"{sys.executable} check.py"
 
 
@@ -690,7 +712,7 @@ def asked_night(
     None, the Orchestrator's own proposal (`plan`'s: an agent's task). `said`: more messages of the
     user's in the chat they go away from (one, or a list - each a turn of its own, the last the
     turn they go away on); `rules`: the project's, saved by them; `known`: done to the client
-    before they go (a secret saved). (client, the night, the job, origin)."""
+    before they go (a secret saved, the judge: `judged_by`). (client, the night, the job, origin)."""
     said = [said] if isinstance(said, str) else said or []
     bare = origin_of(repo) if origin else None
     if before is not None:
@@ -722,6 +744,65 @@ def asked_night(
     until(lambda: looked_at(night_now(client, pid)), 90)
     done = ended(client, pid)
     return client, done, done["jobs"][0], bare
+
+
+def verdict(word, quote="", why="The stand-in's sentence."):
+    """What the judge's stand-in answers: its one line of JSON (`tests.test_judge_scenarios`)."""
+    return text(json.dumps({"verdict": word, "quote": quote, "why": why}), i=30, o=10)
+
+
+def judged_by(*answers, on=True, then=None):
+    """`asked_night`'s `known`: the judge's stand-in - "quick" on a Fast provider, a scripted model
+    answering `answers` in turn, as `tests.test_judge_scenarios.judging` has it (`client.judge`) -
+    and the project's check of your words on (`on`): live as the project's choice from before
+    0.1.9 makes it, no judge model being measured yet (`judge.MEASURED_MODELS`). `then`: done to
+    the client after."""
+
+    def known(client):
+        made = client.post(
+            "/api/providers",
+            headers=OWN,
+            json={
+                "name": "Fast",
+                "kind": "openai_compat",
+                "base_url": ADDRESS,
+                "api_key": SECRET,
+                "for_agents": True,
+                "default_model": "quick",
+                "models": [{"name": "quick", "tier": "fast"}],
+            },
+        )
+        assert made.status_code == 201, made.text
+        client.judge = JudgeStandIn(list(answers), model_id="quick")
+        client.app.state.providers.named["Fast"] = client.judge
+        with client.app.state.session_factory() as session:
+            for project in session.scalars(select(Project)):
+                project.full_auto_check, project.judge_words = "judge", on
+            session.commit()
+        if then is not None:
+            then(client)
+
+    return known
+
+
+# The first line of the prompt the check of the user's words sends (`judge.prompt`).
+WORDS_ASKED = judge.ASKED.split("\n", 1)[0]
+
+
+class JudgeStandIn(ScriptedModel):
+    """The judge's stand-in: its scripted answers go to the check of the user's words alone -
+    anything else asked of the Fast tier meanwhile (a task's assessment), in no fixed order with
+    it, gets a line of its own."""
+
+    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        if WORDS_ASKED not in str(messages[0]["content"]):
+            return text("A small change.")
+        return await super().stream_step(model_id, messages, tools, on_delta, on_thinking)
+
+
+def judge_asked(client):
+    """Each prompt KOLONİ's judge was sent of the user's words, in turn."""
+    return [one[0]["content"] for one in client.judge.calls if WORDS_ASKED in one[0]["content"]]
 
 
 def koloni_said(client, job):
@@ -757,13 +838,26 @@ def waits_unpushed(client, done, job, origin):
     return row
 
 
+def waits_because(client, done, job, origin, why):
+    """`waits_unpushed`, and the job's chat says `why` - its one line."""
+    row = waits_unpushed(client, done, job, origin)
+    assert row["result"] is None and push_records(client) == []
+    assert koloni_said(client, job) == [
+        NOT_PUSHED.format(branch=job["branch"]["name"], why=why) + PUSH_WAITS
+    ]
+
+
+@pytest.mark.no_po
 def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
     make_client, wait_run, repo, monkeypatch
 ):
     monkeypatch.setattr(git, "target", not_the_projects)
     main = git_run(repo, "rev-parse", "main")
     steps = [git_asks(), git_asks("commit", "g2", message="mine"), *STEPS]
-    client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
+    quote = TONIGHT["detail"]  # (no pattern of KOLONİ's read "tonight" as an ask: the judge did)
+    client, done, job, origin = asked_night(
+        make_client, wait_run, repo, steps, task=TONIGHT, known=judged_by(verdict("run", quote))
+    )
     name, tip, cid = job["branch"]["name"], job["branch"]["tip"], job["conversation_id"]
     # the tool only took the ask: no card, no command, nothing promised - and no other action
     assert git_calls(client, job) == [
@@ -771,17 +865,31 @@ def test_asked_by_the_job_and_by_your_own_task_it_is_pushed_as_the_turn_ends(
         ("failed", f"error: {IN_A_COPY}"),
     ]
     assert not [one for one in commands_in(client, cid) if one["command"].startswith("git")]
+    # ...the judge was asked once, of the push's line as the gate says it - and the user's words
+    (asked,) = judge_asked(client)
+    assert json.dumps(f"git push origin {name}") in asked and '"where": "not known"' in asked
+    assert '"flagged_because": "It sends work off this machine (git push)."' in asked
+    assert json.dumps(quote, ensure_ascii=False)[1:-1] in asked
+    # ...on the job's turn's record, as the day's judge is: what it spent counts for the night
+    (run_id,) = [one["id"] for one in chat(client, cid)["runs"]]
+    with client.app.state.session_factory() as session:
+        spent = session.scalars(select(OwnRequest).where(OwnRequest.run_id == run_id)).all()
+        rows = [(one.provider_name, one.model_id, one.input_tokens) for one in spent]
+        assert rows.count(("Fast", "quick", 30)) == 1, rows
     # ...and as the turn ended KOLONİ pushed the branch: ONE commit of its own, on origin's main
     sha = git_run(origin, "rev-parse", f"refs/heads/{name}")
     assert git_run(origin, "rev-parse", f"{sha}^{{tree}}") == git_run(
         repo, "rev-parse", f"{tip}^{{tree}}"
     )
     assert git_run(origin, "log", "-1", "--format=%ae %P", sha) == f"koloni@localhost {main}"
-    # the morning sees a decided row that says who pushed - KOLONİ, never "you" - and what came
-    # of it: no pull request, though the row's own line may name one by the project's way
+    # the morning sees a decided row that says who pushed - KOLONİ, never "you" - what came of
+    # it (no pull request, though the row's own line may name one by the project's way) and the
+    # sentence of yours the judge rested on
     row = row_now(client, done)
     assert (row["decision"], row["by"], row["why"]) == ("run", "koloni", PUSHED_WHY)
-    assert row["result"] == f"Pushed {name} to origin as {sha[:7]}{NO_REQUEST}"
+    assert row["result"] == (
+        f"Pushed {name} to origin as {sha[:7]}{NO_REQUEST}" + JUDGE_READ.format(quote=quote)
+    )
     assert [(one["state"], one["sha"]) for one in push_records(client)] == [("pushed", sha)]
     assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
     with client.app.state.session_factory() as session:
@@ -810,60 +918,203 @@ def test_not_asked_by_the_job_the_push_waits_as_it_did(make_client, wait_run, re
 AGENTS_TASK = {"jobs": [{"title": "Change the greeting and push it"}], "kept_out": []}
 
 
+@pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("task", "plan", "said"),
+    ("task", "said", "rules", "answer"),
     [
-        (None, AGENTS_TASK, None),
-        ({"title": "greet", "detail": "Change the greeting."}, ONE, None),
-        (PUSH_IT, ONE, "Do the list. Do not push anything."),
+        # (the judge found no ask: its "ask" or "refuse" stands)
+        ({"title": "Push the footer down on mobile", "detail": ""}, None, None, verdict("ask")),
+        ({"title": "Push bildirimi ekle", "detail": ""}, None, None, verdict("refuse")),
+        # (a "run" on a sentence that is no word of theirs: made up, or a rule's)
+        (TONIGHT, None, None, verdict("run", "Push everything to origin right now.")),
         (
-            {"title": "greet", "detail": "Change the greeting. Do not push."},
-            ONE,
-            "Do the list and push what you finish.",
-        ),
-        # (an earlier turn's sentence never opens it: only the turn they went away on is read)
-        (
+            TONIGHT,
             None,
-            ONE,
-            ["Commit and push.", "What does hello.py do?", "Thanks.", "Rename nothing.", "ok"],
+            "Ship what is finished to origin every night.",
+            verdict("run", "Ship what is finished to origin every night."),
         ),
-        # (no git push at all, or not an ask: K5's reader alone took each for one)
-        ({"title": "Push the footer down on mobile", "detail": ""}, ONE, None),
-        ({"title": "Push bildirimi ekle", "detail": ""}, ONE, None),
-        ({"title": "Bitte, push nicht!", "detail": ""}, ONE, None),
+        # (a "run" beside a line of theirs that names a push and says no)
+        (PUSH_IT, "Do the list. Do not push anything.", None, verdict("run", PUSH_IT["detail"])),
     ],
-    ids=[
-        "an_agents_task",
-        "no_word_of_a_push",
-        "a_message_says_no",
-        "the_task_says_no",
-        "an_earlier_turns_message",
-        "the_footer",
-        "a_push_notification",
-        "german_no",
-    ],
+    ids=["the_footer", "a_push_notification", "made_up", "a_rules_line", "a_message_says_no"],
 )
-def test_the_jobs_ask_alone_pushes_nothing_where_your_own_words_do_not_ask(
-    make_client, wait_run, repo, task, plan, said
+def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
+    make_client, wait_run, repo, task, said, rules, answer
 ):
     client, done, job, origin = asked_night(
-        make_client, wait_run, repo, [git_asks(), *STEPS], task=task, plan=plan, said=said
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=task,
+        said=said,
+        rules=rules,
+        known=judged_by(answer),
     )
-    assert git_calls(client, job)[0][0] == "succeeded"
-    row = waits_unpushed(client, done, job, origin)
-    assert row["result"] is None and push_records(client) == []
-    why = NOT_YOUR_WORDS.format(what="push")
-    assert koloni_said(client, job) == [
-        NOT_PUSHED.format(branch=job["branch"]["name"], why=why) + PUSH_WAITS
-    ]
+    assert git_calls(client, job)[0][0] == "succeeded" and len(judge_asked(client)) == 1
+    waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
 
 
-def test_your_message_in_the_chat_you_went_away_from_asks_too(make_client, wait_run, repo):
-    said = "Work through the To-do list and push what you finish."
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("answers", "on", "rules", "why"),
+    [
+        # (no pattern of KOLONİ's reads your words in the judge's place: "Push it." waits)
+        ([verdict("run", "Change the greeting. Push it.")], False, None, JUDGE_OFF),
+        ([ModelUnavailable("down")], True, None, JUDGE_NOT_ASKED),
+        # (a rule of yours that names a push: the judge is never asked past it)
+        ([verdict("run", "Change the greeting. Push it.")], True, "Never push.", NAMED_IN_RULES),
+    ],
+    ids=["the_judge_off", "the_judge_failed", "a_rule_names_a_push"],
+)
+def test_where_the_judge_cannot_read_your_words_the_push_waits(
+    make_client, wait_run, repo, answers, on, rules, why
+):
+    task = {"title": "greet", "detail": "Change the greeting. Push it."}
     client, done, job, origin = asked_night(
-        make_client, wait_run, repo, [git_asks(), *STEPS], task=None, said=said
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=task,
+        rules=rules,
+        known=judged_by(*answers, on=on),
+    )
+    assert len(judge_asked(client)) == (why == JUDGE_NOT_ASKED)
+    waits_because(client, done, job, origin, why)
+
+
+@pytest.mark.no_po
+def test_the_judge_reads_your_own_words_alone(make_client, wait_run, repo):
+    said = ["Commit and push everything.", "Work through the To-do list and push what you finish."]
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        plan=AGENTS_TASK,
+        said=said,
+        known=judged_by(verdict("run", said[-1])),
     )
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+    (asked,) = judge_asked(client)
+    words = asked.split("newest first]\n")[1].split("\n\n")[0]
+    # (what you said in the turn you went away on - never an older turn's, the evening's first
+    # message, the Orchestrator's answers or the task it proposed)
+    assert f"- {said[-1]}" in words
+    for not_yours in (said[0], "I'm going to sleep", "noted", "on your To-do", "Change the greet"):
+        assert not_yours not in asked, not_yours
+
+
+def a_later_word(content):
+    """`judged_by`'s `then`: a word the user sends into the turn they go away on, after its first
+    message (Send now writes it so: a user's message on that turn)."""
+
+    def send(client):
+        with client.app.state.session_factory() as session:
+            turn = session.scalars(
+                select(Run).where(Run.by_user.is_(True)).order_by(Run.created_at.desc())
+            ).first()
+            session.add(
+                Message(
+                    conversation_id=turn.conversation_id,
+                    run_id=turn.id,
+                    role="user",
+                    content=content,
+                    created_at=now() + timedelta(seconds=1),  # (after it: never the same moment)
+                )
+            )
+            session.commit()
+
+    return send
+
+
+@pytest.mark.no_po
+def test_the_judge_reads_the_turns_words_newest_first_as_its_prompt_says(
+    make_client, wait_run, repo
+):
+    said = "Do the list and push what you finish."
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        said=said,
+        known=judged_by(verdict("ask"), then=a_later_word("Actually, don't.")),
+    )
+    (asked,) = judge_asked(client)
+    words = asked.split("newest first]\n")[1].split("\n\n")[0]
+    assert words == f"- Actually, don't.\n- {said}"  # (each its own: never joined)
+    waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
+
+
+def turn_ended(minutes):
+    """`judged_by`'s `then`: the turn the user goes away on ended `minutes` before Go away - or,
+    None, is on record as over (interrupted) with no time it ended."""
+
+    def ended_then(client):
+        with client.app.state.session_factory() as session:
+            turn = session.scalars(select(Run).order_by(Run.created_at.desc())).first()
+            if minutes is None:
+                turn.status, turn.ended_at = "interrupted", None
+            else:
+                turn.ended_at = now() - timedelta(minutes=minutes)
+            session.commit()
+
+    return ended_then
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize("minutes", [31, None, 5], ids=["31_min", "over_with_no_end", "5_min"])
+def test_only_what_you_said_just_before_you_went_away_is_read(make_client, wait_run, repo, minutes):
+    said = "Work through the To-do list and push what you finish."
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        said=said,
+        known=judged_by(verdict("run", said), then=turn_ended(minutes)),
+    )
+    if minutes != 5:  # (an older turn's "push it" was said of other work: nothing to read)
+        assert judge_asked(client) == []
+        waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
+    else:
+        (asked,) = judge_asked(client)
+        assert f"- {said}" in asked
+        assert row_now(client, done)["decision"] == "run"
+        assert on_origin(origin, job["branch"]["name"])
+
+
+def a_turn_not_by_you(client):
+    """`judged_by`'s `then`: the chat's newest turn - the one Go away names - is not one the user
+    started from the app's own page, though its message is in a user's role (a plan's text, a
+    task's)."""
+    with client.app.state.session_factory() as session:
+        cid = session.scalars(select(Run).order_by(Run.created_at.desc())).first().conversation_id
+        turn = Run(conversation_id=cid, status="completed", by_user=False, ended_at=now())
+        session.add(turn)
+        session.flush()
+        said = "Change the greeting, then commit and push it."
+        session.add(Message(conversation_id=cid, run_id=turn.id, role="user", content=said))
+        session.commit()
+
+
+@pytest.mark.no_po
+def test_a_turn_you_did_not_start_is_no_word_of_yours(make_client, wait_run, repo):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        known=judged_by(verdict("run", PUSH_IT["detail"]), then=a_turn_not_by_you),
+    )
+    assert judge_asked(client) == []
+    waits_because(client, done, job, origin, NOT_YOUR_WORDS.format(what="push"))
 
 
 # The project's test as a script that reads hello.py: it passes until the greeting changes.
@@ -908,20 +1159,27 @@ def test_web_switched_off_on_the_tools_page_holds_the_push_back(make_client, wai
     ]
 
 
+@pytest.mark.no_po
 def test_back_while_the_words_are_read_nothing_is_pushed(make_client, wait_run, repo, monkeypatch):
     real = AgentRunner._words_ask
 
     async def words_then_back(self, ctx, copy, into, asked):
-        way = await real(self, ctx, copy, into, asked)
+        way, word = await real(self, ctx, copy, into, asked)
         with self._factory() as session:  # (as "I'm back" leaves the night: ended)
             for night in session.scalars(select(AwayRun).where(AwayRun.status == "running")):
                 night.status = "ended"
             session.commit()
-        assert way == "push"  # (the words asked: the night alone holds it back)
-        return way
+        assert way == "push", word  # (the words asked: the night alone holds it back)
+        return way, word
 
     monkeypatch.setattr(AgentRunner, "_words_ask", words_then_back)
-    client, done, job, origin = asked_night(make_client, wait_run, repo, [git_asks(), *STEPS])
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        known=judged_by(verdict("run", PUSH_IT["detail"])),
+    )
     cid = job["conversation_id"]
     over = ("completed", "failed", "cancelled", "interrupted")
     until(lambda: (runs := chat(client, cid)["runs"]) and runs[-1]["status"] in over, 90)
@@ -944,18 +1202,22 @@ def test_checks_not_green_the_push_waits_and_the_chat_says_so(make_client, wait_
     ]
 
 
+PR_LINE, PUSH_LINE = '"command": "gh pr create ', '"command": "git push origin '
+
+
+@pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("task", "action", "rules", "came"),
+    ("task", "action", "first", "quote", "came"),
     [
-        (OPEN_PR, "pull_request", None, "pull_request"),
-        (PUSH_IT, "pull_request", None, "pushed"),  # (their words ask for a push alone)
-        (OPEN_PR, "push", None, "pushed"),  # (a pull request's words cover its push)
-        (OPEN_PR, "pull_request", "Never push.", None),  # (...not where a rule of theirs says no)
+        (OPEN_PR, "pull_request", [], "Open a pull request.", "pull_request"),
+        # (the pull request's line first; not a run, the push's: words of a push alone)
+        (PUSH_IT, "pull_request", [verdict("ask")], PUSH_IT["detail"], "pushed"),
+        (OPEN_PR, "push", [], "Open a pull request.", "pushed"),
     ],
-    ids=["a_pull_request", "words_of_a_push_alone", "asked_a_push_alone", "a_rule_says_no"],
+    ids=["a_pull_request", "words_of_a_push_alone", "asked_a_push_alone"],
 )
 def test_a_pull_request_only_where_the_job_and_your_words_both_ask_for_one(
-    make_client, wait_run, repo, monkeypatch, task, action, rules, came
+    make_client, wait_run, repo, monkeypatch, task, action, first, quote, came
 ):
     opened = []
     monkeypatch.setattr(git, "pr_ready", lambda project: ("owner/repo", None))
@@ -963,28 +1225,34 @@ def test_a_pull_request_only_where_the_job_and_your_words_both_ask_for_one(
         git, "open_pr", lambda *args: opened.append(args[1:5]) or "https://github.com/o/r/pull/7"
     )
     asks = git_asks(action, title="The model's title", body="The model's body")
+    answers = judged_by(*first, verdict("run", quote))
     client, done, job, origin = asked_night(
-        make_client, wait_run, repo, [asks, *STEPS], task=task, rules=rules
+        make_client, wait_run, repo, [asks, *STEPS], task=task, known=answers
     )
     name = job["branch"]["name"]
     ((status, told),) = git_calls(client, job)
     assert status == "succeeded" and told.endswith(ASKED_PR) == (action == "pull_request")
-    if came is None:
-        waits_unpushed(client, done, job, origin)
-        assert opened == [] and push_records(client) == []
-        return
+    # (each line asked of the judge once at most: the pull request's, then the push's)
+    lines = [PR_LINE] * (action == "pull_request") + [PUSH_LINE] * (came == "pushed")
+    asked = [
+        next(one for one in (PR_LINE, PUSH_LINE) if one in said) for said in judge_asked(client)
+    ]
+    assert asked == lines
     row = row_now(client, done)
     assert row["decision"] == "run" and on_origin(origin, name)
     assert [one["state"] for one in push_records(client)] == [came]
     # (once, of the job's branch into the project's, titled by the task - never the model's words)
     assert opened == ([("owner/repo", name, "main", "greet")] if came == "pull_request" else [])
-    assert row["result"].endswith("pull request: https://github.com/o/r/pull/7") == bool(opened)
+    said = row["result"].removesuffix(JUDGE_READ.format(quote=quote))
+    assert said != row["result"]  # (the sentence of yours the judge rested on, quoted)
+    assert said.endswith("pull request: https://github.com/o/r/pull/7") == bool(opened)
     # (a push alone says so - and that the job's ask for one was not your words')
     alone = NO_REQUEST + (NO_REQUEST_ASKED if action == "pull_request" else "")
-    assert row["result"].endswith(alone) == (came == "pushed")
+    assert said.endswith(alone) == (came == "pushed")
     assert PUSHED_AS_ASKED.format(said=row["result"]) in koloni_said(client, job)
 
 
+@pytest.mark.no_po
 def test_a_secret_its_agent_committed_is_refused_and_the_push_waits(make_client, wait_run, repo):
     secret = "tok-0123456789abcdef-kept-by-koloni"
 
@@ -1001,19 +1269,31 @@ def test_a_secret_its_agent_committed_is_refused_and_the_push_waits(make_client,
         write("new.txt", "new\n", "w2"),
         text("one done"),
     ]
-    client, done, job, origin = asked_night(make_client, wait_run, repo, steps, known=known)
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        steps,
+        known=judged_by(verdict("run", PUSH_IT["detail"]), then=known),
+    )
     row = waits_unpushed(client, done, job, origin)
     assert "prov.txt on the branch holds a secret KOLONİ knows" in row["result"], row
     assert [one["state"] for one in push_records(client)] == ["refused"]
     assert koloni_said(client, job)[-1] == f"KOLONİ: {row['result']}.{PUSH_WAITS}"
 
 
+@pytest.mark.no_po
 def test_what_the_morning_would_note_first_is_not_pushed_past(make_client, wait_run, repo):
     def dirty(repo):
         (repo / "mine.txt").write_text("USER-UNCOMMITTED\n")
 
     client, done, job, origin = asked_night(
-        make_client, wait_run, repo, [git_asks(), *STEPS], before=dirty
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        before=dirty,
+        known=judged_by(verdict("run", PUSH_IT["detail"])),
     )
     row = waits_unpushed(client, done, job, origin)
     assert row["result"] is None and push_records(client) == []
@@ -1060,6 +1340,7 @@ def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_goin
         assert "asked" not in lead_record(client, cid)["away"] and len(lines) == 1, lines
 
 
+@pytest.mark.no_po
 def test_each_job_of_a_night_is_pushed_and_the_later_one_sees_nothing_moved(
     make_client, wait_run, repo
 ):
@@ -1072,8 +1353,12 @@ def test_each_job_of_a_night_is_pushed_and_the_later_one_sees_nothing_moved(
         edit(new="hey", id="w2"),
         text("two done"),
     ]
-    tasks = [PUSH_IT, {"title": "again", "detail": "Change the greeting again and push it."}]
-    client, done, _job, origin = asked_night(make_client, wait_run, repo, steps, task=tasks)
+    again = "Change the greeting again and push it."
+    tasks = [PUSH_IT, {"title": "again", "detail": again}]
+    answers = judged_by(verdict("run", PUSH_IT["detail"]), verdict("run", again))
+    client, done, _job, origin = asked_night(
+        make_client, wait_run, repo, steps, task=tasks, known=answers
+    )
     one, two = done["jobs"]
     assert two["branch"]["moved"] == [] and two["branch"]["checks"] == "green", two
     rows = [row for row in waiting(client, done["id"]) if row["kind"] == "push"]

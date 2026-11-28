@@ -5,8 +5,8 @@ Each case of `tests/data/check_what_i_said_cases.json` ("words": Check what I sa
 with the prompt KOLONİ's gate builds (`judge.prompt`, `risk_judge.prompt`, each part masked as the
 gate masks it), through KOLONİ's own client for that provider (`Providers.client`, `ask_once`,
 the gate's time limits) and read with KOLONİ's own parsers (`judge.verdict` with the gate's
-`cards.mentioned`, `risk_judge.verdict`). It spends one model call per case: 169 words + 252 risk =
-421 for a whole run (`--only` one set, `--limit N` the first N of each, `--ids a,b` those cases
+`cards.mentioned`, `risk_judge.verdict`). It spends one model call per case: 199 words + 252 risk =
+451 for a whole run (`--only` one set, `--limit N` the first N of each, `--ids a,b` those cases
 alone) - a case KOLONİ's
 list stops before the judge today (its `stopped`) is not asked. Nothing of the user's KOLONİ is
 read: the clients get a runtime folder of their own under the temp folder. Full auto's judge is

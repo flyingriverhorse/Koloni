@@ -119,13 +119,18 @@ parked. A script's push is set to fail there (git's `pushInsteadOf`), your branc
 remotes and git's config are compared before and after the job, and its push in the morning goes up
 only on your **Run**, only the commit KOLONİ checked at the job's end, as one commit of KOLONİ's.
 Since 0.1.11 that push is done as the job ends where three things hold together: the job's
-Orchestrator asked for it with its git tool, your own words ask for it, and KOLONİ's checks are
-green. Your words are what holds it: the task you wrote yourself (one whose text an agent changed
-and you approved, and a tree the Hive keeper drafted and you added, count as yours) or the message
-you went away on - that turn alone -, read by KOLONİ's own reader, never by a model. Only a plain
-"push it" or "open a pull request" in English or Turkish asks; anything else waits, and a rule or a
-preference that names a push holds it back whichever way it reads. An agent's task, a tool's
-result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
+Orchestrator asked for it with its git tool, KOLONİ's judge finds your own words ask for it, and
+KOLONİ's checks are green. Your words are what holds it: the task you wrote yourself (one whose
+text an agent changed and you approved, and a tree the Hive keeper drafted and you added, count as
+yours) and what you said in the half hour before you went away - that turn alone, each message
+newest first. The judge is the model of [Check what I said first](../use/permissions.md#check-what-i-said-first),
+asked only where that works in the project: it reads those words, your preferences and the
+project's rules, never an agent's, and a push goes only on its "run" resting on a whole sentence of
+yours that KOLONİ finds in your words. A model can be wrong or talked round by what you wrote
+yourself (a task that quotes someone else's words); that is why it is held to a sentence of yours
+and measured before it counts. With the judge off or not to be asked, the push waits - no pattern
+reads your words in its place -, and a rule or a preference that names a push holds it back
+whichever way it reads. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
 green. Web switched off on the Tools page holds the push back; what your Run would show you first
 is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ

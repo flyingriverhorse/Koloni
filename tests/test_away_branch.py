@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from app import copies, git
-from app.away_branch import LFS, SUBMODULE, asks_plainly, mode_of, moved, pushes
+from app.away_branch import LFS, SUBMODULE, mode_of, moved, pushes
 from tests.conftest import scaled
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
@@ -341,99 +341,3 @@ def test_moved_counts_a_kolonis_branch_of_another_day():
     assert moved(before, after, {"koloni/x"}) == [
         "Changed outside its branch: koloni/old-1a2b 1111111 → 3333333"
     ]
-
-
-# --- 0.1.11: which sentence of the user's asks for a job's push as its turn ends ------------------
-
-ASKS_A_PUSH = [
-    "Push it.",
-    "PUSH IT",
-    "Commit and push.",
-    "Commit and push",
-    "Change the greeting, then commit and push it.",
-    "Change the greeting, then commit and push it when done.",
-    "Push everything when you're done!",
-    "Push the changes to origin.",
-    "Work through the To-do list and push what you finish.",
-    "Push it and open a pull request.",
-    "push et",
-    "Değişikliği yap ve push et.",
-    "Bitince pushla.",
-]
-# (each read as an ask by K5's own reader, or by a human in a hurry: the independent review's)
-NO_PUSH_ASKED = [
-    "Push it on Monday.",
-    "Push it next week.",
-    "Push it tomorrow.",
-    "Önce testleri çalıştır, sonra push et.",
-    "Push the new price into the cart state.",
-    "Push back the deadline in README.",
-    "Add a retry, then push the event onto the queue.",
-    "Push the footer down on mobile",
-    "Push the sidebar 8px to the right",
-    "Push bildirimi ekle",
-    "Push bildirimlerini düzelt.",
-    'My colleague always says "just push it", which broke prod.',
-    "He said push it.",
-    "> please push it",
-    "please push it to prod asap",  # ("From the issue, pasted:" above it)
-    "From the issue, pasted: push it.",
-    "Bitte, push nicht!",
-    "Achtung: push verboten.",
-    "Surtout, push pas.",
-    "Push it to staging.",
-    "Push it to release-2.",
-    "Push this to production.",
-    "Fix push notifications and push it.",
-    "Open a pull request.",  # (asks for no push by itself: `_words_ask` lets it cover one)
-    "Push it" + "!" * 400,  # (longer than a quote is: cut, so not read)
-    "",
-]
-ASKS_A_PULL_REQUEST = [
-    "Open a pull request.",
-    "Then open a PR into main.",
-    "Push it and open a pull request.",
-    "Create a pull request when you are done.",
-    "PR aç",
-    "Bir pull request oluştur.",
-]
-NO_PULL_REQUEST_ASKED = [
-    "Open a pull request into staging.",
-    "Open a pull request tomorrow.",
-    "Open a pull request for the reviewers to argue about.",
-    "Do the PR review notes",
-    "She said open a PR.",
-    "Push it.",
-]
-
-
-@pytest.mark.parametrize(
-    ("what", "asks", "sentences"),
-    [
-        ("push", True, ASKS_A_PUSH),
-        ("push", False, NO_PUSH_ASKED),
-        ("pull_request", True, ASKS_A_PULL_REQUEST),
-        ("pull_request", False, NO_PULL_REQUEST_ASKED),
-    ],
-    ids=["a_push", "no_push", "a_pull_request", "no_pull_request"],
-)
-def test_only_a_plain_sentence_asks_for_a_jobs_push(what, asks, sentences):
-    read = {one: asks_plainly(one, what) for one in sentences}
-    assert [one for one, got in read.items() if got != asks] == []
-
-
-def test_asks_plainly_reads_16kb_in_a_child_process_in_time():
-    # (a sentence longer than a quote is not read by any pattern: no time bomb)
-    probe = (
-        "import time\n"
-        "from app.away_branch import asks_plainly\n"
-        "start = time.monotonic()\n"
-        "for one in ('push ' * 3200, 'a, ' * 5000 + 'push it', 'open a ' * 2300):\n"
-        "    assert asks_plainly(one, 'push') is False\n"
-        "print(time.monotonic() - start)\n"
-    )
-    done = subprocess.run(
-        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=scaled(20)
-    )
-    assert done.returncode == 0, done.stderr
-    assert float(done.stdout) < scaled(2), done.stdout

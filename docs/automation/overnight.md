@@ -100,11 +100,11 @@ every job:
 |---|---|---|
 | No git; a folder inside a repository; HEAD on no branch; no commit yet; a merge or rebase under way; a git submodule; files in Git LFS | works in a copy, as above | **Take in**; its row says "In a copy: …" and why |
 | A git repository with no remote called `origin` | works on its branch, commits there | "No remote: merge it with git, or Take in." |
-| A git repository with an `origin` | works on its branch, commits there | its **push** waits under [Waiting for you](#waiting-for-you) - or is done already, where [your own words asked for it](#in-a-git-repository-each-job-on-its-own-branch) |
+| A git repository with an `origin` | works on its branch, commits there | its **push** waits under [Waiting for you](#waiting-for-you) - or is done already, where [KOLONİ's judge found your own words asked for it](#in-a-git-repository-each-job-on-its-own-branch) |
 
 - **Its first message** says so: the branch's name, commit as you go, never `git push` yourself -
   where the task asks for a push or a pull request, ask for it with the git tool: KOLONİ pushes
-  the branch itself where your own words asked for it. A CLI's instructions say the same. Only the files git tracks are in the
+  the branch itself where KOLONİ's judge finds your own words asked for it. A CLI's instructions say the same. Only the files git tracks are in the
   worktree; what git ignores (`.env`, data, build output) is read in the project.
 - **Its git:** `git status`, `diff`, `log`, `add` and `commit` on its own branch run without a card. Its
   own `git push` in a shell is refused ("not with git push: where the task asks for a push or a pull
@@ -114,29 +114,45 @@ every job:
 - **A push you asked for in your own words**
   (since 0.1.11) is done as the job's turn ends, without waiting for the morning. Three things must
   all hold. The job's Orchestrator asked for it with its git tool (`push` or `pull_request`: the tool
-  only notes the ask - no card, nothing pushed then). Your own words ask for it: the task you wrote
-  on To-do yourself (its title and detail - a task an agent proposed is never your word, whatever it
-  says), or what you said in the message you went away on - that turn only, never an earlier one of
-  the chat. Only a plain sentence asks: "Push it.", "… then commit and push it when done.", "push
-  et", "Open a pull request.", "PR aç" - in English or Turkish, the push or the pull request at the
-  sentence's end. Anything else waits: another object ("Push the footer down", "push it to
-  staging"), a day or a putting off ("push it on Monday"), quoted or reported words, another
-  language; and a sentence of yours, a preference or a project rule that names a push without
-  plainly asking for one ("Do not push anything." - and "Always push when done." too: a rule opens
-  nothing). And the turn completed with KOLONİ's checks **green** - not red, not "not complete" (no
-  test command, only documents changed). Web switched off on the Tools page holds it back as well.
-  Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its own, the same
-  look for secrets and at origin, none of your repository's hooks - and the row under
-  [Waiting for you](#waiting-for-you) is decided and says who did it: "KOLONİ pushed it as the job
-  ended: your own words asked for it", "Pushed koloni/fix-login-3f2a to origin as 3c4d5e6 - no pull
-  request was opened" ("; pull request: …" where you and the job both asked for one; KOLONİ writes
-  it - the title is the task's, never the model's - whatever the row's own line says of the
-  project's way). In every other case nothing goes up and the row waits for you as before; the
-  job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's turn ended - its
-  checks are not complete. Its push waits for you under Waiting for you."). Unlike your Run, it
-  never goes past a note: whatever the morning would show you first (commits of yours not on
-  origin, git's config changed, a place you kept out) waits for you. So does a job with a command
-  or a question parked for you, and a turn that ends after you are back.
+  only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#check-what-i-said-first)
+  reads your own words and finds that they ask for it - no pattern of KOLONİ's holds it to some
+  wordings or languages; which sentences it lets go is for its measurement to show. Your words
+  are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is never
+  your word, whatever it says) and what you said in the half hour before you went away: the turn
+  you went away on, where it still ran then or had ended at most 30 minutes before - each message of
+  it, newest first, so a later "Actually, don't." is read after the ask it takes back; never an
+  earlier turn of the chat. The judge gets only these, with your preferences and the project's
+  saved rules - never an agent's words - and is asked once of the push's line, `git push origin
+  koloni/…` (where the job asked for a pull request, first of its `gh pr create` line, then of the
+  push's). It lets the push go only where it answers "run" on a whole sentence of yours that it
+  quotes and KOLONİ finds in those words, beside no line of yours that names a push and says no.
+  As by day, a sentence that sets a condition ("… and push it when you are done", "bitince"), says
+  no ("Don't forget to push it.") or is shorter than 12 characters ("Push it.") never lets it go,
+  whatever the judge says: the push waits for you. Its prompt is the day's: it lets a command run
+  only on a line that names that action and its target, and never on one limited in time ("tonight",
+  "once") - so a plain "Fix the login, then push it." is what it is most likely to read as an ask.
+  It reads your words only where **Check what I said first** works in the project (Full auto's
+  judge's box for your words: a judge model that passed its measurement - none has yet - or the
+  project's choice from before 0.1.9). With it off, or with no judge model that may be asked
+  just then (the turn's token limit, no room on its provider, no answer in time), the push waits
+  for you: nothing else reads your words for it. A preference or a project rule of yours that names
+  a push holds it back before the judge is asked, whichever way it reads ("Never push.", "Always
+  push when done."). And the turn completed with KOLONİ's checks **green** - not red, not "not
+  complete" (no test command, only documents changed). Web switched off on the Tools page holds it
+  back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
+  own, the same look for secrets and at origin, none of your repository's hooks - and the row under
+  [Waiting for you](#waiting-for-you) is decided and says who did it and on which sentence of yours:
+  "KOLONİ pushed it as the job ended: your own words asked for it", "Pushed koloni/fix-login-3f2a to
+  origin as 3c4d5e6 - no pull request was opened - KOLONİ's judge read your words: "Fix the login,
+  then push it."" ("; pull request: …" where you and the job both asked for one;
+  KOLONİ writes it - the title is the task's, never the model's - whatever the row's own line says
+  of the project's way). In every other case nothing goes up and the row waits for you as before;
+  the job's chat says why ("KOLONİ: koloni/fix-login-3f2a was not pushed as the job's turn ended -
+  KOLONİ's judge read your words and found no ask for a push in them. Its push waits for you under
+  Waiting for you."). Unlike your Run, it never goes past a note: whatever the morning would show
+  you first (commits of yours not on origin, git's config changed, a place you kept out) waits for
+  you. So does a job with a command or a question parked for you, and a turn that ends after you are
+  back.
 - **A script's push** - a test or a build step that runs `git push` - fails inside the job's worktree:
   KOLONİ starts its commands with git set to push nowhere (a fetch still works). That is a safeguard,
   not a wall: see [Known limits](../reference/known-limits.md#away-on-a-branch).

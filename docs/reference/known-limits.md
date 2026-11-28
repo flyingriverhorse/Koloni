@@ -392,22 +392,29 @@ messages.
   `pushInsteadOf` of your own. Each of these the agent types itself is refused or asked on a card;
   what a script it runs does is not read.
 - A push [you asked for in your own words](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
-  goes up as a job ends only where KOLONİ's own reader - no model - finds a plain sentence of yours
-  that asks for it. What is read: the task you wrote yourself (title and detail, not its criteria)
-  and the message you went away on - that turn alone, never an older one of the chat. What asks:
-  only the plain shapes in English and Turkish ("Push it.", "… and push it when done.", "push et",
-  "Open a pull request.", "PR aç"), the push or the pull request at the sentence's end. Everything
-  else waits for your Run: a question, a condition, a day ("push it tomorrow"), another object or
-  place ("push it to staging", "push it to main"), quoted or reported words, any other language, a
-  sentence longer than 300 characters, words longer than 4,000 together. A rule or a preference
-  that names a push holds it back whichever way it reads - "Always push when done." too: they open
-  nothing. So does web switched off on the Tools page.
+  goes up as a job ends only where KOLONİ's judge - the model of Check what I said first - answers
+  "run" on a whole sentence of yours. No judge model has passed its measurement yet, so this works
+  only in a project where you had turned Check what I said first on before 0.1.9; elsewhere, or
+  with the judge not to be asked just then (the turn's token limit, no room, no answer in time),
+  the push waits for your Run - nothing else reads your words for it. What is read: the task you
+  wrote yourself (title and detail, not its criteria) and what you said in the half hour before
+  you went away - the turn you went away on, where it still ran or had ended at most 30 minutes
+  before, never an older one of the chat. A model may read a sentence wrongly, in any language;
+  KOLONİ holds its "run" to a sentence it finds in your words, never beside a line of yours that
+  names a push and says no, and never on a sentence that sets a condition ("… when you are done"),
+  says no ("Don't forget to push it.") or is shorter than 12 characters ("Push it."): those wait.
+  Its prompt is the day's, which allows a command only on a line that names it and its target and
+  never on one limited in time ("push it tonight"): how often a real ask is let go is not measured
+  yet (`scripts/measure_judge.py`, cases words-175 to 204).
+  Words longer than 4,000 characters together are not read: the push waits. A rule or a
+  preference that names a push holds it back whichever way it reads - "Always push when done."
+  too. So does web switched off on the Tools page.
 - What counts as a task you wrote: one you added on To-do - also one whose text an agent proposed
   to change and you approved, and a tree the Hive keeper drafted and you added. A task an agent
   proposed is never read, though you ticked it for the night.
 - "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
-  your test command runs can make them green. Your own words are what holds a push, not the
-  checks. "Green" also needs a test command of yours that passed: a job that changed only documents
+  your test command runs can make them green. Your own words, as the judge reads them, are what
+  holds a push, not the checks. "Green" also needs a test command of yours that passed: a job that changed only documents
   waits.
 - The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
   environment's secret variables, the values you pass): a value of the project's own `.env` that an
