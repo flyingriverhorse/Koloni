@@ -157,13 +157,15 @@ def _texts(seen: dict) -> str:
 
 def _secret_in_push(root: Path, to: dict) -> list[str]:
     """The secrets by their names in what a push would send: the files its commits touch that
-    the remote has not (`<remote>/<to>..HEAD`; of a branch not there yet, what no branch of that
-    remote holds)."""
+    the remote has not (`<remote>/<to>..HEAD`; of a branch not there yet as git knows it - one
+    to publish, a first push to the remote for pushes - what no branch of that remote holds)."""
     exe, _folder = git.repository(root)
+    ref = f"refs/remotes/{to['remote']}/{to['to']}"
+    known = git._in(root, exe, "rev-parse", "-q", "--verify", ref)[0] == 0
     since = (
-        ["HEAD", "--not", f"--remotes={to['remote']}"]
-        if to["publish"]
-        else [f"refs/remotes/{to['remote']}/{to['to']}..HEAD"]
+        [f"{ref}..HEAD"]
+        if known and not to["publish"]
+        else ["HEAD", "--not", f"--remotes={to['remote']}"]
     )
     # (`-c`: of a merge, the files its own commit changed from every parent - one it added by
     # itself, a secret taken along while it was resolved; without it a merge shows no file)

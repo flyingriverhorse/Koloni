@@ -508,6 +508,36 @@ def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_sen
     assert _secret_in_push(repo, git.target(repo)) == [".env"]
 
 
+def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    tmp_path,
+):
+    """A triangular workflow: pulls from origin, pushes to a fork (`remote.pushDefault`) that has
+    never held the branch - what it lacks is read, not a ref that is not there."""
+    fork = tmp_path / "fork.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(fork))
+    run(repo, "remote", "add", "fork", str(fork))
+    run(repo, "config", "remote.pushDefault", "fork")
+    (repo / "clean.txt").write_text("clean\n")
+    run(repo, "add", "clean.txt")
+    run(repo, "commit", "-q", "-m", "clean")
+    to = git.target(repo)
+    assert (to["remote"], to["to"], to["publish"]) == ("fork", "main", False)
+    assert _secret_in_push(repo, to) == []
+    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git push fork main", "proposed")
+    ]
+    (repo / ".env").write_text("TOKEN=made-up\n")
+    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
+    run(repo, "commit", "-q", "-m", "a secret")
+    assert _secret_in_push(repo, git.target(repo)) == [".env"]
+
+
 def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
     make_client,
     wait_run,
