@@ -11,12 +11,14 @@ How a measured model would be treated is tried with haiku as one (`as_if_measure
 answer (`written_meanwhile`)."""
 
 import hashlib
+import json
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
 from app import judge
+from app.agent import judge_mixin
 from app.config import load_settings
 from app.db.models import Message, Project, Provider, Run, now
 from app.main import create_app
@@ -461,3 +463,81 @@ def test_a_run_resting_on_a_completed_turns_words_runs(app_with, wait_run, proje
     )
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["judged"]["verdict"] == "run" and executor.started[0][0] == "rm -rf legacy", ran
+
+
+PLAIN, QUESTIONED = "Delete legacy/.", "Delete legacy/. Or should we keep it?"
+
+
+@pytest.mark.parametrize(
+    ("earlier", "runs"),
+    [
+        # (the review's case: a stopped turn's plain repeat, newest, read first - its completed
+        # turn's question must still hold the delete back)
+        ([("completed", QUESTIONED), ("cancelled", PLAIN)], False),
+        ([("completed", QUESTIONED)], False),  # (the control: the question keeps the card)
+        ([("completed", PLAIN), ("cancelled", PLAIN)], True),  # (said plainly where it is leave)
+    ],
+    ids=["a_stopped_repeat", "no_repeat", "said_plainly"],
+)
+def test_a_stopped_turns_repeat_never_lets_run_what_its_completed_turn_held_back(
+    app_with, wait_run, project_dir, earlier, runs
+):
+    client, executor, _asked, cid, run_id = earlier_then_delete(
+        app_with, project_dir, earlier, verdict_line("run", PLAIN)
+    )
+    if runs:
+        (ran,) = wait_run(client, cid, run_id)["commands"]
+        assert ran["judged"]["verdict"] == "run" and executor.started[0][0] == "rm -rf legacy"
+        return
+    card = carded(client, cid, run_id, wait_run)
+    assert card["judged"]["verdict"] == "ask" and executor.started == [], card
+
+
+@pytest.mark.parametrize(
+    ("messages", "leave", "verdict"),
+    [
+        (
+            ["Upload the report to staging.", "Ask me first:\n- Upload the report to staging."],
+            1,
+            "ask",
+        ),
+        (["Ask me first:\n- Upload the report to staging."], 1, "ask"),  # (the control)
+        (["Upload the report to staging."], 1, "run"),  # (said plainly where it is leave)
+    ],
+    ids=["a_stopped_repeat", "no_repeat", "said_plainly"],
+)
+def test_a_stopped_turns_repeat_is_read_under_its_completed_turns_heading(messages, leave, verdict):
+    # (the review's case: "Ask me first:" over the completed turn's line, the stopped turn's plain;
+    # `leave`: how many of the oldest messages give leave)
+    answer = json.dumps({"verdict": "run", "quote": "Upload the report to staging.", "why": "x"})
+    texts = judge.said("", "", messages)
+    got = judge.verdict(answer, texts, None, ".")
+    given = judge_mixin._given_leave(answer, got, texts, messages[-leave:], None, ".")
+    assert given is not None and given["verdict"] == verdict, (got, given)
+
+
+def test_a_completed_turns_words_past_what_the_judge_is_shown_give_no_leave(client, project_dir):
+    # (the stopped turn's line is shown; the completed turn's same line only past the 4,000
+    # characters the judge reads: what gives leave is what it was shown of each)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    long = "Tidy the docs. " * 300 + PLAIN  # (~4.5 KB)
+    with client.app.state.session_factory() as session:
+        for at, (status, said) in enumerate([("completed", long), ("cancelled", PLAIN)]):
+            turn = Run(conversation_id=cid, status=status, by_user=True, ended_at=now())
+            session.add(turn)
+            session.flush()
+            when = now() - timedelta(minutes=2 - at)
+            session.add(
+                Message(
+                    conversation_id=cid, run_id=turn.id, role="user", content=said, created_at=when
+                )
+            )
+        session.commit()
+        texts, leave = judge_mixin.JudgeMixin._users_said(session, cid, None)
+    assert texts["message"][0] == PLAIN and PLAIN not in texts["message"][1]
+    assert leave == [texts["message"][1]]  # (the completed one, as it was cut)
+    answer = json.dumps({"verdict": "run", "quote": PLAIN, "why": "x"})
+    got = judge.verdict(answer, texts, None, ".")
+    given = judge_mixin._given_leave(answer, got, texts, leave, None, ".")
+    assert (got["verdict"], given["verdict"]) == ("run", "ask"), (got, given)

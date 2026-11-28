@@ -333,6 +333,15 @@ def a_send_now(client):
     assert sent.status_code in (200, 201), sent.text
 
 
+def the_turn_stopped(client):
+    # (the turn gone away on ends "cancelled" meanwhile, as one still at work at Go away may: its
+    # words give no leave now - nod b)
+    with client.app.state.session_factory() as session:
+        (night,) = session.scalars(select(AwayRun).where(AwayRun.status == "running")).all()
+        session.get_one(Run, night.run_id).status = "cancelled"
+        session.commit()
+
+
 def meanwhile(change, then):
     """`judge_on`'s `then`: the stand-in answers `then` once `change` was done to the client while
     it read - through the app's routes, from a thread of their own, as a page's request comes."""
@@ -355,8 +364,9 @@ def meanwhile(change, then):
         (a_rule_saved, WORDS_MOVED, []),
         # (Send now ends the night: its turn in the chat gone from has an answer of its own)
         (a_send_now, NIGHT_OVER, [text("noted")]),
+        (the_turn_stopped, WORDS_MOVED, []),
     ],
-    ids=["the_task_edited", "a_rule_saved", "a_send_now"],
+    ids=["the_task_edited", "a_rule_saved", "a_send_now", "the_turn_stopped"],
 )
 def test_what_changes_while_the_judge_reads_keeps_the_nights_push_back(
     make_client, wait_run, repo, nothing_elsewhere, change, why, more
@@ -461,3 +471,41 @@ def test_a_users_own_task_is_still_read_where_the_go_away_turn_was_stopped(
     words = asked.split("newest first:\n")[1]
     assert words == f"- greet\n\n{THEN_PUSH['detail']}\n- {STOPPED_SAID}\n", words
     assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+# The review's night: a short quote of the stopped turn's, found as a part of the task's sentence.
+QA_FIRST = {"title": "login", "detail": "Fix the login bug. QA must approve before we push it."}
+
+
+@pytest.mark.no_po
+def test_a_stopped_turns_short_quote_is_no_part_of_the_tasks_sentence(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=QA_FIRST,
+        said="Push it.",
+        known=judge_on(answer("yes", "Push it."), then=ended_so("cancelled")),
+    )
+    waits_because(client, done, job, origin, STOPPED_TURN)
+
+
+@pytest.mark.no_po
+def test_a_whole_sentence_of_the_task_in_both_still_asks(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said="Then push it.",
+        known=judge_on(answer("yes", "Then push it."), then=ended_so("cancelled")),
+    )
+    row = row_now(client, done)
+    assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), row
+    assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row

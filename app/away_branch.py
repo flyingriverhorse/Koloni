@@ -155,29 +155,34 @@ def night_prompt(what: str, words: list[str]) -> str:
     return NIGHT_ASKED.format(does=NIGHT_DOES[what], what=NIGHT_WHAT[what], words=said)
 
 
+def night_quote(answer: str) -> str | None:
+    """The quote of the judge's "yes" to `night_prompt`, as it gave it (`night_says` reads it
+    against the user's words); None for a "no", none, or an answer that cannot be read (one nested
+    past what json reads too)."""
+    try:
+        got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(got, dict) or got.get("asks") != "yes":
+        return None
+    return got["quote"] if isinstance(got.get("quote"), str) else None
+
+
 def night_says(answer: str, words: list[str]) -> str | None:
     """The judge's answer to `night_prompt`, read: the words of the user's it rested a "yes" on, as
     they wrote them - a whole sentence of `words` (`judge.source_of`), or a part of one found in
     them letter for letter (spaces and case aside; `NIGHT_QUOTE_LEAST` characters at least:
     "push the branch when you are done." of a longer sentence is theirs too), given as the whole
     sentence it came from (`_sentences_of`: "push it" of "Do not push it." is "Do not push it.") -;
-    None for "no", an answer that cannot be read (one nested past what json reads too), a quote
-    that is not theirs or none. No net of KOLONİ's on top: a condition or a no is the question's to
-    read, and its measurement holds it to account."""
-    try:
-        got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
-    except (ValueError, RecursionError):
+    None for "no", an answer that cannot be read (`night_quote`), a quote that is not theirs or
+    none. No net of KOLONİ's on top: a condition or a no is the question's to read, and its
+    measurement holds it to account."""
+    if (quote := night_quote(answer)) is None:
         return None
-    if (
-        not isinstance(got, dict)
-        or got.get("asks") != "yes"
-        or not isinstance(got.get("quote"), str)
-    ):
-        return None
-    source, shown, _context = judge.source_of(got["quote"], {"message": words})
+    source, shown, _context = judge.source_of(quote, {"message": words})
     if source == "message":
         return shown
-    said = " ".join(got["quote"].split())
+    said = " ".join(quote.split())
     theirs = [one for one in words if said.casefold() in " ".join(one.split()).casefold()]
     return _sentences_of(said, theirs[0]) if theirs and len(said) >= NIGHT_QUOTE_LEAST else None
 

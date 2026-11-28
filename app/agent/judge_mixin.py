@@ -44,15 +44,26 @@ def _names_git(command: str) -> bool:
 NO_LEAVE = ("failed", "cancelled", "interrupted")
 
 
-def _given_leave(got: dict | None, leave: list[str]) -> dict | None:
-    """Nod b: a run the check rested on a message of the user's that is found in none they may
-    give leave by (`leave`: of turns not ended `NO_LEAVE`) is an ask - the card, never a refuse:
-    a stopped or failed turn's words hold back, they let nothing through. Any other answer, and a
-    run on the project's rules, as it was."""
-    if got is None or got.get("verdict") != "run" or got.get("source") != "message":
+def _given_leave(
+    answer: str,
+    got: dict | None,
+    texts: dict[str, list[str]],
+    leave: list[str],
+    names: Callable[[str], bool] | None,
+    where: str | None,
+) -> dict | None:
+    """Nod b: a run the check rested on a message of the user's (`got`, `judge.verdict` of
+    `answer`) stands only where the messages that give leave alone (`leave`: those shown of turns
+    not ended `NO_LEAVE`) let the same answer run - every net of `judge.verdict` on their own
+    occurrence of it: a stopped turn's plain repeat never lets by what its completed turn's
+    question, condition or heading held back. Else an ask, the card, never a refuse: a stopped or
+    failed turn's words hold back, they let nothing through. Any other answer, and a run on the
+    project's rules, as it was."""
+    if got is None or got["verdict"] != "run" or got["source"] != "message":
         return got
-    if judge.source_of(str(got.get("quote") or ""), {"message": leave})[0] == "message":
-        return got
+    alone = judge.verdict(answer, {**texts, "message": leave}, names, where)
+    if alone is not None and alone["verdict"] == "run":
+        return {**got, **alone}  # (quoted as that occurrence has it)
     return {**got, "verdict": "ask", "quote": "", "source": "", "why": ""}
 
 
@@ -269,8 +280,8 @@ class JudgeMixin:
         def names(one: str) -> bool:  # (a line that names what this delete takes: `cards`')
             return bool(cards.mentioned([one], command, cwd))
 
-        got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd)
-        record = self._this_turns_word(ctx, command, _given_leave(got, leave))
+        got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd, leave)
+        record = self._this_turns_word(ctx, command, got)
         # (nod a: a "don't" sent while it read is never passed over by a run on the words before)
         if (record or {}).get("verdict") == "run" and not self._words_still(ctx, digest):
             if again:
@@ -385,8 +396,9 @@ class JudgeMixin:
 
     @staticmethod
     def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
-        """`_users_words`, and those of its messages a run may rest on (nod b): each whose turn
-        did not end stopped or failed (`NO_LEAVE`) - such a turn's words are read all the same."""
+        """`_users_words`, and those of its messages a run may rest on (nod b), as the judge is
+        shown them (the last perhaps cut): each whose turn did not end stopped or failed
+        (`NO_LEAVE`) - such a turn's words are read all the same."""
         found = session.execute(
             select(Message.content, Run.status)
             .join(Run, Run.id == Message.run_id)
@@ -400,13 +412,14 @@ class JudgeMixin:
             .limit(judge.MOST_MESSAGES)
         ).all()
         shown = [raw.hidden(content) for content, _status in found]
-        leave = [
-            one for one, (_c, status) in zip(shown, found, strict=True) if status not in NO_LEAVE
-        ]
         said = judge.said(
             raw.hidden(kept.preferences(session) or ""), raw.hidden(rules or ""), shown
         )
-        return said, leave
+        # (`judge.said` keeps the ones with words in their order, the last perhaps cut: each kept
+        # one is the turn's of its place among those)
+        ended = [status for one, (_c, status) in zip(shown, found, strict=True) if one.strip()]
+        kept_ones = zip(said["message"], ended, strict=False)
+        return said, [one for one, status in kept_ones if status not in NO_LEAVE]
 
     async def _judge_asks(
         self: "AgentRunner",
@@ -417,13 +430,16 @@ class JudgeMixin:
         texts: dict[str, list[str]],
         names: Callable[[str], bool],
         where: str | None,
+        leave: list[str],
     ) -> dict | None:
         """`_judged`'s one request: the record of what the judge said (`kind` "words", §8), or
         None where it failed, timed out (Full auto's judge's limits) or said nothing that can be
         read - a run never beside a line that forbids what `names` reads, nor in a folder
-        (`where`) its line does not name (`judge._elsewhere`). Stop goes on as Stop."""
+        (`where`) its line does not name (`judge._elsewhere`), nor where the messages that give
+        leave alone would not run it (`_given_leave`). Stop goes on as Stop."""
         said = await self._judge_said(ctx, asking, mode, asked)
         got = None if said is None else judge.verdict(said, texts, names, where)
+        got = None if said is None else _given_leave(said, got, texts, leave, names, where)
         if got is None:
             return None
         return {"kind": "words", **got, "model": f"{asking.provider} · {asking.model_name}"}

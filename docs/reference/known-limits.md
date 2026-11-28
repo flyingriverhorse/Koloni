@@ -323,8 +323,10 @@ messages.
   (Check what I said first gives its card, a job's push waits). Full auto's judge reads a stopped
   turn's words like any other: its answer quotes none of yours, so KOLONİ cannot tell whether it
   rested on them, and a "fine" may. A turn ends "failed" without your doing too (a provider's error,
-  a budget reached): its words are no leave all the same - say them again.
-  [More](../use/permissions.md#a-turn-you-stopped).
+  a budget reached): its words are no leave all the same - say them again. At night, where the
+  judge's quote is in such a go-away turn's words too, only a whole sentence of your task's - of 12
+  characters at least, as KOLONİ reads a whole sentence - gives leave: a task whose ask is as short
+  as "Push it." waits where that turn said it too. [More](../use/permissions.md#a-turn-you-stopped).
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
   KOLONİ then acts on it: a word sent between that second look and the command's start - or, at
   night, while the push itself goes up - is read by the next judge asked, not by this one.

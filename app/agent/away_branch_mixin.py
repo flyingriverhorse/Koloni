@@ -221,6 +221,19 @@ def _nothing(why: object) -> str:
     return said if said.rstrip(".").endswith("nothing was pushed") else NOT_NOW.format(why=said)
 
 
+def _night_leave(answer: str, words: list[str], leave: list[str]) -> str | None:
+    """Nod b: the night's yes (`away_branch.night_says`) read on the words that give leave
+    (`leave`); where its quote is found in a word that gives none too (a stopped or failed turn's),
+    only a whole sentence of a leave word is leave (`judge.source_of`) - "Push it." of a stopped
+    turn is no part of the task's "QA must approve before we push it.". None: no leave."""
+    quote = away_branch.night_says(answer, leave)
+    held = [one for one in words if one not in leave]
+    if quote is None or away_branch.night_says(answer, held) is None:
+        return quote
+    whole = judge.source_of(away_branch.night_quote(answer) or "", {"message": leave})[0]
+    return quote if whole == "message" else None
+
+
 def _elsewhere(held: dict, state: dict) -> list[str]:
     """The note where a push to origin goes elsewhere now than as the night began (MEDIUM-2)."""
     if state["push_to"] == (held.get("push_to") or ""):
@@ -626,9 +639,10 @@ class AwayBranchMixin:
         """`_words_ask`'s judge: the night's own question (`away_branch.night_prompt`) of the
         user's `words` alone - of a pull request first, where the job asked for one, then of the
         push - each one request (`_judge_said`: the day's limits and usage). An ask only on its
-        "yes" resting on words of theirs that give leave (`leave`) - a whole sentence, or a part of
-        one found in them, given as the whole sentence it came from (`away_branch.night_says`); a
-        yes found only in a stopped or failed turn's words is none (`STOPPED_TURN`, nod b)."""
+        "yes" resting on words of theirs that give leave (`_night_leave`) - a whole sentence, or a
+        part of one found in them, given as the whole sentence it came from
+        (`away_branch.night_says`); a yes found only in a stopped or failed turn's words is none
+        (`STOPPED_TURN`, nod b)."""
         asking, mode = picked
         answered = stopped = False
         for what in ("pull_request", "push") if asked == "pull_request" else ("push",):
@@ -637,7 +651,7 @@ class AwayBranchMixin:
             if said is None:
                 break
             answered = True
-            if quote := away_branch.night_says(said, leave):
+            if quote := _night_leave(said, words, leave):
                 return what, quote
             stopped = stopped or away_branch.night_says(said, words) is not None
         if stopped:

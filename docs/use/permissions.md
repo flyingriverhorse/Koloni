@@ -931,11 +931,15 @@ The words of a turn that was stopped (**Stop**), that failed, or that a restart 
 shown to the judge, as any words of yours: a "don't" there holds a command or a push back as it ever
 did. But they are no leave - they cannot be what lets something through:
 
-- **Check what I said first:** a run whose line of yours is found only in such a turn's messages is
-  its card ("ask"), never a refusal.
+- **Check what I said first:** a run stands only where your messages of the other turns, as the
+  judge was shown them and read by themselves, would let it run - the same line there, with its own question, condition or heading ("Delete
+  legacy/. Or should we keep it?" still asks, however plainly a stopped turn repeats it); else its
+  card ("ask"), never a refusal.
 - **A job's push while you're away:** a yes resting only on the words of the turn you went away on,
   where it was stopped or failed, waits: "the words that ask for it were said in a turn that was
-  stopped or failed". A task you wrote yourself is your own writing, no turn's: a yes on it goes.
+  stopped or failed". A task you wrote yourself is your own writing, no turn's: a yes on it goes -
+  where the quote is in that turn's words too, only as a whole sentence of the task's ("Push it."
+  of the turn is no part of the task's "QA must approve before we push it.").
 - **Full auto's judge** reads such a turn's words like any other: its answer quotes none of yours,
   so nothing can be told to rest on them ([Known limits](../reference/known-limits.md#commands)).
 

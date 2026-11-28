@@ -159,7 +159,8 @@ every job:
   the push waits for you ("you are back, and KOLONİ pushes by itself only while you are away"). A
   turn you went away on that you stopped (Stop, then Go away) or that failed is read all the same -
   its "don't" holds a push back - but its "push it" is no leave: a yes resting only on it waits
-  ("the words that ask for it were said in a turn that was stopped or failed"); say it again, or
+  ("the words that ask for it were said in a turn that was stopped or failed"), and so does one whose
+  quote is in that turn and in your task only as a part of a sentence there; say it again, or
   write it in the task. A preference or a project rule of yours that names
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
