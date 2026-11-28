@@ -16,7 +16,7 @@ import re
 import stat
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from typing import TypedDict
 
@@ -294,7 +294,7 @@ def _only_those(project: Path, git: str, asked: list[str]) -> None:
 
 
 @contextlib.contextmanager
-def _hookless(no_hooks: Path | None) -> Iterator[tuple[str, ...]]:
+def _hookless(no_hooks: Path | None) -> Generator[tuple[str, ...], None, None]:
     """git's options for a run with none of the repository's hooks - its hooks folder an empty
     one, made in `no_hooks` (a folder of KOLONİ's) for this alone; none where `no_hooks` is None:
     the user's own click runs their hooks."""
