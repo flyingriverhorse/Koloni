@@ -1,5 +1,5 @@
 """Item 57: a chat started from a GitHub issue - read with the user's own gh, never a token.
-Beside `app.git` (that file is at its size limit); gh is started as `git.gh` finds it."""
+Beside the `app.git` package; gh is started as `git.gh` finds it."""
 
 import json
 import re

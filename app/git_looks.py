@@ -1,5 +1,5 @@
 """Coordination §4: what the checks of a disposable delete ask of the project's git
-(`app.disposable`), beside `app.git` (that file is at its size limit), asking as it asks."""
+(`app.disposable`), beside the `app.git` package, asking as it asks."""
 
 import os
 from pathlib import Path

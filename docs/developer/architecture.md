@@ -26,7 +26,7 @@ SQLite, and runs agents as asyncio tasks.
 - **`workspace.py`**: file access confined to the project folder and the folders the user opens.
 - **`copies.py`**: each sub-agent works in its own copy, outside the project; its changes come back by a
   three-way merge.
-- **`git.py`**: running git - a file merged line by line, your commits, and a team's branch and
+- **`git/`**: running git - a file merged line by line, your commits, and a team's branch and
   worktree, made from a snapshot of your folder.
 - **`commands.py`**, **`command_runner.py`**, **`executors/`**: which commands ask, and running them on
   this machine or in Docker. **`judge.py`**: Full auto's check of your words (Check what I said first);
