@@ -15,15 +15,15 @@ from pydantic import (
 
 from app import copies
 from app.commands import held_back
+from app.extensions.skills import GROUPS as SKILL_GROUPS
+from app.extensions.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
+from app.extensions.skills import front as skill_front
+from app.extensions.skills import needs as skill_needs
 from app.judge_schemas import Judged
 from app.raw import MIN_SECRET
 from app.recipe_rooms import MOST_STEPS, without_rooms
 from app.roles import CORE
 from app.schemas_away import AwayJobOut, AwayTried
-from app.skills import GROUPS as SKILL_GROUPS
-from app.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
-from app.skills import front as skill_front
-from app.skills import needs as skill_needs
 
 
 class Out(BaseModel):
@@ -2122,7 +2122,7 @@ class SkillPreview(SkillFound):
     skipped: list[str]
     # One sum over what is kept: sent back on adding, it must still be the same.
     sha256: str
-    # What its scripts say outright (`app.package_look.scan`).
+    # What its scripts say outright (`app.extensions.package_look.scan`).
     seen: SeenOut
     # The rules of `app.injection` its SKILL.md breaks: a warning, never a refusal.
     injection_rules: list[str] = []
@@ -2140,7 +2140,7 @@ class SkillPreview(SkillFound):
 
 
 class SkillNeeds(BaseModel):
-    # KOLONİ's groups of tools (`app.skills.GROUPS`), MCP servers, and names not known.
+    # KOLONİ's groups of tools (`app.extensions.skills.GROUPS`), MCP servers, and names not known.
     groups: list[str]
     mcp: list[str]
     unknown: list[str]

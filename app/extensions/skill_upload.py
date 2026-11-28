@@ -10,9 +10,8 @@ import stat
 import zipfile
 import zlib
 
-from app.schemas import SkillUpload
-from app.skill_github import safe_path
-from app.skills import (
+from app.extensions.skill_github import safe_path
+from app.extensions.skills import (
     Found,
     SkillError,
     blob_id,
@@ -22,6 +21,7 @@ from app.skills import (
     made,
     one_case,
 )
+from app.schemas import SkillUpload
 
 
 def _bytes(text: str) -> bytes:

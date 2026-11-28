@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import copies, knows, mcp_client, web
+from app import copies, knows, web
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
@@ -36,6 +36,7 @@ from app.db.models import (
     now,
     project_of,
 )
+from app.extensions import mcp_client
 from app.roles import LEAD, find_role, pickable
 from app.serialize import allowed_web_out, conversation_out, web_request_out
 from app.team import quoted
@@ -321,7 +322,7 @@ class OutsideMixin:
             else:
                 self.bus.emit_transient(chat, "allowed_web.updated", payload)
 
-    # --- the tools of the MCP servers the user added (`app.mcp_client`) -------------
+    # --- the tools of the MCP servers the user added (`app.extensions.mcp_client`) -------------
 
     def _mcp(self: "AgentRunner", ctx: Ctx) -> dict[str, tuple[McpServer, dict]]:
         """The tools of the user's MCP servers this agent may use right now, each with

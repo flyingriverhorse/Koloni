@@ -19,7 +19,6 @@ from app import (
     git,
     injection,
     knows,
-    mcp_client,
     models_dev,
     recipe_run,
     stories,
@@ -49,6 +48,7 @@ from app.db.models import (
 )
 from app.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.discussion import MEMORY_HEAD
+from app.extensions import mcp_client
 from app.providers import list_providers
 from app.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.schemas import RecipeAgents, RecipeGraph

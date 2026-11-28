@@ -34,8 +34,8 @@ from app.api.voice import KEY as VOICE_KEY
 from app.backlog import HOLD
 from app.config import REPO_ROOT
 from app.db.models import now
-from app.mcp_client import command_shown, keys_in
-from app.skill_github import safe_path
+from app.extensions.mcp_client import command_shown, keys_in
+from app.extensions.skill_github import safe_path
 
 log = logging.getLogger(__name__)
 

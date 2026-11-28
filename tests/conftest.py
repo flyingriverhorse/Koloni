@@ -418,7 +418,7 @@ def models_dev_is_never_reached(monkeypatch):
 def registries_and_osv_are_never_reached(monkeypatch):
     """npm, PyPI and osv.dev (slice 92) are refused here, never asked, and osv.dev's answers
     are not kept from one test to the next; a test that needs an answer puts in its own."""
-    from app import package_look
+    from app.extensions import package_look
 
     def refused(url, limit, body=None):
         raise AssertionError(f"a test reached {url} without standing it in")

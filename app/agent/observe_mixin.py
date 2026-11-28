@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import copies, koloni, mcp_client
+from app import copies, koloni
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import (
@@ -40,6 +40,7 @@ from app.commands import (
     secret_values,
 )
 from app.db.models import Agent, Command, FileChange, ToolCall, now
+from app.extensions import mcp_client
 from app.model_client import ToolCallRequest
 from app.proof import PROOF_CALL
 from app.serialize import command_event, command_out, file_change_out

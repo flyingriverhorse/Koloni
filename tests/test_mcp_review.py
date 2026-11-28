@@ -16,10 +16,11 @@ import pytest
 from alembic import command
 from sqlalchemy import select
 
-from app import copies, mcp_client
+from app import copies
 from app.api.mcp_servers import UNSHOWN
 from app.db.models import McpServer
-from app.mcp_client import Client, McpError
+from app.extensions import mcp_client
+from app.extensions.mcp_client import Client, McpError
 from app.model_client import ToolCallRequest
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

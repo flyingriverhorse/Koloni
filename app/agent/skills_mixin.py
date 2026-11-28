@@ -10,10 +10,11 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import catalog, models_dev, skills
+from app import catalog, models_dev
 from app.agent.ctx import Ctx
 from app.commands import web_off_reason
 from app.db.models import Agent, McpServer, Provider, Skill, now
+from app.extensions import skills
 from app.roles import find_role, is_team_lead, tools_off
 from app.tools import ToolError
 from app.workspace import MAX_READ_BYTES
@@ -55,7 +56,7 @@ def _in_full(known: list[Skill]) -> list[tuple[Skill, str]]:
 
 
 class SkillsMixin:
-    # --- skills (`app.skills`) -----------------------------------------------
+    # --- skills (`app.extensions.skills`) -----------------------------------------------
 
     def _skills(self: "AgentRunner", ctx: Ctx) -> list[Skill]:
         """The skills of the agent's role it is given, read off the record each time: one the

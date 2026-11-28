@@ -816,7 +816,7 @@ class Agent(Base):
     # on this", `app.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
     # K-skill-uyum: the skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`app.skills.split`). None: its role had none, or from before.
+    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # 27 / 93-C3: the CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
@@ -1342,7 +1342,7 @@ class Role(Base):
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The skills (their names) its agents are given (`app.skills`).
+    # The skills (their names) its agents are given (`app.extensions.skills`).
     skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # K-bilgi: the knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
     # (its whole guide at each step); "map": where its guide is. Replaced whole, not changed in

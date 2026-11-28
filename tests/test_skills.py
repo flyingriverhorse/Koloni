@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from app import skills
 from app.agent import Ctx
+from app.extensions import skills
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

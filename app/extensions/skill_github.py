@@ -11,7 +11,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx2
 
-from app.skills import (
+from app.extensions.skills import (
     LICENSES,
     RUNNERS,
     Found,

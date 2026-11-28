@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app import copies, disposable, mcp_client, parked
+from app import copies, disposable, parked
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -30,6 +30,7 @@ from app.cards import CLI_ASKED
 from app.command_runner import CARRY_ON, refused_by_rule, rejected
 from app.commands import reads_here, search_reason, sends_canary, web_off_reason
 from app.db.models import Command, Conversation, FileChange, now
+from app.extensions import mcp_client
 from app.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,

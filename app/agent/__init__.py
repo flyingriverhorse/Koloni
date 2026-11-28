@@ -72,7 +72,6 @@ from app import (
     knows,
     koloni,
     ledger,
-    mcp_client,
     project_map,
     project_view,
     proof,
@@ -390,6 +389,7 @@ from app.db.models import (
 )
 from app.executors import executor_for
 from app.executors.base import Executor
+from app.extensions import mcp_client
 from app.limits import at_limit
 from app.model_client import ModelClient, ToolCallRequest
 from app.model_native import Steer

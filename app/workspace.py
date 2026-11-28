@@ -1107,7 +1107,7 @@ def _name(part: str) -> str:
     return part.split(":")[0].rstrip(" .").casefold()
 
 
-# shortcut: secrets known by their name only - with slice 45's (`app/skills.py`) and those
+# shortcut: secrets known by their name only - with slice 45's (`skills.py`) and those
 # of the cloud CLIs, browsers and wallets; widen it when another kind turns up. Any part of
 # a path counts, a folder's too: the safe way round.
 SECRET_NAMES = re.compile(

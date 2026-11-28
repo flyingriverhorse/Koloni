@@ -14,15 +14,16 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import injection, package_look
+from app import injection
 from app.db.models import Skill, new_id
+from app.extensions import package_look
 from app.roles import BROWSER, READ, WEB, WRITE
 from app.workspace import SKIP_DIRS, WorkspaceError, opened
 
 MAX_FILES = 200
 MAX_BYTES = 5 * 1024 * 1024
 MAX_SKILL_MD = 256 * 1024
-# An upload's base64 (`app.skill_upload`): 4 characters for 3 bytes, with room for padding
+# An upload's base64 (`skill_upload`): 4 characters for 3 bytes, with room for padding
 # and a .zip's own headers.
 MAX_ENCODED = (MAX_BYTES + 64 * 1024) * 4 // 3
 # A .zip's own bytes may be more: its .git, node_modules and __MACOSX/ are left out unread,
@@ -217,7 +218,7 @@ class Found:
         ).hexdigest()
 
     def shown(self) -> dict:
-        from app.mcp_client import visible  # (it builds on what imports this module)
+        from app.extensions.mcp_client import visible  # (it builds on what imports this module)
 
         texts = {}
         for rel in self.scripts:
@@ -478,7 +479,7 @@ def take(folder: str | None, github: str | None) -> Found:
     if (folder is None) == (github is None):
         raise SkillError("name either a folder or a GitHub address")
     if github is not None:
-        from app import skill_github  # (it builds on this module)
+        from app.extensions import skill_github  # (it builds on this module)
 
         return skill_github.listing(github)
     try:
@@ -491,7 +492,7 @@ def whole(found: Found) -> Found:
     """A skill with every listed file read: from GitHub the rest is downloaded now."""
     if found.repo is None or len(found.contents) == len(found.listed):
         return found
-    from app import skill_github
+    from app.extensions import skill_github
 
     return skill_github.rest(found)
 
