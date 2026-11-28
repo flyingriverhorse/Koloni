@@ -479,6 +479,7 @@ from app.git.control import (  # noqa: E402, F401
     left_after,
     put_back,
     set_identity,
+    sorted_to_stage,
     stage,
     state,
     thrown,

@@ -216,7 +216,9 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   characters. It changes nothing by itself. **Change** takes your own words: while that turn is still
   at work they go into it as your message ("I change your decision …: …"), else a turn of KOLONİ's
   in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).
-- **read_pr_feedback** - one pull request of the project's GitHub repository, by its number or address:
+- **git** - the project's own repository, one action a call, held as a command is: see
+  [Source Control](source-control.md#the-orchestrators-git-tool). Its **pr_comments** action reads one
+  pull request of the project's GitHub repository, by its number or address:
   the review decision, the checks that failed or have not ended, each review and comment with who wrote
   it, and the comments on lines. It is read with your own `gh` - offered where `gh` is installed and the
   project's origin is on github.com; not logged in, it says so - and it only reads: there is no way to

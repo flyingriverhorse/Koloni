@@ -59,7 +59,8 @@ Only these, and each only when you set it up or an agent is allowed to:
 9. **Knowledge**: the pages a topic learns from, its research searches, and a repository cloned
    from GitHub when you press **Learn**.
 10. **Pull requests**: pushing a branch and opening a pull request, when you choose that; and
-    reading one's reviews and checks with your own `gh` when the Orchestrator calls `read_pr_feedback`.
+    reading one's reviews and checks with your own `gh` when the Orchestrator calls its `git` tool's
+    `pr_comments`.
 11. **Plan and balance checks**: when you press **Check now** or **Read now**.
 12. **What agents' commands and MCP servers reach.** MCP servers run with your own rights, outside
     KOLONİ's cards.

@@ -107,9 +107,41 @@ reached through a link out of the project is not staged at all.
   are shut.
 - **Commit** asks first - "A commit now may take half-done files. Commit anyway?".
 
+## The Orchestrator's git tool
+
+In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
+one action a call: `status`, `stage`, `unstage`, `commit`, `fetch`, `pull`, `push`, and `pr_comments`
+(one pull request's reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
+
+It is held as a command is. For each action KOLONİ itself writes the command line it stands for -
+`git add -- calc.py`, `git commit -m 'Add halve(x)'`, `git push origin feat/halve` - and that line
+goes the way any command goes; once it may run, KOLONİ does it itself, the way the bar does. So:
+
+| Level | What happens |
+|---|---|
+| **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
+| **Auto-edit** | `stage`, `unstage` and `commit` are done without a card, as a file's edit is; `fetch`, `pull` and `push` are cards. |
+| **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+
+`status` and `pr_comments` only read and are never asked about. Each action shows in the chat as a
+command does, with what git said.
+
+What no level and no word of yours opens for the tool:
+
+- A file whose name is a secret's, or that is a hard link, is not staged by it: it is left out and the
+  Orchestrator is told you stage that yourself, here in the bar.
+- It does not commit while such a file is staged.
+- It does not push commits that bring one in.
+- A push to `main`, `master` or the remote's default branch is a card at every level, Full auto too.
+- Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
+  publish it.
+
+The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
+
 ## Where it stops
 
-- No branches, stashes, tags, merges or history in the bar yet, and no force push. The branch is
+- No branches, stashes, tags, merges or history in the bar or in the Orchestrator's tool yet, and no
+  force push. The branch is
   switched from the top bar's git map ([Where the work is](workspace.md)); the rest is done with git
   itself.
 - A whole folder is not staged or discarded in one click: the bar works on the files git lists.

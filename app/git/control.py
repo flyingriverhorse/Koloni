@@ -292,12 +292,12 @@ def _only_those(project: Path, git: str, asked: list[str]) -> None:
         raise core.Refused(core.BECAME_A_FOLDER)
 
 
-def stage(project: Path, paths: list[str], secrets_too: bool = False) -> list[str]:
-    """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
-    resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
-    through no link. A secret by its name, and a file that has another name elsewhere (a hard
-    link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
-    asked: the paths left out."""
+def sorted_to_stage(
+    project: Path, paths: list[str], secrets_too: bool = False
+) -> tuple[list[str], list[str]]:
+    """Of these paths, the ones `stage` would take and the ones it would leave out (a secret by
+    its name, a hard link) - nothing done. Refused as `stage` refuses: what the repository does
+    not list there, a path through a link."""
     paths, secret = core._listed_in(project, paths, "changed", "untracked", "conflicted")
     places = {path: core._inside(project, path, last_too=False) for path in paths}
     left = [
@@ -305,7 +305,16 @@ def stage(project: Path, paths: list[str], secrets_too: bool = False) -> list[st
         for path in paths
         if not secrets_too and (path in secret or has_other_names(places[path]))
     ]
-    take = [path for path in paths if path not in left]
+    return [path for path in paths if path not in left], left
+
+
+def stage(project: Path, paths: list[str], secrets_too: bool = False) -> list[str]:
+    """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
+    resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
+    through no link. A secret by its name, and a file that has another name elsewhere (a hard
+    link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
+    asked: the paths left out."""
+    take, left = core.sorted_to_stage(project, paths, secrets_too)
     if take:
         git, _folder = core.repository(project)
         core._done(project, git, "add", take, "add", "--all")

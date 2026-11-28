@@ -257,7 +257,7 @@ What is not framed:
   no tools, three times a turn at most; its answer is quoted as data, never an order. `note_decision`
   only adds a row to Decided for you, its words masked and cut; the row changes nothing, and its **OK**
   and **Change** are yours alone, from the app's own page - a Change puts no word of the
-  Orchestrator's into a message of yours. `read_pr_feedback` only reads, with your own `gh`, a pull
+  Orchestrator's into a message of yours. The `git` tool's `pr_comments` only reads, with your own `gh`, a pull
   request of the project's own repository; what reviewers and checks wrote is framed as data, masked
   and cut, and there is no way to reply with it.
 

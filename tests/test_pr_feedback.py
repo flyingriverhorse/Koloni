@@ -1,4 +1,5 @@
-"""Task 11 (0.1.11): read_pr_feedback - one pull request's reviews, comments, line comments and
+"""Task 11 (0.1.11): the git tool's pr_comments (read_pr_feedback at first) - one pull request's
+reviews, comments, line comments and
 checks, read with the user's own gh (faked here: never the network): only `pr view` and `api`'s
 GET reach it, a number or the project's own repository's address on its command line, and what
 comes back is data - framed, masked, cut, marked where it reads like orders. Offered where gh is
@@ -81,7 +82,7 @@ def asked(make_client, wait_run, project, pr):
     client, model, cid, run_id = setup(
         make_client,
         project,
-        {"Lead": [step(call("read_pr_feedback", {"pr": pr}, "p1")), text("x")]},
+        {"Lead": [step(call("git", {"action": "pr_comments", "pr": pr}, "p1")), text("x")]},
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -111,7 +112,7 @@ def test_a_pull_requests_feedback_is_data_framed_masked_and_marked(
     assert {(one["source"], one["where"]) for one in WARNED} == {
         ("web", "a pull request's reviews and comments")
     }
-    assert all("read_pr_feedback" in one for one in offered(model))
+    assert all("git" in one for one in offered(model))
     # Only reads reach gh: its log holds no write, and the pull request by its number.
     seen = calls(gh)
     assert all(one[0] in ("auth", "repo", "pr", "api") for one in seen)
@@ -207,13 +208,12 @@ def test_without_gh_or_a_github_origin_it_is_not_offered(
 ):
     monkeypatch.setattr(git, "gh", lambda: None)
     model, told = asked(make_client, wait_run, repo, "31")
-    assert told == f"error: read_pr_feedback is not available: {git.NO_GH}"
-    assert not any("read_pr_feedback" in one for one in offered(model))
+    assert told == f"error: pr_comments is not available: {git.NO_GH}"
+    assert all("git" in one for one in offered(model))  # (the tool is the repository's)
 
 
 def test_with_an_origin_off_github_it_is_not_offered(make_client, wait_run, gh, repo):  # noqa: F811
     subprocess.run(["git", "remote", "set-url", "origin", "https://gitlab.com/o/r.git"], cwd=repo)
     model, told = asked(make_client, wait_run, repo, "31")
-    assert "read_pr_feedback is not available: origin is not owner/repo" in told
-    assert not any("read_pr_feedback" in one for one in offered(model))
+    assert "pr_comments is not available: origin is not owner/repo" in told
     assert not [one for one in calls(gh) if one[0] in ("pr", "api")]
