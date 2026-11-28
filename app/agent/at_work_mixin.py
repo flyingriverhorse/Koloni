@@ -428,7 +428,13 @@ class AtWorkMixin:
                 title = f"KOLONİ — {project.name}"
             if not self._toasts.take(ctx.cid):
                 return
-            told = asyncio.ensure_future(web.show(title, said))
+
+            async def tell() -> None:
+                # (agents that end together are said in the order they ended, not as threads race)
+                async with self._toast_turn:
+                    await web.show(title, said)
+
+            told = asyncio.ensure_future(tell())
             self._telling.add(told)
             told.add_done_callback(self._telling.discard)
 

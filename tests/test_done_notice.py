@@ -3,6 +3,9 @@ a CLI opened - ends while nobody has its chat open: KOLONİ's own desktop notice
 it ended (its findings counted), where the project has notices on; none for an agent waited for.
 A notice never carries the agent's own words (`web.desktop` stands in: Linux CI runs this too)."""
 
+import itertools
+import time
+
 import pytest
 
 import app.web
@@ -97,8 +100,18 @@ def test_no_notice_where_the_chat_is_open_or_the_project_has_them_off_or_it_was_
 
 
 def test_the_notice_counts_findings_and_says_a_stop_or_a_failure(
-    make_client, wait_run, project_dir, shown
+    make_client, wait_run, project_dir, shown, monkeypatch
 ):
+    calls = itertools.count()
+
+    def slow_first(title, said):
+        # (the first notice slower to show than the rest: still the first on screen - each is
+        # shown in turn, as the agents ended; CI's threads once showed Tester's before Coder's)
+        if next(calls) == 0:
+            time.sleep(0.3)
+        shown.append((title, said))
+
+    monkeypatch.setattr(app.web, "desktop", slow_first)
     gate = Gate()
     client, _model = make_client({"Lead": [gate.step(text("done"))]})
     name, cid, run_id = begin(client, project_dir)

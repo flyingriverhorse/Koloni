@@ -301,17 +301,21 @@ class AwayBranchMixin:
                 copies.no_push(copy.root)
 
     @staticmethod
-    def _night_branches(session: Session, night: AwayRun | None, copy: copies.Copy) -> set[str]:
+    def _night_branches(
+        session: Session, night: AwayRun | None, copy: copies.Copy
+    ) -> dict[str, str]:
         """L-3: the branches of a night's own jobs (each its own push) - this one's, and those its
-        other jobs' records name: what H2 does not count as changed outside a job's branch. A
-        `koloni/` branch of another day's is the user's to count."""
-        found = {copy.branch or ""}
+        other jobs' records name -, each to the commit KOLONİ pushed of it ("" for none yet): what
+        H2 does not count as changed outside a job's branch (`away_branch.moved`). A `koloni/`
+        branch of another day's is the user's to count."""
+        found = {copy.branch or "": ""}
         for task in away.tasks_of(session, night) if night is not None else []:
             mine = (
                 away_branch.record(session, task.conversation_id) if task.conversation_id else None
             )
-            found.add(str(((mine[0].copy or {}).get("on_branch") if mine else None) or ""))
-        return found - {""}
+            if mine and (name := (mine[0].copy or {}).get("on_branch")):
+                found[str(name)] = str((mine[1].get("push") or {}).get("sha") or "")
+        return {name: sha for name, sha in found.items() if name}
 
     def _git_section(self: "AgentRunner", ctx: Ctx, seen: dict, copy: copies.Copy | None) -> str:
         """A CLI's git section (slice 70): in a job on its branch, that branch's (`AWAY_GIT`)."""
@@ -416,7 +420,9 @@ class AwayBranchMixin:
             task = away.job_of(session, ctx.cid)
             night = session.get(AwayRun, task.away_run_id or "") if task else None
             ours = self._night_branches(session, night, copy)
-        moved = away_branch.moved(held["refs"], after, ours) if held.get("refs") and after else []
+        moved = (
+            away_branch.moved(held["refs"], after, ours, ours) if held.get("refs") and after else []
+        )
         return {
             "tip": tip,
             "into": look["into"],
@@ -837,7 +843,7 @@ class AwayBranchMixin:
         with self._factory() as session:
             ours = self._night_branches(session, night, copy)
         known = held.get("refs") and now
-        moved = away_branch.moved(held["refs"], now, ours) if known else [REFS_UNKNOWN]
+        moved = away_branch.moved(held["refs"], now, ours, ours) if known else [REFS_UNKNOWN]
         kept = [
             path for path in look["files"] if away.kept_out(night, path, root=str(copy.project))
         ]

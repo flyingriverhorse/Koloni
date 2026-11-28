@@ -1191,8 +1191,8 @@ class AgentRunner(
         self._decisions: dict[str, asyncio.Future[str]] = {}
         # What goes out in a minute, for each conversation: searches, and requests.
         self._searches, self._requests = web.Rate(10), web.Rate(30)
-        # And what is shown on the user's desktop in a minute.
-        self._toasts = web.Rate(6)
+        # And what is shown on the user's desktop in a minute - one at a time (`_tell_done`).
+        self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # K-bekleyen: conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # ...and the questions the Lead answers at once for them (night, Full auto): not told
