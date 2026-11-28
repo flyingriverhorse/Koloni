@@ -81,8 +81,10 @@ what the agent may read: a secret, hidden in the output, is never found.
 The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of its work
 now - the tests, the type and style checks, the Reviewer and the live try, as the turn's end runs
 them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`.
-Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer is no fix
-round, and the turn's end still runs its own checks. See
+Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
+which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
+like the environment rather than the code. It is no fix round, and the turn's end still runs its
+own checks. See
 [Checks on asking](../use/checked.md#checks-on-asking).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
