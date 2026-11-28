@@ -17,7 +17,9 @@ from app.agent.away_branch_mixin import (
     ASKED,
     ASKED_PR,
     CHECKS_NOT_GREEN,
+    NIGHT_OVER,
     NO_ORIGIN,
+    NO_WORK,
     NOT_PUSHED,
     NOT_YOUR_WORDS,
     OTHERS_FIRST,
@@ -40,7 +42,8 @@ from tests.test_away_branch_scenarios import (
     repo,  # noqa: F401  (a fixture)
 )
 from tests.test_away_park import chat, commands_in, run
-from tests.test_away_scenarios import ORIGIN, ended, evening, go_away
+from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, looked_at
+from tests.test_away_scenarios import night as night_now
 from tests.test_away_waiting import decide, waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
@@ -678,8 +681,8 @@ def asked_night(
     rules=None,
 ):
     """A night whose one job plays `steps`, main on a bare origin (not `origin`: no remote): the
-    job is `task`, written by the user on To-do themselves - or, None, the Orchestrator's own
-    proposal (`plan`'s: an agent's task). `said`: one more message of the user's in the chat they
+    job is `task`, written by the user on To-do themselves (a list: a job each, in its order) - or,
+    None, the Orchestrator's own proposal (`plan`'s: an agent's task). `said`: one more message of the user's in the chat they
     go away from; `rules`: the project's, saved by them; `known`: done to the client before they
     go (a secret saved). (client, the night, the job, origin)."""
     bare = origin_of(repo) if origin else None
@@ -695,18 +698,23 @@ def asked_night(
         wait_run(client, cid, sent.json()["run"]["id"])
     picked = {}
     if task is not None:
-        made = client.post(f"/api/projects/{pid}/backlog", json=task)
-        assert made.status_code == 201, made.text
-        picked = {"task_ids": [made.json()["id"]]}
+        made = [
+            client.post(f"/api/projects/{pid}/backlog", json=one)
+            for one in (task if isinstance(task, list) else [task])
+        ]
+        assert all(one.status_code == 201 for one in made), made
+        picked = {"task_ids": [one.json()["id"] for one in made]}
     if rules:
         saved = client.put(f"/api/projects/{pid}/rules", json={"rules": rules}, headers=ORIGIN)
         assert saved.status_code == 200, saved.text
     if known is not None:
         known(client)
     assert go_away(client, cid, **picked).status_code == 200
+    # (a ceiling, not a pace: a push as a job ends is a dozen git calls more - two jobs of one
+    # night went past `ended`'s 20 s once, beside another suite)
+    until(lambda: looked_at(night_now(client, pid)), 90)
     done = ended(client, pid)
-    (job,) = done["jobs"]
-    return client, done, job, bare
+    return client, done, done["jobs"][0], bare
 
 
 def koloni_said(client, job):
@@ -909,15 +917,18 @@ def test_what_the_morning_would_note_first_is_not_pushed_past(make_client, wait_
     assert "new.txt" in sent.split() and "mine.txt" not in sent.split()
 
 
+@pytest.mark.parametrize("again", [False, True], ids=["not_asked_again", "asked_again"])
 def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_going_on_turn(
-    make_client, wait_run, repo
+    make_client, wait_run, repo, again
 ):
     steps = [
         git_asks(),
         edit(),
         run(MORNING, "c1"),
         text("one done"),
-        write("later.txt", "later\n"),  # (the going-on turn, the user back)
+        # (the going-on turn, the user back)
+        *([git_asks(id="g2")] if again else []),
+        write("later.txt", "later\n"),
         text("went on"),
     ]
     client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
@@ -931,10 +942,46 @@ def test_while_something_else_of_the_job_waits_nothing_is_pushed_nor_by_its_goin
     assert decide(client, done["id"], line["id"], "run").status_code == 200
     until(lambda: len(chat(client, cid)["runs"]) == 2)
     until(lambda: chat(client, cid)["runs"][1]["status"] == "completed")
-    # (the ask was its turn's own: the going-on turn, which did not ask, pushes nothing)
-    assert "asked" not in lead_record(client, cid)["away"]
     assert git_run(repo, "show", f"{name}:later.txt") == "later"
     waits_unpushed(client, done, job, origin)
+    lines = koloni_said(client, job)
+    if again:  # (the user is back: the push is theirs to say, whatever the job asks)
+        assert lines[-1] == NOT_PUSHED.format(branch=name, why=NIGHT_OVER) + PUSH_WAITS
+    else:  # (the ask was its turn's own: the going-on turn does not inherit it, and says nothing)
+        assert "asked" not in lead_record(client, cid)["away"] and len(lines) == 1, lines
+
+
+def test_each_job_of_a_night_is_pushed_and_the_later_one_sees_nothing_moved(
+    make_client, wait_run, repo
+):
+    # (a push as a job ends happens while the night's later jobs still run: it moves no ref here)
+    steps = [
+        git_asks(),
+        edit(),
+        text("one done"),
+        git_asks(id="g2"),
+        edit(new="hey", id="w2"),
+        text("two done"),
+    ]
+    tasks = [PUSH_IT, {"title": "again", "detail": "Change the greeting again and push it."}]
+    client, done, _job, origin = asked_night(make_client, wait_run, repo, steps, task=tasks)
+    one, two = done["jobs"]
+    assert two["branch"]["moved"] == [] and two["branch"]["checks"] == "green", two
+    rows = [row for row in waiting(client, done["id"]) if row["kind"] == "push"]
+    assert [row["decision"] for row in rows] == ["run", "run"], rows
+    assert on_origin(origin, one["branch"]["name"]) and on_origin(origin, two["branch"]["name"])
+    assert sorted(one["state"] for one in push_records(client)) == ["pushed", "pushed"]
+
+
+def test_a_turn_that_did_not_complete_pushes_nothing_and_no_row_waits(make_client, wait_run, repo):
+    steps = [git_asks(), edit(), ModelUnavailable("refused"), ModelUnavailable("refused again")]
+    client, done, job, origin = asked_night(make_client, wait_run, repo, steps)
+    assert job["state"] == "failed"
+    assert [row for row in waiting(client, done["id"]) if row["kind"] == "push"] == []
+    assert git_run(origin, "branch", "--list", "koloni/*") == "" and push_records(client) == []
+    # (said once, of the try that asked - and not that anything waits: nothing does)
+    said = [line for line in koloni_said(client, job) if "was not pushed" in line]
+    assert len(said) == 1 and said[0].endswith(f" - {NO_WORK}."), said
 
 
 def test_with_no_origin_the_jobs_ask_is_told_so(make_client, wait_run, repo):

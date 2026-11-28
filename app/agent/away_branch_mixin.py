@@ -106,6 +106,7 @@ PUSHED_AS_ASKED = "KOLONİ: {said} - the job asked for it as your own words did,
 NOT_PUSHED = "KOLONİ: {branch} was not pushed as the job's turn ended - {why}."
 PUSH_WAITS = " Its push waits for you under Waiting for you."
 NO_WORK = "the turn did not end with work to push"
+NIGHT_OVER = "you are back, and KOLONİ pushes by itself only while you are away"
 OTHERS_FIRST = "other things of this job wait for your word first"
 CHECKS_NOT_GREEN = "its checks are {verdict}"
 NOT_YOUR_WORDS = (
@@ -505,7 +506,8 @@ class AwayBranchMixin:
         """0.1.11: a job's turn ends whose Orchestrator asked for a push or a pull request
         (`_job_asks`): KOLONİ pushes the branch itself, the way the morning's Run does
         (`_push_held`: H3 - nothing seen of what it notes, so any note asks the user) - only
-        where its push row waits (the turn completed, the branch holds work), nothing else of the
+        where its push row waits (the turn completed, the branch holds work), the night still runs
+        (not a going-on turn after it: the user is back, the push theirs), nothing else of the
         job waits for the user (`parked.LAST`), its checks are green and the user's own words
         ask for it (`_words_ask`). Then the row is decided as their Run decides it; in every
         other case nothing goes up, the row waits as it does, and the job's chat says why."""
@@ -530,6 +532,8 @@ class AwayBranchMixin:
             agent = session.get_one(Agent, ctx.agent_id)
             root = session.get_one(Project, task.project_id).root_path
             words = (task.title, agent.name or agent.role_name, agent.report)
+        if night is None or night.status != "running":
+            return not_pushed(NIGHT_OVER)
         if others:
             return not_pushed(OTHERS_FIRST)
         if held.get("checks") != checks_now.GREEN:
