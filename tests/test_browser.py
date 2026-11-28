@@ -16,6 +16,7 @@ import pytest
 
 from app import browser, injection
 from app.workspace import Workspace
+from tests.conftest import scaled
 from tests.test_attachment_agents import seeing
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_parallel import until
@@ -341,18 +342,27 @@ def test_the_browser_ends_with_its_agent_and_its_profile_goes(
     assert (project_dir / ".koloni" / "tmp" / "browser").is_dir()
 
 
-@pytest.mark.skipif(
-    browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
-    reason="no Chrome or Edge on this machine",
-)
-@pytest.mark.anyio
-async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(
-    served, tmp_path, monkeypatch
-):
-    # A real Chrome starts in ~1 s; with every core busy (a full verify) it took more than the
-    # 30 s it is given. What it does is tested here, not how fast: it is waited for longer.
+@pytest.fixture
+def chrome_waits(monkeypatch):
+    # A real Chrome starts in ~1 s; with every core busy (a full verify, a CI runner) it took
+    # more than the 30 s it is given. What it does is tested, not how fast: it is waited for
+    # longer.
     monkeypatch.setattr(browser, "START_WAIT", 120.0)
     monkeypatch.setattr(browser, "LOAD_WAIT", 40.0)
+
+
+def REAL(test):
+    """A test on the real Chrome or Edge of this machine (skipped where there is none), with
+    the waits of a busy one (`chrome_waits`)."""
+    return pytest.mark.skipif(
+        browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
+        reason="no Chrome or Edge on this machine",
+    )(pytest.mark.usefixtures("chrome_waits")(test))
+
+
+@REAL
+@pytest.mark.anyio
+async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(served, tmp_path):
     one = browser.Browser(tmp_path / "scratch", "agent1")
     command = browser.find_browser()
     assert command is not None
@@ -381,14 +391,8 @@ async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(
         process = one._process._process  # type: ignore[union-attr]
     finally:
         await one.close()
-    assert await asyncio.wait_for(process.wait(), 10) is not None
+    assert await asyncio.wait_for(process.wait(), scaled(10)) is not None
     assert not one.profile.exists()
-
-
-REAL = pytest.mark.skipif(
-    browser.find_browser() is None or "KOLONI_BROWSER_FAKE" in os.environ,
-    reason="no Chrome or Edge on this machine",
-)
 
 
 @pytest.fixture
@@ -685,7 +689,7 @@ async def test_the_real_chrome_ends_when_a_page_drops_its_connection(tmp_path, c
     try:
         with contextlib.suppress(browser.BrowserError):
             await one.open(f"http://127.0.0.1:{page.server_address[1]}/")
-        assert await asyncio.wait_for(process.wait(), 10) is not None
+        assert await asyncio.wait_for(process.wait(), scaled(10)) is not None
         await asyncio.sleep(2.5)  # (past the page's timer)
         assert one.gone and asked == []
         with pytest.raises(browser.BrowserError, match="the browser ended"):
@@ -746,7 +750,8 @@ async def test_the_real_chrome_guards_a_sandboxed_frame_and_answers_a_click_that
         assert (await one.click_at(*await one.point("#b", None, None, None))).startswith(
             "clicked #b"
         )
-        assert asyncio.get_running_loop().time() - started < 5
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s)
+        assert asyncio.get_running_loop().time() - started < scaled(5)
         assert "the page tried to open a window; it was closed" in one.refused()
     finally:
         await one.close()
@@ -812,7 +817,8 @@ async def test_the_real_chrome_dismisses_a_dialog_and_answers_at_once(tmp_path):
             "clicked #b"
         )
         assert (await one.read()).startswith("file:")  # (not held by the dialog)
-        assert asyncio.get_running_loop().time() - started < 5
+        # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s)
+        assert asyncio.get_running_loop().time() - started < scaled(5)
         assert "the page showed a dialog: clicked it; it was dismissed" in one.refused()
     finally:
         await one.close()
