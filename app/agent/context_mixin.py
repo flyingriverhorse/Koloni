@@ -44,7 +44,6 @@ from app.agent.words import (
     UNFINISHED,
 )
 from app.checked import ledger, proof
-from app.commands import recallable
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -63,6 +62,7 @@ from app.db.models import (
 from app.executors.host import shell_name, shell_writes
 from app.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.providers import ask_once, list_providers
+from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import LEAD, LEARN, find_role, shown_name, tools_off
 from app.teams.team import asked_how_hard, guide, quoted, would_run

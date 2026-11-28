@@ -24,7 +24,6 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.commands import held_back
 from app.executors.host import SUSPENDED, _job_for, no_cwd_search
 from app.executors.winjob import Job
 from app.model_client import (
@@ -39,6 +38,7 @@ from app.model_client import (
     safe_url,
 )
 from app.raw import feed, feed_lines, of
+from app.shell.commands import held_back
 
 STEP_SCHEMA = {
     "type": "object",

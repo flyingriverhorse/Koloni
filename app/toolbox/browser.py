@@ -34,9 +34,9 @@ from urllib.parse import SplitResult, unquote, urlsplit
 
 import websockets
 
-from app.command_runner import port_of
 from app.executors.host import SUSPENDED, ProcessCommand, _job_for, command_env
 from app.koloni import SCRATCH
+from app.shell.command_runner import port_of
 from app.toolbox import web
 from app.workspace import Workspace, WorkspaceError, is_secret
 

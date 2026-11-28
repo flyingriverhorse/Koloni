@@ -18,8 +18,8 @@ from sqlalchemy import literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.checked.finish_tests import command_of, did_not_start
-from app.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
 from app.db.models import Agent, Command, FileChange, Merge, Project, ShownFile, ToolCall
+from app.shell.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
 from app.workspace import in_scratch, unified_diff
 
 HEAD = (
@@ -223,7 +223,7 @@ PASSED = "last test run passed ({command}, exit 0: checked already - no need to 
 # ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
 # pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`).
 # Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
-# a small reader of its own - `app.commands`' is private to its checks.
+# a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
 # What leads into the program a part runs, each with how many words it takes past its options
 # (timeout's duration); and the options of those that take a value.

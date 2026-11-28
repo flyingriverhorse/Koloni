@@ -15,7 +15,7 @@ import tempfile
 import pytest
 from alembic import command
 
-from app import commands, workspace
+from app import workspace
 from app.agent import sandbox_denied
 from app.config import load_settings
 from app.db.models import Project
@@ -24,6 +24,7 @@ from app.executors.docker import DockerExecutor, docker_argv
 from app.executors.host import HostExecutor
 from app.model_agy import AgyClient
 from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text

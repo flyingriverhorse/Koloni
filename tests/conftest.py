@@ -86,7 +86,7 @@ def no_secret_variable_of_this_machine(request, monkeypatch):
     """This machine's secret variables (a CLI's own session token, say) are not a test's: a
     command's result names those held back from it (slice 103). A test that needs one sets
     it. Not in a live test: the real CLIs sign in by theirs."""
-    from app.commands import held_back
+    from app.shell.commands import held_back
 
     if request.node.get_closest_marker("live"):
         return

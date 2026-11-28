@@ -11,7 +11,14 @@ from collections.abc import Iterable, Mapping
 from urllib.parse import unquote
 
 from app import raw
-from app.commands import _ADDRESS_PASSWORD, _TOKENS, HANDLE, _withheld, secret_name, spellings_of
+from app.shell.commands import (
+    _ADDRESS_PASSWORD,
+    _TOKENS,
+    HANDLE,
+    _withheld,
+    secret_name,
+    spellings_of,
+)
 
 
 def shaped(value: str) -> bool:

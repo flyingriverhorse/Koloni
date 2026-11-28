@@ -957,7 +957,7 @@ def test_copilots_exit_code_is_read_from_its_trailer_only():
 
 
 def test_always_run_rules_cannot_be_stretched_with_a_wrapper():
-    from app.commands import is_allowed, suggest_prefix
+    from app.shell.commands import is_allowed, suggest_prefix
 
     for wrapped in (
         "PYTHONPATH=. pytest -q",

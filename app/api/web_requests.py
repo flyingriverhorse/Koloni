@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.api.commands import DECISION_TIMEOUT, ApproveIn
 from app.api.deps import get_session, require_own_origin
-from app.commands import new_web_rule, web_rules_here
 from app.db.models import AllowedWeb, Conversation, Project, WebRequest
 from app.schemas import AllowedHostIn, AllowedWebOut, AskFirstIn, WebRequestOut
 from app.serialize import web_request_out
+from app.shell.commands import new_web_rule, web_rules_here
 from app.toolbox import browser, web
 
 # What goes out of this machine unasked is the user's to say, from the app's own page: a

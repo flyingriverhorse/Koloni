@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import away, command_wait, injection
+from app import away, injection
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
@@ -48,8 +48,6 @@ from app.agent.words import (
     YOU_STOPPED,
 )
 from app.checked.proof import PROOF_CALL
-from app.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
-from app.commands import OutputMask
 from app.db.models import (
     Agent,
     Command,
@@ -67,6 +65,9 @@ from app.db.models import (
 from app.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.model_client import OwnStop, ToolCallRequest
 from app.serialize import message_out, run_out
+from app.shell import command_wait
+from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
+from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
 from app.toolbox import web

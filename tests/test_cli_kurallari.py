@@ -4,12 +4,19 @@ files Claude Code protects that KOLONİ did not."""
 
 import pytest
 
-from app import commands, risk_judge
+from app import risk_judge
 from app.agent import _command_names
 from app.checked.proof import may_write
-from app.commands import _looks_only, only_reads, only_searches, reaches_network, web_off_reason
 from app.project_view import standing
-from app.read_edges import globs_an_option
+from app.shell import commands
+from app.shell.commands import (
+    _looks_only,
+    only_reads,
+    only_searches,
+    reaches_network,
+    web_off_reason,
+)
+from app.shell.read_edges import globs_an_option
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd

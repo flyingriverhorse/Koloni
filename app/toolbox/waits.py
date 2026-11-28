@@ -10,8 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import injection
-from app.commands import OutputMask
 from app.db.models import Agent, Command, FileChange, Question
+from app.shell.commands import OutputMask
 from app.teams.team import quoted
 
 SAID_MOST = 80  # characters of a command, a path or a question

@@ -13,13 +13,14 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import away, cards, git, judge, raw, risk_judge
+from app import away, git, judge, raw, risk_judge
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
-from app.commands import _reasons, harm_class, with_cwd
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.providers import ask_once
+from app.shell import cards
+from app.shell.commands import _reasons, harm_class, with_cwd
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_chosen, judge_pick, would_run
 

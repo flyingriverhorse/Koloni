@@ -8,9 +8,9 @@ import json
 
 from sqlalchemy.orm import Session
 
-from app.commands import OutputMask
 from app.db.turn_models import Flag
 from app.providers import TIERS, Providers
+from app.shell.commands import OutputMask
 from app.teams.team import Entry, Would, judge_choices, quoted
 
 ASKS_MOST = 3  # a turn's asks

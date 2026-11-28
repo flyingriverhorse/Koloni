@@ -87,13 +87,14 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import away_branch, cards, judge, models_dev, raw, risk_judge  # noqa: E402
+from app import away_branch, judge, models_dev, raw, risk_judge  # noqa: E402
 from app.agent.cards import _answer  # noqa: E402
 from app.api.usage import _catalogue_price  # noqa: E402
-from app.commands import harms, with_cwd  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.db.models import Provider  # noqa: E402
 from app.providers import CLI_NAMES, KINDS, Providers, ask_once, mode_of, per_token  # noqa: E402
+from app.shell import cards  # noqa: E402
+from app.shell.commands import harms, with_cwd  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 FILES = {"words": "check_what_i_said_cases.json", "risk": "full_auto_judge_cases.json"}

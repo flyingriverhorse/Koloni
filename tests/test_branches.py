@@ -221,7 +221,7 @@ def test_a_copy_says_the_branch_it_was_made_on(make_client, wait_run, repo):
     ],
 )
 def test_what_switches_the_branch(command, switches):
-    from app.commands import switches_branch
+    from app.shell.commands import switches_branch
 
     assert switches_branch(command) is switches
 
@@ -243,7 +243,7 @@ def test_what_switches_the_branch(command, switches):
     ],
 )
 def test_a_worktree_opened_outside_the_project_is_harm(command, outside):
-    from app.commands import danger, harms
+    from app.shell.commands import danger, harms
 
     said = "Opens a git worktree outside the project (git worktree add)."
     assert (danger(command) == said) is outside and (harms(command) == said) is outside
@@ -252,8 +252,8 @@ def test_a_worktree_opened_outside_the_project_is_harm(command, outside):
 def test_a_path_from_the_root_is_outside_by_python_3_13s_isabs_too(monkeypatch, tmp_path):
     from pathlib import PureWindowsPath
 
-    from app.commands import _outside_here
     from app.git import foreign_folder
+    from app.shell.commands import _outside_here
 
     # 3.13+ on Windows: whole only with a drive and a root - `/Users/x` is not, git reads C:\Users\x
     monkeypatch.setattr(

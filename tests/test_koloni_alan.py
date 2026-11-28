@@ -16,8 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from app import commands, copies, copy_git, git, koloni, project_files, scratch_delete
+from app import copies, copy_git, git, koloni, project_files
 from app.project_view import ProjectView, standing
+from app.shell import commands, scratch_delete
 from app.workspace import (
     OWN_TREE,
     Workspace,

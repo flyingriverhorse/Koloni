@@ -10,10 +10,10 @@ import sys
 import pytest
 from sqlalchemy import select
 
-from app import command_wait
-from app.command_wait import UNTIL_MOST, WAIT_MOST, until_of, waited
 from app.db.models import Command
 from app.model_client import StepResult, ToolCallRequest
+from app.shell import command_wait
+from app.shell.command_wait import UNTIL_MOST, WAIT_MOST, until_of, waited
 from app.toolbox.tools import ToolError
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -64,7 +64,7 @@ def test_a_long_output_and_the_longest_text_are_looked_through_in_little_time():
     # (The bomb rule: 16 KB of output, the longest text that almost matches everywhere - in a child
     # process with a time limit. A piece of text, no pattern: nothing to backtrack.)
     code = (
-        "import asyncio; from app.command_wait import waited\n"
+        "import asyncio; from app.shell.command_wait import waited\n"
         f"print(asyncio.run(waited(lambda: 'a' * 16000, 'a' * {UNTIL_MOST - 1} + 'b', 0.0, None)))"
     )
     done = subprocess.run(

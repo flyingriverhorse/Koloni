@@ -19,7 +19,7 @@ from app.config import Settings
 if "search_seconds" not in {field.name for field in dataclasses.fields(Settings)}:
     pytest.skip("slice 36 is not built yet", allow_module_level=True)  # written before the code
 
-from app.commands import matches, suggest_prefix  # noqa: E402
+from app.shell.commands import matches, suggest_prefix  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import edit, wait_status, write  # noqa: E402

@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from app.checked import ledger
-from app.commands import plain
+from app.shell.commands import plain
 from app.workspace import secret_in_project
 
 

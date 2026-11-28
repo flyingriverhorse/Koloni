@@ -8,11 +8,11 @@ import time
 import httpx2
 import pytest
 
-from app.commands import is_allowed, matches, suggest_prefix
 from app.executors import docker
 from app.executors.docker import DockerCommand
 from app.executors.host import HostExecutor
 from app.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
+from app.shell.commands import is_allowed, matches, suggest_prefix
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text

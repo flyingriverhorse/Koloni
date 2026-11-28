@@ -27,7 +27,13 @@ def _hide(text: str) -> str:
     HIGH-1) in place of every value it masks where text is shown: a kept reason keeps an MCP
     server's `production` readable.
     shortcut: the shapes are OutputMask's, listed again; give it the set to use if they part."""
-    from app.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, _PEM, _TOKENS  # (as `masked`)
+    from app.shell.commands import (  # (as `masked`)
+        _ADDRESS_PASSWORD,
+        _ASSIGNED,
+        _BEARER,
+        _PEM,
+        _TOKENS,
+    )
 
     text = _TOKENS.sub(raw.HIDDEN, raw.hide(text, raw.known()))
     text = _BEARER.sub(rf"\g<1>{raw.HIDDEN}", text)

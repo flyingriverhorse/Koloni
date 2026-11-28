@@ -61,7 +61,6 @@ from app import (
     away,
     away_branch,
     copies,
-    disposable,
     git,
     injection,
     knowledge,
@@ -332,24 +331,6 @@ from app.agent.words import WEB_REJECTED as WEB_REJECTED
 from app.changes import DELETED_SHA, apply_change
 from app.checked import ledger, proof, proof_before, proof_related, test_found
 from app.claims import Claims, place
-from app.command_runner import CARRY_ON as CARRY_ON
-from app.command_runner import REJECTED as REJECTED
-from app.command_runner import CommandRunner, port_of
-from app.commands import (
-    CANARY,
-    POSIX,
-    POWERSHELL,
-    OutputMask,
-    copy_reason,
-    hide_keys,
-    installs,
-    is_allowed,
-    plain,
-    rules_here,
-    sends_canary,
-    spellings_of,
-    web_off_reason,
-)
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -391,6 +372,25 @@ from app.schemas import (
     WhoTeam,
 )
 from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
+from app.shell import disposable
+from app.shell.command_runner import CARRY_ON as CARRY_ON
+from app.shell.command_runner import REJECTED as REJECTED
+from app.shell.command_runner import CommandRunner, port_of
+from app.shell.commands import (
+    CANARY,
+    POSIX,
+    POWERSHELL,
+    OutputMask,
+    copy_reason,
+    hide_keys,
+    installs,
+    is_allowed,
+    plain,
+    rules_here,
+    sends_canary,
+    spellings_of,
+    web_off_reason,
+)
 from app.teams import evolve, handoff, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (

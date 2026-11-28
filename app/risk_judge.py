@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import TypeGuard
 
 from app import injection, judge
-from app.commands import (
+from app.masking import masked
+from app.shell.commands import (
     _ENCODED,
     _PARTS,
     _SCRATCH,
@@ -33,8 +34,7 @@ from app.commands import (
     is_plain,
     is_wrapped,
 )
-from app.masking import masked
-from app.read_edges import looks_bare
+from app.shell.read_edges import looks_bare
 
 # A command longer than this is a card unasked: what the judge reads is cut nowhere.
 MOST_COMMAND_CHARS = 4000

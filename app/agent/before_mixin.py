@@ -28,7 +28,6 @@ from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import steers_tests
 from app.checked import ci_commands, ledger, proof, proof_before, test_found
 from app.checked.proof import TestRun
-from app.commands import only_reads
 from app.db.models import (
     Command,
     Conversation,
@@ -39,6 +38,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.shell.commands import only_reads
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

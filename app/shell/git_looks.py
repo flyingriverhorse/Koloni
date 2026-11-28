@@ -7,7 +7,7 @@ from pathlib import Path
 from app.git import UNASKED, UNASKED_ENV, Refused, _in, _left, _looking, _said, run
 
 # Coordination §4: what the checks of a disposable delete ask of the project's git
-# (`app.disposable`) - looks as `where` takes them: read only, no program of the repository's
+# (`app.shell.disposable`) - looks as `where` takes them: read only, no program of the repository's
 # run, None where git does not answer.
 
 

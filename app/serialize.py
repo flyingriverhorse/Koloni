@@ -6,8 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
 from app import risk_judge
-from app.cards import PLANTED_SAYS
-from app.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.db.models import (
     FOLLOWED,
     Agent,
@@ -47,6 +45,8 @@ from app.schemas import (
     TopicOut,
     WebRequestOut,
 )
+from app.shell.cards import PLANTED_SAYS
+from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.workspace import unified_diff
 
 

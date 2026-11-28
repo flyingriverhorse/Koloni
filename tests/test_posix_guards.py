@@ -11,9 +11,9 @@ import pytest
 
 from app import raw, workspace
 from app.agent import _restore
-from app.commands import names_secret
 from app.config import REPO_ROOT
 from app.project_view import standing
+from app.shell.commands import names_secret
 from app.workspace import WorkspaceError, listed_folder, named_folders, never, secret_in_project
 
 LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux's /proc")

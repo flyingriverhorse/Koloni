@@ -10,7 +10,8 @@ import fnmatch
 import re
 from collections.abc import Iterable
 
-from app.commands import (
+from app.db.models import ToolCall
+from app.shell.commands import (
     SEARCHES_FOLDER,
     _past_the_rule,
     _words,
@@ -19,7 +20,6 @@ from app.commands import (
     matches,
     names_secret,
 )
-from app.db.models import ToolCall
 
 # W2, W6: why a command is asked although a rule matches it - an agent wrote what it runs, or (N9)
 # a file it may read or load: a setting, manifest, lock or hook (`x.npmrc` the line does not name -

@@ -17,8 +17,8 @@ import time
 from pathlib import Path
 
 from app import copies, git
-from app.commands import is_exactly
 from app.project_files import _hidden
+from app.shell.commands import is_exactly
 from app.workspace import in_tree, is_kept_code
 
 # A part's language by its marker file; a folder with several has each, in this order.

@@ -9,9 +9,10 @@ from datetime import timedelta
 import pytest
 from alembic import command as alembic
 
-from app import cards, judge
+from app import judge
 from app.db.models import Agent, Command, Conversation, Project, Run, ToolCall, now
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.shell import cards
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
@@ -70,7 +71,8 @@ def card(session, rid, reason="delete", command="rm -rf build", status="exited",
 
 
 def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
-    from app import commands, copies
+    from app import copies
+    from app.shell import commands
     from tests.test_command_gate import GATE, tokens
 
     found = tokens(tmp_path)
@@ -335,7 +337,7 @@ def test_a_long_line_of_patterns_is_read_in_time():
     from tests.conftest import scaled
 
     code = (
-        "import time; from app import cards; t = time.monotonic(); "
+        "import time; from app.shell import cards; t = time.monotonic(); "
         "cards.mentioned(['*a' * 8000, ('a' * 79 + '* ') * 200, '/a;' * 5000], 'rm -rf out/build', '.'); "
         "print(time.monotonic() - t)"
     )

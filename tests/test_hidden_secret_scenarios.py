@@ -299,7 +299,7 @@ def test_what_hides_secrets_everywhere_knows_a_given_one_at_once(
     """The app-wide masker (a CLI's raw stream, a CLI's own commands) hides a
     value the moment it is given - not a second later, when its list is read again."""
     from app import raw
-    from app.commands import OutputMask, secret_values
+    from app.shell.commands import OutputMask, secret_values
 
     client, _ = make_client([ask(), gate.step(text("held"))])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")

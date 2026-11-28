@@ -17,9 +17,9 @@ import pytest
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
-from app.command_runner import _gate_open
-from app.commands import POSIX, POWERSHELL, harm_class, harms
 from app.risk_judge import judges
+from app.shell.command_runner import _gate_open
+from app.shell.commands import POSIX, POWERSHELL, harm_class, harms
 from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
@@ -735,7 +735,7 @@ def test_round_twos_lines_are_asked_at_every_level(line):
 
 def test_a_file_that_steers_is_named_before_an_instruction_file():
     # (`rm -f AGENTS.md lefthook.yml` writes lefthook's: asked at every level, Full auto too)
-    from app.commands import standing_asked
+    from app.shell.commands import standing_asked
 
     assert standing_asked("rm -f AGENTS.md lefthook.yml", False) == "lefthook.yml"
     assert standing_asked("rm -f AGENTS.md", False) == ""

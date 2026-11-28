@@ -21,7 +21,6 @@ from app.agent.cards import _who
 from app.agent.ctx import Ctx
 from app.agent.summary import _without
 from app.changes import apply_change
-from app.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.db.models import (
     Agent,
     Attachment,
@@ -37,6 +36,7 @@ from app.db.models import (
 from app.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
 from app.serialize import attachment_out, file_change_out
+from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board, evolve
 from app.teams.team import quoted
 from app.todo import stories, topics

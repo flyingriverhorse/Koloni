@@ -37,8 +37,8 @@ from app.agent.proof_mixin import TESTS_TAIL_CHARS, Proof
 from app.agent.words import AGENT_TERMINAL, TESTS_TAIL_LINES
 from app.checked import checks_now, failures, proof, test_found
 from app.checked.proof import Row, TestRun
-from app.commands import is_allowed, rules_here
 from app.db.models import Agent, Conversation, Merge, Project
+from app.shell.commands import is_allowed, rules_here
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 

@@ -36,7 +36,6 @@ from app.agent.words import (
     SECRET_IN_COPY,
 )
 from app.checked import ledger, proof
-from app.commands import PATCH, names_standing, writes_git_config
 from app.db.models import (
     Agent,
     Command,
@@ -59,6 +58,7 @@ from app.project_view import LINK as STANDING_LINK
 from app.project_view import _is_link, hooks_folder
 from app.project_view import standing as standing_files
 from app.schemas import ChatTeamOut
+from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web

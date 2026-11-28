@@ -366,10 +366,10 @@ def test_only_a_watched_turn_whose_work_is_in_the_project_may_go_on():
 def test_a_background_run_past_its_limit_is_timed_out(
     make_client, wait_run, project_dir, gate, monkeypatch
 ):
-    import app.command_runner
+    import app.shell.command_runner
 
     # (the project's longest command, 10 min: one second here)
-    monkeypatch.setattr(app.command_runner, "longest_seconds", lambda _project: 1)
+    monkeypatch.setattr(app.shell.command_runner, "longest_seconds", lambda _project: 1)
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([held(gate)])
     )

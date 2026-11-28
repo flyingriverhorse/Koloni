@@ -16,10 +16,11 @@ from urllib.parse import quote
 
 from sqlalchemy import or_, select
 
-from app import raw, read_edges
+from app import raw
 from app.copies import LINKED, folders
 from app.db.models import AllowedCommand, AllowedWeb
-from app.read_edges import (
+from app.shell import read_edges
+from app.shell.read_edges import (
     NET_PATH,
     SEARCH_DOES,
     SINKS,

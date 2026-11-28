@@ -15,13 +15,13 @@ from sqlalchemy.exc import OperationalError
 from app import koloni, raw
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import CHECK_STOOD_ASIDE
-from app.command_runner import CARRY_ON
-from app.commands import harms
 from app.config import load_settings
 from app.db.models import OwnRequest
 from app.main import create_app
 from app.model_client import StepResult
 from app.model_native import DECLINED_WHY
+from app.shell.command_runner import CARRY_ON
+from app.shell.commands import harms
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient

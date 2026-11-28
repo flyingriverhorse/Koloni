@@ -125,7 +125,7 @@ def task_branch(title: str, task_id: str) -> str:
     """A task's branch name: its title's and 4 of its id's (R165), as `branch_name` leaves it -
     "task" where the title holds a secret KOLONİ checks (any case, or spelt as a name) or one's
     shape: a name is pushed. shortcut: a secret's head alone is not seen; look if titles hold it."""
-    from app import secret_set  # (here: it reads app.commands, which reads this module)
+    from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
 
     said, slug = title.casefold(), core._slugged(title)
     known = [(one.casefold(), core._slugged(one)) for one in secret_set.checked()]

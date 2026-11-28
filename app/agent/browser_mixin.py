@@ -23,8 +23,8 @@ from app.agent.words import (
     NETWORK_OFF,
     WEB_REJECTED,
 )
-from app.commands import web_rules_here
 from app.db.models import AllowedWeb, BacklogTask, Conversation, ShownFile, WebRequest
+from app.shell.commands import web_rules_here
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, WorkspaceError, is_secret

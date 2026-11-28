@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from app.commands import BASETEMP
+from app.shell.commands import BASETEMP
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402

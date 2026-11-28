@@ -12,9 +12,9 @@ from sqlalchemy.orm import Session
 
 from app import catalog, models_dev
 from app.agent.ctx import Ctx
-from app.commands import web_off_reason
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
+from app.shell.commands import web_off_reason
 from app.teams.roles import find_role, is_team_lead, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES

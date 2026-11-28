@@ -5,8 +5,8 @@ whole folder (`search_reason`), the folder holding a secret file. The commands, 
 
 import pytest
 
-from app import commands
 from app.model_native import _unwrapped
+from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text

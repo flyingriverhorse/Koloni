@@ -27,7 +27,6 @@ from pathlib import Path, PureWindowsPath
 
 from app import mcp_bridge
 from app.checked.ledger import TESTS
-from app.commands import _CLIMBS, only_looks
 from app.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.extensions.skills import RUNS_AS_IT_LOADS, front
@@ -74,6 +73,7 @@ from app.model_session import (
     why_picked,
 )
 from app.raw import feed
+from app.shell.commands import _CLIMBS, only_looks
 from app.views import DEVICES
 from app.workspace import SCRATCH
 

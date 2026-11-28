@@ -14,12 +14,25 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import away, commands, project_map, push_judge, raw, risk_judge, secret_set
+from app import away, project_map, push_judge, raw, risk_judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof, proof_style
-from app.command_runner import _planted
-from app.commands import (
+from app.db.judge_models import JudgeAllowed
+from app.db.models import (
+    Command,
+    Conversation,
+    FileChange,
+    Project,
+    Provider,
+    Run,
+    ToolCall,
+    project_of,
+)
+from app.providers import ask_once
+from app.shell import commands, secret_set
+from app.shell.command_runner import _planted
+from app.shell.commands import (
     _BLOCKS,
     _INTERPRETER,
     _SHELLS,
@@ -38,18 +51,6 @@ from app.commands import (
     standing_asked,
     with_cwd,
 )
-from app.db.judge_models import JudgeAllowed
-from app.db.models import (
-    Command,
-    Conversation,
-    FileChange,
-    Project,
-    Provider,
-    Run,
-    ToolCall,
-    project_of,
-)
-from app.providers import ask_once
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_chosen, judge_pick, would_run
 from app.workspace import in_scratch

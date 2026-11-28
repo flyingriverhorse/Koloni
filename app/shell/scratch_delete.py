@@ -6,7 +6,7 @@
 import os
 import re
 
-from app.commands import _CLIMBS, _IN_SCRATCH, _as_read, _holds_link, names_secret
+from app.shell.commands import _CLIMBS, _IN_SCRATCH, _as_read, _holds_link, names_secret
 
 # B-336: the one card-free delete - a deleter alone on its line, by its bare name; plain forcing
 # and recursion (`_RECURSES`: a folder of the scratch, no link anywhere below it) its only

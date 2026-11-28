@@ -6,11 +6,11 @@ family; the lines not asked about again gone with their project; and the check o
 import pytest
 from sqlalchemy import select
 
-from app import cards
 from app.config import load_settings
 from app.db.judge_models import JudgeAllowed
 from app.db.models import OwnRequest
 from app.main import create_app
+from app.shell import cards
 from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd

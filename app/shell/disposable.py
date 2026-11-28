@@ -17,14 +17,15 @@ import stat
 from collections.abc import Callable
 from pathlib import Path
 
-from app import git, git_looks
-from app.commands import (
+from app import git
+from app.copies import LINKED
+from app.shell import git_looks
+from app.shell.commands import (
     POSIX,
     POWERSHELL,
     _holds_link,
     secret_files,
 )
-from app.copies import LINKED
 from app.workspace import Workspace, _held
 
 # Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in the

@@ -18,7 +18,7 @@ from typing import NamedTuple
 import yaml  # pyrefly: ignore[untyped-import]  # (no stubs here)
 
 from app.checked import ledger
-from app.commands import is_plain
+from app.shell.commands import is_plain
 
 WORKFLOWS = ".github/workflows"
 # Lint and typecheck commands, by their start; a test is `ledger.read_test`'s.

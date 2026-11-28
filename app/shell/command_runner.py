@@ -15,9 +15,22 @@ from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.exc import IntegrityError
 
 from app import project_map, push_judge, risk_judge
-from app.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
 from app.checked import ledger, proof, proof_style
-from app.commands import (
+from app.db.models import (
+    Agent,
+    AllowedCommand,
+    Command,
+    Conversation,
+    FileChange,
+    Project,
+    Run,
+    ToolCall,
+    now,
+)
+from app.executors.base import Executor, StartError
+from app.serialize import allowed_command_out, command_event, command_out
+from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
+from app.shell.commands import (
     _INTERPRETER,
     MAX_STORED_OUTPUT,
     MODEL_HEAD,
@@ -40,20 +53,7 @@ from app.commands import (
     standing_asked,
     with_cwd,
 )
-from app.commands import ANSI as _ANSI
-from app.db.models import (
-    Agent,
-    AllowedCommand,
-    Command,
-    Conversation,
-    FileChange,
-    Project,
-    Run,
-    ToolCall,
-    now,
-)
-from app.executors.base import Executor, StartError
-from app.serialize import allowed_command_out, command_event, command_out
+from app.shell.commands import ANSI as _ANSI
 from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
 from app.workspace import Workspace
 

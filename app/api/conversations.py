@@ -15,7 +15,6 @@ from app.api.providers import apply_choice
 from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
-from app.commands import rules_here, search_reason, web_rules_here
 from app.db.models import (
     FOLLOWED,
     SPAWN,
@@ -82,6 +81,7 @@ from app.serialize import (
     topic_out,
     web_request_out,
 )
+from app.shell.commands import rules_here, search_reason, web_rules_here
 from app.teams.team import quoted
 from app.todo import backlog, topics
 from app.todo.topics import title_from

@@ -32,7 +32,6 @@ from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
 from app.checked import failures, ledger, proof, proof_before, proof_related
 from app.checked.proof import Change, Row, TestRun
-from app.commands import web_off_reason
 from app.db.models import (
     Agent,
     Command,
@@ -46,6 +45,7 @@ from app.db.models import (
 )
 from app.model_client import ToolCallRequest
 from app.serialize import message_out
+from app.shell.commands import web_off_reason
 from app.teams import recipe_run
 from app.teams.roles import title_of
 from app.teams.team import quoted

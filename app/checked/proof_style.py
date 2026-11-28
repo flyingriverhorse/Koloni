@@ -20,7 +20,7 @@ from typing import NamedTuple
 
 from app.checked import proof
 from app.checked.proof import Row, row
-from app.commands import _program
+from app.shell.commands import _program
 from app.workspace import WorkspaceError, sha256_text
 
 STYLE = "style"

@@ -29,13 +29,14 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, git_looks, injection, parked, raw
+from app import git, injection, parked, raw
 from app.agent.away_mixin import branch_held
 from app.agent.ctx import Ctx
-from app.command_runner import refused_by_rule, rejected
-from app.commands import held_back, web_off_reason
 from app.db.models import Command, Conversation, Project, now
 from app.project_view import standing as standing_files
+from app.shell import git_looks
+from app.shell.command_runner import refused_by_rule, rejected
+from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
 from app.workspace import is_secret

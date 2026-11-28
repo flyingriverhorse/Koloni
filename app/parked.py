@@ -15,8 +15,6 @@ from sqlalchemy.orm import Session
 
 from app import away, injection
 from app.away_branch import PUSH_WHY, PUSHED_WHY
-from app.cards import REASONS
-from app.commands import _BLOCKS, _parts, _program
 from app.copies import NOT_COPIED
 from app.db.away_models import Parked
 from app.db.models import (
@@ -30,6 +28,8 @@ from app.db.models import (
     Run,
     now,
 )
+from app.shell.cards import REASONS
+from app.shell.commands import _BLOCKS, _parts, _program
 from app.teams.team import quoted
 from app.todo import backlog
 

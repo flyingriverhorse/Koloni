@@ -774,7 +774,7 @@ class Copy:
     def every_secret(self) -> list[str]:
         """MEDIUM-2: the secrets given in its turn (`secrets`) and all KOLONİ checks a branch's
         commit, merge and push for (`secret_set.checked`), as they are looked for."""
-        from app import secret_set  # (here: app.secret_set reads app.commands, which reads this)
+        from app.shell import secret_set  # (here: secret_set reads commands, which reads this)
 
         return secret_set.checked(self.secrets())
 

@@ -18,8 +18,8 @@ from sqlalchemy.orm import Session
 from app import attachments
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
-from app.commands import RECALL_HINT
 from app.db.models import Agent, Flag, ToolCall
+from app.shell.commands import RECALL_HINT
 
 # What a `Checked:` that says nothing says (`_checked`).
 NOTHING_CHECKED = frozenset({"", "nothing", "none", "n/a", "-"})

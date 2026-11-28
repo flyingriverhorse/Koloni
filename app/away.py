@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session
 
 from app import away_branch, git
 from app.api.usage import money, month_spend, over_budget, spend
-from app.commands import _words
 from app.db.away_models import Parked
 from app.db.models import (
     Agent,
@@ -43,6 +42,7 @@ from app.db.models import (
     now,
 )
 from app.serialize import message_out
+from app.shell.commands import _words
 from app.teams.handoff import ENDED
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run

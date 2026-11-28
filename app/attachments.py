@@ -14,7 +14,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePath
 
-from app.commands import OutputMask
+from app.shell.commands import OutputMask
 from app.workspace import secret_in_project
 
 MAX_BYTES = 25 * 2**20  # a file

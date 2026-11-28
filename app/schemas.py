@@ -14,7 +14,6 @@ from pydantic import (
 )
 
 from app import copies
-from app.commands import held_back
 from app.extensions.skills import GROUPS as SKILL_GROUPS
 from app.extensions.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
 from app.extensions.skills import front as skill_front
@@ -22,6 +21,7 @@ from app.extensions.skills import needs as skill_needs
 from app.judge_schemas import Judged
 from app.raw import MIN_SECRET
 from app.schemas_away import AwayJobOut, AwayTried
+from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
 from app.teams.roles import CORE
 

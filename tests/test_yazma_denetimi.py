@@ -17,9 +17,9 @@ import pytest
 from app import koloni
 from app.agent import KEEP_CARDS, _command_names, _git_parts, _put_back, _restore, _Watch
 from app.agent import merge as agent_merge
-from app.commands import writes_git_config
 from app.project_view import LINK as STANDING_LINK
 from app.project_view import ProjectView, standing
+from app.shell.commands import writes_git_config
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text

@@ -19,12 +19,12 @@ from app import copies
 from app.agent.ctx import Ctx
 from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
 from app.claims import place
-from app.commands import holds_a_key, secret_files
 from app.db.models import Agent, Conversation, Message, Project, Provider
 from app.judge import whole
 from app.masking import masked
 from app.model_client import ToolCallRequest
 from app.model_native import ClaudeNativeClient
+from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import only_in_project, reads_only
 from app.toolbox.tools import MAX_LINE_CHARS

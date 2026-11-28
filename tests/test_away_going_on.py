@@ -10,9 +10,9 @@ import pytest
 
 from app import away, injection, parked
 from app.agent.judge_mixin import JudgeMixin
-from app.command_runner import PLANTED_REFUSED
 from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Flag, Merge, Run
+from app.shell.command_runner import PLANTED_REFUSED
 from app.teams.team import quoted
 from app.todo import backlog
 from tests.fakes import Script, ScriptedExecutor

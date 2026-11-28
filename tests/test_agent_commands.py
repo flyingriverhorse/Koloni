@@ -11,10 +11,10 @@ import pytest
 
 from app import agent
 from app.agent import recover_interrupted
-from app.command_runner import PATCH_REJECTED, WRITE_REJECTED, CommandRunner
 from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.model_client import StepResult, ToolCallRequest
+from app.shell.command_runner import PATCH_REJECTED, WRITE_REJECTED, CommandRunner
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
@@ -81,7 +81,7 @@ def test_a_card_says_why_a_rule_whose_words_begin_its_line_does_not_cover_it(
 ):
     """F394: the card of a line a rule's words begin, kept off by an option past them, said only
     "Run once · Reject · Details" - now it says why, in KOLONİ's words (not the line's)."""
-    from app.cards import OPTION_WHY
+    from app.shell.cards import OPTION_WHY
 
     executor = ScriptedExecutor([Script(["a"]), Script(["b"])])
     client, _ = make_client(
@@ -151,7 +151,7 @@ def test_a_patch_command_refused_says_to_change_the_file_with_the_file_tools(
     ],
 )
 def test_only_a_command_that_applies_a_patch_is_told_of_the_file_tools(command, patch):
-    from app.command_runner import REJECTED, rejected
+    from app.shell.command_runner import REJECTED, rejected
 
     assert rejected(command) == (PATCH_REJECTED if patch else REJECTED)
 
@@ -180,7 +180,7 @@ def test_only_a_command_that_applies_a_patch_is_told_of_the_file_tools(command, 
 def test_a_refused_command_that_writes_a_file_is_told_of_the_file_tools(command, writes):
     # B-393 (R188, live): refused a patch, Copilot's Coder wrote the file with PowerShell, refused
     # again - and again; only the wording changes, not whether it is asked.
-    from app.command_runner import REJECTED, WRITE_REJECTED, rejected
+    from app.shell.command_runner import REJECTED, WRITE_REJECTED, rejected
 
     assert rejected(command) == (WRITE_REJECTED if writes else REJECTED)
     assert ("make it with edit_file / write_file" in rejected(command)) is writes
@@ -190,7 +190,7 @@ def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
     # (review: one pattern over it took seconds, on the event loop)
     import time
 
-    from app.command_runner import REJECTED, rejected
+    from app.shell.command_runner import REJECTED, rejected
 
     began = time.perf_counter()
     assert rejected("new-item " * 22_000) == REJECTED  # ~200 KB, no -Value

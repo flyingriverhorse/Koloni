@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from app import git, injection
-from app.commands import OutputMask
+from app.shell.commands import OutputMask
 from app.teams.team import quoted
 
 PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/(\d{1,9})")

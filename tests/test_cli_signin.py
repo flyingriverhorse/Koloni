@@ -12,7 +12,6 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from app.agent import sandbox_denied
-from app.commands import names_secret
 from app.config import load_settings
 from app.db.models import Provider
 from app.limits import CLI_HOMES, Limits, account, claude_turn, cli_home, of_session
@@ -20,6 +19,7 @@ from app.model_cli import ClaudeCliClient
 from app.model_native import ClaudeNativeClient, CodexNativeClient, CodexSessionClient
 from app.model_session import ClaudeSessionClient
 from app.providers import Providers, check_options
+from app.shell.commands import names_secret
 from app.workspace import Workspace, WorkspaceError
 from tests.test_chat_flow import text
 from tests.test_cli_llama import DUMP, KEYS, PLANTED, nothing_of_the_users

@@ -9,7 +9,7 @@
 1602 app/agent/merge.py
 3129 app/agent/spawn_mixin.py
 1696 app/toolbox/browser.py
-6552 app/commands.py
+6552 app/shell/commands.py
 1779 app/db/models.py
 2950 app/knowledge.py
 2013 app/memory.py

@@ -15,7 +15,8 @@ import pytest
 import app.agent as agent_module
 from app import copies, git
 from app.agent import ALONGSIDE, AgentRunner, recover_copies
-from app.commands import (
+from app.db.models import Agent
+from app.shell.commands import (
     KILLS_BY_NAME,
     NAMES_PROJECT,
     OUT_OF_COPY,
@@ -32,9 +33,8 @@ from app.commands import (
     web_off_reason,
     writes_git_config,
 )
-from app.commands import _readings as readings
-from app.commands import _reasons as reasons
-from app.db.models import Agent
+from app.shell.commands import _readings as readings
+from app.shell.commands import _reasons as reasons
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor

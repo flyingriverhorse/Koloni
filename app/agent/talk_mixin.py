@@ -11,15 +11,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import command_wait, copies, git, injection, knows, models_dev, views
+from app import copies, git, injection, knows, models_dev, views
 from app.agent import message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
 from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
 from app.api.recipes import agents_of
-from app.command_runner import longest_seconds
-from app.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.db.models import (
     Agent,
     BoardPost,
@@ -37,6 +35,9 @@ from app.extensions import mcp_client
 from app.providers import list_providers
 from app.schemas import RecipeAgents, RecipeGraph
 from app.serialize import board_post_out, message_out
+from app.shell import command_wait
+from app.shell.command_runner import longest_seconds
+from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board, recipe_run, team_requests
 from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off

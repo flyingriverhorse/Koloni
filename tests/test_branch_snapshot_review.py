@@ -1176,7 +1176,7 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
     that worktree for its own, and its unpushed commit would go out with the pull request, no card.
     Asked at Full auto: with the shared git's path built (BUILT_TARGET), or computed by a writer
     the reader does not list (`git rev-parse --git-dir`: SHARED_GIT)."""
-    from app.commands import BUILT_TARGET, SHARED_GIT
+    from app.shell.commands import BUILT_TARGET, SHARED_GIT
     from tests.test_agent_writes import wait_status
     from tests.test_full_auto_harm import why_asked
     from tests.test_spawn import call

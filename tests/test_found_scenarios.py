@@ -471,7 +471,7 @@ def test_an_agents_basetemp_outside_waits_on_its_card_and_is_never_adopted(
     # (K-okuyucu-3: pytest empties the folder given as --basetemp - outside the project it is a
     # delete, asked at every level, Full auto too. Run on the user's yes, it is still more than a
     # plain test line: never adopted as the project's.)
-    from app.commands import BASETEMP
+    from app.shell.commands import BASETEMP
     from tests.test_agent_writes import wait_status
 
     line = "python -m pytest --basetemp=../outside"

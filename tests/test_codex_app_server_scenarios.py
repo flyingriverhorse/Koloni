@@ -12,7 +12,6 @@ from types import SimpleNamespace
 import pytest
 
 from app import model_native, raw
-from app.commands import suggest_prefix
 from app.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.model_native import (
     ASK_WITH_KOLONI,
@@ -23,6 +22,7 @@ from app.model_native import (
     _heredoc_patch,
     _unwrapped,
 )
+from app.shell.commands import suggest_prefix
 from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record

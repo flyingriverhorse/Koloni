@@ -538,7 +538,7 @@ def test_what_sends_work_off_the_machine_is_told_apart_from_what_does_not():
 
 
 def test_a_wrapper_or_a_shell_and_any_request_from_the_command_line_count_as_leaving():
-    from app.commands import installs, runs_another
+    from app.shell.commands import installs, runs_another
     from tests.test_full_auto_harm import sends_off
 
     for wrapped in (
@@ -623,7 +623,7 @@ TESTS_PIPED = [
 
 
 def test_a_pipe_into_a_filter_runs_nothing_else_and_any_other_stage_does():
-    from app.commands import runs_another
+    from app.shell.commands import runs_another
 
     for seen in (
         *TESTS_PIPED,

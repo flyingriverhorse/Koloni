@@ -24,15 +24,6 @@ from app.agent.risk_judge_mixin import (
 )
 from app.agent.words import AGENT_TERMINAL
 from app.api.usage import over_budget
-from app.command_runner import HELD_BACK
-from app.commands import (
-    harms,
-    installs,
-    reaches_shared_git,
-    runs_another,
-    switches_branch,
-    with_cwd,
-)
 from app.db.away_models import Parked
 from app.db.models import (
     Agent,
@@ -50,8 +41,17 @@ from app.db.models import (
 from app.model_cli import CliStepClient
 from app.model_native import ClaudeNativeClient, CopilotNativeClient
 from app.model_session import ClaudeSessionClient, CopilotSessionClient
-from app.scratch_delete import scratch_delete_only
 from app.serialize import command_out, message_out, run_out
+from app.shell.command_runner import HELD_BACK
+from app.shell.commands import (
+    harms,
+    installs,
+    reaches_shared_git,
+    runs_another,
+    switches_branch,
+    with_cwd,
+)
+from app.shell.scratch_delete import scratch_delete_only
 from app.teams.roles import LEAD, title_of
 from app.todo import backlog
 from app.toolbox.tools import ToolError

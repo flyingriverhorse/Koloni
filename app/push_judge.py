@@ -13,8 +13,8 @@ from pathlib import Path
 
 from app import git
 from app.away_branch import config_digest
-from app.read_edges import chained
 from app.risk_judge import _PLAIN
+from app.shell.read_edges import chained
 
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
 # `Main` is main.

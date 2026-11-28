@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 from app import copies, git
-from app.commands import SHARED_GIT
 from app.db.models import Agent, BacklogTask
 from app.model_client import ModelUnavailable
+from app.shell.commands import SHARED_GIT
 from tests.conftest import Gate, scaled
 from tests.test_backlog import setup
 from tests.test_backlog_auto import run_todo, tasks, worked
@@ -857,7 +857,7 @@ def test_a_secret_is_found_in_a_file_that_is_not_utf8(repo, runtime):
 )
 def test_what_reaches_the_users_shared_git_from_a_worktree_is_asked(command):
     """Finding 2: in a branch's worktree."""
-    from app.commands import SHARED_GIT, reaches_shared_git
+    from app.shell.commands import SHARED_GIT, reaches_shared_git
 
     assert reaches_shared_git(command) == SHARED_GIT
 
@@ -897,7 +897,7 @@ def test_what_reaches_the_users_shared_git_from_a_worktree_is_asked(command):
     ],
 )
 def test_the_worktrees_own_git_is_not_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command) == ""
 
@@ -926,7 +926,7 @@ def test_the_worktrees_own_git_is_not_asked(command):
 def test_in_a_worktree_a_write_to_a_place_built_at_run_time_is_asked(command):
     """K-okuyucu-3 (the k-pr-wt review): in a branch's worktree the place may be the user's shared
     git - another worktree's gitdir, a ref under refs/remotes/origin (the gate's `shared` has more)."""
-    from app.commands import BUILT_TARGET, reaches_shared_git
+    from app.shell.commands import BUILT_TARGET, reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == BUILT_TARGET
 
@@ -949,7 +949,7 @@ def test_in_a_worktree_a_write_to_a_place_built_at_run_time_is_asked(command):
 def test_in_a_worktree_computing_the_shared_gits_path_is_asked(command):
     """K-okuyucu-3 review (B1): whatever then writes there - `sed -i`, `tar -C`, `robocopy`, code -
     finds the shared git by `git rev-parse --git-dir` and the like: a read asked in a worktree."""
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == SHARED_GIT
 
@@ -998,7 +998,7 @@ def test_in_a_worktree_computing_the_shared_gits_path_is_asked(command):
     ],
 )
 def test_in_a_worktree_a_read_or_a_write_to_a_place_written_out_is_not_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == ""
 
@@ -1265,7 +1265,7 @@ def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(make_cl
     ],
 )
 def test_through_a_wrapper_a_fetch_into_a_ref_or_an_alias_the_shared_git_is_still_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command) == SHARED_GIT
 
@@ -1373,7 +1373,7 @@ def test_what_an_agent_committed_and_took_back_is_not_what_is_merged(make_client
     ],
 )
 def test_in_a_worktree_git_beyond_the_agents_own_work_is_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command) == SHARED_GIT
 
@@ -1425,7 +1425,7 @@ def test_in_a_worktree_git_beyond_the_agents_own_work_is_asked(command):
     ],
 )
 def test_a_command_that_clears_or_sets_gits_own_environment_is_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == SHARED_GIT
 
@@ -1441,7 +1441,7 @@ def test_a_command_that_clears_or_sets_gits_own_environment_is_asked(command):
     ],
 )
 def test_one_of_gits_own_programs_by_its_name_is_git_and_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == SHARED_GIT
 
@@ -1465,7 +1465,7 @@ def test_one_of_gits_own_programs_by_its_name_is_git_and_asked(command):
     ],
 )
 def test_git_with_its_environment_left_alone_is_not_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == ""
 
@@ -1473,7 +1473,7 @@ def test_git_with_its_environment_left_alone_is_not_asked(command):
 @pytest.mark.parametrize("word", ["unset ", "declare +x ", "export -n "])
 def test_a_long_line_of_unsets_is_judged_at_once(word):
     """The review: `unset ` 8 000 times (48 KB) took 1.9 s, 192 KB 30 s - on the event loop."""
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     began = time.monotonic()
     reaches_shared_git(word * (200_000 // len(word)), "koloni/x")
@@ -1628,7 +1628,7 @@ R4_ASKED = [
 
 @pytest.mark.parametrize("command", R4_ASKED)
 def test_an_option_not_written_exactly_as_listed_is_asked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == SHARED_GIT
 
@@ -1659,7 +1659,7 @@ def test_an_option_not_written_exactly_as_listed_is_asked(command):
     ],
 )
 def test_ordinary_work_on_its_own_branch_runs_unasked(command):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert reaches_shared_git(command, "koloni/x") == ""
 
@@ -1681,7 +1681,7 @@ def test_ordinary_work_on_its_own_branch_runs_unasked(command):
     ],
 )
 def test_commit_alone_takes_a_bundle_of_a_q_and_a_last_m(command, asked):
-    from app.commands import reaches_shared_git
+    from app.shell.commands import reaches_shared_git
 
     assert bool(reaches_shared_git(command, "koloni/x")) is asked
 
