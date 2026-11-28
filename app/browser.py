@@ -86,7 +86,7 @@ WIDTH, HEIGHT = 1280, 720
 MAX_READ = 20_000
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
-PROFILE_PAUSES = (0.1, 0.2, 0.4, 0.8, *[1.0] * 9)  # between tries to remove the profile
+PROFILE_PAUSES = (0.1, 0.2, 0.4, 0.8, *[1.0] * 9, 0)  # after each try; none after the last
 # A ceiling, not a pace: a cold start on a busy machine (a CI runner) went past 10 s.
 START_WAIT = 30.0
 # The keys Chrome needs a Windows key code for besides the name; Enter carries "\r" as its
