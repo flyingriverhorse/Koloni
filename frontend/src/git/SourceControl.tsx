@@ -5,7 +5,7 @@ import type { GitCommitted, GitDiscarded, GitEntry, GitState, GitSynced } from '
 import { DiffView } from '../changes/DiffView'
 import { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
-import { letterOf, movedKey, names, unstaged, upstreamLine, useScm, type ScmList } from './scm'
+import { letterOf, movedKey, names, requests, unstaged, upstreamLine, useScm, type ScmList } from './scm'
 
 /**
  * Source Control (0.1.11): the project's own repository in a bar at the right, as an editor has it - what is staged
@@ -245,6 +245,7 @@ function Repository({
       {git.busy && <p className="muted scm-note">{git.busy}. Nothing is discarded or taken back meanwhile.</p>}
       {!git.identity && <Identity projectId={projectId} onSaid={reload} />}
       <CommitBox git={git} actions={actions} />
+      <AskOrchestrator git={git} />
       {actions.said && (
         <div role="alert" className="alert">
           {actions.said}
@@ -490,6 +491,39 @@ function Diff({ projectId, path, side, stamp }: { projectId: string; path: strin
   if (read === null) return null
   if ('failed' in read) return <p className="muted scm-note">{read.failed}</p>
   return <DiffView diff={read.diff} path={path} />
+}
+
+/**
+ * "Ask the Orchestrator": what it can do here with its git tool, each a sentence put into the message box of the open
+ * chat (after what is typed there) - yours to change, and sent only when you send it.
+ */
+function AskOrchestrator({ git }: { git: GitState }) {
+  const offered = requests(git)
+  if (offered.length === 0) return null
+  const ask = (text: string) => {
+    const state = useApp.getState()
+    const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
+    const was = state.drafts[key] ?? ''
+    state.setDraft(key, `${was}${was && !was.endsWith('\n') ? '\n\n' : ''}${text}`)
+    state.showChatTab('Chat', true)
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer-input')?.focus())
+  }
+  return (
+    <details className="scm-more scm-ask">
+      <summary>Ask the Orchestrator</summary>
+      {offered.map(one => (
+        <button
+          key={one.label}
+          type="button"
+          className="btn btn-small"
+          title={`Writes into the message box: “${one.text}”`}
+          onClick={() => ask(one.text)}
+        >
+          {one.label}
+        </button>
+      ))}
+    </details>
+  )
 }
 
 /** The message and Commit; under More, what is used now and then: sign-off, amend, without the hooks, undo. */

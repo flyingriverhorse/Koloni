@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { GitEntry, GitState } from '../api/types'
 import { SourceControl } from './SourceControl'
-import { letterOf, listed, names, unstaged, upstreamLine, useScm } from './scm'
+import { letterOf, listed, names, requests, unstaged, upstreamLine, useScm } from './scm'
+import { useApp } from '../state/store'
 
 const entry = (path: string, letter: string, over: Partial<GitEntry> = {}): GitEntry => ({
   path,
@@ -345,5 +346,36 @@ describe('fetch, pull and push in the bar', () => {
     shown(state({ branch: null, detached: true, upstream: null }))
     expect(await screen.findByText('no branch (detached)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fetch' })).toBeNull()
+  })
+})
+
+describe('Ask the Orchestrator in the bar', () => {
+  it('offers what fits how the repository stands', () => {
+    expect(requests(state()).map(one => one.label)).toEqual([
+      'Write the commit message',
+      'Split into small commits',
+      'Review before I push',
+    ])
+    expect(requests(state({ staged: [], changed: [], untracked: [], ahead: 0 }))).toEqual([])
+    const conflict = requests(
+      state({ conflicted: [entry('calc.py', 'U')], under_way: 'a merge', staged: [], ahead: 0 }),
+    )
+    expect(conflict[0].label).toBe('Resolve the conflict')
+    expect(conflict[0].text).toContain('a merge is under way and calc.py is in conflict')
+    expect(requests(state({ upstream: null, ahead: null }))[2].text).toBe(
+      'Review what a push of feat/halve would send: anything wrong, missing or that should not leave this machine? Do not push.',
+    )
+  })
+
+  it('writes the request into the message box after what is typed there, and sends nothing', async () => {
+    shown()
+    const post = vi.spyOn(api, 'post')
+    useApp.setState({ projectId: 'p1', drafts: { 'new in p1': 'One more thing.' } })
+    await userEvent.click(await screen.findByText('Ask the Orchestrator'))
+    await userEvent.click(screen.getByRole('button', { name: 'Write the commit message' }))
+    expect(useApp.getState().drafts['new in p1']).toBe(
+      'One more thing.\n\nLook at what is staged and commit it with your git tool, with a message that says what it does and why.',
+    )
+    expect(post).not.toHaveBeenCalled()
   })
 })

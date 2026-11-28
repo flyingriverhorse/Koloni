@@ -131,6 +131,11 @@
   margin-top: 8px;
 }
 
+/* Ask the Orchestrator: its requests, one beside another. */
+.scm-ask .btn {
+  margin-right: 6px;
+}
+
 .scm-list ul {
   margin: 0;
   padding: 0;

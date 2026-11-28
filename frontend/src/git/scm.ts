@@ -73,3 +73,33 @@ export function movedKey(conv: ConvState | null): string {
     ...conv.fileChanges.filter(c => c.status === 'applied' || c.status === 'reverted').map(c => c.id + c.status),
   ].join()
 }
+
+/**
+ * What the bar offers to ask the Orchestrator of, by how the repository stands: each a sentence of yours for the
+ * message box - nothing is sent until you send it, and the Orchestrator does it with its git tool, held as a command is.
+ */
+export function requests(git: GitState): { label: string; text: string }[] {
+  const changed = git.staged.length + git.changed.length + git.untracked.length
+  const found: { label: string; text: string }[] = []
+  if (git.conflicted.length > 0)
+    found.push({
+      label: 'Resolve the conflict',
+      text: `${git.under_way ?? 'A merge'} is under way and ${names(git.conflicted.map(one => one.path))} ${git.conflicted.length === 1 ? 'is' : 'are'} in conflict. Resolve ${git.conflicted.length === 1 ? 'it' : 'them'}, tell me what you chose, and stage what you resolved.`,
+    })
+  if (git.staged.length > 0)
+    found.push({
+      label: 'Write the commit message',
+      text: 'Look at what is staged and commit it with your git tool, with a message that says what it does and why.',
+    })
+  if (changed > 1)
+    found.push({
+      label: 'Split into small commits',
+      text: 'Split what changed into small commits that each do one thing: stage and commit them one by one with your git tool, each with its own message.',
+    })
+  if (git.branch && (git.ahead || !git.upstream))
+    found.push({
+      label: 'Review before I push',
+      text: `Review what a push of ${git.branch} would send${git.upstream ? ` (the commits ahead of ${git.upstream})` : ''}: anything wrong, missing or that should not leave this machine? Do not push.`,
+    })
+  return found
+}

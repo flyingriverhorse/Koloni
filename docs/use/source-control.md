@@ -166,6 +166,15 @@ What no level and no word of yours opens for the tool:
 
 The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
 
+### Ask the Orchestrator, from the bar
+
+Under the commit box, **Ask the Orchestrator** offers what fits how the repository stands: **Write the
+commit message** (something is staged), **Split into small commits** (more than one file changed),
+**Review before I push** (commits are ahead, or the branch is on no remote yet) and **Resolve the
+conflict** (a merge or rebase is stuck). Each writes a sentence into the message box of the open chat,
+after what you typed there. Nothing is sent until you send it - change the words first if you like -
+and what the Orchestrator then does with its git tool goes by your level, as above.
+
 ## Where it stops
 
 - No branches, stashes, tags, merges or history in the bar or in the Orchestrator's tool yet, and no
