@@ -70,6 +70,7 @@ ACTIONS = (
     "stage",
     "unstage",
     "commit",
+    "branch",
     "fetch",
     "pull",
     "push",
@@ -265,6 +266,8 @@ class GitToolMixin:
             return self._git_staging(root, action, args)
         if action == "commit":
             return self._git_commit(root, args)
+        if action == "branch":
+            return self._git_branch(root, args)
         if action == "fetch":
             return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
         if action == "pull":
@@ -343,6 +346,23 @@ class GitToolMixin:
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
+
+    def _git_branch(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Switch the project to a branch of its own, or to a new one made where it stands
+        (`git.switch`: none of the repository's hooks, a file git ignores never written over).
+        Its line is `git switch [-c] <name>`: where it would move the project under another's
+        work it is asked about at every level (`_branch_asks`)."""
+        name, new = args.get("name"), args.get("new") is True
+        if not isinstance(name, str) or not _BRANCH.fullmatch(name):
+            raise ToolError("name: the branch's plain name (letters, digits, . _ / -)")
+
+        def switch() -> str:
+            git.switch(root, name, new, self.settings.runtime_root / "no-hooks")
+            return f"Made {name} and switched to it." if new else f"Switched to {name}."
+
+        return _line("git", "switch", *(["-c"] if new else []), name), False, switch
 
     def _git_push(
         self: "AgentRunner", root: Path, args: dict

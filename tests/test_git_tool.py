@@ -684,3 +684,52 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
     assert "--title=-web: ***" in sent and "s3cr3t-in-koloni" not in "|".join(sent)
     body_file = next(one for one in sent if one.startswith("--body-file="))
     assert body_file  # (its text was masked before it was written: read by the stand-in below)
+
+
+# --- branch ------------------------------------------------------------------------------------
+
+
+def test_a_branch_is_made_where_the_project_stands_and_what_is_not_committed_comes_along(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    (repo / "a.txt").write_text("changed, not committed\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "branch", "name": "feat/halve", "new": True}, {"action": "status"}),
+        permission_mode="ask",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (card["command"], card["status"]) == ("git switch -c feat/halve", "proposed")
+    assert run(repo, "branch", "--show-current") == "main"
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1) == "Made feat/halve and switched to it."
+    assert told(model, 2).startswith("On feat/halve")
+    assert run(repo, "branch", "--show-current") == "feat/halve"
+    assert (repo / "a.txt").read_text() == "changed, not committed\n"
+
+
+def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "branch", "name": "--orphan=x", "new": True},
+            {"action": "branch", "name": "a..b", "new": True},
+            {"action": "branch", "name": "not-there"},
+            {"action": "branch", "name": "main", "new": True},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert "name: the branch's plain name" in told(model, 1)
+    assert "name: the branch's plain name" in told(model, 2)
+    assert "not-there is not a branch of the project" in told(model, 3)
+    assert "there is a branch main already" in told(model, 4)
+    assert run(repo, "branch", "--show-current") == "main"

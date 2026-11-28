@@ -134,7 +134,10 @@ GIT_SCHEMA = _fn(
     "run_command for these. status: the branch, how far it is from its upstream, and what is "
     "staged, changed, new or in conflict (read only). stage / unstage: the files in paths, as "
     "status lists them - a file whose name is a secret's is left out and said so. commit: what "
-    "is staged, with message, as the user (their name, their hooks). fetch: read what the remote "
+    "is staged, with message, as the user (their name, their hooks). branch: switch the project "
+    "to its branch `name` - or, new true, make that branch where the project stands and switch to "
+    "it (what is not committed comes along): work on a branch of its own, not on main. fetch: read "
+    "what the remote "
     "has. pull: step the branch forward to its upstream (rebase true: put your commits onto it "
     "instead). push: send the branch to its upstream, nothing forced; a branch that is on no "
     "remote yet needs publish true. pull_request: open a pull request of the branch (pushed first) "
@@ -153,6 +156,7 @@ GIT_SCHEMA = _fn(
                 "stage",
                 "unstage",
                 "commit",
+                "branch",
                 "fetch",
                 "pull",
                 "push",
@@ -166,6 +170,8 @@ GIT_SCHEMA = _fn(
             "description": "stage, unstage: the files, by their paths as status lists them.",
         },
         "message": {"type": "string", "description": "commit: the commit's message."},
+        "name": {"type": "string", "description": "branch: the branch's name."},
+        "new": {"type": "boolean", "description": "branch: make it, where the project stands."},
         "signoff": {"type": "boolean", "description": "commit: add a Signed-off-by line."},
         "rebase": {"type": "boolean", "description": "pull: rebase instead of a step forward."},
         "publish": {
