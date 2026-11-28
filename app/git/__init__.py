@@ -313,37 +313,43 @@ NO_GRAPH = ("-c", "core.commitGraph=false")
 UNASKED_ENV = {"GIT_NO_LAZY_FETCH": "1"}
 
 
-def _no_filters(project: Path, git: str, seconds: float) -> dict[str, str]:
-    """Settings, as environment variables, that turn off every filter driver the
-    repository's settings name: a
-    look git takes by itself (status, diff) runs no program of the repository's, as a
-    file it finds changed would otherwise go through its clean filter. Listing them runs
-    nothing. Not for the user's own commit (`commit`): that keeps the repository's filters.
-    shortcut: a file a filter keeps (Git LFS) may be counted as changed here; read its
-    pointer instead if users are misled by it."""
-    code, out, _said = _in(
+def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> set[str]:
+    """The filter drivers git's settings name with one of `keys` (a regex's alternatives: `clean|
+    process`) - read only, nothing run. Each name as it is (`-z`: a name may hold any character
+    but a NUL, an empty one too). Refused where git cannot list them: only its "none" (exit 1)
+    is none."""
+    code, out, said = _in(
         project,
         git,
         *UNASKED,
         "config",
         "--name-only",
+        "-z",
         "--get-regexp",
-        r"^filter\.",
+        rf"^filter\..*\.({keys})$",
         seconds=seconds,
         **UNASKED_ENV,
     )
-    names = sorted(
-        {
-            line.strip()[len("filter.") :].rpartition(".")[0]
-            for line in out.decode("utf-8", "replace").splitlines()
-            if line.strip()
-        }
-        if code == 0
-        else set()
-    )
+    if code not in (0, 1):
+        raise Refused(f"git's filter settings could not be read: {_text(out, said)[-TAIL:]}")
+    names = out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else []
+    return {name[len("filter.") :].rpartition(".")[0] for name in names}
+
+
+def _no_filters(
+    project: Path, git: str, seconds: float, keep: Iterable[str] = ()
+) -> dict[str, str]:
+    """Settings, as environment variables, that turn off every filter driver the
+    repository's settings name (but those in `keep`): a
+    look git takes by itself (status, diff) runs no program of the repository's, as a
+    file it finds changed would otherwise go through its clean filter. Listing them runs
+    nothing. Not for the user's own commit (`commit`): that keeps the repository's filters.
+    shortcut: a file a filter keeps (Git LFS) may be counted as changed here; read its
+    pointer instead if users are misled by it."""
+    names = sorted(_drivers(project, git, seconds) - set(keep))
     # (Not `-c`: that is cut at the first "=", and a driver's name may hold one.)
-    pairs = [(f"filter.{name}.{key}", "") for name in names if name for key in FILTER_KEYS]
-    pairs += [(f"filter.{name}.required", "false") for name in names if name]
+    pairs = [(f"filter.{name}.{key}", "") for name in names for key in FILTER_KEYS]
+    pairs += [(f"filter.{name}.required", "false") for name in names]
     return {
         "GIT_CONFIG_COUNT": str(len(pairs)),
         **{f"GIT_CONFIG_KEY_{n}": key for n, (key, _value) in enumerate(pairs)},
@@ -471,6 +477,7 @@ from app.git.control import (  # noqa: E402, F401
     _branch_line,
     _done,
     _entry,
+    _filtered,
     _hidden,
     _hookless,
     _inside,

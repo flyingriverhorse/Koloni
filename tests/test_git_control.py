@@ -225,6 +225,23 @@ def test_a_file_taken_out_of_the_index_and_still_in_the_folder_is_all_added_on_i
     assert "-a\n" in git.diff(repo, "a.txt", "worktree")
 
 
+def test_a_filter_driver_s_name_is_read_whole_and_a_settings_error_is_no_none(repo, monkeypatch):
+    """`git config -z`: a driver whose name holds a line-like character (a form feed) is found, and
+    turned off for a look; git failing to read its settings (not its "none") refuses."""
+    run(repo, "config", "--global", "filter.a\fb.clean", "cat")
+    (repo / ".gitattributes").write_bytes(b"x.txt filter=a\x0cb\n")
+    (repo / "x.txt").write_text("x\n")
+    assert git.staging_filters(repo, ["x.txt"]) == ["a\fb"]
+    exe, _folder = git.repository(repo)
+    assert "filter.a\fb.clean" in git._no_filters(repo, exe, 15.0).values()
+    real = git._in
+    monkeypatch.setattr(
+        git, "_in", lambda *a, **k: (3, b"", b"bad config") if "config" in a else real(*a, **k)
+    )
+    with pytest.raises(git.Refused, match="filter settings could not be read"):
+        git._no_filters(repo, exe, 15.0)
+
+
 def test_an_untracked_file_has_no_diff_on_either_side(repo):
     (repo / "new.txt").write_bytes(b"new\n")
     assert git.diff(repo, "new.txt", "worktree") is None
