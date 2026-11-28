@@ -971,6 +971,35 @@
 }
 
 /* The chat's one line of Decided for you: how many, and the way to Ready for you. */
+/* The chat's, beside its tabs: its number in the accent and two words - in a narrow chat the number alone (its words
+   are still its name), so that the tabs keep their row. */
+.decided-chip {
+  flex: none;
+  padding: 0 4px;
+  color: var(--text-soft);
+  font-size: var(--text-note);
+  white-space: nowrap;
+}
+
+.decided-chip b {
+  color: var(--accent);
+  font-weight: var(--weight-title);
+}
+
+.chat-top {
+  container: chat-top / inline-size;
+}
+
+@container chat-top (max-width: 380px) {
+  .decided-chip-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .decided-line {
   margin: 0;
   padding: 6px 12px;

@@ -4,9 +4,13 @@
 // agent goes on; with Ask me chosen in Settings › This project it waits on a card that says so, with no Always run and
 // the box to keep its line. With the switch turned off, the same command runs with no card. Nothing leaves the machine:
 // the fake model is the judge.
+import { mkdirSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import {
   appSettings,
+  contrasts,
   e2eProject,
   level,
   OWN,
@@ -20,6 +24,7 @@ import {
 type Model = { name: string; tier: string | null }
 let local: { id: string; models: Model[] }
 const COMMAND = 'python hello.py JUDGE-RISKY'
+const SHOTS = path.join(os.tmpdir(), 'koloni-docs', '109-shots')
 
 test.beforeEach(async ({ request }) => {
   local = (await (await request.get('/api/providers')).json()).find((p: { name: string }) => p.name === 'Local')
@@ -67,6 +72,24 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await page.getByRole('button', { name: 'Close settings' }).click()
 
   await level(page, 'full_auto')
+  // Full auto on this machine: the level says that commands run without asking - a mark on it, its title, its
+  // description, a line of its menu; no line of its own over the message box (0.1.11).
+  const unasked = 'Commands run on this machine without asking.'
+  const levelButton = chat.getByRole('button', { name: /^Permission level: Full auto/ })
+  await expect(levelButton.locator('.composer-level-warn')).toBeVisible()
+  await expect(levelButton).toHaveAccessibleDescription(unasked)
+  await expect(levelButton).toHaveAttribute('title', new RegExp(`^${unasked} Full auto: `))
+  await expect(chat.getByRole('note').filter({ hasText: unasked })).toHaveCount(1)
+  await expect(chat.locator('.composer-warning')).toHaveCount(0)
+  await levelButton.click()
+  const levels = chat.getByRole('dialog', { name: 'Permission level' })
+  await expect(levels.getByText(unasked)).toBeVisible()
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await levels.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  await page.keyboard.press('Escape')
   await flipJudge(page, pid, true)
   // Refuse and go on, as a project comes: no card - the row says refused, with the judge's sentence, and the agent goes
   // on; Ready for you's Decided for you, from the chat's line, lists it - not seen until OK.
@@ -80,10 +103,41 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   // (K1: the project's count, read with its board every 5 s - other chats of the e2e project may have theirs; the
   // chat's line says it, and is the way to it: the top bar has no pill for it any more)
   await expect(page.locator('.ready-pill')).toHaveCount(0)
-  await expect(chat.locator('.decided-line')).toContainText(/^\d+ things? (was|were) decided for you in this project/, {
-    timeout: 15_000,
-  })
-  await chat.locator('.decided-line').getByRole('button', { name: 'Open in Ready for you' }).click()
+  // Beside the chat's tabs, not a line of its own: "N decided for you", the whole sentence its title and description.
+  const decidedChip = chat.locator('.chat-top').getByRole('button', { name: /^\d+ decided for you$/ })
+  await expect(decidedChip).toBeVisible({ timeout: 15_000 })
+  await expect(decidedChip).toHaveAccessibleDescription(
+    /^\d+ things? (was|were) decided for you in this project.*\. Open in Ready for you$/,
+  )
+  await expect(chat.locator('.decided-line')).toHaveCount(0)
+  // The tabs keep their one row, with it at the row's right, down to a narrow window; narrowest, it is its number.
+  mkdirSync(SHOTS, { recursive: true })
+  await chat.screenshot({ path: path.join(SHOTS, 'chat-light.png') })
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    expect((await chat.locator('.chat-top').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    expect((await levelButton.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  for (const width of [700, 375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const row = await chat.locator('.chat-top').evaluate(top => {
+      const box = (el: Element) => el.getBoundingClientRect()
+      const tabs = [...top.querySelectorAll('[role=tab]')].map(tab => Math.round(box(tab).top))
+      const chip = box(top.querySelector('.decided-chip') as Element)
+      return {
+        oneRow: new Set(tabs).size === 1,
+        inside: chip.right <= box(top).right && chip.left >= box(top.querySelector('[role=tablist]') as Element).left,
+        spills: top.scrollWidth > top.clientWidth,
+        chipWide: Math.round(chip.width),
+        wide: Math.round(box(top).width),
+      }
+    })
+    expect(row, `at ${width}px`).toMatchObject({ oneRow: true, inside: true, spills: false })
+    await expect(decidedChip, `at ${width}px`).toBeVisible()
+    if (width === 375) await chat.screenshot({ path: path.join(SHOTS, 'chat-375.png') })
+  }
+  await decidedChip.click()
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()
   await expect(row).toContainText("KOLONİ's judge did not run a command; the agent went on")

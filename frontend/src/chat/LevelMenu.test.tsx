@@ -36,6 +36,32 @@ test('the level is three comb cells and its name; a click opens each level with 
   expect(button).toHaveFocus()
 })
 
+test('where commands run on this machine without asking, the level carries a warning mark, says so in its title, to a screen reader and in its menu', async () => {
+  const said = 'Commands run on this machine without asking.'
+  const { rerender } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} warn />)
+  const button = screen.getByRole('button', { name: 'Permission level: Full auto' })
+  // (its name and its words are the level's own: the mark is drawn, the sentence is its description)
+  expect(button).toHaveTextContent(/^Full auto$/)
+  expect(button.querySelector('.composer-level-warn')).toHaveAttribute('aria-hidden', 'true')
+  expect(button).toHaveAccessibleDescription(said)
+  expect(button.title.startsWith(`${said} Full auto: `)).toBe(true)
+  // (read out where it stands too, as the line over the box was: a note, not only a hover title)
+  expect(screen.getByRole('note')).toHaveTextContent(said)
+  expect(screen.getByRole('note')).toHaveClass('visually-hidden')
+  await userEvent.click(button)
+  const menu = screen.getByRole('dialog', { name: 'Permission level' })
+  expect(within(menu).getByText(said)).toHaveClass('level-warn')
+  await userEvent.keyboard('{Escape}')
+  // Without it: no mark, no note, no word of it.
+  rerender(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} />)
+  expect(button.querySelector('.composer-level-warn')).toBeNull()
+  expect(screen.queryByRole('note')).toBeNull()
+  expect(button).toHaveAccessibleDescription(/^Full auto: /) // (its title alone)
+  expect(button.title.startsWith('Full auto: ')).toBe(true)
+  await userEvent.click(button)
+  expect(screen.queryByText(said)).toBeNull()
+})
+
 test('with Plan first on, the level says so on its button - "Auto-edit · plan", named "Plan first on" -; off, nothing more', () => {
   const { rerender } = render(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst onPlanFirst={vi.fn()} />)
   expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files, Plan first on' })).toHaveTextContent(

@@ -608,8 +608,10 @@ test('the top bar has no Ready pill (0.1.11): what the Lead decided for you is t
     }),
   )
   render(<App />)
-  // What was decided for you is said in the chat, with the way to Ready for you - not in the top bar.
-  expect(await screen.findByText('1 thing was decided for you in this project.')).toBeInTheDocument()
+  // What was decided for you is said in the chat, beside its tabs, with the way to Ready for you - not in the top bar.
+  const chip = await screen.findByRole('button', { name: '1 decided for you' })
+  expect(chip).toHaveAccessibleDescription('1 thing was decided for you in this project. Open in Ready for you')
+  expect(chip.closest('.chat-top')).not.toBeNull()
   const bar = within(screen.getByRole('banner'))
   expect(bar.queryByRole('button', { name: /decided for you|waits? for you/ })).toBeNull()
   expect(bar.queryByText(/^\d+ (decided|waits?)$/)).toBeNull()
@@ -674,7 +676,7 @@ test("a command Full auto's judge refused is counted: the chat says it in one li
   })
   vi.stubGlobal('fetch', read)
   render(<App />)
-  expect(await screen.findByText('1 thing was decided for you in this project.')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: '1 decided for you' })).toBeInTheDocument()
   act(() => useApp.getState().showReady(true))
   const panel = document.getElementById('ready-panel')!
   expect(within(panel).getByText('1 thing was decided for you in this project.')).toBeInTheDocument()
@@ -696,7 +698,7 @@ test("a command Full auto's judge refused is counted: the chat says it in one li
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Canvas' }),
   )
-  await vi.waitFor(() => expect(screen.queryByText(/decided for you in this project/)).toBeNull())
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: /decided for you/ })).toBeNull())
 })
 
 test("Usage's Today says the day's decisions in one line; Open in Ready for you brings its Decided for you in view, once", async () => {
@@ -712,7 +714,7 @@ test("Usage's Today says the day's decisions in one line; Open in Ready for you 
   )
   vi.stubGlobal('fetch', read)
   render(<App />)
-  await screen.findByText('1 thing was decided for you in this project.')
+  await screen.findByRole('button', { name: '1 decided for you' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Usage'))
   expect(await screen.findByText("1 decision was made for you today, 1 of them you haven't seen.")).toBeInTheDocument()

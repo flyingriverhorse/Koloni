@@ -2958,6 +2958,12 @@ button.turn-name:hover {
   min-width: 0;
 }
 
+/* Full auto on this machine: commands run without asking - a small mark, in the warning's colour. */
+.composer-level-warn {
+  flex: none;
+  color: var(--warn);
+}
+
 .composer-level-plan {
   min-width: 0;
   overflow: hidden;

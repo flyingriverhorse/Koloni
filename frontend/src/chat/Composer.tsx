@@ -28,7 +28,7 @@ import { leadQuestion } from './chatLine'
 import { Compare, type Second } from './Compare'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
-import type { Checks, JudgeWords } from './levels'
+import { type Checks, type JudgeWords, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
 import { type SlashCommand, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
@@ -333,6 +333,9 @@ export function Composer({
     if (!event.shiftKey) void send()
   }
 
+  // Full auto where commands run on this machine: said on the permission level - and, in the small box, which does
+  // not show the level, in a line of its own.
+  const unasked = runsUnasked(permissionMode, location)
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -345,7 +348,8 @@ export function Composer({
           setOver(null)
           input.current?.focus()
         }}
-        warn={permissionMode === 'full_auto' && location === 'host'}
+        warn={unasked}
+        compact={compact}
         goes={goesOf(compact, topic, fresh)}
       />
       {/* One framed box (0.1.5, "Kovan konsolu"): what the chat does now, the message, one row; under it, quiet words. */}
@@ -413,6 +417,7 @@ export function Composer({
             judgeWords={judgeWords}
             judgeRisky={judgeRisky}
             checks={checks}
+            warn={unasked}
             dictate={voice}
             running={running}
             canSend={canSend}
@@ -601,6 +606,7 @@ function Notes(p: {
   onGoOn: () => void
   onCancel: () => void
   warn: boolean
+  compact: boolean
   goes: string | null
 }) {
   // The question takes the focus when it is asked, not each time its chat is shown again.
@@ -636,16 +642,20 @@ function Notes(p: {
         </div>
       )}
       <ReadFailed />
-      {/* (These in the small box too: a message sent from it starts a turn as well.) */}
-      {p.warn && (
+      {/* (In the small box too: a message sent from it starts a turn as well. The open box says it on its permission
+          level, which the small one does not show - 0.1.11.) */}
+      {p.warn && p.compact && (
         <div role="note" className="composer-warning">
-          Commands run on this machine without asking.
+          {RUNS_UNASKED}
         </div>
       )}
       {p.goes && <div className="composer-topic muted">{p.goes}</div>}
     </>
   )
 }
+
+/** Full auto where commands run on this machine, not in Docker: they run without asking. */
+const runsUnasked = (mode: PermissionMode, location: Props['location']) => mode === 'full_auto' && location === 'host'
 
 /** In the box, over the message: the files added to it, how many and how big, and whether they go into the project too. */
 function Attached({
@@ -751,6 +761,7 @@ function ComposerBar(p: {
   judgeWords?: JudgeWords
   judgeRisky?: 'refuse' | 'ask'
   checks?: Checks
+  warn: boolean
   dictate: ReactNode
   running: boolean
   canSend: boolean
@@ -771,6 +782,7 @@ function ComposerBar(p: {
         judgeWords={p.judgeWords}
         judgeRisky={p.judgeRisky}
         checks={p.checks}
+        warn={p.warn}
       />
       <span className="composer-actions">
         <AutoRead />

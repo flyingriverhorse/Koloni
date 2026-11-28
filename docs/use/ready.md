@@ -23,11 +23,13 @@ question off.
   chat says under its message box when more wait elsewhere ("2 more wait elsewhere"). While a turn
   works, the line over the chat says how many wait in it ("1 waits for you").
 - **In the chat, what was decided for you**: when things were decided for you in the project and wait
-  for your OK, the chat says how many in one line - the count **Not seen** lists - with **Open in
-  Ready for you**. A chat with no folder lists its own under **Decided for you**.
+  for your OK, the chat says how many beside its **Chat · Talk · Notes** tabs - "5 decided for you",
+  the count **Not seen** lists. Click it to open Ready for you with **Decided for you** in view. A
+  chat with no folder lists its own under **Decided for you**.
 
 The top bar no longer has a pill for what waits (it said "2 wait" or "5 decided" until 0.1.11): the
-count is on the rail's **Work**, and the chat says its own.
+count of what waits is on the rail's **Work**, and "5 decided for you" beside the chat's tabs is now
+where you see that something was decided for you.
 - Ctrl+K lists **Work › Ready for you** and **Work › To-do** - "work", "ready" or "to-do" finds them -,
   each opening Work on its tab.
 

@@ -8,6 +8,11 @@ and commands run; only harmful or risky actions ask" - **Plan first**, and in a 
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
 level says "· no checks"). Each chat has its own level.
 
+At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
+mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
+screen reader says it with the level. The closed chat's small message box, which does not show the level,
+says it in a line of its own.
+
 | Level | In short |
 |---|---|
 | **Ask before changes** | Each file change and each command waits for your card. |
@@ -532,7 +537,7 @@ a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 202
   user." - and goes on. You
   see the sentence: the command's row says **refused**, with **KOLONİ's judge refused: …** under it, and
   Ready for you lists it in its **Decided for you** column with the judge's sentence until you click OK
-  (the chat's one line about it says "1 thing was decided for you in this project" and opens it). Where KOLONİ keeps the line (see **Its card**
+  ("1 decided for you" beside the chat's tabs says it and opens it). Where KOLONİ keeps the line (see **Its card**
   below for which lines it keeps), the same line is refused again in that turn without asking the model;
   any other line is asked about each time it runs. After **3** refusals in a row - counted for all its
   agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -

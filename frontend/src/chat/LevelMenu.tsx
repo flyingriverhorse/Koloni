@@ -1,4 +1,4 @@
-import { Check } from '@phosphor-icons/react'
+import { Check, Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useId } from 'react'
 import type { PermissionMode } from '../api/types'
 import { GUIDE } from '../shell/guide'
@@ -14,6 +14,7 @@ import {
   LEVELS,
   NO_CHECKS_AT_FULL_AUTO,
   PLAN_FIRST,
+  RUNS_UNASKED,
 } from './levels'
 
 const MODES = Object.keys(LEVELS) as PermissionMode[]
@@ -57,6 +58,9 @@ interface Props {
   judgeRisky?: JudgeRisky
   /** S10: Check after a change for this chat; without it (a plain chat, nothing to check) no switch. */
   checks?: Checks
+  /** Full auto on this machine (not in Docker): commands run here without asking - a mark on the control, and said in
+   *  its title, to a screen reader, and in its menu (0.1.11; it was a line of its own over the message box). */
+  warn?: boolean
 }
 
 type JudgeRisky = 'refuse' | 'ask'
@@ -156,10 +160,20 @@ function ProjectSwitches(p: {
   )
 }
 
+/** The control's name: its level, and what is on beside it. */
+const nameOf = (mode: PermissionMode, planFirst: boolean, unchecked: boolean) =>
+  `Permission level: ${LEVELS[mode].name}${planFirst ? ', Plan first on' : ''}${unchecked ? ', no checks' : ''}`
+
+/** The control's title: that commands run unasked first, where they do; then its level, Plan first, no checks. */
+const titleOf = (mode: PermissionMode, planFirst: boolean, unchecked: boolean, warn?: boolean) =>
+  `${warn ? `${RUNS_UNASKED} ` : ''}${LEVELS[mode].name}: ${LEVELS[mode].says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}${unchecked ? '. No checks: KOLONİ does not check this chat’s changes' : ''}`
+
 /**
  * The permission level in the message box's row (0.1.5): its comb and its short name - with Plan first on, " · plan"
  * after it, and " · no checks" where this chat's changes are not checked -; a click opens each level with a line on what
- * it does, Plan first and Check after a change. Esc closes it, the focus back on its button.
+ * it does, Plan first and Check after a change. Esc closes it, the focus back on its button. Where commands run on this
+ * machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its description and a
+ * line of its menu.
  */
 export function LevelMenu({
   mode,
@@ -171,26 +185,36 @@ export function LevelMenu({
   judgeWords = 'off',
   judgeRisky = 'refuse',
   checks,
+  warn,
 }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
   const level = LEVELS[mode]
   const unchecked = checks !== undefined && !checksOn(checks)
+  const warnId = warn ? `${id}-warn` : undefined
   return (
     <div className="allow-list composer-level-menu">
+      {/* (Read out where it stands, as the line it was, and with the control: not only a hover title.) */}
+      {warnId && (
+        <span id={warnId} role="note" className="visually-hidden">
+          {RUNS_UNASKED}
+        </span>
+      )}
       <button
         ref={button}
         type="button"
         className="btn btn-small composer-level"
         data-level={mode}
-        aria-label={`Permission level: ${level.name}${planFirst ? ', Plan first on' : ''}${unchecked ? ', no checks' : ''}`}
+        aria-label={nameOf(mode, planFirst, unchecked)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={`${level.name}: ${level.says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}${unchecked ? '. No checks: KOLONİ does not check this chat’s changes' : ''}`}
+        aria-describedby={warnId}
+        title={titleOf(mode, planFirst, unchecked, warn)}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Comb cells={level.cells} />
         <span className="composer-level-name">{level.short}</span>
+        {warnId && <Warning size={12} weight="fill" className="composer-level-warn" aria-hidden />}
         {planFirst && (
           <>
             {' '}
@@ -241,6 +265,7 @@ export function LevelMenu({
               </button>
             ))}
           </div>
+          {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
           <ProjectSwitches id={id} judge={judge} onJudge={onJudge} words={judgeWords} risky={judgeRisky} />
           {onPlanFirst && (
             <>
