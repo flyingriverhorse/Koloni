@@ -12,12 +12,16 @@ from sqlalchemy import select
 from app import copies, proof, proof_before
 from app.agent import before_mixin
 from app.db.models import Memory
+from app.model_client import StepResult, ToolCallRequest
 from tests import test_proof_ci_scenarios as ci_scenarios
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as write_flow
+from tests.test_claim_scenarios import write as write_call
 from tests.test_proof_end_scenarios import PASS, begin, checked, run, texts
+from tests.test_spawn import step
+from tests.test_try_together_scenarios import kept_two, stops, tried
 
 pytestmark = pytest.mark.no_po
 
@@ -127,6 +131,34 @@ def test_failures_already_there_before_send_nothing_back(make_client, wait_run, 
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
+def test_the_old_codes_run_never_stands_for_the_work(make_client, wait_run, project_dir):
+    """A run on the old code is aside (`ledger.ASIDE_CALL`): run_checks' pass ran the whole masked
+    line there (no line runs its failing test alone) and it passed; the turn's end, nothing
+    changed since, never takes that pass for the work's - its tests failed, and still do."""
+    masked = f"{PYTEST} || true"
+    fails = Script(["FAILED tests/test_a.py::test_x - assert 1 == 2\n1 failed, 3 passed\n"])
+    executor = ScriptedExecutor([fails, passing(), passing(), passing()])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1),
+            text("done"),
+            text("still done"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, parts={"./": masked})
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (asked,) = [one for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert asked["result"].startswith("CHECKS: red\n"), asked["result"]
+    # (the old code's whole line ran, in its throwaway copy, and passed there)
+    assert lines(executor)[:2] == [masked, masked]
+    rows = texts(snap)
+    assert any(one.startswith("Tests failed") for one in rows), rows
+    assert not any(one.startswith("Tests passed") for one in rows), rows
+
+
 def test_a_new_failure_beside_an_old_one_names_only_the_new(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([failing(ONE, TWO), failing(ONE, TWO), failing(ONE), passing()])
     client, model = make_client(
@@ -151,6 +183,28 @@ def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_d
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix it"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
     assert any(one.startswith("1 were failing at the last run (") for one in rows), rows
+
+
+def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir):
+    """try_changes_together's run on agents' work, failing, in a turn before: no "last run" of the
+    project's tests - the work's tests passing now are not said to have been failing then."""
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write_call("a.txt", "A")),
+        stops(write_call("b.txt", "B")),
+        [step(tried()), text("they clash"), step(write_call("a.py", "x = 2\n", "w2")), text("ok")],
+        parts={"./": PYTEST},
+        executor=ScriptedExecutor([failing(ONE), passing()]),
+        lead_hands_code=False,
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    snap = wait_run(client, cid, posted["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    rows = rows_of(snap, posted["run"]["id"])
+    assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
+    assert not any("were failing at the last run" in one for one in rows), rows
 
 
 @pytest.mark.parametrize(

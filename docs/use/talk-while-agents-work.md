@@ -230,3 +230,13 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   Your preferences, quoted from your prose of the turn: added at once with **Undo** in the chat, or - with
   **New preferences from your words** at **Ask me first** - on a card with **Add** and **Not now**. See
   [Memory](../memory.md#who-writes-what).
+- **try_changes_together** - an API model's, only while the work of two or more of its agents waits for
+  your Take in and the project has a test command of its own: their changes tried together in a
+  temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
+  complete". Nothing of your project or of their copies changes, and their cards wait on. See
+  [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
+- **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
+  after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
+  the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself
+  every 30 seconds. A message you send meanwhile ends the wait: it answers you first. See
+  [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).

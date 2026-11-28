@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, backlog, copies, git, koloni, project_view, proof, recipe_run, web
+from app import away, backlog, copies, git, koloni, ledger, project_view, proof, recipe_run, web
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -1522,7 +1522,7 @@ def _ran_in_project(session, run_id: str) -> bool:
     copies_of = session.scalars(
         select(Agent.copy)
         .join(Command, Command.agent_id == Agent.id)
-        .where(Command.run_id == run_id, Command.started_at.is_not(None))
+        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.on_the_work())
     )
     return any(copy is None or copy.get("state") in ("too_big", "failed") for copy in copies_of)
 

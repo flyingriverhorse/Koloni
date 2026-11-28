@@ -326,7 +326,9 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   copy of the work with each file the turn changed written back byte for byte as it was. Tests that fail there
   too were failing before: "1 were failing before this turn, 1 new". Only the new ones go back,
   and the Orchestrator is told the others are not its to fix. The copy is deleted after, its
-  linked folders (`.venv`, `node_modules`) let go of first, never emptied.
+  linked folders (`.venv`, `node_modules`) let go of first, never emptied. A run there is KOLONİ's
+  run aside: the turn's end never takes it for a run of the work, nor
+  does any later look at the turn's tests.
 - **A lint, format or type check failing before.** A line such as `ruff format --check .`,
   `ruff check .`, `eslint .`, `mypy app` or `tsc --noEmit` - from your CI or your own - that fails
   only on files the turn did not change (by the file each finding names: `old.py:1:3`, "Would

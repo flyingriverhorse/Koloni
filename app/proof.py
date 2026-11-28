@@ -586,7 +586,7 @@ def unrecorded(
             Command.run_id == run_id,
             Command.agent_id.in_(by),
             Command.status.in_(("exited", "timed_out")),
-            ~ToolCall.provider_call_id.startswith(PROOF_CALL),
+            Command.tool_call_id.not_in(ledger.calls_named(PROOF_CALL)),
         )
         .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -857,6 +857,7 @@ def fresh(
             Command.exit_code.is_not(None),
             Command.cwd == run.cwd,
             Command.started_at.is_not(None),
+            ledger.on_the_work(),  # (never a run aside: the old code's, agents' work tried)
         )
         .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -892,6 +893,7 @@ def _rewritten_after(
                 # (`>=`: a later line in the same tick of Windows' clock is no proof it came first)
                 Command.started_at.is_not(None),
                 Command.started_at >= ran.started_at,
+                ledger.on_the_work(),
             )
         )
     )
@@ -1034,6 +1036,7 @@ def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> s
             Command.status.in_(("exited", "timed_out")),
             Command.started_at.is_not(None),
             Command.ended_at.is_not(None),
+            ledger.on_the_work(),  # (a run aside is no measure of the work's: S7's, a together run)
         )
         .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -1412,11 +1415,11 @@ def changed_since(
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
     # - the Reviewer's (a read, or the approved test command: decision 6) and S11's diagnosis.
     # S11's fixer, though KOLONİ opened it, writes: its commands count.)
-    proofs = select(ToolCall.id).where(ToolCall.provider_call_id.startswith(PROOF_CALL))
+    proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
         or_(
             *(
-                ToolCall.provider_call_id.startswith(f"{PROOF_CALL}{kind}_")
+                ToolCall.provider_call_id.startswith(f"{PROOF_CALL}{kind}_", autoescape=True)
                 for kind in READ_ONLY_LOOKS
             )
         )
