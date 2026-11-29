@@ -168,7 +168,7 @@ test('a secret variable is passed by name, sent with where commands run, and the
   expect(passed).toHaveValue('')
   expect(passed).toHaveAccessibleDescription(/Any other variable named like a secret is held back from commands\./)
   expect(passed).toHaveAccessibleDescription(/Held back from commands: GITHUB_TOKEN, OPENAI_API_KEY/)
-  // (Hide secret files from commands stays in Settings › This project › When you’re asked.)
+  // (Hide secret files from commands is in Settings › The app › When you’re asked since 0.1.11.)
   expect(screen.queryByLabelText(/^Hide secret files from commands/)).toBeNull()
   await userEvent.type(passed, ' OPENAI_API_KEY ')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
