@@ -1,4 +1,4 @@
-"""Item 57: a chat started from a GitHub issue - read with the user's own gh, never a token.
+"""A chat started from a GitHub issue: the issue is read with the user's own gh, never a token.
 Beside the `app.git` package; gh is started as `git.gh` finds it."""
 
 import json

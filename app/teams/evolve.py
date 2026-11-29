@@ -1,5 +1,7 @@
-"""K-evrim: a candidate's score from its project's measure command, and which candidate is best.
-Pure: what runs the command and what is done with the winner live in `agent`."""
+"""Score candidates with the project's measure command and pick the best.
+Several candidates (agents working on the same part) are each scored by a command the project
+names; this module reads a score from the command's output and says which candidate is best.
+Pure: what runs the command and what is done with the winner live in `app.agent`."""
 
 import re
 from pathlib import PurePosixPath
@@ -29,8 +31,9 @@ def table(
     why: dict[str, str | None],
     models: dict[str, str | None] | None = None,
 ) -> str:
-    """The candidates' scores as a card says them, best first: "Coder 2: 85 · Coder: 70 ·
-    Coder 3: no score (no number)" - with `models` (K-evrim-model), each one's: "Coder 2
+    """The candidates' scores as a card says them, best first.
+    For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
+    candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85"."""
 
     def shown(name: str) -> str:
@@ -45,8 +48,9 @@ def table(
 
 
 def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
-    """K-evrim-model: a round of a part's candidates measured so far, as the strip says them
-    (`table`, with their models), from what its row keeps of each; None: none yet."""
+    """The candidates of a part's round that were measured so far, as the strip shows them.
+    The text is `table` with the models, made from what each row of `held` keeps. None when no
+    candidate of that `part` and `round_no` has been measured yet."""
     mine = [
         one
         for one in held.values()
@@ -73,14 +77,15 @@ def lessons(
     models: dict[str, str | None] | None = None,
     unopened: list[str] | None = None,
 ) -> str:
-    """KOLONİ's note of a round of candidates, for those after it: whose work went on and how
-    it scored, and each other's score and the first sentence of its report - their copies are
-    gone. `kept`: the work kept from a round before, where the pick did not beat it (`beats`):
-    it stays, and each of the round's candidates is a lesson. What to take of theirs is the
-    next round's to say: nothing is merged by code. A candidate's line is its own words, quoted
-    as data (KOLONİ's note is not scanned as it is handed on: `board.handed`); one that reads
-    as an order to the agents after it is held back. `models`: each one's, said with its name
-    (K-evrim-model). `unopened`: KOLONİ's line on each candidate not opened (B-388)."""
+    """KOLONİ's note of a round of candidates, for those after it.
+    It says whose work went on and how it scored, and each other candidate's score and the first
+    sentence of its report, since their copies are gone. `kept` is the work kept from an earlier
+    round, where this round's pick did not beat it (`beats`): it stays, and each of the round's
+    candidates is a lesson. What to take from them is for the next round to say: nothing is merged
+    by code. A candidate's line is its own words, quoted as data (KOLONİ's note is not scanned as it
+    is handed on: `board.handed`); one that reads as an order to the agents after it is held back.
+    `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
+    each candidate that was never opened; each is added at the end."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -129,9 +134,10 @@ def lessons(
 
 
 def beats(score: float | None, kept: dict | None) -> bool:
-    """B-370: whether a round's pick goes on in place of the work kept from the rounds before
-    (`kept["score"]`): the first round's always; a later one's only with a higher score - one
-    with none never does, and any score beats work kept with none."""
+    """Whether a round's pick goes on in place of the work kept from the rounds before.
+    `kept["score"]` is that work's score. The first round's pick always goes on; a later one only
+    with a higher score. A pick with no score never does, and any score beats kept work that has
+    none."""
     return kept is None or score is not None and (kept["score"] is None or score > kept["score"])
 
 

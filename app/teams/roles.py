@@ -82,8 +82,9 @@ OFF = "tool_off:"
 
 
 def tools_off(session: Session) -> frozenset[str]:
-    """The tools switched off on the Tools page - of those it still switches: one that left
-    `SWITCHABLE` is never kept off by a row left behind."""
+    """The tools switched off on the Tools page.
+    Only tools that can still be switched count: one that left `SWITCHABLE` is never kept off by a
+    row left behind."""
     return frozenset(
         name.removeprefix(OFF)
         for name in session.scalars(
@@ -127,6 +128,8 @@ RAN = (
 
 @dataclass(frozen=True)
 class RoleSpec:
+    """What a built-in role is: its description, its instructions, its tools and its kind."""
+
     description: str
     instructions: str
     tools: tuple[str, ...]
@@ -186,8 +189,8 @@ LANDING_KIND = "build"
 
 
 def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
-    """The category a role is put in: this one (a built-in role's own, "build" for one made with
-    none) while it is there, else the first there is."""
+    """The category a role is put in: `kind`, if there is such a category, else the first there is.
+    A built-in role's own kind is given, "build" for a role made with none."""
     if session.get(Category, kind) is not None:
         return kind
     return session.scalar(select(Category.key).order_by(Category.position)) or kind
@@ -611,9 +614,9 @@ NOT_A_ROLE = frozenset({"you", "user", "the user", "koloni", "koloni̇"})
 
 
 def plain_name(name: str, what: str) -> str:
-    """A name with tidy spacing, for a role, a provider or an agent. Agents are told these
-    names as they are and address each other by them: one that holds anything that does
-    not print (a control character, one that turns the direction of the text, one with no
+    """A name with tidy spacing, for a role, a provider or an agent; `what` names it in the error.
+    Agents are told these names as they are and address each other by them: one that holds anything
+    that does not print (a control character, one that turns the direction of the text, one with no
     width) is refused with a ValueError, not tidied."""
     name = " ".join(name.split())
     if not name.isprintable():
@@ -622,8 +625,8 @@ def plain_name(name: str, what: str) -> str:
 
 
 def shown_name(name: str) -> str:
-    """A name from before that check, as agents are shown it: what does not print is left
-    out. The record itself is not changed."""
+    """A name from before the check of `plain_name`, as agents are shown it: what does not print is
+    left out. The record itself is not changed."""
     return " ".join("".join(ch if ch.isprintable() else " " for ch in name).split())
 
 
@@ -633,10 +636,10 @@ COORDINATOR = "coordinator"
 
 
 def title_of(role_name: str, team: str | None = None) -> str:
-    """A role's name in sentences and on screen (K-isimler): the Lead role is the Orchestrator,
-    a team's lead (`team`: its team's name) is the "<Team> coordinator", any other role is its
-    name as `shown_name` gives it. The role's name on record, in the API and in `spawn_agent`
-    stays "Lead" / "<Team> lead".
+    """A role's name in sentences and on screen.
+    The Lead role is the Orchestrator, a team's lead (`team`: its team's name) is the "<Team>
+    coordinator", any other role is its name as `shown_name` gives it. The role's name on record,
+    in the API and in `spawn_agent` stays "Lead" / "<Team> lead".
     shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
     text only; refuse that name in `check_name` if a user is seen to make one."""
     if team:
@@ -645,7 +648,7 @@ def title_of(role_name: str, team: str | None = None) -> str:
 
 
 def check_name(name: object) -> str:
-    """A role name with tidy spacing; ValueError says what is wrong with it."""
+    """A role name with tidy spacing; raises ValueError saying what is wrong with it."""
     if not isinstance(name, str) or not " ".join(name.split()):
         raise ValueError("name is empty")
     name = plain_name(name, "a role name")
@@ -658,7 +661,7 @@ def check_name(name: object) -> str:
 
 
 def check_tools(tools: object) -> list[str]:
-    """The role's tools in their fixed order; ValueError names an unknown one."""
+    """The role's tools in their fixed order; raises ValueError naming an unknown one."""
     if not isinstance(tools, list) or not all(isinstance(tool, str) for tool in tools):
         raise ValueError("tools must be a list of tool names")
     for tool in tools:
@@ -670,7 +673,9 @@ def check_tools(tools: object) -> list[str]:
 
 
 def expert_tools(tools: list[str], knowledge: object) -> list[str]:
-    """An expert's tools as they are kept: of `EXPERT_MAY` only. ValueError otherwise."""
+    """The tools of a role as they are kept.
+    When `knowledge` is not None the role is an expert, which advises and reads only: a tool
+    outside `EXPERT_MAY` raises ValueError."""
     if knowledge is not None and (beyond := [one for one in tools if one not in EXPERT_MAY]):
         raise ValueError(f"an expert advises and reads only: it has no {', '.join(beyond)}")
     return tools
@@ -694,8 +699,8 @@ def find_role(session: Session, name: str) -> Role | None:
 
 
 def list_roles(session: Session) -> list[Role]:
-    """Built-in roles first, in their fixed order, then the rest by creation. Not the teams'
-    leads: each is its team's (`app.api.teams`)."""
+    """Built-in roles first, in their fixed order, then the rest by creation.
+    Not the teams' leads: each is its team's (`app.api.teams`)."""
     order = {name: index for index, name in enumerate(BUILTIN_ROLES)}
     roles = session.scalars(
         select(Role)
@@ -706,21 +711,21 @@ def list_roles(session: Session) -> list[Role]:
 
 
 def builtin_name(role: Role) -> str:
-    """A role's name as KOLONİ's own list knows it (`BUILTIN_ROLES`): a built-in's without the
-    BUILT_IN it bears where a role of the user's own has its name (migration 0174)."""
+    """A role's name as KOLONİ's own list knows it (`BUILTIN_ROLES`).
+    A built-in's name loses the `BUILT_IN` it bears where a role of the user's own has its name."""
     return _BUILT_IN.sub("", role.name) if role.builtin else role.name
 
 
 def was_named(name: str) -> str:
-    """Where `name` is what a built-in role was named before 0.1.7: " - <name> is now the <new
-    name>", said with "unknown role"; else ""."""
+    """What to add to an "unknown role" error where `name` is what a built-in role used to be named.
+    It is " - <name> is now the <new name>" (`WAS_NAMED`); otherwise ""."""
     now = WAS_NAMED.get(" ".join(name.split()).casefold())
     return f" - {name.strip()} is now the {now}" if now else ""
 
 
 def find_agent_role(session: Session, name: str) -> Role | None:
-    """`find_role` for opening an agent: a team's lead is no role one is opened in - only the
-    Orchestrator opens one, by spawn_agent (`AgentRunner._team_lead`, 84b)."""
+    """`find_role` for opening an agent: a team's lead is no role one is opened in.
+    Only the Orchestrator opens one, by spawn_agent (`AgentRunner._team_lead`)."""
     role = find_role(session, name)
     return None if role is None or is_team_lead(session, role) else role
 
@@ -749,9 +754,10 @@ def can_change_things(tools: Iterable[str]) -> bool:
 
 
 def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
-    """The roles (of `names`) the user's message names, casefolded: each as a word, whatever
-    its case (slice 62: "Translator", "Translator'ı", what `/Translator` sends). The longest
-    first, its words then taken out: "Security reviewer" does not name the Reviewer too."""
+    """The roles (of `names`) the user's message names, casefolded.
+    Each counts as a word, whatever its case ("Translator", "Translator'ı", what `/Translator`
+    sends). The longest names go first and their words are then taken out: "Security reviewer"
+    does not name the Reviewer too."""
     found, rest = set(), said or ""
     for name in sorted(names, key=len, reverse=True):
         rest, hits = re.subn(rf"(?<!\w){re.escape(name)}(?!\w)", " ", rest, flags=re.IGNORECASE)
@@ -761,10 +767,10 @@ def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
 
 
 class Door(NamedTuple):
-    """The teams a chat's agents keep to (slice 84b): its rows, the user's or the Lead's; none:
-    any role. `lead`: Lead decides - its picks are where it starts, not a fence: any built-in
-    role opens beside them (the user, 26 Nov), and before it picks any role; never one only in
-    teams the Lead may not pick."""
+    """The teams the agents of a chat keep to.
+    `teams` are the chat's rows, the user's or the Lead's; none means any role. With `lead`, the
+    Lead decides: its picks are where it starts, not a fence. Any built-in role opens beside them,
+    and before it has picked, any role does; never one only in teams the Lead may not pick."""
 
     teams: list[Team]
     lead: bool = False
@@ -774,7 +780,9 @@ class Door(NamedTuple):
 
 
 def chat_teams(session: Session, conversation) -> Door:
-    """The door of `closed` for a conversation's agents now."""
+    """The `Door` of `closed` for the agents of a conversation now.
+    Its `teams_mode` "none" gives no teams; otherwise the chat's own rows, with `lead` set where
+    the mode is "lead"."""
     if conversation.teams_mode == "none":
         return Door([])
     rows = [session.get_one(Team, row.team_id) for row in conversation.teams]
@@ -782,8 +790,7 @@ def chat_teams(session: Session, conversation) -> Door:
 
 
 def pickable(session: Session) -> list[Team]:
-    """The teams the Lead may pick itself (slice 84b: "The Lead may pick it"), in the Agents
-    page's order."""
+    """The teams the Lead may pick itself (`lead_may_pick`), in the Agents page's order."""
     return list(
         session.scalars(
             select(Team)
@@ -794,7 +801,7 @@ def pickable(session: Session) -> list[Team]:
 
 
 def team_roles(session: Session, team: Team) -> list[str]:
-    """Its roles that are on, by name, as spawn_agent takes them."""
+    """The names of a team's roles that are on, sorted, as spawn_agent takes them."""
     return list(
         session.scalars(
             select(Role.name)
@@ -806,7 +813,7 @@ def team_roles(session: Session, team: Team) -> list[str]:
 
 
 def stage_roles(session: Session, team: Team) -> list[tuple[str, tuple[str, ...]]]:
-    """Its stages in their order, each with its roles that are on, by name (slice 63a)."""
+    """A team's stages in their order, each with the names of its roles that are on."""
     return [
         (
             stage.name,
@@ -824,8 +831,9 @@ def stage_roles(session: Session, team: Team) -> list[tuple[str, tuple[str, ...]
 
 
 def stage_order(session: Session, team: Team) -> str:
-    """B-171: its stages that hold a role, in order, as a team's lead with no recipe is told
-    them: "Plan (Spec writer) → Build (Coder)"; "" with fewer than two - no order to say."""
+    """The team's stages that hold a role, in order, as a team's lead with no recipe is told them.
+    For example "Plan (Spec writer) → Build (Coder)"; "" with fewer than two stages, which have no
+    order to say."""
     held = [f"{name} ({', '.join(roles)})" for name, roles in stage_roles(session, team) if roles]
     return " → ".join(held) if len(held) > 1 else ""
 
@@ -921,8 +929,9 @@ def seed_builtin_roles(session: Session) -> None:
 
 
 def place_in_stages(session: Session) -> None:
-    """Give each role put in a team without a stage one: the stage named after its kind of work
-    where the team still has it, else the team's first (slice 63a).
+    """Give each role put in a team without a stage one.
+    It is the stage named after the role's kind of work where the team still has it, else the
+    team's first.
     shortcut: matched by the stage's name, so once the user renames "Build" to "Code" a new
     build role lands in the first stage; keep the kind a stage began as if that is felt."""
     session.flush()

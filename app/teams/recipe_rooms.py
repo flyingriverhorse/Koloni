@@ -1,6 +1,7 @@
-"""0.1.10, rooms are gone: a recipe's Room step drawn before, read as an "All at once" group
-(`without_rooms`, `RecipeGraph`'s first look at what it is given). A leaf: it imports nothing of
-KOLONİ's own."""
+"""Read a recipe's old Room step as an "All at once" group.
+Rooms are gone, but a recipe drawn with one can still turn up: saved, in a folder's file or
+in a run's state. `without_rooms` is the first thing `RecipeGraph` does with what it is given. A
+leaf: it imports nothing of KOLONİ's own."""
 
 from collections.abc import Iterator
 
@@ -10,13 +11,13 @@ MOST_ROOM_ROLES, MOST_STEPS = 10, 60
 
 
 def without_rooms(graph: object) -> object:
-    """0.1.10, rooms are gone: a Room step ({"room": [roles]}, slice 84e) of a recipe drawn
-    before - saved, a folder's file, a run's state - read as an "All at once" group in its place
-    (its id, name and spot, so its arrows and loops still meet it) with a step of each role, named
-    "<its name> · <role>", each keeping the step's other choices. One role, or none, is a plain
-    step of it (none: "" - no role here, which the board says). A drawing of any other shape - a
-    room of more than 10 roles or more than 60 steps, as 0.1.9 refused them, steps, groups or ends
-    no list - is left as it is, for the schema to say why.
+    """Read a Room step of a recipe drawn before rooms were removed as an "All at once" group.
+    A Room step ({"room": [roles]}) becomes a group in its place (keeping its id, name and spot,
+    so its arrows and loops still meet it) with a step of each role, named "<its name> · <role>",
+    each keeping the step's other choices. One role, or none, is a plain step of that role (none:
+    "", no role here, which the board says). A drawing of any other shape - a room of more than 10
+    roles, or a recipe of more than 60 steps, which saving always refused, or steps, groups or
+    ends that are not lists - is returned as it is, for the schema to say why.
     shortcut: a room that ran only if a problem was found (`when`) becomes a group that always runs
     - a group runs on no condition; draw a review before it and the condition by hand if one is
     seen to cost too much."""
@@ -106,13 +107,13 @@ def without_rooms(graph: object) -> object:
 
 
 def _room_of(step: dict) -> object:
-    """`without_rooms`: a step's room (its `who`'s "room"); None: no Room step."""
+    """A step's room (the "room" of its `who`), or None when it is not a Room step."""
     who = step.get("who")
     return who.get("room") if isinstance(who, dict) else None
 
 
 def _fresh(base: str, taken: set) -> Iterator[str]:
-    """`without_rooms`: ids no node of the recipe has, from its Room step's (`NodeId`), one
+    """Ids no node of the recipe has, built from a Room step's id (`NodeId`); added to `taken`, one
     after another."""
     n = 1
     while True:
@@ -123,8 +124,9 @@ def _fresh(base: str, taken: set) -> Iterator[str]:
 
 
 def _named(name: str, role: str, names: set) -> str:
-    """`without_rooms`: "<the room's name> · <role>", within a step name's 60 characters, and no
-    other step's (as a recipe is saved, two of one name are refused)."""
+    """The name of a step made from a Room step, "<the room's name> · <role>".
+    It is within a step name's 60 characters and unlike any other step's (a recipe with two steps
+    of one name is refused when saved)."""
     made = (f"{name} · {role}" if name else role)[:54]  # (room for " 99999")
     n = 1
     while (shown := made if n == 1 else f"{made} {n}").casefold() in names:

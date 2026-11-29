@@ -339,8 +339,8 @@ ADD_SKILL_SCHEMA = _fn(
 
 
 def skill_schemas(skills, run: bool) -> list[dict]:
-    """use_skill for an agent whose role has skills; run_skill_script too where it may run
-    commands (`run`) and one of them has scripts."""
+    """use_skill for an agent whose role has skills, and run_skill_script too where it may run
+    commands (`run`) and one of them has scripts; [] for an agent with no skills."""
     if not skills:
         return []
     schemas = [
@@ -438,10 +438,9 @@ ASK_SECRET_SCHEMA = _fn(
 
 
 def pick_schema(teams, recipes) -> dict:
-    """pick_teams (slice 84b), listing the teams the Lead may pick - each with its roles - and
-    KOLONİ's recipes (`recipes`: each name and how many agents its run opens, `RecipeAgents`,
-    None: not counted). ("call this first": B-70, a Lead that opened a Coder and a Reviewer
-    with no team. T2 of tarif maliyeti: but not for a small change - the user's choice, 23 Nov.)"""
+    """The pick_teams tool, listing the teams the Lead may pick, each with its roles, and KOLONİ's
+    recipes (`recipes`: each name and how many agents its run opens, `RecipeAgents`; None: not
+    counted). The Lead is told to call it first for bigger work; a small change needs no team."""
     listed = "\n".join(
         f"- {team.name}: {', '.join(roles) or 'no roles yet'}" for team, roles in teams
     )
@@ -582,7 +581,7 @@ OPENED_TOGETHER = (
 
 def spawn_schema(roles, team=()) -> dict:
     """The spawn_agent tool, listing the roles that exist right now - and, when the user
-    lets agents choose any, the providers of the team guide (app.team.guide)."""
+    lets agents choose any, the providers of the team guide (`app.teams.team.guide`)."""
     listed = "\n".join(
         f"- {shown_name(role.name)} — {role.description}{tier_rule(role) if team else ''}"
         for role in roles
@@ -1046,13 +1045,11 @@ def tool_schemas_for(
     show: bool = False,
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
-
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
     given its tools once, before anybody else exists. `team` is the team guide, and
     `others` the other agents of the turn as discuss lists them. `earlier`: the agents
     of earlier turns of the topic that the agent can go on with. `show`: offered after the
-    file tools, whatever the role (`SHOW_SCHEMA`).
-    """
+    file tools, whatever the role (`SHOW_SCHEMA`)."""
     schemas = [s for s in TOOL_SCHEMAS if s["function"]["name"] in agent_tools]
     if show:
         schemas.append(SHOW_SCHEMA)
@@ -1252,7 +1249,7 @@ WRITE_TOOLS = frozenset({"write_file", "edit_file"})
 
 
 def parse_arguments(raw: str) -> dict:
-    """Decode the model's raw argument text; anything but a JSON object is an error."""
+    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error."""
     if not raw.strip():
         return {}
     try:
@@ -1322,6 +1319,8 @@ def run_read_tool(
 
 @dataclass(frozen=True)
 class PlannedChange:
+    """A file change `plan_write` worked out and has not made: kind "create" or "modify"."""
+
     path: str  # project-relative, posix separators
     kind: str  # "create" | "modify"
     before: str | None
@@ -1331,8 +1330,7 @@ class PlannedChange:
 
 
 class AlreadyApplied(ToolError):
-    """An edit whose new text is in the file and whose old text is not: nothing to do, and
-    no failure (G4.2)."""
+    """An edit already made: its new text is in the file and its old text is not; no failure."""
 
 
 # Either kind of quote mark, for a loose match (G4.3).
@@ -1341,7 +1339,7 @@ _QUOTES = {c: "['‘’‚‛]" for c in "'‘’‚‛"} | {c: '["“”„‟]
 
 
 def _pattern(text: str, loose: bool = False) -> re.Pattern:
-    """`text` as a pattern of a file's text, any line ending matching any (G4.1); `loose`:
+    """`text` as a pattern of a file's text, any line ending matching any; `loose`:
     spaces at a line's end and the kind of quote marks do not count either."""
     lines = text.replace("\r\n", "\n").split("\n")
     if not loose:
@@ -1500,7 +1498,7 @@ DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
 
 def capped(schema: dict, cap: int) -> dict:
     """run_command's schema with this project's longest command, in seconds, as its timeout's
-    most (0.1.8) - the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
+    most - the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
     if cap == MAX_TIMEOUT:
         return schema
     told = json.loads(json.dumps(schema))
@@ -1513,6 +1511,8 @@ def capped(schema: dict, cap: int) -> dict:
 
 @dataclass(frozen=True)
 class PlannedCommand:
+    """A run_command call `plan_command` checked: what to run, where, and for how long."""
+
     command: str
     cwd_rel: str  # project-relative, posix separators; "." for the root
     cwd_path: Path
@@ -1522,7 +1522,7 @@ class PlannedCommand:
 
 def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCommand:
     """Check a run_command call's arguments without running anything. `cap`: its longest, in
-    seconds - the project's (`command_runner.longest_seconds`)."""
+    seconds - the project's (`app.shell.command_runner.longest_seconds`)."""
     command = _str(args, "command").strip()
     if not command:
         raise ToolError("command is empty")
@@ -1595,7 +1595,7 @@ def _read_file(ws: Workspace, args: dict) -> str:
 
 def _form(ws: Workspace, path: str, bom: bool) -> str:
     """read_file's last line, KOLONİ's and not the file's: how the file's lines end - so a
-    model told to keep them need not ask for its bytes (B-162)."""
+    model told to keep them need not ask for its bytes."""
     crlf, lf, ends = ws.endings(path)
     # shortcut: a lone CR (old Mac) is not named as a line ending; name it if one is met.
     kind = (

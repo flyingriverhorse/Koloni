@@ -116,11 +116,14 @@ class Entry:
         return model == self.default or any(model == name for name, _note in self.models)
 
     def selectable(self) -> list[str]:
+        """The models an agent may name: the listed ones and the provider's default."""
         names = [name for name, _note in self.models]
         return names if self.default is None or self.default in names else [*names, self.default]
 
 
 def _runs(provider: Provider) -> str:
+    """How a provider works, in KOLONİ's fixed words.
+    They are `RUNS_API`, `RUNS`, `RUNS_OWN_ASKS` and `RUNS_OWN`."""
     # As when its client is built: a mode this kind cannot run in is its default one.
     mode = mode_of(provider)
     if mode is None:
@@ -288,11 +291,11 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
 
 
 def outside_rule(role: Role, provider: Provider, model: str | None) -> str | None:
-    """Why a model named for an agent of this role - a provider and model picked, or the one
-    an earlier agent ran on - is not one its tier rule allows, in `tier_for`'s words; None
-    where it is, where the rule is the whole range, or the role has a model of its own. A
-    team's lead on the conversation's model (0083) is held to none, as the Lead: that is
-    where it runs by default, not all it may be given."""
+    """Why a model named for an agent of this role is not one its tier rule allows; None if it is.
+    The model is a provider and model picked, or the one an earlier agent ran on. The reason is in
+    `tier_for`'s words. It is None where the rule is the whole range, or the role has a model of
+    its own. A team's lead on the conversation's model is held to none, as the Lead: that is where
+    it runs by default, not all it may be given."""
     if (
         role.provider_id
         or len(tier_range(role)) == len(TIERS)
@@ -366,6 +369,10 @@ class Would:
     def _with_room(
         self, tried: list[tuple[Entry, str]]
     ) -> tuple[tuple[Entry, str] | None, list[str]]:
+        """The first of the `tried` models that is not passed over, and why the others were.
+        Returns (model or None, reasons). A model whose provider is held back (`cannot_pick`),
+        past its limit or looked down is passed over. If every one is passed over, the first that
+        looked down is still returned, since what was read of it may be old."""
         passed, down, first_down = [], [], None
         for entry, name in tried:
             if entry.name in self.cannot_pick:
@@ -419,12 +426,14 @@ class Would:
         return found, "; ".join(said) or None
 
     def first(self, tier: str) -> tuple[Entry, str] | None:
+        """The tier's first model that `Would.pick` gives, or None."""
         return self.pick(tier)[0]
 
 
 def another_account_of(one: Entry, of: Entry) -> bool:
-    """K-claude-hesap: whether `one` is another provider of `of`'s CLI - another account of
-    it - never stepped to past `of`'s plan share (an API kind's are other services)."""
+    """Whether `one` is another provider of `of`'s CLI, which is another account of it.
+    Such an account is never stepped to when `of` is past its plan's share; an API kind's
+    providers are other services, so they are not this."""
     return one.provider_id != of.provider_id and one.kind == of.kind and of.kind.endswith("_cli")
 
 
@@ -458,13 +467,13 @@ def cannot_pick(
 
 
 def reads_only(model: object, tools: Iterable[str]) -> bool:
-    """B-301: whether an agent with these tools works read-only on this model's side: a CLI at
-    work with tools of its own that can be started so (`starts_read_only`: Codex, Copilot, agy
-    reading - not Claude Code, whose own writes are asked as they come), for a role not allowed
-    all of NATIVE_NEEDS_TOOLS. Its own writes are refused then, and it writes only with KOLONİ's
-    write tools over the bridge, where KOLONİ decides. A role that runs commands is had so only
-    where they run in a read-only sandbox (`read_only_commands`: Codex's); elsewhere they could
-    write."""
+    """Whether an agent with these tools works read-only on this model's side.
+    That is a CLI at work with tools of its own that can be started so (`starts_read_only`: Codex,
+    Copilot, agy reading - not Claude Code, whose own writes are asked as they come), for a role
+    not allowed all of NATIVE_NEEDS_TOOLS. Its own writes are refused then, and it writes only
+    with KOLONİ's write tools over the bridge, where KOLONİ decides. A role that runs commands is
+    had so only where they run in a read-only sandbox (`read_only_commands`: Codex's); elsewhere
+    they could write."""
     has = set(tools)
     # (Nor a role that writes on one no bridge reaches - an agy older than B-310's: its document
     # would never be written, and it would say it was done.)
@@ -477,12 +486,12 @@ def reads_only(model: object, tools: Iterable[str]) -> bool:
 
 
 def only_in_project(model: object, tools: Iterable[str] | None = None) -> bool:
-    """Whether an agent on this model works in the project whatever it is opened as: a
-    CLI with tools of its own (KOLONİ does not make its changes) that is not one of
-    those started in a working copy (`own_copy`: Claude Code, Codex and native agy). Such
-    an agent is no recipe's step (`ONLY_IN_THE_PROJECT`). With the agent's `tools`: not one
-    that works read-only (`reads_only`, B-301) - it changes nothing itself, and is started in
-    its line's copy, where KOLONİ's write tools write for it."""
+    """Whether an agent on this model works in the project whatever it is opened as.
+    That is a CLI with tools of its own (KOLONİ does not make its changes) that is not one of
+    those started in a working copy (`own_copy`: Claude Code, Codex and native agy). Such an agent
+    is no recipe's step (`ONLY_IN_THE_PROJECT`). With the agent's `tools`: not one that works
+    read-only (`reads_only`) - it changes nothing itself, and is started in its line's copy, where
+    KOLONİ's write tools write for it."""
     return (
         bool(getattr(model, "native", False))
         and not getattr(model, "own_copy", False)
@@ -493,7 +502,7 @@ def only_in_project(model: object, tools: Iterable[str] | None = None) -> bool:
 def _in_step(
     role: Role | None, step: Providers | None, has: list[str], one: Provider
 ) -> str | None:
-    """For `would_run`: why a provider cannot be a recipe's step for the role - or None."""
+    """Why a provider cannot be a recipe's step for the role, or None (a part of `would_run`)."""
     if (
         role is None
         or step is None
@@ -506,7 +515,7 @@ def _in_step(
 def _in_the_way(
     role: Role | None, step: Providers | None, has: list[str], mode: str, one: Provider
 ) -> str | None:
-    """For `would_run`: what stands in the way of a provider for the role's agent - or None."""
+    """What stands in the way of a provider for the role's agent, or None (part of `would_run`)."""
     if role is None:
         return None
     # (No `looks_by_running`: Codex, the one that looks so, is started read-only for any
@@ -525,7 +534,7 @@ def _in_the_way(
 
 
 def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, list]:
-    """For `would_run`: the role's list of models as it may be tried now, and why the rest not."""
+    """The role's models as they may be tried now, and why the rest not (part of `would_run`)."""
     preferred, dropped = [], []  # (the role's list as it may be tried now, and why the rest not)
     for one in (role.models if role else None) or []:
         entry = by_entry.get(one["provider_id"])
@@ -548,24 +557,23 @@ def would_run(
     tier: str | None = None,
     step: Providers | None = None,
 ) -> Would:
-    """The one place that says where a role's agent runs and what may be picked for it:
-    a turn's lead, `spawn_agent` and a discussion's new member act on it, and the table
-    of who uses what shows it. In this order: the role's list of models (K-rol-model-sirasi,
-    `Role.models`) in the user's order, each passed over as a tier's model is - past its
-    limit, down, not to be picked, gone from the guide - and only where its opener gave the
-    job no tier; the role's own model; the first model of the tier `tier_for` gives
-    (`tier`: the one its opener gave the job, already allowed - it wins over the list, as an
-    opener's chosen model does) among what may be picked for the role; the conversation's
-    model; the default provider. A model from a tier is not an agent's pick of a model, and
-    a tier no model could be had from decides nothing. What may be
-    picked is the team guide as it is now, less what the role does not let be picked -
-    the guide is the most there ever is. It also says what stands in the way now: of the
-    role's own model (`refused`, `cannot_open`), and of a pick (`cannot_pick`).
+    """The one place that says where a role's agent runs and what may be picked for it.
+    A turn's lead, `spawn_agent` and a discussion's new member act on it, and the table of who
+    uses what shows it. In this order: the role's list of models (`Role.models`) in the user's
+    order, each passed over as a tier's model is - past its limit, down, not to be picked, gone
+    from the guide - and only where its opener gave the job no tier; the role's own model; the
+    first model of the tier `tier_for` gives (`tier`: the one its opener gave the job, already
+    allowed - it wins over the list, as an opener's chosen model does) among what may be picked
+    for the role; the conversation's model; the default provider. A model from a tier is not an
+    agent's pick of a model, and a tier no model could be had from decides nothing. What may be
+    picked is the team guide as it is now, less what the role does not let be picked - the guide is
+    the most there ever is. It also says what stands in the way now: of the role's own model
+    (`refused`, `cannot_open`), and of a pick (`cannot_pick`).
 
     What its caller knows of the agent goes into that: `tools`, what the agent will really
     have (never more than its opener may hand on). Left out: the role's own tools, which is what
-    the table shows. A tier's model that could not run under them is passed over, and so (B-301)
-    is a provider not the role's own that could not: the next one in the user's order is taken.
+    the table shows. A tier's model that could not run under them is passed over, and so is a
+    provider not the role's own that could not: the next one in the user's order is taken.
     `step`: the clients, where the agent is a recipe's step - a provider it would work in the
     project itself on (`only_in_project`) is passed over too, as `_propose` refuses it."""
     provider, model_id, source = resolved(session, role, conversation)
@@ -694,9 +702,9 @@ def would_run(
 
 
 def closed_to_agents(provider: Provider, model: str | None) -> bool:
-    """B-385: whether the user closed this provider, or this model of it, to agents: it is not
-    in the team guide (`guide`), or its model's row says agents may not use it. One switched off
-    (`is_on`) is closed to them too."""
+    """Whether the user closed this provider, or this model of it, to agents.
+    It is closed if it is not in the team guide (`guide`), or its model's row says agents may not
+    use it. One switched off (`is_on`) is closed to them too."""
     rows = provider.models or []
     return (
         not provider.for_agents
@@ -774,10 +782,11 @@ def judge_pick(
 
 
 def _judges(would: Would) -> Would:
-    """`would` as a judge is asked on it: what holds a provider back from an agent's pick
-    (`cannot_pick`: a CLI whose tools of its own act unasked short of Full auto) is no matter for
-    an answer with every tool off (`askable` passes over one that keeps them). Codex P2-2:
-    Settings read it at Ask, and hid the Native Copilot a Full auto turn's judge asks."""
+    """`would` as a judge is asked on it.
+    What holds a provider back from an agent's pick (`cannot_pick`: a CLI whose tools of its own
+    act unasked short of Full auto) is no matter for an answer with every tool off (`askable`
+    passes over one that keeps them). So Settings, which reads `would` at Ask, does not hide the
+    Native Copilot that a Full auto turn's judge asks."""
     return replace(would, cannot_pick={})
 
 
