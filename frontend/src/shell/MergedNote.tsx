@@ -59,8 +59,11 @@ export function mergedLines(merged: AppSettings['merged'], projects: Project[]):
       largest: 'the largest set',
       smallest: 'the smallest set',
       'added up': 'your projects’ values added up',
-      set: `set in ${listed(holders)}`,
-      'last used': `from ${listed(holders)}, the project you used last`,
+      // (Where the project that had it is deleted since, it is not named: the clause goes.)
+      set: holders.length ? `set in ${listed(holders)}` : 'the value you set',
+      'last used': holders.length
+        ? `from ${listed(holders)}, the project you used last`
+        : 'from the project you used last',
     }[line.why]
     const kept =
       line.why === 'set' && others.length ? ` (${listed(others.map(([id]) => name(id)!))} kept the default)` : ''
@@ -99,9 +102,10 @@ export const mergedToSay = (settings: AppSettings | null): settings is AppSettin
 
 /**
  * Settings' box at its top (0.1.11, §4b): where the projects had different values, what was kept and why, one sentence
- * each, until OK - which says so to the server once; shown on every level.
+ * each, until OK - which says so to the server once; shown on every level. `onSeen`: after OK, the box gone - where the
+ * focus goes, not lost with its button.
  */
-export function MergedBox() {
+export function MergedBox({ onSeen }: { onSeen: () => void }) {
   const settings = useSettings(s => s.settings)
   const projects = useApp(s => s.projects)
   const [busy, setBusy] = useState(false)
@@ -112,6 +116,7 @@ export function MergedBox() {
     setError(null)
     try {
       await mergedSeen()
+      onSeen()
     } catch (err) {
       setError(errorText(err))
     } finally {

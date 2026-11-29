@@ -1186,7 +1186,8 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (Asked for at its first section, as ⚙ opens it: over the Project page too, and never a place asked before.)
+        // (At its first section, as ⚙ opens it - This project's, else The app's How agents work: over the Project page too,
+        // and never a place asked before.)
         go: () => useApp.getState().askSettings(project ? 'checks' : 'agents'),
       },
       ...conversations.map(c => ({

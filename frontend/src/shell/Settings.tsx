@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react'
-import { type ComponentProps, Fragment, type ReactNode, useEffect, useState } from 'react'
+import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Folders, Project, Storage } from '../api/types'
 import {
@@ -80,8 +80,8 @@ type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' |
  */
 export function Settings({ project, onClose, picked, ...rest }: Props) {
   const [level, setLevel] = useState<Level>(project ? 'project' : 'app')
-  // (The app opens on its Agents, as before 0.1.11: How agents work and When you’re asked are listed first)
-  const [appSection, setAppSection] = useState<AppSection>('app-agents')
+  // (The app opens on its first section, How agents work, as Ctrl+K's Settings and the say-once note's Show do)
+  const [appSection, setAppSection] = useState<AppSection>('agents')
   // How agents work's or When you're asked's More, asked open (Ctrl+K's old names): each time with a new count.
   const [appAsk, setAppAsk] = useState<{ section: Saved; n: number } | undefined>(undefined)
   // This project's place asked for, each time with a new count.
@@ -89,6 +89,8 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
   // The app's More limits, asked open by the link from Continue's steps: each time with a new count.
   const [appMore, setAppMore] = useState<number | undefined>(undefined)
   const page = usePage(project)
+  // (Where the focus goes once the say-once box is put away with its OK.)
+  const heading = useRef<HTMLHeadingElement>(null)
   const go = (place: SettingsPlace) => {
     page.show(isPagePlace(place))
     if (isPagePlace(place)) page.ask(place)
@@ -141,7 +143,9 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
       )}
       <section className="settings-page" aria-label="Settings" hidden={page.shown}>
         <div className="settings-head">
-          <h2>Settings</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            Settings
+          </h2>
           <span className="muted settings-order">
             A chat takes what it does not set from its project, and the project from the app. How agents work and When
             you’re asked are the app’s: the same in every project and chat.
@@ -150,7 +154,7 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
             <X size={14} />
           </button>
         </div>
-        <MergedBox />
+        <MergedBox onSeen={() => heading.current?.focus()} />
         {levels[0][0] === 'chat' && (
           <div className="settings-panel" hidden={shown !== 'chat'}>
             <div className="agents-page">

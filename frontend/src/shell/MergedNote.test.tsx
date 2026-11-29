@@ -31,6 +31,17 @@ test('each setting the projects had different values of is one sentence, in §4b
   ])
 })
 
+test('where the project that held the kept value is deleted since, its clause goes - never a sentence with no name in it', () => {
+  const gone: AppSettings['merged'] = {
+    suggest_tier: { kept: 'balanced', why: 'set', projects: { gone: 'balanced', b2: 'fast' } },
+    judge_risky: { kept: 'ask', why: 'last used', projects: { gone: 'ask', b2: 'refuse' } },
+  }
+  expect(mergedLines(gone, projects)).toEqual([
+    'Follow-up tasks from: Balanced tier — the value you set (Demo kept the default): a stronger model after every turn, in every project.',
+    'When the judge finds a command risky: Ask me — from the project you used last (Demo had Refuse and go on).',
+  ])
+})
+
 function shown(over: Partial<AppSettings> = {}) {
   act(() => {
     useSettings.setState({ settings: { ...appSettings, merged: MERGED, ...over } })
@@ -43,7 +54,8 @@ test('Settings’ box says them, and what a project with the judge off and a cha
   const post = vi
     .spyOn(api, 'post')
     .mockImplementation(async () => ({ ...appSettings, merged: MERGED, merged_seen_at: 't' }) as never)
-  render(<MergedBox />)
+  const onSeen = vi.fn()
+  render(<MergedBox onSeen={onSeen} />)
   const box = screen.getByRole('region', { name: 'Settings merged' })
   expect(box).toHaveTextContent('Full auto’s judge: On — the safer one (Demo had it off).')
   // (On wins where Demo had it off: what that loosens there is said, not hidden - migration 0200's docstring)
@@ -60,17 +72,19 @@ test('Settings’ box says them, and what a project with the judge off and a cha
   expect(post).toHaveBeenCalledTimes(1)
   expect(post).toHaveBeenCalledWith('/settings/merged/seen')
   expect(screen.queryByRole('region', { name: 'Settings merged' })).toBeNull()
+  // (where the focus goes: Settings' heading - Settings.test.tsx)
+  expect(onSeen).toHaveBeenCalledTimes(1)
 })
 
 test('nothing is said where nothing differed, once seen, or with everything waiting while you are away', () => {
   shown({ merged: {} })
-  const { rerender } = render(<MergedBox />)
+  const { rerender } = render(<MergedBox onSeen={vi.fn()} />)
   expect(screen.queryByRole('region', { name: 'Settings merged' })).toBeNull()
   shown({ merged_seen_at: 't' })
-  rerender(<MergedBox />)
+  rerender(<MergedBox onSeen={vi.fn()} />)
   expect(screen.queryByRole('region', { name: 'Settings merged' })).toBeNull()
   shown({ when_away: 'waits', merged: { longest_command: MERGED.longest_command } })
-  rerender(<MergedBox />)
+  rerender(<MergedBox onSeen={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Settings merged' })).not.toHaveTextContent('A chat with no folder')
   // (no project had the judge off: nothing of it is said)
   expect(screen.getByRole('region', { name: 'Settings merged' })).not.toHaveTextContent('the judge’s to decide')
