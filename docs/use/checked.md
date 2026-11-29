@@ -986,7 +986,7 @@ itself, the end works like a pull request's CI:
     run: the related tests fail".
 
 The whole suite's own limit is the project's **Longest command**, 10 minutes unless you raise it
-(up to 60, in [Settings › This project › When you're asked](../settings.md#commands-and-secrets)).
+(up to 60, in [Settings › The app › When you're asked](../settings.md#commands-and-secrets) - every project's since 0.1.11).
 Past it the section says "Tests timed out after 10 min" (or the minutes you set).
 
 **Stop this check**, under a suite running after the answer, stops it: what finished stays, and

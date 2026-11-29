@@ -35,9 +35,11 @@ SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
 GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
 # The Settings page and the section files it shows (This chat's rows are the chat's sheet, The app's
-# Voice the voice controls'), and the Project page (0.1.11), which opens in its frame.
+# Voice the voice controls', its How agents work and When you're asked AppSections' - 0.1.11), and
+# the Project page (0.1.11), which opens in its frame.
 APP_SETTINGS = (
     "frontend/src/shell/Settings.tsx",
+    "frontend/src/shell/AppSections.tsx",
     "frontend/src/shell/ProjectSettings.tsx",
     "frontend/src/shell/ProjectPage.tsx",
     *sorted(

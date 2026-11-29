@@ -20,13 +20,44 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.11
 
-At its first start the database is upgraded by two migrations, 0197 and 0198, after KOLONİ copies it to
-`runtime/data/backups/`. Neither deletes anything of yours.
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+None deletes anything of yours: 0200 moves fourteen settings from each project to the app, as below.
 
 | Migration | What it does to your data |
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
+| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own unused copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. |
+
+- **How agents work and When you're asked are the same in every project.** Who changes the files, the
+  follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
+  you're away, Opening a sub-agent, the disposable deletes, Longest command, Hide secret files and the planted
+  test key are the app's now: Settings › The app, one set for every project and every chat. Where your projects
+  agreed, nothing changes. Where they differed, the upgrade kept:
+  - of what protects you, the protective value - so no project ends less protected than it was: Full auto's
+    judge **on** if any project had it on; its box for your words **off** if any had it off (and counted off
+    where a project had the judge off); **Agents may delete what is disposable without asking** on only if
+    every project had it on; **Hide secret files** and **Planted test key** on if any had them on; **Who
+    changes the files**: Orchestrator delegates > decides > does it itself; **Opening a sub-agent**: Always ask >
+    Ask when it matters > Never ask; **When you're away**: Everything waits for you if any project waited;
+  - of the minutes (When you're away's, Longest command), the largest;
+  - of a preference (the follow-up tasks and their tier, When the judge finds a command risky), the value you
+    had set over the default - from the project you used last where you had set different ones.
+
+  Settings says once, in a box at its top, what was kept where your projects differed, one sentence each, and a
+  note on the page points to it the first time; **OK** puts it away. See [Settings](../settings.md#one-set-for-every-project-0111).
+- **The card's Allow such deletes, and the level menu's judge, change every project.** The card of a disposable
+  delete says **Allow such deletes in every project**; the judge's switch under the levels says "On or off, in
+  every project."
+- **A chat with no folder follows the app.** Until now it always waited for you while you were away, and its
+  sub-agents used KOLONİ's defaults. Now it follows The app's When you're away and Opening a sub-agent: with The
+  Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
+  after 5 minutes too (a chat with no folder has no file or command tool).
+- **Where a project had the judge off, a night's push may go on your words.** With the judge on in every
+  project, a night's job's push no longer always waits for the morning there: once your Judge model's
+  measurement for that question has passed, it may go on what you wrote (see [While you're away](../automation/overnight.md)).
+- **A project made after the upgrade starts at the app's settings**, not at a new project's old defaults:
+  every project you add follows the one set.
 
 - **The Orchestrator adds preferences from your words.** **New preferences from your words** (Settings ›
   The app › Agents) starts at **Add them, tell me**: a plain rule you state ("from now on write commits
