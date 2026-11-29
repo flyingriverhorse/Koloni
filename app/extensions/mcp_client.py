@@ -1,14 +1,12 @@
 """MCP servers the user connects: KOLONİ as their client.
+A server is a program on this machine that speaks MCP over stdio: JSON-RPC, one message a line.
+KOLONİ asks it three things - `initialize`, `tools/list`, `tools/call` - one at a time, and gives
+it nothing: whatever it asks of KOLONİ (a model's answer, the folders, a question to the user) is
+refused, and what it announces is passed over. It runs with the user's own rights, outside every
+rule KOLONİ holds its own tools to; what it says is data.
 
-A server is a program on this machine that speaks MCP over stdio: JSON-RPC, one message a
-line. KOLONİ asks it three things - `initialize`, `tools/list`, `tools/call` - one at a
-time, and gives it nothing: whatever it asks of KOLONİ (a model's answer, the folders, a
-question to the user) is refused, and what it announces is passed over. It runs with the
-user's own rights, outside every rule KOLONİ holds its own tools to; what it says is data.
-
-Its tools are read once and kept as the user saw them (`kept`); agents are offered the
-kept list (`usable`, `schema`), whatever the server lists later.
-"""
+Its tools are read once and kept as the user saw them (`kept`); agents are offered the kept list
+(`usable`, `schema`), whatever the server lists later."""
 
 import asyncio
 import contextlib
