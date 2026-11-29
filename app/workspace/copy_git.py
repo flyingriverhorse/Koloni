@@ -1,7 +1,7 @@
-"""What git is given for whatever is started in a working copy's tree (`git_env`), split from
-`app.copies` (K-koloni-alan): where it looks for a repository, the hooks it runs (none), and a ☾
-Away job's worktree that pushes nothing (H1). `copies` gives each name on as its own.
-"""
+"""What git is given for whatever is started in a working copy's tree (`git_env`).
+It covers where git looks for a repository, the hooks it runs (none), and a ☾ Away job's worktree
+that pushes nothing. This module is split from `app.workspace.copies`, which gives each name on
+as its own."""
 
 import contextlib
 import os
@@ -15,14 +15,16 @@ NO_HOOKS = "no-hooks"
 
 
 def ceiling(tree: Path) -> str:
-    """GIT_CEILING_DIRECTORIES for whatever is started in a copy's tree: git looks for
-    a repository no higher than the copies folder - never in one that folder is in."""
+    """GIT_CEILING_DIRECTORIES for whatever is started in a copy's tree.
+    Git looks for a repository no higher than the copies folder - never in one that folder is in.
+    A value the environment already has stays after it."""
     return os.pathsep.join(
         [str(tree.parent.parent), *filter(None, [os.environ.get("GIT_CEILING_DIRECTORIES")])]
     )
 
 
 def _tree_key(tree: Path) -> str:
+    """A tree's real path, in the case a comparison makes of it: the key of `_NO_PUSH`."""
     return os.path.normcase(os.path.realpath(tree))
 
 
@@ -35,32 +37,33 @@ NO_PUSH = "'url.koloni-no-push://.pushInsteadOf='"
 
 
 def no_push(tree: Path) -> None:
-    """H1: whatever is started in `tree` - a ☾ Away job's worktree - pushes nothing: `git_env`
-    adds `NO_PUSH` there. For this process: set again wherever such a tree is opened."""
+    """Make whatever is started in `tree` (a ☾ Away job's worktree) push nothing.
+    `git_env` adds `NO_PUSH` there. This holds for this process only: it is set again wherever
+    such a tree is opened."""
     _NO_PUSH.add(_tree_key(tree))
 
 
 def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
-    """What git is given for whatever is started in a copy's tree, `env` being the environment it
-    is started with: it looks no higher than the copies folder (`ceiling`), and runs no hook of the
-    repository it finds - its hooks folder is an empty one beside the tree (`NO_HOOKS`) -, nor its
-    fsmonitor, nor asks for a signature (a key's prompt), after the config `env` gives git already -
-    and keeps a branch's reflog, what a pull request's push reads its own commits by
-    (`git._made_on`).
-    A branch's worktree is the user's own repository: its hooks and settings, and a
-    `core.hooksPath` in the tree (husky's), which the agent can write.
-    GIT_CONFIG_PARAMETERS, not GIT_CONFIG_COUNT/KEY/VALUE: GIT_CONFIG_KEY_0 is a secret by its
-    name (`commands.secret_name`), held back where its count is not - and git stops at a count
-    with no key. Not `safe.bareRepository=explicit`, as KOLONİ's own git has it: a project's tests
-    that use a bare repository by its folder (`git -C remote.git log`) would fail in a copy
-    (measured), and what such a repository's config could run (hooks, fsmonitor) is off here.
-    H1, in a ☾ Away job's worktree (`no_push`): no push (`NO_PUSH`), and no prompt for a login.
-    shortcut: H1 is no wall - measured with git 2.53, a script of the job's own pushes all the same
-    with `git send-pack`, its own `-c url.<x>.pushInsteadOf=...`, a `remote.origin.pushurl` it
-    sets first, or this environment replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`); so
-    does a pushurl or a longer pushInsteadOf of the user's. Each such line the agent types itself
-    is refused or asked on a card; what a script it runs does is not read. H2 says what moved
-    outside the branch in the morning, and the morning's push checks origin itself (H3)."""
+    """What git is given for whatever is started in a copy's tree; `env` is its environment.
+    It looks no higher than the copies folder (`ceiling`). It runs no hook of the repository it
+    finds: its hooks folder is an empty one beside the tree (`NO_HOOKS`). It runs no fsmonitor
+    and asks for no signature (a key's prompt). These come after the config `env` gives git
+    already. It also keeps a branch's reflog, which a pull request's push reads its own commits
+    by (`app.git.remote._made_on`). A branch's worktree is the user's own repository: its hooks
+    and settings, and a `core.hooksPath` in the tree (husky's), which the agent can write. It
+    uses GIT_CONFIG_PARAMETERS, not GIT_CONFIG_COUNT/KEY/VALUE: GIT_CONFIG_KEY_0 is a secret by
+    its name (`app.shell.commands.secret_name`), held back where its count is not - and git stops
+    at a count with no key. It does not set `safe.bareRepository=explicit`, as KOLONİ's own git
+    has it: a project's tests that use a bare repository by its folder (`git -C remote.git log`)
+    would fail in a copy (measured), and what such a repository's config could run (hooks,
+    fsmonitor) is off here. In a ☾ Away job's worktree (`no_push`) there is also no push
+    (`NO_PUSH`) and no prompt for a login. shortcut: that is no wall - measured with git 2.53, a
+    script of the job's own pushes all the same with `git send-pack`, its own `-c
+    url.<x>.pushInsteadOf=...`, a `remote.origin.pushurl` it sets first, or this environment
+    replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`); so does a pushurl or a longer
+    pushInsteadOf of the user's. Each such line the agent types itself is refused or asked on a
+    card; what a script it runs does is not read. Another check says in the morning what moved
+    outside the branch, and the morning's push checks origin itself."""
     # shortcut: an empty core.hooksPath stops the hooks git finds in a folder, not hooks set in its
     # config (`hook.<name>.command` / `.event`: git 2.53 ran none, probed 21 Nov); turn those off
     # here too once a git that runs them is seen.
@@ -88,11 +91,13 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
 
 
 def exclude(project: Path, lines: Sequence[str]) -> None:
-    """K-koloni-alan: each of `lines` in the repository's own `info/exclude` - where git reads it
-    (`--git-path`: in a linked worktree, the main repository's) - once, its other lines kept, and
-    never through a link or over another name of a file elsewhere: git ignores KOLONİ's worktrees
-    and copies in `.koloni/` (`copies.EXCLUDED`) with no line in the user's .gitignore. Refused,
-    with why, where git does not say where it is or it cannot be written."""
+    """Put each of `lines` once into the repository's own `info/exclude`.
+    That makes git ignore KOLONİ's worktrees and copies in `.koloni/` (`copies.EXCLUDED`) with no
+    line in the user's .gitignore. The file is where git reads it (`--git-path`: in a linked
+    worktree, the main repository's), and its other lines are kept. It is never written through a
+    link (nor where `info/`, or git's folder, is a link or a junction to elsewhere) or over
+    another name of a file elsewhere. Refused, with why, where git does not say where it is or it
+    cannot be written."""
     from app import git  # (here: git's executors import commands, which imports copies)
 
     exe, _folder = git.repository(project)
@@ -122,11 +127,12 @@ def exclude(project: Path, lines: Sequence[str]) -> None:
 
 
 def drop_project(project: Path, runtime_root: Path) -> None:
-    """K-koloni-alan: a project's record is gone (its delete waited for no work of it to be
-    left): this runtime root's worktrees and copies in its `.koloni/` go with it - each as
-    `copies.remove` deletes one, its links as links - but a worktree whose note is gone
-    (`copies.unread_worktree`) - and git's records of those worktrees; their
-    folders too where nothing else is left in them, and it is no longer looked in (`folders`).
+    """Take a project's worktrees and copies away once its record is gone.
+    Its delete waited for no work of it to be left. This runtime root's worktrees and copies in
+    the project's `.koloni/` go with it, each as `copies.remove` deletes one (its links as
+    links), and so do git's records of those worktrees. A worktree whose note is gone
+    (`copies.unread_worktree`) is not deleted: only its links are taken away. Their folders go
+    too where nothing else is left in them, and the project is no longer looked in (`folders`).
     What cannot be deleted stays. The branches stay: they are the repository's."""
     from app import git  # (here: copies imports this; git's executors import commands)
     from app.workspace import copies  # (here: copies imports this; git's executors import commands)

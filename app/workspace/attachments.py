@@ -1,8 +1,8 @@
-"""Files the user adds to a chat message (slice 85b): kept by KOLONİ as the conversation's,
-under `runtime/attachments/<conversation>/<id>` - never under the name they came with - and
-gone with it. What a file is comes from its bytes, never its name: a name can only make
-one a program. A program is kept by name and size alone; nothing here is ever run, and
-nothing of it goes to a model."""
+"""Files the user adds to a chat message.
+They are kept by KOLONİ as the conversation's, under `runtime/attachments/<conversation>/<id>`
+(never under the name they came with), and are gone with it. What a file is comes from its bytes,
+never its name: a name can only make one a program. A program is kept by name and size alone;
+nothing here is ever run, and nothing of it goes to a model."""
 
 import html
 import io
@@ -84,7 +84,8 @@ class Refused(ValueError):
 
 
 def clean_name(name: str) -> str:
-    """The name shown for a file: its last part only, printable, not too long."""
+    """The name shown for a file: its last part only, printable, at most `MAX_NAME` long.
+    Refused when nothing is left of it."""
     last = PurePath(name.replace("\\", "/")).name.strip()
     last = "".join(c for c in last if c.isprintable())[:MAX_NAME]
     if last in ("", ".", ".."):
@@ -93,14 +94,16 @@ def clean_name(name: str) -> str:
 
 
 def secret_name(name: str) -> bool:
-    """Whether an attached file is a secret by its name (`secret_in_project`) - also as a
-    chat's second one is named: ".env (2)", "credentials (2).json" (`api.attachments`)."""
+    """Whether an attached file is a secret by its name (`secret_in_project`).
+    It is also checked as a chat's second file of that name is named, with a number after it:
+    ".env (2)", "credentials (2).json" (`app.api.attachments`)."""
     return secret_in_project(name) or secret_in_project(
         re.sub(r"( \(\d+\))+(?=\.[^.]*$|$)", "", name)
     )
 
 
 def _is_text(data: bytes) -> bool:
+    """Whether some bytes are text: valid UTF-8 with no NUL."""
     if b"\x00" not in data:
         try:
             data.decode("utf-8")
@@ -112,7 +115,9 @@ def _is_text(data: bytes) -> bool:
 
 
 def kind_of(data: bytes, name: str) -> tuple[str, str]:
-    """What a file is, and its media type, by its first bytes."""
+    """What a file is, and its media type, by its first bytes: (kind, media type).
+    The kind is one of `KINDS`. Its name matters only for a program: a name from `RUNS` makes it
+    an executable. A HEIC or AVIF photo is a plain "file", since no model or page here shows it."""
     if data.startswith(PROGRAMS) or Path(name).suffix.lower() in RUNS:
         return "executable", "application/octet-stream"
     for magic, mime in IMAGES:
@@ -136,8 +141,8 @@ def kind_of(data: bytes, name: str) -> tuple[str, str]:
 
 
 def image_size(data: bytes) -> tuple[int, int] | None:
-    """An image's width and height from its header (PNG, GIF, JPEG, WebP); None where it does
-    not say (28e: told to a model that takes no images)."""
+    """An image's width and height from its header (PNG, GIF, JPEG, WebP).
+    None where the header does not say. The size is told to a model that takes no images."""
     if data.startswith(b"\x89PNG") and data[12:16] == b"IHDR":
         return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
     if data.startswith(b"GIF8"):
@@ -174,6 +179,8 @@ def image_size(data: bytes) -> tuple[int, int] | None:
 
 
 def _document(data: bytes) -> zipfile.ZipInfo | None:
+    """The `word/document.xml` entry of a .docx.
+    None for a file that is not one, or that has more than `MAX_ENTRIES` files in it."""
     if data.count(b"PK\x01\x02") > MAX_ENTRIES:  # (each entry is read before any is looked at)
         return None
     try:
@@ -184,8 +191,10 @@ def _document(data: bytes) -> zipfile.ZipInfo | None:
 
 
 def _docx_text(data: bytes) -> str:
-    """A Word file's words, paragraph by paragraph: only as much of it as its header says,
-    and never past MAX_DOCUMENT; read with no XML parser, so no entity is ever expanded."""
+    """A Word file's words, paragraph by paragraph.
+    Only as much of it is read as its header says, and never past MAX_DOCUMENT; it is read with
+    no XML parser, so no entity is ever expanded. Refused when its text is bigger than that, is
+    not the size it says, or declares its own entities."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         info = archive.getinfo("word/document.xml")
         if info.file_size > MAX_DOCUMENT:
@@ -239,7 +248,8 @@ sys.stdout.write(json.dumps(told))
 
 
 def _pdf_text(data: bytes, limits: dict | None = None) -> tuple[str, str]:
-    """A PDF's text, page by page, and what to say of it."""
+    """A PDF's text, page by page, and what to say of it: (text, summary).
+    Refused when reading it takes longer than `PDF_SECONDS` or it is not a PDF KOLONİ can read."""
     try:
         ran = subprocess.run(
             [sys.executable, "-I", "-c", PDF_SCRIPT, json.dumps(limits or PDF_LIMITS)],
@@ -272,8 +282,10 @@ def _pdf_text(data: bytes, limits: dict | None = None) -> tuple[str, str]:
 
 
 def read(data: bytes, name: str) -> tuple[str, str, str, str | None]:
-    """A file as KOLONİ keeps it: its kind, media type, what to say of it, and its text
-    (None where none goes to a model)."""
+    """A file as KOLONİ keeps it: its kind, media type, what to say of it, and its text.
+    The text is None where none goes to a model: for a program or script, and for a secret file
+    (by its name, `secret_name`: what it holds is never sent unasked). A text that cannot be read
+    is told in the summary."""
     kind, mime = kind_of(data, name)
     if kind == "executable":
         return kind, mime, "a program or script: only its name and size are kept", None
@@ -344,6 +356,7 @@ LINKS = (
 
 
 def size_text(size: int) -> str:
+    """A size in bytes as text: in B, KB or MB."""
     return (
         f"{size} B"
         if size < 1024
@@ -361,8 +374,10 @@ def line_of(name: str, kind: str, size: int, summary: str, shown: str) -> str:
 
 
 def page(text: str, start: int = 1) -> str:
-    """Part of a file's text for read_attachment: from line `start`, as much as fits, and
-    where the rest is - a big file's first and last lines are what is seen first."""
+    """Part of a file's text for read_attachment: from line `start`, as much as fits.
+    It says where the rest is (`READ_LINES` lines or `READ_CHARS` characters at most at once).
+    For a big file read from its start its last 20 lines are shown too: a big file's first and
+    last lines are what is seen first."""
     lines = text.splitlines()
     begin = max(1, start) - 1
     taken, size = [], 0
@@ -384,11 +399,13 @@ def page(text: str, start: int = 1) -> str:
 
 
 def folder(runtime_root: Path, cid: str) -> Path:
+    """A conversation's folder of attachments: `attachments/<cid>` in `runtime_root`."""
     return runtime_root / "attachments" / cid
 
 
 def keep(runtime_root: Path, cid: str, aid: str, data: bytes | None, text: str | None) -> None:
-    """The file (none for a program) and its text, beside each other."""
+    """Write an attached file (none for a program) and its text beside each other.
+    The text is cut at `MAX_TEXT`."""
     where = folder(runtime_root, cid)
     where.mkdir(parents=True, exist_ok=True)
     if data is not None:
@@ -400,8 +417,9 @@ def keep(runtime_root: Path, cid: str, aid: str, data: bytes | None, text: str |
 
 
 def path_of(runtime_root: Path, cid: str, aid: str) -> Path | None:
-    """An attached file KOLONİ keeps, by its id: only one in the conversation's own folder - a
-    name with a drive (`D:x`) or a way up, as a restored record could hold, is none."""
+    """An attached file KOLONİ keeps, by its id: only one in the conversation's own folder.
+    A name with a drive (`D:x`) or a way up, as a restored record could hold, is none: the result
+    is None, as it is for a file that is not there."""
     where = folder(runtime_root, cid)
     found = where / aid
     # (`C:x` joins as `x` on the folder's own drive: a name changed by its joining is none either)
@@ -411,8 +429,9 @@ def path_of(runtime_root: Path, cid: str, aid: str) -> Path | None:
 
 
 def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
-    """The text taken out of a file, with every secret KOLONİ knows - and any of a secret's
-    shape - masked, as a command's output is; None where none was."""
+    """The text taken out of a file, masked as a command's output is.
+    Every secret KOLONİ knows is hidden, and any of a secret's shape. None where there is no
+    text."""
     found = folder(runtime_root, cid) / f"{aid}.txt"
     if not found.is_file():
         return None
@@ -420,7 +439,8 @@ def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
 
 
 def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:
-    """One file's (or with no id, the whole conversation's), only inside KOLONİ's store."""
+    """Delete one file's attachments, or with no id the whole conversation's.
+    It acts only inside KOLONİ's store: a folder outside it, or the store itself, is left alone."""
     store = (runtime_root / "attachments").resolve()
     where = folder(runtime_root, cid).resolve()
     if not where.is_relative_to(store) or where == store:

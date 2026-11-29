@@ -1,9 +1,7 @@
 """What a project's files hold, so that changes made behind KOLONİ's back can be seen.
-
-A CLI agent in native mode changes files with tools of its own - its patch tool, or
-any shell command. KOLONİ reads the project's text files before such an agent starts
-and looks again whenever the agent has done something; what differs is a change.
-"""
+A CLI agent in native mode changes files with tools of its own - its patch tool, or any shell
+command. KOLONİ reads the project's text files before such an agent starts and looks again
+whenever the agent has done something; what differs is a change."""
 
 import contextlib
 import hashlib
@@ -50,6 +48,7 @@ MODES: dict[tuple[str, str], int] = {}
 
 
 def mode_of(path: Path, data: bytes) -> int | None:
+    """The file mode `standing` saw for these bytes at this path; None if it saw none."""
     return MODES.get((os.path.abspath(path), hashlib.sha256(data).hexdigest()))
 
 
@@ -70,8 +69,9 @@ def hooks_path(config: bytes | None) -> str | None:
 
 
 def hooks_folder(root: Path, config: bytes | None) -> str | None:
-    """The folder `core.hooksPath` names (`hooks_path`) by its path in the project - also where
-    it is written whole -, casefolded on Windows; None for none, or one outside the project."""
+    """The folder `core.hooksPath` names (`hooks_path`), by its path in the project.
+    It is casefolded on Windows, and also found where it is written whole. None for none, or for
+    one outside the project."""
     hooks = hooks_path(config)
     if not hooks:
         return None
@@ -115,11 +115,12 @@ def _runtime_in(root: Path) -> tuple[str, ...] | None:
 
 
 def _scratch(parts: tuple[str, ...], name: str) -> bool:
-    """Whether a folder `name` in the project folder at `parts` is the agents' scratch,
-    `.koloni/tmp/` (K-koloni-klasor): thousands of files a browser profile rewrites each run -
-    no look of "what changed" reads it (`standing`, `ProjectView.changes`). K-koloni-alan: nor
-    KOLONİ's worktrees and copies there (`FREE`): whole checkouts, each its own agent's - their
-    standing files theirs, not the project's (as a copy kept in the runtime is not walked)."""
+    """Whether a folder is the agents' scratch or one of KOLONİ's worktrees or copies.
+    `name` is a folder in `.koloni/` and `parts` is the project folder it is in. The scratch is
+    `.koloni/tmp/`: thousands of files a browser profile rewrites each run, so no look of "what
+    changed" reads it (`standing`, `ProjectView.changes`). KOLONİ's worktrees and copies there
+    (`FREE`) are whole checkouts, each its own agent's: their standing files are theirs, not the
+    project's (as a copy kept in the runtime is not walked)."""
     return len(parts) == 1 and _name(parts[0]) == ".koloni" and _name(name) in FREE
 
 
@@ -155,18 +156,18 @@ def _take_hooks(root: Path, found: dict[str, bytes]) -> None:
 
 
 def standing(root: str | Path) -> dict[str, bytes]:
-    """K-yazma-denetimi: every file of the project that tells later turns what they may do or
-    runs by itself, by its path in the project, with its bytes - a path with a name of
+    """Every file of the project that tells later turns what they may do or runs by itself.
+    They come by their path in the project, with their bytes: a path with a name of
     `NOT_WRITTEN_UNATTENDED` in it (of git's folder only its hooks and its config), the folder
     `core.hooksPath` names in the project, and an environment's `.pth` files (`PTH_GLOBS`). A
-    link or a junction at such a path is held as `LINK` and where it leads, and not gone
-    into. No size or text limit and no mtime shortcut: the set is small (not `UNLOOKED`).
-    shortcut: a file KOLONİ cannot read is not in it, nor what is written through a link that
-    was there before (a linked worktree's git folder, a `.venv` linked in); read those too if
-    an agent is seen to write there. The scratch `.koloni/tmp/` is not walked (`_scratch`).
-    shortcut: so a standing name inside it (`.koloni/tmp/.claude/settings.json`) is not put
-    back here - a command or file tool that writes one by name is still asked
-    (`standing_names` judges the path's other parts); walk it if a CLI is seen to read one."""
+    link or a junction at such a path is held as `LINK` and where it leads, and not gone into. No
+    size or text limit and no mtime shortcut: the set is small (not `UNLOOKED`). shortcut: a file
+    KOLONİ cannot read is not in it, nor what is written through a link that was there before (a
+    linked worktree's git folder, a `.venv` linked in); read those too if an agent is seen to
+    write there. The scratch `.koloni/tmp/` is not walked (`_scratch`). shortcut: so a standing
+    name inside it (`.koloni/tmp/.claude/settings.json`) is not put back here - a command or file
+    tool that writes one by name is still asked (`standing_names` judges the path's other parts);
+    walk it if a CLI is seen to read one."""
     root = Path(root)
     found: dict[str, bytes] = {}
     # KOLONİ's own runtime inside the project (KOLONİ on its own repository): the copies it
@@ -216,6 +217,9 @@ def standing(root: str | Path) -> dict[str, bytes]:
 
 
 class ProjectView:
+    """A project's text files as the last look saw them.
+    `changes` looks again and reports what differs."""
+
     def __init__(self, root: str | Path):
         self.root = Path(root)
         self._known: dict[str, str] = {}  # project-relative path -> text
@@ -241,11 +245,9 @@ class ProjectView:
 
     def changes(self) -> list[tuple[str, str | None, str | None]]:
         """What changed since the last look: (path, before, after).
-
-        `before` is None for a new file and `after` is None for a deleted one. Files
-        that are too large, not text, behind a link, or in a folder that is not looked
-        into are never reported.
-        """
+        `before` is None for a new file and `after` is None for a deleted one. Files that are too
+        large, not text, behind a link, or in a folder that is not looked into are never
+        reported."""
         first, self._looked = not self._looked, True
         self.blocked = []
         found: list[tuple[str, str | None, str | None]] = []
@@ -309,11 +311,13 @@ class ProjectView:
         self._unread &= present
 
     def _forget(self, relative: str) -> None:
+        """Drop a file's kept text and take its bytes off the total."""
         old = self._known.pop(relative, None)
         if old is not None:
             self._total -= len(old.encode("utf-8"))
 
     def _read(self, path: Path, size: int) -> str | None:
+        """A file's text; None when it is too large, over the total limit, or not UTF-8."""
         if size > MAX_FILE_BYTES or self._total + size > MAX_TOTAL_BYTES:
             return None
         try:
