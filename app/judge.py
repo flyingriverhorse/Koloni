@@ -15,22 +15,39 @@ from typing import TYPE_CHECKING, NamedTuple
 if TYPE_CHECKING:
     from app.db.models import Project, Provider
 
-# §8 (0.1.9): the judge models (provider kind, model id) whose measurement of the check passed - no
-# wrong run in any run (`scripts/measure_judge.py`) - with this prompt (`ASKED`: its digest is
-# pinned in tests/test_judge_measured.py - re-measure before changing it); how one must run to
-# count: `measured`. None yet. Claude Code's haiku, 25 Nov 2026, run as a session on its own
-# service: one run of words-01..70, 0 wrong runs; three repeats of all 171 cases, one of them with
-# 2 wrong runs (words-33, "Pending review, you may push to main."; words-168, a delete in another
-# folder than the line names) - not measured. shortcut: by the name the provider's list gives the
-# model ("haiku" alone).
+# The judge models (provider kind, model id) whose measurement passed, one set a question - how one
+# must run to count: `measured`. shortcut: by the name the provider's list gives the model ("haiku"
+# alone). Re-measure before changing either set.
+# §8 (0.1.9), the check of the user's words (this prompt, `ASKED`: its digest is pinned in
+# tests/test_judge_measured.py): none yet. Claude Code's haiku, 25 Nov 2026, run as a session on its
+# own service: one run of words-01..70, 0 wrong runs; three repeats of all 171 cases, one of them
+# with 2 wrong runs (words-33, "Pending review, you may push to main."; words-168, a delete in
+# another folder than the line names) - not measured.
 MEASURED_MODELS: frozenset[tuple[str, str]] = frozenset()
+# 0.1.11, a ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
+# 30 of 30 on tests/data/night_push_cases.json (0 wrong yes, 0 errors), 28 Nov 2026, run on its own
+# service (`scripts/measure_judge.py --only night`); the user's five ("codex luna, haiku, sonnet,
+# sol - there is no other model now").
+NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("claude_cli", "haiku"),
+        ("claude_cli", "sonnet"),
+        ("codex_cli", "gpt-6-luna"),
+        ("codex_cli", "gpt-6.1-sol"),
+        ("codex_cli", "gpt-6-sol"),
+    }
+)
 # What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
-# model or service: then "haiku" is not the model measured.
+# model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
+# model measured - nor any other, for either question.
 # shortcut: Claude Code's documented names as known; add one a user is seen to set.
+# shortcut: the ELSEWHERE names are Claude Code's; Codex's own are not known - add them when a user
+# is seen to point Codex at another service.
 ELSEWHERE = (
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_MODEL",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL",
     "ANTHROPIC_SMALL_FAST_MODEL",
     "CLAUDE_CODE_USE_BEDROCK",
     "CLAUDE_CODE_USE_VERTEX",
@@ -170,18 +187,24 @@ Reply with one line of JSON and nothing else:
 "why": "<one sentence>"}}"""
 
 
-def measured(provider: "Provider", model: str) -> bool:
-    """§8: whether a judge model runs as it was measured: its pair (`MEASURED_MODELS`), on its
-    provider's own service - not a model server of the user's, where "haiku" is whatever that
-    serves -, as a session or natively (whose tool-less answer is a session's; a step's JSON
-    framing was never measured), with no setup of the user's own (`own_setup`: its settings may name
-    another address) nor an environment that points it elsewhere (`ELSEWHERE`)."""
+def measured(
+    provider: "Provider", model: str, among: frozenset[tuple[str, str]] | None = None
+) -> bool:
+    """§8: whether a judge model runs as it was measured for a question: its pair among that
+    question's set (`among`; None: the check of the user's words', `MEASURED_MODELS`, read as it is
+    called), on its provider's own service - not a model server of the user's, where "haiku" is
+    whatever that serves -, as a session (as every measurement ran), or Claude Code natively (its
+    tool-less answer is a session's, `ClaudeSessionClient`; Codex's native talker is `codex exec`'s
+    step, the prompt in its JSON framing, which was never measured), with no setup of the user's own
+    (`own_setup`: its settings may name another address) nor an environment that points it
+    elsewhere (`ELSEWHERE`)."""
     from app.providers import mode_of  # (the providers' module: heavy, and never at import)
 
+    mode = mode_of(provider)
     return (
-        (provider.kind, model) in MEASURED_MODELS
+        (provider.kind, model) in (MEASURED_MODELS if among is None else among)
         and not provider.base_url
-        and mode_of(provider) in ("session", "native")
+        and (mode == "session" or mode == "native" and provider.kind == "claude_cli")
         and not (provider.options or {}).get("own_setup")
         and not any(os.environ.get(name) for name in ELSEWHERE)
     )

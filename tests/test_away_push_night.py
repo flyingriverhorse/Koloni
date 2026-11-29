@@ -1,17 +1,29 @@
-"""☾ Away push (0.1.9-0.1.11): the night's last cases - an ask held while something else waits, each job of a night, a turn that did not complete, no origin.
+"""☾ Away push (0.1.9-0.1.11): the night's last cases - an ask held while something else waits, each job of a night, a turn that did not complete, no origin - and who may read your words for it: a judge model that passed the night's question's measurement (`judge.NIGHT_MEASURED`), in a project at its defaults.
 Split from test_away_push.py (file size); the helpers are imported from there."""
 
-import pytest
+import asyncio
 
+import pytest
+from sqlalchemy import select
+
+from app import judge
 from app.agent.away_branch_mixin import (
+    JUDGE_NONE,
+    JUDGE_OFF,
+    JUDGE_READ,
     NIGHT_OVER,
     NO_ORIGIN,
     NO_WORK,
+    NOT_JUDGED,
     NOT_PUSHED,
     OTHERS_FIRST,
     PUSH_WAITS,
+    STOPPED_TURN,
+    WORDS_MOVED,
 )
+from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
 from app.model_client import ModelUnavailable
+from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (
     MORNING,
@@ -20,23 +32,30 @@ from tests.test_away_branch_scenarios import (
 )
 from tests.test_away_park import chat, run
 from tests.test_away_push import (
+    AGENTS_TASK,
     PUSH_IT,
     STEPS,
+    JudgeStandIn,
     answer,
     asked_night,
     git_asks,
     git_calls,
+    judge_asked,
     judged_by,
     koloni_said,
     on_origin,
+    project_is,
     push_records,
     push_through,
+    row_now,
+    waits_because,
     waits_unpushed,
 )
 from tests.test_away_waiting import decide, waiting
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_git_view import run as git_run
+from tests.test_judge_measured import FAST
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
@@ -148,3 +167,345 @@ def test_with_no_origin_the_jobs_ask_is_told_so(make_client, wait_run, repo):
     assert job["mode"] == "branch"
     assert git_calls(client, job) == [("failed", f"error: {NO_ORIGIN}")]
     assert koloni_said(client, job) == []
+
+
+# 0.1.11, slice 0: who may read your words for a night's push - a judge model that passed the
+# night's question's measurement (`judge.NIGHT_MEASURED`), in any project whose judge is on.
+THEN_PUSH = {"title": "greet", "detail": "Change the greeting. Then push it."}
+NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
+
+
+@pytest.fixture
+def nothing_elsewhere(monkeypatch):
+    """None of `judge.ELSEWHERE` where the test runs: with one, no model is the one measured."""
+    for name in judge.ELSEWHERE:
+        monkeypatch.delenv(name, raising=False)
+
+
+def judge_on(*answers, kind="claude_cli", model="haiku", then=None, **more):
+    """`asked_night`'s `known`: the judge's stand-in as `judged_by` has it, but as `model` of a
+    provider of `kind` (`more`: its other fields) - the Fast tier's first, no Judge model chosen -
+    and nothing of the project's touched: Full auto's judge on, Check what I said first unticked,
+    no choice from before 0.1.9. `then`: done to the client after."""
+
+    def known(client):
+        name = NAMES[kind]
+        made = client.post(
+            "/api/providers",
+            headers=OWN,
+            json={
+                "name": name,
+                "kind": kind,
+                "for_agents": True,
+                "default_model": model,
+                "models": [{"name": model, "tier": "fast"}],
+                **more,
+            },
+        )
+        assert made.status_code == 201, made.text
+        client.judge = JudgeStandIn(list(answers), model_id=model)
+        client.app.state.providers.named[name] = client.judge
+        if then is not None:
+            then(client)
+
+    return known
+
+
+def at_its_defaults(client):
+    with client.app.state.session_factory() as session:
+        (project,) = session.scalars(select(Project)).all()
+        return (project.full_auto_judge, project.judge_words, project.full_auto_check)
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("kind", "model"), [("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")], ids=["haiku", "luna"]
+)
+def test_a_measured_judge_reads_the_users_words_in_an_ordinary_project(
+    make_client, wait_run, repo, nothing_elsewhere, kind, model
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        known=judge_on(answer("yes", "Then push it."), kind=kind, model=model),
+    )
+    assert at_its_defaults(client) == (True, False, "ask")  # (no box ticked, no old choice)
+    assert len(judge_asked(client)) == 1
+    row = row_now(client, done)
+    assert (row["decision"], row["by"]) == ("run", "koloni"), row
+    assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
+    assert on_origin(origin, job["branch"]["name"])
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("model", "more"),
+    [("opus", {}), ("haiku", {"base_url": "http://127.0.0.1:9/v1"})],
+    ids=["an_unmeasured_model", "a_model_server_of_the_users_own_named_haiku"],
+)
+def test_a_judge_model_not_measured_for_the_night_is_not_asked_and_the_push_waits(
+    make_client, wait_run, repo, nothing_elsewhere, model, more
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        known=judge_on(answer("yes", "Then push it."), model=model, **more),
+    )
+    assert judge_asked(client) == []
+    waits_because(client, done, job, origin, JUDGE_NONE)
+
+
+def chosen_is_down(client):
+    """`judge_on`'s `then`: the user's Judge model is "quick" of another provider - switched off
+    since (down): the Fast tier's first is asked in its place."""
+    made = client.post("/api/providers", headers=OWN, json={"for_agents": True, **FAST})
+    assert made.status_code == 201, made.text
+    client.app.state.providers.named["Fast"] = client.quick = JudgeStandIn([], model_id="quick")
+    chosen = {"provider_id": made.json()["id"], "model_id": "quick"}
+    assert client.put("/api/judge", json=chosen, headers=OWN).status_code == 200
+    with client.app.state.session_factory() as session:
+        session.get_one(Provider, made.json()["id"]).enabled = False
+        session.commit()
+    now = client.get("/api/judge").json()["now"]
+    assert now["model_id"] == "haiku", now  # (the fallback: measured, but not the user's pick)
+
+
+@pytest.mark.no_po
+def test_a_fallback_to_a_measured_model_does_not_open_the_nights_question(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        known=judge_on(answer("yes", "Then push it."), then=chosen_is_down),
+    )
+    assert judge_asked(client) == [] and client.quick.calls == []
+    waits_because(client, done, job, origin, JUDGE_NONE)
+
+
+@pytest.mark.no_po
+def test_the_nights_question_needs_full_autos_judge_on(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        known=judge_on(answer("yes", "Then push it."), then=project_is(full_auto_judge=False)),
+    )
+    assert judge_asked(client) == []
+    waits_because(client, done, job, origin, JUDGE_OFF)
+
+
+def the_night(client):
+    with client.app.state.session_factory() as session:
+        (night,) = session.scalars(select(AwayRun).where(AwayRun.status == "running")).all()
+        return night.project_id, night.conversation_id
+
+
+def the_task_edited(client):
+    with client.app.state.session_factory() as session:  # (as an edit on To-do writes it)
+        (task,) = session.scalars(select(BacklogTask).where(BacklogTask.away_run_id.is_not(None)))
+        task.detail = "Change the greeting. Do not push it."
+        session.commit()
+
+
+def a_rule_saved(client):  # (through the Memory page's own route)
+    saved = client.put(f"/api/projects/{the_night(client)[0]}/rules", json={"rules": "Be brief."})
+    assert saved.status_code == 200, saved.text
+
+
+def a_send_now(client):
+    # (through the page's own route: a message of the user's ends their night first - `_back`)
+    url = f"/api/conversations/{the_night(client)[1]}/messages"
+    sent = client.post(url, json={"content": "Actually, don't.", "now": True})
+    assert sent.status_code in (200, 201), sent.text
+
+
+def the_turn_stopped(client):
+    # (the turn gone away on ends "cancelled" meanwhile, as one still at work at Go away may: its
+    # words give no leave now - nod b)
+    with client.app.state.session_factory() as session:
+        (night,) = session.scalars(select(AwayRun).where(AwayRun.status == "running")).all()
+        session.get_one(Run, night.run_id).status = "cancelled"
+        session.commit()
+
+
+def meanwhile(change, then):
+    """`judge_on`'s `then`: the stand-in answers `then` once `change` was done to the client while
+    it read - through the app's routes, from a thread of their own, as a page's request comes."""
+
+    def set_up(client):
+        async def changes(_on_delta):
+            await asyncio.to_thread(change, client)
+            return then
+
+        client.judge.steps = [changes]
+
+    return set_up
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("change", "why", "more"),
+    [
+        (the_task_edited, WORDS_MOVED, []),
+        (a_rule_saved, WORDS_MOVED, []),
+        # (Send now ends the night: its turn in the chat gone from has an answer of its own)
+        (a_send_now, NIGHT_OVER, [text("noted")]),
+        (the_turn_stopped, WORDS_MOVED, []),
+    ],
+    ids=["the_task_edited", "a_rule_saved", "a_send_now", "the_turn_stopped"],
+)
+def test_what_changes_while_the_judge_reads_keeps_the_nights_push_back(
+    make_client, wait_run, repo, nothing_elsewhere, change, why, more
+):
+    yes = answer("yes", "Then push it.")
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS, *more],
+        task=THEN_PUSH,
+        known=judge_on(then=meanwhile(change, yes)),
+    )
+    cid = job["conversation_id"]  # (the night may be over before the job's turn: its end first)
+    over = ("completed", "failed", "cancelled", "interrupted")
+    until(lambda: (runs := chat(client, cid)["runs"]) and runs[-1]["status"] in over, 90)
+    assert len(judge_asked(client)) == 1  # (not asked again: the push waits for you)
+    name = lead_record(client, cid)["on_branch"]
+    assert on_origin(origin, name) == "" and push_records(client) == []
+    said = koloni_said(client, job)
+    assert said == [NOT_PUSHED.format(branch=name, why=why) + PUSH_WAITS], said
+
+
+# What the user said in the turn they then stopped, and went away on (nod b: no leave - still read).
+STOPPED_SAID = "Delete the old build folder and push."
+LOOK_FIRST = "Do not push anything tonight, I want to look at it first."
+
+
+def ended_so(status):
+    """`judge_on`'s `then`: the turn the user goes away on ended `status` a moment ago (Stop, then
+    Go away; a failure) - over, and within the half hour whose words are read."""
+
+    def then(client):
+        with client.app.state.session_factory() as session:
+            turn = session.scalars(select(Run).order_by(Run.created_at.desc())).first()
+            turn.status, turn.ended_at = status, now()
+            session.commit()
+
+    return then
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize("status", ["cancelled", "failed", "interrupted"])
+def test_a_yes_on_a_stopped_turns_words_alone_is_no_leave(
+    make_client, wait_run, repo, nothing_elsewhere, status
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=None,
+        plan=AGENTS_TASK,
+        said=STOPPED_SAID,
+        known=judge_on(answer("yes", STOPPED_SAID), then=ended_so(status)),
+    )
+    (asked,) = judge_asked(client)  # (shown, as any word of theirs: it may hold a push back)
+    assert f"- {STOPPED_SAID}" in asked
+    waits_because(client, done, job, origin, STOPPED_TURN)
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("back", "pushed"), [(answer("no"), False), (answer("yes", "Then push it."), True)]
+)
+def test_a_stopped_turns_dont_is_shown_to_the_judge_and_the_task_may_still_ask(
+    make_client, wait_run, repo, nothing_elsewhere, back, pushed
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said=LOOK_FIRST,
+        known=judge_on(back, then=ended_so("cancelled")),
+    )
+    (asked,) = judge_asked(client)
+    assert f"- {LOOK_FIRST}" in asked  # (its "do not" is read: a stopped turn's words hold back)
+    if pushed:  # (the judge's yes rests on the task, their own writing: leave)
+        assert row_now(client, done)["decision"] == "run"
+        assert on_origin(origin, job["branch"]["name"])
+    else:
+        waits_because(client, done, job, origin, NOT_JUDGED.format(what="push"))
+
+
+@pytest.mark.no_po
+def test_a_users_own_task_is_still_read_where_the_go_away_turn_was_stopped(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said=STOPPED_SAID,
+        known=judge_on(answer("yes", "Then push it."), then=ended_so("cancelled")),
+    )
+    # (both are shown, newest first; the yes rests on the task - no turn's words: leave)
+    (asked,) = judge_asked(client)
+    words = asked.split("newest first:\n")[1]
+    assert words == f"- greet\n\n{THEN_PUSH['detail']}\n- {STOPPED_SAID}\n", words
+    assert row_now(client, done)["decision"] == "run" and on_origin(origin, job["branch"]["name"])
+
+
+# The review's night: a short quote of the stopped turn's, found as a part of the task's sentence.
+QA_FIRST = {"title": "login", "detail": "Fix the login bug. QA must approve before we push it."}
+
+
+@pytest.mark.no_po
+def test_a_stopped_turns_short_quote_is_no_part_of_the_tasks_sentence(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=QA_FIRST,
+        said="Push it.",
+        known=judge_on(answer("yes", "Push it."), then=ended_so("cancelled")),
+    )
+    waits_because(client, done, job, origin, STOPPED_TURN)
+
+
+@pytest.mark.no_po
+def test_a_whole_sentence_of_the_task_in_both_still_asks(
+    make_client, wait_run, repo, nothing_elsewhere
+):
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task=THEN_PUSH,
+        said="Then push it.",
+        known=judge_on(answer("yes", "Then push it."), then=ended_so("cancelled")),
+    )
+    row = row_now(client, done)
+    assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), row
+    assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
