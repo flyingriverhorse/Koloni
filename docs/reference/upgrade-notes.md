@@ -27,7 +27,7 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
-| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - the page never set them, but a chat with no folder could hold its own through KOLONİ's API, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
+| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
 
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
@@ -58,9 +58,9 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
 - **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
   watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
   (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name
-  (`taskkill /IM … /F`) and a plain push of your feature branch go to the judge: its **fine** runs them with no
+  (`Stop-Process -Name vite`) and a plain push of your feature branch go to the judge: its **fine** runs them with no
   card. Ask, Auto-edit, a To-do task's turn and a job while you're away keep the card; of the other commands that
-  ran unasked there at Full auto, those the judge looks at are now asked about first. To have those cards back,
+  ran unasked there at Full auto, those the judge looks at now go to it first. To have those cards back,
   turn **Full auto's judge** off in Settings › The app › When you're asked (in every project).
 - **Where a project had the judge off, a night's push may go on your words.** With the judge on in every
   project, a night's job's push no longer always waits for the morning there: once your Judge model's

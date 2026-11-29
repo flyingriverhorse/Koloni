@@ -39,8 +39,8 @@ sub-agent limits stay until slice 3).
 Going back puts the columns back: each project gets, of a setting the projects differed in, its
 own value from before the upgrade (`merged`; a change made since is lost), else the app's value
 now - a project made since too. A chat's four come back at their old defaults: its own copies
-are dropped on the way up (the page never set them, but at 0199 a chat with no folder could hold
-its own through the API - `settings_of` read them) and are not given back. What of `merged` is not
+are dropped on the way up (at 0199 a chat with no folder could hold its own - `settings_of` read
+them) and are not given back. What of `merged` is not
 as this migration wrote it is passed over, read before the columns come back (`_going_back`).
 
 Revision ID: 0200
