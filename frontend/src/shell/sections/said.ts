@@ -157,7 +157,7 @@ export function notifySaid(now: Now<'notify_desktop' | 'day_note_at'>, available
   return desktop + dayOf(now.day_note_at, available && now.notify_desktop)
 }
 
-/** The day's summary is a desktop notification: sent only where one shows (app/clock.py). */
+/** The day's summary is a desktop notification: sent only where one shows (app/nights/clock.py). */
 const dayOf = (at: string | null, shows: boolean) =>
   !at
     ? ' No day’s summary is sent.'

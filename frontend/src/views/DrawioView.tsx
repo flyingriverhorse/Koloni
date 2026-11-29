@@ -1,6 +1,6 @@
 /**
  * A draw.io diagram in the Files window (K-drawio): drawn by the vendored viewer, /drawio/viewer.html, in a sandboxed
- * frame of an origin of its own whose page loads nothing but its own files (`app.views.VIEWER_HEADERS`). The app reads the
+ * frame of an origin of its own whose page loads nothing but its own files (`views.VIEWER_HEADERS`). The app reads the
  * file and posts its text in; zoom, pages and layers are the viewer's. Save as PNG / SVG: the frame draws the picture and
  * the app writes it beside the diagram, by its name - the user's own write, no card.
  */

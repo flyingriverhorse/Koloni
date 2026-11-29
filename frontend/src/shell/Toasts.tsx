@@ -239,7 +239,7 @@ export function Toasts({ board, budget = null, near = NONE, shownId, onOpen, onU
 
   // A plan's window near its limit is said once for each time it resets: when first seen there (no bar warns of it as
   // the budget's pill does), and again for a later window. Its reset said by another of the CLI's ways, minutes apart,
-  // is the same window (app/limits.py SAME_WINDOW).
+  // is the same window (app/llm/limits.py SAME_WINDOW).
   // shortcut: what was said is forgotten when the page is loaded again, which says it once more; keep it if that annoys.
   const told = useRef(new Map<string, number | null>())
   useEffect(() => {

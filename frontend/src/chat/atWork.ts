@@ -75,7 +75,7 @@ const waitWords = (text: string) => {
 
 /**
  * explain_wait (28 Nov): what an agent at work waits for, read only from the records the chat holds - as agents_at_work
- * says it (`app/waits.py`): its card for you, its question, its command running, another agent, a place. Null where the
+ * says it (`waits.py`): its card for you, its question, its command running, another agent, a place. Null where the
  * records say nothing: never a reason made up.
  */
 export function waitsFor(conv: ConvState, agent: Agent): string | null {

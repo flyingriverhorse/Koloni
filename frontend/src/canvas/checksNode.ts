@@ -108,7 +108,7 @@ export function lineOf(row: Row): Line {
 }
 
 /**
- * S5a: the kinds of work KOLONİ checks after a turn wrote them (`app.proof_kinds.KINDS`, and S5b's Pages), each one line on the
+ * S5a: the kinds of work KOLONİ checks after a turn wrote them (`proof_kinds.KINDS`, and S5b's Pages), each one line on the
  * node - by the one list Settings names them by (`CHECK_KINDS`).
  */
 export const KINDS: Record<string, string> = Object.fromEntries(

@@ -10,9 +10,9 @@ export const isFrame = (m: Pick<Message, 'role' | 'from_agent_id' | 'content'>) 
   m.from_agent_id === null &&
   /^KOLONİ, of your spawn_agent for .+: what came of it follows, as a message from /.test(m.content)
 
-// K-kanit's line under a report (app/ledger.py DID): in sight while the report is folded.
+// K-kanit's line under a report (app/checked/ledger.py DID): in sight while the report is folded.
 const DID = /^What it did.*?, from KOLONİ's record: .*$/m
-// A part KOLONİ hands a model JSON-quoted, as data (app/team.py `quoted`: team_requests LATE, TO_LEAD - KOLONİ's words,
+// A part KOLONİ hands a model JSON-quoted, as data (team.py `quoted`: team_requests LATE, TO_LEAD - KOLONİ's words,
 // though sent in the asker's name).
 // shortcut: by those texts' wording; mark such a message on the server if their wording is seen to drift from this.
 const AS_DATA = /^(KOLONİ: [\s\S]*?)\s*([^.:\n]+), as data: ("(?:[^"\\]|\\.)*")([\s\S]*)$/

@@ -31,7 +31,7 @@
   --tier-strongest: #c99848;
   --tier-balanced: #93a86f;
   --tier-fast: #7f9fae;
-  /* A category's colour (slice 63b, app.schemas.Colour): a role's dot, edge and face on the Agents page, never its
+  /* A category's colour (slice 63b, schemas.Colour): a role's dot, edge and face on the Agents page, never its
      text. The four built-in categories are violet, amber, green and blue. */
   --cat-violet: #7a6aa8;
   --cat-amber: #b0773a;

@@ -165,7 +165,7 @@ export function RolePanel({
     setTools(next)
     saveAtOnce({ tools: next }, `${tool.label}: ${on ? 'on' : 'off'}, saved.`, () => setTools(null))
   }
-  // As its agents have them (app/skills.py `split`): ticked, on, and with every group of tools it asks for.
+  // As its agents have them (app/extensions/skills.py `split`): ticked, on, and with every group of tools it asks for.
   const runnable = (skill: Skill) => !cannotRun(skill, { tools: has, mcp: role.mcp }, off, serversOff)
   const givenSkills = skills.filter(skill => role.skills.includes(skill.name) && runnable(skill))
   const done = () => setEditing(null)

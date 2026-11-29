@@ -1,6 +1,6 @@
 /*
  * KOLONİ's side of the draw.io viewer (K-drawio), loaded before viewer-static.min.js. The same file
- * draws in the Workspace (viewer.html, in a sandboxed frame) and on the server (`app.diagram`, in the
+ * draws in the Workspace (viewer.html, in a sandboxed frame) and on the server (`app.toolbox.diagram`, in the
  * headless browser of slice 51, on about:blank).
  *
  * Every address the viewer would load from - styles, stencils, shapes, its proxy, math, its own images,

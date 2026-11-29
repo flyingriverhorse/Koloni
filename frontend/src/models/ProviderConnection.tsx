@@ -32,10 +32,10 @@ const NATIVE_ASKS: Partial<Record<ProviderKind, string>> = {
   codex_cli: 'asks before each command and patch, but not those its own allow rules cover',
   copilot_cli: 'asks before each command, write and read',
 }
-// KOLONİ's tools in either way, from the agy version they were measured to reach (app/model_agy.py BRIDGE_FROM).
+// KOLONİ's tools in either way, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
 const AGY_TOOLS =
   'From agy 1.4.9 on, KOLONİ’s tools reach it through KOLONİ’s tool server in its home, so it can open sub-agents, ask you questions, write notes and use the project’s memory. An older agy runs the old way, without them: it takes a task, works and reports.'
-// Said of every way of running in which the CLI works with tools of its own (app/providers.py, OWN_TOOLS).
+// Said of every way of running in which the CLI works with tools of its own (app/llm/providers.py, OWN_TOOLS).
 // Since slice 19b: where a native sub-agent works.
 const NATIVE_COPY =
   'A sub-agent works in a copy of the project of its own, and what it changed is taken into the project when it is done; the Orchestrator works in the project folder itself.'
