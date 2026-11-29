@@ -292,7 +292,8 @@ def named(tests: object, root: Path) -> tuple[list[tuple[str, str]], list[tuple[
 
 
 def _why_not(line: str, place: str | None, taken: list[tuple[str, str]]) -> str | None:
-    if not any(one.isalnum() for one in line):  # (blank, or the question's own `"..."` echoed)
+    # (blank, or the question's own `"..."` echoed - but "" a part's "no tests", never the root's)
+    if not any(one.isalnum() for one in line) and (line or place in (None, ".")):
         return EMPTY
     if len(line) > MOST_LINE or not line.isprintable():  # (a newline, a NUL, U+2028: no line)
         return NOT_ONE_LINE
@@ -356,16 +357,25 @@ def folder_key(folder: str) -> str:
     return key.casefold() if sys.platform in ("win32", "darwin") else key
 
 
-def saved(found: dict | None, off: bool) -> dict[str, dict]:
-    """The test commands the Orchestrator named (`Project.tests_found`) by their folder's key -
-    but the root's where the user said the whole project has none (`off`), and one an older save
-    kept for a share's or a device's folder: never run nor looked up there (a share would be
-    dialled)."""
+def saved(found: dict | None, off: bool, parts: dict | None = None) -> dict[str, dict]:
+    """The test commands kept with the project (`Project.tests_found`: the Orchestrator's, and
+    KOLONİ's own of before 0.1.11) by their folder - the map part's own spelling where one matches
+    by its key (`parts`, the map: a run's files are found by it), else the key - but the root's
+    where the user said the whole project has none (`off`), and one an older save kept for a
+    share's or a device's folder: never run nor looked up there (a share would be dialled)."""
+    spelt = {
+        folder_key(at): at
+        for at in (one["path"].removeprefix("./").rstrip("/") or "." for one in _parts(parts))
+    }
     return {
-        folder_key(folder): one
+        spelt.get(folder_key(folder), folder_key(folder)): one
         for folder, one in (found or {}).items()
         if not (off and folder_key(folder) == ".") and not far_or_device(folder)
     }
+
+
+def _parts(found: dict | None) -> list[dict]:
+    return (found or {}).get("parts", [])
 
 
 def inside(root: Path, folder: str) -> str | None:

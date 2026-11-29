@@ -728,6 +728,16 @@ def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_
     )
     rows = checked(wait_run(client, cid, run_id))
     assert [(row["state"], row["command"]) for row in rows] == [("passed", "npm test")] * 2, rows
+    # (whose each is - as KOLONİ keeps the rows: `own` is not served)
+    from sqlalchemy import select
+
+    from app.db.models import Message
+
+    with client.app.state.session_factory() as session:
+        kept = session.scalar(
+            select(Message.blocks).where(Message.run_id == run_id, Message.role == "checked")
+        )
+    assert [row.get("own") for row in (kept or {}).get("rows") or []] == [True, False], kept
 
 
 def test_a_watched_turns_run_after_a_wait_gets_only_what_is_left(

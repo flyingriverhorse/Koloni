@@ -192,6 +192,8 @@ class Proof:
     # answer "read"; "none": the Orchestrator said there are no tests.
     named_asked: str | None = None
     named_after: int | None = None
+    # Slice 3b: the map parts none of the pass's runs is for (`FoundMixin._proof_parts`).
+    named_parts: list[str] = field(default_factory=list)
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.
@@ -245,6 +247,7 @@ class ProofMixin:
         "_proof_review",
         "_proof_try",
         "_proof_test_ask",
+        "_proof_parts",
     )
 
     async def _end_left(self: "AgentRunner", ctx: Ctx) -> str | None:

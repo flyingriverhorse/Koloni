@@ -1,7 +1,7 @@
 """Which test command(s) the end check runs - `FoundMixin`. Slice 3b: KOLONİ guesses none. In
 this order: the project's CI lines the user approved, alone; the user's own (`proof.test_runs`);
-for each other folder, the command the Orchestrator named (`Project.tests_found`, slice 3a), never
-the user's own; and where none is known, the Orchestrator asked once a turn which runs them."""
+for each other folder, the one kept with the project (`Project.tests_found`: the Orchestrator's,
+or KOLONİ's of before 0.1.11), never the user's own; where none is known, the Orchestrator asked."""
 
 import asyncio
 import json
@@ -56,6 +56,13 @@ NO_PART_COMMAND = (
     "No test command for {part}: none of its own is run - the Orchestrator can name one "
     "(run_checks), or write it on the project map"
 )
+# ...and such parts asked about once a turn, at the end (`_proof_parts`).
+NAME_PARTS = (
+    "Not the end yet: KOLONİ knows no test command for {parts}. Read the project and {how}. For a "
+    "part with no tests of its own - none at all, or another command already runs them - name it "
+    "with an empty command."
+)
+NOT_A_PART = "an empty command only for a part of the project map"
 
 
 class FoundMixin:
@@ -64,7 +71,9 @@ class FoundMixin:
     ) -> list[TestRun]:
         """The test runs of this pass, in the order above. With none known, the Orchestrator is
         asked which command runs the tests (`_ask_named`); its answer is read at the next pass,
-        before anything else."""
+        before anything else. A run's folder is the map part's own spelling (`test_found.saved`).
+        Map parts none of the runs is for, where some run: said, and kept for `_proof_parts`."""
+        held.named_parts = []
         if held.named_asked == "asked" and not held.asked_call:
             held.named_asked = "read"
             held.rows += self._named_answer(ctx, held)
@@ -74,7 +83,7 @@ class FoundMixin:
                 return []
             runs = proof.test_runs(project, found)  # (the user's own)
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            named = test_found.saved(project.tests_found, off)
+            named = test_found.saved(project.tests_found, off, found)
             root, yours = project.root_path, set(project.test_commands or {})
 
         if ci := await self._ci_runs(ctx, held, root):  # (S8: the project's CI, approved once)
@@ -82,20 +91,25 @@ class FoundMixin:
         ran = {test_found.folder_key(run.cwd) for run in runs}
         # (a named one is never the user's own: Always on its card moves it to the map)
         runs += [TestRun(one["command"], at, False) for at, one in named.items() if at not in ran]
-        ran = {test_found.folder_key(run.cwd) for run in runs}  # (a named "no tests" too)
-        none = any(not run.command for run in runs)  # (the Orchestrator said: no tests)
+        ran = {test_found.folder_key(run.cwd) for run in runs}  # (a part's "no tests" too)
+        # (the Orchestrator said the project has no tests: its root's empty command)
+        none = any(not run.command and test_found.folder_key(run.cwd) == "." for run in runs)
         if none or held.named_asked == "none":
             held.named_asked = "none" if none else None
         runs = [run for run in runs if run.command]
         if none and runs:  # (its "no tests" said where a part's tests run: never green on those)
             held.rows.append(proof.row("tests", "not_run", NAMED_NONE))
         if runs:  # (a map part none runs for, not set by the user, its "" too: said, as a note)
-            held.rows += [
-                proof.row("tests", "note", NO_PART_COMMAND.format(part=part["path"]))
+            held.named_parts = [
+                part["path"]
                 for part in (found or {}).get("parts", [])
                 if part["path"] not in yours
                 and test_found.folder_key(part["path"].removeprefix("./").rstrip("/") or ".")
                 not in ran
+            ]
+            held.rows += [
+                proof.row("tests", "note", NO_PART_COMMAND.format(part=one))
+                for one in held.named_parts
             ]
         if not runs and not off and not none:
             self._ask_named(held)
@@ -114,10 +128,21 @@ class FoundMixin:
                 held.named_after = session.scalar(last) or 0
             held.named_asked = "asked"
 
-    def _named_question(self: "AgentRunner", ctx: Ctx) -> str:
+    def _named_question(self: "AgentRunner", ctx: Ctx, asked: str = NAME_TESTS, **more) -> str:
         """The question, as the Orchestrator can answer it: by run_checks where it has the tool,
         else in one JSON object (`_named_answer`)."""
-        return NAME_TESTS.format(how=HOW_TOOL if self._checks_offered(ctx) else HOW_JSON)
+        return asked.format(how=HOW_TOOL if self._checks_offered(ctx) else HOW_JSON, **more)
+
+    async def _proof_parts(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
+        """Slice 3b: tests ran, but parts of the map have no test command of any kind
+        (`held.named_parts`) - the end's last step asks the Orchestrator once a turn, naming them
+        (`_ask_named`: no fix round spent, not in run_checks' own pass); its answer is read as the
+        end question's - an empty command keeps a part's "no tests of its own"."""
+        if held.named_parts:
+            self._ask_named(held)
+        if not held.named_parts or held.named_asked != "asked":
+            return None
+        return self._named_question(ctx, NAME_PARTS, parts=", ".join(held.named_parts))
 
     def _named_answer(self: "AgentRunner", ctx: Ctx, held: "Proof") -> list[Row]:
         """The Orchestrator's answer to the question - its last words written after it was put
@@ -166,7 +191,7 @@ class FoundMixin:
         project's kept entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary`,
         as `_risk_line` reads it): while the user is away such a line is asked as an agent's own
         command is - parked in a job, held for them in the chat they went away from -, never run
-        unasked (`ProofMixin._runs_unasked`). The user's and CI's: no."""
+        unasked (`ProofMixin._runs_unasked`). The user's, CI's, KOLONİ's of before 0.1.11: no."""
         if run.yours or run.ci or risk_judge.ordinary(run.command, npm_run=True):
             return False
         with self._factory() as session:
@@ -363,6 +388,17 @@ class FoundMixin:
         if root is None:
             return []
         taken, left = test_found.named(tests, Path(root))
+        if any(not command for command, _folder in taken):  # (a part's "no tests": a map part's)
+            parts = {
+                test_found.folder_key(one["path"].removeprefix("./").rstrip("/") or ".")
+                for one in project_map.scan(root)["parts"]
+            }
+            left += [
+                (f'"" in {at}/', NOT_A_PART)
+                for one, at in taken
+                if not one and test_found.folder_key(at) not in parts
+            ]
+            taken = [(one, at) for one, at in taken if one or test_found.folder_key(at) in parts]
         rows = [
             proof.row("found", "note", NAMED_LEFT_OUT.format(what=what, why=why))
             for what, why in left

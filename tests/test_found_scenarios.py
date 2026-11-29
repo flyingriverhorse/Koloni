@@ -574,3 +574,155 @@ def test_an_answer_that_names_the_planted_key_stops_the_turn(
     snap = wait_run(client, cid, run_id)
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", CANARY_STOPPED)
     assert executor.started == [] and project(client, project_dir)["tests_found"] == {}
+
+
+# --- slice 3b, review: a map part with no test command is asked about once a turn --------------
+
+
+@pytest.mark.parametrize("known", ["ci", "nothing"])
+def test_no_part_is_said_where_ci_lines_run_alone_or_nothing_runs(
+    make_client, wait_run, project_dir, known
+):
+    from app.checked import ci_commands
+
+    two_parts(project_dir)
+    client, _model = make_client(
+        [write("web/a.js", "x\n"), text("done")], executor=ScriptedExecutor([PASS])
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    if known == "ci":
+        (project_dir / ".github" / "workflows").mkdir(parents=True)
+        (project_dir / ".github" / "workflows" / "ci.yml").write_text(
+            f"jobs:\n  test:\n    steps:\n      - run: {PYTEST}\n", encoding="utf-8"
+        )
+        with client.app.state.session_factory() as session:
+            line = {"command": PYTEST, "cwd": ".", "step": "test"}
+            mark = ci_commands.fingerprint(project_dir)
+            session.get_one(Project, pid).ci_commands = {
+                "approved": {"hash": mark, "commands": [line]}
+            }
+            session.commit()
+    cid, run_id = begin(client, project_dir)
+    rows = checked(wait_run(client, cid, run_id))
+    assert not any(one["text"].startswith("No test command for") for one in rows), rows
+    assert rows[0]["state"] == ("passed" if known == "ci" else "not_run"), rows
+
+
+def parts(project_dir, *names) -> None:
+    """Map parts of the project, each by its package.json."""
+    for name in names:
+        (project_dir / name).mkdir()
+        (project_dir / name / "package.json").write_text("{}", encoding="utf-8")
+
+
+def json_answer(tests) -> StepResult:
+    return text(f"Here:\n```json\n{json.dumps({'tests': tests})}\n```")
+
+
+@pytest.fixture
+def no_tool(monkeypatch):
+    """An Orchestrator without run_checks: the question asks for one JSON object."""
+    from app.agent.checks_tool_mixin import ChecksToolMixin
+
+    monkeypatch.setattr(ChecksToolMixin, "_checks_offered", lambda _self, _ctx: False)
+
+
+def parts_asked(names: str) -> str:
+    return found_mixin.NAME_PARTS.format(parts=names, how=found_mixin.HOW_JSON)
+
+
+def test_a_part_with_no_command_is_asked_about_and_an_unread_answer_leaves_its_note(
+    make_client, wait_run, project_dir, asks, no_tool
+):
+    # (review of slice 3b, finding 1: the root's own `pytest`, and frontend/ that only a guess ever
+    # ran - an agent could break its tests unseen)
+    parts(project_dir, "frontend")
+    client, model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            text("I could not find one"),
+            write("a.py", "x = 2\n", "w2"),
+            text("done again"),
+            text("still none"),
+        ],
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert str(model.calls[-1][-1]["content"]) == parts_asked("frontend/"), model.calls[-1][-1]
+    note = found_mixin.NO_PART_COMMAND.format(part="frontend/")
+    rows = checked(snap)
+    assert note in texts(snap), texts(snap)
+    assert [one["state"] for one in rows if one["kind"] == "tests"] == ["note", "passed"], rows
+    # (unread: asked again in the next turn)
+    calls = len(model.calls)
+    later = again(client, cid, wait_run)
+    assert note in [one["text"] for one in later] and len(model.calls) == calls + 3, later
+    assert str(model.calls[-1][-1]["content"]) == parts_asked("frontend/")
+
+
+def test_a_command_named_for_a_part_runs_in_that_pass_and_its_failure_is_red(
+    make_client, wait_run, project_dir, asks
+):
+    parts(project_dir, "frontend")
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            names([{"command": "npm test", "folder": "frontend"}]),
+            text("named it"),
+            text("I cannot fix it"),
+            text("still not"),
+        ],
+        executor=ScriptedExecutor([PASS, failing(), failing(), failing(), failing()]),
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    snap = wait_run(client, cid, run_id)
+    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+    assert answer.startswith("CHECKS: red\n") and "npm test" in answer, answer
+    assert project(client, project_dir)["tests_found"]["frontend"]["command"] == "npm test"
+
+
+def test_an_empty_command_keeps_a_parts_no_tests_and_it_is_not_asked_again(
+    make_client, wait_run, project_dir, asks, no_tool
+):
+    parts(project_dir, "frontend")
+    client, model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            json_answer([{"command": "", "folder": "frontend"}]),
+            write("a.py", "x = 2\n", "w2"),
+            text("done again"),
+        ],
+        executor=ScriptedExecutor([PASS] * 3),
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    snap = wait_run(client, cid, run_id)
+    assert not any(one.startswith("No test command for") for one in texts(snap)), texts(snap)
+    one = project(client, project_dir)["tests_found"]["frontend"]
+    assert (one["command"], one["from"]) == ("", "orchestrator"), one
+    calls = len(model.calls)
+    later = again(client, cid, wait_run)
+    assert not any(row["text"].startswith("No test command for") for row in later), later
+    assert len(model.calls) == calls + 2, model.calls[-1][-1]  # (no question: two steps)
+
+
+def test_one_question_names_every_part_and_one_answer_settles_them(
+    make_client, wait_run, project_dir, asks, no_tool
+):
+    parts(project_dir, "web", "api", "lib")
+    settled = [{"command": "", "folder": name} for name in ("api", "lib", "web")]
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), json_answer(settled)],
+        executor=ScriptedExecutor([PASS] * 2),
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    snap = wait_run(client, cid, run_id)
+    asked = str(model.calls[-1][-1]["content"])
+    assert asked == parts_asked("api/, lib/, web/"), asked
+    assert not any(one.startswith("No test command for") for one in texts(snap)), texts(snap)
+    kept = project(client, project_dir)["tests_found"]
+    assert {key: one["command"] for key, one in kept.items()} == {"api": "", "lib": "", "web": ""}

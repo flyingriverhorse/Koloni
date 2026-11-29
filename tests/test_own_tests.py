@@ -484,3 +484,50 @@ def test_away_a_named_line_is_never_run_by_take_ins_check_so_nothing_is_parked(
     assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
     assert CHECK_AWAY in merge["check"]["note"] and executor.started == [], merge
     assert snap["commands"] == [], snap["commands"]
+
+
+def _own_runs_of(client, project_dir, found, mine, paths):
+    """Take in's runs (`AgentRunner._own_runs`) of a project kept so - `found` its kept test
+    commands, `mine` the user's map - for a copy that is the project itself, its changed `paths`."""
+    from types import SimpleNamespace
+
+    from app.db.models import Project
+
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found, project.test_commands = found, mine
+        session.commit()
+    copy = SimpleNamespace(root=project_dir)
+    return client.app.state.runner._own_runs(SimpleNamespace(cid=cid), copy, {}, {}, paths)
+
+
+@pytest.mark.parametrize("key", ["Api", "api"])
+def test_take_ins_check_runs_a_kept_command_in_its_parts_own_spelling(client, project_dir, key):
+    # (review of slice 3b, finding 4: kept under its folder's key - `api` where the disk has one
+    # case - the run's folder missed `Api/tests/...`: "no test command of its part - not run")
+    import sys
+
+    if key == "api" and sys.platform not in ("win32", "darwin"):
+        pytest.skip("one folder in two cases only on a case-blind disk")
+    (project_dir / "Api" / "tests").mkdir(parents=True)
+    (project_dir / "Api" / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (project_dir / "Api" / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    kept = {key: {"command": "python -m pytest -q", "from": "orchestrator", "at": "x"}}
+    owns, said = _own_runs_of(client, project_dir, kept, {}, ["Api/tests/test_a.py"])
+    assert [(one.part.cwd, one.part.yours) for one in owns] == [("Api", False)], said
+
+
+def test_take_ins_check_passes_over_a_root_set_to_no_test_and_a_far_folder(client, project_dir):
+    import sys
+
+    from app.checked.proof_related import NO_PART
+
+    far = "\\\\.\\C:\\koloni-far-dev" if sys.platform == "win32" else "//koloni-far-dev/s/x"
+    line = {"command": "python -m pytest -q", "from": "agent", "at": "x"}
+    (project_dir / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    owns, said = _own_runs_of(
+        client, project_dir, {".": line, far: line}, {"./": ""}, ["test_a.py"]
+    )
+    assert (owns, said) == ([], [NO_PART.format(path="test_a.py")])

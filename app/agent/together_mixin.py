@@ -274,14 +274,14 @@ class TogetherMixin:
 
     async def _together_runs(self: "AgentRunner", ctx: Ctx) -> list[TestRun]:
         """The project's own test commands, as `_runs_found` has them first: the one the user set
-        for each part of the map, else the one the Orchestrator named for that folder - never the
+        for each part of the map, else the one kept for that folder (`test_found.saved`) - never the
         user's own. Not the CI's lines."""
         found = await self._map_made(ctx, ctx.root or "")
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            saved = test_found.saved(project.tests_found, proof.root_off(project))
+            saved = test_found.saved(project.tests_found, proof.root_off(project), found)
             yours = proof.test_runs(project, found)
         ran = {test_found.folder_key(run.cwd) for run in yours}
         return yours + [
@@ -293,7 +293,7 @@ class TogetherMixin:
 
 def _has_tests(project: Project) -> bool:
     """Whether the project has a test command of its own on record: one the user set on its map,
-    or one the Orchestrator named (`test_found.saved`) - not where the user said the whole
+    or one kept with it (`test_found.saved`) - not where the user said the whole
     project has none, nor its "no tests" (slice 3a)."""
     saved = test_found.saved(project.tests_found, proof.root_off(project))
     return any((project.test_commands or {}).values()) or any(
