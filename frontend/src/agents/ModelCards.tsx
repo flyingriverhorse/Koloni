@@ -819,7 +819,7 @@ function WindowCard({
       <WindowBar known={!!win} />
       <span className="choice-note">
         {win
-          ? 'Past the % in Settings › How agents work (“Summarise a long context at (%)”), KOLONİ summarizes the older part - unless its CLI keeps its own session and does that itself.'
+          ? 'Past the % in Settings › How agents work › More (“Summarise a long context at (%)”), KOLONİ summarizes the older part - unless its CLI keeps its own session and does that itself.'
           : 'No fullness meter, and KOLONİ doesn’t summarize it early.'}
       </span>
       <details className="more" open={byHand}>

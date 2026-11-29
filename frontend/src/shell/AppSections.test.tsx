@@ -506,3 +506,12 @@ test('a place named before 0.1.10 lands in the section that holds it now, with w
   expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
 })
+
+test('a row that could not be read is named in the alert, by its label', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+    if (path === '/compaction') throw new Error('down')
+    return (APP_ROWS[path] ?? []) as never
+  })
+  renderApp()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Summarise a long context at (%) could not be read: down')
+})

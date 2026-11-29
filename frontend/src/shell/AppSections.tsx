@@ -149,7 +149,7 @@ function Form({
       <div className="role-editor">
         {rows.error && (
           <p role="alert" className="alert">
-            A setting could not be read: {rows.error}
+            {rows.error}
           </p>
         )}
         {/* (Its own form: Voice and Your data have forms of their own, never inside this one.) */}

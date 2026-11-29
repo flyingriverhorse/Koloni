@@ -32,7 +32,7 @@ ADVICE = (
 NOT_NOW = "no advisor can be asked now: {why}"
 NO_MODEL = (
     "no model answers with its tools off - choose an Advisor model in Settings › How agents "
-    "work, or give a model a tier"
+    "work › More, or give a model a tier"
 )
 TOO_MANY = (
     f"ask_advisor was asked {ASKS_MOST} times in this turn already: decide with what you have"

@@ -293,7 +293,7 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 
 Its sentence says whether Auto-read is on, what it reads, and whose voice reads aloud. This browser's, for every chat: **Auto-read reads** (the whole answer or a short summary), the
 **Dictation language**, **Read aloud with** the browser's own voice (its **Rate** and **Pitch**) or
-**Read aloud with Gemini** (a **Gemini API key**, and **How Gemini says it**), and **How the Orchestrator
+**Read aloud with Gemini** (a **Gemini API key**; once one is saved, the Gemini tab's **Model**, **Voice** and **Rate**, off until then; and **How Gemini says it**), and **How the Orchestrator
 speaks**. **Dictate** and **Read aloud** stay beside the message box. See [Voice](use/voice.md).
 
 ## Your data

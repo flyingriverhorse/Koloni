@@ -271,6 +271,9 @@ test('every “Settings › …” the app’s words point to is a section there
   const old = Object.values(APP_OLD_NAMES).flat()
   for (const [file, text] of Object.entries(sources))
     expect(text.replace(/\s+/g, ' '), file).not.toMatch(
-      new RegExp(`Settings › (This chat|This project|The app|${old.map(one => `${one}\b`).join('|')})`),
+      new RegExp(`Settings › (This chat|This project|The app|${old.map(one => `${one}\\b`).join('|')})`),
     )
+  // (Nor a level's name leading a path of its own: "The app › …".)
+  for (const [file, text] of Object.entries(sources))
+    expect(text, file).not.toMatch(/\b(The app|This project|This chat) ›/)
 })

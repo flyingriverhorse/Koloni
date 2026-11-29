@@ -115,7 +115,7 @@ the rounds is never offered nor taken in.
 
 Click it to choose:
 
-- **Follow the project** (the default): the project's **After a change** - Test and review, Tests
+- **Follow Settings** (the default): Settings' **After a change** (When the work is done) - Test and review, Tests
   only or Nothing - with its **Check by kind of work** and **Fix rounds**.
 - **Set for this recipe**: **Tests**, **Review**, **Docs**, **Diagrams**, **Data**, **Slides**,
   **Pages** (a changed page in KOLONİ's own browser at phone, tablet and desktop widths),
@@ -135,9 +135,9 @@ recipe's Checks step checks nothing". The choice is kept with the recipe - in a 
 
 The ready recipes come set: **Bugfix**, **Feature**, **Model change** and **Pipeline change** check
 their tests and a review, **Docs** its documents and a review, **Evolve** its tests; the others follow
-the project. A recipe set for itself
-checks so even in a project at **Nothing** - set its Checks step to **Follow the project** to leave it
-to the project (a ready recipe cannot be changed: copy it, and set the copy's Checks step). Only a recipe you picked (**Teams for this chat**: Manual) can check less than the
+Settings. A recipe set for itself
+checks so even in a project at **Nothing** - set its Checks step to **Follow Settings** to leave it
+to Settings (a ready recipe cannot be changed: copy it, and set the copy's Checks step). Only a recipe you picked (**Teams for this chat**: Manual) can check less than the
 project does; one the Orchestrator picked (Orchestrator decides) only adds to the project's checks
 and takes the larger Fix rounds - it never turns them off. A recipe's turn follows its Checks step,
 never the chat's **Test and review changes** switch. Rounds never stack: where the recipe's own

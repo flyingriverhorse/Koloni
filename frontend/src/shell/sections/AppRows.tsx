@@ -120,7 +120,7 @@ const WHOLES = {
     label: 'KOLONİ’s test runs at once',
     short: 'Test runs at once',
     why: 'For every project: how many of the test runs KOLONİ makes at a turn’s end go at the same time; the rest wait their turn. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
-    doc: GUIDE.settingsChecks,
+    doc: GUIDE.settingsTestRuns,
   },
   testWorkers: {
     path: '/test-load',
@@ -132,7 +132,7 @@ const WHOLES = {
     label: 'Test processes per run',
     short: 'Test processes per run',
     why: 'For every project: how many processes one of KOLONİ’s test runs may start, where its runner reads it (pytest-xdist’s -n auto). Agents’ own commands are not limited.',
-    doc: GUIDE.settingsChecks,
+    doc: GUIDE.settingsTestRuns,
   },
 } as const satisfies Record<string, Whole>
 
@@ -151,9 +151,9 @@ function useWhole(spec: Whole, failed: (why: string) => void) {
         setKept(read[key])
         setText(read[key] === null ? '' : String(read[key]))
       },
-      err => failed(errorText(err)),
+      err => failed(`${spec.label} could not be read: ${errorText(err)}`),
     )
-  }, [path, key, failed])
+  }, [path, key, failed, spec.label])
   const typed = text.trim()
   const value = Number(typed)
   const fits = /^\d+$/.test(typed) && value >= spec.low && value <= spec.high
@@ -174,7 +174,7 @@ function useWhole(spec: Whole, failed: (why: string) => void) {
   }
 }
 
-export type WholeSetting = ReturnType<typeof useWhole>
+type WholeSetting = ReturnType<typeof useWhole>
 
 /** A whole-number row's line: its cell, its input, its why behind ⓘ, and what it takes where what is typed is not that;
  *  `also`, said under it. */
@@ -253,7 +253,7 @@ function useAnswerIn(failed: (why: string) => void) {
         setKept(read.answer_in ?? '')
         setText(read.answer_in ?? '')
       },
-      err => failed(errorText(err)),
+      err => failed(`Answer in could not be read: ${errorText(err)}`),
     )
   }, [failed])
   const sent = tidied(text)
