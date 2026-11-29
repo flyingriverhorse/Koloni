@@ -634,7 +634,8 @@ not step aside (since 0.1.10; as Claude Code's auto mode, it fails closed): each
 waits for you on a card, "KOLONİ's judge: it could not be asked: no judge model answered - …", and the chat
 says once in the turn `Full auto's judge could not be asked this turn: no judge model answered - choose a
 Judge model in Settings › When you’re asked, or give a model the Fast tier. Each command it would look at
-asks you.` To have Full auto as it was before the judge, turn the judge's switch off for the project.
+asks you.` To have Full auto as it was before the judge, turn the judge's switch off (Settings › When you're asked,
+for every project).
 
 **Which model:** Settings › When you're asked › **Judge model**, under the judge's rows - **Fast tier's first (now: …)** unless you
 choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of its

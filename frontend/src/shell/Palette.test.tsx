@@ -241,10 +241,12 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
-  // a section of the settings (the app's since 0.1.11)
+  // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
   expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
