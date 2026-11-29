@@ -25,6 +25,8 @@ from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
+from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
+from tests.test_copilot_agent import start as copilot_start
 from tests.test_folders import ORIGIN, ask_folder, lists, start
 from tests.test_migration_0002 import _config
 from tests.test_native_agent import native_app  # noqa: F401 - a fixture
@@ -519,8 +521,8 @@ def test_a_share_or_a_device_a_model_names_is_never_resolved(tmp_path, monkeypat
     """On Windows, resolving `\\\\host\\share\\x` opens it: the share is dialled before any card.
     Off Windows a backslash is a name's own character (a file in the folder) and `//host` is this
     machine's root; `far_or_device` reads them as Windows does on every system, so each is held
-    the same way everywhere: a read of a skill's file takes a card, a request of Copilot's clears
-    nothing, a write is declined."""
+    the same way everywhere: a read is no skill's file (judged as any read: refused by its name),
+    a request of Copilot's clears nothing, a write is declined."""
     real, looked = Path.resolve, []
 
     def resolve(self, *args, **kwargs):
@@ -616,6 +618,30 @@ def test_a_far_path_a_native_cli_names_is_refused_by_its_name_and_never_looked_u
     told = claude_app.record()["asked"]
     assert [one.get("behavior") for one in told] == ["deny"] * 3, told
     assert all("is never opened: it is a network path" in one["message"] for one in told), told
+
+
+def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+):
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    # (its protocol 3: its own read and write requests, as its stand-in sends them)
+    client, provider = copilot_native(
+        [
+            {"read": FAR_HERE, "result": "x"},
+            {"write": FAR_HERE + "2", "content": "x\n"},
+            {"write": FAR_HERE + "3", "content": "x\n", "edits": True},  # (as a file edit)
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = copilot_start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert looked == [], looked
+    answered = [(a["kind"], a["result"]["kind"]) for a in copilot_native.record()["answers"]]
+    assert answered == [("read", "reject"), ("write", "reject"), ("write", "reject")], answered
+    assert snap["file_changes"] == []
 
 
 def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_path, monkeypatch):
