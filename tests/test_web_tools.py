@@ -202,6 +202,12 @@ def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch
         held = {"models": [{"name": name} for name in listed], "only_listed": True}
         assert client.patch(url, json=held).status_code == 200
         assert offered() == searches, listed
+    # With no default model a CLI runs its own, which no list holds: not asked either.
+    assert (
+        client.patch(url, json={"default_model": None, "models": [{"name": "m"}]}).status_code
+        == 200
+    )
+    assert offered() == []
     asked = []
 
     async def search(self, query):
