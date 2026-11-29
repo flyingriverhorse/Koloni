@@ -19,7 +19,7 @@ const JSON5ISH = /[{,]\s*[A-Za-z_$][\w$]*\s*:|'[^'\n]*'\s*[:,}\]]/
 /** What stands in the text for a value once it is read: the value itself is kept apart. */
 export const MASK = '••••••••'
 
-/** A server's name as app/mcp_client.py NAME has it. */
+/** A server's name as app/extensions/mcp_client.py NAME has it. */
 export const NAME = /^[a-z][a-z0-9-]{0,15}$/
 
 export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -42,14 +42,14 @@ export function downloadOf(command: string[]): string | null {
 const unwrapped = (command: string[]) =>
   programOf(command[0]) === 'cmd' && command[1]?.toLowerCase() === '/c' ? command.slice(2) : command
 
-// As app/package_look.py has them: what may stand before the package, and a package with its version.
+// As app/extensions/package_look.py has them: what may stand before the package, and a package with its version.
 const QUIET = ['-y', '--yes', '-q', '--quiet']
 const VERSION = '[A-Za-z0-9][A-Za-z0-9._+-]{0,63}'
 const NPX = new RegExp(`^(@[A-Za-z0-9][A-Za-z0-9._~-]*/)?[A-Za-z0-9][A-Za-z0-9._~-]{0,213}(@${VERSION})?$`)
 const UVX = new RegExp(`^[A-Za-z0-9]([A-Za-z0-9._-]{0,98}[A-Za-z0-9])?((==|@)${VERSION})?$`)
 
 /**
- * The package npx or uvx is given (also behind cmd /c), as app/package_look.py package_of finds it - KOLONİ
+ * The package npx or uvx is given (also behind cmd /c), as app/extensions/package_look.py package_of finds it - KOLONİ
  * can look inside it and ask osv.dev about it - or null; null too with an option before it that may change
  * which package runs (--registry, -p, --index-url, --with, --python …).
  */
@@ -69,7 +69,7 @@ export function packageOf(command: string[]): string | null {
 export const isValue = (value: string) =>
   value !== '' && value !== MASK && !/^(\$\{.*\}|<.*>|\$[A-Za-z_]\w*|x{3,})$|^your[\W_]|[\W_]here$/is.test(value)
 
-// A name like a secret's, as app/web.py _SECRET has it (-k too): a flag's, a variable's, a field of an address.
+// A name like a secret's, as app/toolbox/web.py _SECRET has it (-k too): a flag's, a variable's, a field of an address.
 const SECRET_NAME = /token|key|secret|password|passwd|pass|pwd|auth|signature|sig|credential|session|jwt|bearer|cookie/i
 const secretName = (name: string) => name === 'k' || SECRET_NAME.test(name)
 // An argument that is a key on its own: sk-… (and sk-sp-…), ghp_…, github_pat_…, xox?-…, long hex, long base64.
@@ -104,7 +104,7 @@ function partShown(command: string[], at: number): string {
 /**
  * A command as it may be shown: a key in an argument is MASK - a value named like a secret (after such a flag,
  * spaced or with =, or as a variable's NAME=), after "Authorization:", the user and password or a secret field of
- * an address, or one that is KEY_LIKE. The program itself is never a key. app/mcp_client.py command_shown is the same.
+ * an address, or one that is KEY_LIKE. The program itself is never a key. mcp_client.py command_shown is the same.
  * shortcut: keys by these shapes only (a --monkey or --design flag is taken for one); add a shape here and there when a README writes another.
  */
 export function commandShown(command: string[]): string[] {

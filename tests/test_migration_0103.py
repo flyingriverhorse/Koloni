@@ -11,9 +11,9 @@ import sqlite3
 from alembic import command
 from sqlalchemy import select
 
-from app import roles
 from app.db.models import Role, RoleTeam, Team
 from app.db.session import make_engine, make_session_factory
+from app.teams import roles
 from tests.test_migration_0002 import _config
 from tests.test_migration_0093 import AT, _defaults
 

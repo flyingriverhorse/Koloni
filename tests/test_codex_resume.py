@@ -16,9 +16,8 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent
-from app.main import create_app
-from app.model_client import ModelUnavailable
-from app.model_native import (
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
     RESUMED,
@@ -27,6 +26,7 @@ from app.model_native import (
     forget_session,
     sweep_codex_threads,
 )
+from app.main import create_app
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

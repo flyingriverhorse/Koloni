@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app.catalog import models_for
 from app.config import load_settings
 from app.db.models import Provider
+from app.llm.catalog import models_for
+from app.llm.model_agy import AgyClient
 from app.main import create_app
-from app.model_agy import AgyClient
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -1445,9 +1445,9 @@ def test_a_kolonis_tool_agy_refused_is_on_record_not_dropped(agy_app, wait_run, 
 
 @pytest.fixture
 def short_bridge_wait(monkeypatch):
-    import app.model_agy
+    import app.llm.model_agy
 
-    monkeypatch.setattr(app.model_agy, "BRIDGE_SECONDS", 0.5)
+    monkeypatch.setattr(app.llm.model_agy, "BRIDGE_SECONDS", 0.5)
 
 
 def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itself(
@@ -1455,7 +1455,7 @@ def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itse
 ):
     # (Its config not taken, say: the default Lead that hands code on could neither hand it on
     # nor write. It is given its task only once the bridge is in, or told it has none.)
-    from app.model_agy import BRIDGE_NOT_STARTED
+    from app.llm.model_agy import BRIDGE_NOT_STARTED
 
     client, provider, _ = agy_app(
         [
@@ -1596,7 +1596,7 @@ def test_a_turn_that_ends_without_a_word_after_a_refusal_says_what_was_refused(
     agy_app, wait_run, project_dir
 ):
     # B-317: its command refused reading only, it ended with an empty answer, unexplained
-    from app.model_agy import _Hooked
+    from app.llm.model_agy import _Hooked
 
     client, provider, _ = agy_app(
         [{"tool": "run_command", "asks": True, "parameters": {"CommandLine": "dir mcp"}}]
@@ -1637,7 +1637,7 @@ def test_a_kolonis_call_its_bridge_never_ran_stops_the_run(agy_app, wait_run, pr
 
 
 def test_a_name_is_kolonis_only_by_its_two_prefixes_and_an_offered_tool():
-    from app.model_agy import kolonis
+    from app.llm.model_agy import kolonis
 
     offered = frozenset({"spawn_agent", "fake__echo"})
     assert kolonis("mcp__koloni__spawn_agent", offered) and kolonis("koloni/spawn_agent", offered)
@@ -2078,7 +2078,7 @@ def test_agy_found_on_the_first_start_is_not_offered(settings_env, tmp_path):
 
 
 def test_the_team_guide_says_how_agy_runs():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     def row(mode):
         return Provider(id="p", name="agy", kind="agy_cli", mode=mode, for_agents=True)
@@ -2140,7 +2140,7 @@ def test_a_list_that_cannot_be_had_is_empty_and_says_why(agy_app):
 
 
 def test_a_line_is_a_model_only_if_it_is_an_id_a_tab_and_a_name():
-    from app.model_agy import listed_models
+    from app.llm.model_agy import listed_models
 
     printed = (
         "Fetching available models...\n"
@@ -2171,7 +2171,7 @@ def test_a_list_with_no_model_in_it_says_so(agy_app):
 def test_what_agy_says_when_it_cannot_list_is_scrubbed_like_any_clis_words(tmp_path):
     import asyncio
 
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     class Scrubbing(AgyClient):
         def _hide(self, text):
@@ -2195,7 +2195,7 @@ def test_what_agy_says_when_it_cannot_list_is_scrubbed_like_any_clis_words(tmp_p
 
 
 def test_an_exit_code_nobody_knows_is_not_called_zero():
-    from app.model_native import how_it_ended
+    from app.llm.model_native import how_it_ended
 
     assert how_it_ended("agy", 3, "fatal: not signed in") == (
         "agy exited with code 3: fatal: not signed in"
@@ -2270,7 +2270,7 @@ def test_a_providers_row_is_started_with_the_flag_only_when_it_says_native(
 
 
 def test_a_list_that_takes_too_long_is_given_up(agy_app, monkeypatch):
-    from app import model_agy
+    from app.llm import model_agy
 
     monkeypatch.setattr(model_agy, "MODELS_SECONDS", 0.5)
     client, provider, _ = agy_app([], models_hang=True)
@@ -2362,7 +2362,7 @@ def test_an_agy_model_whose_name_fixes_its_level_takes_none():
     """B-404 (live): "--model gemini-3.8-flash-low conflicts with --effort=medium"."""
     import asyncio
 
-    from app.catalog import facts
+    from app.llm.catalog import facts
 
     for name in ("gemini-3.8-flash-low", "gemini-4-argon-high", "gemini-x-XHIGH"):
         cli = AgyClient(None, name, reads=False, launcher=FAKE)  # (no agy needed)

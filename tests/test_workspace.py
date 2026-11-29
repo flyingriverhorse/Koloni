@@ -150,7 +150,7 @@ def test_diff_counts(ws):
     ],
 )
 def test_a_device_or_a_file_s_stream_is_never_written(ws, bad):
-    from app.tools import ToolError, plan_write
+    from app.toolbox.tools import ToolError, plan_write
 
     with pytest.raises(ToolError, match="is not written"):
         plan_write(ws, "write_file", {"path": bad, "content": "x"})

@@ -8,7 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import copies, git
+from app import git
+from app.workspace import copies
 from tests.test_agent_writes import edit
 from tests.test_away_branch_scenarios import branch_night, repo  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text

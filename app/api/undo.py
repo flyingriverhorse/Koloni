@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.agent import IN_THE_PROJECT, TERMINAL
 from app.api.deps import get_session, require_own_origin
 from app.api.file_changes import held_by_another, revert_one
-from app.changes import would_revert
 from app.db.models import (
     Command,
     Compare,
@@ -26,8 +25,9 @@ from app.db.models import (
     Topic,
     project_of,
 )
-from app.schemas import UndoOut
+from app.shapes.schemas import UndoOut
 from app.workspace import for_change
+from app.workspace.changes import would_revert
 
 router = APIRouter(prefix="/api", tags=["undo"])
 

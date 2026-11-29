@@ -2418,10 +2418,10 @@ Copyright (c) Aymeric Augustin and contributors
 
 ### models.dev data trimmed copy
 
-- Licence: `MIT` (app/models_dev.LICENSE)
-- `app/models_dev.json` is a trimmed copy of the models.dev data (github.com/anomalyco/models.dev) that KOLONİ ships.
+- Licence: `MIT` (app/llm/models_dev.LICENSE)
+- `app/llm/models_dev.json` is a trimmed copy of the models.dev data (github.com/anomalyco/models.dev) that KOLONİ ships.
 
-Licence file `app/models_dev.LICENSE`: text [L1](#l1).
+Licence file `app/llm/models_dev.LICENSE`: text [L1](#l1).
 
 ```text
 Copyright (c) 2025 models.dev
@@ -2441,7 +2441,7 @@ _No copyright line in the licence file._
 
 - Licence: `Apache-2.0` (github.com/herdrdev/herdr)
 - Apache-2.0: no NOTICE file in the package.
-- The macOS notice command shape in `app/web.py` (`_desktop_argv`: terminal-notifier, else `/usr/bin/osascript` with the words as `on run argv` arguments) follows herdr's (github.com/herdrdev/herdr, Apache-2.0); no file of it is shipped. Its licence is the Apache-2.0 text under Licence texts.
+- The macOS notice command shape in `app/toolbox/web.py` (`_desktop_argv`: terminal-notifier, else `/usr/bin/osascript` with the words as `on run argv` arguments) follows herdr's (github.com/herdrdev/herdr, Apache-2.0); no file of it is shipped. Its licence is the Apache-2.0 text under Licence texts.
 
 ## Licence texts
 

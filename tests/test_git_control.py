@@ -221,7 +221,7 @@ def test_a_file_taken_out_of_the_index_and_still_in_the_folder_is_all_added_on_i
     """`git rm --cached`: staged as deleted, and new in the folder - its Changes row's diff is the
     whole file added (not HEAD's file, which the folder side does not compare with). A tracked
     file deleted only in the folder still diffs as deleted."""
-    from app import project_files
+    from app.workspace import project_files
 
     run(repo, "rm", "-q", "--cached", "a.txt")
     seen = git.state(repo)

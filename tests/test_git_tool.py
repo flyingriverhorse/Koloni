@@ -996,7 +996,7 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
 ):
     """gh runs no program of the repository's: the user's sign-in to gh - a token in the
     environment, maybe - is its to use. What is sent is masked of each secret KOLONİ knows."""
-    from app import raw
+    from app.llm import raw
 
     seen = tmp_path / "gh-env.txt"
     fake = tmp_path / "fake_gh.py"
@@ -1343,7 +1343,7 @@ def test_the_tool_reads_the_last_commits_and_their_words_are_marked_where_they_r
     wait_run,
     repo,  # noqa: F811
 ):
-    from app import injection
+    from app.judge import injection
 
     run(repo, "commit", "-q", "--allow-empty", "-m", "Add halve(x)")
     run(

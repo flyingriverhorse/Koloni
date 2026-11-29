@@ -18,7 +18,7 @@ import zipfile
 
 import pytest
 
-from app.schemas import SkillIn
+from app.shapes.schemas import SkillIn
 
 if "upload" not in SkillIn.model_fields:
     pytest.skip("slice 45b is not built yet", allow_module_level=True)  # written before the code

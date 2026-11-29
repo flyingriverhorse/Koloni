@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
-from app.model_agy import AgyClient, asked_as
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
@@ -397,7 +397,7 @@ def test_a_kolonis_tool_it_was_not_offered_is_refused_by_its_hook_even_at_full_a
     hooked_app, wait_run, project_dir
 ):
     # (B-310: named as KOLONİ's own, but not among this run's: refused whichever server has it)
-    from app.model_agy import NOT_OFFERED
+    from app.llm.model_agy import NOT_OFFERED
 
     client, provider = hooked_app([{"koloni": "not_offered", "args": {"x": 1}}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)  # at Full auto
@@ -412,7 +412,7 @@ def test_a_kolonis_tool_it_was_not_offered_is_refused_by_its_hook_even_at_full_a
 def test_a_kolonis_tool_it_was_not_offered_is_refused_through_its_wrapper_too(
     hooked_app, wait_run, project_dir
 ):
-    from app.model_agy import NOT_OFFERED
+    from app.llm.model_agy import NOT_OFFERED
 
     client, provider = hooked_app(
         [{"koloni": "not_offered", "args": {"x": 1}, "wrapped": True}, {"say": "ok"}]
@@ -648,12 +648,12 @@ def test_no_key_or_port_is_on_a_command_line_or_in_the_environment(
 def test_a_path_with_a_space_goes_through_a_cmd_wrapper(
     hooked_app, wait_run, project_dir, tmp_path, monkeypatch
 ):
-    import app.agy_hook
+    import app.llm.agy_hook
 
     spaced = tmp_path / "with space" / "agy_hook.py"
     spaced.parent.mkdir()
-    shutil.copy(app.agy_hook.__file__, spaced)
-    monkeypatch.setattr(app.agy_hook, "__file__", str(spaced))
+    shutil.copy(app.llm.agy_hook.__file__, spaced)
+    monkeypatch.setattr(app.llm.agy_hook, "__file__", str(spaced))
     client, provider = hooked_app(
         [run_command("python made.py", touches={"made.txt": "x"}), {"say": "ok"}]
     )
@@ -691,7 +691,7 @@ def test_a_home_whose_path_has_a_space_or_a_letter_beyond_ascii_works(
 def test_a_hook_script_whose_path_has_a_letter_beyond_ascii_is_started_by_its_short_name(
     hooked_app, wait_run, project_dir, tmp_path, monkeypatch
 ):
-    import app.agy_hook
+    import app.llm.agy_hook
 
     placed = tmp_path / "Masaüstü" / "agy_hook.py"
     placed.parent.mkdir()
@@ -705,8 +705,8 @@ def test_a_hook_script_whose_path_has_a_letter_beyond_ascii_is_started_by_its_sh
         pytest.skip(
             "this volume makes no 8.3 names (a CI runner's D:): KOLONİ rightly refuses there"
         )
-    shutil.copy(app.agy_hook.__file__, placed)
-    monkeypatch.setattr(app.agy_hook, "__file__", str(placed))
+    shutil.copy(app.llm.agy_hook.__file__, placed)
+    monkeypatch.setattr(app.llm.agy_hook, "__file__", str(placed))
     client, provider = hooked_app(
         [run_command("python made.py", touches={"made.txt": "x"}), {"say": "ok"}]
     )
@@ -822,7 +822,7 @@ def test_a_listing_is_harmless_only_of_kolonis_server_and_another_servers_tool_i
 
 
 def test_agys_wrapper_is_kolonis_tool_only_when_it_names_kolonis_server_and_one_tool():
-    from app.model_agy import unwrapped
+    from app.llm.model_agy import unwrapped
 
     assert (
         unwrapped(
@@ -848,7 +848,7 @@ def test_agys_wrapper_is_kolonis_tool_only_when_it_names_kolonis_server_and_one_
 
 
 def test_only_a_definition_with_one_link_in_this_runs_own_folder_is_its_own(tmp_path):
-    from app.model_agy import own_definition
+    from app.llm.model_agy import own_definition
 
     home = tmp_path / "agy-1"
     (home / ".gemini" / "config").mkdir(parents=True)
@@ -867,7 +867,7 @@ def test_only_a_definition_with_one_link_in_this_runs_own_folder_is_its_own(tmp_
 
 def test_natively_a_wrapper_is_kolonis_only_as_its_hook_judged_it():
     # (its stream's parameters say koloni, but its hook let it through as no tool of KOLONİ's)
-    from app.model_agy import _Bridged, _Hooked
+    from app.llm.model_agy import _Bridged, _Hooked
 
     bridged, hooked = _Bridged(frozenset({"read_backlog"})), _Hooked()
     hooked.steps["agy_3"] = True

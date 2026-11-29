@@ -9,8 +9,9 @@ import time
 
 import pytest
 
-from app import copies, git
+from app import git
 from app.agent import BRANCH_ON_YOURS, BRANCH_OVER_YOURS, FROM_HEAD, PR_SNAPSHOT, TAKEN_IN_FIRST
+from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
 from tests.test_backlog_auto import worked

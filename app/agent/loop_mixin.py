@@ -18,19 +18,6 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, or_, select
 
-from app import (
-    away,
-    backlog,
-    cli_surface,
-    earlier,
-    injection,
-    knowledge,
-    knows,
-    project_map,
-    raw,
-    team_requests,
-    web,
-)
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -49,8 +36,10 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.limits import classify
-from app.model_client import (
+from app.judge import injection
+from app.llm import cli_surface, raw
+from app.llm.limits import classify
+from app.llm.model_client import (
     ModelClient,
     ModelInfo,
     ModelUnavailable,
@@ -59,13 +48,18 @@ from app.model_client import (
     ToolCallRequest,
     provider_call_id,
 )
-from app.model_session import CliSessionClient, SessionStop
-from app.providers import mode_of
-from app.roles import LEARN, LOOKUP, find_role, shown_name
-from app.serialize import agent_out, message_out, run_out
-from app.team import ClosedToAgents, quoted, tier_of
-from app.tools import ToolError
-from app.workspace import in_scratch
+from app.llm.model_session import CliSessionClient, SessionStop
+from app.llm.providers import mode_of
+from app.memory import earlier, knowledge, knows
+from app.nights import away
+from app.shapes.serialize import agent_out, message_out, run_out
+from app.teams import team_requests
+from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
+from app.teams.team import ClosedToAgents, quoted, tier_of
+from app.todo import backlog
+from app.toolbox import web
+from app.toolbox.tools import ToolError
+from app.workspace import in_scratch, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -174,7 +168,7 @@ NO_COPY_FOR_A_SIDE = (
     "the project could not be copied (too big, or a file of it could not be read): a side "
     "of a comparison works only in a copy of its own, and changed nothing"
 )
-# A job of a night's run while the user is away (slice 106, `app.away`): its one copy.
+# A job of a night's run while the user is away (slice 106, `app.nights.away`): its one copy.
 NO_COPY_FOR_A_JOB = (
     "the project could not be copied (too big, or a file of it could not be read): a job "
     "while you're away works only in a copy of its own, and changed nothing"

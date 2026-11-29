@@ -18,15 +18,15 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import catalog, limits, models_dev
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
-from app.copilot_offers import offered_names
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
-from app.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
-from app.model_cli import HOMES
-from app.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
-from app.providers import (
+from app.llm import catalog, limits, models_dev
+from app.llm.copilot_offers import offered_names
+from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
+from app.llm.model_cli import HOMES
+from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
+from app.llm.providers import (
     ANTHROPIC_URL,
     CLAUDE_MODELS,
     CLI_COMMANDS,
@@ -47,8 +47,7 @@ from app.providers import (
     looked_down,
     mode_of,
 )
-from app.roles import plain_name
-from app.schemas import (
+from app.shapes.schemas import (
     AvailabilityOut,
     CatalogueFillIn,
     CatalogueFillOut,
@@ -68,6 +67,7 @@ from app.schemas import (
     SuggestIn,
     SuggestOut,
 )
+from app.teams.roles import plain_name
 
 router = APIRouter(prefix="/api/providers", tags=["providers"])
 catalogue_router = APIRouter(prefix="/api/catalog", tags=["providers"])

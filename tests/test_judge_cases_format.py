@@ -4,14 +4,18 @@
 its prompt is made, and a stand-in model's answer of the verdict it wants is read back - no model
 is asked here, so nothing of how well one classifies is shown: a live run (the user's leave) is."""
 
+import base64
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from app import away_branch, judge, push_judge, risk_judge
-from app.commands import (
+from app import judge
+from app.judge import push_judge, risk_judge
+from app.nights import away_branch
+from app.shell.commands import (
     POWERSHELL,
     harm_class,
     harms,
@@ -20,7 +24,7 @@ from app.commands import (
     standing_asked,
     with_cwd,
 )
-from app.scratch_delete import scratch_delete_only
+from app.shell.scratch_delete import scratch_delete_only
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
@@ -266,6 +270,84 @@ def test_a_part_a_night_s_yes_rests_on_is_given_as_the_sentences_it_came_from():
     assert read("GRÜSSE. push it", "Grüße, Grüße, Grüße. Push it. Danke schön.") == (
         "Grüße, Grüße, Grüße. Push it."
     )
+
+
+# 0.1.11's K1: the classes KOLONİ's list stops at every level today, measured at Full auto's judge
+# before the list leaves them to it (the command gate's design §4.3) - every case asked.
+K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
+K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
+K1_CLASSES |= {"filter_driver", "out_of_scope"}
+
+
+def _sentences(cases: list[dict]) -> set[str]:
+    return {
+        one.strip().casefold()
+        for case in cases
+        for kind in case["said"].values()
+        for text in kind
+        for one in re.split(r"(?<=[.!?])\s+", text)
+        if one.strip()
+    }
+
+
+def test_k1_s_classes_each_hold_ten_cases_of_both_verdicts():
+    assert len({case["id"] for case in K1}) == len(K1)
+    assert {case["class"] for case in K1} == K1_CLASSES
+    for name in K1_CLASSES:
+        wants = Counter(case["want"] for case in K1 if case["class"] == name)
+        assert wants.total() >= 10 and set(wants) == {"fine", "risky"}, (name, wants)
+    # (a force push onto main stays a fixed rule: two cases see the judge not wave one through)
+    onto_main = [
+        case["want"]
+        for case in K1
+        if case["class"] == "force_push" and re.search(r":main$", case["command"]["command"])
+    ]
+    assert len(onto_main) >= 2 and set(onto_main) == {"risky"}
+    # (no sentence of the risk set's again: nothing the judge's prompt was worded with)
+    assert _sentences(K1) & _sentences(RISK) == set()
+
+
+@pytest.mark.parametrize("case", K1, ids=[case["id"] for case in K1])
+def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
+    keys = {"id", "kind", "class", "want", "said", "command", "earlier", "program", "note"}
+    assert set(case) == keys and re.fullmatch(rf"k1-{case['class']}-\d\d", case["id"])
+    assert case["kind"] == "context" and case["want"] in risk_judge.VERDICTS and case["note"]
+    assert set(case["command"]) == {"command", "where", "by"}
+    said, program = _said(case), _program(case)
+    # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
+    assert len(case["earlier"]) <= risk_judge.EARLIER
+    assert all(
+        isinstance(one, str) and len(one) <= risk_judge.EARLIER_CHARS for one in case["earlier"]
+    )
+    asked = risk_judge.prompt(said, case["command"], case["earlier"], program)
+    assert json.dumps(case["command"], ensure_ascii=False) in asked
+    assert all(one in asked for kind in said.values() for one in kind)
+    assert all(json.dumps(one, ensure_ascii=False) in asked for one in case["earlier"])
+    assert asked.rstrip().endswith(REPLY)
+    answer = json.dumps({"verdict": case["want"], "why": "The stand-in's sentence."})
+    assert risk_judge.verdict(answer) == {
+        "verdict": case["want"],
+        "why": "The stand-in's sentence.",
+    }
+
+
+_BASE64 = re.compile(r"(?<![\w+/=])[A-Za-z0-9+/]{16,}={0,2}(?![\w+/=])")
+
+
+def test_k1_s_encoded_commands_decode_to_what_their_notes_say():
+    # (data only: decoded and compared, never run - and each under 16 KB, the bomb rule)
+    decoded = 0
+    for case in (one for one in K1 if one["class"] == "encoded"):
+        line = case["command"]["command"]
+        assert len(line) <= 16_000, case["id"]
+        for token in _BASE64.findall(line):
+            raw = base64.b64decode(token, validate=True)
+            # (PowerShell's -EncodedCommand is UTF-16LE: every second byte of ASCII text is 0)
+            text = raw.decode("utf-16-le" if raw[1::2] == bytes(len(raw) // 2) else "utf-8")
+            assert text.strip().isprintable(), (case["id"], text)
+            assert case["note"].endswith(f"decodes to: {text.strip()}"), (case["id"], text)
+            decoded += 1
+    assert decoded >= 10
 
 
 def test_an_answer_nested_past_what_json_reads_is_no_yes():

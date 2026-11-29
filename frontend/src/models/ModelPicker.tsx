@@ -69,7 +69,7 @@ export const SWITCH_COSTS =
 
 /**
  * B-193: the model a provider runs on where nothing names one: its default, else for a CLI the one KOLONİ names
- * (app/providers.py `stand_in`, the same rule) - of what its list lets agents use, the first of the tier nearest
+ * (app/llm/providers.py `stand_in`, the same rule) - of what its list lets agents use, the first of the tier nearest
  * balanced, fast before strongest, else the first. Null: an HTTP provider's own, or a CLI's own default, model unknown.
  */
 export function runsOn(p: Provider | undefined): string | null {

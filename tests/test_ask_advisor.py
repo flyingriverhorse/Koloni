@@ -8,8 +8,9 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app import advisor, injection
 from app.db.models import OwnRequest
+from app.judge import injection
+from app.toolbox import advisor
 from tests.conftest import Gate
 from tests.keyed import NO_ORIGIN, OWN
 from tests.test_background_spawn import tool_result

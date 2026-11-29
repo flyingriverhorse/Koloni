@@ -20,7 +20,7 @@ export interface Near {
 export const nearOf = (limits: Limits): Window[] =>
   limits.windows.filter(w => !w.stale && w.used_percent !== null && w.used_percent >= NEAR_AT)
 
-/** A window a plan's step down reads (app/limits.py `plan_used`): the whole account's - Codex's unnamed ones, Claude
+/** A window a plan's step down reads (llm/limits.py `plan_used`): the whole account's - Codex's unnamed ones, Claude
  *  Code's 5 hours and week, Copilot's premium requests - not one model's week, agy's groups or Copilot's chat. */
 export const stepsDown = (w: Window) =>
   w.name === null || ['five_hour', 'seven_day', 'premium requests'].includes(w.name)
@@ -66,7 +66,7 @@ export function balance(written: string): string {
   return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (rest ? `.${rest.slice(0, 2)}` : '')
 }
 
-/** What an OpenAI-compatible server says of itself where it says nothing of its limits (app/limits.py NO_PLAN): no row. */
+/** What an OpenAI-compatible server says of itself where it says nothing of its limits (llm/limits.py NO_PLAN): no row. */
 export const NO_PLAN = 'a model server does not say what is left of a plan'
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })

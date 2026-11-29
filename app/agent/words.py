@@ -3,10 +3,10 @@
 A constant only one module reads lives in that module; one read by several lives here, once.
 """
 
-from app.command_runner import CARRY_ON
-from app.commands import CANARY
-from app.roles import LOOKUP
-from app.tools import READ_TOOLS, WRITE_TOOLS
+from app.shell.command_runner import CARRY_ON
+from app.shell.commands import CANARY
+from app.teams.roles import LOOKUP
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 

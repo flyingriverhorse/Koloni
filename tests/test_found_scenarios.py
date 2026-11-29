@@ -8,10 +8,10 @@ from dataclasses import replace
 
 import pytest
 
-from app import proof
 from app.agent import found_mixin
+from app.checked import proof
 from app.db.models import Project
-from app.model_client import StepResult
+from app.llm.model_client import StepResult
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -471,7 +471,7 @@ def test_an_agents_basetemp_outside_waits_on_its_card_and_is_never_adopted(
     # (K-okuyucu-3: pytest empties the folder given as --basetemp - outside the project it is a
     # delete, asked at every level, Full auto too. Run on the user's yes, it is still more than a
     # plain test line: never adopted as the project's.)
-    from app.commands import BASETEMP
+    from app.shell.commands import BASETEMP
     from tests.test_agent_writes import wait_status
 
     line = "python -m pytest --basetemp=../outside"
@@ -666,7 +666,7 @@ def test_a_save_sets_its_own_folder_alone_and_never_over_one_made_meanwhile(
     from types import SimpleNamespace
 
     from app.agent.memory_mixin import MemoryMixin
-    from app.proof import TestRun
+    from app.checked.proof import TestRun
 
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]

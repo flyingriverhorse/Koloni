@@ -160,7 +160,7 @@ def test_an_upload_changed_since_its_preview_is_not_added(client):
 
 
 def test_a_skill_that_cannot_be_written_whole_leaves_nothing_behind(client, settings, monkeypatch):
-    from app import skills
+    from app.extensions import skills
 
     monkeypatch.setattr(skills, "new_id", lambda: "fixed")
     folder = settings.runtime_root / "skills" / "fixed"

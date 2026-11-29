@@ -5,8 +5,8 @@ it is pointed at), and the card says what it is: a file the line may read or loa
 
 import pytest
 
-from app.cards import PLANTED, PLANTED_READ
-from app.command_runner import _planted
+from app.shell.cards import PLANTED, PLANTED_READ
+from app.shell.command_runner import _planted
 from tests.test_proof_style import _copy_db
 
 TSC = "node_modules/typescript/bin/tsc"

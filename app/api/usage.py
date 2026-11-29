@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import null, select, union_all
 from sqlalchemy.orm import Session
 
-from app import catalog, models_dev
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Agent, Conversation, OwnRequest, Price, Project, Provider, Run
-from app.providers import HTTP_KINDS
-from app.roles import LEAD, find_role, shown_name
-from app.schemas import BudgetOut, CataloguePriceOut, PriceIn, PriceOut
-from app.schemas_usage import UsageOut
+from app.llm import catalog, models_dev
+from app.llm.providers import HTTP_KINDS
+from app.shapes.schemas import BudgetOut, CataloguePriceOut, PriceIn, PriceOut
+from app.shapes.schemas_usage import UsageOut
+from app.teams.roles import LEAD, find_role, shown_name
 
 router = APIRouter(prefix="/api", tags=["usage"])
 
@@ -546,7 +546,7 @@ def lead_over_limit(session: Session, conversation: Conversation | None) -> str 
     )
     if session.scalar(limited) is None:
         return None  # (nobody set one: who the Lead runs on is not even looked for)
-    from app.team import would_run  # here: app.team asks this module of a limit
+    from app.teams.team import would_run  # here: app.teams.team asks this module of a limit
 
     # shortcut: the Lead as it opens; one whose model follows the message (`lead_auto`) may
     # then move to another provider - it is asked of the one it opens on.

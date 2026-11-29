@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.model_native import ClaudeNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_native import ClaudeNativeClient
-from app.model_session import ClaudeSessionClient
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
@@ -1283,7 +1283,7 @@ def test_native_claude_code_starts_without_the_users_own_setup_unless_the_provid
 
 def test_own_setup_is_a_setting_of_claude_code_only_and_reaches_its_native_client(settings):
     from app.db.models import Provider
-    from app.providers import Providers, check_options
+    from app.llm.providers import Providers, check_options
 
     assert check_options("claude_cli", {"own_setup": True}, False) == {"own_setup": True}
     for off in (None, {}, {"own_setup": False}, {"own_setup": None}):
@@ -1308,7 +1308,7 @@ def test_own_setup_is_a_setting_of_claude_code_only_and_reaches_its_native_clien
 def test_claude_code_natively_is_told_to_answer_in_the_users_language_after_its_own_sub_agents():
     # (Live, B-136's run: a Turkish question got its last answer in English, after its background
     # sub-agent's English report - the session Lead is told the user's language in its instructions.)
-    from app.model_native import CLAUDE_RULES
+    from app.llm.model_native import CLAUDE_RULES
 
     assert (
         "in the\nlanguage of the last user message of the conversation, even after a sub-agent"
@@ -1341,7 +1341,7 @@ def test_a_model_picked_between_turns_runs_the_next_turn_with_the_whole_chat(
 ):
     # No CLI session outlives a turn (`--no-session-persistence`): the next turn is a new
     # Claude Code on the model picked now, given the chat so far as every turn is.
-    from app.providers import Providers
+    from app.llm.providers import Providers
 
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
     plan.write_text(
@@ -1650,7 +1650,7 @@ def test_a_role_the_model_writes_into_its_own_sub_agent_is_not_kept(
 
 
 def test_a_roles_tools_as_claude_codes_own_and_its_name_there():
-    from app.model_native import claude_tools, inside_name
+    from app.llm.model_native import claude_tools, inside_name
 
     assert claude_tools(
         ["read_file", "write_file", "run_command", "web_search", "spawn_agent"], ("run", "search")

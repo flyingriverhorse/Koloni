@@ -5,7 +5,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers, QueryParams
 
-from app import views
+from app.workspace import views
 
 
 def get_session(request: Request) -> Iterator[Session]:

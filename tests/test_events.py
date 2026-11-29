@@ -79,7 +79,7 @@ async def test_the_page_listens_for_every_event_the_server_sends():
     import re
     from pathlib import Path
 
-    from app import project_notes
+    from app.memory import project_notes
 
     root = Path(__file__).parent.parent
     sent = {project_notes.OFFERED}

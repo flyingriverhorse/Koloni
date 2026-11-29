@@ -9,7 +9,7 @@ import struct
 import httpx2
 import pytest
 
-import app.speech as speech
+import app.toolbox.speech as speech
 
 KEY = "AIza-test-key-0123456789"
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}

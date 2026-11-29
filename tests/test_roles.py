@@ -1,6 +1,6 @@
 import pytest
 
-from app.roles import (
+from app.teams.roles import (
     ALL_TOOLS,
     BROWSER,
     BUILTIN_ROLES,
@@ -337,7 +337,7 @@ def test_role_changes_need_an_allowed_origin(client):
 def test_no_role_can_be_named_so_that_it_reads_as_the_user():
     import pytest as _pytest
 
-    from app.roles import check_name
+    from app.teams.roles import check_name
 
     for name in ("You", "the  user", "User", "KOLONI"):
         with _pytest.raises(ValueError, match="cannot be a role's name"):
@@ -350,7 +350,7 @@ def test_two_old_names_that_read_alike_open_neither_in_the_others_place(tmp_path
 
     from app.db.models import Role
     from app.db.session import make_engine, upgrade_db
-    from app.roles import find_role
+    from app.teams.roles import find_role
 
     db = tmp_path / "r.db"
     upgrade_db(db)
@@ -373,7 +373,7 @@ CORE_ROLES = ("Coder", "Tester", "Reviewer", "Debugger", "Security reviewer")
 
 
 def test_core_roles_lock_tools_their_built_in_role_has():
-    from app.roles import CORE
+    from app.teams.roles import CORE
 
     # (Reset gives a built-in role its spec's tools: they must hold what is locked.)
     assert tuple(CORE) == CORE_ROLES
@@ -481,7 +481,7 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
     beside them; a role of the user's own keeps to them, none opens only in teams it may not
     pick, and Manual keeps to the teams as before."""
     from app.db.models import Role, Team
-    from app.roles import Door, closed
+    from app.teams.roles import Door, closed
 
     web, quality = (
         Team(name="Web app", lead_may_pick=True),

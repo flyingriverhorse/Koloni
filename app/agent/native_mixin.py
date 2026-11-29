@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
-from app import copies, koloni
 from app.agent.cards import (
     _asked_about,
     _changes_nothing,
@@ -35,12 +34,12 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.copilot_own_agents import copilot_tools, with_own_calls
 from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now, settings_of
-from app.delivery import UNKNOWN, Delivery
-from app.limits import CLI_HOMES
-from app.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
-from app.model_native import (
+from app.llm.copilot_own_agents import copilot_tools, with_own_calls
+from app.llm.delivery import UNKNOWN, Delivery
+from app.llm.limits import CLI_HOMES
+from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
+from app.llm.model_native import (
     COPILOT_SESSIONS,
     PATCH_MAY_RUN,
     SESSION_FULL,
@@ -55,13 +54,13 @@ from app.model_native import (
     forget_session,
     inside_name,
 )
-from app.model_session import SessionResult
-from app.project_view import ProjectView
-from app.project_view import standing as standing_files
-from app.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
-from app.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
-from app.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import Outside, Workspace, WorkspaceError, opened
+from app.llm.model_session import SessionResult
+from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
+from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
+from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
+from app.workspace.project_view import ProjectView
+from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

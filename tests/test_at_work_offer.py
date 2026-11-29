@@ -5,9 +5,9 @@ and one named anyway is refused: no row noted, no advisor asked, no plan shown."
 
 from sqlalchemy import select
 
-from app import advisor
 from app.db.turn_models import NotedDecision
-from app.tools_at_work import NOT_OPEN
+from app.toolbox import advisor
+from app.toolbox.tools_at_work import NOT_OPEN
 from tests.keyed import OWN
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

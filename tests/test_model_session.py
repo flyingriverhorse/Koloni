@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from app import model_session
-from app.model_client import ModelUnavailable, OwnStop
-from app.model_session import (
+from app.llm import model_session
+from app.llm.model_client import ModelUnavailable, OwnStop
+from app.llm.model_session import (
     SECOND_BRIDGE,
     ClaudeSessionClient,
     CopilotSessionClient,
@@ -20,7 +20,7 @@ from app.model_session import (
     bridge_file,
     build_session_prompt,
 )
-from app.tools import TOOL_SCHEMAS
+from app.toolbox.tools import TOOL_SCHEMAS
 from tests.test_model_cli import alive, soon
 
 pytestmark = pytest.mark.anyio

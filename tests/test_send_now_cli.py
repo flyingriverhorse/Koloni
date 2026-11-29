@@ -8,9 +8,9 @@ never sent again."""
 
 import pytest
 
-from app import model_native
 from app.agent import STEERED, USER_TOLD
 from app.agent.words import WORD_MAYBE_UNREAD
+from app.llm import model_native
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)

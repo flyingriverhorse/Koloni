@@ -8,9 +8,11 @@ interrupted comes back as a card: Apply puts it in the project, Discard removes 
 
 import pytest
 
-import app.copies
+import app.workspace.copies
 
-if not hasattr(app.copies, "BASE_FILE"):  # written before the code: skipped until it exists
+if not hasattr(
+    app.workspace.copies, "BASE_FILE"
+):  # written before the code: skipped until it exists
     pytest.skip("slice 19c is not built yet", allow_module_level=True)
 
 from app.config import load_settings  # noqa: E402
@@ -112,7 +114,9 @@ def test_after_a_restart_the_kept_work_can_be_put_in_the_project(settings_env, p
         assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
         assert [f["status"] for f in snap["file_changes"]] == ["applied"]
         assert not list(
-            app.copies.folder(load_settings(settings_env).runtime_root, project_dir).iterdir()
+            app.workspace.copies.folder(
+                load_settings(settings_env).runtime_root, project_dir
+            ).iterdir()
         )
         # and it is taken once
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
@@ -141,7 +145,9 @@ def test_after_a_restart_discard_removes_the_kept_folder_and_nothing_else(
         assert not (project_dir / "a.txt").exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
         assert not list(
-            app.copies.folder(load_settings(settings_env).runtime_root, project_dir).iterdir()
+            app.workspace.copies.folder(
+                load_settings(settings_env).runtime_root, project_dir
+            ).iterdir()
         )
     # the next start has nothing left to offer
     with again(settings_env) as client:

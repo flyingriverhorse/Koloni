@@ -3,8 +3,8 @@
 import time
 from dataclasses import replace
 
-from app import model_native
-from app.model_client import ModelUnavailable
+from app.llm import model_native
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import root_test

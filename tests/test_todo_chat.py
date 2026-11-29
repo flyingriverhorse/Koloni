@@ -6,9 +6,9 @@ everything and Away only hold it."""
 import pytest
 from sqlalchemy import select
 
-from app import backlog
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, BacklogTask, Conversation, Message, Run, now
+from app.todo import backlog
 from tests.test_backlog import agent, setup
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text

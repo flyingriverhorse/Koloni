@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Discussion
-from app.schemas import DiscussionOut, DiscussionPostIn, DiscussionPostOut
-from app.serialize import discussion_out
+from app.shapes.schemas import DiscussionOut, DiscussionPostIn, DiscussionPostOut
+from app.shapes.serialize import discussion_out
 
 router = APIRouter(prefix="/api", tags=["discussions"], dependencies=[Depends(require_origin)])
 

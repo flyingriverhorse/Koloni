@@ -12,17 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app import (
-    advisor,
-    ci_checks,
-    git,
-    injection,
-    masking,
-    model_native,
-    pr_feedback,
-    preference_words,
-    push_judge,
-)
+from app import git
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
@@ -30,15 +20,20 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.judge_mixin import words_of_the_turn
 from app.agent.proof_mixin import Proof
 from app.agent.together_mixin import TogetherMixin
+from app.checked import ci_checks
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
-from app.model_client import OwnStop
-from app.providers import ask_once
-from app.roles import LEAD, find_role
-from app.serialize import message_out
-from app.team import quoted, would_run
-from app.tools import ToolError
-from app.tools_at_work import (
+from app.judge import injection, masking, push_judge
+from app.llm import model_native
+from app.llm.model_client import OwnStop
+from app.llm.providers import ask_once
+from app.memory import preference_words
+from app.shapes.serialize import message_out
+from app.teams.roles import LEAD, find_role
+from app.teams.team import quoted, would_run
+from app.toolbox import advisor, pr_feedback
+from app.toolbox.tools import ToolError
+from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,

@@ -14,11 +14,11 @@ import httpx2
 import pytest
 from sqlalchemy.exc import OperationalError
 
-import app.limits
+import app.llm.limits
 from app.config import load_settings
 from app.db.models import Provider
 from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.limits import (
+from app.llm.limits import (
     Limits,
     account,
     another_account,
@@ -28,12 +28,12 @@ from app.limits import (
     of_claude,
     of_codex,
 )
+from app.llm.model_cli import ClaudeCliClient
+from app.llm.model_client import ModelUnavailable, OwnStop, _describe
+from app.llm.model_native import ClaudeNativeClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.providers import Providers
 from app.main import create_app
-from app.model_cli import ClaudeCliClient
-from app.model_client import ModelUnavailable, OwnStop, _describe
-from app.model_native import ClaudeNativeClient
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
-from app.providers import Providers
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -112,7 +112,7 @@ async def test_the_time_codex_has_starts_before_it_does(monkeypatch):
         return ["app-server"]
 
     monkeypatch.delenv("FAKE_APP_SERVER", raising=False)
-    monkeypatch.setattr(app.limits._AppServer, "_arguments", slow)
+    monkeypatch.setattr(app.llm.limits._AppServer, "_arguments", slow)
     with pytest.raises(TimeoutError):
         await app_server(None, 0.5, launcher=FAKE_CODEX)
 
@@ -124,7 +124,7 @@ async def test_asked_twenty_times_at_once_codex_is_started_once(monkeypatch, tmp
     async def stand_in(executable, timeout, home=None):
         return await app_server(executable, 20, launcher=FAKE_CODEX)
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     limits, codex = Limits(), Provider(id="c", name="Codex", kind="codex_cli")
     told = await asyncio.gather(*(limits.read(codex) for _ in range(20)))
     assert [reading["plan"] for reading in told] == ["pro"] * 20
@@ -148,7 +148,7 @@ async def test_a_read_that_fails_leaves_the_last_good_one_with_its_time(monkeypa
             raise told
         return told
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     limits, codex = Limits(), Provider(id="c", name="Codex", kind="codex_cli")
     good = await limits.read(codex)
     assert good["windows"][0]["used_percent"] == 7 and not good.get("failed")
@@ -622,7 +622,7 @@ async def test_a_kept_reading_is_not_unsaid_after_a_restart(tmp_path, monkeypatc
             raise told
         return told
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     good = await before.read(codex)
 
     after = Limits(factory)
@@ -652,7 +652,7 @@ async def test_a_limit_codex_said_was_reached_is_not_reached_once_its_window_has
     async def stand_in(executable, timeout, home=None):
         return given.pop(0)
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     for resets, reached in ((RESETS, True), (int(time.time()) - 5, False)):
         told = told_by_codex(resets)
         told["rateLimits"]["rateLimitReachedType"] = "primary"
@@ -692,7 +692,7 @@ def test_an_account_with_nothing_kept_is_looked_for_once(tmp_path):
     limits = Limits(lambda: opened.append(1) or factory())
     local = Provider(id="l", name="Local", kind="openai_compat")
     for _ in range(3):
-        assert limits.last(local) == {"unknown": app.limits.NO_PLAN}
+        assert limits.last(local) == {"unknown": app.llm.limits.NO_PLAN}
     assert len(opened) == 1
 
 
@@ -709,7 +709,7 @@ async def test_a_reading_that_cannot_be_saved_is_kept_in_memory_and_said_in_the_
     async def stand_in(executable, timeout, home=None):
         return told_by_codex(RESETS)
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     limits = Limits(broken)
     claude = Provider(id="p", name="Claude", kind="claude_cli")
     codex = Provider(id="c", name="Codex", kind="codex_cli", executable="C:/secret/codex.exe")
@@ -717,7 +717,7 @@ async def test_a_reading_that_cannot_be_saved_is_kept_in_memory_and_said_in_the_
     assert limits.last(claude)["windows"][0]["used_percent"] == 99
     # "Check now" answers what was read, not an error.
     assert (await limits.read(codex))["plan"] == "pro"
-    said = [r.getMessage() for r in caplog.records if r.name == "app.limits"]
+    said = [r.getMessage() for r in caplog.records if r.name == "app.llm.limits"]
     assert said == [
         f"the last limits reading of a {kind} could not be saved: OperationalError"
         for kind in ("claude_cli", "codex_cli")
@@ -781,7 +781,7 @@ def test_an_unknown_provider_has_no_limits(make_client):
 )
 def test_a_failure_is_classed_from_the_providers_own_words(said, failure):
     assert classify(ModelUnavailable(said)) == (failure, None)
-    assert failure in app.limits.FAILURES
+    assert failure in app.llm.limits.FAILURES
 
 
 @pytest.mark.parametrize(
@@ -875,7 +875,7 @@ def failing_coder(make_client, project_dir, error, monkeypatch=None, codex_used=
         async def answers(executable, timeout, home=None):
             return told_by_codex(RESETS, used=codex_used)
 
-        monkeypatch.setattr(app.limits, "app_server", answers)
+        monkeypatch.setattr(app.llm.limits, "app_server", answers)
         codex = provider(client, "codex_cli", "Codex")
         assert client.patch(f"/api/providers/{codex}", json={"for_agents": True}).status_code == 200
         assert client.post(f"/api/providers/{codex}/limits/check").json()["plan"] == "pro"
@@ -883,7 +883,7 @@ def failing_coder(make_client, project_dir, error, monkeypatch=None, codex_used=
         async def never(executable, timeout, home=None):
             raise AssertionError("Codex is not asked when an agent fails")
 
-        monkeypatch.setattr(app.limits, "app_server", never)
+        monkeypatch.setattr(app.llm.limits, "app_server", never)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
@@ -1131,13 +1131,13 @@ def reading(minutes, used=50.0, resets=SOON):
 def test_a_failure_is_in_a_long_or_short_window_or_needs_a_sign_in(
     failure, error, resets, read, said
 ):
-    assert app.limits.window(failure, error, resets, read) == said
+    assert app.llm.limits.window(failure, error, resets, read) == said
 
 
 def test_a_limit_whose_reset_is_a_day_or_more_away_is_a_long_window_whatever_its_words():
     later = datetime.now(UTC) + timedelta(days=2)
     assert (
-        app.limits.window("rate_limited", "model server returned 429: slow down", later, {})
+        app.llm.limits.window("rate_limited", "model server returned 429: slow down", later, {})
         == "long"
     )
 
@@ -1150,7 +1150,7 @@ def test_codexs_plan_is_read_in_a_providers_own_folder(client, monkeypatch):
         asked.append(home)
         return {"rateLimits": {"primary": {"usedPercent": 10, "windowDurationMins": 300}}}
 
-    monkeypatch.setattr(app.limits, "app_server", stand_in)
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
     made = client.post(
         "/api/providers",
         headers={"Origin": "http://127.0.0.1:8790"},

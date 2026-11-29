@@ -11,12 +11,12 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-from app import copies
-from app.board import PUSHED
 from app.config import load_settings
+from app.llm.model_client import ToolCallRequest
+from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from app.model_client import ToolCallRequest
-from app.model_native import CodexNativeClient
+from app.teams.board import PUSHED
+from app.workspace import copies
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
@@ -718,7 +718,7 @@ def test_codex_is_asked_to_wait_for_kolonis_tools_and_to_keep_them_on(
 
 
 def test_the_project_view_does_not_leave_the_project(tmp_path):
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
 
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -743,7 +743,7 @@ def test_the_project_view_does_not_leave_the_project(tmp_path):
 
 
 def test_the_project_view_reports_from_its_second_look_on(tmp_path):
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
 
     view = ProjectView(tmp_path)  # nothing there yet
     (tmp_path / "new.py").write_bytes(b"x\n")
@@ -757,7 +757,7 @@ def test_a_file_koloni_may_not_read_is_named_not_passed_over(
     native_app, wait_run, project_dir, monkeypatch
 ):
     # Codex's sandbox on Windows can create files the user's own account cannot open.
-    from app import project_view
+    from app.workspace import project_view
 
     real = project_view.ProjectView._read
 
@@ -1246,7 +1246,7 @@ def test_a_native_agents_look_never_reads_a_file_take_in_is_half_way_through(tmp
 
     from app.agent.ctx import _Watch
     from app.agent.observe_mixin import ObserveMixin
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
     from tests.conftest import scaled
 
     got = []  # (a look had the folder to itself)
@@ -1322,7 +1322,7 @@ def test_native_codex_speaks_in_a_discussion_step_by_step_and_then_works_nativel
 
     class Both(CodexNativeClient):
         def talker(self):
-            from app.model_cli import CodexCliClient
+            from app.llm.model_cli import CodexCliClient
 
             return CodexCliClient(
                 launcher=STEP_FAKE, timeout=30, env={"FAKE_CLI_PLAN": str(step_plan)}
@@ -1405,7 +1405,7 @@ def test_native_codex_opens_a_discussion_and_speaks_in_it(
 
     class Both(CodexNativeClient):
         def talker(self):
-            from app.model_cli import CodexCliClient
+            from app.llm.model_cli import CodexCliClient
 
             return CodexCliClient(
                 launcher=STEP_FAKE, timeout=30, env={"FAKE_CLI_PLAN": str(step_plan)}

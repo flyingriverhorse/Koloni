@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.db.models import Conversation, ConversationTeam
-from app.tools import ToolError
+from app.toolbox.tools import ToolError
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, teams_of

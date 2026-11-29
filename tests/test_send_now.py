@@ -12,7 +12,7 @@ from dataclasses import replace
 from app.agent.words import LISTEN, STILL_AT_WORK
 from app.api import undo
 from app.db.models import Message, Run
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
@@ -206,7 +206,7 @@ def test_send_now_queues_with_why(make_client, wait_run, project_dir, monkeypatc
     assert why_with(task_id="t1") == "this turn takes no message now (a To-do task's turn)"
     assert why_with(by_user=False) == "this turn takes no message now (not one you started)"
     assert why_with(compare_id="x") == "this turn takes no message now (a comparison)"
-    monkeypatch.setattr("app.away.job_turn", lambda _session, _run: True)
+    monkeypatch.setattr("app.nights.away.job_turn", lambda _session, _run: True)
     assert (
         runner.takes_word(cid, topic)[1]
         == "this turn takes no message now (a job while you were away)"

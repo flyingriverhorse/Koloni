@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from app import proof_try
 from app.agent import try_mixin
 from app.agent.kinds_mixin import KindsMixin
-from app.model_client import StepResult, ToolCallRequest
+from app.checked import proof_try
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_browser import served  # noqa: F401  (a fixture)
@@ -428,7 +428,7 @@ def test_the_dev_server_is_the_nearest_package_jsons_dev_else_start(tmp_path):
 async def test_the_testers_browser_loads_from_its_preview_alone(tmp_path, served):  # noqa: F811
     # (What a page loads by itself too: another of this machine's pages or a project file is not
     # the preview it tries - review of S5b.)
-    from app import browser
+    from app.toolbox import browser
     from app.workspace import Workspace
 
     page = tmp_path / "other.html"

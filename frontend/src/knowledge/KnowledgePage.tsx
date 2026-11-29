@@ -59,12 +59,12 @@ const minutesAgo = (iso: string) => {
         : `${ago(iso)} ago`
 }
 
-// K-bilgi 8: this project's code - its only source (app/knowledge.py CODE), scanned with no model.
+// K-bilgi 8: this project's code - its only source (app/memory/knowledge.py CODE), scanned with no model.
 const CODE = 'code:'
 const isCode = (known: Knowledge) => known.sources.length === 1 && known.sources[0] === CODE
-// KOLONİ's own guide, its docs/ (app/knowledge.py KOLONI_GUIDE): only the learner reads it, only on Learn.
+// KOLONİ's own guide, its docs/ (app/memory/knowledge.py KOLONI_GUIDE): only the learner reads it, only on Learn.
 const KOLONI_GUIDE = 'koloni-guide:'
-// K-bilgi-repo: a repository, cloned on Learn outside the project (app/knowledge.py REPO) - its docs' pages, its code files and its free scan;
+// K-bilgi-repo: a repository, cloned on Learn outside the project (knowledge.py REPO) - its docs' pages, its code files and its free scan;
 // a folder on this machine (LOCAL) is learned the same, read in place.
 const isRepo = (known: Knowledge) => known.sources.some(one => one.startsWith('repo:') || one.startsWith('folder:'))
 type LearnedCode = NonNullable<NonNullable<KnowledgeState['learned']>['code']>

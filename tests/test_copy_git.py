@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from app import copies, git
+from app import git
+from app.workspace import copies
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 IGNORE = "data/*\n!data/.gitkeep\nmodels/\n*.log\n"

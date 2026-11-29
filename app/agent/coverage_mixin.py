@@ -14,10 +14,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app import coverage, proof
 from app.agent.ctx import Ctx
 from app.agent.proof_mixin import SLOT_BUSY
-from app.proof import Row, TestRun
+from app.checked import coverage, proof
+from app.checked.proof import Row, TestRun
 from app.workspace import SCRATCH
 
 if TYPE_CHECKING:

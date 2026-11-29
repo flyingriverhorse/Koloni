@@ -4,7 +4,7 @@ which CLI agents load by themselves - are said on Project settings; the root's o
 import os
 import sys
 
-from app import project_files
+from app.workspace import project_files
 
 
 def _put(root, *paths):

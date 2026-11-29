@@ -5,9 +5,11 @@ run as it was recorded; Stop this task closes the rest, and starts nothing."""
 
 from sqlalchemy import select
 
-from app import away, cards, injection, parked
 from app.db.away_models import Parked
 from app.db.models import Question
+from app.judge import injection
+from app.nights import away, parked
+from app.shell import cards
 from tests.test_agent_writes import edit
 from tests.test_away_park import run
 from tests.test_away_park_questions import ask, says
@@ -277,7 +279,7 @@ def test_stop_this_task_closes_what_waits_and_starts_no_turn(make_client, wait_r
 
 
 def test_try_again_closes_its_parked_rows(make_client, wait_run, project_dir):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _pid, _cid, done = parked_night(
         make_client,

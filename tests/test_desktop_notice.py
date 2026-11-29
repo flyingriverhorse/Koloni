@@ -5,7 +5,7 @@ shown, whatever system runs this."""
 
 import pytest
 
-from app import web
+from app.toolbox import web
 from tests.test_web import SAID, TITLE, powershell
 
 

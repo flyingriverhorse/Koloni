@@ -432,8 +432,8 @@ def test_a_test_wrong_round_is_read_by_the_reviewer(
 
 
 def test_s7s_failed_row_is_no_stronger_pass():
-    from app import proof
     from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     run = proof.TestRun(CHECK, ".", True)
     held = Proof()
@@ -568,7 +568,7 @@ def test_until_it_passes_a_stronger_models_rounds_stop_where_they_make_no_progre
     # (k-canli-016: the first model's answer to its round changed nothing - no progress: the
     # rounds stop and the strongest tier is handed the fix; its own round leaves the same test
     # failing - it stops there too, never 20 rounds of the same failure.)
-    from app import proof
+    from app.checked import proof
 
     texts, _snap, executor = one_tier(
         team,
@@ -594,7 +594,7 @@ def test_until_it_passes_one_ceiling_holds_the_turns_rounds_and_the_stronger_one
 ):  # noqa: F811
     # (A stronger model that keeps making progress is held to the ceiling with the first model's
     # rounds - 1 here, 20 in use -, and no tier more is tried after it: never 20 rounds a tier.)
-    from app import proof
+    from app.checked import proof
     from tests.test_proof_until_scenarios import fails
 
     monkeypatch.setattr(proof, "UNTIL_CEILING", 1)

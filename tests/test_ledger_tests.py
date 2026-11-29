@@ -9,7 +9,7 @@ pytest`) - never a narrower one (a path, `-k`, `::`)."""
 
 import pytest
 
-from app import ledger
+from app.checked import ledger
 from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory
 from tests.conftest import migrated_copy

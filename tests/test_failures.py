@@ -7,8 +7,9 @@ import sys
 
 import pytest
 
-from app import failures, injection
-from app.failures import Failure
+from app.checked import failures
+from app.checked.failures import Failure
+from app.judge import injection
 from tests.conftest import scaled
 
 PYTEST = "python -m pytest"
@@ -850,7 +851,7 @@ def test_a_long_hostile_output_is_read_in_little_time():
     # (The bomb rule: ≤ 16 KB at a time of lines that almost match each pattern, in a child process
     # with a time limit.)
     code = (
-        "import time; from app import failures\n"
+        "import time; from app.checked import failures\n"
         "outputs = [\n"
         "    'FAILED ' + 'x - ' * 4000,\n"
         "    ('FAILED [' + 'a - ' * 120 + '\\n') * 30,\n"

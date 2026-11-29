@@ -262,8 +262,8 @@ def test_a_teams_lead_with_no_model_of_its_own_runs_on_the_chats(team, project_d
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     from app.db.models import Conversation
-    from app.roles import find_role
-    from app.team import would_run
+    from app.teams.roles import find_role
+    from app.teams.team import would_run
 
     with client.app.state.session_factory() as session:
         chat = session.get_one(Conversation, cid)
@@ -284,8 +284,8 @@ def test_a_model_picked_for_a_teams_lead_is_held_to_no_tier_rule_as_the_leads(te
     _local, fast_id = tiered(team, client)
     role_tier(client, "Coder", "conversation")
     from app.db.models import Provider
-    from app.roles import find_role
-    from app.team import outside_rule
+    from app.teams.roles import find_role
+    from app.teams.team import outside_rule
 
     with client.app.state.session_factory() as session:
         fast = session.get_one(Provider, fast_id)

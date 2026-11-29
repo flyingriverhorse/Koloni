@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN, Deliveries, Delivery, steer_asked
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Deliveries, Delivery, steer_asked
 
 
 def outcomes(*sent: Delivery) -> list:

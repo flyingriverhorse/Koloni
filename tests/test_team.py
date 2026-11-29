@@ -723,7 +723,7 @@ def test_a_note_to_an_agent_that_cannot_message_says_nothing_of_answering(
 
 
 def test_a_model_name_a_server_made_up_cannot_add_lines_to_the_list():
-    from app.tools import who_line
+    from app.toolbox.tools import who_line
 
     line = who_line(
         "Coder",

@@ -10,8 +10,8 @@ from alembic import command
 
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.config import load_settings
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.main import create_app
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_migration_0002 import _config
@@ -469,7 +469,7 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
         assert token not in made.text
         listed = client.get(f"/api/providers/{body['id']}/models").json()
         # GitHub's models as the catalogue knows them (models.dev's)
-        from app.catalog import models_for
+        from app.llm.catalog import models_for
 
         known = [row["name"] for row in models_for("copilot_cli")]
         assert listed == {"models": known, "note": None}
@@ -511,7 +511,7 @@ def test_offline_is_on_unless_it_was_switched_off_and_survives_other_changes(cli
 def test_a_model_server_that_answers_oddly_is_a_note_not_a_crash(client, monkeypatch):
     import httpx2
 
-    from app import model_client
+    from app.llm import model_client
 
     made = client.post(
         "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
@@ -582,7 +582,7 @@ HEADLESS = [sys.executable, str(Path(__file__).with_name("fake_copilot_headless.
 
 @pytest.fixture
 def copilot_native(settings_env, tmp_path):
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     opened = []
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
@@ -901,7 +901,7 @@ def test_copilot_with_p_its_talker_too_puts_the_tokens_it_reports_on_record(
 
 
 def test_in_a_discussion_native_copilot_speaks_as_a_session():
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     native = CopilotNativeClient(None, "m", timeout=5, base_url="http://x/v1")
     assert isinstance(native.talker(), CopilotSessionClient)
@@ -927,7 +927,7 @@ def test_native_copilot_reports_its_own_error_without_the_key(
 
 
 def test_copilots_exit_code_is_read_from_its_trailer_only():
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     translate = CopilotNativeClient(None, "m", base_url="http://x/v1")._translator({"c1"})
     translate(
@@ -957,7 +957,7 @@ def test_copilots_exit_code_is_read_from_its_trailer_only():
 
 
 def test_always_run_rules_cannot_be_stretched_with_a_wrapper():
-    from app.commands import is_allowed, suggest_prefix
+    from app.shell.commands import is_allowed, suggest_prefix
 
     for wrapped in (
         "PYTHONPATH=. pytest -q",
@@ -975,7 +975,7 @@ def test_always_run_rules_cannot_be_stretched_with_a_wrapper():
 
 def test_a_copilot_command_with_no_exit_code_fails_only_once_it_is_over():
     # B-377: no code from a command run to its end is no success; one still at work is not known.
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     def ended(arguments, said):
         translate = CopilotNativeClient(None, "m", base_url="http://x/v1")._translator({"c1"})
@@ -1007,7 +1007,7 @@ def test_a_copilot_command_with_no_exit_code_fails_only_once_it_is_over():
 # none for KOLONİ's off; every model the same (what one does with a level it lacks: not measured).
 @pytest.mark.anyio
 async def test_copilot_is_given_its_level_flag_only_when_a_level_is_asked(tmp_path):
-    from app import catalog
+    from app.llm import catalog
 
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
     plan.write_text(
@@ -1037,7 +1037,7 @@ async def test_copilot_is_given_its_level_flag_only_when_a_level_is_asked(tmp_pa
 
 
 def test_native_copilot_starts_its_headless_server_at_the_level_asked(tmp_path):
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     native = CopilotNativeClient(None, "gpt-x", options={})
     line = native._native_arguments(tmp_path, tmp_path / "bridge.json")
@@ -1051,7 +1051,7 @@ def test_native_copilot_starts_its_headless_server_at_the_level_asked(tmp_path):
 # Measured 7 Nov 2026 (CLI 1.0.105): `--model auto --reasoning-effort medium` fails at once.
 @pytest.mark.anyio
 async def test_copilot_auto_is_sent_no_level_as_a_session_or_natively(tmp_path):
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
     plan.write_text(

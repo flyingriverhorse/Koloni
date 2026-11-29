@@ -19,7 +19,7 @@ from app import backup
 from app.agent import TERMINAL
 from app.api.deps import require_own_origin
 from app.db.models import Run
-from app.schemas import RestoreOut, StagedOut
+from app.shapes.schemas import RestoreOut, StagedOut
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 # (Not on reading what is staged: a page's own GET says no origin.)

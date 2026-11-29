@@ -14,12 +14,13 @@ from alembic import command
 from alembic.config import Config
 
 import app.main
-from app import backup, copies
-from app.backlog import HOLD
+from app import backup
 from app.config import REPO_ROOT
 from app.db.models import Attachment, Conversation, Flag, McpServer, Provider, Run, Skill
 from app.db.session import make_engine, make_session_factory
 from app.main import known_secrets
+from app.todo.backlog import HOLD
+from app.workspace import copies
 from tests.keyed import TestClient
 
 OWN = {"Origin": "http://127.0.0.1:8790"}

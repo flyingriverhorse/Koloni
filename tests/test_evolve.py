@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.evolve import best, score_of, table
+from app.teams.evolve import best, score_of, table
 
 
 @pytest.mark.parametrize(

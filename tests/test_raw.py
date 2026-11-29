@@ -13,19 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from app import model_cli, raw
 from app.config import load_settings
-from app.main import NoRawStreamReads, create_app
-from app.model_cli import (
+from app.llm import model_cli, raw
+from app.llm.model_cli import (
     ERRORS_KEPT,
     ClaudeCliClient,
     CodexSearch,
     _brief,
     complaints,
 )
-from app.model_client import ModelUnavailable
-from app.model_native import CodexNativeClient
-from app.model_session import ClaudeSessionClient
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient
+from app.main import NoRawStreamReads, create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_model_cli import cli, step  # noqa: F401  (a fixture)
@@ -469,7 +469,7 @@ async def test_the_key_a_run_reaches_kolonis_tools_with_is_in_no_raw_stream(
     agent, knows, tmp_path, monkeypatch
 ):
     # The key is made up anew for every run and kept nowhere: here it is one the test knows.
-    monkeypatch.setattr("app.model_session.secrets.token_urlsafe", lambda _size: BRIDGE_KEY)
+    monkeypatch.setattr("app.llm.model_session.secrets.token_urlsafe", lambda _size: BRIDGE_KEY)
 
     def plan(script):
         written = tmp_path / "plan.json"

@@ -6,8 +6,8 @@ import time
 import pytest
 
 from app.config import load_settings
+from app.llm.model_client import OpenAICompatClient
 from app.main import create_app
-from app.model_client import OpenAICompatClient
 from tests.keyed import TestClient
 from tests.test_questions import OWN
 
@@ -423,7 +423,7 @@ def test_a_claude_lead_hands_a_review_to_the_local_model(tmp_path):
 @pytest.mark.parametrize("kind", ["claude", "codex"])
 async def test_a_cli_step_cannot_reach_files_with_tools_of_its_own(tmp_path, kind):
     """Told to use anything it has, the CLI still cannot read a file by itself."""
-    from app.model_cli import ClaudeCliClient, CodexCliClient
+    from app.llm.model_cli import ClaudeCliClient, CodexCliClient
 
     secret = tmp_path / "secret.txt"
     secret.write_text("KOLONI-CANARY-90210", encoding="utf-8")
@@ -476,8 +476,8 @@ def test_a_session_waits_for_the_users_approval_of_an_edit(tmp_path, kind, model
 @pytest.mark.anyio
 async def test_a_cli_session_has_no_tools_but_kolonis(tmp_path):
     """Told to use anything it has, a session CLI can still only ask KOLONİ."""
-    from app.model_session import ClaudeSessionClient
-    from app.tools import TOOL_SCHEMAS
+    from app.llm.model_session import ClaudeSessionClient
+    from app.toolbox.tools import TOOL_SCHEMAS
 
     secret = tmp_path / "secret.txt"
     secret.write_text("KOLONI-CANARY-31337", encoding="utf-8")

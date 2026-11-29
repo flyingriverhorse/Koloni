@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.model_client import OwnStop
+from app.llm.model_native import CALLS_OUTLIVED, CodexNativeClient, CodexSessionClient
 from app.main import create_app
-from app.model_client import OwnStop
-from app.model_native import CALLS_OUTLIVED, CodexNativeClient, CodexSessionClient
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

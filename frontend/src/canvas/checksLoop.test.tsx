@@ -34,7 +34,7 @@ const checked = (rows: Row[], passes: Pass[] = []): Message => ({
   checked: rows,
   passes,
 })
-/** A pass of KOLONİ's checks as the backend writes it (`app.proof.new_pass`). */
+/** A pass of KOLONİ's checks as the backend writes it (`app.checked.proof.new_pass`). */
 export const pass = (n: number, more: Partial<Pass> = {}): Pass => ({
   n,
   kind: 'check',

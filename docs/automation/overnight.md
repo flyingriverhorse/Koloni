@@ -76,6 +76,8 @@ works in a copy of the project of its own.
   who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
   **Check what I said first** works in the project (Full auto's judge's box for your words), the
   Orchestrator may run, by your own written words, a command the night would otherwise wait for you on.
+  A job's push of its own branch is read by a question of its own ([below](#in-a-git-repository-each-job-on-its-own-branch)),
+  with no box.
 - **Team and recipe:** where you picked the teams in that chat (**Manual**), the job's chat has
   them, with their recipes.
 - **The copy** leaves out `.git/`, `build/`, `dist/` and caches, and shares `node_modules/`, `.venv/`
@@ -115,7 +117,7 @@ every job:
 - **A push you asked for in your own words**
   (since 0.1.11) is done as the job's turn ends, without waiting for the morning. Three things must
   all hold. The job's Orchestrator asked for it with its git tool (`push` or `pull_request`: the tool
-  only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#check-what-i-said-first)
+  only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#full-autos-judge)
   reads your own words with a question of the night's own - did you ask for this work to be pushed
   (or a pull request opened for it) once it is done? - and answers yes, quoting your sentence. Your
   words are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is
@@ -135,11 +137,31 @@ every job:
   then goes up is only the job's own new `koloni/…` branch on your own origin, as one commit -
   never main, never your own branches - and, where the job asked for one, the pull request a wrong
   yes to that question opens for it.
-  It reads your words only where **Check what I said first** works in the project (Full auto's
-  judge's box for your words: a judge model that passed its measurement - none has yet - or the
-  project's choice from before 0.1.9). With it off, or with no judge model that may be asked
-  just then (the turn's token limit, no room on its provider, no answer in time), the push waits
-  for you: nothing else reads your words for it. A preference or a project rule of yours that names
+  It reads your words in any project where [Full auto's judge](../use/permissions.md#full-autos-judge)
+  is on (the default) and its model passed the measurement of this question - Claude Code's
+  **haiku** or **sonnet**, or Codex's **gpt-6-luna**, **gpt-6-sol** or **gpt-6.1-sol**, by those
+  names, on its own service (not a model server of yours that calls its model "haiku", nor Claude
+  Code set up or pointed elsewhere by you), Codex run as a session (as measured; not **Native**) -
+  as your **Judge model** (Settings › The app › Agents)
+  or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
+  never reads them. No box needs ticking: **Check what I said first** is the day's question, and
+  still waits for its own measurement (a project where you had it on before 0.1.9 reads your words
+  for the night too, as it did). Where no such model may read them, nothing is asked and the push
+  waits; the job's chat says "no judge model may read your words for this: that needs a model that
+  passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
+  words in this project (Full auto's judge is off)". With no judge model that may be asked just then
+  (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
+  nothing else reads your words for it. What changes while it reads (its request may take up to 90
+  seconds on a CLI) - a task you edit, a rule or a preference you save, the turn you went away on
+  stopped or failing - is seen: KOLONİ gathers your words again once it answers, and where they
+  changed, nothing goes up ("your words changed while KOLONİ's judge was reading them"); it is not
+  asked again. A message you send then - **Send now** too - ends your night first: you are back, and
+  the push waits for you ("you are back, and KOLONİ pushes by itself only while you are away"). A
+  turn you went away on that you stopped (Stop, then Go away) or that failed is read all the same -
+  its "don't" holds a push back - but its "push it" is no leave: a yes resting only on it waits
+  ("the words that ask for it were said in a turn that was stopped or failed"), and so does one whose
+  quote is in that turn and in your task only as a part of a sentence there; say it again, or
+  write it in the task. A preference or a project rule of yours that names
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
   turn completed with KOLONİ's checks **green** - not red, not "not

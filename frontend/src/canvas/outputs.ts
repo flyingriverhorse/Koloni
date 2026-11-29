@@ -11,7 +11,7 @@ const MADE: ReadonlySet<View['kind']> = new Set(['html', 'svg', 'image', 'pdf', 
 /** An output card shows so many, folded; the rest behind "+N more". */
 export const FOLDED = 3
 
-/** What the agents made: the conversation's views (`app.views`) of a made kind - not the agent's own browser's screenshots, its looks. */
+/** What the agents made: the conversation's views (`views`) of a made kind - not the agent's own browser's screenshots, its looks. */
 export const isOutput = (view: View) =>
   view.agent_id !== null && MADE.has(view.kind) && !view.path.startsWith('.koloni/tmp/browser/')
 

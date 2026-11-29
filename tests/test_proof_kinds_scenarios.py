@@ -5,7 +5,7 @@ switched off, or Tests only, checks nothing of it."""
 
 import pytest
 
-from app.proof_kinds import KINDS_TO_FIX
+from app.checked.proof_kinds import KINDS_TO_FIX
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

@@ -13,9 +13,9 @@ import json
 
 import pytest
 
-pytest.importorskip("app.web")  # written before the code: skipped until it exists
+pytest.importorskip("app.toolbox.web")  # written before the code: skipped until it exists
 
-import app.web  # noqa: E402, I001
+import app.toolbox.web  # noqa: E402, I001
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
@@ -52,16 +52,16 @@ class Net:
                         raise answer
                     status, kind, said = answer
                     data = said if isinstance(said, bytes) else said.encode()
-                    return app.web.Raw(status, {"content-type": kind}, data)
-            return app.web.Raw(404, {"content-type": "text/plain"}, b"nothing here")
+                    return app.toolbox.web.Raw(status, {"content-type": kind}, data)
+            return app.toolbox.web.Raw(404, {"content-type": "text/plain"}, b"nothing here")
 
         async def cli_search(query):
             self.asked.append(("CLI", query, None))
             return cli
 
-        monkeypatch.setattr(app.web, "raw", raw)
-        monkeypatch.setattr(app.web, "resolve", lambda host: self.names.get(host, [PUBLIC]))
-        monkeypatch.setattr(app.web, "cli_search", cli_search)
+        monkeypatch.setattr(app.toolbox.web, "raw", raw)
+        monkeypatch.setattr(app.toolbox.web, "resolve", lambda host: self.names.get(host, [PUBLIC]))
+        monkeypatch.setattr(app.toolbox.web, "cli_search", cli_search)
 
 
 def setup(make_client, project_dir, steps, project=None, **conversation):
@@ -197,9 +197,9 @@ def test_a_redirect_that_leads_inside_is_not_followed(
 
     async def raw(method, url, headers, body, ip):
         net.asked.append((method, url, ip))
-        return app.web.Raw(302, {"location": "http://127.0.0.1:8790/api/projects"}, b"")
+        return app.toolbox.web.Raw(302, {"location": "http://127.0.0.1:8790/api/projects"}, b"")
 
-    monkeypatch.setattr(app.web, "raw", raw)
+    monkeypatch.setattr(app.toolbox.web, "raw", raw)
     client, model, pid, cid = setup(
         make_client, project_dir, [step(get("https://example.com/go")), text("done")]
     )
@@ -251,8 +251,8 @@ def test_a_secret_in_a_header_is_in_no_record(make_client, wait_run, project_dir
 
 def test_where_a_notification_goes_is_the_users(make_client, wait_run, project_dir, monkeypatch):
     net, shown = Net(monkeypatch), []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append(said))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
     client, model, pid, cid = setup(
         make_client,
         project_dir,

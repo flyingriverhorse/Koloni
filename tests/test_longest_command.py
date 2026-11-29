@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

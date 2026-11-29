@@ -6,9 +6,9 @@ from datetime import datetime
 
 import pytest
 
-from app import backlog, stories
 from app.db.models import BacklogTask, Story
-from app.stories import goal_progress, story_state
+from app.todo import backlog, stories
+from app.todo.stories import goal_progress, story_state
 from tests.test_backlog import ORIGIN, agent, setup
 
 

@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from app.commands import names_standing
+from app.shell.commands import names_standing
 from app.workspace import CLI_HOME_CARD, CliHome, Workspace, WorkspaceError
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

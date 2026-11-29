@@ -23,7 +23,7 @@ from app.agent import (
 )
 from app.agent.talk_mixin import NO_REPLY
 from app.agent.words import STEER_UNKNOWN, WORD_MAYBE_UNREAD, WORD_NOT_SENT
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -115,7 +115,7 @@ def test_the_leads_message_goes_into_claude_codes_turn_as_its_word_not_the_users
 def test_the_leads_message_goes_into_codexs_turn_also_where_codex_answers_late(
     native_app, wait_run, project_dir, monkeypatch, answers, outcome
 ):  # noqa: F811
-    from app import model_native
+    from app.llm import model_native
 
     if answers:  # (its late answer comes after a second: past these; one in time, by far not)
         monkeypatch.setattr(model_native, "STEER_SECONDS", 0.5)
@@ -145,7 +145,7 @@ def test_the_leads_message_goes_into_codexs_turn_also_where_codex_answers_late(
 def test_the_lead_is_told_where_claude_code_finished_before_it_read_its_message(
     claude_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
-    from app import model_native
+    from app.llm import model_native
 
     monkeypatch.setattr(model_native, "LATE_SECONDS", 0.5)
     client, provider, model = claude_app(

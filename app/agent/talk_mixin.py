@@ -11,30 +11,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import (
-    backlog,
-    board,
-    command_wait,
-    copies,
-    git,
-    injection,
-    knows,
-    mcp_client,
-    models_dev,
-    recipe_run,
-    stories,
-    team_requests,
-    topics,
-    views,
-)
+from app import git
 from app.agent import message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
 from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
 from app.api.recipes import agents_of
-from app.command_runner import longest_seconds
-from app.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.db.models import (
     Agent,
     BoardPost,
@@ -47,14 +30,23 @@ from app.db.models import (
     ShownFile,
     now,
 )
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN
-from app.discussion import MEMORY_HEAD
-from app.providers import list_providers
-from app.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
-from app.schemas import RecipeAgents, RecipeGraph
-from app.serialize import board_post_out, message_out
-from app.team import guide, quoted
-from app.tools import (
+from app.extensions import mcp_client
+from app.judge import injection
+from app.llm import models_dev
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.providers import list_providers
+from app.memory import knows
+from app.shapes.schemas import RecipeAgents, RecipeGraph
+from app.shapes.serialize import board_post_out, message_out
+from app.shell import command_wait
+from app.shell.command_runner import longest_seconds
+from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
+from app.teams import board, recipe_run, team_requests
+from app.teams.discussion import MEMORY_HEAD
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
+from app.teams.team import guide, quoted
+from app.todo import backlog, stories, topics
+from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
     CAN,
@@ -74,7 +66,7 @@ from app.tools import (
     tool_schemas_for,
     who_line,
 )
-from app.workspace import Workspace, WorkspaceError
+from app.workspace import Workspace, WorkspaceError, copies, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

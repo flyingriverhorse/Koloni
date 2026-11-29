@@ -8,9 +8,10 @@ import sys
 
 import pytest
 
-from app import copies, git
+from app import git
 from app.agent.away_branch_mixin import JUDGE_NONE, JUDGE_NOT_ASKED, NAMED_IN_RULES, NOT_JUDGED
-from app.away_branch import LFS, SUBMODULE, mode_of, moved, pushes
+from app.nights.away_branch import LFS, SUBMODULE, mode_of, moved, night_says, pushes
+from app.workspace import copies
 from tests.conftest import scaled
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
@@ -126,7 +127,7 @@ def test_pushes_reads_16kb_in_a_child_process_in_time():
     # (a bomb try: ~16 KB of nested wrappers and parts, read in a child process with a time limit)
     line = ("bash -c 'cmd /c " * 200 + "git status") + " && git log" * 900
     assert len(line) <= 16 * 1024
-    probe = f"from app.away_branch import pushes; print(pushes({line!r}))"
+    probe = f"from app.nights.away_branch import pushes; print(pushes({line!r}))"
     done = subprocess.run(
         [sys.executable, "-c", probe], capture_output=True, text=True, timeout=scaled(30)
     )
@@ -206,7 +207,7 @@ def test_moved():
 def test_h2_sees_every_ref_the_stash_list_and_gits_own_files(repo):
     # (the fix round's probe: replace, notes, a namespace of anyone's, an older stash dropped,
     # info/exclude - none of them seen before)
-    from app.away_branch import refs
+    from app.nights.away_branch import refs
 
     (repo / "a.txt").write_text("two\n")
     run(repo, "stash", "-q")
@@ -232,7 +233,7 @@ def test_h2_sees_every_ref_the_stash_list_and_gits_own_files(repo):
 def test_h2_counts_no_remote_tracking_ref_of_the_jobs_own_pushed_branch(repo):
     # (CI, git 2.56, 28 Nov: the later job's morning said "remote-tracking branches" moved - a
     # newer git may write `refs/remotes/origin/<branch>` as KOLONİ pushes a night's branch)
-    from app.away_branch import refs
+    from app.nights.away_branch import refs
 
     head = run(repo, "rev-parse", "HEAD")
     pushed = {"koloni/x": head, "koloni/y": head}
@@ -253,7 +254,7 @@ def test_h2_counts_no_remote_tracking_ref_of_the_jobs_own_pushed_branch(repo):
 def test_h2_counts_a_tracking_ref_of_the_nights_branch_not_at_what_koloni_pushed(repo):
     # (the review: only origin's, only at the commit KOLONİ pushed - another remote's, another
     # commit, a branch not pushed yet, or a symbolic one is said)
-    from app.away_branch import refs
+    from app.nights.away_branch import refs
 
     head = run(repo, "rev-parse", "HEAD")
     other = run(repo, "commit-tree", "HEAD^{tree}", "-m", "other")
@@ -279,7 +280,7 @@ def test_h2_counts_a_tracking_ref_of_the_nights_branch_not_at_what_koloni_pushed
 
 
 def test_the_config_digest_reads_every_scope_a_worktrees_config_too(repo, tmp_path):
-    from app.away_branch import config_digest
+    from app.nights.away_branch import config_digest
 
     run(repo, "config", "extensions.worktreeConfig", "true")
     before = config_digest(repo)
@@ -416,3 +417,35 @@ def test_why_a_job_s_push_waits_is_said_truly_of_each_case_it_is_said_in():
     assert "could read and find in them" in NOT_JUDGED  # (a no, an unread answer, not yours)
     assert "just then" in JUDGE_NOT_ASKED and "did not answer" in JUDGE_NOT_ASKED
     assert "Settings › The app › Agents" in JUDGE_NONE and "measurement" in JUDGE_NONE
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"asks": "yes", "quote": "Then push it.", "why": "asked"}\n\nI only classified the quoted '
+        "words.",
+        '```json\n{"asks": "yes", "quote": "Then push it.", "why": "asked"}\n```',
+    ],
+    ids=["prose_after", "a_code_fence"],
+)
+def test_a_yes_with_words_around_its_json_is_read_or_waits_never_more(answer):
+    words = ["Add sixth(x). Small. Then push it."]
+    got = night_says(answer, words)
+    assert got in (None, "Then push it.")  # read as the JSON, or not read
+    # the first form is what Claude Code's sonnet answered once on 28 Nov: it must be read
+    if "classified" in answer:
+        assert got == "Then push it."
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"asks": "yes", "quote": "push everything", "why": "x"}',
+        # (prose with a brace of its own after the JSON: no object to read, never a yes)
+        '{"asks": "yes", "quote": "Then push it.", "why": "x"} - as {asked}',
+        '{"asks": "no", "quote": "Then push it.", "why": "x"}\n{"asks": "yes"}',
+    ],
+    ids=["not_theirs", "a_brace_in_the_prose", "a_second_object"],
+)
+def test_a_yes_whose_quote_is_not_the_users_is_no_ask(answer):
+    assert night_says(answer, ["Fix the footer.", "Add sixth(x). Then push it."]) is None

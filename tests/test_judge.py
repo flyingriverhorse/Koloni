@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from app.commands import harm_class, harms
 from app.judge import prompt, said, verdict
+from app.shell.commands import harm_class, harms
 from tests.test_full_auto_harm import ASKED
 
 

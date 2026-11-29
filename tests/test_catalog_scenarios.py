@@ -16,11 +16,11 @@ import sys
 
 import pytest
 
-if importlib.util.find_spec("app.catalog") is None:
+if importlib.util.find_spec("app.llm.catalog") is None:
     pytest.skip("slice 40 is not built yet", allow_module_level=True)  # written before the code
 
-from app import catalog  # noqa: E402
-from app.providers import MAX_MODELS, TIERS, check_guide  # noqa: E402
+from app.llm import catalog  # noqa: E402
+from app.llm.providers import MAX_MODELS, TIERS, check_guide  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
 CATALOGUED = ("claude_cli", "anthropic", "codex_cli", "copilot_cli", "agy_cli")

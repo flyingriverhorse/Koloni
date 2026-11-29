@@ -145,7 +145,7 @@ def back_up_daily(db_path: Path, at: datetime | None = None) -> None:
 
 # An event is kept for a page that reconnects (`EventBus.replay`, after the snapshot it loaded):
 # the page itself is drawn from the tables, never from old events. Kept all the same: injection
-# warnings (`app.injection` lists them all) and the newest, whose id SQLite would hand out again.
+# warnings (`injection` lists them all) and the newest, whose id SQLite would hand out again.
 EVENTS_KEPT_DAYS = 30
 OLD_EVENTS = (
     f"DELETE FROM events WHERE created_at < datetime('now', '-{EVENTS_KEPT_DAYS} days') "

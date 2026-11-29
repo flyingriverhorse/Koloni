@@ -15,25 +15,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import (
-    attachments,
-    backlog,
-    board,
-    browser,
-    catalog,
-    earlier,
-    handoff,
-    knowledge,
-    knows,
-    koloni,
-    ledger,
-    models_dev,
-    project_notes,
-    proof,
-    record,
-    stories,
-    topics,
-)
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce, announce_memory
@@ -61,7 +42,7 @@ from app.agent.words import (
     NEAR_TESTS,
     UNFINISHED,
 )
-from app.commands import recallable
+from app.checked import ledger, proof
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -78,12 +59,18 @@ from app.db.models import (
     project_of,
 )
 from app.executors.host import shell_name, shell_writes
-from app.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
-from app.providers import ask_once, list_providers
-from app.roles import LEAD, LEARN, find_role, shown_name, tools_off
-from app.team import asked_how_hard, guide, quoted, would_run
-from app.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.workspace import WorkspaceError, in_scratch, never
+from app.llm import catalog, models_dev
+from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
+from app.llm.providers import ask_once, list_providers
+from app.memory import earlier, knowledge, knows, project_notes
+from app.shell.commands import recallable
+from app.teams import board, handoff, record
+from app.teams.roles import LEAD, LEARN, find_role, shown_name, tools_off
+from app.teams.team import asked_how_hard, guide, quoted, would_run
+from app.todo import backlog, stories, topics
+from app.toolbox import browser
+from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
+from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

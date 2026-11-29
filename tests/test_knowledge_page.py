@@ -138,7 +138,7 @@ def test_a_role_off_and_back_keeps_its_place(client, project_dir):
         headers=OWN,
         json={"topic": "Ship", "sources": ["docs/ship.md"]},
     ).json()
-    from app.knows import EXPERT_DESCRIPTION
+    from app.memory.knows import EXPERT_DESCRIPTION
 
     made = expert(
         client,
@@ -348,7 +348,7 @@ def test_a_topic_is_one_line(client, project_dir):
 def test_a_copy_into_a_project_with_its_own_knowledge_gives_it_the_roles(
     client, project_dir, tmp_path
 ):
-    from app import knowledge
+    from app.memory import knowledge
     from tests.test_experts_scenarios import learn
 
     role = expert(
@@ -385,8 +385,8 @@ def test_a_copy_into_a_project_with_its_own_knowledge_gives_it_the_roles(
 
 
 def test_a_copy_does_not_change_what_a_role_is_an_expert_in_there(client, project_dir, tmp_path):
-    from app import knowledge
-    from app.knows import EXPERT_DESCRIPTION
+    from app.memory import knowledge
+    from app.memory.knows import EXPERT_DESCRIPTION
     from tests.test_experts_scenarios import learn
 
     role = expert(
@@ -430,8 +430,8 @@ def test_a_copy_does_not_change_what_a_role_is_an_expert_in_there(client, projec
 def test_full_is_one_of_a_scope_and_the_projects_own_wins(client, project_dir, tmp_path):
     """B-411 review: Full demotes only the role's other Full of the same scope - never another
     project's, nor one of every project; where both apply, the project's own is its expertise."""
-    from app import knows
     from app.db.models import Role
+    from app.memory import knows
 
     made = expert(
         client,
@@ -513,7 +513,8 @@ def _pages(project_dir, parts: dict[str, str], listed: list[str]):
     """Its folder as a learning leaves it: the guide, the pages read (framed) and their names."""
     import json
 
-    from app import knowledge, web
+    from app.memory import knowledge
+    from app.toolbox import web
 
     kept = project_dir / ".koloni" / "knowledge" / "pay"
     (kept / "pages").mkdir(parents=True)
@@ -612,7 +613,7 @@ def test_try_it_reads_nothing_outside_its_folder(make_client, project_dir):
 
 
 def test_a_part_found_starts_at_the_line_it_names_however_long_the_lines(project_dir):
-    from app import knowledge
+    from app.memory import knowledge
 
     long = "words " * 1000
     _pages(
@@ -639,7 +640,7 @@ def test_a_part_found_starts_at_the_line_it_names_however_long_the_lines(project
 def test_a_learned_json_whose_parts_are_no_list_is_read_as_none(
     make_client, project_dir, tmp_path, parts
 ):
-    from app import knowledge
+    from app.memory import knowledge
 
     client, _model = make_client({"Lead": [text("I do not know.")]})
     _pages(project_dir, {"0001.md": "The champion alias."}, parts)
@@ -685,7 +686,8 @@ def _offered(model, name: str) -> set[str]:
 def test_a_role_with_knowledge_asks_recall_and_it_reads_only_its_pages(
     make_client, wait_run, project_dir
 ):
-    from app import injection, knows
+    from app.judge import injection
+    from app.memory import knows
     from tests.test_spawn import begin, call, spawn, step
 
     client, model = make_client(
@@ -762,7 +764,7 @@ def test_a_role_with_knowledge_asks_recall_and_it_reads_only_its_pages(
 
 def test_a_topic_with_nothing_for_the_question_is_looked_for_in_all_it_uses(project_dir):
     """B-411: an expert whose role still bore its old topic's name asked that topic."""
-    from app import knowledge, knows
+    from app.memory import knowledge, knows
 
     _pages(project_dir, {"0001.md": "want_bytes turns a str into bytes"}, ["0001.md"])
     pay, tomli = knowledge.checked(PAY), knowledge.checked({"topic": "tomli", "sources": ["t.md"]})
@@ -781,7 +783,7 @@ def test_a_topic_with_nothing_for_the_question_is_looked_for_in_all_it_uses(proj
 def test_a_map_roles_brief_has_the_part_its_task_is_about_and_nothing_else(
     make_client, wait_run, project_dir
 ):
-    from app import knows
+    from app.memory import knows
     from tests.test_spawn import begin, spawn
 
     client, model = make_client(
@@ -824,7 +826,7 @@ def test_a_map_roles_brief_has_the_part_its_task_is_about_and_nothing_else(
 
 
 def test_a_topic_too_short_to_be_a_word_is_never_named_by_a_task(project_dir):
-    from app import knows
+    from app.memory import knows
 
     _pages(project_dir, {"0001.md": "Set the champion alias of a version."}, ["0001.md"])
     kept = project_dir / ".koloni" / "knowledge"
@@ -836,7 +838,8 @@ def test_a_topic_too_short_to_be_a_word_is_never_named_by_a_task(project_dir):
 
 
 def test_orders_in_a_part_put_in_the_brief_are_said_to_be_data(make_client, wait_run, project_dir):
-    from app import injection, knows
+    from app.judge import injection
+    from app.memory import knows
     from tests.test_spawn import begin, spawn
 
     client, model = make_client(
@@ -866,7 +869,8 @@ def test_orders_in_a_part_put_in_the_brief_are_said_to_be_data(make_client, wait
 
 
 def test_a_knowledges_pages_are_read_once_until_it_learns_again(monkeypatch, project_dir):
-    from app import knowledge, koloni
+    from app.memory import knowledge
+    from app.workspace import koloni
 
     _pages(
         project_dir,

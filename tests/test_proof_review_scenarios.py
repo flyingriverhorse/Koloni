@@ -8,11 +8,12 @@ import json
 
 import pytest
 
-from app import injection, proof
 from app.agent import review_mixin
 from app.agent.review_mixin import REFUTE
+from app.checked import proof
 from app.db.models import Role
-from app.model_client import StepResult, ToolCallRequest
+from app.judge import injection
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -427,7 +428,7 @@ def test_at_auto_edit_the_read_only_look_asks_no_card(make_client, wait_run, pro
 def test_a_reviewer_on_a_cli_with_its_own_tools_is_never_opened_nor_moved_onto_one(client):
     from types import SimpleNamespace
 
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     runner = client.app.state.runner
     cli = SimpleNamespace(name="claude", kind="claude_cli", mode="native")
@@ -849,7 +850,7 @@ def test_a_reviewer_moved_on_never_lands_on_a_cli_with_its_own_tools(
 ):
     # (B5: its first model fails before its first word; the next of its list is Codex, which
     # works with tools of its own - not moved onto: said not run, Codex never started.)
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
     from tests.test_agents_teams_scenarios import patch_role
     from tests.test_tier_order_scenarios import both_strongest
 
@@ -983,9 +984,9 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
     a line that is not plain is never named for the Reviewer to run."""
     from types import SimpleNamespace
 
-    from app import ci_commands
+    from app.checked import ci_commands
     from app.db.models import Project
-    from app.tools import ToolError, Workspace, plan_command
+    from app.toolbox.tools import ToolError, Workspace, plan_command
 
     for folder in ("web", "api", "lib", ".koloni", ".ssh"):
         (project_dir / folder).mkdir(exist_ok=True)

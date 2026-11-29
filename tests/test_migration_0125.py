@@ -6,7 +6,7 @@ import sqlite3
 
 from alembic import command
 
-from app.roles import BUILTIN_ROLES
+from app.teams.roles import BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 from tests.test_migration_0109 import _role
 

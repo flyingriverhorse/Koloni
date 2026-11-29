@@ -164,7 +164,7 @@ def test_a_cli_with_no_default_and_every_model_off_does_not_run_its_own():
     import pytest
 
     from app.db.models import Provider
-    from app.providers import SwitchedOff, allowed, stand_in
+    from app.llm.providers import SwitchedOff, allowed, stand_in
 
     cli = Provider(
         name="Copilot",

@@ -10,9 +10,9 @@ import httpx2
 import pytest
 
 from app.db.models import Provider
-from app.model_anthropic import AnthropicClient
-from app.model_client import ModelUnavailable
-from app.providers import NotListed, allowed, search_apis
+from app.llm.model_anthropic import AnthropicClient
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import NotListed, allowed, search_apis
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
 
@@ -218,7 +218,7 @@ def test_only_a_subscription_token_is_warned_of(team):  # noqa: F811
 
 
 def test_the_team_guide_does_not_offer_a_default_an_anthropic_provider_does_not_have():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     (entry,) = guide(
         [

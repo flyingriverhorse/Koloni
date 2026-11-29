@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from app import skill_github, skills
+from app.extensions import skill_github, skills
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD

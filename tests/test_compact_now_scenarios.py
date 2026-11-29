@@ -33,9 +33,9 @@ if not any(getattr(route, "path", "") == "/api/compaction" for route in router.r
 from app.agent import COMPACT_FLAG  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.db.models import Agent, Flag  # noqa: E402
+from app.llm.model_anthropic import AnthropicClient  # noqa: E402
+from app.llm.model_client import ModelUnavailable  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.model_anthropic import AnthropicClient  # noqa: E402
-from app.model_client import ModelUnavailable  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_context_scenarios import (  # noqa: E402,F401

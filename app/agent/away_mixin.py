@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, backlog, copies, parked
 from app.agent.away_branch_mixin import AwayBranchMixin
 from app.agent.ctx import TERMINAL, Ctx, announce, to_its_end
 from app.agent.risk_judge_mixin import (
@@ -24,15 +23,6 @@ from app.agent.risk_judge_mixin import (
 )
 from app.agent.words import AGENT_TERMINAL
 from app.api.usage import over_budget
-from app.command_runner import HELD_BACK
-from app.commands import (
-    harms,
-    installs,
-    reaches_shared_git,
-    runs_another,
-    switches_branch,
-    with_cwd,
-)
 from app.db.away_models import Parked
 from app.db.models import (
     Agent,
@@ -47,14 +37,25 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.model_cli import CliStepClient
-from app.model_native import ClaudeNativeClient, CopilotNativeClient
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
-from app.roles import LEAD, title_of
-from app.scratch_delete import scratch_delete_only
-from app.serialize import command_out, message_out, run_out
-from app.tools import ToolError
-from app.workspace import Workspace
+from app.llm.model_cli import CliStepClient
+from app.llm.model_native import ClaudeNativeClient, CopilotNativeClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.nights import away, away_branch, parked
+from app.shapes.serialize import command_out, message_out, run_out
+from app.shell.command_runner import HELD_BACK
+from app.shell.commands import (
+    harms,
+    installs,
+    reaches_shared_git,
+    runs_another,
+    switches_branch,
+    with_cwd,
+)
+from app.shell.scratch_delete import scratch_delete_only
+from app.teams.roles import LEAD, title_of
+from app.todo import backlog
+from app.toolbox.tools import ToolError
+from app.workspace import Workspace, copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -183,7 +184,7 @@ def _left_out_work(root: Path) -> dict[str, str]:
 
 
 class AwayMixin(AwayBranchMixin):
-    # --- a job while the user is away (slice 106, `app.away`) ------------------------------
+    # --- a job while the user is away (slice 106, `app.nights.away`) ------------------------------
 
     def _job_waits(self: "AgentRunner", run_id: str, waiting: bool) -> None:
         """A job's turn waits for the user's word - the next job may start - or goes on."""

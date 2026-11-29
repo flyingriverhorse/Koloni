@@ -58,7 +58,7 @@ function PlanCell({
   const read = typeof limits === 'object' ? limits : null
   const known = read?.windows.filter(w => w.used_percent !== null && !w.stale) ?? []
   const step = provider.step_down_at
-  // As app/limits.py `plan_used`: a reading older than its window (a day where that is not known) says nothing of now.
+  // As llm/limits.py `plan_used`: a reading older than its window (a day where that is not known) says nothing of now.
   const fresh = (w: Window) => read?.read_at != null && came - Date.parse(read.read_at) < (w.minutes ?? 1440) * 60000
   const mark = (w: Window) => (step != null && stepsDown(w) && fresh(w) ? step : null)
   return (

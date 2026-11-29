@@ -18,7 +18,7 @@ import pytest
 
 from app.config import load_settings
 from app.main import create_app
-from app.team import ONLY_IN_THE_PROJECT
+from app.teams.team import ONLY_IN_THE_PROJECT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -55,8 +55,8 @@ OWN_THEN_KOLONI = {
 def clis(settings_env, tmp_path):
     """An app whose Lead is scripted and that has the stand-in Codex, Copilot and agy (reading),
     each with a plan of its own; `make.record(name)` reads what that CLI wrote down."""
-    from app.model_agy import AgyClient
-    from app.model_native import CodexNativeClient, CopilotNativeClient
+    from app.llm.model_agy import AgyClient
+    from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 
     opened, plans = [], {}
 
@@ -401,9 +401,9 @@ def test_a_hive_keeper_on_agy_reads_the_backlog_through_kolonis_bridge(clis, wai
 def test_a_hive_keeper_on_an_agy_whose_bridge_never_comes_is_not_left_to_wander(
     clis, wait_run, project_dir, monkeypatch
 ):
-    import app.model_agy
+    import app.llm.model_agy
 
-    monkeypatch.setattr(app.model_agy, "BRIDGE_SECONDS", 0.5)
+    monkeypatch.setattr(app.llm.model_agy, "BRIDGE_SECONDS", 0.5)
     client, providers = clis(
         [spawn("Hive keeper", "plan the work", "p0"), text("done")],
         agy=[{"say": "never told its task"}],
@@ -529,7 +529,7 @@ def only_copilot(client, providers, used):
     from datetime import UTC, datetime
 
     from app.db.models import LimitReading, Provider
-    from app.limits import account
+    from app.llm.limits import account
 
     copilot = providers["Copilot"]["id"]
     assert (

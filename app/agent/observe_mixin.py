@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import copies, koloni, mcp_client
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import (
@@ -30,8 +29,12 @@ from app.agent.merge import (
     _restore,
 )
 from app.agent.words import AGENT_TERMINAL, ANSWER_PREFIX, IN_THE_PROJECT, UNFINISHED
-from app.changes import DELETED_SHA
-from app.commands import (
+from app.checked.proof import PROOF_CALL
+from app.db.models import Agent, Command, FileChange, ToolCall, now
+from app.extensions import mcp_client
+from app.llm.model_client import ToolCallRequest
+from app.shapes.serialize import command_event, command_out, file_change_out
+from app.shell.commands import (
     MAX_STORED_OUTPUT,
     RECALL_HINT,
     OutputMask,
@@ -39,12 +42,9 @@ from app.commands import (
     recallable,
     secret_values,
 )
-from app.db.models import Agent, Command, FileChange, ToolCall, now
-from app.model_client import ToolCallRequest
-from app.proof import PROOF_CALL
-from app.serialize import command_event, command_out, file_change_out
-from app.team import quoted
-from app.workspace import secret_in_project, sha256_text, unified_diff
+from app.teams.team import quoted
+from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
+from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

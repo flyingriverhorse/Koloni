@@ -7,9 +7,8 @@ import re
 
 import pytest
 
-from app import copies
-from app.tools import _search
-from app.workspace import Workspace, WorkspaceError, has_other_names
+from app.toolbox.tools import _search
+from app.workspace import Workspace, WorkspaceError, copies, has_other_names
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401 (a fixture)
@@ -130,7 +129,7 @@ TEXTS = {
 @pytest.mark.parametrize("name", TEXTS)
 def test_a_file_read_line_by_line_reads_as_the_whole_text_did(tmp_path, monkeypatch, name, chunk):
     from app import workspace
-    from app.tools import run_read_tool
+    from app.toolbox.tools import run_read_tool
 
     monkeypatch.setattr(workspace, "READ_CHUNK", chunk)  # every line end across two pieces
     (tmp_path / "f.txt").write_bytes(TEXTS[name].encode("utf-8"))
@@ -144,7 +143,7 @@ def test_a_file_read_line_by_line_reads_as_the_whole_text_did(tmp_path, monkeypa
 
 
 def test_a_file_that_is_not_text_is_said_to_be_not_text(tmp_path):
-    from app.tools import ToolError, run_read_tool
+    from app.toolbox.tools import ToolError, run_read_tool
 
     (tmp_path / "late.bin").write_bytes(b"line\n" * 50_000 + b"\xff\n")
     with pytest.raises(ToolError, match="is not UTF-8 text"):

@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from app import ledger
+from app.checked import ledger
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
 from tests.test_chat_flow import text
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)

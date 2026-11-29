@@ -7,8 +7,8 @@ import json
 import pytest
 
 from app.db.models import Provider, Role
-from app.roles import check_name
-from app.team import choose, describe, guide
+from app.teams.roles import check_name
+from app.teams.team import choose, describe, guide
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, new_role, spawn
 

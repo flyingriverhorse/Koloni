@@ -9,11 +9,11 @@ import pytest
 from alembic import command as alembic
 from sqlalchemy import select
 
-from app import away
 from app.agent import AgentRunner, recover_interrupted
 from app.db.away_models import Parked
 from app.db.models import BacklogTask, Command
-from app.parked import needs_project
+from app.nights import away
+from app.nights.parked import needs_project
 from tests.test_away_rules_scenarios import start
 from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, lines, night, to_do
 from tests.test_backlog_auto import until

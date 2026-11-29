@@ -5,8 +5,7 @@ import json
 
 import pytest
 
-from app import raw
-from app.risk_judge import (
+from app.judge.risk_judge import (
     _BLOCKS,
     _PUSH,
     ASKED_FOR,
@@ -30,6 +29,7 @@ from app.risk_judge import (
     risky_unasked,
     verdict,
 )
+from app.llm import raw
 
 SAID = {"preferences": [], "rules": [], "message": ["add a CSV export"]}
 CMD = {"command": "node gen.js", "where": ".", "by": "Orchestrator"}

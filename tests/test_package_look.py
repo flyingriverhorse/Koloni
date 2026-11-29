@@ -15,8 +15,8 @@ import zipfile
 
 import pytest
 
-from app import mcp_client, package_look, skills
-from app.package_look import fetch as real_fetch
+from app.extensions import mcp_client, package_look, skills
+from app.extensions.package_look import fetch as real_fetch
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD, skill_dir  # noqa: F401 (a fixture)

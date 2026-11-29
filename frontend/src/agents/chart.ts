@@ -22,7 +22,7 @@ export function cannotOf(row: RoleModel | undefined, ...as: 'step'[]): string[] 
   ].filter((said): said is string => !!said)
 }
 
-/** The palette a category's colour is picked from (app.schemas.Colour, slice 63b): each theme draws it its own way. */
+/** The palette a category's colour is picked from (schemas.Colour, slice 63b): each theme draws it its own way. */
 export const COLOURS: Colour[] = ['violet', 'amber', 'green', 'blue', 'rose', 'teal', 'brown', 'olive']
 export const colourVar = (colour: Colour) => `var(--cat-${colour})`
 /** KOLONİ's four categories (app/api/categories.py): renamed and recoloured, never deleted. */

@@ -8,7 +8,7 @@ import time
 
 from app.api import hold
 from app.db.models import now
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_agent_writes import edit
 from tests.test_away_scenarios import ended, evening, go_away, night

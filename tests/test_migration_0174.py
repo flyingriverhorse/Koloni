@@ -9,7 +9,7 @@ import uuid
 
 from alembic import command
 
-from app.roles import BUILTIN_ROLES, HIVE_KEEPER, SCOUT
+from app.teams.roles import BUILTIN_ROLES, HIVE_KEEPER, SCOUT
 from tests.test_migration_0002 import _config
 
 OLD = {
@@ -140,7 +140,7 @@ def test_a_built_in_by_its_new_name_after_a_users_role_resets_and_is_listed_in_i
     from sqlalchemy import update
 
     from app.db.models import Role
-    from app.roles import list_roles, seed_builtin_roles
+    from app.teams.roles import list_roles, seed_builtin_roles
     from tests.test_chat_teams_scenarios import OWN
 
     client, _model = make_client([])
@@ -222,7 +222,7 @@ def test_a_saved_command_named_as_the_scout_takes_a_free_name(tmp_path):
 
 
 def test_an_agent_asking_for_an_old_name_is_told_the_new_one():
-    from app.roles import was_named
+    from app.teams.roles import was_named
 
     assert was_named("Product owner") == " - Product owner is now the Hive keeper"
     assert (

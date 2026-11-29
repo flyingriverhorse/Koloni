@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from app import model_cli, model_native, raw
 from app.agent import UNASKED_BY_CLI as NOTE
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN
-from app.model_client import ModelUnavailable
-from app.model_native import ClaudeNativeClient
+from app.llm import model_cli, model_native, raw
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import ClaudeNativeClient
 from app.workspace import SECRET_CARD
 from tests.conftest import scaled
 from tests.test_agent_writes import wait_status

@@ -4,7 +4,7 @@ its whole-suite run gets, and the share of the changed lines its report says the
 import json
 import sys
 
-from app import coverage
+from app.checked import coverage
 
 
 def test_tool_of_each_kind_and_none(tmp_path):

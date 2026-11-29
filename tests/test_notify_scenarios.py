@@ -10,9 +10,9 @@ import json
 
 import pytest
 
-import app.web
+import app.toolbox.web
 
-if not hasattr(app.web, "desktop"):  # written before the code: skipped until it exists
+if not hasattr(app.toolbox.web, "desktop"):  # written before the code: skipped until it exists
     pytest.skip("slice 20a is not built yet", allow_module_level=True)
 
 from tests.test_chat_flow import text  # noqa: E402
@@ -25,8 +25,8 @@ SAYS = call("notify", {"message": 'the tests <pass> & "done"'}, "n")
 
 def desk(monkeypatch):
     shown = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append((title, said)))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append((title, said)))
     return shown
 
 
@@ -37,9 +37,9 @@ def sent(monkeypatch):
 
     async def raw(method, url, headers, body, ip):
         out.append((url, {name.lower(): value for name, value in headers.items()}, body))
-        return app.web.Raw(200, {"content-type": "text/plain"}, b"ok")
+        return app.toolbox.web.Raw(200, {"content-type": "text/plain"}, b"ok")
 
-    monkeypatch.setattr(app.web, "raw", raw)
+    monkeypatch.setattr(app.toolbox.web, "raw", raw)
     return out
 
 
@@ -61,10 +61,10 @@ def test_a_desktop_that_cannot_show_it_is_said_and_nothing_is_made_up(
     make_client, wait_run, project_dir, monkeypatch
 ):
     def desktop(title, said):
-        raise app.web.WebError("a desktop notification is not available on this system")
+        raise app.toolbox.web.WebError("a desktop notification is not available on this system")
 
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", desktop)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", desktop)
     sent(monkeypatch)
     client, model, pid, cid = setup(
         make_client, project_dir, [step(SAYS), text("done")], project={"notify_desktop": True}

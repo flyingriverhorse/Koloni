@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from app.commands import _parts, _sends, danger, harms, runs_another, suggest_prefix
+from app.shell.commands import _parts, _sends, danger, harms, runs_another, suggest_prefix
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_writes import wait_status

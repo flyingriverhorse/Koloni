@@ -8,12 +8,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app import away, backlog, injection, parked
 from app.agent.judge_mixin import JudgeMixin
-from app.command_runner import PLANTED_REFUSED
 from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Flag, Merge, Run
-from app.team import quoted
+from app.judge import injection
+from app.nights import away, parked
+from app.shell.command_runner import PLANTED_REFUSED
+from app.teams.team import quoted
+from app.todo import backlog
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (

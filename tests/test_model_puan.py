@@ -4,8 +4,8 @@ check failed twice at Full auto."""
 
 from datetime import timedelta
 
-from app import record
 from app.db.models import Conversation, Merge, Price, Project, now
+from app.teams import record
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_handoff import ended

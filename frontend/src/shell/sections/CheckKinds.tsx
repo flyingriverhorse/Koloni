@@ -16,7 +16,7 @@ export const CHECK_KINDS: [kind: string, label: string][] = [
 ]
 /** ...and beside them 0.1.10's box for A test for the change: no kind of work ("test", as its rows in Checked). */
 const BOXES: [kind: string, label: string][] = [...CHECK_KINDS, ['test', 'A test for the change']]
-/** 0.1.10 (app/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed them has them off. */
+/** 0.1.10 (checked/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed them has them off. */
 const OFF_UNLESS_TICKED = ['ui', 'test']
 /** What they check, in sight under the boxes. */
 export const CHECK_KINDS_NOTE =

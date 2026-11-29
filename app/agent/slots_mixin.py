@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Conversation, Project, Provider
-from app.providers import most_at_once
+from app.llm.providers import most_at_once
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

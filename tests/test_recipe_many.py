@@ -10,11 +10,11 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
-from app import recipe_run
 from app.agent import AgentRunner
 from app.db.models import ToolCall
-from app.model_client import ToolCallRequest
-from app.schemas import RecipeStep
+from app.llm.model_client import ToolCallRequest
+from app.shapes.schemas import RecipeStep
+from app.teams import recipe_run
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of

@@ -11,11 +11,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-import app.web
-from app import away, backlog
+import app.toolbox.web
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, BacklogTask, Message
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
+from app.nights import away
+from app.todo import backlog
 from tests.test_agent_writes import edit
 from tests.test_away_scenarios import (
     ORIGIN,
@@ -196,7 +197,7 @@ def test_a_deleted_card_chat_leaves_a_job_chat_s_later_turn_working(
 def test_try_again_is_a_turn_of_the_user_s_and_not_while_one_is_at_work(
     make_client, wait_run, project_dir, gate
 ):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _model, pid, cid, run_id = evening(
         make_client,
@@ -501,8 +502,8 @@ def test_go_away_waits_for_a_task_at_work_and_puts_away_the_offers(
 
 @pytest.fixture(autouse=True)
 def no_desktop(monkeypatch):
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: None)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: None)
 
 
 def test_what_sends_work_off_the_machine_is_told_apart_from_what_does_not():
@@ -537,7 +538,7 @@ def test_what_sends_work_off_the_machine_is_told_apart_from_what_does_not():
 
 
 def test_a_wrapper_or_a_shell_and_any_request_from_the_command_line_count_as_leaving():
-    from app.commands import installs, runs_another
+    from app.shell.commands import installs, runs_another
     from tests.test_full_auto_harm import sends_off
 
     for wrapped in (
@@ -622,7 +623,7 @@ TESTS_PIPED = [
 
 
 def test_a_pipe_into_a_filter_runs_nothing_else_and_any_other_stage_does():
-    from app.commands import runs_another
+    from app.shell.commands import runs_another
 
     for seen in (
         *TESTS_PIPED,

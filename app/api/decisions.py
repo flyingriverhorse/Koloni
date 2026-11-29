@@ -9,17 +9,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import away, decisions, masking
 from app.agent.words import KOLONIS
 from app.api.conversations import post_message, queue_or_start
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget
 from app.db.models import Conversation, Message, Project, Run, now, project_of
 from app.db.turn_models import NotedDecision
-from app.schemas_at_work import MessageIn, PostMessageOut
-from app.schemas_decisions import DecisionLog
-from app.serialize import message_out, run_out
-from app.team import quoted
+from app.judge import masking
+from app.nights import away, decisions
+from app.shapes.schemas_at_work import MessageIn, PostMessageOut
+from app.shapes.schemas_decisions import DecisionLog
+from app.shapes.serialize import message_out, run_out
+from app.teams.team import quoted
 
 router = APIRouter(prefix="/api/projects", tags=["decisions"])
 
@@ -58,7 +59,7 @@ noted_router = APIRouter(
 # the decision, which the Orchestrator's note_decision answer named, and the user's words - no word
 # of the Orchestrator's in a message of the user's (Check what I said first reads those).
 CHANGE_NOW = "I change your decision {id}: {words}"
-# ...and, its turn over, in a turn of KOLONİ's of its chat, as Change and redo's (`app.redo`): its
+# ...and, its turn over, in a turn of KOLONİ's of its chat, as Change and redo's (`redo`): its
 # words and the user's quoted, as data.
 CHANGE_LATER = (
     KOLONIS + ": the user changed your decision {what} (decision {id}): {words}. Take it into "
@@ -114,7 +115,7 @@ async def noted_change(
         return posted
     if away.job_of(session, cid) is not None:
         # shortcut: a job's chat goes on in a job's turn - its branch, its work kept for Take in
-        # (`app.redo`'s); a plain turn there would be none. Refused, said why; go on as redo does
+        # (`redo`'s); a plain turn there would be none. Refused, said why; go on as redo does
         # if a Change of a job's noted decision is seen wanted.
         raise HTTPException(409, JOB_CHAT)
     row.seen_at = row.seen_at or now()

@@ -11,8 +11,8 @@ from app.agent import AgentRunner, recover_interrupted
 from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.main import create_app
-from app.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.workspace import sha256_text
 from tests.fakes import ScriptedModel, sse_body
 from tests.keyed import TestClient

@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent, OwnRequest, Provider, Role
-from app.model_client import ModelUnavailable
-from app.roles import seed_builtin_roles
+from app.llm.model_client import ModelUnavailable
+from app.teams.roles import seed_builtin_roles
 from tests.test_board_scenarios import go, talk
 from tests.test_chat_flow import text
 from tests.test_max_agents import cancel, queued
@@ -31,7 +31,7 @@ def table(client, cid=None):
 
 
 def test_agents_read_a_models_tier_beside_it_and_a_model_without_one_reads_as_before():
-    from app.team import describe, guide
+    from app.teams.team import describe, guide
 
     listed = describe(
         guide(
@@ -391,7 +391,7 @@ def test_the_table_says_before_any_run_where_a_role_could_be_no_recipe_step(
 ):
     """B-89: an agy Reviewer refused as a recipe's step - found only as it ran. The table says
     it with the words the opener would be told."""
-    from app.team import ONLY_IN_THE_PROJECT
+    from app.teams.team import ONLY_IN_THE_PROJECT
 
     client, default, fast = team([text("done")])
     client.headers["Origin"] = ORIGIN
@@ -696,8 +696,8 @@ def test_of_the_real_clis_only_agy_still_has_its_own_tools_when_they_are_to_be_o
     """What `team.asked_how_hard` goes by, for the clients as they are built (none is
     started here): agy, however it is set to run, speaks as a CLI that reads where it
     likes; Codex, Claude Code and Copilot speak with none of their own tools."""
-    from app.model_agy import AgyClient
-    from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+    from app.llm.model_agy import AgyClient
+    from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 
     for agy in (AgyClient(reads=True), AgyClient(reads=False)):
         assert agy.native and agy.talker().native and agy.talker().reads
@@ -885,7 +885,7 @@ def test_a_tier_says_why_each_one_before_its_pick_was_passed_over_in_sentences()
     """B-76: Codex, passed over for a role with no commands, was not said; the Lead's reason
     and the tier's were joined with ".;"."""
     from app.agent import _then
-    from app.team import PICK_NEEDS_THE_TOOLS, Entry, Would
+    from app.teams.team import PICK_NEEDS_THE_TOOLS, Entry, Would
 
     def entry(name):
         return Entry(name, name, "x", "api", None, (("m", None),), None, tiers=(("m", "balanced"),))
@@ -915,9 +915,9 @@ def test_a_tier_says_why_each_one_before_its_pick_was_passed_over_in_sentences()
 
 
 def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_default(make_client):
-    from app.providers import stand_in
-    from app.roles import find_role
-    from app.team import would_run
+    from app.llm.providers import stand_in
+    from app.teams.roles import find_role
+    from app.teams.team import would_run
 
     # (live: a new chat on "Default (Claude Code)" ran the Lead on claude-fable-5-1, its dearest)
     listed = [
@@ -938,8 +938,8 @@ def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_defau
 
 
 def test_only_the_leads_own_pick_leaves_out_who_its_tier_passed_over(make_client):
-    from app.roles import find_role
-    from app.team import would_run
+    from app.teams.roles import find_role
+    from app.teams.team import would_run
 
     client, _model = make_client([])
     with client.app.state.session_factory() as session:
@@ -975,7 +975,7 @@ def test_the_table_says_where_a_roles_agents_could_run_instead_and_with_what_mod
 
 def test_past_its_plan_share_a_cli_steps_down_on_its_own_plan_or_another_kind_never_another_account():
     # K-claude-hesap (security review): the step-down did not ask whose plan the lower model was on.
-    from app.team import Entry, Would
+    from app.teams.team import Entry, Would
 
     def entry(name, kind, tiers):
         return Entry(

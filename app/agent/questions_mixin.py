@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import object_session
 
-from app import away, earlier, memory, parked, raw, signs, topics
+from app import memory
 from app.agent.cards import _answer, lead_pick
 from app.agent.ctx import Ctx
 from app.agent.words import (
@@ -36,11 +36,16 @@ from app.db.models import (
     project_of,
     settings_of,
 )
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN
-from app.providers import ask_once, mode_of
-from app.serialize import file_change_out, question_out
-from app.team import quoted
-from app.tools import ToolError, plan_question
+from app.llm import raw
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.providers import ask_once, mode_of
+from app.memory import earlier
+from app.nights import away, parked
+from app.shapes.serialize import file_change_out, question_out
+from app.teams.team import quoted
+from app.todo import topics
+from app.toolbox import signs
+from app.toolbox.tools import ToolError, plan_question
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

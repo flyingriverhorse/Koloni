@@ -8,8 +8,8 @@ import time
 from dataclasses import replace
 from datetime import datetime
 
-from app import team_requests
 from app.agent.words import TEAM_STOPPED
+from app.teams import team_requests
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_lead_decides import says

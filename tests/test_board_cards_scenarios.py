@@ -15,7 +15,7 @@ ran), when it started, and its tokens (in + out as recorded; null when not known
 
 import pytest
 
-from app.schemas import BoardTurn
+from app.shapes.schemas import BoardTurn
 
 if "agents" not in BoardTurn.model_fields:
     pytest.skip("slice 60b is not built yet", allow_module_level=True)  # written before the code

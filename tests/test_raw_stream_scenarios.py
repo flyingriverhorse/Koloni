@@ -11,10 +11,10 @@ import json
 
 import pytest
 
-if importlib.util.find_spec("app.raw") is None:  # skipped until the code exists
+if importlib.util.find_spec("app.llm.raw") is None:  # skipped until the code exists
     pytest.skip("slice 25b is not built yet", allow_module_level=True)
 
-import app.raw  # noqa: E402, I001
+import app.llm.raw  # noqa: E402, I001
 from tests.test_agy_agent import agy_app, start  # noqa: E402, F401  (a fixture)
 from tests.test_chat_flow import text  # noqa: E402
 
@@ -70,7 +70,7 @@ def test_only_so_much_is_kept_and_the_newest_stays(
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    monkeypatch.setattr(app.raw, "MAX_BYTES", 3000)
+    monkeypatch.setattr(app.llm.raw, "MAX_BYTES", 3000)
     client, provider, _default = agy_app([READS] * 12 + [{"say": "done"}])
     cid, run_id = start(client, project_dir, provider)
     told = raw_of(client, wait_run(client, cid, run_id))

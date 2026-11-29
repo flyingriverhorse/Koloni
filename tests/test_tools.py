@@ -1,6 +1,6 @@
 import pytest
 
-from app.tools import BROWSER_TOOLS, TOOL_SCHEMAS, ToolError, parse_arguments, run_read_tool
+from app.toolbox.tools import BROWSER_TOOLS, TOOL_SCHEMAS, ToolError, parse_arguments, run_read_tool
 from app.workspace import Workspace
 
 
@@ -131,7 +131,7 @@ def test_write_and_edit_say_they_keep_a_files_line_endings_and_bom():
 )
 def test_a_line_added_at_the_end_as_edit_file_says_keeps_the_files_end(tmp_path, before, after):
     # B-155: done the way the description says, the file keeps its endings, its BOM and how its last line ends.
-    from app.tools import plan_write
+    from app.toolbox.tools import plan_write
 
     (tmp_path / "lines.txt").write_bytes(before)
     planned = plan_write(

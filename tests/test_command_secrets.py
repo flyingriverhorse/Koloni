@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import pytest
 
-from app.commands import OutputMask, secret_values
+from app.shell.commands import OutputMask, secret_values
 
 SECRET = "s3cr3t-value-ABCDEFGH"
 

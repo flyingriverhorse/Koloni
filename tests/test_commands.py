@@ -1,6 +1,6 @@
 import pytest
 
-from app.commands import (
+from app.shell.commands import (
     for_model,
     harms,
     is_allowed,
@@ -671,7 +671,7 @@ def test_a_rule_offered_too_wide_before_covers_nothing_now(command, rule):
 def test_a_node_runner_sent_to_another_package_is_covered_by_no_rule(command, rule):
     # W7b (measured, npm 11.9): `npm exec tsc -w sub` runs sub's own `bin` - a monorepo's other
     # package, whose package.json the folder's checks never read
-    from app.commands import elsewhere, is_exactly
+    from app.shell.commands import elsewhere, is_exactly
 
     assert suggest_prefix(command) == ""
     assert not matches(command, rule)
@@ -691,7 +691,7 @@ def test_a_node_runner_sent_to_another_package_is_covered_by_no_rule(command, ru
     ],
 )
 def test_a_node_runner_in_its_own_folder_is_still_covered(command, rule):
-    from app.commands import elsewhere
+    from app.shell.commands import elsewhere
 
     assert not elsewhere(command) and matches(command, rule)
     # (npm exec's `-c` / `--call` before `--`: a shell line npm runs - past the rule)

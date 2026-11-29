@@ -10,7 +10,7 @@ cannot be held to one.
 
 import pytest
 
-from app.schemas import ConversationPatch
+from app.shapes.schemas import ConversationPatch
 
 if "discussion_budget" not in ConversationPatch.model_fields:  # written before the code
     pytest.skip("slice 29a is not built yet", allow_module_level=True)

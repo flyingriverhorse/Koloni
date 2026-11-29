@@ -10,7 +10,7 @@ import pytest
 
 from app import agent as agent_module
 from app.db.models import Provider
-from app.providers import HTTP_KINDS, MODES, Providers, works_with_own_tools
+from app.llm.providers import HTTP_KINDS, MODES, Providers, works_with_own_tools
 from app.workspace import NOT_WRITTEN_UNATTENDED, Workspace, stands_over_later_turns
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.test_chat_flow import text

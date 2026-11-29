@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import risk_judge
 from app.agent.tiers_mixin import TiersMixin
 from app.db.models import Conversation, Project, Provider
-from app.roles import LEAD, find_role
-from app.team import judge_choices, judge_pick, would_run
+from app.judge import risk_judge
+from app.teams.roles import LEAD, find_role
+from app.teams.team import judge_choices, judge_pick, would_run
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text

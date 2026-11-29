@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.executors.base import StartError
-from app.model_client import ModelInfo, StepResult
+from app.llm.model_client import ModelInfo, StepResult
 
 
 def sse_body(*chunks: dict) -> bytes:

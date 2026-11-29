@@ -276,8 +276,8 @@ def test_claude_code_in_a_plain_chat_runs_with_its_own_tools_off_in_a_folder_of_
     settings_env, wait_run, tmp_path
 ):
     from app.config import load_settings
+    from app.llm.model_native import ClaudeNativeClient
     from app.main import create_app
-    from app.model_native import ClaudeNativeClient
     from tests.fakes import ScriptedModel
     from tests.keyed import TestClient
 
@@ -322,8 +322,8 @@ def test_codex_in_a_plain_chat_runs_as_its_talker_and_never_natively(
     wait_run,
     tmp_path,  # noqa: F811
 ):
-    from app.model_cli import CodexCliClient
-    from app.model_native import CodexNativeClient
+    from app.llm.model_cli import CodexCliClient
+    from app.llm.model_native import CodexNativeClient
     from tests.fakes import ScriptedModel
 
     client, _default, _fast = team([])
@@ -381,7 +381,7 @@ def test_plan_first_is_no_part_of_a_plain_chat(make_client, wait_run):
 
 def test_native_work_with_no_folder_fails_before_any_process_starts(team):  # noqa: F811
     from app.agent import Ctx
-    from app.roles import ALL_TOOLS
+    from app.teams.roles import ALL_TOOLS
 
     client, _default, _fast = team([])
     stub = team.stubs["Codex"]

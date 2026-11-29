@@ -22,15 +22,15 @@ import json
 import httpx2
 import pytest
 
-from app.schemas import RoleOut
+from app.shapes.schemas import RoleOut
 from tests.keyed import TestClient
 
 if "context_window" not in RoleOut.model_fields:
     pytest.skip("slice 59b is not built yet", allow_module_level=True)  # written before the code
 
 from app.config import load_settings  # noqa: E402
+from app.llm.model_client import ModelInfo, OpenAICompatClient  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.model_client import ModelInfo, OpenAICompatClient  # noqa: E402
 from tests.fakes import ScriptedModel  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, role_id, step  # noqa: E402

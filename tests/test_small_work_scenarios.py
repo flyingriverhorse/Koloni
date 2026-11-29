@@ -9,7 +9,7 @@ test are on in this module (conftest), so a turn ends as in the app."""
 
 import pytest
 
-from app.tools import pick_schema
+from app.toolbox.tools import pick_schema
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of

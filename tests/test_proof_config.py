@@ -9,8 +9,8 @@ import re
 
 import pytest
 
-from app import proof
-from app.proof_kinds import MOST_DEPTH, _json, check_config
+from app.checked import proof
+from app.checked.proof_kinds import MOST_DEPTH, _json, check_config
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -139,7 +139,7 @@ def test_a_compose_file_has_a_mapping_of_services(tmp_path):
 MOST_BOMB = 16 * 1024
 CHILD = """
 import json, sys, time
-from app.proof_kinds import check_config
+from app.checked.proof_kinds import check_config
 paths = json.loads(sys.argv[2])
 started = time.perf_counter()
 rows = check_config(sys.argv[1], paths)
@@ -229,7 +229,7 @@ def test_a_bomb_is_not_read(tmp_path):
 
 
 def test_the_scan_ends_a_multi_line_string_where_toml_does():
-    from app.proof_kinds import _TOML_SKIP
+    from app.checked.proof_kinds import _TOML_SKIP
 
     for one in ('"', "'"):
         assert _TOML_SKIP.sub("", f"a = {one * 3}x{one * 4}\nb = [1]\n") == "a = \nb = [1]\n"
@@ -245,7 +245,7 @@ def test_unended_strings_and_comments_are_read_in_one_pass(tmp_path):
     # (Review of Config: each unended one read again from every later quote takes time squared -
     # 20 KB of `"\"\"…\` took 0.95 s, 1 MB about 40 min, `re` holding the GIL: the whole server
     # stops. Each is now one match: these 16 KB ones in milliseconds.)
-    from app.proof_kinds import _JSON_STRING, _TOML_SKIP
+    from app.checked.proof_kinds import _JSON_STRING, _TOML_SKIP
     from tests.conftest import scaled
 
     n = MOST_BOMB // 2 - 8
@@ -274,7 +274,7 @@ def test_a_toml_complaint_at_its_end_says_its_last_line(tmp_path):
 
 
 def test_past_its_size_a_file_is_not_read(tmp_path, monkeypatch):
-    from app import proof_kinds
+    from app.checked import proof_kinds
 
     monkeypatch.setattr(proof_kinds, "MOST_READ", 1024)
     monkeypatch.setattr(proof_kinds, "MOST_YAML_ALL", 1500)
@@ -298,7 +298,7 @@ def test_past_its_size_a_file_is_not_read(tmp_path, monkeypatch):
 def test_the_yaml_budget_counts_a_files_text_now_not_before(tmp_path, monkeypatch):
     # (Re-check of Config: the text before, read after, spent the budget - its old problem then
     # was not read, and the file's line said failed, not "so before this turn".)
-    from app import proof_kinds
+    from app.checked import proof_kinds
 
     broken = "a: [1, 2\n" + "b: 1\n" * 40
     (tmp_path / "a.yaml").write_bytes(broken.encode("utf-8"))
@@ -412,7 +412,7 @@ def test_the_same_complaint_on_a_line_the_turn_wrote_is_the_turns(tmp_path, rel,
 
 
 def test_a_text_before_the_turn_past_a_reads_size_is_not_compared(tmp_path, monkeypatch):
-    from app import proof_kinds
+    from app.checked import proof_kinds
 
     (tmp_path / "a.json").write_text("{", encoding="utf-8")
     monkeypatch.setattr(proof_kinds, "MOST_BYTES", 8)
@@ -424,7 +424,7 @@ def test_a_text_before_the_turn_past_a_reads_size_is_not_compared(tmp_path, monk
 
 GROWTH = """
 import json, tracemalloc
-from app import proof_kinds as p
+from app.checked import proof_kinds as p
 out = {}
 for n in (2048, 16 * 1024 - 8):
     for name, rx, text in (

@@ -9,9 +9,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.db.models import LimitReading, Provider
-from app.limits import account, plan_used
-from app.model_client import ModelUnavailable, OwnStop
-from app.providers import looked_down
+from app.llm.limits import account, plan_used
+from app.llm.model_client import ModelUnavailable, OwnStop
+from app.llm.providers import looked_down
 from tests.fakes import ScriptedModel
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import WHY, patch_role, spawn

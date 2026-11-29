@@ -11,11 +11,12 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app import copies, recipe_run
 from app.db.models import Agent, ConversationTeam, FileChange
-from app.model_client import ModelUnavailable
-from app.recipes import problems
-from app.schemas import RecipeGraph, RecipeStep
+from app.llm.model_client import ModelUnavailable
+from app.shapes.schemas import RecipeGraph, RecipeStep
+from app.teams import recipe_run
+from app.teams.recipes import problems
+from app.workspace import copies
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of

@@ -2,8 +2,8 @@
 functions were split (C901 <= 12): each test here ran green on the code before the split
 (the last one was written after `_apply`'s split, and run on the code before it too)."""
 
-from app import copies
 from app.agent.ctx import Ctx
+from app.workspace import copies
 from tests.test_browser import FAKE
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claim_scenarios import ORIGIN

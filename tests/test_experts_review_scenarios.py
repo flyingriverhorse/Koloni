@@ -5,7 +5,7 @@ its trigger lets it write; a project with no network learns from no address.
 Contract: `tests/test_experts_scenarios.py`.
 """
 
-from app.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
@@ -204,7 +204,7 @@ def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait
 def test_a_model_that_does_not_answer_is_said_on_the_knowledge_tab(
     make_client, wait_run, project_dir
 ):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     docs(project_dir)
     client, _model = make_client(

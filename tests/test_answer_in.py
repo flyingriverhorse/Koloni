@@ -12,9 +12,10 @@ import asyncio
 
 import pytest
 
-from app import backlog, knowledge
 from app import memory as kept
 from app.agent import COULD_NOT, KEPT_ENGLISH, LANGUAGE_PROMPT
+from app.memory import knowledge
+from app.todo import backlog
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, spawn
 

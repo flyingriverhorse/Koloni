@@ -9,8 +9,8 @@ import sqlite3
 import pytest
 from alembic import command as alembic
 
-from app import skills
-from app.commands import reaches_network, web_off_reason
+from app.extensions import skills
+from app.shell.commands import reaches_network, web_off_reason
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_writes import wait_status

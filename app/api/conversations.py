@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import attachments, away, backlog, injection, project_map, project_notes, topics
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.projects import checked_folders
@@ -15,7 +14,6 @@ from app.api.providers import apply_choice
 from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
-from app.commands import rules_here, search_reason, web_rules_here
 from app.db.models import (
     FOLLOWED,
     SPAWN,
@@ -48,8 +46,11 @@ from app.db.models import (
     now,
     project_of,
 )
-from app.model_native import forget_session
-from app.schemas import (
+from app.judge import injection
+from app.llm.model_native import forget_session
+from app.memory import project_notes
+from app.nights import away
+from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,
     ConversationOut,
@@ -61,8 +62,8 @@ from app.schemas import (
     TopicPatch,
     WarningOut,
 )
-from app.schemas_at_work import MessageIn, PostMessageOut
-from app.serialize import (
+from app.shapes.schemas_at_work import MessageIn, PostMessageOut
+from app.shapes.serialize import (
     agent_out,
     allowed_command_out,
     allowed_web_out,
@@ -82,9 +83,11 @@ from app.serialize import (
     topic_out,
     web_request_out,
 )
-from app.team import quoted
-from app.topics import title_from
-from app.workspace import named_folders
+from app.shell.commands import rules_here, search_reason, web_rules_here
+from app.teams.team import quoted
+from app.todo import backlog, topics
+from app.todo.topics import title_from
+from app.workspace import attachments, named_folders, project_map
 
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.

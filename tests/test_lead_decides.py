@@ -365,7 +365,7 @@ def test_the_users_language_is_told_by_their_own_words_not_kolonis_written_as_th
 ):
     # (The review of R81: a night job tried again is a turn on KOLONİ's "the last try of this job
     # failed (...)" as the user's: the user's own last message before it says their language.)
-    from app import away
+    from app.nights import away
 
     client, model = make_client(
         [text("Tamam."), CODER, ask(), says("by date"), text("ok"), text("done")]
@@ -1300,7 +1300,7 @@ def test_a_change_goes_into_a_cli_at_work_that_can_hear_it_and_is_refused_where_
     from types import SimpleNamespace
 
     from app.agent import NOT_HEARD, STEERED, USER_CHANGED
-    from app.delivery import NOT_SENT, TAKEN, Delivery
+    from app.llm.delivery import NOT_SENT, TAKEN, Delivery
 
     client, model = make_client(
         {
@@ -1409,8 +1409,8 @@ def test_a_change_reaches_a_cli_session_once_with_its_next_kolonis_tool_result(
 def test_a_change_goes_into_claude_codes_turn_and_one_it_ended_before_reading_is_on_record(
     claude_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
-    from app import model_native
     from app.agent import STEER_UNKNOWN, STEERED, USER_CHANGED
+    from app.llm import model_native
 
     monkeypatch.setattr(model_native, "LATE_SECONDS", 0.5)
     client, provider, _model = claude_app(

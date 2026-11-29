@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-import app.model_agy
+import app.llm.model_agy
 
-if not hasattr(app.model_agy, "AgySearch"):  # written before the code: skipped until it exists
+if not hasattr(app.llm.model_agy, "AgySearch"):  # written before the code: skipped until it exists
     pytest.skip("slice 20b is not built yet", allow_module_level=True)
 
-from app.model_agy import AgySearch  # noqa: E402
+from app.llm.model_agy import AgySearch  # noqa: E402
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_agy_cli.py"))]
 STREAMS = Path(__file__).with_name("agy_streams")
@@ -126,8 +126,8 @@ async def test_a_search_beside_any_other_tool_is_no_result(agy, tmp_path, other)
 @pytest.mark.anyio
 async def test_agy_is_among_the_clis_a_search_is_handed_to(settings_env):
     from app.config import load_settings
+    from app.llm.providers import search_clients
     from app.main import create_app
-    from app.providers import search_clients
     from tests.keyed import TestClient
 
     app_ = create_app(load_settings(settings_env))

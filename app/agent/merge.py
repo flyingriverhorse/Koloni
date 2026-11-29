@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, backlog, copies, git, koloni, ledger, project_view, proof, recipe_run, web
+from app import git
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -35,7 +35,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
 )
-from app.commands import PATCH, names_standing, writes_git_config
+from app.checked import ledger, proof
 from app.db.models import (
     Agent,
     Command,
@@ -54,23 +54,31 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.project_view import LINK as STANDING_LINK
-from app.project_view import _is_link, hooks_folder
-from app.project_view import standing as standing_files
-from app.schemas import ChatTeamOut
+from app.nights import away
+from app.shapes.schemas import ChatTeamOut
+from app.shell.commands import PATCH, names_standing, writes_git_config
+from app.teams import recipe_run
+from app.todo import backlog
+from app.toolbox import web
 from app.workspace import (
     MAX_WRITE_BYTES,
     Workspace,
     WorkspaceError,
     _name,
+    copies,
     for_change,
     in_scratch,
+    koloni,
+    project_view,
     secret_in_project,
     sha256_text,
     standing_asks,
     stands_over_later_turns,
     unified_diff,
 )
+from app.workspace.project_view import LINK as STANDING_LINK
+from app.workspace.project_view import _is_link, hooks_folder
+from app.workspace.project_view import standing as standing_files
 
 # Measured 29 Oct (R115): `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
@@ -99,8 +107,7 @@ CHECK_PRESS_RUN = "below Full auto it runs only when you say: press Run the test
 CHECK_PRESS_RUN_WAS = CHECK_PRESS_RUN.replace("before you Take in", "before you Apply")
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
-# shortcut: one git each (`git.branch_diffs`); one `git diff` split by file if a branch of
-# hundreds of files is met.
+# shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
 MOST_BRANCH_DIFFS = 30
 
 # Of a merged file, which lines are the project's is told up to this many lines a side:
@@ -607,8 +614,7 @@ def kept_on_record(
         if line
         else []
     )
-    # The one of this folder; else the one that was asked about, or (before folders
-    # were on record) the agent's interrupted one.
+    # This folder's; else the one asked about, or the agent's interrupted one (from before folders).
     merge = session.scalar(
         select(Merge)
         .where(
@@ -926,12 +932,10 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 if not fresh:
                     return False  # all it held is in the project
             except Exception:
-                # Whatever is wrong with this one copy, the app starts: it is kept, and
-                # is only to discard.
+                # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
                 copy = None
-            # One that says what it was made from - readable or not - was not thrown
-            # away (`copies.forget`): it stays, whatever is on record of it. Only a copy
-            # with a tree ever said so.
+            # One that names what it was made from (readable or not) was not thrown away
+            # (`copies.forget`): it stays whatever is on record; only a copy with a tree ever did.
             noted = os.path.lexists(held / copies.BASE_FILE)
             folder = copy.root if copy else tree or (held / copies.TREE if noted else held)
             found = kept_on_record(session, folder, line, "interrupted by a restart", always=noted)
@@ -1063,9 +1067,8 @@ def _put_back(
     kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was put back - its
     path, what it held (None: it was deleted), why it could not be (then it stands as it is),
     what is said of it - and the paths let stand; `before` is what is on disk now."""
-    # K-koloni-klasor: a scratch the agent made is ignored by git now - KOLONİ's own write,
-    # which this look lets stand. (Here, in the thread and inside a caller's shield: no await
-    # of its own that a Stop could cut before the put-back.)
+    # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
+    # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
     now = standing_files(root)
     taken: list[Taken] = []
@@ -1328,10 +1331,9 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
                 FileChange.status.in_(("proposed", "approved")),
             )
         ):
-            # A crash between writing the file and recording it leaves the change
-            # "proposed" although it is on disk: say what is true. One the user had said
-            # yes to and that was never made is "discarded", not their no - and when
-            # they said it stays.
+            # A crash between writing the file and recording it leaves the change "proposed"
+            # although it is on disk: say what is true. One the user had said yes to and that was
+            # never made is "discarded", not their no - and when they said it stays.
             change.status = (
                 "applied"
                 if _is_on_disk(session, change)
@@ -1340,8 +1342,7 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
                 else "rejected"
             )
             change.decided_at = change.decided_at or now()
-        # (What was changed in a working copy and never reached the project is looked
-        # at with the copies themselves: `recover_copies`.)
+        # (A copy's changes that never reached the project: with the copies, in `recover_copies`.)
         # Every open command, whatever its run says: nothing is running any more.
         for command in session.scalars(
             select(Command).where(Command.status.in_(("proposed", "approved", "running")))
@@ -1351,9 +1352,8 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
             # their own no. (Such a one never started: it has no `started_at`.)
             command.status = "rejected" if command.status == "proposed" else "interrupted"
             command.ended_at = now()
-        # A search or a request that was waiting for a yes: it never went out. One that
-        # had its yes and whose call was cut short above is "interrupted", as that call
-        # is: "approved" is what one that went out is, and "rejected" the user's own no.
+        # A search or request waiting for a yes never went out. One with its yes, its call cut short
+        # above, is "interrupted" like that call; "approved" went out, "rejected" is the user's no.
         for asked in session.scalars(select(WebRequest).where(WebRequest.status == "proposed")):
             asked.status, asked.decided_at = "rejected", now()
         for asked in session.scalars(

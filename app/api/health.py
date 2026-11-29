@@ -7,15 +7,16 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import copies, web
 from app.api.deps import get_session
 from app.config import REPO_ROOT
 from app.db.models import Agent, Conversation, Merge, Run
 from app.executors.docker import docker_status
 from app.executors.host import shell_name, store_pwsh_note
-from app.model_client import ModelUnavailable, OpenAICompatClient, safe_url
-from app.providers import NotListed, allowed, list_providers
-from app.schemas import HealthOut, KeptCopyOut, StorageOut
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
+from app.llm.providers import NotListed, allowed, list_providers
+from app.shapes.schemas import HealthOut, KeptCopyOut, StorageOut
+from app.toolbox import web
+from app.workspace import copies
 
 router = APIRouter(prefix="/api", tags=["health"])
 # How long one folder is counted before it is said as unknown: copies can be large.

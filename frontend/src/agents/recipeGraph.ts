@@ -2,7 +2,7 @@ import type { Recipe, RecipeGraph, RecipeStep, Role, Team } from '../api/types'
 
 /**
  * A recipe's drawing as the board changes it (slice 84a): pure functions of the graph the server keeps, each giving a new one. What
- * makes a drawing one that can run is the server's to say, as it is saved (`app.recipes.problems`).
+ * makes a drawing one that can run is the server's to say, as it is saved (`app.teams.recipes.problems`).
  */
 
 export type Who = RecipeStep['who']

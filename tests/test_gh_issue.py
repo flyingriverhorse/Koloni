@@ -7,7 +7,10 @@ import sys
 
 import pytest
 
-from app import attachments, git, git_issues, injection, web
+from app import git
+from app.judge import injection
+from app.toolbox import git_issues, web
+from app.workspace import attachments
 from tests.test_attachment_agents import send, step
 from tests.test_attachments import attach
 from tests.test_chat_flow import text

@@ -13,19 +13,28 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import earlier, web
 from app import memory as kept
 from app.agent.cards import _answer, _then, outside_a_copy
 from app.agent.ctx import Ctx
 from app.agent.words import MAX_WHY
 from app.api.usage import month_spend
-from app.copilot_offers import LISTED_REFUSED, offered
 from app.db.models import Agent, Conversation, Message, Provider, Run
-from app.model_client import ModelClient, ModelUnavailable, OwnStop
-from app.providers import TIERS, NotListed, allowed, ask_once, list_providers, mode_of, own_request
-from app.roles import LEAD, find_role, shown_name, title_of
-from app.serialize import agent_out, run_out
-from app.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
+from app.llm.copilot_offers import LISTED_REFUSED, offered
+from app.llm.model_client import ModelClient, ModelUnavailable, OwnStop
+from app.llm.providers import (
+    TIERS,
+    NotListed,
+    allowed,
+    ask_once,
+    list_providers,
+    mode_of,
+    own_request,
+)
+from app.memory import earlier
+from app.shapes.serialize import agent_out, run_out
+from app.teams.roles import LEAD, find_role, shown_name, title_of
+from app.teams.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
+from app.toolbox import web
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -41,7 +50,7 @@ OUTSIDE_A_COPY = (
     "working copy: it cannot work in a side of a comparison"
 )
 
-# A job of a night's run while the user is away (slice 106, `app.away`): its one copy.
+# A job of a night's run while the user is away (slice 106, `app.nights.away`): its one copy.
 OUTSIDE_A_JOB = (
     "{provider} works with tools of its own that could change the project from outside a "
     "working copy: it cannot work on a job while you're away"

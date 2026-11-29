@@ -2,7 +2,7 @@
 agent's output beside the chat, as a file it wrote with write_file is: listed with its agent.
 Not a note (.md), nothing in `.koloni/`, and not a file that was there before."""
 
-from app import views as views_module
+from app.workspace import views as views_module
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text

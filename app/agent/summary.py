@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import attachments, ledger
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
-from app.commands import RECALL_HINT
+from app.checked import ledger
 from app.db.models import Agent, Flag, ToolCall
+from app.shell.commands import RECALL_HINT
+from app.workspace import attachments
 
 # What a `Checked:` that says nothing says (`_checked`).
 NOTHING_CHECKED = frozenset({"", "nothing", "none", "n/a", "-"})

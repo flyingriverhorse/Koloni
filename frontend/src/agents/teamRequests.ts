@@ -3,7 +3,7 @@ import type { ConvState } from '../state/applyEvent'
 
 /**
  * K-takimlar-arasi: one agent's request_work - another team asked for work - and the lead of that team KOLONİ opened
- * for it (the spawn call whose `parent_call_id` is the request's: app/team_requests.py).
+ * for it (the spawn call whose `parent_call_id` is the request's: app/teams/team_requests.py).
  */
 export interface TeamRequest {
   call: ToolCall

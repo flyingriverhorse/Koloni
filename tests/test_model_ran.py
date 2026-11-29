@@ -8,11 +8,11 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Provider
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient, codex_model
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.llm.providers import NotListed, Providers, allowed
 from app.main import create_app
-from app.model_cli import ClaudeCliClient, CodexCliClient, codex_model
-from app.model_client import ModelUnavailable
-from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from app.providers import NotListed, Providers, allowed
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -533,7 +533,7 @@ def test_an_agent_is_not_carried_on_with_once_its_model_is_off_the_list(
 
 
 def test_codex_settings_with_a_profile_do_not_say_which_model_ran(tmp_path):
-    from app.model_cli import codex_model
+    from app.llm.model_cli import codex_model
 
     (tmp_path / "config.toml").write_text(
         'model = "gpt-top"\nprofile = "work"\n[profiles.work]\nmodel = "gpt-work"\n',
@@ -545,7 +545,7 @@ def test_codex_settings_with_a_profile_do_not_say_which_model_ran(tmp_path):
 def test_two_models_that_wrote_the_same_amount_are_not_guessed_between():
     import json as _json
 
-    from app.model_cli import ClaudeCliClient
+    from app.llm.model_cli import ClaudeCliClient
 
     out = _json.dumps({"type": "result", "modelUsage": {"a-model": {}, "b-model": {}}})
     assert ClaudeCliClient(None, None)._used(out) is None

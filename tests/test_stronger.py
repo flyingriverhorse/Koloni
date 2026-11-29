@@ -66,7 +66,7 @@ def _lead():
 
 
 def _page():
-    from app import proof
+    from app.checked import proof
 
     return proof.row("ui", "failed", "index.html: 1 images without alt text at 375 px - x.png")
 
@@ -74,8 +74,8 @@ def _page():
 def test_a_looks_merge_keeps_out_work_a_kind_or_fewer_tests_still_fail(make_client, monkeypatch):
     import asyncio
 
-    from app import proof
     from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     fewer = proof.row("tests", "failed", "Tests went from 48 to 45 (3 removed)", "pytest -q")
     for rows, kept in ((_page(),), s11.KINDS_FAILING), ((fewer,), s11.TESTS_REMOVED):
@@ -97,8 +97,8 @@ def test_a_looks_merge_keeps_out_work_a_kind_or_fewer_tests_still_fail(make_clie
 def test_a_stronger_models_pass_keeps_out_work_a_kind_still_fails(make_client, monkeypatch):
     import asyncio
 
-    from app import proof
     from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     held = Proof(most=1)
     held.rounds = 1
@@ -139,7 +139,7 @@ def _gate_end(runner, held):
 
 
 def _passing(held):
-    from app import proof
+    from app.checked import proof
 
     held.rows = [
         proof.row("ui", "passed", "index.html: no console errors at 375 px"),
@@ -166,7 +166,7 @@ def _no_pass_rows():
     """The final review's table: what a later pass may leave of what held the work - a kind not
     checked again (not judged, the look out of time, a crashed tab, a tool not run, a kind off,
     a check that broke and left no row; all passing too), a test command not run to a pass."""
-    from app import proof, proof_kinds
+    from app.checked import proof, proof_kinds
 
     ok = proof.row("tests", "passed", "pytest: 3 passed", "pytest -q")
     page = "index.html: "
@@ -233,8 +233,8 @@ def test_a_later_pass_that_did_not_check_again_what_held_it_keeps_the_hold(
 
 
 def test_a_later_pass_that_still_fails_keeps_the_hold(make_client, monkeypatch):
-    from app import proof
     from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     # (its tests pass now, a kind's check fails: held for that)
     held = Proof(most=1)
@@ -258,8 +258,8 @@ def test_a_later_pass_that_still_fails_keeps_the_hold(make_client, monkeypatch):
 def test_failing_tests_stopped_by_a_limit_in_a_copy_are_kept_out(make_client, monkeypatch):
     # (Until it passes, stopped by the turn's token limit or the month's budget: no stronger
     # model is handed it - and the work was let through to a plain Take in)
-    from app import proof
     from app.agent.proof_mixin import Proof
+    from app.checked import proof
 
     for halt in (proof.TOKEN_LIMIT, proof.BUDGET):
         held = Proof(most=proof.UNTIL_CEILING)

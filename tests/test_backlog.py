@@ -10,10 +10,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app import away, backlog, handoff
 from app.agent import recover_interrupted
 from app.db import models
 from app.db.models import BacklogTask, Run
+from app.nights import away
+from app.teams import handoff
+from app.todo import backlog
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 
@@ -397,7 +399,7 @@ def test_a_tasks_changes_for_the_scout_are_masked_and_kept_to_one_budget(monkeyp
     secret KOLONİ knows masked before the cut, and the rest left out once the budget is spent."""
     from types import SimpleNamespace
 
-    from app import raw
+    from app.llm import raw
     from app.memory import CUT
 
     monkeypatch.setattr(raw, "_known", lambda fresh=False: ["T0-SECRET-abcdef"])

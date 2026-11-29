@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from app import model_cli
-from app.model_cli import (
+from app.llm import model_cli
+from app.llm.model_cli import (
     PATCH_NOTE,
     STEP_SCHEMA,
     ClaudeCliClient,
@@ -20,8 +20,8 @@ from app.model_cli import (
     build_step_prompt,
     parse_step,
 )
-from app.model_client import ModelUnavailable, OwnStop
-from app.tools import TOOL_SCHEMAS
+from app.llm.model_client import ModelUnavailable, OwnStop
+from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio
 
@@ -393,7 +393,7 @@ def skills_off(argv: list[str]) -> list[dict] | None:
 
 
 async def test_codex_runs_without_the_users_own_skills_step_by_step_and_natively(cli, tmp_path):
-    from app.model_native import CodexNativeClient
+    from app.llm.model_native import CodexNativeClient
 
     make, record = cli
     client = make(CodexCliClient)
@@ -430,7 +430,7 @@ async def test_codex_is_not_started_with_skills_on_because_the_line_got_too_long
     make, record = cli
     for number in range(30):
         a_skill(tmp_path / "codex-home" / "skills" / f"skill-{number}")
-    monkeypatch.setattr("app.model_cli.MAX_LINE", 2000)
+    monkeypatch.setattr("app.llm.model_cli.MAX_LINE", 2000)
     with pytest.raises(ModelUnavailable, match="too long.*skills") as refused:
         await step(make(CodexCliClient))
     assert not (tmp_path / "record.json").exists()  # it was never started
@@ -446,7 +446,7 @@ async def test_skills_behind_a_link_are_switched_off_by_each_of_their_paths_and_
     the refusal for a line too long. A skill reached through a link is named by the path
     through the link and by where it really is - which of the two Codex goes by is not
     known."""
-    from app import copies
+    from app.workspace import copies
 
     skills = tmp_path / "codex-home" / "skills"
     elsewhere = tmp_path / "dotfiles" / "skills"
@@ -470,7 +470,7 @@ async def test_skills_behind_a_link_are_switched_off_by_each_of_their_paths_and_
 
 
 async def test_skills_are_looked_for_only_so_deep(cli, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.model_cli.SKILL_DEPTH", 2)
+    monkeypatch.setattr("app.llm.model_cli.SKILL_DEPTH", 2)
     skills = tmp_path / "codex-home" / "skills"
     near = [a_skill(skills / "a"), a_skill(skills / "a" / "b")]
     a_skill(skills / "a" / "b" / "c")
@@ -508,7 +508,7 @@ async def test_a_skill_the_command_interpreter_would_act_on_is_named_not_the_sta
 async def test_a_check_of_codex_says_what_every_run_would_be_refused_for(cli, tmp_path):
     """The provider did not look healthy while every run failed: the check builds the line
     a run is started with, and starts nothing."""
-    from app.model_native import ClaudeNativeClient, CodexNativeClient
+    from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 
     make, _ = cli
     native = CodexNativeClient(launcher=FAKE)

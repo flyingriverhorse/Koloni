@@ -913,8 +913,8 @@ def test_a_review_by_the_role_that_did_the_work_before_it_is_marked_as_it_is_sav
 
 
 def run_of(drawn, picks=("Coder", "Reviewer")):
-    from app import recipe_run
-    from app.schemas import RecipeGraph, WhoRole
+    from app.shapes.schemas import RecipeGraph, WhoRole
+    from app.teams import recipe_run
 
     def who(one):
         return [(one.who.role,)] if isinstance(one.who, WhoRole) else [picks]
@@ -923,7 +923,7 @@ def run_of(drawn, picks=("Coder", "Reviewer")):
 
 
 def done(state, role, found=False):
-    from app import recipe_run
+    from app.teams import recipe_run
 
     entry = recipe_run.opened(state, f"a{len(state['agents'])}", role)
     entry["ok"], entry["found"] = True, found
@@ -932,7 +932,7 @@ def done(state, role, found=False):
 def test_who_did_a_part_after_the_review_is_no_writer_of_it_and_ask_for_changes_does_not_stall():
     # Seeded-Feature-like: Approve (the Lead picks) by a Reviewer, then Ask for changes back to Build -
     # the reviews could never fill their Code review again (the whole run's writers were kept off).
-    from app import recipe_run
+    from app.teams import recipe_run
 
     state = run_of(
         graph(
@@ -961,7 +961,7 @@ def test_who_did_a_part_after_the_review_is_no_writer_of_it_and_ask_for_changes_
 
 def test_findings_left_name_the_loop_that_sent_the_run_back():
     # (The review: with two loops back to one step, the first drawn was named, not the one that went back.)
-    from app import recipe_run
+    from app.teams import recipe_run
 
     state = run_of(
         graph(
@@ -991,7 +991,7 @@ def test_findings_left_name_the_loop_that_sent_the_run_back():
 
 def test_a_review_with_no_loop_that_leaves_findings_stops_before_the_next_step():
     # As the seeded Bugfix's Test it was before 0161: no loop of its own, Review it after it.
-    from app import recipe_run
+    from app.teams import recipe_run
 
     state = run_of(
         graph(
@@ -1013,7 +1013,7 @@ def test_a_review_with_no_loop_that_leaves_findings_stops_before_the_next_step()
 
 
 def test_ask_for_changes_gives_the_loop_its_rounds_again():
-    from app import recipe_run
+    from app.teams import recipe_run
 
     state = run_of(
         graph(
@@ -2005,8 +2005,8 @@ def test_words_an_ask_me_left_for_the_next_turn_give_way_to_a_later_answer(
 
 
 def test_words_are_carried_from_a_stopped_or_waiting_run_of_the_same_recipe_alone():
-    from app.recipe_run import carried
-    from app.schemas import RecipeGraph
+    from app.shapes.schemas import RecipeGraph
+    from app.teams.recipe_run import carried
 
     def drawn(first, at="build"):
         return graph(
@@ -2679,7 +2679,7 @@ def test_words_at_an_ask_me_without_files_go_on_the_role_and_a_wordless_one_writ
 def test_a_review_that_failed_sends_no_work_back_once_another_filled_its_place():
     # B-387 (live): a reviewer that could not work is on record as found (no report read), and
     # its slot filled by another the loop went back to build all the same.
-    from app import recipe_run
+    from app.teams import recipe_run
 
     state = run_of(
         graph(

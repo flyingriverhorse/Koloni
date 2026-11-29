@@ -8,9 +8,9 @@ import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { Proposals, SkillCard } from './SkillCard'
 
-/** What a skill may hold (app.skills.MAX_BYTES): a larger pick is refused here, before it is sent. */
+/** What a skill may hold (app.extensions.skills.MAX_BYTES): a larger pick is refused here, before it is sent. */
 const MAX_SKILL_BYTES = 5 * 1024 * 1024
-/** A .zip may be larger (app.skills.MAX_ZIP_ENCODED): its .git and node_modules are left out unread, the rest held to 5 MiB there. */
+/** A .zip may be larger (skills.MAX_ZIP_ENCODED): its .git and node_modules are left out unread, the rest held to 5 MiB there. */
 const MAX_ZIP_BYTES = 25 * 1024 * 1024
 // Not sent: the folders a skill's folder is read without (app.workspace.SKIP_DIRS); the app judges the rest again.
 const NOT_SENT = /(^|\/)(\.git|node_modules|\.venv|__pycache__)\//
@@ -51,7 +51,7 @@ function AddSkill({
 }: {
   onPreview: (source: SkillSource) => Promise<SkillPreview>
   onAdd: (source: SkillSource, unasked: boolean, sha256: string, replace: boolean) => Promise<void>
-  /** The names of the skills kept already (a name is one whatever its case, as app/skills.py `named` has it). */
+  /** The names of the skills kept already (a name is one whatever its case, as extensions/skills.py `named` has it). */
   kept: string[]
   /** Put away (opened from the Add menu at the page's top). */
   onCancel: () => void

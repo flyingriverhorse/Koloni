@@ -11,7 +11,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app import copies, disposable, mcp_client, parked
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -26,25 +25,29 @@ from app.agent.words import (
     NOT_IN_THE_PART,
     SHARED_WITH_PROJECT,
 )
-from app.cards import CLI_ASKED
-from app.command_runner import CARRY_ON, refused_by_rule, rejected
-from app.commands import reads_here, search_reason, sends_canary, web_off_reason
 from app.db.models import Command, Conversation, FileChange, now
-from app.model_native import (
+from app.extensions import mcp_client
+from app.llm.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
     CLAUDE_WRITES,
     INSIDE,
 )
-from app.model_session import PREFIX
-from app.serialize import command_event, file_change_out
-from app.team import quoted, reads_only
-from app.tools import WRITE_TOOLS, ToolError
+from app.llm.model_session import PREFIX
+from app.nights import parked
+from app.shapes.serialize import command_event, file_change_out
+from app.shell import disposable
+from app.shell.cards import CLI_ASKED
+from app.shell.command_runner import CARRY_ON, refused_by_rule, rejected
+from app.shell.commands import reads_here, search_reason, sends_canary, web_off_reason
+from app.teams.team import quoted, reads_only
+from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
     HARD_LINK,
     Workspace,
     WorkspaceError,
+    copies,
     has_other_names,
     home_of,
     judged_in,

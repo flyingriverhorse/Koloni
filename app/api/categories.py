@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Category, Role
-from app.roles import LEADS, STAGES
-from app.schemas import CategoryIn, CategoryOrder, CategoryOut, CategoryPatch
+from app.shapes.schemas import CategoryIn, CategoryOrder, CategoryOut, CategoryPatch
+from app.teams.roles import LEADS, STAGES
 
 # The four built-in categories are today's kinds of work (`STAGES`' keys).
 # shortcut: Data, ML and Ops (migration 0103) go as the user's do, once empty - a built-in role of

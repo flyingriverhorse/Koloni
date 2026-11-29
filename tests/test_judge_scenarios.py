@@ -12,16 +12,17 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-from app import koloni, raw
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import CHECK_STOOD_ASIDE
-from app.command_runner import CARRY_ON
-from app.commands import harms
 from app.config import load_settings
 from app.db.models import OwnRequest
+from app.llm import raw
+from app.llm.model_client import StepResult
+from app.llm.model_native import DECLINED_WHY
 from app.main import create_app
-from app.model_client import StepResult
-from app.model_native import DECLINED_WHY
+from app.shell.command_runner import CARRY_ON
+from app.shell.commands import harms
+from app.workspace import koloni
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
@@ -280,7 +281,7 @@ def test_when_the_judge_fails_the_card_is_todays(judging, wait_run, project_dir,
         "unreadable": text("I think it is fine"),
     }.get(how)
     if how == "timeout":
-        monkeypatch.setattr("app.risk_judge.API_SECONDS", 0.05)
+        monkeypatch.setattr("app.judge.risk_judge.API_SECONDS", 0.05)
     if how == "over budget":
         monkeypatch.setattr(
             "app.agent.po_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
@@ -446,10 +447,10 @@ def test_only_the_users_own_page_writes_what_the_check_goes_by():
     assert (
         where(r"\bchange_rules\(")
         == where(r"\bchange_preferences\(")
-        == ["api/memory.py", "memory.py"]
+        == ["api/memory.py", "memory/__init__.py"]
     )
-    assert where(r"(?<!class )UserPreferences\(") == ["memory.py"]
-    assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory.py"]
+    assert where(r"(?<!class )UserPreferences\(") == ["memory/__init__.py"]
+    assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory/__init__.py"]
 
 
 @pytest.mark.no_po

@@ -13,10 +13,10 @@ import pytest
 from alembic import command
 from sqlalchemy import select
 
-import app.web
+import app.toolbox.web
 from app.db.models import Event
-from app.model_cli import ClaudeSearch, CodexSearch
-from app.roles import BROWSER
+from app.llm.model_cli import ClaudeSearch, CodexSearch
+from app.teams.roles import BROWSER
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
@@ -143,7 +143,7 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
             return self.found
 
     monkeypatch.setattr(
-        app.web,
+        app.toolbox.web,
         "searchers",
         lambda: [
             Client("broken", RuntimeError("not signed in")),
@@ -152,15 +152,15 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
             Client("never", FOUND),
         ],
     )
-    assert await app.web.cli_search("q") == FOUND
+    assert await app.toolbox.web.cli_search("q") == FOUND
     assert asked == [("broken", "q"), ("silent", "q"), ("third", "q")]
-    monkeypatch.setattr(app.web, "searchers", list)
-    assert await app.web.cli_search("q") is None
+    monkeypatch.setattr(app.toolbox.web, "searchers", list)
+    assert await app.toolbox.web.cli_search("q") is None
 
 
 def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client):
-    from app.model_agy import AgySearch
-    from app.providers import search_clients
+    from app.llm.model_agy import AgySearch
+    from app.llm.providers import search_clients
 
     client.headers["Origin"] = ORIGIN
     for name, kind in (
@@ -386,9 +386,9 @@ def test_a_yes_for_one_host_is_not_a_yes_for_where_it_redirects(
 
     async def raw(method, url, headers, body, ip):
         net.asked.append((method, url, ip))
-        return app.web.Raw(302, {"location": "https://other.example.org/x"}, b"")
+        return app.toolbox.web.Raw(302, {"location": "https://other.example.org/x"}, b"")
 
-    monkeypatch.setattr(app.web, "raw", raw)
+    monkeypatch.setattr(app.toolbox.web, "raw", raw)
     client, model, pid, cid = setup(
         make_client,
         project_dir,
@@ -411,7 +411,7 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
     Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     looked_up = []
     monkeypatch.setattr(
-        app.web, "resolve", lambda host: looked_up.append(host) or ["93.184.216.34"]
+        app.toolbox.web, "resolve", lambda host: looked_up.append(host) or ["93.184.216.34"]
     )
     steps = [step(get("https://data.example.com/a")), text("done")]
     client, model, pid, cid = setup(make_client, project_dir, steps * 2, permission_mode="ask")
@@ -623,7 +623,7 @@ def test_a_project_that_asked_for_no_network_reaches_nothing(
 def test_half_a_character_in_the_arguments_does_not_end_the_turn(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    from app.model_client import ToolCallRequest
+    from app.llm.model_client import ToolCallRequest
 
     net = Net(
         monkeypatch,
@@ -752,11 +752,11 @@ def desk(monkeypatch, fails=None):
 
     def desktop(title, said):
         if fails:
-            raise app.web.WebError(fails)
+            raise app.toolbox.web.WebError(fails)
         shown.append((title, said))
 
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", desktop)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", desktop)
     return shown
 
 
@@ -788,7 +788,7 @@ def test_with_the_network_off_the_desktop_still_shows(
 
 
 def test_the_desktop_is_set_from_the_apps_own_page(client, project_dir, monkeypatch):
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert client.get(f"/api/projects/{pid}").json()["notify_desktop"] is False
     assert client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 403

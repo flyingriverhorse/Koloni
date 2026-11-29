@@ -15,12 +15,12 @@ import pytest
 from alembic import command
 from sqlalchemy import select
 
-from app import topics
-from app.board import PUSHED
 from app.config import load_settings
 from app.db.models import Agent, Run, Topic, now
 from app.main import create_app
-from app.tools import earlier_line
+from app.teams.board import PUSHED
+from app.todo import topics
+from app.toolbox.tools import earlier_line
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -646,7 +646,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     from app.agent.context_mixin import NO_CHANGE_TOLD
     from app.agent.words import NEAR_TESTS
     from app.executors.host import SHELL_WRITES
-    from app.handoff import REPORT_PROMPT
+    from app.teams.handoff import REPORT_PROMPT
 
     # (tight on purpose: the newest link just fits; grown with the prompts, B-109 - B-182's line and B-192's,
     # and twice B-321's 77 characters on a refusal, B-324's shell line, K-devir-1's report

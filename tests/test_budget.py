@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-import app.web
+import app.toolbox.web
 from app.api.usage import month_start
 from app.db.models import Agent, Message, OwnRequest, Run
 from tests.test_budget_scenarios import PRICE, budget
@@ -77,8 +77,8 @@ def test_the_desktop_is_told_once_a_month_at_80_percent(
     make_client, wait_run, project_dir, monkeypatch
 ):
     shown = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append(said))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
     client, pid, cid, _run = over(
         make_client, wait_run, project_dir, [text("b", 1, 1)], notify_desktop=True
     )

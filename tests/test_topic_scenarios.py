@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-pytest.importorskip("app.topics")  # written before the code: skipped until it exists
+pytest.importorskip("app.todo.topics")  # written before the code: skipped until it exists
 
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402

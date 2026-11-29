@@ -1,7 +1,7 @@
 import { api, withKey } from '../api/client'
 import type { Attachment, Provider } from '../api/types'
 
-/** As the server holds them (`app/attachments.py`): said here before a file is sent. */
+/** As the server holds them (`app/workspace/attachments.py`): said here before a file is sent. */
 export const MAX_BYTES = 25 * 2 ** 20
 export const MAX_FILES = 10
 /** What is sent of a larger video, to say it is one: it goes as its frames alone (`MAX_HEAD`). */
@@ -28,7 +28,7 @@ export function sizeText(size: number): string {
       : `${(size / 2 ** 20).toFixed(1)} MB`
 }
 
-/** The providers whose models KOLONİ shows a picture to (`app/providers.py`: HTTP_KINDS, IMAGE_CLIS). */
+/** The providers whose models KOLONİ shows a picture to (`app/llm/providers.py`: HTTP_KINDS, IMAGE_CLIS). */
 const SEE_IMAGES: Provider['kind'][] = ['openai_compat', 'anthropic', 'claude_cli', 'codex_cli']
 
 /** B-119: why the chat's model will not be shown a picture, said before it is sent; null: it may be. */

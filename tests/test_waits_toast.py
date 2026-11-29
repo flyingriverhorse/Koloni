@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-import app.web
+import app.toolbox.web
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import WAITS_SECONDS
 from tests.fakes import Script, ScriptedExecutor
@@ -20,8 +20,8 @@ from tests.test_spawn import call, step
 @pytest.fixture
 def shown(monkeypatch):
     said: list = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, text: said.append((title, text)))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, text: said.append((title, text)))
     return said
 
 

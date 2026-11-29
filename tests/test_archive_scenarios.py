@@ -7,7 +7,7 @@ leaves it archived; the user writing in it again brings it back.
 
 import pytest
 
-from app.schemas import ConversationOut
+from app.shapes.schemas import ConversationOut
 
 if "archived_at" not in ConversationOut.model_fields:
     pytest.skip("slice 38f is not built yet", allow_module_level=True)  # written before the code

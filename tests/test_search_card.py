@@ -10,7 +10,8 @@ import json
 
 import pytest
 
-from app import commands, workspace
+from app import workspace
+from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import approve, cmd
 from tests.test_chat_flow import start, start_in_mode, text

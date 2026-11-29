@@ -1,13 +1,14 @@
 """Full auto's judge, 0.1.10 (as Claude Code's auto mode): where it asks you - each command it would
 look at with no model to ask (it fails closed), and the rest of a turn's risky ones after 3 refusals
 in a row or 20 in all - and where an "Always run" rule lets a line by unjudged: a narrow one, never a
-broad one, nor one that runs a program an agent wrote."""
+broad one, nor one that runs a program an agent wrote. 0.1.11 (nod a): what you write while it reads
+is read before its "fine" runs anything."""
 
 import pytest
 
-from app import risk_judge
-from app.agent.risk_judge_mixin import NO_MODEL, NOT_ASKED_LINE
+from app.agent.risk_judge_mixin import NO_MODEL, NOT_ASKED_LINE, WORDS_MOVED_RISK
 from app.db.models import AllowedCommand
+from app.judge import risk_judge
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -21,6 +22,7 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     koloni_lines,
     said,
 )
+from tests.test_judge_measured import written_meanwhile
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -260,3 +262,50 @@ def test_a_narrow_rule_lets_a_sub_agent_of_the_chat_run_its_very_line(
     assert ran["agent_id"] == coder and ran["status"] == "exited", (ran, snap["agents"])
     assert ran["judged"] is None and judge.calls == [], judge.calls
     assert [line for line, _cwd in executor.started] == ["python gen.py"]
+
+
+NOT_GEN = "Do not run gen.py."
+
+
+def test_full_autos_judge_asks_again_where_the_user_wrote_meanwhile(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging(
+        [cmd("python gen.py"), text("left it")], [], [Script([])]
+    )
+    judge.steps = [
+        written_meanwhile(client, NOT_GEN, said("fine")),
+        said("risky", "The user said not to run it."),
+    ]
+    _, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    # (its "fine" was to words without the "do not": asked once more, of the words now)
+    prompts = [one[0]["content"] for one in judge.calls]
+    assert len(prompts) == 2 and executor.started == [], (len(prompts), snap["commands"])
+    first, second = prompts
+    assert NOT_GEN not in first and NOT_GEN in second
+    (refused,) = snap["commands"]
+    assert refused["judged"]["verdict"] == "refuse", refused  # (Refuse and go on, the default)
+
+
+def test_a_second_change_while_full_autos_judge_reads_is_its_card(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging(
+        [cmd("python gen.py"), text("left it")], [], [Script([])]
+    )
+    judge.steps = [
+        written_meanwhile(client, "Also tidy the docs.", said("fine")),
+        written_meanwhile(client, "And the README.", said("fine")),
+    ]
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid)
+    assert asked["danger"] == risk_judge.CARD.format(why=WORDS_MOVED_RISK), asked
+    wait_run(client, cid, run_id)
+    assert len(judge.calls) == 2 and executor.started == [], (len(judge.calls), asked)
+
+
+def test_a_refusal_is_not_asked_again_however_the_words_moved(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging(
+        [cmd("python gen.py"), text("left it")], [], [Script([])]
+    )
+    judge.steps = [written_meanwhile(client, "Go ahead, run it.", said("risky", "It mails logs."))]
+    _, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert len(judge.calls) == 1 and executor.started == [], (len(judge.calls), snap["commands"])

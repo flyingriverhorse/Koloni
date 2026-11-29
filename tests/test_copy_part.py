@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import copies
 from app.config import load_settings
 from app.db.models import Agent
 from app.db.session import make_engine, make_session_factory
 from app.main import create_app
+from app.workspace import copies
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

@@ -21,7 +21,7 @@ GIVEN = "given-on-a-card-0123456789"
 SCRIPT = """
 import json, subprocess, sys
 from pathlib import Path
-from app import copies
+from app.workspace import copies
 from app.agent import merge
 
 base = Path(sys.argv[1])

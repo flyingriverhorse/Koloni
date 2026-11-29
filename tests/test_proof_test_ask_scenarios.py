@@ -8,9 +8,9 @@ import pytest
 from sqlalchemy import select
 
 from app.agent.words import NEAR_TESTS, PROOF_LEAD
-from app.changes import DELETED_SHA
 from app.db.models import Agent, FileChange, Run
-from app.model_client import StepResult
+from app.llm.model_client import StepResult
+from app.workspace.changes import DELETED_SHA
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -258,7 +258,7 @@ def test_a_recipe_whose_reproduce_step_wrote_a_test_is_not_asked(
 
 @pytest.mark.skipif(__import__("shutil").which("git") is None, reason="git is not installed")
 def test_a_test_a_command_deleted_is_said_removed(make_client, wait_run, project_dir, monkeypatch):
-    from app import proof
+    from app.checked import proof
     from tests.fakes import Script
     from tests.test_proof_end_scenarios import _Deletes, _git_project, run
 

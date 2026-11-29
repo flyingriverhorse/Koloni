@@ -8,7 +8,7 @@ import sqlite3
 import pytest
 from alembic import command
 
-from app.tools import MAX_QUESTION_CHARS
+from app.toolbox.tools import MAX_QUESTION_CHARS
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_mcp_scenarios import LONG, NOTHING, ORIGIN, calls, events, give, mark, server

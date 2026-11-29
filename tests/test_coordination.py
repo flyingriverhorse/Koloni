@@ -13,9 +13,10 @@ from pathlib import Path
 import pytest
 
 import app.agent as agent_module
-from app import copies, git
+from app import git
 from app.agent import ALONGSIDE, AgentRunner, recover_copies
-from app.commands import (
+from app.db.models import Agent
+from app.shell.commands import (
     KILLS_BY_NAME,
     NAMES_PROJECT,
     OUT_OF_COPY,
@@ -32,10 +33,10 @@ from app.commands import (
     web_off_reason,
     writes_git_config,
 )
-from app.commands import _readings as readings
-from app.commands import _reasons as reasons
-from app.db.models import Agent
-from app.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
+from app.shell.commands import _readings as readings
+from app.shell.commands import _reasons as reasons
+from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
+from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
@@ -1801,9 +1802,8 @@ def test_in_a_copy_with_links_a_write_in_them_by_its_own_full_path_is_asked(tmp_
         assert said == WRITES_THROUGH_LINKS, command
 
 
-# A path is asked where it reads as written OR where it leads (review round 3): reading where it
-# leads may only add - `node_modules/..` is where a junction is left (Git Bash's `..` after one
-# is not measured).
+# A path is asked where it reads as written OR where it leads (review round 3): where it leads may
+# only add - `node_modules/..` leaves a junction (Git Bash's `..` after one: not measured).
 WRITES = [
     "echo x > {p}",
     "echo x >> {p}",

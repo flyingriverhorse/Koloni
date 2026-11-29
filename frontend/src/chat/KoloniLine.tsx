@@ -4,7 +4,7 @@ import type { Message } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
 
-// KOLONİ's own words for a line suggest_preference added (`app/preference_words.py`: ADDED, UNDONE).
+// KOLONİ's own words for a line suggest_preference added (`app/memory/preference_words.py`: ADDED, UNDONE).
 const ADDED = 'Added to your preferences: '
 const UNDONE = ' · undone'
 

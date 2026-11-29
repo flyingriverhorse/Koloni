@@ -34,8 +34,8 @@ import pytest
 from sqlalchemy import delete
 
 from app.db import models
-from app.model_client import ModelUnavailable
-from app.providers import looked_down
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import looked_down
 
 if not hasattr(models, "Recipe"):  # written before the code: skipped until it exists
     pytest.skip("slice 84a is not built yet", allow_module_level=True)

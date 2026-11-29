@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import copies
 from app.db.models import Conversation, Message
-from app.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
-from app.model_session import SessionStop
-from app.project_view import ProjectView
-from app.serialize import message_out
-from app.tools import ToolError
+from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
+from app.llm.model_session import SessionStop
+from app.shapes.serialize import message_out
+from app.toolbox.tools import ToolError
+from app.workspace import copies
+from app.workspace.project_view import ProjectView
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -90,7 +90,7 @@ class Ctx:
     # of the agent can be held to what that provider may run now.
     provider_id: str | None = None
     model_name: str | None = None
-    # The agent of an earlier turn of the topic it goes on from (`app.topics`): what
+    # The agent of an earlier turn of the topic it goes on from (`app.todo.topics`): what
     # that one did and said, and the ones before it, is where its history begins.
     continues_id: str | None = None
     # How far its role lets one agent go, as the role stood when it was opened: model

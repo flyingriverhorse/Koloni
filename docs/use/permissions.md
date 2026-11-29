@@ -825,9 +825,13 @@ yours names it". It works only:
 - or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
   works as it did, and you may untick it and tick it again.
 
-While you're away it is also what reads your words for a job's push as the job ends, with a
-question of the night's own: where it works, a job's branch goes up only on its yes on a sentence
-of yours; where it does not, that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
+The box, and its measurement, are this question's alone. A job's push while you're away is read by a
+question of the night's own, which has its own measurement and needs no box: since 0.1.11 Claude
+Code's **haiku** and **sonnet** and Codex's **gpt-6-luna**, **gpt-6-sol** and **gpt-6.1-sol** passed
+it (30 of 30 each, 28 Nov 2026), and where your Judge model is one of them, run as measured (on its
+own service, as a session - Claude Code natively too, not Codex run **Native**), a job's
+branch goes up on its yes on a sentence of yours in any project whose judge is on; where it is not,
+that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
 
 With the judge off, or the box unticked, it is never asked. The judge's two questions come one after
 the other: a command the list stops softly (a delete, a push, a send) is first asked whether your words
@@ -899,6 +903,47 @@ for a one-line delete in the task's copy only: a command of more than one line o
 a git remote's branch, Docker's prune or volumes, a file that steers agents and a command that runs
 another through a shell or a wrapper keep their card. The
 same holds in the chat you went away from, while you're away. A plain chat has no judge's switch.
+
+### What you write while the judge reads
+
+The judge may take up to 20 seconds to answer (90 on a CLI), and you may write meanwhile - a **Send
+now** "Don't." a few seconds in, a rule saved on the Memory page, a task edited. Since 0.1.11 KOLONİ gathers your words
+again once the judge answers, on each of the three questions that read them, and acts on an answer
+only where they are still what it was shown:
+
+- **Check what I said first:** a run on words that changed is asked once more, of your words as they
+  are now; where they changed again, the command keeps its card (at Full auto a delete in the project
+  may still go to the judge's own question, which reads your words as they are then).
+- **Full auto's judge:** a "fine" on words that changed is asked once more; where they changed again,
+  its card: "KOLONİ's judge: you wrote while KOLONİ's judge was reading: asked again, and you wrote
+  again".
+- **A job's push while you're away:** a yes on words that changed - a task you edited, a rule or a
+  preference you saved, the turn you went away on stopped meanwhile - is not asked again; the push
+  waits for you: "your words changed while KOLONİ's judge was reading them". A message you send then,
+  **Send now** too, ends your night first: the push waits as you are back ("you are back, and
+  KOLONİ pushes by itself only while you are away").
+
+A refusal, a "risky" or a no is never asked again: it already holds the command back.
+
+### A turn you stopped
+
+The words of a turn that was stopped (**Stop**), that failed, or that a restart cut off are still
+shown to the judge, as any words of yours: a "don't" there holds a command or a push back as it ever
+did. But they are no leave - they cannot be what lets something through:
+
+- **Check what I said first:** a run stands only where your messages of the other turns, as the
+  judge was shown them and read by themselves, would let it run - the same line there, with its own question, condition or heading ("Delete
+  legacy/. Or should we keep it?" still asks, however plainly a stopped turn repeats it); else its
+  card ("ask"), never a refusal.
+- **A job's push while you're away:** a yes resting only on the words of the turn you went away on,
+  where it was stopped or failed, waits: "the words that ask for it were said in a turn that was
+  stopped or failed". A task you wrote yourself is your own writing, no turn's: a yes on it goes -
+  where the quote is in that turn's words too, only as a whole sentence of the task's ("Push it."
+  of the turn is no part of the task's "QA must approve before we push it.").
+- **Full auto's judge** reads such a turn's words like any other: its answer quotes none of yours,
+  so nothing can be told to rest on them ([Known limits](../reference/known-limits.md#commands)).
+
+Say it again in a new message, or write it in the task.
 
 ### A push, a pull request or a merge you asked for
 
@@ -985,12 +1030,14 @@ In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repo
 works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
 `commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
 it is refused with no card. The push waits for your **Run** in the morning - unless the job's
-Orchestrator asked for it with its git tool, [Check what I said first](#check-what-i-said-first)'s judge
-finds your own words ask for it (the task you wrote, or what you said in the turn you went away on,
-where it still ran then or had ended at most 30 minutes before) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
+Orchestrator asked for it with its git tool, [Full auto's judge](#full-autos-judge) - its model one
+that passed the night's question's measurement ([which](#check-what-i-said-first)) - finds your own
+words ask for it (the task you wrote, or what you said in the turn you went away on, where it still
+ran then or had ended at most 30 minutes before - a stopped or failed one's words [give no leave](#a-turn-you-stopped)) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
 the path your Run takes
 ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
-opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a preference or
+opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a judge model not
+measured for that question, your words changed while it read them, a preference or
 a rule of yours that names a push or a pull request, checks that are not green or web switched off on the Tools page
 leave it waiting.
 Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.

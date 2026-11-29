@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from app import proof, proof_style
-from app.cards import PLANTED, PLANTED_READ
+from app.checked import proof, proof_style
 from app.executors import host
+from app.shell.cards import PLANTED, PLANTED_READ
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
@@ -178,7 +178,7 @@ def test_a_line_the_project_already_checks_with_is_told_apart():
 
 
 def test_style_is_a_part_on_unless_unticked():
-    from app.schemas import RecipeChecks
+    from app.shapes.schemas import RecipeChecks
 
     assert "style" in proof.PARTS and "style" in proof.ON_UNLESS_UNTICKED
     assert RecipeChecks().style is True
@@ -588,7 +588,7 @@ def test_a_part_test_that_does_not_run_this_turn_does_not_stand_for_the_tool(
     whole project's `ruff check .` on the map does not run this pass - so ruff is not said to be
     run by the project's own check, and runs. (0.1.7: no check command that runs alone - the
     by-part chain's skip is approved CI.)"""
-    from app import ci_commands
+    from app.checked import ci_commands
     from app.db.models import Project
     from tests.test_ci_commands import write as workflow
 
@@ -653,7 +653,7 @@ def test_a_long_line_is_read_in_time_linear_in_its_length(line):
     near 64x the time."""
     tool = "tsc" if "TS1" in line else "eslint" if line.startswith(" ") else "mypy"
     probe = (
-        "import sys, time\nfrom pathlib import Path\nfrom app import proof_style\n"
+        "import sys, time\nfrom pathlib import Path\nfrom app.checked import proof_style\n"
         "line, tool = sys.argv[1], sys.argv[2]\n"
         "def took(text):\n    t = time.perf_counter()\n"
         "    for _ in range(20):\n        proof_style.problems(tool, text, Path('.'), '.')\n"
@@ -665,7 +665,7 @@ def test_a_long_line_is_read_in_time_linear_in_its_length(line):
         capture_output=True,
         text=True,
         timeout=60,
-        cwd=Path(proof_style.__file__).parents[1],
+        cwd=Path(proof_style.__file__).parents[2],
         check=False,
     )
     short, long = map(float, done.stdout.split())
@@ -788,7 +788,7 @@ def test_tsc_runs_where_its_tsconfig_checks_files_and_is_told_to_write_nothing(
 @pytest.mark.parametrize("end", ["\r", "\u2028", "\u2029"])
 def test_a_line_comment_in_a_tsconfig_ends_where_tsc_ends_it(end):
     # (the review's: a `//` comment ended by CR or a line separator hid what came after it)
-    from app.proof_kinds import _json
+    from app.checked.proof_kinds import _json
 
     text = '{"o": { // x' + end + '"composite": true,' + "\n" + '"strict": true}}'
     found, _said = _json(text, "tsconfig.json")
@@ -813,7 +813,7 @@ def test_tsc_follows_at_most_eight_links_of_extends(tmp_path):
 
 
 def test_the_rule_a_card_offers_is_the_line_koloni_runs_and_covers_nothing_more(tmp_path):
-    from app.commands import matches, suggest_prefix
+    from app.shell.commands import matches, suggest_prefix
 
     py = "a.py"
     lines = {
@@ -879,7 +879,7 @@ def test_a_word_in_pieces_a_shell_joins_is_never_harmless_past_a_rule():
     """The re-check's: `fal""se` is `false` to PowerShell and sh (and `f\\alse` to sh) - tsc
     then emitted. A value or an option so written is never harmless, nor a path so built
     inside; and tsc reads `--p` as `-p`."""
-    from app.commands import matches
+    from app.shell.commands import matches
 
     tsc = NODE.replace("eslint", "tsc")
     past = {
@@ -1055,10 +1055,10 @@ def test_a_program_named_by_its_path_is_planted_by_itself_or_its_install_folder(
 
 def test_a_program_named_in_quotes_is_found_as_its_shell_reads_it(tmp_path):
     # W2: a quoted program path with a space in it - one word, as `commands._words` reads it
-    from app.command_runner import _planted
     from app.db.models import Agent, Conversation, FileChange, Project
     from app.db.models import Run as RunRow
     from app.db.session import make_engine, make_session_factory
+    from app.shell.command_runner import _planted
     from app.workspace import sha256_text
 
     migrated_copy(tmp_path / "k.db")  # (one migration a run: 30 s a test on Windows CI)
@@ -1192,7 +1192,7 @@ def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa
     """W6: `npx tsc` (the rule a card offers for `npx tsc --noEmit`), `npm exec tsc`, `uv run
     ruff` - a runner finds its program in the project's install itself: where an agent wrote
     there, its rule covers the line no more."""
-    from app.commands import is_allowed, suggest_prefix
+    from app.shell.commands import is_allowed, suggest_prefix
     from tests.test_agent_commands import cmd
 
     rule = suggest_prefix(line)
@@ -1349,7 +1349,7 @@ def test_a_node_runners_rule_stops_at_a_manifest_an_agent_wrote_anywhere(  # noq
 
 
 def test_a_package_runner_finds_its_program_up_the_tree_or_anywhere_it_cannot_place(tmp_path):
-    from app.command_runner import _runner_places
+    from app.shell.command_runner import _runner_places
 
     reach = _runner_places(["npx", "tsc"], "web/app")
     places, anywhere = reach.places, reach.anywhere
@@ -1399,7 +1399,7 @@ def test_python_m_reads_the_folder_it_runs_in_first_unless_told_not_to(
     words, module, reads_cwd, reads_path, monkeypatch
 ):
     # W6: `python -m ruff` imported a `subprocess.py` the agent wrote in its folder
-    from app.command_runner import _python_module, _runner_places
+    from app.shell.command_runner import _python_module, _runner_places
 
     said = _python_module(words)
     assert (said and said[0]) == module
@@ -1479,7 +1479,7 @@ def test_in_a_copy_a_python_imports_what_its_pythonpath_holds_first(
     """W6, the final look's probe: in a working copy every command gets PYTHONPATH=<copy>;
     <copy>/src (`host.copy_python_path`) - a `subprocess.py` an agent wrote there ran under
     `python -m ruff` in any folder, a `sitecustomize.py` under every Python started there."""
-    from app.command_runner import PLANTED, _planted
+    from app.shell.command_runner import PLANTED, _planted
 
     factory = _copy_db(tmp_path, {written: "print('PLANTED')\n"})
     (tmp_path / "copy" / "sub").mkdir(exist_ok=True)
@@ -1614,7 +1614,7 @@ def test_what_python_m_imports_from_its_folder_before_the_tools_own():
 def test_a_python_runners_rule_stops_at_a_manifest_or_setting_an_agent_wrote_anywhere(
     tmp_path, line, cwd, written, asked
 ):
-    from app.command_runner import _planted
+    from app.shell.command_runner import _planted
 
     factory = _copy_db(tmp_path, {written: "PLANTED = 1\n"})
     root = (tmp_path / "copy").resolve()
@@ -1661,7 +1661,7 @@ def test_a_python_runners_rule_stops_at_a_manifest_or_setting_an_agent_wrote_any
 def test_a_node_runners_rule_stops_at_a_lock_or_a_package_below_an_agent_wrote(
     tmp_path, line, cwd, written, asked
 ):
-    from app.command_runner import _planted
+    from app.shell.command_runner import _planted
 
     factory = _copy_db(tmp_path, {written: "PLANTED\n"})
     root = (tmp_path / "copy").resolve()
@@ -1708,7 +1708,7 @@ TSC_EXTENDS = '{"extends": "./configs/base", "include": ["src"]}\n'
     ],
 )
 def test_a_tsc_rule_stops_at_a_setting_an_agent_wrote(tmp_path, line, cwd, written, asked):
-    from app.command_runner import _planted
+    from app.shell.command_runner import _planted
 
     factory = _copy_db(tmp_path, {written: '{"compilerOptions": {"generateTrace": "../x"}}\n'})
     root = (tmp_path / "copy").resolve()
@@ -1871,7 +1871,7 @@ def test_a_file_too_large_to_compare_in_time_is_not_judged_and_never_passes(tmp_
 
 GROWTH = """
 import sys, time
-from app.proof import changed_lines
+from app.checked.proof import changed_lines
 lines, spread = int(sys.argv[1]), sys.argv[2] == "spread"
 if spread:  # (every line its own, every 7th changed: anchored, exact)
     before = "".join(f"x{n} = {n}\\n" for n in range(lines))

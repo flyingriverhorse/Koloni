@@ -16,8 +16,8 @@ import pytest
 
 from app.agent import AgentRunner
 from app.config import load_settings
+from app.llm.model_client import OwnStop
 from app.main import create_app
-from app.model_client import OwnStop
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

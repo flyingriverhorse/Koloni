@@ -24,7 +24,7 @@ references/*/
 .env
 .env.*
 !.env.example
-# The user's own catalogue beside app/catalog.json (catalog.local.example.json says its form).
+# The user's own catalogue beside app/llm/catalog.json (catalog.local.example.json says its form).
 /catalog.local.json
 *.log
 # Keep local design plans and verification reports out of source commits.

@@ -29,17 +29,18 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, distinct, func, or_, select
 
-from app import checks_now, copies, failures, proof, test_found
 from app.agent import together
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.merge import _as_branch, _kept_as, _kept_branch
 from app.agent.proof_mixin import TESTS_TAIL_CHARS, Proof
 from app.agent.words import AGENT_TERMINAL, TESTS_TAIL_LINES
-from app.commands import is_allowed, rules_here
+from app.checked import checks_now, failures, proof, test_found
+from app.checked.proof import Row, TestRun
 from app.db.models import Agent, Conversation, Merge, Project
-from app.proof import Row, TestRun
-from app.team import quoted
-from app.tools import ToolError
+from app.shell.commands import is_allowed, rules_here
+from app.teams.team import quoted
+from app.toolbox.tools import ToolError
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

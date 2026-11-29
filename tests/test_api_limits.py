@@ -10,10 +10,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx2
 import pytest
 
-import app.limits
+import app.llm.limits
 from app.db.models import Provider
-from app.limits import NO_PLAN, NOT_ANSWERED, NOT_READ, is_deepseek, of_headers
-from app.model_client import ModelUnavailable
+from app.llm.limits import NO_PLAN, NOT_ANSWERED, NOT_READ, is_deepseek, of_headers
+from app.llm.model_client import ModelUnavailable
 from tests.test_model_anthropic import events
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -221,7 +221,7 @@ def deepseek(monkeypatch):
     server.asked, server.answer = [], (200, {})
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    monkeypatch.setattr(app.limits, "DEEPSEEK", url)
+    monkeypatch.setattr(app.llm.limits, "DEEPSEEK", url)
     server.url = url
     yield server
     server.shutdown()
@@ -298,4 +298,4 @@ def test_deepseeks_balance_is_read_on_check_now_only_and_beside_its_windows(clie
     with client.app.state.session_factory() as session:
         row = session.get_one(Provider, pid)
         reading = client.app.state.providers.limits.last(row)
-        assert app.limits.has_room(session, row, reading) is None
+        assert app.llm.limits.has_room(session, row, reading) is None
