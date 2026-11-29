@@ -253,7 +253,6 @@ NOTHING_AFTER = {"test_copy_part"}
 # S1b: with no test command found, the end check asks the Fast tier's model once a project where
 # its tests are (`FoundMixin._look_for_tests`) - in a test, a step of the scripted model more in
 # every turn that changes code. On only where it is tested.
-LOOK_ON = {"test_found_scenarios"}
 # Slice 3a: with no test command known, the end check asks the Orchestrator once which command
 # runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
 # in every turn that changes code and has none, which no script has left. Off everywhere; on in a
@@ -321,12 +320,6 @@ async def _as_it_was(_self, _ctx, _held, failed):
     return failed
 
 
-def _no_look(monkeypatch):
-    from app.agent.found_mixin import FoundMixin
-
-    monkeypatch.setattr(FoundMixin, "_look_for_tests", _empty)
-
-
 def _no_name(monkeypatch):
     """The end's question for a test command, not asked: a scripted model has no step left for
     it (`NAME_ON`)."""
@@ -386,7 +379,6 @@ def _no_gate(monkeypatch):
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (LOOK_ON, _no_look),
     (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
     (REVIEW_ON, _no_review),

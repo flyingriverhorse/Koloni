@@ -542,6 +542,6 @@ def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(clie
     monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
     ctx, flags = SimpleNamespace(cid="c", run_id="r"), " --cov=. --cov-report=json:out"
     for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
-        run = TestRun(line, ".", False, saved=True)
+        run = TestRun(line, ".", False)
         client.portal.call(runner._tests_judged, ctx, run, line + flags, Path("."))
     assert seen == ["python -m pytest -q", f"python -m pytest -q -p no:cacheprovider{flags}"]

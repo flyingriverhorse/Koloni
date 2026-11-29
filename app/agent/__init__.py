@@ -379,7 +379,6 @@ from app.shell.commands import (
     hide_keys,
     installs,
     plain,
-    rules_here,
     sends_canary,
     spellings_of,
     web_off_reason,
@@ -4360,9 +4359,9 @@ class AgentRunner(
         """Take in's check (the user, 23 Nov): only the test files the agent wrote or changed in
         its copy (as `base` and `names` were when the caller looked: `Copy.changes`), each with
         its part's runner narrowed to them - the project's by part: its map's test command, else
-        the one KOLONİ saved (the user's own where an Always rule covers it, as the end gate has
-        it: `FoundMixin._runs_found`), else the guess from its files (no model's look, no agent's
-        run) - and what is said instead (`proof_related.own_tests`). The end gate runs every test
+        the one the Orchestrator named (never the user's own, as the end gate has it:
+        `FoundMixin._runs_found`) - and what is said instead (`proof_related.own_tests`). The
+        end gate runs every test
         once, at the turn's end. `listed`: the copy's changed paths as Take in's own look found
         them (`_copy_changes`) - not looked at a second time."""
         with self._factory() as session:
@@ -4375,21 +4374,11 @@ class AgentRunner(
                 for folder, one in (project.tests_found or {}).items()
                 if not (off and test_found.folder_key(folder) == ".")
             }
-            rules = [rule.prefix for rule in session.scalars(rules_here(conversation))]
             root = Path(project.root_path)
-
-        def kept(folder: str, one: dict) -> proof.TestRun:
-            mine = test_found.saved_yours(one, rules)  # (slice 3a: a named one is not)
-            return proof.TestRun(one["command"], folder, mine, saved=True)
-
-        runs = [
-            kept(run.cwd, saved[key])
-            if not run.yours and (key := test_found.folder_key(run.cwd)) in saved
-            else run
-            for run in runs
-        ]
         ran = {test_found.folder_key(run.cwd) for run in runs}
-        runs += [kept(folder, one) for folder, one in saved.items() if folder not in ran]
+        runs += [
+            proof.TestRun(one["command"], at, False) for at, one in saved.items() if at not in ran
+        ]
         if listed is None:
             listed = [path for path, _kind, _state in copy.changes(base, names)]
         paths = [path for path in listed if (copy.root / path).is_file()]

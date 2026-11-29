@@ -31,7 +31,6 @@ const project: Project = {
   review_files: 3,
   after_change_from_off: false,
   tests_found: {},
-  tests_look: null,
   test_commands: {},
   memory_links: [],
   git_commit: false,
@@ -78,7 +77,7 @@ test('no test command to fill in for added work: what runs is said - the sub-age
     /none written: no test before adding, and the card says so\. KOLONİ’s check at the turn’s end still runs every test\./,
   )
   expect(said).toHaveTextContent(
-    /they run by themselves in Full auto, or where the part’s test command is yours .*; with KOLONİ’s guess the card waits for your Run the test, and while you are away a guess never runs them./,
+    /they run by themselves in Full auto, or where the part’s test command is yours .*; with one the Orchestrator named the card waits for your Run the test, and while you are away such a one never runs them./,
   )
   const commit = screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)
   expect(commit).not.toBeChecked()
@@ -130,7 +129,7 @@ test('After a change saves after_change', async () => {
   ).toEqual(['Test and review', 'Tests only', 'Nothing'])
   // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
   expect(box).toHaveAccessibleDescription(
-    'Runs the test command KOLONİ finds (it asks you once), related tests first, the whole suite in the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request). A turn you watch waits for the related tests (with none, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
+    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request). A turn you watch waits for the related tests (with none, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
   )
   await userEvent.selectOptions(box, 'tests')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -570,8 +569,8 @@ test('After a change names the test command you set for a part, then what KOLON�
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const saved = (command: string) => ({ command, from: 'guess', at: '2026-11-22T16:00:00' })
-  // (the root part set to no test; web's save is not run - yours is; a dot folder keeps its dot)
+  const saved = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-22T16:00:00' })
+  // (the root part set to no test; web's named one is not run - yours is; a dot folder keeps its dot)
   const parts = {
     ...project,
     test_commands: { './': '', 'web/': 'npm test', '.tools/': 'make check' },
@@ -580,7 +579,7 @@ test('After a change names the test command you set for a part, then what KOLON�
   render(<ProjectSettings {...base} project={parts} onSave={vi.fn()} />)
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(found by KOLONİ\), related tests first/,
+    /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(named by the Orchestrator\), related tests first/,
   )
 })
 

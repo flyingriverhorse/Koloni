@@ -1,5 +1,6 @@
 // K-buyuk-proje, first slice, in the browser: Project settings → Project map lists the folder's parts found by their
-// files, with a guessed test command; a test command typed in place is saved with Enter and stays after Refresh.
+// files, none with a test command of KOLONİ's guessing (slice 3b): the Orchestrator names it; a test command typed in
+// place is saved with Enter and stays after Refresh.
 // Both themes read at 4.5. The parts are made for this spec and removed again, with the command it saved.
 import { rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -42,7 +43,11 @@ for (const theme of ['light', 'dark'] as const)
     const table = settings.getByRole('table', { name: 'Parts of this folder' })
     const core = table.getByRole('row').filter({ hasText: 'map-core/' })
     await expect(core).toContainText('Python')
-    await expect(core.getByLabel('Test command for map-core/')).toHaveValue(/pytest$/)
+    await expect(core.getByLabel('Test command for map-core/')).toHaveValue('')
+    await expect(core.getByLabel('Test command for map-core/')).toHaveAttribute(
+      'placeholder',
+      'the Orchestrator names it',
+    )
     const web = core.page().getByLabel('Test command for map-web/')
     await expect(web).toHaveValue('')
     await web.fill('npm run check')

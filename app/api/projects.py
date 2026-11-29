@@ -613,7 +613,7 @@ def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(
     dependencies=[Depends(require_own_origin)],
 )
 def reset_part_test(project_id: str, path: str, session: Session = Depends(get_session)):
-    """KOLONİ's guess again for a part: the user's test command for it is forgotten."""
+    """The user's test command for a part is taken away: the Orchestrator names it again."""
     project = _project(session, project_id)
     project.test_commands = {
         key: value for key, value in project.test_commands.items() if key != path
@@ -700,10 +700,10 @@ def _change_switches(project: Project, body: ProjectPatch, spends: set[str]) -> 
         setattr(project, name, getattr(body, name))
     if body.after_change is not None:  # (0162's note of the old switch is said no more: theirs now)
         project.finish_tests = None
-    if body.forget_tests_found:  # (S1b: found again - looked at again - at the next change)
+    if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
         green, mine = project.tests_green or {}, project.test_commands or {}
         project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
-        project.tests_found, project.tests_look = {}, None
+        project.tests_found = {}
     if body.check_kinds is not None:  # (S5a: merged - a kind left out keeps its switch)
         project.check_kinds = {**(project.check_kinds or {}), **body.check_kinds}
 

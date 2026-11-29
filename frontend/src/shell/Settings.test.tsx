@@ -35,7 +35,6 @@ const project: Project = {
   review_files: 3,
   after_change_from_off: false,
   tests_found: {},
-  tests_look: null,
   test_commands: {},
   memory_links: [],
   git_commit: false,

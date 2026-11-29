@@ -1,17 +1,9 @@
 import { Row } from './part'
 
-/** Where KOLONİ's saved command came from, in words. */
-const WHENCE: Record<string, string> = {
-  guess: 'from the project’s files',
-  agent: 'an agent ran it',
-  look: 'its look at the code found it',
-  orchestrator: 'named by the Orchestrator',
-}
-
 /**
- * S1b: the test command(s) KOLONİ saved itself, by folder, and where each came from - the end check runs them as the
- * project's; a command of yours (a part's on the project map, the whole project's too) always wins. Slice 3a: one the
- * Orchestrator named, or its word that the project has no tests (an empty command). Forget: found again.
+ * Slice 3b: the test command(s) the Orchestrator named, by folder, or its word that the project has no tests (an empty
+ * command) - the end check runs them as the project's; a command of yours (a part's on the project map, the whole
+ * project's too) always wins. Forget: the Orchestrator is asked again.
  */
 export function FoundTests({
   found,
@@ -25,13 +17,12 @@ export function FoundTests({
   const folders = Object.keys(found)
   if (!folders.length) return null
   return (
-    <Row label="Found by KOLONİ">
+    <Row label="Named by the Orchestrator">
       <span data-testid="tests-found">
         {folders.map(folder => (
           <span key={folder} className="choice-note">
             {found[folder].command ? <code>{found[folder].command}</code> : 'No tests'} in{' '}
-            <code>{folder === '.' ? './' : `${folder}/`}</code> -{' '}
-            {found[folder].command ? (WHENCE[found[folder].from ?? ''] ?? 'found') : 'the Orchestrator says so'}
+            <code>{folder === '.' ? './' : `${folder}/`}</code>
             {found[folder].at && `, ${found[folder].at.slice(0, 10)}`}.
           </span>
         ))}
@@ -40,9 +31,8 @@ export function FoundTests({
           <span>
             Forget it
             <span className="choice-note">
-              KOLONİ saved it the first time it really ran tests, or the Orchestrator named it. Yours wins: set a part’s
-              test command on the project map - the whole project’s too. Forgotten, it is found again at the next
-              change.
+              The Orchestrator named it, or said the project has no tests. Yours wins: set a part’s test command on the
+              project map - the whole project’s too. Forgotten, the Orchestrator is asked again at the next change.
             </span>
           </span>
         </label>

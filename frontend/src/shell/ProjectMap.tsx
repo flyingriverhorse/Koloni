@@ -9,7 +9,6 @@ const WHOLE: MapOf['parts'][number] = {
   files: 0,
   more: false,
   agents_md: false,
-  guess: null,
   test: null,
   edited: false,
 }
@@ -29,6 +28,15 @@ const reread = (id: string) =>
     read => useApp.setState(s => ({ projects: s.projects.map(p => (p.id === read.id ? read : p)) })),
     () => {},
   )
+
+/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command the
+ *  Orchestrator named for its folder (a part's "web/" is kept as "web", in one case), or that it names it. */
+const hintOf = (project: Project, part: MapOf['parts'][number]) => {
+  const folder = part.path === './' ? '.' : part.path.replace(/\/$/, '').toLowerCase()
+  const kept = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]?.command
+  const named = !part.edited && typeof kept === 'string' && kept ? kept : null
+  return { placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator names it'), named }
+}
 
 /** Beside Refresh: what was last done - or, before the map (or why it is not) is read, that it is looked for. */
 const statusSaid = (map: MapOf | null, error: string | null, said: string) => (map || error ? said : 'Looking…')
@@ -75,7 +83,7 @@ export function ProjectMap({ project }: { project: Project }) {
       return saved
     }, 'Saved')
 
-  // KOLONİ's guess again: what the user set for the part is forgotten.
+  // Yours taken away: the Orchestrator names the part's command again.
   const reset = (path: string) =>
     act(async () => {
       await api.delete(`/projects/${project.id}/map/test?path=${encodeURIComponent(path)}`)
@@ -93,8 +101,8 @@ export function ProjectMap({ project }: { project: Project }) {
       <span className="choice-note">
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s
-        folder; saved empty, the part has no test. A command you write here runs in its part without a card, at every
-        level; KOLONİ’s guess is asked as any command.
+        folder; saved empty, the part has no test; removed, the Orchestrator names it. A command you write here runs in
+        its part without a card, at every level; one the Orchestrator named is asked as any command.
       </span>
       {map && mapLine(project.name, map, found.length)}
       {map && found.length === 0 && (
@@ -116,6 +124,7 @@ export function ProjectMap({ project }: { project: Project }) {
           <tbody>
             {parts.map(part => {
               const value = typed[part.path] ?? part.test ?? ''
+              const hint = hintOf(project, part)
               const changed = part.path in typed && typed[part.path].trim() !== (part.test ?? '')
               return (
                 <tr key={part.path}>
@@ -132,7 +141,7 @@ export function ProjectMap({ project }: { project: Project }) {
                         aria-label={`Test command for ${part.path}`}
                         value={value}
                         maxLength={500}
-                        placeholder="no test"
+                        placeholder={hint.placeholder}
                         onChange={e => setTyped({ ...typed, [part.path]: e.target.value })}
                         onKeyDown={e => {
                           if (e.key === 'Enter') {
@@ -156,14 +165,14 @@ export function ProjectMap({ project }: { project: Project }) {
                         <button
                           type="button"
                           className="btn btn-small"
-                          aria-label={`Use guess for ${part.path}`}
+                          aria-label={`Remove your test command for ${part.path}`}
                           disabled={busy}
                           onClick={() => void reset(part.path)}
                         >
-                          Use guess
+                          Remove
                         </button>
                       ) : (
-                        part.test && <span className="muted">guess</span>
+                        hint.named && <span className="muted">named</span>
                       )}
                     </span>
                   </td>

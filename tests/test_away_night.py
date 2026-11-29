@@ -79,15 +79,15 @@ def checked(session, cid, run, rows):
     )
 
 
-def row(kind, state, text, guessed=False):
-    return proof.row(kind, state, text, guessed=guessed)
+def row(kind, state, text):
+    return proof.row(kind, state, text)
 
 
 # A Checked note's rows as KOLONİ writes them (`proof.row`, its own sentences): what was not done...
 # (a guess held by web off - since 28 Nov a guess itself runs while you are away)
 GUESSED = proof.NOT_RUN.format(why=web_off_reason("pip install -e . && pytest", {"http_request"}))
 UNCHECKED = [
-    row("tests", "not_run", GUESSED, guessed=True),
+    row("tests", "not_run", GUESSED),
     row("tests", "not_run", proof.NO_COMMAND),
     row("kinds", "not_run", NOT_REACHED.format(kinds="ui")),
     row("try", "note", NOT_TRIED.format(why=NO_DEV)),
@@ -154,7 +154,7 @@ def night(client, tmp_path, status="ended"):
             session,
             one,
             first,
-            [row("tests", "not_run", "Tests not run: an older note", guessed=True)],
+            [row("tests", "not_run", "Tests not run: an older note")],
         )
         checked(
             session,

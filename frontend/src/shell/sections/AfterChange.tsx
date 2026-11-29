@@ -127,8 +127,8 @@ export function useAfterChange(project: Project) {
   }
 }
 
-/** The Project page's Found by KOLONİ (0.1.11; When the work is done › More before): forget the test command KOLONİ
- *  found - sent only while there is one to forget; once forgotten, nothing is left to send, and the page is saved. */
+/** The Project page's Named by the Orchestrator (0.1.11; When the work is done › More before): forget the test command
+ *  the Orchestrator named - sent only while there is one to forget; once forgotten, nothing is left to send, and the page is saved. */
 export function useForget(project: Project) {
   const found = project.tests_found ?? {}
   const [forget, setForget] = useState(false)

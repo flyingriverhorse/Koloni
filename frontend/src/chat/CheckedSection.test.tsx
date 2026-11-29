@@ -14,7 +14,6 @@ const row = (state: Row['state'], text: string, more: Partial<Row> = {}): Row =>
   state,
   text,
   command: null,
-  guessed: false,
   started_at: null,
   ...more,
 })
@@ -48,19 +47,6 @@ test('renders one line a row with its state', () => {
     ['not_run', '–No test command: nothing was run'],
     ['note', '–Sent back to fix: 1 of 2 rounds'],
   ])
-})
-
-test('says guessed as a tag', () => {
-  render(
-    <CheckedSection
-      message={checked([
-        row('passed', 'Tests passed: npm test (guessed) - 5 passed', { guessed: true, command: 'npm test' }),
-      ])}
-      over
-      latest
-    />,
-  )
-  expect(screen.getByText('guessed')).toHaveClass('tag')
 })
 
 test('shows Fix it only on the latest turn with a failed tests row', async () => {

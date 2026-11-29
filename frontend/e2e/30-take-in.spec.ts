@@ -40,7 +40,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(
     settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run in its working copy/),
   ).toBeVisible()
-  await expect(settings.getByText(/with KOLONİ’s guess the card waits for your Run the test/)).toBeVisible()
+  await expect(settings.getByText(/with one the Orchestrator named the card waits for your Run the test/)).toBeVisible()
   await expect(settings.getByLabel('Test before adding')).toHaveCount(0)
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).not.toBeChecked()
   // The whole project's test command, on the project map - the Project page's, from the foot of Settings' list (0.1.11):

@@ -1,10 +1,8 @@
-"""S1b (kanıtlı bitiş, plan decisions 9 and 11), what needs no model: the counts a test runner's
-summary gives, which line of an agent's or a model's may be tried as a project's test command, and
-what the one look for one is told of the project - its layout, its test files, its notes - and how
-its answer is read. The runner's part: `FoundMixin`."""
+"""What needs no model of the test command KOLONİ runs: the counts a test runner's summary gives,
+the folder a kept command is kept under, and the test commands the Orchestrator names, read as data
+(slice 3a). The runner's part: `FoundMixin`."""
 
 import json
-import os
 import re
 import sys
 from collections.abc import Callable
@@ -12,8 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from app.checked import ledger
-from app.shell.commands import is_allowed, plain
-from app.workspace import secret_in_project
+from app.shell.commands import plain
 
 
 class Counts(NamedTuple):
@@ -246,79 +243,10 @@ def unread_of(text: str) -> str:
     return next((one for one in (NO_COUNT, RAN_NONE_COUNTED) if text.endswith(one)), "")
 
 
-MOST_LINE = 200  # characters of a command line tried
-# Plan decision 11 / review of S1b: the only lines of an agent's or the look's that are tried as the
-# project's test command - the forms KOLONİ's own guesses take, each with at most `-q` or `-v`.
-# Nothing else: no prefix, no shell, no option with a value, no path, no file of tests.
-TRIED = frozenset(
-    {
-        "pytest",
-        "python -m pytest",
-        "npx vitest run",
-        "npx jest",
-        "npm test",
-        "yarn test",
-        "pnpm test",
-        "bun test",
-        "tox",
-        "nox",
-        "go test ./...",
-        "cargo test",
-        "dotnet test",
-        "mvn test",
-        "gradle test",
-        "./gradlew test",
-        "bundle exec rspec",
-        "composer test",
-        "vendor/bin/phpunit",
-        "mix test",
-        "swift test",
-        "ctest",
-        "ctest --test-dir build",
-        "make test",
-    }
-)
-
-
-def tryable(command: str) -> bool:
-    """Whether a line that is not the user's may be tried, and saved, as the project's test
-    command: exactly one of `TRIED`, at most `-q` or `-v` after it - single-spaced (a newline
-    or a tab would make it two commands, or another, where it is run as saved)."""
-    words = command.split()
-    if len(command) > MOST_LINE or len(words) > 6 or command != " ".join(words):
-        return False
-    if words and words[-1] in ("-q", "-v"):
-        words = words[:-1]
-    return " ".join(words) in TRIED
+MOST_LINE = 200  # characters of a command line run
 
 
 MOST_SAID = 5
-
-
-def said_runs(said: str, root: Path) -> tuple[list[tuple[str, str]], int]:
-    """The look's answer as data: `{"tests": [{"command", "folder"}]}` (in a code fence or not) -
-    each a tryable line in a folder inside the project that is there, at most MOST_SAID; and how
-    many more it named that are not (never tried: not one of `TRIED`, or not in the project)."""
-    found = re.search(r"\{.*\}", said, re.S)
-    try:
-        given = json.loads(found.group(0)) if found else {}
-    except ValueError:
-        return [], 0
-    tests = given.get("tests") if isinstance(given, dict) else None
-    out: list[tuple[str, str]] = []
-    named = 0
-    for one in tests if isinstance(tests, list) else []:
-        command = one.get("command") if isinstance(one, dict) else None
-        folder = one.get("folder", ".") if isinstance(one, dict) else None
-        named += isinstance(command, str)
-        if (
-            isinstance(command, str)
-            and isinstance(folder, str)
-            and tryable(command.strip())
-            and ((place := inside(root, folder)) is not None)
-        ):
-            out.append((" ".join(command.split()), place))
-    return out[:MOST_SAID], named - len(out[:MOST_SAID])
 
 
 # Slice 3a (spec §4.5): why a test command the Orchestrator named is not taken - said, never run.
@@ -392,7 +320,7 @@ def what_of(value: object) -> str:
 
 def named_in(said: str) -> object | None:
     """The `tests` of the Orchestrator's answer to KOLONİ's question - its JSON from the first `{`
-    to the last `}` (in a code fence or not), as `said_runs` reads the look's, at most MOST_READ
+    to the last `}` (in a code fence or not), at most MOST_READ
     characters; None where none can be read: no JSON, broken, nested past what json reads, or no
     "tests" in it - never the "no tests" of an empty list."""
     start, end = said.find("{"), said.rfind("}")
@@ -403,18 +331,6 @@ def named_in(said: str) -> object | None:
     except (ValueError, RecursionError):
         return None
     return given.get("tests") if isinstance(given, dict) else None
-
-
-def saved_yours(one: dict, rules: list[str]) -> bool:
-    """Whether a command KOLONİ keeps (`Project.tests_found`) runs as the user's own: under an
-    Always said on its own card, or a chat's Always run rule (option A) - never one the
-    Orchestrator named (slice 3a: Always on its card makes it theirs on the map), nor its "no
-    tests" (an empty command)."""
-    return (
-        bool(one.get("command"))
-        and one.get("from") != "orchestrator"
-        and (bool(one.get("always")) or is_allowed(one["command"], rules))
-    )
 
 
 def green_forgotten(green: dict, found: dict, yours: dict) -> dict:
@@ -459,118 +375,3 @@ def _within(root: Path, place: Path) -> bool:
         return place.resolve().is_relative_to(root.resolve())
     except OSError:
         return False
-
-
-def _linked(place: Path) -> bool:
-    """A link or (on Windows) a junction: not walked, not read."""
-    return place.is_symlink() or bool(getattr(os.path, "isjunction", lambda _p: False)(place))
-
-
-# What the look is shown of the project: its test files by these names, and the head of these notes.
-TEST_FILES = (
-    "test_*.py",
-    "*_test.py",
-    "*_test.go",
-    "*.test.[jt]s",
-    "*.test.[jt]sx",
-    "*.spec.[jt]s",
-    "*.spec.[jt]sx",
-    "*Test.java",
-    "*Tests.cs",
-    "*_spec.rb",
-    "*Test.php",
-    "*_test.exs",
-    "*Tests.swift",
-)
-NOTES = (
-    "README.md",
-    "README.rst",
-    "README",
-    "CONTRIBUTING.md",
-    "Makefile",
-    "justfile",
-    "tox.ini",
-    "noxfile.py",
-)
-SKIP = {
-    ".git",
-    ".venv",
-    "venv",
-    "node_modules",
-    "dist",
-    "build",
-    "target",
-    ".koloni",
-    "__pycache__",
-    ".tox",
-    ".nox",
-}
-MOST_FILES, MOST_NOTE, MOST_FOLDERS = 40, 1500, 2000
-
-
-def _test_files(root: Path) -> list[str]:
-    """The project's test files by name (`TEST_FILES`), up to MOST_FILES - walked through no link
-    or junction, past `SKIP`, MOST_FOLDERS folders at most; no secret file named."""
-    found: list[str] = []
-    for walked, (top, folders, files) in enumerate(os.walk(root), 1):
-        folders[:] = sorted(
-            name for name in folders if name not in SKIP and not _linked(Path(top) / name)
-        )
-        for name in sorted(files):
-            rel = (Path(top) / name).relative_to(root).as_posix()
-            if not secret_in_project(rel) and any(
-                PurePosixPath(name).match(pattern) for pattern in TEST_FILES
-            ):
-                found.append(f"- {rel}")
-        if len(found) >= MOST_FILES or walked >= MOST_FOLDERS:
-            break
-    return found[:MOST_FILES]
-
-
-def _note(root: Path, name: str) -> str | None:
-    """The head of a note, MOST_NOTE bytes - not one that is a link or a junction, lies outside
-    the project, is a secret file by its name, or has another name too (a hard link: its other
-    name may be anywhere)."""
-    place = root / name
-    if (
-        _linked(place)
-        or not place.is_file()
-        or not _within(root, place)
-        or (secret_in_project(name))
-    ):
-        return None
-    try:
-        if place.stat().st_nlink > 1:
-            return None
-        with place.open("rb") as handle:
-            return handle.read(MOST_NOTE).decode("utf-8", errors="replace")
-    except OSError:
-        return None
-
-
-def digest(root: Path, found: dict | None) -> str:
-    """The project as the look reads it - its parts and languages (the map's), the test files it
-    has, and the head of its notes (`NOTES`): KOLONİ reads, the model reads only this.
-    shortcut: a walk by name, not git's view of the folder; skip what git ignores if that is met."""
-    parts = [
-        f"- {part['path']} ({part.get('language') or 'no language known'}, "
-        f"{part.get('files', '?')} files)"
-        for part in (found or {}).get("parts", [])
-    ]
-    notes = [f"--- {name} ---\n{text}" for name in NOTES if (text := _note(root, name)) is not None]
-    return "\n".join(
-        [
-            "Parts of the project:",
-            *(parts or ["- none found"]),
-            "Test files:",
-            *(_test_files(root) or ["- none found"]),
-            *notes,
-        ]
-    )
-
-
-def fingerprint(found: dict | None) -> str:
-    """The map's parts and languages, as one line: the look is not asked again while they stand."""
-    return json.dumps(
-        sorted((part.get("path"), part.get("language")) for part in (found or {}).get("parts", []))
-    )

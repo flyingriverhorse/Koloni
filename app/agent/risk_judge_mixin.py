@@ -525,7 +525,7 @@ class RiskJudgeMixin:
         self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
     ) -> tuple[str, dict | None, Callable[[str], Awaitable[str]] | None]:
         """Slice 3a (spec §4.5): KOLONİ's own test line where it is not the user's - one the
-        Orchestrator named, one KOLONİ saved or guessed - as an agent's own `run_command` is
+        Orchestrator named - as an agent's own `run_command` is
         (`_command_call`): Full auto's judge on it in `run.cwd` of `root` (`_risk_judged`: its
         switch, places, prompt and cache; whatever fails, its card), its reason - a card, at
         every level (`_run_in_copy`'s `why`) -, its record, and how its card is parked while the

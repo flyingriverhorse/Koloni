@@ -49,7 +49,6 @@ test('ready while a whole suite goes on after the answer: the line says Full tes
     state: 'running' as const,
     text: 'Full tests running: pytest -q',
     command: 'pytest -q',
-    guessed: false,
     started_at: '2026-10-05T10:00:00Z',
   }
   const note = {
