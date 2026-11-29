@@ -72,9 +72,9 @@ export function BudgetSection({ budget, onSettings }: { budget: Budget; onSettin
   const unpriced = budget.unpriced_runs
   const left = daysLeft()
   return (
-    <section className="memory-section" aria-label="This month’s budget">
+    <section className="memory-section" aria-label="This month’s budget (all of KOLONİ)">
       <div className="memory-head">
-        <h3>This month’s budget</h3>
+        <h3>This month’s budget (all of KOLONİ)</h3>
         {onSettings && (
           <button type="button" className="usage-open" onClick={onSettings}>
             Change in Settings →

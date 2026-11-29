@@ -20,7 +20,7 @@ interface Props {
 
 /** Whether the day is sent as text each day, and when - or where that is set. */
 const sentNote = (noteAt: string | null) =>
-  noteAt ? ` Sent as text at ${noteAt} each day.` : ' It can be sent each evening: project settings, Notifications.'
+  noteAt ? ` Sent as text at ${noteAt} each day.` : ' It can be sent each evening: Settings, Notifications.'
 /** The conversation whose Orchestrator's model writes the day in words: the open one, or the day's latest. */
 const writtenIn = (currentId: string | null, day: Day) =>
   currentId

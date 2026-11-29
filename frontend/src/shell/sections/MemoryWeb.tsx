@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Legend, Marked, part, Row, Said } from './part'
+import { fromOf, Legend, Marked, part, Row, Said, useField } from './part'
 import { memorySaid } from './said'
 import { USUAL } from './usual'
 
@@ -14,13 +14,14 @@ const NOTES_SHOWN =
 const NOTES_REST =
   'It is the first model you gave the fast tier in the team guide, with no tools. It is given your message, the Orchestrator’s answer, the agents’ reports and the names of the changed files. Its notes go into the journal, signed as that model’s; they never replace an agent’s note or a fact on the same subject. The Memory page shows how the last one went.'
 
-/** This project › Memory and web: what is noted by itself, and how agents search. (Where recall also looks is the
- *  Project page's since 0.1.11: `useMemoryLinks`.) */
-export function useMemoryWeb(project: Project) {
-  const [autoNotes, setAutoNotes] = useState(project.auto_notes)
-  const web = useWeb(project)
-  const patch = {
-    ...(autoNotes !== project.auto_notes && { auto_notes: autoNotes }),
+/** The app › Memory and web (This project's before 0.1.11): what is noted by itself, and how agents search - in
+ *  every project, and a chat with no folder searches so too. (Where recall also looks is the Project page's:
+ *  `useMemoryLinks`.) */
+export function useMemoryWeb(settings: AppSettings) {
+  const [autoNotes, setAutoNotes] = useField(settings.auto_notes)
+  const web = useWeb(settings)
+  const patch: AppSettingsPatch = {
+    ...(autoNotes !== settings.auto_notes && { auto_notes: autoNotes }),
     ...web.patch,
   }
   const now = { auto_notes: autoNotes, ...web.now }
@@ -30,7 +31,7 @@ export function useMemoryWeb(project: Project) {
     <>
       <Said title="Memory and web">{memorySaid(now)}</Said>
       <h3>Memory</h3>
-      <Marked from={fromOf(autoNotes, project.auto_notes, USUAL.auto_notes)}>
+      <Marked from={fromOf(autoNotes, settings.auto_notes, USUAL.auto_notes)}>
         <label className="choice">
           <input
             type="checkbox"
@@ -49,11 +50,10 @@ export function useMemoryWeb(project: Project) {
       {web.view}
       <Legend />
     </>,
-    { take: web.take },
   )
 }
 
-/** The Project page › Memory (22c; Settings › This project › Memory and web › More before 0.1.11): the other projects
+/** The Project page › Memory (22c; This project's Memory and web › More before 0.1.11): the other projects
  *  whose memory an agent's recall also looks in - the whole list sent, only when changed. */
 export function useMemoryLinks(project: Project) {
   // (A server older than the page has no such field yet.)
@@ -109,22 +109,20 @@ function OtherMemories({
 }
 
 /** Where an agent's web search goes. */
-function useWeb(project: Project) {
-  const [searchUrl, setSearchUrl] = useState(project.search_url ?? '')
-  const [searchOrder, setSearchOrder] = useState(project.search_order)
-  const [searchAgy, setSearchAgy] = useState(project.search_agy)
+function useWeb(settings: AppSettings) {
+  const [searchUrl, setSearchUrl] = useField(settings.search_url ?? '')
+  const [searchOrder, setSearchOrder] = useField(settings.search_order)
+  const [searchAgy, setSearchAgy] = useField(settings.search_agy)
   // agy is experimental (0.1.8): offered with experimental CLIs shown, or where it is already let search.
-  const agyShown = useExperimentalClis() || project.search_agy
-  const patch = {
-    ...(searchUrl.trim() !== (project.search_url ?? '') && { search_url: searchUrl.trim() }),
-    ...(searchOrder !== project.search_order && { search_order: searchOrder }),
-    ...(searchAgy !== project.search_agy && { search_agy: searchAgy }),
+  const agyShown = useExperimentalClis() || settings.search_agy
+  const patch: AppSettingsPatch = {
+    ...(searchUrl.trim() !== (settings.search_url ?? '') && { search_url: searchUrl.trim() }),
+    ...(searchOrder !== settings.search_order && { search_order: searchOrder }),
+    ...(searchAgy !== settings.search_agy && { search_agy: searchAgy }),
   }
   return {
     patch,
     now: { search_url: searchUrl, search_order: searchOrder },
-    // (The Project page's "Use them" may set it: Settings shows it, so its Save does not send the old one back.)
-    take: (now: Project) => setSearchOrder(now.search_order),
     view: (
       <>
         <h3>Web search</h3>
@@ -132,7 +130,7 @@ function useWeb(project: Project) {
           label="Search address (SearXNG)"
           htmlFor="search-url"
           doc={GUIDE.settingsMemoryWeb}
-          from={fromOf(searchUrl.trim(), project.search_url ?? '', '')}
+          from={fromOf(searchUrl.trim(), settings.search_url ?? '', '')}
           why="Your own SearXNG. An agent’s web search asks it first (turn on its JSON format). Empty: none."
         >
           <input
@@ -147,7 +145,7 @@ function useWeb(project: Project) {
         <Row
           label="Otherwise search with"
           htmlFor="search-order"
-          from={fromOf(searchOrder, project.search_order, USUAL.search_order)}
+          from={fromOf(searchOrder, settings.search_order, USUAL.search_order)}
           warn={
             <span className="choice-note">
               <span id="search-order-note">
@@ -165,14 +163,14 @@ function useWeb(project: Project) {
             className="input"
             value={searchOrder}
             aria-describedby="search-order-note search-order-more"
-            onChange={e => setSearchOrder(e.target.value as Project['search_order'])}
+            onChange={e => setSearchOrder(e.target.value as AppSettings['search_order'])}
           >
             <option value="builtin">The built-in search first, then a CLI</option>
             <option value="cli">A CLI first, then the built-in search</option>
           </select>
         </Row>
         {agyShown && (
-          <Marked from={fromOf(searchAgy, project.search_agy, USUAL.search_agy)}>
+          <Marked from={fromOf(searchAgy, settings.search_agy, USUAL.search_agy)}>
             <label className="choice">
               <input type="checkbox" checked={searchAgy} onChange={e => setSearchAgy(e.target.checked)} />
               <span>

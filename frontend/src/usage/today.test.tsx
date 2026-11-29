@@ -53,7 +53,7 @@ test('the day is read from this midnight here: what failed and the files changed
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.queryByText('src/a.ts')).toBeNull()
   expect(screen.getByText(/^Since midnight, counted from the record/)).toHaveTextContent(
-    'It can be sent each evening: project settings, Notifications.',
+    'It can be sent each evening: Settings, Notifications.',
   )
 })
 
@@ -114,7 +114,7 @@ test('with no conversation open, "Say it in words" says whose Lead it asks: the 
 })
 
 test('over the month’s budget, "Say it in words" says so and asks again only on "Go on anyway"', async () => {
-  const over = "this project is over this month's budget (10.50 of 10.00 USD): say to go on over it"
+  const over = "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"
   const onWords = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(409, over))

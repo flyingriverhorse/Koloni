@@ -50,7 +50,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
-import { loadSettings } from './state/settings'
+import { loadSettings, useSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -168,6 +168,7 @@ export function App() {
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
   const budget = useApp(s => s.budget)
+  const appSettings = useSettings(s => s.settings)
   // The plans' windows near their limit, from the top bar's readings: the toasts say each once.
   const [near, setNear] = useState<Near[]>([])
   const backlog = useApp(s => s.backlog)
@@ -327,15 +328,15 @@ export function App() {
     return () => clearInterval(timer)
   }, [])
 
-  // This month's spend against the budget (the strip, the toast, Usage): read as often as what waits.
+  // This month's spend against the budget, all of KOLONİ's (the strip, the toast, Usage): read as often as what waits.
   useEffect(() => {
-    if (!projectId) return
     const read = () => {
       void useApp
         .getState()
         .loadBudget()
         .catch(() => {})
-      // ...and the night while you're away (slice 106): the top bar says it on every page.
+      // ...and the project's night while you're away (slice 106): the top bar says it on every page.
+      if (!projectId) return
       const first = !morning.current
       morning.current = true
       void useApp
@@ -901,7 +902,7 @@ export function App() {
           <TodayView
             key={project.id}
             currentId={conv?.conversation.id ?? null}
-            noteAt={project.day_note_at}
+            noteAt={appSettings?.day_note_at ?? null}
             onLoad={useApp.getState().day}
             onWords={useApp.getState().dayWords}
             onOpenTurn={async (id, runId) => {
@@ -1181,9 +1182,9 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (At its first section, as ⚙ opens it - This project's, else The app's How agents work: over the Project page too,
-        // and never a place asked before.)
-        go: () => useApp.getState().askSettings(project ? 'checks' : 'agents'),
+        // (At its first section, as ⚙ opens it - The app's How agents work: over the Project page too, and never a
+        // place asked before.)
+        go: () => useApp.getState().askSettings('agents'),
       },
       ...conversations.map(c => ({
         kind: 'Conversation',

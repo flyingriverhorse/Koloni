@@ -5,11 +5,9 @@ import { UNENFORCED, unenforced } from '../../usage/budgetText'
 
 /**
  * Each section of Settings first reads itself in a sentence or two (0.1.10): what happens now, made from the values as
- * they stand on the page - `{...project, ...what its Save would send}` - so it changes as they are changed. A clause
+ * they stand on the page - `{...settings, ...what its Save would send}` - so it changes as they are changed. A clause
  * whose value is not known is left out, never guessed.
  */
-type Now<K extends keyof Project> = Pick<Project, K>
-/** The same, of the app's settings (0.1.11): How agents work's and When you're asked's. */
 type AppNow<K extends keyof AppSettings> = Pick<AppSettings, K>
 
 export const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -77,14 +75,16 @@ export function askedSaid(
   return `${judge}${words} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }
 
-const AFTER: Record<Project['after_change'], string> = {
+const AFTER: Record<AppSettings['after_change'], string> = {
   check: 'After a change tests run, and a Reviewer reads a big or security-touching one',
   tests: 'After a change tests run',
   nothing: 'Nothing is tested or reviewed after a change.',
 }
 
-/** This project › When the work is done. (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
-export function doneSaid(now: Now<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null }) {
+/** The app › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
+export function doneSaid(
+  now: AppNow<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null },
+) {
   const back =
     now.after_change === 'nothing'
       ? ''
@@ -95,7 +95,7 @@ export function doneSaid(now: Now<'after_change' | 'stronger_model' | 'git_commi
 
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
 
-/** This project › Money and limits. */
+/** The app › Limits and money (This project's before 0.1.11). */
 export function moneySaid(
   now: { monthly_budget?: number | null; turn_token_limit?: number | null },
   spend: Budget | null,
@@ -116,8 +116,8 @@ export function moneySaid(
   return `${month}${spent} ${job}`
 }
 
-/** This project › Memory and web. (Where recall also looks is the Project page's since 0.1.11.) */
-export function memorySaid(now: Now<'auto_notes' | 'search_url' | 'search_order'>) {
+/** The app › Memory and web (This project's before 0.1.11). (Where recall also looks is the Project page's since 0.1.11.) */
+export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_order'>) {
   const notes = now.auto_notes
     ? 'After each message’s work a fast model notes what it found.'
     : 'Nothing is noted by itself.'
@@ -126,8 +126,8 @@ export function memorySaid(now: Now<'auto_notes' | 'search_url' | 'search_order'
   return `${notes} A web search asks ${search}.`
 }
 
-/** This project › Notifications. */
-export function notifySaid(now: Now<'notify_desktop' | 'day_note_at'>, available: boolean) {
+/** The app › Notifications (This project's before 0.1.11). */
+export function notifySaid(now: AppNow<'notify_desktop' | 'day_note_at'>, available: boolean) {
   const desktop = !available
     ? `A desktop notification is not available on this system${now.notify_desktop ? ', though it is on here' : ''}.`
     : now.notify_desktop

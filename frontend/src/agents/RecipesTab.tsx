@@ -576,7 +576,7 @@ function ChecksPanel({
             Follow the project
             <small className="muted">
               {' '}
-              After a change in Settings › This project: Test and review, Tests only or Nothing
+              After a change in Settings › The app: Test and review, Tests only or Nothing
             </small>
           </span>
         </label>

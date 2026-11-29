@@ -8,6 +8,7 @@ import { type ProjectSettingsValues, savedSaid } from './ProjectSettings'
 import { Rules } from './sections/Asked'
 import { useTestsAndGit } from './sections/Checks'
 import { useProjectCommands } from './sections/Commands'
+import { useContinueSteps } from './sections/Limits'
 import { useMemoryLinks } from './sections/MemoryWeb'
 import { useNewChats } from './sections/NewChats'
 import { Legend, SaveBar } from './sections/part'
@@ -16,7 +17,7 @@ import { changes } from './sections/usual'
 
 /**
  * Where a link or Ctrl+K may open the Project page, and the group each brings into sight (null: the top). Named, where
- * they can be, as the places were in Settings › This project before 0.1.11, so that a link to one lands where it is
+ * they can be, as the places were in Settings' This project level before 0.1.11, so that a link to one lands where it is
  * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here.
  */
 const PLACES = {
@@ -31,7 +32,7 @@ const PLACES = {
 export type PagePlace = keyof typeof PLACES
 export const isPagePlace = (place: string): place is PagePlace => Object.hasOwn(PLACES, place)
 
-/** Ctrl+K's: the page - also by This folder, its name in Settings › This project before - and what moved onto it, by
+/** Ctrl+K's: the page - also by This folder, its name in Settings' This project level before - and what moved onto it, by
  *  its name before. */
 export const PAGE_PLACES: { place: PagePlace; name: string; also?: string[] }[] = [
   { place: 'project', name: 'Project', also: ['This folder'] },
@@ -55,8 +56,6 @@ interface Props {
   chat?: { id: string; title: string }
   /** A place asked for, each time with a new count. */
   asked?: { place: PagePlace; n: number }
-  /** What "Use them" took, for Settings, kept beside the page: its fields show it too. */
-  onTaken?: (now: Project) => void
   /** Kept, but Settings shown (Settings keeps the page as it keeps its levels: what is typed stays). */
   hidden?: boolean
   onClose: () => void
@@ -65,8 +64,8 @@ interface Props {
 /**
  * The Project page (0.1.11, "Settings in one place" slice 1): what truly belongs to one project, in one column, in the
  * frame Settings opens in - where its commands run and the secrets they see, its map, tests and git, what a new chat
- * of it starts with, whose memory recall also looks in, what runs without asking, its folder's rules, and Delete
- * project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings › This project.
+ * of it starts with, whose memory recall also looks in, the steps Continue gives, what runs without asking, its
+ * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project level.
  */
 export function ProjectPage({
   project,
@@ -78,7 +77,6 @@ export function ProjectPage({
   onUseKoloni,
   chat,
   asked,
-  onTaken,
   hidden,
   onClose,
 }: Props) {
@@ -86,7 +84,8 @@ export function ProjectPage({
   const tests = useTestsAndGit(project)
   const chats = useNewChats(project)
   const memory = useMemoryLinks(project)
-  const groups = [commands, tests, chats, memory]
+  const limits = useContinueSteps(project)
+  const groups = [commands, tests, chats, memory, limits]
   const patch: ProjectSettingsValues = Object.assign({}, ...groups.map(group => group.patch))
   const changed = groups.some(group => group.changed)
   const valid = groups.every(group => group.valid)
@@ -115,15 +114,7 @@ export function ProjectPage({
       <div className="project-page-body">
         <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
           <p className="set-said">{folderSaid(koloni)}</p>
-          <FolderNotes
-            project={project}
-            koloni={koloni}
-            onUseKoloni={onUseKoloni}
-            take={now => {
-              commands.take?.(now)
-              onTaken?.(now)
-            }}
-          />
+          <FolderNotes project={project} koloni={koloni} onUseKoloni={onUseKoloni} take={now => commands.take?.(now)} />
           <h3 id="project-commands">Commands</h3>
           {commands.view}
           <h3>Tests and git</h3>
@@ -132,6 +123,8 @@ export function ProjectPage({
           {chats.view}
           <h3 id="project-memory">Memory</h3>
           {memory.view}
+          <h3 id="project-limits">Limits</h3>
+          {limits.view}
           <h3 id="project-rules">Runs without asking</h3>
           <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
           <FolderRules rules={koloni?.rules} />

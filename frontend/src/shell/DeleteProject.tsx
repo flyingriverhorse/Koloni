@@ -17,7 +17,7 @@ function goneWith(preview: ProjectDeletePreview): string {
 }
 
 /**
- * The Project page (This folder, in Settings › This project, before 0.1.11), at the bottom: the project deleted from KOLONİ once its name is typed, with what goes counted and
+ * The Project page (This folder, in Settings' This project level, before 0.1.11), at the bottom: the project deleted from KOLONİ once its name is typed, with what goes counted and
  * an export offered first. Outside the settings' form: Enter in the name is not their Save.
  */
 export function DeleteProject({ project }: { project: Project }) {

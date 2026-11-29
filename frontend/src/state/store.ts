@@ -295,7 +295,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   day(since: string): Promise<Day>
   /** The day's numbers in words, by a conversation's model: asked once; `overBudget`: the user's word to ask it over the month's budget. Throws ApiError. */
   dayWords(since: string, conversationId: string, overBudget?: boolean): Promise<DayWords>
-  /** This month's spend of the open project against its budget; null till read. */
+  /** This month's spend of all of KOLONİ against its budget (0.1.11); null till read. */
   budget: Budget | null
   loadBudget(): Promise<void>
   /**
@@ -609,7 +609,7 @@ export const useApp = create<AppStore>()((set, get) => {
     set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, notesOffers } } : s))
   }
 
-  /** The open chat's folder is now this one: another folder's board, budget, memory and backlog are not shown for it. */
+  /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
   function follow(projectId: string | null) {
     if (projectId === get().projectId) return
     // (A reading of the folder left that answers late is not this one's.)
@@ -618,7 +618,6 @@ export const useApp = create<AppStore>()((set, get) => {
     set({
       projectId,
       board: null,
-      budget: null,
       memory: null,
       memoryError: null,
       backlog: null,
@@ -1261,11 +1260,9 @@ export const useApp = create<AppStore>()((set, get) => {
 
     budget: null,
     async loadBudget() {
-      const { projectId } = get()
-      if (!projectId) return
-      const budget = await api.get<Budget>(`/projects/${projectId}/budget`)
-      // Not for a project left meanwhile; the same answer is not drawn again (it is read every few seconds).
-      if (get().projectId === projectId && JSON.stringify(budget) !== JSON.stringify(get().budget)) set({ budget })
+      const budget = await api.get<Budget>('/budget')
+      // The same answer is not drawn again (it is read every few seconds).
+      if (JSON.stringify(budget) !== JSON.stringify(get().budget)) set({ budget })
     },
 
     board: null,
@@ -2046,10 +2043,6 @@ export const useApp = create<AppStore>()((set, get) => {
         ...('docker_image' in values && { docker_image: values.docker_image ?? '' }),
       })
       set(s => ({ projects: s.projects.map(p => (p.id === saved.id ? saved : p)) }))
-      if ('monthly_budget' in values)
-        void get()
-          .loadBudget()
-          .catch(() => {})
     },
 
     async takeKoloniSettings(asks) {

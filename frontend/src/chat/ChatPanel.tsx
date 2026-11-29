@@ -12,7 +12,7 @@ import {
 import { waitingIn } from '../board/waiting'
 import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
-import type { Provider, Role } from '../api/types'
+import type { AppSettings, Project, Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
@@ -33,7 +33,7 @@ import { AskCard } from './AskCard'
 import { ChatTodoQueue } from './TodoQueue'
 import type { Second } from './Compare'
 import { Composer, type ComposerTopic } from './Composer'
-import { judgeWordsOf } from './levels'
+import { type Checks, judgeWordsOf } from './levels'
 import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
@@ -46,6 +46,19 @@ import { FilesWindow } from '../views/FilesWindow'
 import { keyOf, useViews } from '../views/views'
 
 const OPEN_KEY = 'koloni-chat-open'
+
+/** S10's switch in the level menu: this chat's word against Settings' After a change, with its folder's test command;
+ *  none in a chat with no folder, or before Settings are read. */
+function checksOf(conv: ConvState | null, project: Project | null, settings: AppSettings | null): Checks | undefined {
+  if (!conv || !project || !settings) return undefined
+  return {
+    chat: conv.conversation.after_change,
+    project: settings.after_change,
+    command: testsRun(project, false),
+    rounds: settings.fix_rounds,
+    onChange: value => void useApp.getState().setAfterChange(value),
+  }
+}
 /** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
 const TAB_HINTS = {
   Chat: 'Your conversation with the Orchestrator',
@@ -643,19 +656,9 @@ export function ChatPanel() {
         judgeWords={judgeWordsOf(appSettings)}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
-        checks={
-          conv && project
-            ? {
-                chat: conv.conversation.after_change,
-                project: project.after_change,
-                command: testsRun(project, false),
-                rounds: project.fix_rounds,
-                onChange: value => void useApp.getState().setAfterChange(value),
-              }
-            : undefined
-        }
+        checks={checksOf(conv, project, appSettings)}
         location={location}
-        // This chat's own settings; what it takes from its project is the project's, in Settings (tek-ev).
+        // This chat's own settings; what it takes from the app is in Settings (0.1.11).
         sheet={conv && <ChatSheet sheet />}
         compare={compareOf(providers, first, topicOf, () => setInto(null))}
         workspace={workspace.button('chat')}

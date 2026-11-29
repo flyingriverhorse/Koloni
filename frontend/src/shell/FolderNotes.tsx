@@ -19,14 +19,12 @@ function askedFor(asks: Project['koloni']['asks'], project: Project): string {
   const parts = [
     commandsAsked(asks, project),
     'docker_network' in asks && (asks.docker_network ? 'with network access' : 'without network access'),
-    asks.search_order &&
-      (asks.search_order === 'cli' ? 'search with a CLI first' : 'search with the built-in search first'),
   ]
   return parts.filter(Boolean).join(', ')
 }
 
 /**
- * At the top of the Project page (over every section of Settings › This project before 0.1.11): another project's
+ * At the top of the Project page (over every section of Settings' This project level before 0.1.11): another project's
  * agent instructions found here, a .koloni/ file not read, and what .koloni/settings.json asks.
  */
 export function FolderNotes({

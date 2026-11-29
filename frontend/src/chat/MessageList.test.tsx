@@ -181,7 +181,7 @@ test('a message not sent, held back over the budget, is sent on the user’s wor
   const sendAgain = vi
     .fn()
     .mockRejectedValueOnce(
-      new ApiError(409, "this project is over this month's budget (10.50 of 10.00 USD): say to go on over it"),
+      new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"),
     )
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce(new ApiError(409, 'only a message of yours that was never sent can be sent'))

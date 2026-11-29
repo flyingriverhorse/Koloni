@@ -280,7 +280,7 @@ test('while it is read it says so; with nothing costed it says where a cost woul
   )
 })
 
-test('Plan limits are beside the boxes where a plan can be read, and the budget only for this project', async () => {
+test('Plan limits are beside the boxes where a plan can be read, and the budget - KOLONİ’s - only under All projects (0.1.11)', async () => {
   const cli: Provider = {
     id: 'cc',
     name: 'Claude Code',
@@ -329,9 +329,10 @@ test('Plan limits are beside the boxes where a plan can be read, and the budget 
     />,
   )
   expect(await screen.findByRole('region', { name: 'Plan limits' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'This month’s budget' })).toBeInTheDocument()
+  // (under This project a project's spend never reads as its share of all of KOLONİ's budget)
+  expect(screen.queryByRole('region', { name: /^This month’s budget/ })).toBeNull()
   await choose('All projects')
-  expect(screen.queryByRole('region', { name: 'This month’s budget' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Plan limits' })).toBeInTheDocument()
 })
 

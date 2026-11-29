@@ -84,7 +84,7 @@ const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string
   finish_way: 'How a team’s finished branch reaches yours',
   monthly_budget: 'Monthly budget',
   turn_token_limit: 'Tokens a message’s work may take',
-  max_agents: 'Agents at work in this project',
+  max_agents: 'At most this many agents at work',
   spawn_max_parallel: 'Agents at the same time',
   spawn_max_depth: 'Sub-agent levels',
   spawn_max_agents: 'Sub-agents per request',

@@ -29,29 +29,27 @@ function fromApp(settings: AppSettings): [string, string][] {
   ]
 }
 
-/** What a chat of the project takes from it, in short: one line each. (Where its commands run is the Project page's
- *  since 0.1.11, not This project's that the link below opens: not listed here.) */
-function fromProject(project: Project): [string, string][] {
+/** The app's limits every chat takes (0.1.11; its project's before), in short: one line each. */
+function fromLimits(settings: AppSettings): [string, string][] {
   return [
     [
       'Agents',
-      `${project.max_agents ? `at most ${project.max_agents} in the project` : 'no limit in the project'} · ${project.spawn_max_parallel} at once · ${project.spawn_max_depth} levels · ${project.spawn_max_agents} per request`,
+      `${settings.max_agents ? `at most ${settings.max_agents} in all of KOLONİ` : 'no limit in all of KOLONİ'} · ${settings.spawn_max_parallel} at once · ${settings.spawn_max_depth} levels · ${settings.spawn_max_agents} per request`,
     ],
-    ['Money', money(project)],
+    ['Money', money(settings)],
   ]
 }
 
-function money(project: Project): string {
-  const turn = project.turn_token_limit
-    ? `a message stops over ${project.turn_token_limit} tokens`
+function money(settings: AppSettings): string {
+  const turn = settings.turn_token_limit
+    ? `a message stops over ${settings.turn_token_limit} tokens`
     : 'no token limit per message'
-  return `${turn} · ${project.monthly_budget == null ? 'no monthly budget' : `${project.monthly_budget} a month`}`
+  return `${turn} · ${settings.monthly_budget == null ? 'no monthly budget' : `${settings.monthly_budget} a month for all of KOLONİ`}`
 }
 
 /**
  * This chat's own settings (sample C's sheet; sample A's This chat): its teams, its folders, its pages' scripts, what
- * runs without asking in it - and, read only, what it takes from its project and the app, each a link to where it is
- * set. Its level, Plan first and model stay under the message box. `sheet`: under ⚙ beside the box, with All settings.
+ * runs without asking in it - and, read only, what it takes from the app, each a link to where it is set. Its level, Plan first and model stay under the message box. `sheet`: under ⚙ beside the box, with All settings.
  */
 export function ChatSheet({ sheet = false }: { sheet?: boolean }) {
   const conv = useApp(s => s.conv)
@@ -108,19 +106,13 @@ export function ChatSheet({ sheet = false }: { sheet?: boolean }) {
           onOpen={() => ask('agents')}
         />
       )}
-      {project && (
+      {settings && (
         <From
-          title={`From ${project.name}`}
-          rows={fromProject(project)}
-          button="Change in This project"
+          title="Limits, from the app"
+          rows={fromLimits(settings)}
+          button="Change in The app › Limits and money"
           onOpen={() => ask('limits')}
         />
-      )}
-      {chat.project_id === null && (
-        <p className="choice-note">
-          No folder: sub-agents use KOLONİ’s defaults - 2 at the same time, 2 levels, 6 per request. Nothing changes
-          them yet.
-        </p>
       )}
       <p className="choice-note">
         The language agents answer in, the steps an agent may take and when a long context is summarised are the app’s.{' '}
