@@ -89,13 +89,13 @@ project:
 ![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More](../images/settings-checks.png)
 
 The line under the choice says what it does in this project now, from its real state - for
-example "Runs python -m pytest -q in ./ (found by KOLONİ), related tests first, the whole suite in
+example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
 the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands,
 is read by a Reviewer (one more model request). Failing work goes back until it passes, while
 each round makes progress." It names
-each test command you set for a part on the project map ("npm test in web/"), then what KOLONİ
-saved for any other folder - and changes as you save one there. Before a
-test command is known it says KOLONİ finds one and asks you once. Its ⓘ leads here.
+each test command you set for a part on the project map ("npm test in web/"), then what the
+Orchestrator named for any other folder - and changes as you save one there. Before a test command
+is known it says the Orchestrator names one. Its ⓘ leads here.
 
 ### For one chat
 
@@ -122,47 +122,37 @@ A project that had turned off the old **Finish only when the tests pass** switch
 
 ## Which tests
 
-1. Each part's test command from the project map (yours, or the map's guess), run in that part's
-   folder - the whole project's too, set on the map's first row (**the whole project**) where no
-   project file makes the root a part. It runs beside the other parts' commands, not instead of
-   them: where it runs every test, a Python part's tests run twice - in its own command and in the
-   whole project's. A part you set to no test is never guessed - the whole project set to no test
-   stops the guess (3-6) too. (0.1.7: **Test before adding** is gone, and the command you had in it
-   was not kept: write it here.)
-2. Otherwise the test command the Orchestrator named, or KOLONİ saved before (below).
-3. Otherwise a command KOLONİ guesses from each part's files, in any language: `python -m pytest
-   -q` (a `pyproject.toml`, `pytest.ini` or `tests/`), `npm test` (a test script in
-   `package.json`), `go test ./...` (`go.mod`), `cargo test` (`Cargo.toml`), `mvn test`
-   (`pom.xml`), `./gradlew test` or `gradle test` (`build.gradle`), `dotnet test` (a `.sln` or
-   `.csproj`), `bundle exec rspec` (a `Gemfile` and `spec/`), `composer test` or
-   `vendor/bin/phpunit` (`composer.json`), `mix test` (`mix.exs`), `swift test`
-   (`Package.swift`), `ctest --test-dir build` (`CMakeLists.txt`), `make test` (a `test:` target
-   in the `Makefile`).
-4. Otherwise a test command an agent ran in this turn that really ran tests, in a turn you are
-   there for (not while you're away).
-5. Otherwise KOLONİ asks the Orchestrator once, at the end of the turn - a turn you watch or a job
-   while you're away: "Not the end yet: KOLONİ knows no test command for this project. Read the
-   project (README, CI file, scripts) and …" - and it answers through `run_checks`' `tests`, or,
-   where it has no such tool, in one JSON object (see [Named by the
-   Orchestrator](#named-by-the-orchestrator)). The question spends no fix round, and comes once a
-   turn. Only what it says after the question is read; an answer that names none - prose, tool
-   calls alone, or the question's own `"..."` - says "No test command: nothing was run - the
-   Orchestrator named none" and the turn ends "not complete", unless, in a turn you watch, the
-   Fast tier's look (6) still finds a command after it (until the look goes, a later 0.1.x).
-6. Otherwise KOLONİ asks the project's **Fast** tier's model once, in a turn you are there for,
-   where its tests are. KOLONİ shows it the project's parts and languages, its test files and the
-   start of its README, CONTRIBUTING and Makefile (never a secret file, nor one reached through a
-   link), with no tool. It answers with command lines, which are read as data. The request shows
-   in Usage. It is asked again only when the project's parts change; until then the commands it
-   named are tried again. With no Fast-tier model the section says so.
+KOLONİ never guesses a project's test command (since 0.1.11). It runs, in this order:
 
-A line an agent ran (4) or the Fast model named (6) is tried only if it is one of the commands in 3,
-or `pytest`, `npx vitest run`, `npx jest`, `yarn test`, `pnpm test`, `bun test`, `tox`, `nox` or
-`ctest` - with at most `-q` or `-v` after it, in a folder of the project. Any other line (more options, a wrapper, a chain) is never run: the look's row says
-how many it named that were not tried.
+1. The lines of your CI you approved once ([From your CI](#from-your-ci)) - first, and alone.
+2. Otherwise each part's test command you set on the project map, run in that part's folder - the
+   whole project's too, set on the map's first row (**the whole project**) where no project file
+   makes the root a part. It runs beside the other parts' commands, not instead of them: where it
+   runs every test, a Python part's tests run twice - in its own command and in the whole
+   project's. A part you set to no test has none of yours; the whole project set to no test runs
+   none at the root, not even one the Orchestrator named. (0.1.7: **Test before adding** is gone, and the command you had in it was not
+   kept: write it here.)
+3. Otherwise the test command the Orchestrator named for each other folder ([Named by the
+   Orchestrator](#named-by-the-orchestrator)). Where none is known, KOLONİ asks the Orchestrator
+   once, at the end of the turn - a turn you watch or a job while you're away: "Not the end yet:
+   KOLONİ knows no test command for this project. Read the project (README, CI file, scripts) and
+   …" - and it answers through `run_checks`' `tests`, or, where it has no such tool, in one JSON
+   object. The question spends no fix round, and comes once a turn. Only what it says after the
+   question is read; an answer that names none - prose, tool calls alone, or the question's own
+   `"..."` - says "No test command: nothing was run - the Orchestrator named none" and the turn
+   ends "not complete".
 
-A guessed command is tagged **guessed**. If nothing can be found, the section says "No test
-command: nothing was run"; after the look found no tests at all, "No tests in this project".
+Where none of these gives a command, the section says "No test command: nothing was run (set one on
+the project map, …)" and the checks are "not complete". Where others run, a part of the map that
+none of them is for - none of yours, none named - is said as a note, and the checks are not held
+back for it (a part may have no tests): "No test command for api/: its tests are not run - the
+Orchestrator can name one (run_checks), or write it on the project map"; a part you set to no test
+is not. A project that, before 0.1.11, had only a
+command KOLONİ guessed from its files (a `pyproject.toml`, a `package.json`, a `tests/` folder …)
+has none now until the Orchestrator names one or you write one on the map. A command KOLONİ had
+saved and you had said **Always** to on its own card became your own command on the map, for the
+whole project's row; a saved one of a part's folder (with Always or not), and any other it saved,
+became one the Orchestrator named - its card asks once more, and **Always** there makes it yours.
 
 ### From your CI
 
@@ -224,8 +214,8 @@ when KOLONİ asks it at the end of a turn where no command is known (above). KOL
 named with the project, so it is not asked again; naming another command replaces it, and the
 section says so: "Test command named by the Orchestrator: make test", "Test command changed by
 the Orchestrator: pytest → pytest tests/test_api.py". `[]` is kept too: "The Orchestrator says
-this project has no tests (Project page › Tests and git: Forget it)" - no question after it,
-and nothing is guessed or looked for at the root. `[]` is taken only where nothing is kept or set
+this project has no tests (Project page › Tests and git: Forget it)" - no question after it.
+`[]` is taken only where nothing is kept or set
 for the root: over a command KOLONİ kept there it is left out and said ("a test command is kept for
 this project: Forget it first (Project page › Tests and git)"), and over your own it never stands.
 Where a part's tests run beside a root said to have none, that row stays in the section, so the
@@ -247,34 +237,21 @@ that chat only. A count that drops when it names a narrower command than before 
 any drop is: "Tests went from 48 to 3 (45 removed)" goes back to be fixed unless its answer says
 why ([The last green state](#the-last-green-state)).
 
-The [Project page](project-page.md#tests-and-git) lists what it named under **Found by KOLONİ**
-("named by the Orchestrator"), its "no tests" too; **Forget it** forgets them - and the last green
-runs of what it forgets, never of your own map commands -, and KOLONİ asks again.
+The [Project page](project-page.md#tests-and-git) lists what it named under **Named by the
+Orchestrator** (the command, its folder, when), its "no tests" too; **Forget it** forgets them - and
+the last green runs of what it forgets, never of your own map commands -, and KOLONİ asks again.
 
-### Saved by KOLONİ
-
-The first time a guessed command really runs tests (its runner counted some that passed or
-failed), KOLONİ saves it as this project's test command for that folder, with no question. The
-section says "Saved as this project's test command - change it in Settings". A guess that ran no
-test, or no test tool, is never saved, and a command of yours is never replaced.
-
-The [Project page](project-page.md#tests-and-git) shows each saved command under **Found by KOLONİ** as
-soon as it is saved, where it came from and when. **Forget it** clears them; they are found again
-at the next change. A saved command runs as the project's for this check only, and below **Full
-auto** on a card until you say **Always** on it - while you're away, with no card of your level (see
-[Asking](#asking)). Agents do not get to run it unasked. To make it yours, set it as a part's test command on the project map.
+### What a pass counts
 
 Where KOLONİ reads a count from the runner's summary (pytest, jest, vitest, go, cargo, dotnet,
 Maven, Gradle, RSpec, PHPUnit), the line gives it. It reads the count the runner prints - it does
 not verify it -, from the last 4,000 characters of the output (cargo's and go's from all of it): a
 summary further up, with a coverage table printed after it, reads as no count. Any other runner is
 judged by its exit code alone, and the line says so: "Tests passed (by exit code, no count)".
-Gradle, and Maven run with `-q`, print their count only when a test fails: a saved command of
+Gradle, and Maven run with `-q`, print their count only when a test fails: a named command of
 theirs passes with no count. Such a pass counts as green only for your own command - the one you
-wrote on the project map, an approved CI line, or a saved one an **Always** covers: said on that
-command's own card, in every chat; an **Always run** rule of another command's card, in that chat
-only ([Asking](#asking)) - you said what passing means. For any other - one KOLONİ saved that no
-Always covers there - the line goes on "KOLONİ read no count from this runner, so the checks are
+wrote on the project map, or an approved CI line - you said what passing means. For one the
+Orchestrator named, the line goes on "KOLONİ read no count from this runner, so the checks are
 not complete: make the command yours on the project map and its exit code is enough", and the
 checks are "not complete" until you make it yours ([Checks on asking](#checks-on-asking)). A
 summary that counts no test that ran ("OK (0 tests, 0 assertions)", "0 passed") is a count of none:
@@ -282,8 +259,7 @@ for such a command the line goes on "its runner counted no test that ran, so the
 complete" - not complete either. Coloured output -
 `--color=yes` in the project's pytest settings, or `FORCE_COLOR` where KOLONİ was started - is
 read as plain: its counts still show, a run that only skipped tests is no pass, a failure it prints
-is one even where its exit is hidden, and a guessed command whose coloured run really ran tests is
-saved like any other.
+is one even where its exit is hidden.
 
 A turn whose changes are all documents, slides, diagrams or data runs no tests and says so.
 A change to a configuration file (`requirements.txt`, `package.json`, a CI workflow, a
@@ -294,22 +270,14 @@ A change to a configuration file (`requirements.txt`, `package.json`, a CI workf
 KOLONİ's test run is asked about as the Orchestrator's own command would be:
 
 - Your own command (a part's test command you set on the project map) runs without a card.
-- A guessed command at **Ask before changes** or **Auto-edit files** waits on one command card.
-  Your yes holds for the rest of the turn, for that command in that folder only: the same command
-  in another part of the project is asked again. At **Full auto**, or under an **Always run**
-  rule, it runs by itself.
-- A command KOLONİ saved (see [Saved by KOLONİ](#saved-by-koloni)) is not a
-  leave of yours: at **Ask before changes** and **Auto-edit files** it waits on a card like a
-  guess. **Always** on that card (or on the guess's card before it was saved) keeps it as yours
-  for that very line in this project: from then on it runs without a card, in every chat. An
-  **Always run** rule you gave another command's card (`python -m pytest`)
-  lets it run without a card in that chat only. **Forget it** forgets that too. At **Full auto**
-  it runs by itself.
 - A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
-  waits on its card as a saved one does, one card a turn; **Always** on it makes it your own command
-  on the project map (for a folder the map has as a part). Only you answer that card, from
-  KOLONİ's own page.
-- At **Full auto**, a test line that is not your own - named, saved or guessed - goes to [Full
+  at **Ask before changes** or **Auto-edit files** waits on one command card a turn. Your yes holds
+  for the rest of the turn, for that command in that folder only: the same command in another part
+  of the project is asked again. **Always** on it makes it your own command on the project map (for
+  a folder the map has as a part): from then on it runs without a card, in every chat. Only you
+  answer that card, from KOLONİ's own page. An **Always run** rule you gave another command's card
+  (`python -m pytest`) lets it run without a card in that chat only - it stays the Orchestrator's.
+- At **Full auto**, a test line that is not your own - one the Orchestrator named - goes to [Full
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
   wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
@@ -319,17 +287,13 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
-  command, one it saved, or one it guessed - and one the Orchestrator named only where it is ordinary
-  work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
+  command - and one the Orchestrator named only where it is ordinary work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
   agent's own command would be: below **Full auto** it is parked in a job, and waits for you on its
   card in the chat you went away from. Nobody is there to answer a card, and a card would hold
   the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
   that goes on after your decisions in the morning, ask as a turn you watch.
-  The pass that guesses a command is "not complete" - a guess's pass is never green. A guess that
-  ran tests is saved as the project's test command, and the next pass counts it as saved - the
-  same job's end after its `run_checks`, the night's later jobs too -, so those checks can be green
-  where KOLONİ reads a count of tests that ran from its output (a saved command's pass by exit code
-  alone is not green unless an **Always** covers it: [Saved by KOLONİ](#saved-by-koloni)).
+  A named command's pass is green where KOLONİ reads a count of tests that ran from its output
+  ([What a pass counts](#what-a-pass-counts)).
   What it still does not run unasked: a command that reaches the internet while web is off on the
   Tools page (the section says why); the lines of your CI until you approve them once (**Run
   these**); a line that asks at every level - it deletes, sends something off this machine, names a
@@ -341,7 +305,7 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   on a job's branch, one that reaches your repository's shared git; and, below **Full auto** as for
   your own command, a line whose program an agent wrote (`./run.sh` it made that night). Those wait
   for you on a card, and the job with them - but in a job of **Away**, where the line is not your
-  own (named, saved or guessed), it is parked for the morning, as an agent's command is ([Run or Reject in the
+  own (one the Orchestrator named), it is parked for the morning, as an agent's command is ([Run or Reject in the
   morning](../automation/overnight.md)), and the job goes on; in a job at **Full auto** the judge
   looks at it as in a turn you watch, and a risky one is parked too. A line that names a place you
   kept out is refused, not asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
@@ -396,11 +360,11 @@ tests that sub-agent wrote or changed, only those (`test_x.py`, `x.test.ts`, `x_
 `FooTest.java`, `FooTests.cs`, Rust's `tests/*.rs`, `x_spec.rb` …) - each part's test command
 narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy. Those tests are
 the sub-agent's own code, so they run by themselves only at **Full auto**, or where every part's
-command is yours (yours on the map, or a saved one an **Always** rule covers). Otherwise - KOLONİ's
-guess at **Ask before changes** or **Auto-edit files** - the card shows the command, "not run",
-and waits for your **Run the test**; nothing is taken before. While you are away a guess never
-runs them (the work is taken as without a test, said "not run"); your own command runs there.
-At **Full auto** a line not yours - one the Orchestrator named, one KOLONİ saved or guessed - is
+command is yours (on the map). Otherwise - a command the Orchestrator named, at **Ask before
+changes** or **Auto-edit files** - the card shows the command, "not run", and waits for your **Run
+the test**; nothing is taken before. While you are away such a command never runs them (the work
+is taken as without a test, said "not run"); your own command runs there.
+At **Full auto** a line not yours - one the Orchestrator named - is
 first shown to [Full auto's judge](permissions.md#full-autos-judge) (since 0.1.11): a card it
 gives waits for your answer, after your **Run the test** too. A sub-agent that wrote no test is added with no test before (its card says "No tests of
 its own to run before it is added"). A part whose test command cannot run just those files is
@@ -858,8 +822,8 @@ also what does not fit in the diff the Reviewer is shown.
   tests there; what their commands write there (a report, a cache, a file a test rewrites) is put back, never taken in - so is what KOLONİ's own test runs write there, one run at a time in a copy. What an agent's own command writes there (a Coder's test run) is that agent's work, and goes in with it. They get read tools only and no MCP server, whatever their role is
   given: they change nothing. They may run two kinds of command, never asked about: one that only
   reads (`git diff`, `cat a.py`, `ls src`), and the project's approved test command exactly as it
-  is set, in its folder - a part's test command you set on the map, a saved one an **Always**
-  rule covers, or a CI line you approved with **Run these**. Any other (`rm`, `pip install`, the
+  is set, in its folder - a part's test command you set on the map, or a CI line you approved with
+  **Run these** (never one the Orchestrator named). Any other (`rm`, `pip install`, the
   test command with an option added) is refused, and they are told which test commands they may
   run; no card is ever opened for a Reviewer's command. One whose model is a CLI that works with
   tools of its own is not opened ("Review not run: …"), as KOLONİ could not hold it to reading.
@@ -994,16 +958,13 @@ work or tells you. It never assumes the condition holds.
   file's name says what it likes, each on one line of its own. A red answer adds what KOLONİ would
   send back at the end, the failing output marked as data - with what it read of the failing
   tests and the environment ([When the tests fail](#when-the-tests-fail)).
-- **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; for
-  each such pass KOLONİ read a count of tests that ran from its output ("12 passed"; "0 passed" is
-  a count of none), unless the command is your own (the one you wrote on the project map, an
-  approved CI line, or a saved one an **Always** covers - an **Always run** rule of another
-  command's card in that chat only: [Saved by KOLONİ](#saved-by-koloni)), whose exit code is
-  enough; no line failed, even one failing before this turn; none was not run, timed out or still
+- **Green is strict:** a test command passed; for each such pass KOLONİ read a count of tests
+  that ran from its output ("12 passed"; "0 passed" is a count of none), unless the command is your
+  own (the one you wrote on the project map, or an approved CI line: [What a pass
+  counts](#what-a-pass-counts)), whose exit code is enough; no line failed, even one failing before this turn; none was not run, timed out or still
   running; the Reviewer does not hold; no test was deleted or loosened. Anything else that is not
-  red is not complete: only documents changed, no test command, a guessed command (even one that
-  passed), a saved command no Always covers that passed by its exit code alone or counted no test
-  that ran (its line says "KOLONİ read no count from this runner…" or "its runner counted no test
+  red is not complete: only documents changed, no test command, a command the Orchestrator named
+  that passed by its exit code alone or counted no test that ran (its line says "KOLONİ read no count from this runner…" or "its runner counted no test
   that ran…"), a test run that timed out (beside another that passed too), a check that broke.
   A turn that changed nothing - or whose checks are off - gets "KOLONİ found nothing of this turn to
   check" and no test runs.
@@ -1047,9 +1008,8 @@ itself, the end works like a pull request's CI:
     The runner must be the command's first word or follow its launcher (`python -m`,
     `uv run`, `npx`, ...): `tox -e pytest` or `make pytest` gets no related step. Where none can
     be named (another runner, a change to a configuration file or to `conftest.py`, a command
-    that names its own tests), there is no related step. A guessed command, or a saved one
-    you have not said **Always** to, that would need its card has no related step either: one card
-    per command.
+    that names its own tests), there is no related step. A command the Orchestrator named that
+    would need its card has no related step either: one card per command.
 
     A test file named on the command line would get past what you left out of your tests, so
     where you left tests out there is no related step, only the whole suite: for pytest, an
@@ -1194,8 +1154,8 @@ the Orchestrator's window, whose record holds the runs.
 | Line | Means |
 |---|---|
 | ✓ Tests passed: `command` - `summary` | The command ended with exit code 0 and its output counted no failure. |
-| ✓ Tests passed (by exit code, no count): `command` | Exit code 0 from a runner whose output KOLONİ reads no count from (an `npm test` that prints none, Gradle on a pass). Green only for your own command (the one you wrote on the project map, an approved CI line, or a saved one an Always covers - an Always run rule of another command's card in that chat only); for one KOLONİ saved that no Always covers the line goes on " - KOLONİ read no count from this runner, so the checks are not complete: make the command yours on the project map and its exit code is enough", and the checks are not complete. |
-| ✓ Tests passed …: `command` … - its runner counted no test that ran, so the checks are not complete | Exit code 0, and its runner's summary counted none that ran ("OK (0 tests, 0 assertions)", "0 passed"), for a command KOLONİ saved that no Always covers: the checks are not complete. Your own command's line says nothing more, and is green. |
+| ✓ Tests passed (by exit code, no count): `command` | Exit code 0 from a runner whose output KOLONİ reads no count from (an `npm test` that prints none, Gradle on a pass). Green only for your own command (the one you wrote on the project map, or an approved CI line); for one the Orchestrator named the line goes on " - KOLONİ read no count from this runner, so the checks are not complete: make the command yours on the project map and its exit code is enough", and the checks are not complete. |
+| ✓ Tests passed …: `command` … - its runner counted no test that ran, so the checks are not complete | Exit code 0, and its runner's summary counted none that ran ("OK (0 tests, 0 assertions)", "0 passed"), for a command the Orchestrator named: the checks are not complete. Your own command's line says nothing more, and is green. |
 | ✓ Tests passed: `command` - run by `who` after the last change | The Orchestrator ran the same command after the turn's last change, or a recipe's Tester did on the work that was then taken in, it passed, and no command that may change files (a formatter, a generator) ran after it. KOLONİ did not run it again. Where that run gave no count of tests that ran, of a command that is not yours, the line goes on with one of the two sentences above. |
 | – Tests gave no verdict: `command` masks its exit | The test line hides its exit code (piped into `tail`, or followed by `; true`) and its output counts no failure. This is not a pass. |
 | ✗ Tests failed: `command` - `summary` | Any other exit code, or an exit code of 0 with a failure counted in its output. |

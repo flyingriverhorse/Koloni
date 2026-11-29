@@ -283,7 +283,7 @@ messages.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
       as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
       with no judge, and the judge is not shown its text.
-    - KOLONİ's own test line that is not yours (named by the Orchestrator, saved, guessed) is judged
+    - KOLONİ's own test line that is not yours (named by the Orchestrator) is judged
       by its line alone, as an agent's: a test run executes the project's test code, which an agent
       may have written this turn, and an ordinary line (`python -m pytest -q`) runs it with no judge.
       A test command the Orchestrator named is what it read in the project: it may be wrong, or
@@ -348,6 +348,11 @@ messages.
   known by how it is spelt there (a short name is not). A link inside a free folder is written through
   as it is spelt: KOLONİ does not resolve it when it reads the line.
 - Commands cannot be given input while they run.
+- KOLONİ does not guess a project's test command from its files (since 0.1.11). A project with no
+  command of yours on the map, no approved CI line and none the Orchestrator named yet runs no
+  tests: its Checked section says "No test command" and its checks are "not complete" until the
+  Orchestrator names one (it is asked once at a turn's end) or you write one on the project map. A
+  command the Orchestrator named is what it read in the project, and may be wrong.
 - In Docker on Linux and macOS, commands run as your user, not as root. A command that needs root in
   the container, such as `apt-get install`, fails. On Linux, files an older version of KOLONİ made as
   root in the project may no longer be writable; see

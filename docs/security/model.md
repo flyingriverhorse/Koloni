@@ -57,7 +57,7 @@ run** covers only a plain command. A rule never covers:
   ([the full list](../use/permissions.md#what-a-rule-never-covers)).
 
 KOLONİ's own test line is a command too. The one you wrote on the project map is yours, and runs with
-no card. One the Orchestrator named (since 0.1.11), one KOLONİ saved or guessed is not: it is read as
+no card. One the Orchestrator named (since 0.1.11) is not - and KOLONİ guesses none: it is read as
 data (one plain line, a folder inside the project), it waits on its card below **Full auto**, and it
 goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. While
 you're away (a job while the night runs, the chat you went away from) the project's tests run with no
@@ -163,8 +163,8 @@ turn you stopped or that failed is still read - its "don't" holds back - but is 
 and no command on Check what I said first, rests on its words alone; Full auto's judge, whose
 answer quotes none of yours, reads them like any other. An agent's task, a tool's result or a file is no word of yours. The checks are the weaker half: they are the job's own, run
 on the job's own files, and an agent that rewrites what your test command runs can make them
-green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, one it
-saved or one it guessed -, and a test run executes the project's test code, which an agent may have
+green. While you're away KOLONİ runs the project's tests itself with no card of your level - your command, or one
+the Orchestrator named that is ordinary work -, and a test run executes the project's test code, which an agent may have
 written this turn: at night as in the day at Full auto. Web switched off on the Tools page holds the push back; what your Run would show you first
 is never pushed past; and the look for secrets in what goes up knows only the secrets KOLONİ
 knows - not a value of the project's own `.env` an agent copied onto its branch. None
