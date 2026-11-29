@@ -4345,7 +4345,7 @@ class AgentRunner(
         """Run the test on a Take in card: the user's click is the command's leave - it runs, and
         they are asked again with what it said. (Not without their word on what clashes.)"""
         if check and not unchosen(list(files.values()), choices):
-            # (what it runs now: the copy as it is - the click is the leave)
+            # (what it runs now: the copy as it is - the click is the leave, not the judge's card)
             owns, _check = await self._own_check(ctx, copy)
             await self._check(ctx, copy, files, check, choices, merge_id, owns, leave=True)
 
@@ -4653,14 +4653,15 @@ class AgentRunner(
         code, output, said, empty = 0, "", "", []
         for one in owns:
             run = one.run
+            judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
             ran, out, said, _ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                gated="run" if leave else "ask",
+                gated="run" if leave and not judged[0] else "ask",  # (the judge's card holds)
                 cwd=run.cwd,
-                judged=await self._tests_judged(ctx, run, run.command, copy.workspace().root),
+                judged=judged,
             )
             output += out
             if _nothing_ran(run.command, ran, out):

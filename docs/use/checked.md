@@ -399,7 +399,10 @@ the sub-agent's own code, so they run by themselves only at **Full auto**, or wh
 command is yours (yours on the map, or a saved one an **Always** rule covers). Otherwise - KOLONİ's
 guess at **Ask before changes** or **Auto-edit files** - the card shows the command, "not run",
 and waits for your **Run the test**; nothing is taken before. While you are away a guess never
-runs them (the work is taken as without a test, said "not run"); your own command runs there. A sub-agent that wrote no test is added with no test before (its card says "No tests of
+runs them (the work is taken as without a test, said "not run"); your own command runs there.
+At **Full auto** a line not yours - one the Orchestrator named, one KOLONİ saved or guessed - is
+first shown to [Full auto's judge](permissions.md#full-autos-judge) (since 0.1.11): a card it
+gives waits for your answer, after your **Run the test** too. A sub-agent that wrote no test is added with no test before (its card says "No tests of
 its own to run before it is added"). A part whose test command cannot run just those files is
 not run, and the card and Checked say which and why ("web/: its test command (npm test) cannot
 run just these files (its test script is not vitest or jest alone) - not run") - beside a pass

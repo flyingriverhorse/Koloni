@@ -15,6 +15,7 @@ from app.checked.proof_related import NO_OWN_TESTS, own_tests
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import step
@@ -378,3 +379,141 @@ def test_take_ins_check_shows_a_named_line_to_full_autos_judge(
     assert not marker.exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
+
+
+def judged_take_in(judging, project_dir, gate, line, verdicts, project=None):
+    """A Full auto turn whose Coder writes a test, Take in's check on it, the judge a scripted
+    model answering `verdicts`, the commands scripted to pass, and the Orchestrator's `line`
+    named for the root before the check (none: `line` empty): (client, pid, cid, run_id, judge,
+    executor)."""
+    from tests.test_full_auto_judge import said
+    from tests.test_proof_end_scenarios import PASS
+    from tests.test_take_in_scenarios import start
+
+    made = []
+
+    def maker(steps):
+        made.append(judging(steps, [said(one) for one in verdicts], [PASS, PASS]))
+        return made[0][:2]
+
+    coder = [step(write("test_x.py", "def test_x():\n    pass\n")), text("done")]
+    more = {"after_change": "nothing", **(project or {})}
+    client, pid, cid, run_id = start(
+        maker, project_dir, coder, project=more, lead=coder_after(gate)
+    )
+    gate.wait_partial()
+    if line:
+        named_root(client, pid, line)
+    gate.release()
+    return client, pid, cid, run_id, made[0][2], made[0][3]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_run_the_test_on_take_ins_card_does_not_go_round_the_judges_card(
+    judging, wait_run, project_dir, gate
+):
+    # (slice 3a, the coordinator's read of the gate: the user's Run the test is Take in's check's
+    # leave - after its judge's card, declined, the named line ran there unasked)
+    from tests.test_full_auto_judge import waiting
+    from tests.test_take_in_scenarios import RUNS, card
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["risky", "risky"], {"judge_risky": "ask"}
+    )
+    first = waiting(client, cid, LONG)
+    assert first["command"].startswith(RUNS) and executor.started == [], first
+    assert client.post(f"/api/commands/{first['id']}/reject", headers=OWN).status_code == 200
+    merge = card(client, cid)
+    assert merge["check"]["state"] == "not_run", merge["check"]
+    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    again = waiting(client, cid, LONG)
+    assert again["id"] != first["id"] and executor.started == [], (again, executor.started)
+    yes = client.post(f"/api/commands/{again['id']}/approve", json={"remember": False}, headers=OWN)
+    assert yes.status_code == 200, yes.text
+    until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
+    assert [command for command, _cwd in executor.started] == [again["command"]]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    wait_run(client, cid, run_id, timeout=LONG)
+
+
+def no_card_ran(client, cid, run_id, wait_run, executor):
+    """The turn's end, Take in's check passed by itself - no card for it - and the work taken."""
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["check"]["state"] == "passed" and merge["status"] == "applied", merge
+    assert [c["status"] for c in snap["commands"]] == ["exited"], snap["commands"]
+    assert len(executor.started) == 1, executor.started
+
+
+# (Pins of the gate's other ways, as they were before the fix above - by itself at Full auto in a
+# watched turn Take in's check is gated "ask" already: `_merge`, `_checked_first`.)
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_named_line_the_judge_finds_fine_runs_take_ins_check_by_itself(
+    judging, wait_run, project_dir, gate
+):
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["fine", "fine"]
+    )
+    no_card_ran(client, cid, run_id, wait_run, executor)
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+@pytest.mark.parametrize("verdict", ["risky", "perhaps"])  # (risky, the app set to ask; unread)
+def test_a_named_line_the_judge_holds_waits_on_its_card_before_take_in(
+    judging, wait_run, project_dir, gate, verdict
+):
+    from tests.test_full_auto_judge import waiting
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, [verdict] * 3, {"judge_risky": "ask"}
+    )
+    asked = waiting(client, cid, LONG)
+    assert asked["command"].startswith(RUNS) and executor.started == [], asked
+    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
+    assert yes.status_code == 200, yes.text
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["check"]["state"] == "passed", snap["merges"]
+    assert [command for command, _cwd in executor.started] == [asked["command"]]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_your_own_command_runs_take_ins_check_by_itself_the_judge_not_asked(
+    judging, wait_run, project_dir, gate
+):
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, judge, executor = judged_take_in(
+        judging, project_dir, gate, "", ["risky"], {"check_command": RUNS}
+    )
+    no_card_ran(client, cid, run_id, wait_run, executor)
+    assert judge.calls == []
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_away_a_named_line_is_never_run_by_take_ins_check_so_nothing_is_parked(
+    judging, wait_run, project_dir, gate, monkeypatch
+):
+    # (a night job is away: `_by_itself` runs only your own command there - a named line is not
+    # run, judged nor parked, and the work goes in as with no test; `test_away_a_guess_never_...`)
+    from app.agent import CHECK_AWAY, AgentRunner
+    from tests.test_take_in_scenarios import RUNS
+
+    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["risky"], {"judge_risky": "ask"}
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
+    assert CHECK_AWAY in merge["check"]["note"] and executor.started == [], merge
+    assert snap["commands"] == [], snap["commands"]
