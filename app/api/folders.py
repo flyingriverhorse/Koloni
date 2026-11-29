@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import require_own_origin
 from app.config import REPO_ROOT
-from app.schemas import FolderBrowseIn, FolderBrowseOut, FoldersOut
+from app.shapes.schemas import FolderBrowseIn, FolderBrowseOut, FoldersOut
 from app.workspace import OWN_CODE, OWN_RECORD, _cased, _never_places, far_or_device, not_a_project
 
 router = APIRouter(prefix="/api/folders", tags=["folders"])

@@ -27,7 +27,7 @@ from app.agent.words import (
 )
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall, now
 from app.memory import earlier, knows
-from app.serialize import message_out
+from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import LOOKUP, find_role
 from app.todo.stories import YOU

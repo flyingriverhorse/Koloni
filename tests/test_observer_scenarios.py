@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.schemas import AgentOut
+from app.shapes.schemas import AgentOut
 
 if "sign" not in AgentOut.model_fields:  # written before the code
     pytest.skip("slice 33a is not built yet", allow_module_level=True)

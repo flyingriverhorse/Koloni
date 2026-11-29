@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from app.schemas import ConversationOut
+from app.shapes.schemas import ConversationOut
 
 if "lead_hands_code" not in ConversationOut.model_fields:
     pytest.skip("slice 48 is not built yet", allow_module_level=True)  # written before the code

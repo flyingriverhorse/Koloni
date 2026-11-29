@@ -51,7 +51,7 @@ from app.llm.model_client import (
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of
 from app.memory import earlier, knowledge, knows
-from app.serialize import agent_out, message_out, run_out
+from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of

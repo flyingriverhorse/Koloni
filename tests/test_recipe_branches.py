@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app import injection
 from app.db.models import ConversationTeam
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from tests.conftest import Gate

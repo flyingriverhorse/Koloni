@@ -13,7 +13,7 @@ import json
 import pytest
 
 from app.agent import review_mixin
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text

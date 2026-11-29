@@ -20,8 +20,16 @@ from app.db.models import (
     Story,
     now,
 )
-from app.schemas import GoalIn, GoalOut, GoalPatch, StoryIn, StoryOut, StoryPatch, TodoTreeOut
-from app.serialize import message_out
+from app.shapes.schemas import (
+    GoalIn,
+    GoalOut,
+    GoalPatch,
+    StoryIn,
+    StoryOut,
+    StoryPatch,
+    TodoTreeOut,
+)
+from app.shapes.serialize import message_out
 from app.teams.team import quoted
 from app.todo import backlog, stories
 

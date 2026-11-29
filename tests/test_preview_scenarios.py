@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from app.schemas import CommandOut
+from app.shapes.schemas import CommandOut
 
 if "keep_running" not in CommandOut.model_fields:
     pytest.skip("slice 42b is not built yet", allow_module_level=True)  # written before the code

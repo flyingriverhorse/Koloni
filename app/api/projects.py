@@ -34,7 +34,7 @@ from app.db.models import (
     now,
 )
 from app.memory import knowledge, knows
-from app.schemas import (
+from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
     DiagramPictureIn,
@@ -56,7 +56,7 @@ from app.schemas import (
     SharedFileOut,
     SharedPathIn,
 )
-from app.serialize import allowed_command_out, allowed_web_out, tell_chats
+from app.shapes.serialize import allowed_command_out, allowed_web_out, tell_chats
 from app.teams import handoff
 from app.toolbox import diagram, git_issues, web
 from app.workspace import Workspace, WorkspaceError, far_or_device, listed_folder, not_a_project

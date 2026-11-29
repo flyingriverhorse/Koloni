@@ -41,7 +41,7 @@ from app.db.models import (
 from app.llm.model_cli import CliStepClient
 from app.llm.model_native import ClaudeNativeClient, CopilotNativeClient
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
-from app.serialize import command_out, message_out, run_out
+from app.shapes.serialize import command_out, message_out, run_out
 from app.shell.command_runner import HELD_BACK
 from app.shell.commands import (
     harms,

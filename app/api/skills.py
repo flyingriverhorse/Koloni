@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Role, Skill
 from app.extensions import skill_upload, skills
-from app.schemas import SkillIn, SkillOut, SkillPatch, SkillPreview
+from app.shapes.schemas import SkillIn, SkillOut, SkillPatch, SkillPreview
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
 # shortcut: no skill written by hand and no "take it again" from its source (design 2); add

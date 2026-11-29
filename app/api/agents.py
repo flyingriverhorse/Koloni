@@ -24,7 +24,7 @@ from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import EXPERIMENTAL_FLAG
-from app.schemas import (
+from app.shapes.schemas import (
     AgentOut,
     AnswerLanguage,
     Compaction,
@@ -40,8 +40,8 @@ from app.schemas import (
     Unattended,
     WorkingCopyOut,
 )
-from app.schemas_at_work import TellIn
-from app.serialize import agent_out, tool_call_out
+from app.shapes.schemas_at_work import TellIn
+from app.shapes.serialize import agent_out, tool_call_out
 
 router = APIRouter(prefix="/api", tags=["agents"], dependencies=[Depends(require_origin)])
 

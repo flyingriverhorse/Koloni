@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import AllowedCommand, Command, Conversation, Run, now
-from app.schemas import AllowedCommandOut, CommandOut, FrameOut
-from app.serialize import allowed_command_out, command_event, command_out
+from app.shapes.schemas import AllowedCommandOut, CommandOut, FrameOut
+from app.shapes.serialize import allowed_command_out, command_event, command_out
 from app.shell.commands import MAX_RULE, rules_here, tidy_rule
 
 router = APIRouter(prefix="/api", tags=["commands"], dependencies=[Depends(require_origin)])

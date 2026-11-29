@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app import attachments, git, injection, project_files
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
-from app.schemas import AttachmentOut, AttachmentTextOut
-from app.serialize import attachment_out
+from app.shapes.schemas import AttachmentOut, AttachmentTextOut
+from app.shapes.serialize import attachment_out
 from app.toolbox import git_issues, web
 from app.views import HEADERS, Refused
 

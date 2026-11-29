@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Provider
 from app.llm.providers import TIERS, list_providers
-from app.schemas import TiersIn, TiersOut
+from app.shapes.schemas import TiersIn, TiersOut
 
 router = APIRouter(prefix="/api/tiers", tags=["providers"])
 

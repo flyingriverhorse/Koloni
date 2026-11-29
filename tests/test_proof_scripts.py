@@ -423,7 +423,7 @@ def test_scripts_switched_off_checks_none_and_says_so(stand_in, make_client, wai
 
 
 def test_a_recipes_checks_step_has_scripts_on_unless_unticked():
-    from app.schemas import RecipeChecks
+    from app.shapes.schemas import RecipeChecks
 
     assert RecipeChecks().scripts is True
     assert RecipeChecks.model_validate({"scripts": False}).scripts is False

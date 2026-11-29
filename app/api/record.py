@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session
 from app.db.models import now
-from app.schemas import RecordOut
+from app.shapes.schemas import RecordOut
 from app.teams import record as kept
 
 router = APIRouter(prefix="/api", tags=["record"])

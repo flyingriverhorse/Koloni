@@ -16,7 +16,7 @@ from app.api.recipes import Asked, ask_in_turn, askers, chat_of
 from app.api.usage import over_budget, over_month
 from app.db.models import BacklogTask, Conversation, Project, Story, new_chat, now
 from app.memory import earlier
-from app.schemas import (
+from app.shapes.schemas import (
     BacklogDecideIn,
     BacklogDoIn,
     BacklogDoOut,
@@ -29,7 +29,7 @@ from app.schemas import (
     TodoTreeAdded,
     TodoTreeIn,
 )
-from app.serialize import conversation_out
+from app.shapes.serialize import conversation_out
 from app.todo import backlog, stories, topics
 
 router = APIRouter(prefix="/api", tags=["backlog"])

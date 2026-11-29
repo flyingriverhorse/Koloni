@@ -7,7 +7,7 @@ import sqlite3
 
 from alembic import command
 
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from tests.test_migration_0002 import _config
 
 AT = "2026-11-04 10:00:00"

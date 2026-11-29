@@ -22,7 +22,7 @@ import json
 import httpx2
 import pytest
 
-from app.schemas import RoleOut
+from app.shapes.schemas import RoleOut
 from tests.keyed import TestClient
 
 if "context_window" not in RoleOut.model_fields:

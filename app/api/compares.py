@@ -36,8 +36,8 @@ from app.db.models import (
     Run,
     now,
 )
-from app.schemas import CompareChoice, CompareIn, CompareOut, CompareStarted
-from app.serialize import conversation_out, message_out, run_out, topic_out
+from app.shapes.schemas import CompareChoice, CompareIn, CompareOut, CompareStarted
+from app.shapes.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import shown_name
 from app.teams.team import not_listed
 from app.todo import topics

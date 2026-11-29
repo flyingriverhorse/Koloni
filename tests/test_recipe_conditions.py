@@ -6,7 +6,7 @@ Tester runs them again, at most 2 rounds; then the reviews."""
 
 import pytest
 
-from app.schemas import RecipeStep
+from app.shapes.schemas import RecipeStep
 from app.teams import recipe_run
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd

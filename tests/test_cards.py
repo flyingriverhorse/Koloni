@@ -228,7 +228,7 @@ def test_a_clis_card_says_why_a_rule_does_not_cover_its_line_below_full_auto(tmp
     import asyncio
 
     from app.db.models import AllowedCommand
-    from app.serialize import command_out
+    from app.shapes.serialize import command_out
     from tests.test_disposable import runner_at
 
     runner, factory = runner_at(tmp_path, mode)

@@ -92,8 +92,8 @@ from app.llm.providers import (
     stand_in,
 )
 from app.memory import knowledge, knows, project_notes
-from app.schemas import RecipeStep, WhoCandidates
-from app.serialize import question_out
+from app.shapes.schemas import RecipeStep, WhoCandidates
+from app.shapes.serialize import question_out
 from app.teams import handoff, recipe_run, team_requests
 from app.teams.recipes import model_refused
 from app.teams.roles import (

@@ -178,7 +178,7 @@ def test_a_line_the_project_already_checks_with_is_told_apart():
 
 
 def test_style_is_a_part_on_unless_unticked():
-    from app.schemas import RecipeChecks
+    from app.shapes.schemas import RecipeChecks
 
     assert "style" in proof.PARTS and "style" in proof.ON_UNLESS_UNTICKED
     assert RecipeChecks().style is True

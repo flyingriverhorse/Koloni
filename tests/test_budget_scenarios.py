@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent
-from app.schemas import ProjectOut
+from app.shapes.schemas import ProjectOut
 
 if "monthly_budget" not in ProjectOut.model_fields:
     pytest.skip("slice 55 is not built yet", allow_module_level=True)  # written before the code

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.db.models import BoardPost
-from app.schemas import RecipeGraph, RecipeStep, WhoCandidates
+from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates
 from app.teams.evolve import ROUND_RESULT, table
 from app.teams.recipes import problems
 from tests.conftest import Gate

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.schemas import ProjectOut
+from app.shapes.schemas import ProjectOut
 
 if "also_in" not in ProjectOut.model_fields:  # written before the code: skipped until it exists
     pytest.skip("slice 41 is not built yet", allow_module_level=True)

@@ -8,8 +8,8 @@ from app.agent import CHECK_NOT_KEPT, as_shown, not_as_seen, unchosen, writes_no
 from app.agent.words import OPEN, SOME_NOT_HERE
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
-from app.schemas import MergeChoices, MergeCommitIn, MergeOut
-from app.serialize import merge_out
+from app.shapes.schemas import MergeChoices, MergeCommitIn, MergeOut
+from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
 # page: a request that does not say where it is from is not taken for the user. And so

@@ -47,7 +47,7 @@ from app.llm.providers import (
     looked_down,
     mode_of,
 )
-from app.schemas import (
+from app.shapes.schemas import (
     AvailabilityOut,
     CatalogueFillIn,
     CatalogueFillOut,

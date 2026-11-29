@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app import git
-from app.schemas_git import GitStashPickIn
+from app.shapes.schemas_git import GitStashPickIn
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
 

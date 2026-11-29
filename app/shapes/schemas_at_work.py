@@ -4,7 +4,7 @@ what is asked of its spoken answer) and a word to one agent (`TellIn`) - moved h
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas import MessageOut, RunOut
+from app.shapes.schemas import MessageOut, RunOut
 
 
 class SpokenIn(BaseModel):

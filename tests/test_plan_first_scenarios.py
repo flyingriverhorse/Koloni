@@ -16,7 +16,7 @@ import json
 
 import pytest
 
-from app.schemas import ConversationOut
+from app.shapes.schemas import ConversationOut
 
 if "plan_first" not in ConversationOut.model_fields:
     pytest.skip("slice 49 is not built yet", allow_module_level=True)  # written before the code

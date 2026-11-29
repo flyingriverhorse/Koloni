@@ -21,7 +21,7 @@ import json
 
 import pytest
 
-from app.schemas import RoleOut
+from app.shapes.schemas import RoleOut
 
 if "skills" not in RoleOut.model_fields:
     pytest.skip("slice 45 is not built yet", allow_module_level=True)  # written before the code

@@ -17,7 +17,7 @@ from app.agent.words import AGENT_TERMINAL, KOLONIS
 from app.api.usage import over_budget
 from app.db.away_models import Parked
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, now
-from app.serialize import conversation_out, message_out, question_out, run_out
+from app.shapes.serialize import conversation_out, message_out, question_out, run_out
 from app.teams.team import quoted
 from app.todo import backlog
 

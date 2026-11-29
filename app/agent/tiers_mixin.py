@@ -31,7 +31,7 @@ from app.llm.providers import (
     own_request,
 )
 from app.memory import earlier
-from app.serialize import agent_out, run_out
+from app.shapes.serialize import agent_out, run_out
 from app.teams.roles import LEAD, find_role, shown_name, title_of
 from app.teams.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
 from app.toolbox import web

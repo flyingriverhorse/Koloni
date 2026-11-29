@@ -36,7 +36,7 @@ from app.db.models import (
 from app.llm import catalog, models_dev
 from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
-from app.serialize import attachment_out, file_change_out
+from app.shapes.serialize import attachment_out, file_change_out
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board, evolve
 from app.teams.team import quoted

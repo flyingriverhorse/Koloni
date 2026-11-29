@@ -34,7 +34,7 @@ from app.db.models import (
 )
 from app.masking import masked
 from app.memory import earlier
-from app.serialize import conversation_out, message_out, run_out, topic_out
+from app.shapes.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted
 from app.todo import stories, topics

@@ -35,7 +35,7 @@ from app.db.models import (
 )
 from app.judge import whole
 from app.memory import earlier
-from app.serialize import (
+from app.shapes.serialize import (
     board_post_out,
     conversation_out,
     discussion_out,

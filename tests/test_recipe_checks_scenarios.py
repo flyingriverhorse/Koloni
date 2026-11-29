@@ -913,7 +913,7 @@ def test_a_review_by_the_role_that_did_the_work_before_it_is_marked_as_it_is_sav
 
 
 def run_of(drawn, picks=("Coder", "Reviewer")):
-    from app.schemas import RecipeGraph, WhoRole
+    from app.shapes.schemas import RecipeGraph, WhoRole
     from app.teams import recipe_run
 
     def who(one):
@@ -2005,7 +2005,7 @@ def test_words_an_ask_me_left_for_the_next_turn_give_way_to_a_later_answer(
 
 
 def test_words_are_carried_from_a_stopped_or_waiting_run_of_the_same_recipe_alone():
-    from app.schemas import RecipeGraph
+    from app.shapes.schemas import RecipeGraph
     from app.teams.recipe_run import carried
 
     def drawn(first, at="build"):

@@ -352,7 +352,7 @@ from app.llm.model_native import Steer
 from app.llm.providers import Providers
 from app.memory import knowledge, knows
 from app.project_view import standing as standing_files
-from app.schemas import (
+from app.shapes.schemas import (
     RecipeGraph,
     RecipeStep,
     WhoCandidates,
@@ -360,7 +360,13 @@ from app.schemas import (
     WhoRole,
     WhoTeam,
 )
-from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
+from app.shapes.serialize import (
+    conversation_out,
+    file_change_out,
+    merge_out,
+    question_out,
+    tool_call_out,
+)
 from app.shell import disposable
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import REJECTED as REJECTED

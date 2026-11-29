@@ -27,7 +27,7 @@ from app.llm import model_native
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once
 from app.memory import preference_words
-from app.serialize import message_out
+from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback

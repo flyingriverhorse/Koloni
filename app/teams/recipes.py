@@ -23,7 +23,14 @@ from sqlalchemy.orm import Session
 from app import koloni, project_files
 from app.db.models import Provider, Team
 from app.llm.providers import Providers, list_providers
-from app.schemas import RecipeEnd, RecipeGraph, RecipeGroup, RecipeIn, RecipeStep, WhoCandidates
+from app.shapes.schemas import (
+    RecipeEnd,
+    RecipeGraph,
+    RecipeGroup,
+    RecipeIn,
+    RecipeStep,
+    WhoCandidates,
+)
 from app.teams.roles import LEAD, find_agent_role, shown_name
 from app.teams.team import Entry, choose, guide, not_listed, only_in_project, quoted
 from app.views import DEVICES, Refused

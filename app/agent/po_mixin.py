@@ -28,7 +28,7 @@ from app.llm.limits import has_room
 from app.llm.providers import ask_once, mode_of
 from app.masking import masked
 from app.memory import earlier
-from app.serialize import run_out
+from app.shapes.serialize import run_out
 from app.teams.roles import LEAD, find_role
 from app.teams.team import Entry, Would, another_account_of, asked_how_hard, quoted, would_run
 from app.todo import backlog, stories, topics

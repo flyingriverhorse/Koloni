@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.api.deps import require_own_origin
 from app.api.providers import _key
 from app.db.models import Flag
-from app.schemas import GeminiSayIn, GeminiVoiceIn, GeminiVoiceOut
+from app.shapes.schemas import GeminiSayIn, GeminiVoiceIn, GeminiVoiceOut
 from app.toolbox import speech
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])

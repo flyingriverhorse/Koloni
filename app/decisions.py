@@ -29,7 +29,7 @@ from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Command, Conversation, Merge, Question, Run
 from app.db.turn_models import NotedDecision
 from app.judge import whole
-from app.schemas_decisions import Decision, DecisionLink, DecisionLog
+from app.shapes.schemas_decisions import Decision, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
 from app.todo.stories import BLANK_LOOKING
 

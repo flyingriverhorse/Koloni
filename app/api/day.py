@@ -16,7 +16,7 @@ from app.api.usage import over_budget, usage
 from app.db.models import Agent, Conversation, FileChange, Project, Provider, Run
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import ask_own, mode_of
-from app.schemas import DayOut, DayWordsIn, DayWordsOut
+from app.shapes.schemas import DayOut, DayWordsIn, DayWordsOut
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, not_listed, would_run
 from app.workspace import in_scratch

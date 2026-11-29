@@ -15,7 +15,7 @@ from app.db.models import FileChange, Provider
 from app.llm import model_client, providers
 from app.llm.model_client import OpenAICompatClient
 from app.llm.providers import most_at_once
-from app.schemas import ProviderOut
+from app.shapes.schemas import ProviderOut
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config

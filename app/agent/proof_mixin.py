@@ -44,7 +44,7 @@ from app.db.models import (
     now,
 )
 from app.llm.model_client import ToolCallRequest
-from app.serialize import message_out
+from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
 from app.teams import recipe_run
 from app.teams.roles import title_of

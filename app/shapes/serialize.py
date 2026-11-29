@@ -27,7 +27,7 @@ from app.db.models import (
     lead_work_of,
     settings_of,
 )
-from app.schemas import (
+from app.shapes.schemas import (
     AgentOut,
     AllowedCommandOut,
     AllowedWebOut,
@@ -237,7 +237,7 @@ def discussion_out(session, discussion) -> dict:
     from sqlalchemy import select
 
     from app.db.models import DiscussionMember
-    from app.schemas import DiscussionOut
+    from app.shapes.schemas import DiscussionOut
 
     members = session.scalars(
         select(DiscussionMember)
@@ -259,14 +259,14 @@ def discussion_out(session, discussion) -> dict:
 
 
 def discussion_post_out(post) -> dict:
-    from app.schemas import DiscussionPostOut
+    from app.shapes.schemas import DiscussionPostOut
 
     return DiscussionPostOut.model_validate(post).model_dump(mode="json")
 
 
 def board_post_out(post, read_by=()) -> dict:
     """A note on the shared notebook, with the agents that were handed it."""
-    from app.schemas import BoardPostOut
+    from app.shapes.schemas import BoardPostOut
 
     return BoardPostOut.model_validate(
         {

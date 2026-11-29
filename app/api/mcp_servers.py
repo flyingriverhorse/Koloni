@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_own_origin
 from app.db.models import McpServer, Role, now
 from app.extensions import mcp_client, package_look
-from app.schemas import (
+from app.shapes.schemas import (
     McpReadIn,
     McpReadOut,
     McpServerIn,

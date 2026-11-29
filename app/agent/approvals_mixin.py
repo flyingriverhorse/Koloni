@@ -36,7 +36,7 @@ from app.llm.model_native import (
     INSIDE,
 )
 from app.llm.model_session import PREFIX
-from app.serialize import command_event, file_change_out
+from app.shapes.serialize import command_event, file_change_out
 from app.shell import disposable
 from app.shell.cards import CLI_ASKED
 from app.shell.command_runner import CARRY_ON, refused_by_rule, rejected

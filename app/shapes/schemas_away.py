@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas_decisions import Decision
+from app.shapes.schemas_decisions import Decision
 
 
 class AwayGoIn(BaseModel):

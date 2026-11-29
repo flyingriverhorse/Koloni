@@ -7,8 +7,8 @@ from app import redo as redo_
 from app.agent import announce
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Question, Run, now
-from app.schemas import AnswerIn, QuestionOut
-from app.serialize import question_out
+from app.shapes.schemas import AnswerIn, QuestionOut
+from app.shapes.serialize import question_out
 
 # An answer is the user's word - and where a question asks leave for a tool, their yes: it
 # is taken only from the app's own page, not from a command an agent runs against the

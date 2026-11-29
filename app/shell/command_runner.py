@@ -28,7 +28,7 @@ from app.db.models import (
     now,
 )
 from app.executors.base import Executor, StartError
-from app.serialize import allowed_command_out, command_event, command_out
+from app.shapes.serialize import allowed_command_out, command_event, command_out
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
 from app.shell.commands import (
     _INTERPRETER,

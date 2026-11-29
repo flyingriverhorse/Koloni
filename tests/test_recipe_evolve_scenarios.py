@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app import copies
 from app.db.models import Agent, ConversationTeam, FileChange
 from app.llm.model_client import ModelUnavailable
-from app.schemas import RecipeGraph, RecipeStep
+from app.shapes.schemas import RecipeGraph, RecipeStep
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from tests.conftest import Gate

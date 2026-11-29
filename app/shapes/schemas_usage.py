@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas import CostOut
+from app.shapes.schemas import CostOut
 
 
 class UsageRow(BaseModel):

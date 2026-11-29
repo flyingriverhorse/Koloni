@@ -28,7 +28,7 @@ from app.db.models import (
 from app.llm.model_client import UNREACHABLE, ModelUnavailable
 from app.llm.providers import LIST_DOWN_SECONDS, TIERS, ask_own, down_now, looked_down, mode_of
 from app.llm.providers import Refused as RefusedClient
-from app.schemas import (
+from app.shapes.schemas import (
     RecipeAgents,
     RecipeDraftIn,
     RecipeDraftOut,

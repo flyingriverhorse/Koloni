@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app import views
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin
 from app.db.models import Conversation, Project
-from app.schemas import ViewOut
+from app.shapes.schemas import ViewOut
 
 router = APIRouter(prefix="/api/conversations", tags=["views"])
 

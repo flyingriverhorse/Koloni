@@ -26,7 +26,7 @@ from app.db.models import (
     Topic,
     project_of,
 )
-from app.schemas import UndoOut
+from app.shapes.schemas import UndoOut
 from app.workspace import for_change
 
 router = APIRouter(prefix="/api", tags=["undo"])

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Flag
-from app.schemas import BuiltinToolIn, BuiltinToolOut
+from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
 from app.teams.roles import OFF, SWITCHABLE, tools_off
 
 router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])

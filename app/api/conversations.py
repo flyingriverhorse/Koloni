@@ -49,7 +49,7 @@ from app.db.models import (
 )
 from app.llm.model_native import forget_session
 from app.memory import project_notes
-from app.schemas import (
+from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,
     ConversationOut,
@@ -61,8 +61,8 @@ from app.schemas import (
     TopicPatch,
     WarningOut,
 )
-from app.schemas_at_work import MessageIn, PostMessageOut
-from app.serialize import (
+from app.shapes.schemas_at_work import MessageIn, PostMessageOut
+from app.shapes.serialize import (
     agent_out,
     allowed_command_out,
     allowed_web_out,

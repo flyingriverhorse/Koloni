@@ -44,7 +44,7 @@ from app.db.models import (
 )
 from app.llm.model_client import ModelClient, OwnStop
 from app.llm.providers import works_with_own_tools
-from app.serialize import question_out
+from app.shapes.serialize import question_out
 from app.teams import recipe_run
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs

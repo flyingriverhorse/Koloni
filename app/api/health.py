@@ -15,7 +15,7 @@ from app.executors.docker import docker_status
 from app.executors.host import shell_name, store_pwsh_note
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
 from app.llm.providers import NotListed, allowed, list_providers
-from app.schemas import HealthOut, KeptCopyOut, StorageOut
+from app.shapes.schemas import HealthOut, KeptCopyOut, StorageOut
 from app.toolbox import web
 
 router = APIRouter(prefix="/api", tags=["health"])

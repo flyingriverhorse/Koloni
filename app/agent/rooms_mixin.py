@@ -29,8 +29,8 @@ from app.db.models import (
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_once, mode_of
 from app.memory import knowledge, knows
-from app.schemas import Knowledge
-from app.serialize import (
+from app.shapes.schemas import Knowledge
+from app.shapes.serialize import (
     channel_message_out,
     message_out,
     role_out,

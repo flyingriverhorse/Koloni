@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app import injection
 from app.agent import AgentRunner
 from app.db.models import BoardPost, ConversationTeam, Team
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.evolve import ROUND_RESULT, beats, lessons, names_one
 from app.teams.recipes import problems

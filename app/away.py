@@ -41,7 +41,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.serialize import message_out
+from app.shapes.serialize import message_out
 from app.shell.commands import _words
 from app.teams.handoff import ENDED
 from app.teams.roles import LEAD, find_role

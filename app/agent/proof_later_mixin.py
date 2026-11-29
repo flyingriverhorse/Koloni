@@ -28,7 +28,7 @@ from app.agent.merge import Written, _digest
 from app.checked import proof, proof_related
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, FileChange, Merge, Message, Run, now
-from app.serialize import message_out
+from app.shapes.serialize import message_out
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

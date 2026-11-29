@@ -21,7 +21,7 @@ from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines
 from app.config import load_settings
 from app.db.models import FileChange, Merge, ToolCall
 from app.main import create_app
-from app.schemas import MergeCommitOut
+from app.shapes.schemas import MergeCommitOut
 from app.shell import command_runner
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel

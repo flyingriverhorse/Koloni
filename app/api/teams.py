@@ -19,7 +19,7 @@ from app.db.models import (
     TeamStage,
     now,
 )
-from app.schemas import (
+from app.shapes.schemas import (
     ChatTeamIn,
     Placed,
     RoleOut,
@@ -31,7 +31,7 @@ from app.schemas import (
     TeamOut,
     TeamPatch,
 )
-from app.serialize import conversation_out
+from app.shapes.serialize import conversation_out
 from app.teams.roles import (
     LEAD,
     LEAD_DESCRIPTION,

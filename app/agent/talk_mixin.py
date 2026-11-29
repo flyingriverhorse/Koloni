@@ -35,8 +35,8 @@ from app.llm import models_dev
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import list_providers
 from app.memory import knows
-from app.schemas import RecipeAgents, RecipeGraph
-from app.serialize import board_post_out, message_out
+from app.shapes.schemas import RecipeAgents, RecipeGraph
+from app.shapes.serialize import board_post_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA

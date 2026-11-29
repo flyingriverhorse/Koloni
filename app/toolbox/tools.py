@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
+from app.shapes.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED

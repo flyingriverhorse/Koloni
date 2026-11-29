@@ -23,7 +23,7 @@ from app.db.models import (
     Run,
     ToolCall,
 )
-from app.schemas import BoardOut
+from app.shapes.schemas import BoardOut
 from app.todo import backlog
 
 router = APIRouter(prefix="/api", tags=["board"])

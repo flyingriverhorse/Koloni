@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Category, Role
-from app.schemas import CategoryIn, CategoryOrder, CategoryOut, CategoryPatch
+from app.shapes.schemas import CategoryIn, CategoryOrder, CategoryOut, CategoryPatch
 from app.teams.roles import LEADS, STAGES
 
 # The four built-in categories are today's kinds of work (`STAGES`' keys).

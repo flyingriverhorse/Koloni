@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.checked.proof import TESTS_OFF
 from app.db.away_models import Parked
 from app.db.models import AwayRun, BacklogTask, Message, Run
-from app.schemas_decisions import Decision
+from app.shapes.schemas_decisions import Decision
 
 # A Checked note's rows that say a check was not done (`proof.row`), by their kind and state: any
 # that did not run ("not_run": the tests - no command, one held by web off, none collected, a

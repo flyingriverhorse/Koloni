@@ -16,9 +16,9 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget
 from app.db.models import Conversation, Message, Project, Run, now, project_of
 from app.db.turn_models import NotedDecision
-from app.schemas_at_work import MessageIn, PostMessageOut
-from app.schemas_decisions import DecisionLog
-from app.serialize import message_out, run_out
+from app.shapes.schemas_at_work import MessageIn, PostMessageOut
+from app.shapes.schemas_decisions import DecisionLog
+from app.shapes.serialize import message_out, run_out
 from app.teams.team import quoted
 
 router = APIRouter(prefix="/api/projects", tags=["decisions"])

@@ -40,7 +40,7 @@ from app.llm import raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import ask_once, mode_of
 from app.memory import earlier
-from app.serialize import file_change_out, question_out
+from app.shapes.serialize import file_change_out, question_out
 from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import signs

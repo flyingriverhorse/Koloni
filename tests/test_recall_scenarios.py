@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from app.schemas import ProjectPatch
+from app.shapes.schemas import ProjectPatch
 
 if "auto_notes" not in ProjectPatch.model_fields:  # written before the code
     pytest.skip("slice 22a is not built yet", allow_module_level=True)

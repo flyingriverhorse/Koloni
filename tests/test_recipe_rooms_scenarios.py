@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 from app.config import load_settings
 from app.main import create_app
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from app.teams.recipe_run import cap, slot_map
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

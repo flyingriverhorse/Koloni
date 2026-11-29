@@ -975,7 +975,7 @@ def test_security_path_words_are_whole_words(path, touches):
 
 
 def test_the_projects_page_says_the_reviewers_size_as_the_gate_reads_it():
-    from app.schemas import ProjectOut
+    from app.shapes.schemas import ProjectOut
 
     fields = ProjectOut.model_fields
     assert (fields["review_lines"].default, fields["review_files"].default) == (

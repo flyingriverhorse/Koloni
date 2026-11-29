@@ -23,7 +23,7 @@ from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider,
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
 from app.memory import code_map, knowledge, knows, project_notes
-from app.schemas import (
+from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
     KnowledgeOut,

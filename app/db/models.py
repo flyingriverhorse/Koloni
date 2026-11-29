@@ -1287,7 +1287,7 @@ class Category(Base):
     __tablename__ = "categories"
     key: Mapped[str] = mapped_column(String(40), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(40))
-    # One of `app.schemas.Colour`: each theme draws it its own way.
+    # One of `app.shapes.schemas.Colour`: each theme draws it its own way.
     colour: Mapped[str] = mapped_column(String(16))
     position: Mapped[int] = mapped_column(Integer, default=0)
 

@@ -21,7 +21,7 @@ from app.extensions.skills import (
     made,
     one_case,
 )
-from app.schemas import SkillUpload
+from app.shapes.schemas import SkillUpload
 
 
 def _bytes(text: str) -> bytes:

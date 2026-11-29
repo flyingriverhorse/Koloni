@@ -34,7 +34,7 @@ from app.llm.providers import (
     list_providers,
 )
 from app.memory import knows
-from app.schemas import (
+from app.shapes.schemas import (
     AskedModel,
     ExpertIn,
     HistoryCount,

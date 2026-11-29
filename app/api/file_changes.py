@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.changes import ChangeConflict, revert_change
 from app.db.models import Conversation, FileChange, Project, Run
-from app.schemas import FileChangeDiffOut, FileChangeOut
-from app.serialize import file_change_out
+from app.shapes.schemas import FileChangeDiffOut, FileChangeOut
+from app.shapes.serialize import file_change_out
 from app.workspace import WorkspaceError, for_change, unified_diff
 
 router = APIRouter(

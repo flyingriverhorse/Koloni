@@ -23,7 +23,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.schemas import (
+from app.shapes.schemas import (
     RecipeGraph,
     RecipeStep,
     WhoCandidates,

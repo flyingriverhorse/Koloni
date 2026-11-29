@@ -9,7 +9,7 @@ import sqlite3
 
 from alembic import command
 
-from app.schemas import RecipeGraph
+from app.shapes.schemas import RecipeGraph
 from app.teams.recipes import problems
 from tests.test_migration_0002 import _config
 

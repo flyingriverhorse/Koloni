@@ -11,7 +11,7 @@ import pytest
 
 from app.api import roles as roles_api
 from app.llm.model_client import EFFORTS, ModelUnavailable
-from app.schemas import Effort
+from app.shapes.schemas import Effort
 from tests.test_chat_flow import text
 from tests.test_model_anthropic import client_for
 from tests.test_reasoning_level_scenarios import (

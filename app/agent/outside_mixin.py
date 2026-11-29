@@ -36,7 +36,7 @@ from app.db.models import (
 )
 from app.extensions import mcp_client
 from app.memory import knows
-from app.serialize import allowed_web_out, conversation_out, web_request_out
+from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
 from app.teams.roles import LEAD, find_role, pickable

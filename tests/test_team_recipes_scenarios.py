@@ -9,7 +9,7 @@ from app import koloni
 from app.agent import AgentRunner
 from app.db.models import Team
 from app.memory import knowledge
-from app.schemas import RecipeGraph, WhoRole
+from app.shapes.schemas import RecipeGraph, WhoRole
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from tests.test_chat_flow import text
