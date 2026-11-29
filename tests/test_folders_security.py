@@ -779,11 +779,17 @@ def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
 
 # A far file a line runs, by its own path (the local device form on Windows; `//host/...` else).
 _SEP = "\\" if sys.platform == "win32" else "/"
-FAR_RUNS = [
-    f"node {FAR_HERE}{_SEP}x.js",
-    f'node "{FAR_HERE}{_SEP}x.js"',
-    f"bash {FAR_HERE}{_SEP}x.sh",
-]
+_SLASHED = FAR_HERE.replace("\\", "/")  # (its slashes as a POSIX shell writes them)
+FAR_RUNS = list(
+    dict.fromkeys(
+        [
+            f"node {FAR_HERE}{_SEP}x.js",
+            f'node "{FAR_HERE}{_SEP}x.js"',
+            f"bash {FAR_HERE}{_SEP}x.sh",
+            f"node {_SLASHED}/x.js",
+        ]
+    )
+)
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,7 @@ to the Orchestrator as a fix round - the project's Fix rounds, one count with fa
 the tests run and the Reviewer looks again until MERGE or the cap. A fake model per role."""
 
 import json
+import sys
 
 import pytest
 
@@ -1002,6 +1003,11 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
         project.tests_found = {
             "api": {"command": "pytest -q", "always": True},
             "lib": {"command": "cargo test"},
+            # (a share's or a device's, as an older version kept one: passed over)
+            "\\\\.\\C:\\far" if sys.platform == "win32" else "//far/s/x": {
+                "command": "pytest -q",
+                "always": True,
+            },
         }
         project.ci_commands = {
             "approved": {"hash": ci_commands.fingerprint(project_dir), "commands": [lint, chained]}
