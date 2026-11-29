@@ -4368,12 +4368,8 @@ class AgentRunner(
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
             runs = proof.test_runs(project, project_map.scan(project.root_path))
-            off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            saved = {
-                folder: one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
+            # (the user's "no test" for the whole project, and a far folder: passed over)
+            saved = test_found.saved(project.tests_found, proof.root_off(project))
             root = Path(project.root_path)
         ran = {test_found.folder_key(run.cwd) for run in runs}
         runs += [
