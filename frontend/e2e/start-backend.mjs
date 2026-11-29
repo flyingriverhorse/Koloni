@@ -184,7 +184,8 @@ const server = spawn(python, ['-m', 'app.main'], {
   cwd: REPO_ROOT,
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
-    ...process.env,
+    // Never the runner's PYTHONPATH (none in CI): with one, KOLONİ keeps no Python line for its judge (109's box).
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PYTHONPATH')),
     KOLONI_PORT: String(APP_PORT),
     KOLONI_RUNTIME_ROOT: E2E_ROOT,
     // Never this machine's llama-server or graphics card: the stand-in, and no nvidia-smi ("–").
