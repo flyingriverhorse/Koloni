@@ -1,6 +1,7 @@
 # The heavy set (see .github/CI.md): e2e in three shards, the backend on Windows (3.12) and on
-# 3.13 / 3.14, and the Docker image. Each pull request to main runs it beside PR Check, so the
-# full set is checked on GitHub's runners before a merge, not on the developer's machine.
+# 3.13 / 3.14, the upgrade from the last release rehearsed, and the Docker image. Each pull
+# request to main runs it beside PR Check, so the full set is checked on GitHub's runners before
+# a merge, not on the developer's machine.
 #
 # By hand, on any branch and without a pull request: Actions -> Heavy -> Run workflow, or
 # `gh workflow run heavy.yml --ref <branch>` (tick "docker" / `-f docker=true` for the image).
@@ -106,6 +107,59 @@ jobs:
         with:
           name: e2e-failures-${{ matrix.shard }}
           path: frontend/e2e/_failures/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  upgrade:
+    # scripts/upgrade_rehearsal.py: the last release (the newest tag v* reachable from this commit,
+    # not on it) runs with sample data made through its own API, then this checkout opens the same
+    # data - the old chat, a task's story, a new decision. No secret, no real model: e2e's
+    # stand-in model on node (no npm ci: it imports node's own modules only).
+    name: Upgrade from the last release
+    if: github.event_name != 'schedule' || vars.HEAVY_WEEKLY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # (the release tags and the commits they are on)
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: false  # actions/cache below, on uv's default folder
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-3.12-${{ hashFiles('requirements-dev.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-uv-3.12-
+      - name: Install Python dependencies
+        # (the same environment runs the last release's code: the script notes pins that differ)
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements-dev.lock
+          uv pip install --python .venv/bin/python --no-deps -e .
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: The rehearsal of this checkout against itself
+        run: .venv/bin/python -m pytest -q -m rehearsal tests/test_upgrade_rehearsal.py
+      - name: The rehearsal from the last release
+        run: TMPDIR="$RUNNER_TEMP" .venv/bin/python scripts/upgrade_rehearsal.py --keep
+      - name: Keep the rehearsal's logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-rehearsal
+          path: |
+            ${{ runner.temp }}/koloni-upgrade-*/*.log
+            ${{ runner.temp }}/koloni-upgrade-*/seed.json
+            ${{ runner.temp }}/koloni-upgrade-*/runtime/logs/
           retention-days: 7
           if-no-files-found: ignore
 
