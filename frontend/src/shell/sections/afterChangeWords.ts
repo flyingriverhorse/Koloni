@@ -58,7 +58,11 @@ export function afterChangeSaid(
     after === 'check'
       ? `; a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request)`
       : '; no review'
-  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  // (slice 3a review: no tests has no related tests, no suite and no wait to say)
+  if (testsRun(project) === NO_TESTS)
+    return `Runs no tests: the Orchestrator says the project has none (Forget it, on the Project page, takes that back)${review}. ${back}`
+  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
 /** The permission menu's switch, of what runs: "runs <command> after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */

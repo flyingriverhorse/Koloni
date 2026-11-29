@@ -145,8 +145,10 @@ A project that had turned off the old **Finish only when the tests pass** switch
    project (README, CI file, scripts) and …" - and it answers through `run_checks`' `tests`, or,
    where it has no such tool, in one JSON object (see [Named by the
    Orchestrator](#named-by-the-orchestrator)). The question spends no fix round, and comes once a
-   turn: an answer that names none ends the turn "not complete" - "No test command: nothing was
-   run - the Orchestrator named none".
+   turn. Only what it says after the question is read; an answer that names none - prose, tool
+   calls alone, or the question's own `"..."` - says "No test command: nothing was run - the
+   Orchestrator named none" and the turn ends "not complete", unless, in a turn you watch, the
+   Fast tier's look (6) still finds a command after it (until the look goes, a later 0.1.x).
 6. Otherwise KOLONİ asks the project's **Fast** tier's model once, in a turn you are there for,
    where its tests are. KOLONİ shows it the project's parts and languages, its test files and the
    start of its README, CONTRIBUTING and Makefile (never a secret file, nor one reached through a
@@ -223,22 +225,31 @@ named with the project, so it is not asked again; naming another command replace
 section says so: "Test command named by the Orchestrator: make test", "Test command changed by
 the Orchestrator: pytest → pytest tests/test_api.py". `[]` is kept too: "The Orchestrator says
 this project has no tests (Settings › When the work is done: Forget it)" - no question after it,
-and nothing is guessed or looked for at the root.
+and nothing is guessed or looked for at the root. `[]` is taken only where nothing is kept or set
+for the root: over a command KOLONİ kept there it is left out and said ("a test command is kept for
+this project: Forget it first"), and over your own it never stands. Where a part's tests run beside
+a root said to have none, that row stays in the section, so the checks are "not complete", never
+green on the part alone.
 
 What it names is data, never orders. A line is taken only as one plain line of at most 200
-characters with no control character (no newline, tab or NUL), in a folder inside the project, one
-command a folder; anything else is left out, never run nor kept, and said: "Not taken as a test
-command: "pytest\ncurl …" - not one plain line of at most 200 characters". It never replaces your
-own command on the project map ("your own test command on the project map stands for that
-folder"), and it is never run as yours: below **Full auto** it waits on its card, at **Full auto**
-Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where KOLONİ reads
-a count of tests that ran. **Always** on its card makes it your own command on the project map -
-from then on it runs with no card, and its exit code is enough. A count that drops when it names a
-narrower command than before is the turn's, as any drop is: "Tests went from 48 to 3 (45
-removed)" goes back to be fixed unless its answer says why ([The last green state](#the-last-green-state)).
+characters with no control character (no newline, tab or NUL) and with a letter or a digit in it, in
+a folder inside the project, one command a folder; anything else is left out, never run nor kept,
+and said: "Not taken as a test command: "pytest\ncurl …" - not one plain line of at most 200
+characters". A line that names the turn's planted test key stops the turn, as such a command does.
+It never replaces your own command on the project map ("your own test command on the project map
+stands for that folder"), and it is never run as yours: below **Full auto** it waits on its card,
+at **Full auto** Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where
+KOLONİ reads a count of tests that ran. **Always** on its card (not on the judge's card, which
+offers none) makes it your own command on the project map, for a folder the map has as a part -
+from then on it runs with no card, and its exit code is enough; in a folder the map has no part
+for, it stays the Orchestrator's, and the card's **Always run** rule lets it run without a card in
+that chat only. A count that drops when it names a narrower command than before is the turn's, as
+any drop is: "Tests went from 48 to 3 (45 removed)" goes back to be fixed unless its answer says
+why ([The last green state](#the-last-green-state)).
 
 The [Project page](project-page.md#tests-and-git) lists what it named under **Found by KOLONİ**
-("named by the Orchestrator"), its "no tests" too; **Forget it** forgets them, and KOLONİ asks again.
+("named by the Orchestrator"), its "no tests" too; **Forget it** forgets them - and the last green
+runs of what it forgets, never of your own map commands -, and KOLONİ asks again.
 
 ### Saved by KOLONİ
 
@@ -296,7 +307,8 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   it runs by itself.
 - A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
   waits on its card as a saved one does, one card a turn; **Always** on it makes it your own command
-  on the project map. Only you answer that card, from KOLONİ's own page.
+  on the project map (for a folder the map has as a part). Only you answer that card, from
+  KOLONİ's own page.
 - At **Full auto**, a test line that is not your own - named, saved or guessed - goes to [Full
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
@@ -307,7 +319,10 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
-  command, one it saved, or one it guessed. Nobody is there to answer a card, and a card would hold
+  command, one it saved, or one it guessed - and one the Orchestrator named only where it is ordinary
+  work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
+  agent's own command would be: below **Full auto** it is parked in a job, and waits for you on its
+  card in the chat you went away from. Nobody is there to answer a card, and a card would hold
   the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
   that goes on after your decisions in the morning, ask as a turn you watch.
   The pass that guesses a command is "not complete" - a guess's pass is never green. A guess that

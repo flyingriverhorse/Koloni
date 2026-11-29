@@ -808,8 +808,9 @@ test('After a change names a command the Orchestrator named as its, and its word
   render(<ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('') } }} onSave={vi.fn()} />)
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests \(the Orchestrator says the project has none\), related tests first/,
+    /^Runs no tests: the Orchestrator says the project has none \(Forget it, on the Project page, takes that back\); a change over/,
   )
+  expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
 })
 
 test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
