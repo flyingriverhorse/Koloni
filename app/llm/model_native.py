@@ -73,7 +73,7 @@ from app.llm.model_session import (
 )
 from app.llm.raw import feed
 from app.shell.commands import _CLIMBS, only_looks
-from app.workspace import SCRATCH
+from app.workspace import SCRATCH, far_or_device
 from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
@@ -2699,7 +2699,7 @@ def only_given(tool: str, given_input: dict, skills_given: set[str], plugin: str
     path = given_input.get("file_path")
     if tool != "Read" or not plugin or not isinstance(path, str) or not Path(path).is_absolute():
         return False
-    if "\x00" in path:  # (3.13+ resolve() no longer raises on one)
+    if "\x00" in path or far_or_device(path):  # (3.13+ resolve() takes a NUL; a share is dialled)
         return False
     return Path(plugin, "skills").resolve() in Path(path).resolve().parents
 
@@ -4241,7 +4241,8 @@ def _bypass(given: dict) -> dict:
 def _subjects(request: dict, root: Path) -> list[str]:
     """What a permission request of Copilot's names, as `_permit` clears it once its hook's
     request was answered yes (protocol 4): its command as sent, or each file it reads or writes,
-    whole (in one case, where its system's names are). [] where it names nothing of those."""
+    whole (in one case, where its system's names are). [] where it names nothing of those, or a
+    share or a device (`far_or_device`: never resolved, a share would be dialled)."""
     kind = request.get("kind")
     if kind == "shell":
         command = request.get("fullCommandText")
@@ -4265,17 +4266,14 @@ def _subjects(request: dict, root: Path) -> list[str]:
         paths = [path for path, _how, _diff in _files(changes)] if changes else []
     else:
         return []
+    if not all(isinstance(path, str) and path and not far_or_device(path) for path in paths):
+        return []
     try:
-        return (
-            [
-                f"{'read' if kind == 'read' else 'write'} "
-                + os.path.normcase(str(Path(root, path).resolve()))
-                for path in paths
-                if isinstance(path, str) and path
-            ]
-            if all(isinstance(path, str) and path for path in paths)
-            else []
-        )
+        return [
+            f"{'read' if kind == 'read' else 'write'} "
+            + os.path.normcase(str(Path(root, str(path)).resolve()))
+            for path in paths
+        ]
     except (OSError, ValueError):
         return []
 
@@ -4360,7 +4358,9 @@ def _diff_paths(diff: object) -> list[str]:
 
 def _all_named(root: Path, named: str, paths: list[str]) -> bool:
     """Whether every path is the file a write names: the same file, or (a diff's header,
-    from the folder it works in) one its path ends with."""
+    from the folder it works in) one its path ends with. Never where one is a share or a device."""
+    if any(map(far_or_device, [named, *paths])):
+        return False  # (never resolved: a share would be dialled)
     target = Path(root, named).resolve()
     whole = "/" + target.as_posix().casefold()
     return all(

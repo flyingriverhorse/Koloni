@@ -503,6 +503,46 @@ def test_a_claude_code_write_with_a_nul_in_its_path_is_refused_and_its_session_g
     )
 
 
+# A share and devices, in Windows' spellings and a forward-slash one; "far-x" marks each.
+FAR = (
+    "\\\\host\\share\\far-x",
+    "\\\\.\\C:\\far-x",
+    "\\\\?\\UNC\\host\\share\\far-x",
+    "//host/share/far-x",
+)
+
+
+def test_a_share_or_a_device_a_model_names_is_never_resolved(tmp_path, monkeypatch):
+    """On Windows, resolving `\\\\host\\share\\x` opens it: the share is dialled before any card.
+    Off Windows a backslash is a name's own character (a file in the folder) and `//host` is this
+    machine's root; `far_or_device` reads them as Windows does on every system, so each is held
+    the same way everywhere: a read of a skill's file takes a card, a request of Copilot's clears
+    nothing, a write is declined."""
+    real, looked = Path.resolve, []
+
+    def resolve(self, *args, **kwargs):
+        looked.append(str(self))  # (a far one is never really resolved here, even unfixed)
+        return self if "far-x" in str(self) else real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    plugin = tmp_path / "plugin"
+    (plugin / "skills" / "a").mkdir(parents=True)
+    for far in FAR:
+        assert not model_native.only_given("Read", {"file_path": far}, set(), str(plugin))
+        assert model_native._subjects({"kind": "read", "path": far}, tmp_path) == []
+        write = {"kind": "write", "fileName": "a.py", "resolvedPath": far}
+        assert model_native._subjects(write, tmp_path) == []
+        assert not model_native._all_named(tmp_path, far, [far])
+        assert not model_native._all_named(tmp_path, "a.py", ["a.py", far])
+    assert not [one for one in looked if "far-x" in one]
+    # An ordinary path is resolved as before.
+    skill = plugin / "skills" / "a" / "SKILL.md"
+    assert model_native.only_given("Read", {"file_path": str(skill)}, set(), str(plugin))
+    mine = os.path.normcase(str((tmp_path / "a.py").resolve()))
+    assert model_native._subjects({"kind": "read", "path": "a.py"}, tmp_path) == [f"read {mine}"]
+    assert model_native._all_named(tmp_path, "a.py", ["a.py"])
+
+
 def test_migration_0060_goes_up_and_down(tmp_path):
     db = tmp_path / "m.db"
     cfg = _config(db)
