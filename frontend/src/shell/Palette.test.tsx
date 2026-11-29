@@ -346,6 +346,22 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
 })
 
+test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const go = async (words: string) => {
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await userEvent.click(within(palette()!).getAllByRole('option')[0])
+  }
+  await go('project')
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  await go('settings')
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
+})
+
 test('“Search in messages” opens the memory’s search with the words, and searches them', async () => {
   render(<App />)
   await screen.findByLabelText('Message')

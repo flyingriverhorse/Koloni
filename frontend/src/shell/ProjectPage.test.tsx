@@ -386,16 +386,19 @@ test('the other projects of this KOLONİ are offered to look in, read only; the 
 test('a place asked for: the rules shown, or its group brought into sight - each time it is asked', async () => {
   const into = vi.fn()
   Element.prototype.scrollIntoView = into
-  const { rerender } = render(<ProjectPage {...base} asked={{ place: 'rules', n: 1 }} onSave={vi.fn()} />)
-  expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByRole('region', { name: 'Sites agents open' })).toBeInTheDocument()
-  expect(into.mock.contexts.at(-1)).toHaveProperty('id', 'project-rules')
-  rerender(<ProjectPage {...base} asked={{ place: 'memory-links', n: 2 }} onSave={vi.fn()} />)
-  expect(into.mock.contexts.at(-1)).toHaveTextContent('Memory')
-  rerender(<ProjectPage {...base} asked={{ place: 'new-chats', n: 3 }} onSave={vi.fn()} />)
-  expect(into.mock.contexts.at(-1)).toHaveTextContent('New chats here start with')
-  // (jsdom has none: taken off again)
-  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  try {
+    const { rerender } = render(<ProjectPage {...base} asked={{ place: 'rules', n: 1 }} onSave={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: 'Sites agents open' })).toBeInTheDocument()
+    expect(into.mock.contexts.at(-1)).toHaveProperty('id', 'project-rules')
+    rerender(<ProjectPage {...base} asked={{ place: 'memory-links', n: 2 }} onSave={vi.fn()} />)
+    expect(into.mock.contexts.at(-1)).toHaveTextContent('Memory')
+    rerender(<ProjectPage {...base} asked={{ place: 'new-chats', n: 3 }} onSave={vi.fn()} />)
+    expect(into.mock.contexts.at(-1)).toHaveTextContent('New chats here start with')
+  } finally {
+    // (jsdom has none: taken off again, whatever happened - the files of a worker share their modules)
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
 })
 
 // --- What the folder says (slice 86c, K-yabanci-talimat): at the top of the page -------------------------------------

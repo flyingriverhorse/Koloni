@@ -1176,7 +1176,15 @@ export function App() {
       ...PAGES.map(([page, name]) => ({ kind: 'Page', name, go: () => show(page) })),
       { kind: 'Page', name: 'Work › Ready for you', go: openReady },
       { kind: 'Page', name: 'Work › To-do', go: () => openTodo() },
-      { kind: 'Page', name: 'Settings', go: () => setSettingsOpen(true) },
+      {
+        kind: 'Page',
+        name: 'Settings',
+        // (As ⚙ does: a place asked for before - the Project page too - is not asked again.)
+        go: () => {
+          useApp.setState({ settingsAsked: null })
+          setSettingsOpen(true)
+        },
+      },
       ...conversations.map(c => ({
         kind: 'Conversation',
         name: c.title,

@@ -508,8 +508,9 @@ button.folder-row:hover,
   column-gap: 6px;
 }
 
-/* "Saved", beside the Save of the section that was. */
-.project-settings .role-actions {
+/* "Saved", beside the Save of the section that was (and of the Project page, and the project map's Refresh). */
+.project-settings .role-actions,
+.project-page-form .role-actions {
   align-items: center;
 }
 
