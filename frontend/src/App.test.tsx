@@ -549,6 +549,27 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
     expect(fetched.mock.calls.map(([url]) => String(url).split('?')[0])).toContain('/api/projects/p/knowledge'),
   )
 })
+test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget is; the rail’s Usage on This project (0.1.11)', async () => {
+  const budget = { budget: 12, currency: 'USD', spent: 10, share: 0.84, warn: true, over: false, at_least: false }
+  const pages = emptyPages()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.split('?')[0] === '/api/budget'
+        ? new Response(JSON.stringify({ ...budget, unpriced_runs: 0 }), { status: 200 })
+        : pages(url),
+    ),
+  )
+  render(<App />)
+  const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
+  await userEvent.click(await screen.findByRole('button', { name: 'Budget 84%' }))
+  expect(shownOf()).toHaveTextContent('All projects')
+  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Canvas'))
+  await userEvent.click(rail('Usage'))
+  expect(shownOf()).toHaveTextContent('This project')
+})
 test('each page of the rail is the one in the workspace; a page of a folder, in a plain chat, asks for a folder, and Usage has no day', async () => {
   // (The canvas is known by its first steps: a test above may have hidden them.)
   localStorage.removeItem('koloni-first-steps')
