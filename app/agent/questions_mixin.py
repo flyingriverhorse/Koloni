@@ -34,8 +34,8 @@ from app.db.models import (
     Question,
     now,
     project_of,
-    settings_of,
 )
+from app.db.settings_models import app_settings
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import ask_once, mode_of
@@ -430,7 +430,7 @@ class QuestionsMixin:
             return None
         if night:
             return 0.0
-        own = settings_of(object_session(conversation), conversation)
+        own = app_settings(object_session(conversation))
         return own.away_minutes * 60.0 if own.when_away == "lead" else None
 
     def _typing_left(self: "AgentRunner", question_id: str | None) -> float:
@@ -491,8 +491,8 @@ class QuestionsMixin:
             project = project_of(session, conversation)
             limit = project.turn_token_limit if project is not None else None
             provider = session.get(Provider, lead.provider_id or "") if lead else None
-            # (Its away setting, `settings_of` - or this chat gone from: Go away is the user's.)
-            lets = (project or conversation).when_away == "lead" or (
+            # (The app's away setting - or this chat gone from: Go away is the user's.)
+            lets = app_settings(session).when_away == "lead" or (
                 away.gone_from(session, ctx.cid) is not None
             )
             # (Over the month's budget or the provider's limits: KOLONİ asks nothing itself.)

@@ -23,9 +23,9 @@ from app.db.models import (
     ToolCall,
     Topic,
     WebRequest,
-    lead_work_of,
     settings_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.shapes.schemas import (
     AgentOut,
@@ -57,7 +57,12 @@ def conversation_out(conversation: Conversation) -> dict:
     if session is not None:
         own = settings_of(session, conversation)
         out |= {name: getattr(own, name) for name in FOLLOWED}
-        out["lead_work"] = lead_work_of(session, conversation)
+        settings = app_settings(session)
+        out |= {
+            name: getattr(settings, name)
+            for name in ("spawn_approval", "when_away", "away_minutes")
+        }
+        out["lead_work"] = settings.lead_work
         out["lead_hands_code"] = out["lead_work"] == "delegates"
     return out
 

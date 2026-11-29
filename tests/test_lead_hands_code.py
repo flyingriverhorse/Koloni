@@ -43,12 +43,11 @@ def test_only_the_apps_own_page_switches_it_off(make_client, project_dir):
         == 422
     )
     # an agent's command against the app's address cannot give the Lead its write tools
-    assert client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}).status_code == 403
+    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 403
     assert (
-        client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}, headers=OWN).status_code
-        == 200
+        client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN).status_code == 200
     )
-    assert client.get(url).json()["conversation"]["lead_hands_code"] is False
+    assert client.get("/api/settings").json()["lead_work"] == "itself"
 
 
 def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project_dir):
@@ -406,21 +405,16 @@ def test_a_folders_default_is_its_new_chats_and_only_the_apps_own_page_sets_it(
     before = client.post(f"/api/projects/{pid}/conversations").json()
     assert before["lead_work"] == "delegates"
     # an agent's command against the app's address cannot give new Leads their write tools
-    assert client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}).status_code == 403
+    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 403
     assert (
         client.patch(
             f"/api/conversations/{before['id']}", json={"lead_work": "decides"}
         ).status_code
         == 403
     )
-    saved = client.patch(f"/api/projects/{pid}", json={"lead_work": "decides"}, headers=OWN)
+    saved = client.patch("/api/settings", json={"lead_work": "decides"}, headers=OWN)
     assert saved.status_code == 200 and saved.json()["lead_work"] == "decides"
-    assert client.post(f"/api/projects/{pid}/conversations").json()["lead_work"] == "decides"
-    # (a chat made before follows it too: tek-ev, Settings › This project)
-    assert (
-        client.get(f"/api/conversations/{before['id']}").json()["conversation"]["lead_work"]
-        == "decides"
-    )
+    assert client.get("/api/settings").json()["lead_work"] == "decides"
 
 
 def test_a_claude_code_lead_that_decides_keeps_its_writes_and_is_told_so(

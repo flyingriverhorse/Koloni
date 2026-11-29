@@ -502,9 +502,9 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
     )
     if why == "no model":
         monkeypatch.setattr("app.agent.risk_judge_mixin.judge_pick", lambda *_a, **_k: None)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    client.post("/api/projects", json={"root_path": str(project_dir)})
     if why == "switch off":
-        off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.status_code == 200
     _, cid, run_id = go_with(client, project_dir, line)
     asked = card(client, cid)

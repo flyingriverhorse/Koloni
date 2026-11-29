@@ -961,13 +961,16 @@ def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
 
 
 def project_is(**fields):
-    """`judged_by`'s `then`: the project's `fields` set so."""
+    """`judged_by`'s `then`: the app's settings `fields` set so (every project's since 0.1.11)."""
 
     def then(client):
+        from app.db.settings_models import app_settings
+
         with client.app.state.session_factory() as session:
-            for project in session.scalars(select(Project)):
-                for name, value in fields.items():
-                    setattr(project, name, value)
+            own = app_settings(session)
+            for name, value in fields.items():
+                assert name in own.__table__.c, name  # (never a plain attribute, read by nothing)
+                setattr(own, name, value)
             session.commit()
 
     return then

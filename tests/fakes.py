@@ -123,7 +123,7 @@ class ScriptedExecutor:
         self.envs: list[dict] = []  # the secrets given for each started command (slice 91)
         self.extra_envs: list[dict] = []  # what KOLONİ set for it besides (S6: test workers)
 
-    def factory(self, location: str, project) -> "ScriptedExecutor":
+    def factory(self, location: str, project, hide: bool = True) -> "ScriptedExecutor":
         self.locations.append(location)
         return self
 

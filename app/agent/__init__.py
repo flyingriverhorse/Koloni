@@ -335,11 +335,11 @@ from app.db.models import (
     Run,
     Team,
     ToolCall,
-    lead_work_of,
     now,
     project_of,
     settings_of,
 )
+from app.db.settings_models import app_settings
 from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
@@ -1683,7 +1683,7 @@ class AgentRunner(
             session_factory,
             bus,
             executors
-            or (lambda location, project: executor_for(location, project, settings.runtime_root)),
+            or (lambda at, project, hide: executor_for(at, project, settings.runtime_root, hide)),
             self._update_run,
         )
         # B-357: a yes in a turn taken on a message waited for that turn's own lock - "approved",
@@ -1912,7 +1912,7 @@ class AgentRunner(
                 session.refresh(conversation)
                 gone_out = conversation_out(conversation)
             cid = t.cid = conversation.id
-            if project is not None and project.canary:
+            if project is not None and app_settings(session).canary:
                 # 101: made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
                 raw.read_again()
@@ -2018,8 +2018,7 @@ class AgentRunner(
             delegates = (
                 project is not None
                 and "spawn_agent" in lead_tools
-                and lead_work_of(session, session.get_one(Conversation, run.conversation_id))
-                == "delegates"
+                and app_settings(session).lead_work == "delegates"
             )
             lead_tools = [tool for tool in lead_tools if tool in PLAN_TOOLS]
             plan = f"{PLAN_TURN} {PLAN_DELEGATES}" if delegates else PLAN_TURN
@@ -5408,7 +5407,7 @@ class AgentRunner(
         return self._leads.get(ctx.agent_id, tuple(ctx.tools))
 
     def _lead_work(self, ctx: Ctx) -> str:
-        """Who changes the files (`lead_work_of`), for a Lead that can hand work on:
+        """Who changes the files (the app's `lead_work`), for a Lead that can hand work on:
         it may open sub-agents. Any other agent: "itself". Read each time: what the user switches
         applies at the next step. (Never a side of a comparison's: it opens no sub-agent, and
         the model compared does the work itself - `NOT_IN_A_SIDE`.)"""
@@ -5416,8 +5415,7 @@ class AgentRunner(
         if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
             return "itself"
         with self._factory() as session:
-            conversation = session.get(Conversation, ctx.cid)
-            return lead_work_of(session, conversation) if conversation else "itself"
+            return app_settings(session).lead_work
 
     def _hands_code(self, ctx: Ctx) -> bool:
         """Whether this is a Lead that hands every change to files to a sub-agent (slice 48)."""
@@ -5760,10 +5758,11 @@ class AgentRunner(
             return None
         with self._factory() as session:
             project = self._project(session, ctx.cid)
+            on = app_settings(session).disposable_deletes
             mode = session.get_one(Conversation, ctx.cid).permission_mode
         allowed = (
             project is not None
-            and project.disposable_deletes
+            and on
             and mode in ("auto_edit", "full_auto")
             and not {ctx.run_id} & ({*self._sides} | {*self._away_jobs})
         )

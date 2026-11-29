@@ -413,7 +413,7 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
         make_client, project_dir, monkeypatch, *writes, text("all four parts"), text("two done")
     )
     full_auto(client, pid)
-    assert client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}).status_code == 200
+    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 200
     auto(client, pid, True)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
     stuck = [t for t in clock.set if t.delay == 30 * 60]

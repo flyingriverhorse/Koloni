@@ -78,6 +78,7 @@ from app.db.models import (
     project_of,
     settings_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.limits import another_account, has_room
 from app.llm.limits import window as limit_window
@@ -2450,7 +2451,7 @@ class SpawnMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             own = settings_of(session, conversation)
-            mode, approval = conversation.permission_mode, own.spawn_approval
+            mode, approval = conversation.permission_mode, app_settings(session).spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             # The turn's allowance (`_opened_this_turn`); a recipe's step has one of its own
             # (slice 84b-2: what it draws, 84e). KOLONİ's own look uses none (k-canli-016).
@@ -3067,7 +3068,7 @@ class SpawnMixin:
             said = self._paid_word.get((child.run_id, to.id)) if paid else None
             if said is False:
                 return None
-            asks = settings_of(session, conversation).spawn_approval != "never" and said is None
+            asks = app_settings(session).spawn_approval != "never" and said is None
             was = {
                 "provider_name": agent.provider_name,
                 "model_id": agent.model_id,

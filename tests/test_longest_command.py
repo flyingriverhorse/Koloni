@@ -29,14 +29,13 @@ def test_it_is_ten_minutes_until_the_user_raises_it_from_the_apps_own_page(
     make_client, project_dir
 ):
     client, _model = make_client([])
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["longest_command"] == 10
+    assert client.get("/api/settings").json()["longest_command"] == 10
     for wrong in (9, 61, True, "30", 12.5):
-        sent = client.patch(f"/api/projects/{pid}", json={"longest_command": wrong}, headers=ORIGIN)
+        sent = client.patch("/api/settings", json={"longest_command": wrong}, headers=ORIGIN)
         assert sent.status_code == 422, wrong
     # (raising it is the user's, as a budget is: not a command's against the app's address)
-    assert client.patch(f"/api/projects/{pid}", json={"longest_command": 30}).status_code == 403
-    sent = client.patch(f"/api/projects/{pid}", json={"longest_command": 30}, headers=ORIGIN)
+    assert client.patch("/api/settings", json={"longest_command": 30}).status_code == 403
+    sent = client.patch("/api/settings", json={"longest_command": 30}, headers=ORIGIN)
     assert sent.status_code == 200 and sent.json()["longest_command"] == 30
 
 
@@ -54,8 +53,7 @@ def test_an_agents_command_may_ask_for_the_projects_longest_and_is_told_it(
     assert "the user can raise it in its settings, up to 3600" in said
     # The default's schema is word for word what it was (the prompt's cache).
     assert timeout_said(model.tool_args[0]).endswith("Default 120, at most 600.")
-    (pid,) = [one["id"] for one in client.get("/api/projects").json()]
-    client.patch(f"/api/projects/{pid}", json={"longest_command": 30}, headers=ORIGIN)
+    client.patch("/api/settings", json={"longest_command": 30}, headers=ORIGIN)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}).json()
     done = wait_run(client, cid, second["run"]["id"])
     assert timeout_said(model.tool_args[2]).endswith("Default 120, at most 1800.")

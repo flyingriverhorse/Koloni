@@ -285,8 +285,8 @@ class TalkMixin:
                 else []
             )
             files = self._files_of(session, ctx)
-            # (0.1.8: what run_command's schema says is its most - the project's longest command)
-            cap = longest_seconds(self._project(session, ctx.cid))
+            # (0.1.8: what run_command's schema says is its most - the app's longest command)
+            cap = longest_seconds(session)
             # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
             between = (
                 []

@@ -13,6 +13,8 @@ import json
 
 import pytest
 
+from tests.conftest import set_settings
+
 pytest.importorskip("app.toolbox.web")  # written before the code: skipped until it exists
 
 import app.toolbox.web  # noqa: E402, I001
@@ -68,8 +70,7 @@ def setup(make_client, project_dir, steps, project=None, **conversation):
     client, model = make_client(steps)
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **(project or {}))
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": "full_auto", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200

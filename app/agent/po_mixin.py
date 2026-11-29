@@ -22,6 +22,7 @@ from app.db.models import (
     Topic,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.judge.masking import masked
 from app.llm import raw
@@ -98,7 +99,7 @@ class PoMixin:
         task.add_done_callback(self._noting.discard)
 
     async def _propose_tasks(self: "AgentRunner", turn: PoTurn) -> None:
-        """Where the project has it on (`suggest_tasks`) and the turn did something
+        """Where the app has it on (`suggest_tasks`) and the turn did something
         (`backlog.po_asked`): the first model of its tier (`suggest_tier`) that may be asked
         now (`_po_model`) is given the turn's record and the open tasks' titles, and proposes
         at most three follow-up tasks. Each whose words are an agent's or a tool's in the turn
@@ -182,7 +183,7 @@ class PoMixin:
         project = project_of(session, conversation)
         if (
             project is None
-            or not project.suggest_tasks
+            or not app_settings(session).suggest_tasks
             or over_month(session, project)
             or not backlog.po_asked(session, session.get_one(Run, ctx.run_id))
         ):
@@ -251,7 +252,7 @@ class PoMixin:
                 ),
             ),
             self.providers,
-            project.suggest_tier,
+            app_settings(session).suggest_tier,
         )
 
     def _proposals_added(
@@ -275,13 +276,14 @@ class PoMixin:
             ] + list(project.po_rejected or [])
             ids = []
             story = stories.open_story(session, story_id, project_id)
-            if not project.suggest_tasks:
+            on = app_settings(session).suggest_tasks
+            if not on:
                 log.info("run %s: To-do proposals dropped: the setting was turned off", ctx.run_id)
                 po.setdefault("dropped", []).extend(
                     {"title": one["title"][:80], "why": "the setting was turned off"}
                     for one in found
                 )
-            for one in found if project.suggest_tasks else []:
+            for one in found if on else []:
                 if like := next(
                     (title for title in titles if backlog.alike(one["title"], title)), None
                 ):
@@ -339,7 +341,7 @@ class PoMixin:
             ):
                 return
             mode = mode_of(provider)
-            if mode is not None and project.when_away != "lead":
+            if mode is not None and app_settings(session).when_away != "lead":
                 return
             users = topics.first_line(
                 session.scalar(

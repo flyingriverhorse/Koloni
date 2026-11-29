@@ -351,8 +351,7 @@ def test_with_the_switch_off_the_judge_is_never_asked(judging, wait_run, project
     client, _lead, judge, executor = judging(
         [cmd("python gen.py"), text("done")], [said("risky")], [Script([])]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -369,9 +368,7 @@ def test_the_switch_is_read_at_each_command(judging, wait_run, project_dir, gate
     )
     pid, cid, run_id = go(client, project_dir)
     gate.wait_partial()
-    assert client.patch(
-        f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN
-    ).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
@@ -656,7 +653,7 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
         [cmd("python gen.py"), text("task done")], [said("risky", "Not asked for.")], []
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    ask_me = client.patch(f"/api/projects/{pid}", json={"judge_risky": "ask"}, headers=OWN)
+    ask_me = client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN)
     assert ask_me.is_success
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(

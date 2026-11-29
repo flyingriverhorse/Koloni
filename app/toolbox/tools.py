@@ -1492,7 +1492,7 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         raise ToolError(f"file system error: {exc.strerror or exc}") from None
 
 
-# MAX_TIMEOUT: the longest command where the project says no more (0.1.8: `longest_command`).
+# MAX_TIMEOUT: the longest command where nothing says more (0.1.8: `longest_command`).
 DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
 
 
@@ -1522,7 +1522,7 @@ class PlannedCommand:
 
 def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCommand:
     """Check a run_command call's arguments without running anything. `cap`: its longest, in
-    seconds - the project's (`app.shell.command_runner.longest_seconds`)."""
+    seconds - the app's (`app.shell.command_runner.longest_seconds`)."""
     command = _str(args, "command").strip()
     if not command:
         raise ToolError("command is empty")

@@ -18,7 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app import git
-from app.db.models import Command, Conversation, Project
+from app.db.models import Command
+from app.db.settings_models import app_settings
 from app.shell import git_looks
 from app.shell.commands import (
     POSIX,
@@ -29,8 +30,8 @@ from app.shell.commands import (
 from app.workspace import Workspace, _held
 from app.workspace.copies import LINKED
 
-# Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in the
-# project (`Project.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read
+# Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in every
+# project (`AppSettings.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read
 # from a line this plain only: words of ASCII letters, digits and `_ . / -`, one space between
 # them - no quote, backslash, drive, comment, splat, variable, wildcard or other space a shell
 # reads past a plain word - and no option that is not read here.
@@ -408,13 +409,12 @@ def _branch(
     )
 
 
-def allow_such_deletes(factory: Callable, cid: str, command_id: str) -> None:
-    """ "Allow such deletes in this project" on a disposable delete's card: the project's own
-    switch on (`Project.disposable_deletes`), from now on - only from a row KOLONİ found
-    disposable (the API takes the word on no other)."""
+def allow_such_deletes(factory: Callable, command_id: str) -> None:
+    """ "Allow such deletes in every project" on a disposable delete's card: the app's switch on
+    (`AppSettings.disposable_deletes`), from now on - only from a row KOLONİ found disposable (the
+    API takes the word on no other, from the app's own page only)."""
     with factory() as session:
         if session.get_one(Command, command_id).disposable is None:
             return
-        project_id = session.get_one(Conversation, cid).project_id
-        session.get_one(Project, project_id).disposable_deletes = True
+        app_settings(session).disposable_deletes = True
         session.commit()

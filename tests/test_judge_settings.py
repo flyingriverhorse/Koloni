@@ -1,4 +1,4 @@
-"""Full auto's judge, its record and settings (0.1.9): a project's switch, on by default; the user's
+"""Full auto's judge, its record and settings (0.1.9): the app's switch (0.1.11), on by default; the user's
 Judge model, chosen from what may be asked now (`/api/judge`); a judge's card counted as its own
 family; the lines not asked about again gone with their project; and the check of the user's words
 (K-yargıç) asking the chosen model too."""
@@ -19,28 +19,23 @@ from tests.test_judge_pick import provider
 from tests.test_judge_scenarios import RULE, begin, carded, verdict_line
 
 
-def test_a_project_has_the_judge_on_until_the_user_turns_it_off(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["full_auto_judge"] is True
+def test_the_app_has_the_judge_on_until_the_user_turns_it_off(client):
+    assert client.get("/api/settings").json()["full_auto_judge"] is True
     off = {"full_auto_judge": False}
-    assert client.patch(f"/api/projects/{pid}", json=off, headers=NO_ORIGIN).status_code == 403
-    assert (
-        client.patch(f"/api/projects/{pid}", json=off, headers=OWN).json()["full_auto_judge"]
-        is False
-    )
-    assert client.get(f"/api/projects/{pid}").json()["full_auto_judge"] is False
+    assert client.patch("/api/settings", json=off, headers=NO_ORIGIN).status_code == 403
+    assert client.patch("/api/settings", json=off, headers=OWN).json()["full_auto_judge"] is False
+    assert client.get("/api/settings").json()["full_auto_judge"] is False
 
 
-def test_a_risky_command_is_refused_until_the_user_says_ask_me(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["judge_risky"] == "refuse"
+def test_a_risky_command_is_refused_until_the_user_says_ask_me(client):
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
     ask = {"judge_risky": "ask"}
-    assert client.patch(f"/api/projects/{pid}", json=ask, headers=NO_ORIGIN).status_code == 403
+    assert client.patch("/api/settings", json=ask, headers=NO_ORIGIN).status_code == 403
     wrong = {"judge_risky": "run"}
-    assert client.patch(f"/api/projects/{pid}", json=wrong, headers=OWN).status_code == 422
-    said = client.patch(f"/api/projects/{pid}", json=ask, headers=OWN).json()
+    assert client.patch("/api/settings", json=wrong, headers=OWN).status_code == 422
+    said = client.patch("/api/settings", json=ask, headers=OWN).json()
     assert said["judge_risky"] == "ask"
-    assert client.get(f"/api/projects/{pid}").json()["judge_risky"] == "ask"
+    assert client.get("/api/settings").json()["judge_risky"] == "ask"
 
 
 def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):

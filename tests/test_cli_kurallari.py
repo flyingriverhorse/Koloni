@@ -249,8 +249,7 @@ def test_at_full_auto_a_search_with_a_quoted_separator_runs_with_no_card(
     (project_dir / ".github" / "workflows").mkdir(parents=True)
     verdicts = [said("fine")] if judged else []
     client, _lead, judge, executor = judging([cmd(line), text("done")], verdicts, [Script([])])
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": judged}, headers=OWN)
+    off = client.patch("/api/settings", json={"full_auto_judge": judged}, headers=OWN)
     assert off.status_code == 200, off.text
     _, cid, run_id = go(client, project_dir)
     commands_ = wait_run(client, cid, run_id)["commands"]
