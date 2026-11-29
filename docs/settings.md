@@ -50,10 +50,9 @@ files hidden and the test key planted if any project had them on, the strictest 
 sub-agent and When you're away), the largest minutes, and of a preference the value you had set - from the project
 you used last where you had set different ones ([what and why](reference/upgrade-notes.md#0111)).
 
-Where your projects had differed, Settings says what was kept once, in a box at its top on every level - one sentence
-each: "Full auto's judge: On — the safer one (Demo had it off)." - until you press **OK**. Until then a note says it
-too each time KOLONİ opens: "Settings are now the same in every project. 3 had differed - see what was kept."
-**Show** opens the box. Nothing is said where your projects agreed, or where you had one.
+KOLONİ says none of this in the app: Settings shows the one set as it is now, not which project had which value
+before. What the upgrade kept, and what it changes where a project had Full auto's judge off and in a chat with no
+folder, is written in the [upgrade notes](reference/upgrade-notes.md#0111).
 
 ## How a section reads
 

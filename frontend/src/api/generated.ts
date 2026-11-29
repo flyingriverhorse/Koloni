@@ -4701,7 +4701,7 @@ export interface paths {
         };
         /**
          * Get Settings
-         * @description The app's settings, and what migration 0200 kept where the projects had differed.
+         * @description The app's settings.
          */
         get: operations["get_settings_api_settings_get"];
         put?: never;
@@ -4718,27 +4718,6 @@ export interface paths {
          *     told.
          */
         patch: operations["patch_settings_api_settings_patch"];
-        trace?: never;
-    };
-    "/api/settings/merged/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Merged Seen
-         * @description The user's OK to what Settings said of the projects' values merged: not said again. The
-         *     first OK's time is kept; what was merged too (going back to 0199 gives it back).
-         */
-        post: operations["merged_seen_api_settings_merged_seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/skills": {
@@ -5436,12 +5415,6 @@ export interface components {
             lead_work: "delegates" | "decides" | "itself";
             /** Longest Command */
             longest_command: number;
-            /** Merged */
-            merged: {
-                [key: string]: components["schemas"]["MergedLine"];
-            };
-            /** Merged Seen At */
-            merged_seen_at: string | null;
             /**
              * Spawn Approval
              * @enum {string}
@@ -9290,23 +9263,6 @@ export interface components {
             /** Newer */
             newer: ("project" | "agent") | null;
             project: components["schemas"]["MergeSideOut"];
-        };
-        /**
-         * MergedLine
-         * @description A setting the projects had different values of, as migration 0200 merged them.
-         */
-        MergedLine: {
-            /** Kept */
-            kept: boolean | number | string | null;
-            /** Projects */
-            projects: {
-                [key: string]: boolean | number | string | null;
-            };
-            /**
-             * Why
-             * @enum {string}
-             */
-            why: "safer" | "smallest" | "largest" | "added up" | "set" | "last used";
         };
         /** MessageIn */
         MessageIn: {
@@ -21161,26 +21117,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    merged_seen_api_settings_merged_seen_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppSettingsOut"];
                 };
             };
         };

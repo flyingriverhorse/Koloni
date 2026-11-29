@@ -22,8 +22,5 @@ export const loadSettings = () => api.get<AppSettings>('/settings').then(take)
 /** Save what changed - every project's and chat's from now on. */
 export const saveSettings = (values: AppSettingsPatch) => api.patch<AppSettings>('/settings', values).then(take)
 
-/** The user's OK to what was said of the projects' values merged (migration 0200): not said again. */
-export const mergedSeen = () => api.post<AppSettings>('/settings/merged/seen').then(take)
-
 /** A chat's page was told they changed (`settings.changed`), as they are now. */
 export const settingsTold = (payload: unknown) => take(payload as AppSettings)

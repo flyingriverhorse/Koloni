@@ -1,9 +1,6 @@
 """The app's settings (Settings in one place, slice 2): How agents work and When you're asked, the
 same in every project and chat (`app.db.settings_models.AppSettings`)."""
 
-from datetime import datetime
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.shapes.schemas import (
@@ -17,20 +14,6 @@ from app.shapes.schemas import (
     Tier,
     WhenAway,
 )
-
-# (A real too: migration 0200 records a column's value before as it read it, 2.5 in a boolean too.)
-Kept = bool | int | float | str | None
-
-
-class MergedLine(BaseModel):
-    """A setting the projects had different values of, as migration 0200 merged them."""
-
-    kept: Kept
-    # Why that one: the protective one ("safer"), minutes' "largest", a preference the user set in
-    # one project ("set") or, set differently, the project used last ("last used").
-    why: Literal["safer", "smallest", "largest", "added up", "set", "last used"]
-    # Each project's value before, by its id (one deleted since is still here).
-    projects: dict[str, Kept]
 
 
 class AppSettingsOut(Out):
@@ -55,9 +38,6 @@ class AppSettingsOut(Out):
     # Whether commands see secret files as denied or empty; whether a test key is planted (101).
     hide_secrets: bool
     canary: bool
-    # Where the projects had different values (migration 0200): said once, until `merged_seen_at`.
-    merged: dict[str, MergedLine]
-    merged_seen_at: datetime | None
 
 
 class AppSettingsPatch(BaseModel):
