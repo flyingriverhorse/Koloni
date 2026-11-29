@@ -40,6 +40,7 @@ import { kept, tabOf } from './shell/openTabs'
 import { type Place, Palette } from './shell/Palette'
 import { PageGuard } from './shell/PageGuard'
 import { HoldStatus } from './shell/HoldStatus'
+import { MergedNote } from './shell/MergedNote'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
@@ -1144,18 +1145,22 @@ export function App() {
 
   /** The toasts, with their bell in the top bar. */
   const toasts = () => (
-    <Toasts
-      board={everywhere}
-      bellIn={bellIn}
-      budget={budget}
-      near={near}
-      onUsage={() => show('usage')}
-      shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
-      onOpen={id => {
-        void useApp.getState().openConversation(id)
-        show('canvas')
-      }}
-    />
+    <>
+      {/* (0.1.11: where the projects' settings had differed, said once - Show opens Settings' box) */}
+      <MergedNote onShow={() => useApp.getState().askSettings('agents')} />
+      <Toasts
+        board={everywhere}
+        bellIn={bellIn}
+        budget={budget}
+        near={near}
+        onUsage={() => show('usage')}
+        shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
+        onOpen={id => {
+          void useApp.getState().openConversation(id)
+          show('canvas')
+        }}
+      />
+    </>
   )
 
   /** Ready for you's panel, over every page but its own. */

@@ -12,6 +12,7 @@ import {
   type Saved,
 } from './AppSections'
 import { Backup } from './Backup'
+import { MergedBox } from './MergedNote'
 import { FoldersSection } from './Folders'
 import { KeptCopies } from './KeptCopies'
 import { isPagePlace, PAGE_PLACES, type PagePlace, ProjectPage } from './ProjectPage'
@@ -149,6 +150,7 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
             <X size={14} />
           </button>
         </div>
+        <MergedBox />
         {levels[0][0] === 'chat' && (
           <div className="settings-panel" hidden={shown !== 'chat'}>
             <div className="agents-page">
