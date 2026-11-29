@@ -202,9 +202,8 @@ def _push_words(title: str, name: str, report: str | None) -> dict:
     past it - a trailer - goes into the commit or the PR), its agent's name and notes - no secret
     KOLONİ knows, nor a mention, in a commit's message or a PR's words (R2; S1, MEDIUM-2: the set
     a branch's merge and push look for)."""
-    known, notes = secret_set.checked(), (report or "").strip()
-    for one in known:
-        notes = notes.replace(one, "***")
+    known = secret_set.checked()
+    notes = raw.hide((report or "").strip(), known)  # (one pass: overlaps leave nothing)
     first = (title.strip().splitlines() or ["?"])[0]
     return {"title": away_branch.titled(first, known)[:72], "name": name, "notes": notes}
 

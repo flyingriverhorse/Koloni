@@ -11,10 +11,11 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent.away_branch_mixin import PUSH_NAMED
+from app.agent.away_branch_mixin import PUSH_NAMED, _push_words
 from app.db.models import BacklogTask, McpServer
 from app.llm import raw
 from app.nights.away_branch import titled
+from app.shell import secret_set
 from tests.test_agent_writes import write
 from tests.test_away_branch_scenarios import (
     MORNING,
@@ -265,6 +266,16 @@ def test_the_pushed_commits_subject_is_the_task_name_mentioning_nobody(make_clie
 def test_a_task_name_holding_two_secrets_that_overlap_goes_up_with_nothing_of_either(secrets):
     # (a turn's first, KOLONİ's after: `copy.every_secret`'s order, not by length)
     assert titled("greet xyzabc12345 now", secrets) == "greet *** now"
+
+
+@pytest.mark.parametrize("secrets", [["abc12345", "xyzabc12345"], ["abc12345", "xyzabc12"]])
+def test_a_jobs_notes_holding_two_secrets_that_overlap_go_up_with_nothing_of_either(
+    monkeypatch, secrets
+):
+    # (its pull request's words: the environment's secrets first, KOLONİ's after)
+    monkeypatch.setattr(secret_set, "checked", lambda given=(): secrets)
+    said = _push_words("greet xyzabc12345", "Coder", "notes xyzabc12345 end")
+    assert (said["title"], said["notes"]) == ("greet ***", "notes *** end")
 
 
 def test_a_secret_where_the_jobs_commit_subject_is_cut_is_masked_whole(
