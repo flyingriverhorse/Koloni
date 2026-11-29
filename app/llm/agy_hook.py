@@ -1,5 +1,4 @@
 """agy's PreToolUse hook for KOLONİ: it asks KOLONİ whether one tool call may run.
-
 agy runs it before every tool, with the call as JSON on stdin, and obeys the
 {"decision", "reason"} it prints (measured on agy 1.3.3, 24 Oct 2026). It hands the call
 to KOLONİ's door for this run - a loopback port that wants a key first, both read from the

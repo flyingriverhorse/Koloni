@@ -781,7 +781,7 @@ class AgyClient(CodexNativeClient):
         door = None if self.reads else ToolServer([DOOR_TOOL], asked, alone=False)
 
         async def counted(name: str, arguments: str) -> tuple[bool, str]:
-            """KOLONİ's tools over its bridge (B-310), counted as the door's calls: `_work`
+            """KOLONİ's tools over its bridge, counted as the door's calls: `_work`
             watches one server for silence, and a sub-agent's work is none."""
             bridged.served += 1  # (before it runs: agy says it made it only once it has run)
             if door is None:
@@ -803,7 +803,7 @@ class AgyClient(CodexNativeClient):
         async def ready() -> str | None:
             """Its hook loaded (natively), then its bridge in: given its task only then, so
             that a home it did not take, or a server in place of KOLONİ's, is not what it works
-            with (B-310). One whose bridge never comes runs the old way: the prompt for that."""
+            with. One whose bridge never comes runs the old way: the prompt for that."""
             if door is not None:
                 await loaded()
             deadline = time.monotonic() + min(BRIDGE_SECONDS, self._timeout / 2)

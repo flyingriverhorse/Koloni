@@ -1,5 +1,4 @@
 """The raw stream of an agent's CLI: what the CLI itself wrote, line by line, as it came.
-
 Beside the tidy record. Kept in memory only, for as long as KOLONİ runs: up to MAX_BYTES
 for an agent and never more than MAX_LINES lines, the oldest dropped (and counted) when
 there is more. Nothing here reaches the database or the event stream. A secret KOLONİ

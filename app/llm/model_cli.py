@@ -1,5 +1,4 @@
 """Claude Code and Codex as model providers.
-
 Both are agents with tools of their own. Here each is run as one stateless model
 step: its own tools are switched off, it runs in an empty folder, it is handed the
 conversation and KOLONİ's tool list on stdin and must answer with one JSON object

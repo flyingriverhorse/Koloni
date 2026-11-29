@@ -678,9 +678,9 @@ def _rfc3339(value: str | None) -> datetime | None:
 
 
 def of_headers(headers, read_at: datetime) -> list[dict]:
-    """The rate limits an API's answer says in its headers, a window for each: Anthropic's
-    `anthropic-ratelimit-{requests,tokens,input-tokens,output-tokens}-{limit,remaining,reset}`
-    (a minute's, its reset an RFC 3339 time), an OpenAI-compatible service's
+    """The rate limits an API's answer says in its headers, a window for each. Anthropic's
+    `anthropic-ratelimit-{requests,tokens,input-tokens,output-tokens}-{limit,remaining,reset}` (a
+    minute's, its reset an RFC 3339 time), an OpenAI-compatible service's
     `x-ratelimit-{limit,remaining,reset}-{requests,tokens}` (its reset a duration, its window's
     length not said). No share of a plan is said: `used_percent` stays None. [] for none."""
     windows = []
@@ -1091,14 +1091,14 @@ class Limits:
             )
 
     def _take(self, of: tuple, told: dict) -> None:
-        """What Claude Code said of its windows - in a run here, a short run to read it or
-        the user's own session - taken into the account's last reading window by window: the
-        newest word on a window wins, less used too (Anthropic reset a week's use early on
-        23 Oct 2026 and kept its reset time: 93% became 5%), a later window always, an
-        earlier one never. The reading's time and source are those of what was taken; where
-        nothing changed, nothing is written - but for a short run to read it.
-        shortcut: a session idle since its last answer may say that answer's use again and
-        take a higher one back for a while; tell its refreshes apart if that is seen."""
+        """What Claude Code said of its windows - in a run here, a short run to read it or the
+        user's own session - taken into the account's last reading window by window. The newest
+        word on a window wins, less used too (Anthropic reset a week's use early on 23 Oct 2026
+        and kept its reset time: 93% became 5%), a later window always, an earlier one never. The
+        reading's time and source are those of what was taken; where nothing changed, nothing is
+        written - but for a short run to read it.
+        shortcut: a session idle since its last answer may say that answer's use again and take a
+        higher one back for a while; tell its refreshes apart if that is seen."""
         with self._taking:
             self._take_now(of, told)
 

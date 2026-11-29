@@ -1,5 +1,4 @@
 """The small program a CLI starts as its one MCP server.
-
 It carries lines between the CLI (stdio) and KOLONİ's tool server for one session,
 which listens on a loopback port and wants a key first. It knows nothing about the
 messages it carries. Standard library only: it is started with a bare interpreter.

@@ -1,5 +1,4 @@
 """A CLI agent run as one session whose only tools are KOLONİ's.
-
 The CLI keeps its own loop for the length of an agent's work, but its own tools are
 switched off and the one MCP server it is given is KOLONİ's. Every tool call comes
 back here, is recorded and run the usual way (approvals, commands, sub-agents,
