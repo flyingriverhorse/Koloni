@@ -862,7 +862,8 @@ class CliStepClient:
     async def _run(
         self, argv: list[str], shim: bool, prompt: str, workdir: Path
     ) -> tuple[int, str, str]:
-        """Run the CLI to its end with `prompt` on its stdin: its exit code, stdout and stderr."""
+        """Run the CLI with `prompt` on stdin: (exit code, stdout, stderr); 0 if `_complete` stopped
+        it early. Raises OwnStop if not started, ModelUnavailable on timeout or unreadable line."""
         try:
             process, job = await self._start(argv, shim, workdir)
         except OSError as exc:

@@ -676,10 +676,9 @@ def find_provider(session: Session, name: str) -> Provider | None:
 def seed_providers(
     session: Session, settings: Settings, which: Callable[[str], str | None] = shutil.which
 ) -> None:
-    """On the very first start, offer what is at hand.
-    That is the local server from the environment, and the CLIs that are installed, except Copilot
-    and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the list is the user's and is
-    left alone."""
+    """On the very first start, offer what is at hand. That is the local server from the environment
+    and, if `settings.detect_cli`, the CLIs that are installed, except Copilot and agy (agy is
+    experimental: `EXPERIMENTAL_FLAG`). After that the list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     session.add(

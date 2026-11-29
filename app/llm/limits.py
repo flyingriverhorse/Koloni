@@ -1465,7 +1465,7 @@ def has_room(
     not read), that its last run ended well. None where it is known to have none - its plan at its
     limit or used up, its credits out - and where nothing is known and its last run did not end well
     (a credit or rate-limit failure among others) or it has not run, unless `never_ran_is_room`, the
-    Orchestrator's yes to a sub-agent: what has neither run out nor gone over a limit may be used
+    opener's yes to a sub-agent: what has neither run out nor gone over a limit may be used
     (`Limits.with_room`'s advice names only one known to have room). `model`: the one it would run,
     where that is known (`at_limit`)."""
     if (

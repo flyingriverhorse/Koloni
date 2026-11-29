@@ -6,25 +6,25 @@ and opens one with its `task` tool.
 Measured on Copilot 1.0.114 (27 Nov 2026, an empty COPILOT_HOME): the session takes
 `agents.definitions` with `includedBuiltinAgents: []` and lists only those; its task is called with
 {description, prompt, agent_type, name, mode: "sync"} (`name` its own must); `subagent.started`
-names that call (`toolCallId`) and the role (`agentType`), the sub-agent on its Orchestrator's
+names that call (`toolCallId`) and the role (`agentType`), the sub-agent on its parent agent's
 model; each tool of a sub-agent comes to KOLONİ's preToolUse hook, then as a permission request in
-its Orchestrator's session - as do its events, its own usage among them - each with the sub-agent's
-`agentId` (absent for the Orchestrator's); its Orchestrator alone goes idle; a role's `tools` hold
+its parent agent's session - as do its events, its own usage among them - each with the sub-agent's
+`agentId` (absent for the parent agent's); its parent agent alone goes idle; a role's `tools` hold
 it to those (one given none had every tool of the session's, never more); and KOLONİ's MCP bridge is
-shared with it, started once - a sub-agent could reach KOLONİ's tools, its Orchestrator's, through
+shared with it, started once - a sub-agent could reach KOLONİ's tools, its parent agent's, through
 it: here it may not. The hook's modifiedArgs is not applied to a sub-agent's command (measured):
 where its shell starts is not known.
 
 Here: what a role is given (`copilot_tools`), the session's fields (`OwnAgents.given`), the gate of
 its task call and of a sub-agent's requests (`OwnAgents.gate`), and a sub-agent's events apart from
-its Orchestrator's (`OwnAgents.apart`, `OwnAgents.translator`) - on record as one call of `task`,
+its parent agent's (`OwnAgents.apart`, `OwnAgents.translator`) - on record as one call of `task`,
 its tools under it, as Claude Code's Agent is
 (`app.llm.model_native.ClaudeNativeClient._translator`).
 shortcut: a sub-agent's create, edit and apply_patch are not measured (it wrote with PowerShell in
-the measurement): they are asked as its Orchestrator's are, by the forms its Orchestrator's were
+the measurement): they are asked as its parent agent's are, by the forms its parent agent's were
 measured in.
 shortcut: a role is given no model of its own (the role's `model` is not measured in a definition:
-one refused would stop the turn); it runs on its Orchestrator's.
+one refused would stop the turn); it runs on its parent agent's.
 shortcut: at protocol 3 no role is offered, and nothing says so (Claude Code's `inside_not_given`).
 shortcut: a kept session goes on (session.resume) given this turn's roles anew, as session.create is
 - not measured that it takes them so; the gate holds it to this turn's alone all the same.
@@ -83,8 +83,8 @@ SUB_KINDS = ("tool.execution_start", "tool.execution_complete", "permission.requ
 
 def copilot_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
     """A role's tools as two lists: Copilot's own names, and the names `approve` is asked under.
-    They leave out what its Orchestrator's run is started without (read-only: `view` alone, as its
-    Orchestrator's). Both are empty where its Orchestrator's model is closed to agents."""
+    They leave out what its parent agent's run is started without (read-only: `view` alone, as its
+    parent agent's). Both are empty where its parent agent's model is closed to agents."""
     if "agents" in withheld:
         return [], []
     off = {"write_file", "edit_file", "run_command"} if "read_only" in withheld else set()
@@ -126,7 +126,7 @@ def with_own_calls(result: SessionResult) -> SessionResult:
 class OwnAgents:
     """One Copilot turn's own sub-agents, and what is kept of them.
     `offered`: the roles given it, by name, with their Copilot tools (none at protocol 3, nor where
-    none is given); `tasks`: its Orchestrator's task calls KOLONİ let through, by call id - the
+    none is given); `tasks`: its parent agent's task calls KOLONİ let through, by call id - the
     role, what it was given, the sub-agent's agentId once it started, how it ended; `agents`: each
     sub-agent that started, by agentId, the task call it is on record under; `words`: each one's
     last; `refused`: the calls refused here (their failed end is not put on record again); `hooks`:
@@ -149,7 +149,7 @@ class OwnAgents:
         self.refused: set[str] = set()
 
     def given(self, session: dict, inside: dict[str, dict] | None) -> dict:
-        """The session's create fields at protocol 4 (grouped), with the roles as agents of its own.
+        """`session.create`'s fields at protocol 4 (grouped), with the roles as agents of its own.
         Where any role is given, the session gets its `task` tool and none of its built-in agents.
         Each role goes only by its name, description, prompt and tools: never one with no tools (it
         would have every tool of the session's: measured). Without a role the session is as it
@@ -178,10 +178,10 @@ class OwnAgents:
         }
 
     def apart(self, event: dict) -> bool:
-        """Whether an event is a sub-agent's and no business of its Orchestrator's turn.
+        """Whether an event is a sub-agent's and no business of its parent agent's turn.
         That is its words (kept, as its report where none comes), model, context, compaction, idle
         or error. Its tools, requests, start and end are read on (`translator`, `gate`). Each model
-        call's own usage, its Orchestrator's and its sub-agents', is summed here (`with_calls`)."""
+        call's own usage, its parent agent's and its sub-agents', is summed here (`with_calls`)."""
         agent, kind = str(event.get("agentId") or ""), event.get("type")
         data = _dict(event.get("data"))
         if agent and kind == "assistant.message":
@@ -212,14 +212,14 @@ class OwnAgents:
 
     def _agent(self, data: dict) -> str:
         """The sub-agent a permission request is of: its envelope's agentId, else its hook's.
-        The hook's is found by `hooked`; it is "" for its Orchestrator's."""
+        The hook's is found by `hooked`; it is "" for its parent agent's."""
         call = str(_dict(data.get("permissionRequest")).get("toolCallId") or "")
         return str(data.get("agentId") or self.hooks.get(call) or "")
 
     def translator(
         self, translate: Callable[[dict], list[dict]], ours: dict[str, str]
     ) -> Callable[[dict], list[dict]]:
-        """Its Orchestrator's translator, with its own sub-agents told apart.
+        """Its parent agent's translator, with its own sub-agents told apart.
         The translator is `CopilotNativeClient._translator`. A sub-agent started by a task call
         KOLONİ let through is that call, on record as a sub_agent item that ends with it. A call of
         a sub-agent's is never one of KOLONİ's own that the hook lets through (`ours`, `_kolonis`),
@@ -275,7 +275,7 @@ class OwnAgents:
         ]
 
     def _task_ended(self, call: str, data: dict, said: list[dict]) -> list[dict]:
-        """Its Orchestrator's task call ended: the end of its sub-agent, where one started.
+        """Its parent agent's task call ended: the end of its sub-agent, where one started.
         Its report is what the call returned, else why it failed, else its last words; from now on
         it may use nothing (one still at work past its task call is followed by nobody). A call
         whose sub-agent never started is a call like any other."""
@@ -303,8 +303,8 @@ class OwnAgents:
         ]
 
     async def gate(self, data: dict, request: dict, use_id: str, on_item: OnItem) -> dict | None:
-        """KOLONİ's own answer to a request of its Orchestrator's task call, or of a sub-agent's.
-        None means one `_permit` judges as its Orchestrator's are (`held`). Each request of a
+        """KOLONİ's own answer to a request of its parent agent's task call, or of a sub-agent's.
+        None means one `_permit` judges as its parent agent's are (`held`). Each request of a
         sub-agent KOLONİ let open hangs under its task call (announced so first). A role KOLONİ's
         own rules would ask before opening now (`asks`: as spawn_agent's,
         `app.agent.cards._asked_about`, at the level its chat is at as the request comes) is asked
@@ -369,11 +369,11 @@ class OwnAgents:
         self, agent: str, parent: str | None, kind: object, name: object, given: object
     ) -> str | None:
         """Why `gate` refuses a request, or None where it does not.
-        Its Orchestrator's task call opens only a role offered this turn, while its Orchestrator
-        waits for it ("sync": a sub-agent at work past its Orchestrator's turn would be followed by
+        Its parent agent's task call opens only a role offered this turn, while its parent agent
+        waits for it ("sync": a sub-agent at work past its parent agent's turn would be followed by
         nobody). A sub-agent's request is refused for: anything of one KOLONİ did not let open;
-        KOLONİ's tools (its Orchestrator's); a task of its own; a tool its role was not given - by
-        Copilot's names (its tools as offered: `_permit` then asks each as its Orchestrator's, held
+        KOLONİ's tools (its parent agent's); a task of its own; a tool its role was not given - by
+        Copilot's names (its tools as offered: `_permit` then asks each as its parent agent's, held
         to its role in `_approve`)."""
         if not agent:
             role, mode = _dict(given).get("agent_type"), _dict(given).get("mode")
@@ -410,7 +410,7 @@ class OwnAgents:
     def held(self, data: dict, on_item: OnItem, call_tool: CallTool) -> tuple[OnItem, CallTool]:
         """`_permit`'s on_item and call_tool for a request.
         A sub-agent's hangs what it announces under its task call, and tells `approve` its role
-        (`_approve` holds it to its tools); its Orchestrator's are as they are. A sub-agent's
+        (`_approve` holds it to its tools); its parent agent's are as they are. A sub-agent's
         command never runs where KOLONİ put it: its hook's modifiedArgs is not applied (measured),
         so its folder is not known (no `new_shell`, whatever was read) - judged so. A file it
         deletes is no edit: only a role that runs commands may (as Claude Code's Edit deletes none)

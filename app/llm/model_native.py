@@ -734,7 +734,7 @@ def how_it_ended(label: str, code: int | None, reason: str) -> str:
 
 
 class CodexNativeClient(CliStepClient):
-    """Codex as its app-server, working natively: its own tools, asking KOLONİ before they act."""
+    """Codex's app-server, native: its own tools ask KOLONİ first, except those in `NOT_WATCHED`."""
 
     command = "codex"
     label = "Codex"
@@ -904,7 +904,7 @@ class CodexNativeClient(CliStepClient):
         return text
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
-        """Refused: Codex runs here with its own tools, not step by step."""
+        """Always raises OwnStop: it runs a whole turn with tools of its own, not one step."""
         raise OwnStop("Codex runs here with its own tools, not step by step")
 
     def talker(self) -> CliStepClient:
@@ -1025,7 +1025,7 @@ class CodexNativeClient(CliStepClient):
         level: str | None = None,
         keep: bool = False,
     ) -> SessionResult:
-        """Run Codex natively in the project for one turn and return its `SessionResult`.
+        """Run the CLI natively in the project for one turn and return its `SessionResult`.
         `keep`: its session is kept for a later turn (Claude Code signed in for KOLONİ alone) - and
         the result says it; else it is kept nowhere, as before. `session`: what the agent's last run
         of it left (`SessionResult.session`), which it goes on in with only what is new where it is
@@ -2233,7 +2233,7 @@ class CodexSessionClient(CodexNativeClient):
     )
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
-        """Refused: a session client runs a whole session (`run_session`), not a step."""
+        """Always raises OwnStop: a session client runs a whole session, not one step."""
         raise OwnStop(f"{self.label} runs as a session, not step by step")
 
     def _native_arguments(
@@ -2605,7 +2605,7 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
 
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
-    """A role's tools as Claude Code's own, less what its Orchestrator's run is started without."""
+    """A role's tools as Claude Code's own, less what its parent agent's run is started without."""
     off = set(claude_without(withheld))
     return list(
         dict.fromkeys(one for tool in tools for one in CLAUDE_OF.get(tool, ()) if one not in off)
@@ -4372,10 +4372,10 @@ def _all_named(root: Path, named: str, paths: list[str]) -> bool:
 
 
 class CopilotNativeClient(CodexNativeClient):
-    """GitHub Copilot CLI working natively, on a model server of the user's own: its own file and
-    shell tools in the project folder. It runs headless and asks before each command, write and
-    read; KOLONİ answers as it answers Codex's requests (`AgentRunner._approve`) and writes down
-    what its events say it did."""
+    """GitHub Copilot CLI working natively, on the user's GitHub account or a model server of their
+    own: its own file and shell tools in the project folder. It runs headless and asks before
+    each command, write and read; KOLONİ answers as it answers Codex's requests
+    (`AgentRunner._approve`) and writes down what its events say it did."""
 
     command = "copilot"
     label = "GitHub Copilot CLI"
@@ -4442,7 +4442,7 @@ class CopilotNativeClient(CodexNativeClient):
         self.efforts, self.level_named = self._session.efforts, self._session.level_named
 
     def talker(self) -> CliStepClient:
-        """The client that speaks in a discussion: its session, with KOLONİ's reading tools only."""
+        """Its session client, with KOLONİ's tools only: for a discussion, or to run the old way."""
         return self._session  # in a discussion: KOLONİ's reading tools only
 
     @property
@@ -5125,7 +5125,7 @@ class CopilotNativeClient(CodexNativeClient):
         async def said_version() -> str | None:
             """Why a protocol-3 Copilot is not run natively (None: it may be): only a version
             measured with KOLONİ is - its program may have been replaced since
-            `cli_surface.checked` asked. The version it says is `_ShellPatches.version`.
+            `app.llm.cli_surface.checked` asked. The version it says is `_ShellPatches.version`.
             (`status.get` asked of a live 1.0.105, 20 Nov 2026.)"""
             from app.llm.cli_surface import measured  # (it imports this module)
 

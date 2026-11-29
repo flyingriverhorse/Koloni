@@ -14,7 +14,8 @@ import sys
 
 
 def asked(call: object) -> dict:
-    """KOLONİ's answer to one tool call, as {"decision", "reason"}; raises if there is none."""
+    """KOLONİ's answer to one tool call, as {"decision", "reason"}; raises where it cannot be had or
+    is no decision."""
     with open(sys.argv[1], encoding="utf-8") as config:
         told = json.load(config)
     request = {
@@ -38,7 +39,8 @@ def asked(call: object) -> dict:
 
 
 def main() -> int:
-    """Read one call from stdin, print KOLONİ's answer; exit 0, or 1 after a printed deny."""
+    """Read one call from stdin and print KOLONİ's answer, then exit 0. Where KOLONİ could not be
+    asked, print a deny of its own and exit 1."""
     try:
         print(json.dumps(asked(json.loads(sys.stdin.buffer.read().decode("utf-8")))))
         return 0
