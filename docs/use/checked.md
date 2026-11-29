@@ -221,7 +221,12 @@ auto** on a card until you say **Always** on it - while you're away, with no car
 
 Where KOLONİ reads a count from the runner's summary (pytest, jest, vitest, go, cargo, dotnet,
 Maven, Gradle, RSpec, PHPUnit), the line gives it. Any other runner is judged by its exit code
-alone, and the line says so: "Tests passed (by exit code, no count)". Coloured output -
+alone, and the line says so: "Tests passed (by exit code, no count)". Such a pass counts as green
+only for your own command - a part's test command on the project map, a saved one you said
+**Always** to, an approved CI line: you said what passing means. For any other - one KOLONİ saved
+that no Always covers - the line goes on "KOLONİ read no count from this runner, so the checks are
+not complete: make the command yours on the project map and its exit code is enough", and the
+checks are "not complete" ([Checks on asking](#checks-on-asking)). Coloured output -
 `--color=yes` in the project's pytest settings, or `FORCE_COLOR` where KOLONİ was started - is
 read as plain: its counts still show, a run that only skipped tests is no pass, a failure it prints
 is one even where its exit is hidden, and a guessed command whose coloured run really ran tests is
@@ -254,7 +259,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   that goes on after your decisions in the morning, ask as a turn you watch.
   The pass that guesses a command is "not complete" - a guess's pass is never green. A guess that
   ran tests is saved as the project's test command, and the next pass counts it as saved - the
-  same job's end after its `run_checks`, the night's later jobs too -, so those checks can be green.
+  same job's end after its `run_checks`, the night's later jobs too -, so those checks can be green
+  where its runner gives a count (a saved command's pass by exit code alone is not green unless you
+  made it yours: [Saved by KOLONİ](#saved-by-koloni)).
   What it still does not run unasked: a command that reaches the internet while web is off on the
   Tools page (the section says why); the lines of your CI until you approve them once (**Run
   these**); a line that asks at every level - it deletes, sends something off this machine, names a
@@ -913,11 +920,14 @@ work or tells you. It never assumes the condition holds.
   file's name says what it likes, each on one line of its own. A red answer adds what KOLONİ would
   send back at the end, the failing output marked as data - with what it read of the failing
   tests and the environment ([When the tests fail](#when-the-tests-fail)).
-- **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; no
-  line failed, even one failing before this turn; none was not run or still running; the Reviewer
-  does not hold; no test was deleted or loosened. Anything else that is not red is not complete:
-  only documents changed, no test command, a guessed command (even one that passed), a check that
-  broke.
+- **Green is strict:** a test command of yours, or one KOLONİ saved, passed - never a guess -; each
+  such pass was counted ("12 passed"), unless the command is your own (a part's on the project map,
+  a saved one you said **Always** to, an approved CI line), whose exit code is enough; no line
+  failed, even one failing before this turn; none was not run or still running; the Reviewer does
+  not hold; no test was deleted or loosened. Anything else that is not red is not complete: only
+  documents changed, no test command, a guessed command (even one that passed), a saved command no
+  Always covers that passed by its exit code alone (its line says "KOLONİ read no count from this
+  runner…"), a check that broke.
   A turn that changed nothing - or whose checks are off - gets "KOLONİ found nothing of this turn to
   check" and no test runs.
 - **No fix round:** a red answer is the tool's answer, not a round of **Fix rounds** - the turn's
@@ -1107,7 +1117,7 @@ the Orchestrator's window, whose record holds the runs.
 | Line | Means |
 |---|---|
 | ✓ Tests passed: `command` - `summary` | The command ended with exit code 0 and its output counted no failure. |
-| ✓ Tests passed (by exit code, no count): `command` | Exit code 0 from a runner whose output KOLONİ reads no count from (an `npm test` that prints none). |
+| ✓ Tests passed (by exit code, no count): `command` | Exit code 0 from a runner whose output KOLONİ reads no count from (an `npm test` that prints none). Green only for your own command (the project map's, a saved one you said Always to, an approved CI line); for one KOLONİ saved that no Always covers the line goes on " - KOLONİ read no count from this runner, so the checks are not complete: make the command yours on the project map and its exit code is enough", and the checks are not complete. |
 | ✓ Tests passed: `command` - run by `who` after the last change | The Orchestrator ran the same command after the turn's last change, or a recipe's Tester did on the work that was then taken in, it passed, and no command that may change files (a formatter, a generator) ran after it. KOLONİ did not run it again. |
 | – Tests gave no verdict: `command` masks its exit | The test line hides its exit code (piped into `tail`, or followed by `; true`) and its output counts no failure. This is not a pass. |
 | ✗ Tests failed: `command` - `summary` | Any other exit code, or an exit code of 0 with a failure counted in its output. |

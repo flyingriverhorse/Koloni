@@ -30,7 +30,15 @@ def row(kind, state, text, command=None, guessed=False):
     return proof.row(kind, state, text, command, guessed)
 
 
-PASSED = row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest")
+COUNTS = {"passed": 3, "failed": 0, "skipped": 0, "unit": "tests"}
+PASSED = {**row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest"), "counts": COUNTS}
+UNCOUNTED = row(
+    "tests", "passed", "Tests passed (by exit code, no count): make check", "make check"
+)
+BY_CODE = {**UNCOUNTED, "own": False}  # (`proof.tests_row`'s, of a command not the user's own)
+OWN = {**UNCOUNTED, "own": True}
+# (a bug fix's new test failing on the old code: a passed "tests" row that is no test run)
+CAUGHT = row("tests", "passed", "The new test fails on the old code ✓", "pytest tests/test_bug.py")
 
 
 @pytest.mark.parametrize(
@@ -53,6 +61,16 @@ PASSED = row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest")
         ([row("tests", "note", proof.NO_TESTS_ROW)], None, {}, NOT_COMPLETE),
         ([row("tests", "note", proof.NO_COMMAND)], None, {}, NOT_COMPLETE),
         ([], None, {}, NOT_COMPLETE),
+        ([BY_CODE], None, {}, NOT_COMPLETE),  # no count, not the user's own
+        ([OWN], None, {}, GREEN),  # the user's own: its exit code is enough
+        ([PASSED, BY_CODE], None, {}, NOT_COMPLETE),  # every passed line, not any
+        ([PASSED, OWN], None, {}, GREEN),
+        # (a guess beside it)
+        ([OWN, row("tests", "passed", "x", "python check.py", True)], None, {}, GREEN),
+        ([{**PASSED, "own": False}], None, {}, GREEN),  # counted: whose it is does not matter
+        # (a row with no word of whose it is - `proof.row`'s own, one from before - reads as before)
+        ([UNCOUNTED], None, {}, GREEN),
+        ([PASSED, CAUGHT], None, {}, GREEN),
     ],
 )
 def test_verdict(rows, said, more, want):

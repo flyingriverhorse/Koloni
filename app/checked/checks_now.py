@@ -37,16 +37,22 @@ def verdict(
 ) -> str:
     """What a pass says. Red: it would send the work back (`said`), a row failed (one failing
     before this turn too), the Reviewer holds, a test was deleted or loosened. Green: none of
-    that, a test command of the user's or one KOLONİ saved passed (never a guess), and no row
-    is not run or still running, nor were the rounds halted. Anything else is not complete: only
-    documents changed, no test command, a guess, a run that did not end or could not start."""
+    that, a test command of the user's or one KOLONİ saved passed (never a guess), no pass of a
+    command not the user's own went uncounted (spec §4.6: its exit code alone is not enough), and
+    no row is not run or still running, nor were the rounds halted. Anything else is not
+    complete: only documents changed, no test command, a guess, an uncounted pass of a command not
+    the user's own, a run that did not end or could not start."""
     states = {one["state"] for one in rows}
     if said is not None or "failed" in states or review == "HOLD" or gone_tests or loosened:
         return RED
-    passed = any(
-        one["kind"] == "tests" and one["state"] == "passed" and not one["guessed"] for one in rows
-    )
-    if passed and not states & {"not_run", "running"} and halted is None:
+    passed = [
+        one
+        for one in rows
+        if one["kind"] == "tests" and one["state"] == "passed" and not one["guessed"]
+    ]
+    # (only `tests_row`'s "not the user's own" bars: a row that says nothing of it reads as before)
+    uncounted = any(one.get("own") is False and one.get("counts") is None for one in passed)
+    if passed and not uncounted and not states & {"not_run", "running"} and halted is None:
         return GREEN
     return NOT_COMPLETE
 

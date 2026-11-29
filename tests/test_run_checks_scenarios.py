@@ -399,6 +399,39 @@ def test_a_step_that_breaks_is_not_complete_and_the_call_returns(
     assert "Tests could not start: the kinds' look broke" in out
 
 
+@pytest.mark.parametrize("own", [False, True], ids=["saved", "yours"])
+def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
+    make_client, wait_run, project_dir, own
+):
+    # (slice 1 of the command gate: a saved command no Always covers whose runner KOLONİ reads no
+    # count from - the checks are not complete, and the line says why; the user's own: its exit
+    # code is enough)
+    from app.db.models import Project
+    from tests.keyed import root_test
+
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")],
+        executor=ScriptedExecutor([Script(["all good\n"])] * 3),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    if own:
+        root_test(client, pid, "make check")
+    else:
+        with client.app.state.session_factory() as session:
+            saved = {".": {"command": "make check", "from": "guess", "at": "x"}}
+            session.get_one(Project, pid).tests_found = saved
+            session.commit()
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (out,) = answers(snap)
+    if own:
+        assert out.startswith("CHECKS: green\n") and "read no count" not in out, (out, texts(snap))
+    else:
+        assert out.startswith("CHECKS: not complete\n"), (out, texts(snap))
+        assert "read no count from this runner" in out, (out, texts(snap))
+
+
 def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):
     steps = []
     for n in range(4):  # (each after an edit)

@@ -1083,6 +1083,8 @@ class Row(TypedDict):
     # N: a failed "tests" row whose every failure was failing before this turn, or flaky (S7, a
     # lint's CL-336 M) - said, not sent back: no gate waits on it (`still_failing`).
     before: NotRequired[bool]
+    # Slice 1 (spec §4.6): `tests_row`'s run is the user's own (`yours or ci`); absent: not said.
+    own: NotRequired[bool]
 
 
 ICONS = {"passed": "✓ ", "failed": "✗ ", "running": "… "}
@@ -1280,11 +1282,14 @@ def tests_row(
     output = plain(output)
     guessed = " (guessed)" if run.guessed else " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
+    own = run.yours or run.ci
+    unread = test_found.NO_COUNT if found is None and run.saved and not own else ""
 
     def made(state: str, text: str) -> Row:
         return {
             **row("tests", state, text, run.command, run.guessed),
             "counts": found._asdict() if found else None,
+            "own": own,
         }
 
     if (
@@ -1321,7 +1326,7 @@ def tests_row(
         "passed",
         PASSED_ROW.format(command=run.command, guessed=guessed, summary=summary)
         if summary
-        else BY_CODE.format(command=run.command, guessed=guessed),
+        else BY_CODE.format(command=run.command, guessed=guessed) + unread,
     )
 
 

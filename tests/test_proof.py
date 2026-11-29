@@ -812,6 +812,30 @@ def test_an_exit_0_with_no_runner_count_passes_by_exit_code_and_says_so():
     )
 
 
+@pytest.mark.parametrize(
+    "run",
+    [proof.TestRun("make check", ".", True), proof.TestRun("make check", ".", False, False, True)],
+    ids=["yours", "ci"],
+)
+def test_an_uncounted_pass_of_the_users_own_command_says_only_by_exit_code(run):
+    from app.checked import test_found
+
+    made = proof.tests_row(run, 0, "ok\n", "exited", "")
+    assert made["state"] == "passed" and made["own"] is True, made
+    assert test_found.NO_COUNT not in made["text"], made
+
+
+def test_an_uncounted_pass_of_a_saved_command_says_the_checks_are_not_complete():
+    from app.checked import test_found
+
+    saved = proof.TestRun("make check", ".", False, True)
+    made = proof.tests_row(saved, 0, "ok\n", "exited", "")
+    assert (made["state"], made.get("own")) == ("passed", False), made
+    assert made["text"].endswith(test_found.NO_COUNT), made
+    counted = proof.tests_row(saved, 0, "3 passed in 0.1s\n", "exited", "")
+    assert counted["counts"] is not None and test_found.NO_COUNT not in counted["text"], counted
+
+
 def test_a_merged_branch_change_counts_from_when_it_was_made(factory):
     # (A branch turn's work, merged at its end: its rows are "merged", decided at the merge.)
     at = now()

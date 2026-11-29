@@ -218,6 +218,12 @@ def counts(output: str, command: str = "") -> Counts | None:
     )
 
 
+# Spec §4.6: an uncounted pass is green only for the user's own command - said where it is not.
+NO_COUNT = (
+    " - KOLONİ read no count from this runner, so the checks are not complete: make the command "
+    "yours on the project map and its exit code is enough"
+)
+
 MOST_LINE = 200  # characters of a command line tried
 # Plan decision 11 / review of S1b: the only lines of an agent's or the look's that are tried as the
 # project's test command - the forms KOLONİ's own guesses take, each with at most `-q` or `-v`.
