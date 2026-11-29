@@ -1,22 +1,19 @@
 """What is left of a CLI's plan, why an agent's model failed, and who else has room.
-
 Codex says what is left without a model call (`codex app-server`, measured 11 Oct 2026):
-`app_server` is the one place it is asked, and a native run of it says it too
-(`Limits.codex_said`). Claude Code says it in every run of its own (a
-`rate_limit_event`): the last one is kept. It is read afresh in one short turn of its own
-(`claude_turn`) only when the user asks, and the status line of the user's own Claude Code
-sessions sends it as it changes (`of_session`). agy (`agy -p /quota`) and Copilot
-(`account.getQuota`) say it without a model turn too (measured 24 Oct 2026): they are read
-in the background as they are looked at, at most once in `AUTO_EVERY` (`Limits.refresh`).
-Copilot's same start lists what the account offers (`models.list`,
-`app.copilot_offers`): kept on its providers, their rows switched by it (`Limits._offered`).
-No other CLI says it: theirs is unknown, never a made-up number. These are the limits of
-the account the provider's CLI is signed in to - the user's own, or the provider's own
-sign-in folder for KOLONİ (`cli_home`, K-claude-hesap); that account's id is dropped where
-it is read. An API says its rate limits in the headers of every answer (Anthropic's
-`anthropic-ratelimit-*`, an OpenAI-compatible service's `x-ratelimit-*`, slice 73): the last
-are kept in memory (`Limits.api_said`). DeepSeek says its balance when asked
-(`deepseek_balance`, Check now only).
+`app_server` is the one place it is asked, and a native run of it says it too (`Limits.codex_said`).
+Claude Code says it in every run of its own (a `rate_limit_event`): the last one is kept. It is read
+afresh in one short turn of its own (`claude_turn`) only when the user asks, and the status line of
+the user's own Claude Code sessions sends it as it changes (`of_session`). agy (`agy -p /quota`) and
+Copilot (`account.getQuota`) say it without a model turn too (measured 24 Oct 2026): they are read
+in the background as they are looked at, at most once in `AUTO_EVERY` (`Limits.refresh`). Copilot's
+same start lists what the account offers (`models.list`, `app.llm.copilot_offers`): kept on its
+providers, their rows switched by it (`Limits._offered`). No other CLI says it: theirs is unknown,
+never a made-up number. These are the limits of the account the provider's CLI is signed in to - the
+user's own, or the provider's own sign-in folder for KOLONİ (`cli_home`); that account's id is
+dropped where it is read. An API says its rate limits in the headers of every answer (Anthropic's
+`anthropic-ratelimit-*`, an OpenAI-compatible service's `x-ratelimit-*`): the last are kept in
+memory (`Limits.api_said`). DeepSeek says its balance when asked (`deepseek_balance`, Check now
+only).
 """
 
 import asyncio
@@ -485,6 +482,7 @@ async def _also(ask: Callable, methods: tuple[str, ...], timeout: float) -> list
 
 
 def _number(value: object) -> int | float | None:
+    """The value if it is a finite number (not a bool), else None."""
     # (A JSON line can hold NaN: that is no number to show, nor to reckon with.)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -492,6 +490,7 @@ def _number(value: object) -> int | float | None:
 
 
 def _window(name: str | None, minutes: object, used: object, resets: object) -> dict | None:
+    """One window as it is shown; None where nothing of it is said."""
     if _number(used) is None and when(resets) is None:
         return None  # it says nothing of this window
     return {
@@ -626,8 +625,8 @@ def of_copilot(told: object, read_at: datetime) -> dict:
 
 
 def of_deepseek(told: object, read_at: datetime) -> dict:
-    """DeepSeek's balance as it is shown: each currency's total, and whether it says there is
-    any. shortcut: its shape is from its API documentation, not seen from a real key here."""
+    """DeepSeek's balance as it is shown: each currency's total, and whether it says there is any.
+    shortcut: its shape is from its API documentation, not seen from a real key here."""
     told = _dict(told)
     infos = told.get("balance_infos")
     parts = [
@@ -856,11 +855,11 @@ LONG_MINUTES = 1440
 def window(
     failure: str | None, error: str | None, resets: datetime | None, reading: dict
 ) -> str | None:
-    """Which window a provider's failure is in (G3.1), never kept: "sign_in" for one not
-    signed in; out of credits "long"; for a limit "long" (a day or more) or "short" - by its
-    reset, a day or more away; by the provider's last reading (`Limits.last`), a window that
-    resets when the failure does or is full; else by the provider's own words (`classify`'s).
-    None: another failure, or not known."""
+    """Which window a provider's failure is in, never kept.
+    "sign_in" for one not signed in; out of credits "long"; for a limit "long" (a day or more) or
+    "short" - by its reset, a day or more away; by the provider's last reading (`Limits.last`), a
+    window that resets when the failure does or is full; else by the provider's own words
+    (`classify`'s). None: another failure, or not known."""
     if failure == "signed_out":
         return "sign_in"
     if failure == "credits_exhausted":
@@ -934,10 +933,10 @@ PLAN_WORDS = {10080: "weekly", 300: "5-hour"}
 
 
 def plan_used(session: Session, provider: Provider) -> str | None:
-    """Where a subscription's picks go a tier lower (81c): what its narrowest window - the one
-    with the least left - says, at or past the provider's `step_down_at`, as "Claude Code's
-    weekly plan 84% used"; None below it, with none set, or with nothing known now. Read from
-    the database, where every reading is kept (`Limits._keep`), as it stands now."""
+    """Where a subscription's picks go a tier lower: what its narrowest window - the one with the
+    least left - says, at or past the provider's `step_down_at`, as "Claude Code's weekly plan
+    84% used". None below it, with none set, or with nothing known now. Read from the database,
+    where every reading is kept (`Limits._keep`), as it stands now."""
     if provider.step_down_at is None:
         return None
     now = datetime.now(UTC)
@@ -969,12 +968,12 @@ def plan_used(session: Session, provider: Provider) -> str | None:
 
 
 def cli_home(runtime_root: Path, provider: Provider) -> Path | None:
-    """K-claude-hesap: the sign-in folder of a Claude Code or Codex provider signed in for
-    KOLONİ alone (its `sign_in` setting): under the runtime, kept across restarts, never in a
-    project. None: it uses the user's own (~/.claude, ~/.codex).
-    shortcut: measured (3 Nov 2026) only that `claude auth status` goes by the folder; that a
-    login made with it lands there on Windows (not in a store both share) and that Codex's does
-    in its CODEX_HOME is not - check both at the user's first login."""
+    """The sign-in folder of a Claude Code or Codex provider signed in for KOLONİ alone (its
+    `sign_in` setting): under the runtime, kept across restarts, never in a project. None: it
+    uses the user's own (~/.claude, ~/.codex).
+    shortcut: measured (3 Nov 2026) only that `claude auth status` goes by the folder; that a login
+    made with it lands there on Windows (not in a store both share) and that Codex's does in its
+    CODEX_HOME is not - check both at the user's first login."""
     if (
         provider.kind not in SIGN_IN_KINDS
         or provider.base_url
@@ -986,11 +985,11 @@ def cli_home(runtime_root: Path, provider: Provider) -> Path | None:
 
 
 def account(provider: Provider) -> tuple:
-    """Whose plan a provider's is. Two providers of one CLI started by the same command
-    are signed in to one account: what one says of its plan is the other's too, and
-    neither has room when the other is at its limit. Anything else is its own - a CLI on a
-    model server of the user's too: its room is not the plan's (K-cli-llama) - and one with
-    a sign-in folder of its own (`cli_home`)."""
+    """Whose plan a provider's is.
+    Two providers of one CLI started by the same command are signed in to one account: what one says
+    of its plan is the other's too, and neither has room when the other is at its limit. Anything
+    else is its own - a CLI on a model server of the user's too: its room is not the plan's - and
+    one with a sign-in folder of its own (`cli_home`)."""
     if (
         not provider.kind.endswith("_cli")
         or _on_server(provider)
@@ -1010,11 +1009,11 @@ ACCOUNT_LIMITS = frozenset({"rate_limited", "credits_exhausted"})
 
 
 def another_account(failed: Provider, other: Provider, failure: str | None) -> bool:
-    """K-claude-hesap: whether `other` is never turned to for `failed`'s failure - another
-    account of the same CLI (two Claude Code providers, each signed in its own folder) when
-    the failure is its plan's limit: work is not moved from one account of a vendor to the
-    next to get past a limit (the user's rule, 3 Nov 2026; the vendors' terms). Another kind,
-    or the user's own model server, is fine."""
+    """Whether `other` is never turned to for `failed`'s failure.
+    That is another account of the same CLI (two Claude Code providers, each signed in its own
+    folder) when the failure is its plan's limit: work is not moved from one account of a vendor to
+    the next to get past a limit (the vendors' terms). Another kind, or the user's own model server,
+    is fine."""
     return (
         failure in ACCOUNT_LIMITS
         and other.kind == failed.kind
@@ -1024,8 +1023,7 @@ def another_account(failed: Provider, other: Provider, failure: str | None) -> b
 
 
 def _on_server(provider: Provider) -> bool:
-    """A CLI on a model server of the user's own (Copilot; Claude Code and Codex, K-cli-llama):
-    it is on no plan."""
+    """A CLI on a model server of the user's own (Copilot, Claude Code, Codex): it is on no plan."""
     return provider.kind.endswith("_cli") and bool(provider.base_url)
 
 
@@ -1070,6 +1068,7 @@ class Limits:
         return self._kept.get(of, {})
 
     def _keep(self, of: tuple, reading: dict) -> None:
+        """Keep a reading in memory, and in the database if it was read (no unknown, no failure)."""
         self._kept[of] = reading
         # Only a reading as it was read: an unknown, or one with a failure beside it, is not.
         if self._factory is None or "read_at" not in reading or "failed" in reading:
@@ -1165,9 +1164,9 @@ class Limits:
                 self._keep(of, reading)
 
     def copilot_said(self, of: tuple, told: dict) -> None:
-        """Copilot said what is left of its plan in a native run (`account.getQuota` asked of
-        its own headless client, 89l): kept as `copilot_quota`'s reading is, and its
-        background read (`refresh`) is not due again until AUTO_EVERY from now."""
+        """Copilot said what is left of its plan in a native run (`account.getQuota` asked of its
+        own headless client): kept as `copilot_quota`'s reading is, and its background read
+        (`refresh`) is not due again until AUTO_EVERY from now."""
         reading = of_copilot(told, datetime.now(UTC))
         if "unknown" not in reading:
             with self._taking:
@@ -1286,6 +1285,7 @@ class Limits:
         token: str | None = None,
         home: Path | None = None,
     ) -> None:
+        """Read an account's plan once and keep the reading, or why there is none."""
         self._tried[of] = time.monotonic()
         had = self._known(of).get("read_at")  # (what was read before it is asked)
         claude = kind == "claude_cli"
@@ -1425,9 +1425,9 @@ class Limits:
         failed: str | None,
         failure: str | None = None,
     ) -> list[tuple["Entry", str]]:
-        """The team guide's entries (`app.team.Entry`) that have room now, in its order,
-        each with why: not the provider that failed nor another on its account - nor, where
-        it failed at its limit (`failure`), another account of its CLI (`another_account`)."""
+        """The team guide's entries (`app.teams.team.Entry`) that have room now, in its order, each
+        with why. Not the provider that failed nor another on its account - nor, where it failed
+        at its limit (`failure`), another account of its CLI (`another_account`)."""
         from app.teams.team import (
             guide,  # here: app.teams.team needs app.llm.providers, which needs this
         )
@@ -1460,14 +1460,14 @@ def has_room(
     never_ran_is_room: bool = False,
     model: str | None = None,
 ) -> str | None:
-    """Why a provider has room now, from its last reading (`Limits.last`): what of its plan is
-    used; or, where nothing of it is known (most API keys: their credit is not read), that its
-    last run ended well. None where it is known to have none - its plan at its limit or used
-    up, its credits out - or nothing is known and its last run did not end well (a credit or
-    rate-limit failure among others), or it has not run - unless `never_ran_is_room` (B-166,
-    the Lead's yes to a sub-agent: what has neither run out nor gone over a limit may be used;
-    `Limits.with_room`'s advice names only one known to have room). `model`: the one it would
-    run, where that is known (`at_limit`)."""
+    """Why a provider has room now, from its last reading (`Limits.last`), or None.
+    It is what of its plan is used; or, where nothing of it is known (most API keys: their credit is
+    not read), that its last run ended well. None where it is known to have none - its plan at its
+    limit or used up, its credits out - and where nothing is known and its last run did not end well
+    (a credit or rate-limit failure among others) or it has not run, unless `never_ran_is_room`, the
+    Orchestrator's yes to a sub-agent: what has neither run out nor gone over a limit may be used
+    (`Limits.with_room`'s advice names only one known to have room). `model`: the one it would run,
+    where that is known (`at_limit`)."""
     if (
         at_limit(reading, model)
         or reading.get("used_up")
