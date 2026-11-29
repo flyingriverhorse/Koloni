@@ -77,7 +77,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
   answer.
 
-**Settings › The app › When the work is done › After a change** turns it on or off for the
+**Settings › When the work is done › After a change** turns it on or off for the
 project:
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
@@ -86,7 +86,7 @@ project:
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
 
-![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More - taken before 0.1.11, when these were under This project; they are under The app now](../images/settings-checks.png)
+![Settings at When the work is done, taken before 0.1.11 under the level This project: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More. Since 0.1.11 Settings is one list with no levels, and its More holds the test runs too](../images/settings-checks.png)
 
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
@@ -99,14 +99,14 @@ is known it says the Orchestrator names one. Its ⓘ leads here.
 
 ### For one chat
 
-![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, As the project: failing work goes back until it passes](../images/level-menu-checks.png)
+![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line - taken before 0.1.11, when the line began "As the project"; it begins "As Settings" now: failing work goes back until it passes](../images/level-menu-checks.png)
 
 **Test and review changes**, in the permission level's menu beside **Plan first**, turns it on
-or off for this chat only. Its line says what this chat's changes get: "As the project: runs
+or off for this chat only. Its line says what this chat's changes get: "As Settings: runs
 python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work
 goes back to be fixed, up to 2 times.", "Off for this chat: nothing is tested or reviewed; each
-answer says “Not checked”.", or "On for this chat · the project's is Nothing: runs …" (on in a
-project at Nothing is Test and review for this chat). Its ⓘ leads here. Off, the level's button
+answer says “Not checked”.", or "On for this chat · Settings say Nothing: runs …" (on where
+Settings say Nothing is Test and review for this chat). Its ⓘ leads here. Off, the level's button
 says "· no checks", no Checks node is drawn for its turns, the Checked section says "Not checked:
 off for this chat" and the Orchestrator's box "not checked · off for this chat". Other chats go
 on with the project's setting.
@@ -346,7 +346,7 @@ of the project itself that is missing are the code, never the environment. What 
 as data apart from the end of the output, KOLONİ's own words outside both. Another runner's failing
 tests are not read: the end of its output names them.
 
-How often is **Settings › The app › When the work is done › Fix rounds** - one count with the
+How often is **Settings › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:
 
 - **Until it passes** (the default): it goes back while each round makes progress. It stops - and
@@ -494,7 +494,7 @@ stopped so tries no tier more. Each tier
 tries at most once a turn, and its model's use is always said: "Handed to `model` (Strongest)
 after 2 rounds by `model`". A tier whose provider is over its limit is skipped ("Strongest
 skipped: over its limit"), and none is tried where KOLONİ's monthly budget or the turn's
-token limit is spent. Switch it off in **Settings › The app › When the work is done › Then a
+token limit is spent. Switch it off in **Settings › When the work is done › Then a
 stronger model**; then the work waits after the first model's rounds.
 
 Before the stronger model's rounds, KOLONİ looks at what is not this turn's: a flaky test and one
@@ -629,8 +629,7 @@ after 1 fix rounds: you decide (Fix it)", and work in a copy is not taken in (se
 did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
 draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
 1,000 slides - outside the project, an XML file that declares a DTD or entities in any encoding, a
-CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › The app
-› When the work is done › Check by kind of work**; then its line says "Not checked: slides switched off
+CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › When the work is done › Check by kind of work**; then its line says "Not checked: slides switched off
 in Settings". Where the turn ended before the check, or changed such a file after it, the
 section says so instead of an old result. On the canvas, the Checks node shows each kind as one
 line: "documents · 2 ✓ · 1 ✗".
@@ -661,7 +660,7 @@ PowerShell, its scripts are said as not checked.
 
 ### Pages
 
-Off unless you tick **Pages** in **Settings › The app › When the work is done › Check by kind of
+Off unless you tick **Pages** in **Settings › When the work is done › Check by kind of
 work** (since 0.1.10; since 0.1.11 one switch for every project). Unticked, a turn that wrote a
 page says "Not checked: pages switched off in Settings". Ticked, a changed web page
 (`.html`) is opened in KOLONİ's own headless Chrome or Edge - the browser the
@@ -758,7 +757,7 @@ out. A text's opacity (its own or a parent's), its shadow, an outline drawn by a
 
 ## A test for the change
 
-Off unless you tick **A test for the change** in **Settings › The app › When the work is done ›
+Off unless you tick **A test for the change** in **Settings › When the work is done ›
 Check by kind of work** (since 0.1.10). Unticked, a turn that changed code and no test says "Not
 checked: a test for the change switched off in Settings". Ticked, it is asked under **Test
 and review** and **Tests only** alike. A turn that changed source code (a script of a language: `.py`, `.ts`, `.go`, ...) and no test
@@ -935,7 +934,7 @@ a user would:
 - **With no preview running**, KOLONİ starts the project's dev server itself - `npm run dev`
   (else `npm start`) of the nearest `package.json` above the changed screens - on a free port
   (`PORT`, for a server that reads it; no browser window of its own), as one of KOLONİ's own runs
-  (**Settings › The app**: with them all busy, "Not tried: KOLONİ's own runs fill the machine"),
+  (**Settings › When the work is done**: with them all busy, "Not tried: KOLONİ's own runs fill the machine"),
   and stops it after the try. Starting it is asked below Full auto, as any server is. A preview
   runs in the project itself only: where the work waits in a working copy, "Not tried: the work
   waits in a working copy…".
@@ -1045,7 +1044,7 @@ itself, the end works like a pull request's CI:
     run: the related tests fail".
 
 The whole suite's own limit is the app's **Longest command**, 10 minutes unless you raise it
-(up to 60, in [Settings › The app › When you're asked](../settings.md#commands-and-secrets) - the app's, for every project, since 0.1.11).
+(up to 60, in [Settings › When you're asked](../settings.md#commands-and-secrets) - the app's, for every project, since 0.1.11).
 Past it the section says "Tests timed out after 10 min" (or the minutes you set).
 
 **Stop this check**, under a suite running after the answer, stops it: what finished stays, and
@@ -1086,9 +1085,11 @@ them, the line says "Tests not run: you stopped the check".
 
 ### How many run at once
 
-![Settings, The app, Agents: KOLONİ's test runs at once at 1 and Test processes per run at 2, under More limits with the other limits; below them, the Show experimental features switch, off, the Judge model: Fast tier's first (now: fake-qwen), the Advisor model: Another provider's than the Orchestrator's, and New preferences from your words: Add them, tell me](../images/settings-app-test-runs.png)
+![Settings at The app's Agents, taken before 0.1.11: KOLONİ's test runs at once at 1 and Test processes per run at 2, under More limits with the other limits; below them, the Show experimental features switch, off, the Judge model: Fast tier's first (now: fake-qwen), the Advisor model: Another provider's than the Orchestrator's, and New preferences from your words: Add them, tell me. Since 0.1.11 the two test rows are under When the work is done › More, the Judge model under Full auto's judge in When you're asked, and the other three under How agents work › More](../images/settings-app-test-runs.png)
 
-KOLONİ's own test runs queue: **Settings › The app › More limits › KOLONİ's test runs at once** (1 unless you
+*Taken before 0.1.11, when Settings had levels: the test runs are under **When the work is done › More** now.*
+
+KOLONİ's own test runs queue: **Settings › When the work is done › More › KOLONİ's test runs at once** (1 unless you
 change it, up to 4) go at the same time, and the rest wait. A whole suite waiting its turn says
 "Full tests waiting for another test run to end". **Test processes per run** (2 unless you change
 it, up to 16) is given to each of KOLONİ's runs where its runner reads it: pytest-xdist's

@@ -4,7 +4,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
 : A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times a turn).
-  You choose it in Settings › The app › Agents. See [Talking while agents
+  You choose it in Settings › How agents work, under More. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 **After this turn**
@@ -49,7 +49,7 @@ KOLONİ's own words, as they appear on screen.
   searches, secret files, opening a sub-agent, plans and more.
 
 **Check what I said first**
-: Full auto's judge's question of your words (its box in Settings › The app › When you're asked,
+: Full auto's judge's question of your words (its box in Settings › When you're asked,
   since 0.1.9): at Full auto, before a delete, a push or a send waits for you on a card - or a delete
   in the project, or a plain push of your feature branch, goes to Full auto's judge -, a fast model
   reads your own words, and the command runs without a card only where a line of yours names it - never
@@ -71,7 +71,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Decided for you**
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
-  card waited the app's minutes (Settings › The app › When you're asked › **When you're
+  card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
   **Change** takes your own words); the commands KOLONİ's judge refused; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
@@ -122,7 +122,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
-  sub-agents, unless you let it change files itself (Settings › The app › How agents work › **Who
+  sub-agents, unless you let it change files itself (Settings › How agents work › **Who
   changes the files**). (Behind the scenes its role is named Lead.)
 
 **Outside content**

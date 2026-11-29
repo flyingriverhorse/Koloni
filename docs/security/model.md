@@ -174,7 +174,7 @@ of these is a wall: a script in the job reaches your repository as you could. Se
 ## Places agents never open
 
 - Your home folder, a drive's root and KOLONİ's own folder cannot be opened as a project. Settings ›
-  The app › Your data › **Always blocked** lists the places no agent ever opens: where your secrets
+  Your data › **Always blocked** lists the places no agent ever opens: where your secrets
   are kept, KOLONİ itself and the system's folders.
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.

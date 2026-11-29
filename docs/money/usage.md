@@ -83,7 +83,7 @@ catalogue's price.
 
 ## The monthly budget
 
-Set it under Settings › The app › Limits and money › **Monthly budget**, in the currency of your prices (else
+Set it under Settings › Limits and money › **Monthly budget**, in the currency of your prices (else
 USD). It is all of KOLONİ's: it counts this calendar month's messages in every project and in chats with no
 folder, and what KOLONİ asks a model for itself, by this machine's clock. (Before 0.1.11 each project had its own;
 the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.md#0111).)
@@ -104,7 +104,7 @@ projects.
 
 ## A job's budget
 
-Settings › The app › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
+Settings › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
 monthly budget - in every project and in chats with no folder. A job is the work on one message: yours, a To-do task's, or a job's while you're away. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
 have gone over it: "this turn used N tokens, over the limit of M". It counts tokens, not money, so it holds a

@@ -47,7 +47,7 @@ const WHOLES = {
     label: 'Summarise a long context at (%)',
     short: 'Summarise at (%)',
     why: 'For every project: once an agent’s context passes this much of its model’s window, the older part is summarised before its next step.',
-    doc: GUIDE.settingsApp,
+    doc: GUIDE.settingsAgentsMore,
   },
   steps: {
     path: '/steps',
@@ -269,7 +269,7 @@ function useAnswerIn(failed: (why: string) => void) {
         label="Answer in"
         htmlFor="answer-in"
         whyId="answer-in-more"
-        doc={GUIDE.settingsApp}
+        doc={GUIDE.settingsAgents}
         why="The language the agents write in, in every project. Auto: the language you write in. KOLONİ’s own screens stay in English."
         from={kept === undefined ? null : !valid ? 'dirty' : fromOf(sent, kept, '')}
         warn={!valid && <span className="choice-note">A language’s name: at most 40 letters, spaces and hyphens.</span>}

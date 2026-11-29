@@ -109,7 +109,7 @@ it asked when the Orchestrator runs on a CLI and the project does not let it ans
 It never adds a suggestion whose words look like orders. Suggestions from jobs while you're away always
 wait for you.
 
-Turn it off, or choose the tier, in [Settings › The app › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
+Turn it off, or choose the tier, in [Settings › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
 
 ## Stories { #goals-and-stories }
 
@@ -266,7 +266,7 @@ turn the chat asks:
 - **Story done? - "…"**, once every task of a story is done: **Close the story** or **Add a task** (it joins
   the story and this chat's queue).
 
-A task's turn works as long as it makes progress. Once nothing has moved for Settings › The app › More limits ›
+A task's turn works as long as it makes progress. Once nothing has moved for Settings › Limits and money › More limits ›
 **Stuck after this many minutes with no progress** (30 unless you change it) - no file of the turn
 changed, no agent finished its work, no failing command passed - it stops, its work kept, and counts
 as not finished: its fix round comes, then it is stuck and the next task goes on. The same happens,

@@ -28,7 +28,7 @@ It opens the Away panel:
   to keep out (up to 20): a pattern such as `src/*` or a place outside the project is refused.
 - Where the project is not on **Test and review**: "While you're away, Test and review is suggested:
   tests, and a review of big or security-touching changes." **Use Test and review** sets every project
-  to it (Settings › The app › When the work is done › **After a change**) - while you are away, nobody
+  to it (Settings › When the work is done › **After a change**) - while you are away, nobody
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.
 
@@ -73,7 +73,7 @@ works in a copy of the project of its own.
 
 - **Level and model:** the job's chat has the model and the permission level of the chat you went away
   from (the Away panel says which). Its other settings are the app's, as in any chat
-  (Settings › The app): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
+  (Settings, the same in every chat): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
   **Check what I said first** works (Full auto's judge's box for your words, the app's), the
   Orchestrator may run, by your own written words, a command the night would otherwise wait for you on.
   A job's push of its own branch is read by a question of its own ([below](#in-a-git-repository-each-job-on-its-own-branch)),
@@ -142,7 +142,7 @@ every job:
   **haiku** or **sonnet**, or Codex's **gpt-6-luna**, **gpt-6-sol** or **gpt-6.1-sol**, by those
   names, on its own service (not a model server of yours that calls its model "haiku", nor Claude
   Code set up or pointed elsewhere by you), Codex run as a session (as measured; not **Native**) -
-  as your **Judge model** (Settings › The app › Agents)
+  as your **Judge model** (Settings › When you're asked)
   or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
   never reads them. No box needs ticking: **Check what I said first** is the day's question, and
   still waits for its own measurement (the old choice "judge", taken before 0.1.9, counts only where every project had it; there it reads

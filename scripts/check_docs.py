@@ -34,9 +34,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
 GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
-# The Settings page and the section files it shows (This chat's rows are the chat's sheet, The app's
-# Voice the voice controls', its How agents work and When you're asked AppSections' - 0.1.11), and
-# the Project page (0.1.11), which opens in its frame.
+# The Settings page and the section files it shows (one list since 0.1.11: Voice the voice
+# controls', the six with a Save AppSections'; a chat's own rows are the chat's sheet), and the
+# Project page (0.1.11), which opens in its frame.
 APP_SETTINGS = (
     "frontend/src/shell/Settings.tsx",
     "frontend/src/shell/AppSections.tsx",
@@ -58,9 +58,10 @@ APP_SETTINGS = (
 )
 # Bold names in those tables that are not settings on the Settings page.
 NOT_SETTINGS = {
-    "this chat": "a level's name (Three levels)",
-    "this project": "a level's name (Three levels)",
-    "the app": "a level's name (Three levels)",
+    "this chat": "a level's name (before 0.1.11)",
+    "this project": "a level's name (before 0.1.11)",
+    "the app": "a level's name (before 0.1.11)",
+    "agents": "a page of its own (all-settings.md, Other pages)",
     "tools": "a page of its own (all-settings.md, Other pages)",
     "knowledge": "a page of its own (all-settings.md, Other pages)",
     "to-do": "a page of its own (all-settings.md, Other pages)",
@@ -234,6 +235,8 @@ _APP_LABELS = (
     re.compile(r"type=\"(?:checkbox|radio)\".*?/>\s*(?:\{' '\}\s*)?(?:<span>\s*)?([^<{]+)", re.S),
     re.compile(r"<(?:h2|h3|h4|legend|label)\b[^>]*>([^<{]+)<"),
     re.compile(r"^\s*\['[\w-]+', '([^']+)'\],?$", re.M),
+    # (a row described by a table of its own: AppRows' whole numbers, 0.1.11)
+    re.compile(r"^\s*label: '([^']+)',$", re.M),
 )
 
 

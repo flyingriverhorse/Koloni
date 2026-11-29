@@ -40,7 +40,7 @@ test('a hint with a place in the guide links to it in a new tab: the link is no 
   )
   await userEvent.click(screen.getByRole('button', { name: 'About this' }))
   const link = screen.getByRole('link', { name: 'Learn more →' })
-  expect(link).toHaveAttribute('href', '/guide/settings/#agents')
+  expect(link).toHaveAttribute('href', '/guide/settings/#how-agents-work')
   expect(link).toHaveAttribute('target', '_blank')
   expect(screen.getByRole('checkbox')).toHaveAccessibleDescription('The rest of the note.')
   // (fireEvent says false where a handler cancelled the click: the box's would, in a label.)

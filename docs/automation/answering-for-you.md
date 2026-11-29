@@ -4,7 +4,7 @@ When you are away, questions can wait for you, or the Orchestrator can answer th
 
 ## Switching it on
 
-Settings › The app › When you're asked › **When you're away** - the same in every project, and in a chat with
+Settings › When you're asked › **When you're away** - the same in every project, and in a chat with
 no folder (0.1.11):
 
 - **Everything waits for you**;
