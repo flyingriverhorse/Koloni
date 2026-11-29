@@ -8,6 +8,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import traceback
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -26,6 +27,8 @@ from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
 from tests.test_folders import ORIGIN, ask_folder, lists, start
 from tests.test_migration_0002 import _config
+from tests.test_native_agent import native_app  # noqa: F401 - a fixture
+from tests.test_native_agent import start as codex_start
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_project_files import _short
 from tests.test_spawn import call, step
@@ -541,6 +544,118 @@ def test_a_share_or_a_device_a_model_names_is_never_resolved(tmp_path, monkeypat
     mine = os.path.normcase(str((tmp_path / "a.py").resolve()))
     assert model_native._subjects({"kind": "read", "path": "a.py"}, tmp_path) == [f"read {mine}"]
     assert model_native._all_named(tmp_path, "a.py", ["a.py"])
+
+
+def far_looks(monkeypatch, marker: str) -> list[str]:
+    """Each look on disk at a path holding `marker` from now on, with the line of KOLONİ's that
+    made it: none of them really looks."""
+    looked: list[str] = []
+    real_resolve = Path.resolve
+
+    def seen(what: str, path: object) -> None:
+        ours = [
+            f"{Path(f.filename).name}:{f.lineno}"
+            for f in traceback.extract_stack()
+            if "app" in Path(f.filename).parts
+        ]
+        callers = [one for one in ours if not one.startswith("commands")]  # (past its steps there)
+        looked.append(f"{what} {path} <- {callers[-3:]}")
+
+    def resolve(self, *args, **kwargs):
+        if marker in str(self):
+            seen("resolve", self)
+            return self
+        return real_resolve(self, *args, **kwargs)
+
+    def stand_in(name, real, answer):
+        def look(path, *args, **kwargs):
+            if marker in str(path):
+                seen(name, path)
+                return answer()
+            return real(path, *args, **kwargs)
+
+        return look
+
+    def missing():
+        raise FileNotFoundError(marker)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    for name in ("stat", "lstat"):
+        monkeypatch.setattr(os, name, stand_in(name, getattr(os, name), missing))
+    for name in ("exists", "lexists", "isdir", "isfile"):
+        monkeypatch.setattr(os.path, name, stand_in(name, getattr(os.path, name), lambda: False))
+    return looked
+
+
+# A far path a turn names: on Windows the local device form (nothing is dialled, even where
+# something looked); elsewhere `//host/...`, this machine's own root there. Far by its string
+# on both (`far_or_device`).
+FAR_HERE = "\\\\.\\C:\\koloni-far-dev" if sys.platform == "win32" else "//koloni-far-dev/s/x"
+
+
+def test_a_far_path_a_native_cli_names_is_refused_by_its_name_and_never_looked_up(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+):
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    client, provider, _ = claude_app(
+        [
+            {"tool": "Read", "input": {"file_path": FAR_HERE}, "result": "x"},
+            {"tool": "Write", "input": {"file_path": FAR_HERE + "2", "content": "x"}},
+            {"tool": "Grep", "input": {"pattern": "x", "path": FAR_HERE}, "result": "x"},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = claude_start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert looked == [], looked
+    # What the model is told: refused by the path's name, at Full auto too, nobody asked.
+    told = claude_app.record()["asked"]
+    assert [one.get("behavior") for one in told] == ["deny"] * 3, told
+    assert all("is never opened: it is a network path" in one["message"] for one in told), told
+
+
+def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.agent.cards import _shared
+
+    (tmp_path / "pkg").mkdir()
+    copy = SimpleNamespace(links={"node_modules": tmp_path.resolve()})
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    assert not _shared(copy, Path(FAR_HERE))  # (so refused: outside the copy)
+    assert looked == [], looked
+    assert _shared(copy, tmp_path / "pkg")  # (one it shares, as before)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rg secret src",  # (a search: its paths are read from where it runs)
+        "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: b.py\n+x\n*** End Patch\nEOF",
+    ],
+)
+def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_asked_and_nothing_looks_there(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+    command,
+):
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    # (Codex's own word of where it runs)
+    client, provider, _ = native_app([{"run": command, "cwd": FAR_HERE}, {"say": "ok"}])
+    cid, run_id = codex_start(client, project_dir, provider)
+    (card,) = wait_status(client, cid, "waiting_approval")["commands"]
+    assert card["status"] == "proposed"  # (out of the folder it works in: Full auto too)
+    client.get(f"/api/conversations/{cid}")  # (its card, as the page shows it)
+    client.post(f"/api/commands/{card['id']}/reject")
+    wait_run(client, cid, run_id)
+    assert looked == [], looked
+    assert not (project_dir / "b.py").exists()
 
 
 def test_migration_0060_goes_up_and_down(tmp_path):

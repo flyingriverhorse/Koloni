@@ -37,6 +37,7 @@ from app.workspace import (
     TREES,
     _name,
     as_own,
+    far_or_device,
     is_secret,
     secret_files,
     secret_held,
@@ -5135,7 +5136,7 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
     seen = re.sub(r"[\"'`(){}$@]", " ", re.sub(r"\$[\w:]+", "?*", raw))
     found: list[Scope] = []
     listed, texts, lists, lister = False, True, None, False
-    base, lost = (root / cwd if root is not None else None), False
+    base, lost = (root / cwd if root is not None else None), far_or_device(cwd)  # (a share)
     pieces = re.split(f"({_PARTS.pattern})", seen)
     raws = re.split(f"({_PARTS.pattern})", raw)
     # (A `cd` anywhere but at the start of a part of the line - in a block, a loop - is not
@@ -5580,9 +5581,8 @@ _PEM = re.compile(
 )
 # A value given to a name that says it is a secret - `aws_secret_access_key = ...`,
 # `"password": "..."`, `api_key: ...` - of MIN_SECRET characters or more (`max_tokens = 4096`
-# is no secret).
-# The name starts only where a word starts, and is at most 64 characters each side: an
-# unbounded `[\w.-]*` tried again from every character took hours on one long line of output.
+# is no secret). The name starts only where a word starts, at most 64 characters each side:
+# an unbounded `[\w.-]*` tried again from every character took hours on a long line of output.
 _ASSIGNED = re.compile(
     r"""((?<![\w.-])["']?[\w.-]{0,64}?(?:password|passwd|pwd|secret|token|api[_-]?key"""
     r"""|access[_-]?key|private[_-]?key|credential)[\w.-]{0,64}["']?[ \t]*[:=][ \t]*["']?)"""
