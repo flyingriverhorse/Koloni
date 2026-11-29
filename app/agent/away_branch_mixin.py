@@ -874,8 +874,7 @@ class AwayBranchMixin:
             checks=held.get("checks") or checks_now.NOT_COMPLETE,
             notes=_fenced(what["notes"][:4000] or "(none)"),
         )
-        for one in copy.every_secret():  # (MEDIUM-3: a file's name holding one, too)
-            body = body.replace(one, "***")
+        body = raw.hide(body, copy.every_secret())  # (MEDIUM-3: a file's name holding one, too)
         try:
             if repo is None:
                 raise git.Refused(off or "no repository on GitHub")

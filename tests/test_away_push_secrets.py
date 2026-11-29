@@ -4,14 +4,16 @@ name holds (`NODE_ENV=production`, `HOME`, an address) and a value that reads as
 the work goes on, and the row and the chat say which file -; a secret in a file's name never goes
 up. Nothing of a job's work is ever deleted for a secret KOLONİ knows."""
 
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app import git
-from app.agent.away_branch_mixin import PUSH_NAMED, _push_words
+from app.agent.away_branch_mixin import PUSH_NAMED, AwayBranchMixin, _push_words
 from app.db.models import BacklogTask, McpServer
 from app.llm import raw
 from app.nights.away_branch import titled
@@ -276,6 +278,24 @@ def test_a_jobs_notes_holding_two_secrets_that_overlap_go_up_with_nothing_of_eit
     monkeypatch.setattr(secret_set, "checked", lambda given=(): secrets)
     said = _push_words("greet xyzabc12345", "Coder", "notes xyzabc12345 end")
     assert (said["title"], said["notes"]) == ("greet ***", "notes *** end")
+
+
+@pytest.mark.parametrize("secrets", [["abc12345", "xyzabc12345"], ["abc12345", "xyzabc12"]])
+def test_a_changed_files_name_holding_two_secrets_that_overlap_goes_up_with_nothing_of_either(
+    monkeypatch, tmp_path, secrets
+):
+    # (its pull request's body: the list of the files it changed)
+    bodies = []
+    monkeypatch.setattr(git, "pr_ready", lambda project: ("owner/repo", None))
+    monkeypatch.setattr(git, "open_pr", lambda *args: bodies.append(args[5]) or "https://x/pull/1")
+    copy = SimpleNamespace(every_secret=lambda: secrets, branch="koloni/one-3f2a", project=tmp_path)
+    look = {"files": {"src/xyzabc12345.py": "A"}, "into": "main"}
+    what = {"title": "one", "name": "Coder", "notes": ""}
+    runner = SimpleNamespace(settings=SimpleNamespace(runtime_root=tmp_path))
+    done = asyncio.run(AwayBranchMixin._push_pr(runner, copy, look, {}, what, "0" * 40))
+    (body,) = bodies
+    assert done["state"] == "pull_request" and "src/***.py (A)" in body, body
+    assert "xyz" not in body and "345" not in body, body
 
 
 def test_a_secret_where_the_jobs_commit_subject_is_cut_is_masked_whole(
