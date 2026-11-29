@@ -382,7 +382,8 @@ class OpenAICompatClient:
             return None
 
     async def _window_or_closed(self) -> int | None:
-        """`found_window`, but a server that took no connection raises (`NO_CONNECTION`)."""
+        """`found_window`, but a server that took no connection raises (`NO_CONNECTION`): `info`
+        then does not ask it for what it would ask next."""
         if not self._window_said:
             try:
                 async with self._client(WINDOW_SECONDS) as http:
