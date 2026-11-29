@@ -8,8 +8,12 @@ away_minutes, spawn_approval, disposable_deletes, longest_command, hide_secrets,
 
 Its values come from the projects (plain SQL, `_merge`): no project, the defaults; one project, or
 all the same, that value, nothing said. Where they differ:
-- a protective setting takes the protective value (`safer`), so no project ends less protected:
-  Full auto's judge on if any project had it on; its box for your words (judge_words) off if any
+- a protective setting takes the protective value (`safer`): Full auto's judge on if any project
+  had it on - not stricter for every line: where a project had it off, its watched Full auto turns
+  now put to the judge the lines the list carded there (a delete or emptying in the project, git's
+  throw-away, a stop by name, a plain push of the feature branch), and its "fine" runs them with
+  no card (`tests/test_full_auto_judge_list.py::test_fine_runs_it_unasked`); every other line there
+  is judged now; its box for your words (judge_words) off if any
   had it off - and, where some projects had the judge off and some on, counted on only where the
   judge was on too (a box under a judge that was off did nothing there); the old carrier
   full_auto_check "judge" only if every project had it; disposable_deletes on only if every

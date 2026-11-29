@@ -1,8 +1,15 @@
 """Migration 0200 (Settings in one place, slice 2): the settings of How agents work and When
 you're asked are the app's - one row, made from the projects' values. Where projects differed,
-the protective value wins (no project ends less protected), minutes the largest, a preference the
-one the user set - the project used last where they set different ones; each is written into
-`merged` with every project's value before."""
+the protective value wins, minutes the largest, a preference the one the user set - the project
+used last where they set different ones; each is written into `merged` with every project's value
+before.
+
+The judge on where one project had it off is not stricter there for every line: its watched Full
+auto turns put to the judge the lines the list carded (a delete in the project, git's throw-away, a
+stop by name, a plain push of the feature branch), whose "fine" runs them with no card -
+`tests/test_full_auto_judge_list.py::test_fine_runs_it_unasked` and
+`tests/test_push_judge.py::test_a_plain_push_of_the_feature_branch_is_not_refused` pin that; the
+say-once box says so (`MergedNote.test.tsx`). On wins all the same: the user's decision."""
 
 import json
 import sqlite3

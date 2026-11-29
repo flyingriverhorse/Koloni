@@ -80,6 +80,8 @@ function alsoSaid(settings: AppSettings, projects: Project[]): string[] {
   return [
     ...(judge?.kept && off.length
       ? [
+          // (On wins: there those lines were the list's cards - the user's decision, said rather than hidden.)
+          `In ${listed(off as string[])}, at Full auto, a delete in the project, git’s throw-away, a stop by name and a push of the feature branch are now the judge’s to decide: its “fine” runs them with no card.`,
           `In ${listed(off as string[])}, a night’s push may now go on your words without waiting for the morning, once your Judge model’s measurement has passed.`,
         ]
       : []),

@@ -34,8 +34,8 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
   you're away, Opening a sub-agent, the disposable deletes, Longest command, Hide secret files and the planted
   test key are the app's now: Settings › The app, one set for every project and every chat. Where your projects
   agreed, nothing changes. Where they differed, the upgrade kept:
-  - of what protects you, the protective value - so no project ends less protected than it was: Full auto's
-    judge **on** if any project had it on; its box for your words **off** if any had it off (and counted off
+  - of what protects you, the protective value: Full auto's judge **on** if any project had it on (what that
+    changes where a project had it off is below); its box for your words **off** if any had it off (and counted off
     where a project had the judge off); **Agents may delete what is disposable without asking** on only if
     every project had it on; **Hide secret files** and **Planted test key** on if any had them on; **Who
     changes the files**: Orchestrator delegates > decides > does it itself; **Opening a sub-agent**: Always ask >
@@ -53,6 +53,13 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
   sub-agents used KOLONİ's defaults. Now it follows The app's When you're away and Opening a sub-agent: with The
   Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
   after 5 minutes too (a chat with no folder has no file or command tool).
+- **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
+  watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
+  (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name
+  (`taskkill /IM … /F`) and a plain push of your feature branch go to the judge: its **fine** runs them with no
+  card. Ask, Auto-edit, a To-do task's turn and a job while you're away keep the card; of the other commands that
+  ran unasked there at Full auto, those the judge looks at are now asked about first. To have those cards back,
+  turn **Full auto's judge** off in Settings › The app › When you're asked (in every project).
 - **Where a project had the judge off, a night's push may go on your words.** With the judge on in every
   project, a night's job's push no longer always waits for the morning there: once your Judge model's
   measurement for that question has passed, it may go on what you wrote (see [While you're away](../automation/overnight.md)).

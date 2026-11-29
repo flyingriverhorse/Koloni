@@ -46,6 +46,10 @@ test('Settings’ box says them, and what a project with the judge off and a cha
   render(<MergedBox />)
   const box = screen.getByRole('region', { name: 'Settings merged' })
   expect(box).toHaveTextContent('Full auto’s judge: On — the safer one (Demo had it off).')
+  // (On wins where Demo had it off: what that loosens there is said, not hidden - migration 0200's docstring)
+  expect(box).toHaveTextContent(
+    'In Demo, at Full auto, a delete in the project, git’s throw-away, a stop by name and a push of the feature branch are now the judge’s to decide: its “fine” runs them with no card.',
+  )
   expect(box).toHaveTextContent(
     'In Demo, a night’s push may now go on your words without waiting for the morning, once your Judge model’s measurement has passed.',
   )
@@ -68,6 +72,8 @@ test('nothing is said where nothing differed, once seen, or with everything wait
   shown({ when_away: 'waits', merged: { longest_command: MERGED.longest_command } })
   rerender(<MergedBox />)
   expect(screen.getByRole('region', { name: 'Settings merged' })).not.toHaveTextContent('A chat with no folder')
+  // (no project had the judge off: nothing of it is said)
+  expect(screen.getByRole('region', { name: 'Settings merged' })).not.toHaveTextContent('the judge’s to decide')
 })
 
 test('the note on the page says how many differed, and Show opens Settings’ box', async () => {
