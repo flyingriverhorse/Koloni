@@ -1,4 +1,4 @@
-"""agy's PreToolUse hook for KOLONİ (slice 89e): it asks KOLONİ about one tool call.
+"""agy's PreToolUse hook for KOLONİ: it asks KOLONİ whether one tool call may run.
 
 agy runs it before every tool, with the call as JSON on stdin, and obeys the
 {"decision", "reason"} it prints (measured on agy 1.3.3, 24 Oct 2026). It hands the call
@@ -15,7 +15,7 @@ import sys
 
 
 def asked(call: object) -> dict:
-    """KOLONİ's answer to one tool call: {"decision", "reason"}."""
+    """KOLONİ's answer to one tool call, as {"decision", "reason"}; raises if there is none."""
     with open(sys.argv[1], encoding="utf-8") as config:
         told = json.load(config)
     request = {
@@ -39,6 +39,7 @@ def asked(call: object) -> dict:
 
 
 def main() -> int:
+    """Read one call from stdin, print KOLONİ's answer; exit 0, or 1 after a printed deny."""
     try:
         print(json.dumps(asked(json.loads(sys.stdin.buffer.read().decode("utf-8")))))
         return 0

@@ -1,10 +1,12 @@
-"""models.dev's facts of the services' models (github.com/anomalyco/models.dev, MIT,
-"Copyright (c) 2025 models.dev": `models_dev.LICENSE`): the copy the app ships, trimmed to
-what KOLONİ reads (`models_dev.json`), or the one the user's "Update catalogue" wrote in the
-runtime folder, which is read instead. Same shape as models.dev's `api.json`: service id ->
-{"id", "name", "api", "env", "doc", "models": {model id -> {...}}}, with `ABOUT` beside them.
-`download` runs on the user's button, and at the app's start for a copy older than a week
-while the user keeps it fresh (`refresh`)."""
+"""models.dev's facts of the services' models.
+Source: github.com/anomalyco/models.dev, MIT, "Copyright (c) 2025 models.dev"
+(`models_dev.LICENSE`). The copy is the one the app ships, trimmed to what KOLONİ reads
+(`models_dev.json`), or the one the user's "Update catalogue" wrote in the runtime folder, which is
+read instead. It has the same shape as models.dev's `api.json`: service id -> {"id", "name", "api",
+"env", "doc", "models": {model id -> {...}}}, with `ABOUT` beside them. `download` runs on the
+user's button, and at the app's start for a copy older than a week while the user keeps it fresh
+(`refresh`).
+"""
 
 import asyncio
 import json
@@ -55,12 +57,14 @@ MODALITIES = ("text", "image", "audio", "video", "pdf")
 
 
 def _text(value: object, most: int = MAX_TEXT) -> str | None:
+    """The value if it is a printable string of 1 to `most` characters, else None."""
     ok = isinstance(value, str) and 0 < len(value) <= most and value.isprintable()
     return value if ok else None
 
 
 def _https(value: object) -> str | None:
-    """An address on the internet; a service at one on this machine or a template is none."""
+    """The address if it is an https URL with a host, else None.
+    A service at an address on this machine, or a template, has none."""
     url = _text(value)
     try:
         return url if url and urlsplit(url).scheme == "https" and urlsplit(url).hostname else None
@@ -69,12 +73,14 @@ def _https(value: object) -> str | None:
 
 
 def _number(value: object) -> float | int | None:
+    """The value if it is a finite number that is not negative (and not a bool), else None."""
     ok = isinstance(value, int | float) and not isinstance(value, bool)
     return value if ok and math.isfinite(value) and value >= 0 else None
 
 
 def _model(told: dict) -> dict:
-    """What KOLONİ reads of a model, each field only as models.dev's README gives it."""
+    """What KOLONİ reads of a model, each field only as models.dev's README gives it.
+    A field of any other shape is left out."""
     kept: dict = {}
     for field in ("name", "family", "status", "release_date"):
         if _text(told.get(field)):
@@ -107,10 +113,11 @@ def _model(told: dict) -> dict:
 
 
 def clean(told: object, only: tuple[str, ...] | None = None) -> dict:
-    """models.dev's list as KOLONİ keeps it: every service KOLONİ names, and every other one
-    with an address on the internet (`only`: these services alone); each model with a name
-    that could be saved, and only the fields read. Raises ValueError for anything that is
-    not models.dev's list."""
+    """models.dev's list as KOLONİ keeps it.
+    It keeps every service KOLONİ names and every other one with an address on the internet (`only`:
+    these services alone), each model with a name that could be saved, and only the fields read.
+    Raises ValueError for anything that is not models.dev's list: not a dict of services, or no
+    service with models."""
     if not isinstance(told, dict):
         raise ValueError("not models.dev's list of services")
     kept: dict = {}
@@ -155,6 +162,7 @@ def services(copy: dict) -> dict[str, dict]:
 
 
 def read_on(copy: dict) -> str | None:
+    """When a copy was read (the date it says), or None."""
     return (copy.get(ABOUT) or {}).get("read_on")
 
 
@@ -165,8 +173,9 @@ _read: dict[Path, tuple[tuple[int, int, int], dict | None]] = {}
 
 
 def load(runtime_root: Path | None) -> dict:
-    """The user's copy where "Update catalogue" wrote one, else the shipped one; read again
-    only once it changed. A copy that cannot be read is passed over for the shipped one."""
+    """The user's copy where "Update catalogue" wrote one, else the shipped one.
+    It is read again only once it changed (its time, size or file). A copy of the user's that cannot
+    be read is passed over for the shipped one; the shipped one that cannot be read raises."""
     path = runtime_root / NAME if runtime_root and (runtime_root / NAME).is_file() else SHIPPED
     try:
         status = path.stat()
@@ -190,7 +199,8 @@ _transport: httpx2.AsyncBaseTransport | None = None  # a test's stand-in for mod
 
 
 async def download() -> bytes:
-    """models.dev's whole list, as it answers: at most MAX_BYTES, within SECONDS a read."""
+    """models.dev's whole list, as it answers: at most MAX_BYTES, within SECONDS a read.
+    Raises ValueError for more than MAX_BYTES, and the HTTP error for a bad status."""
     got = bytearray()
     timeout = httpx2.Timeout(SECONDS, connect=10.0)
     async with (
@@ -206,8 +216,9 @@ async def download() -> bytes:
 
 
 def update(runtime_root: Path, raw: bytes) -> dict:
-    """Keep what models.dev sent as the user's copy, trimmed; what it was, and when. Raises
-    ValueError, and writes nothing, for an answer that is not models.dev's list."""
+    """Keep what models.dev sent (`raw`) as the user's copy, trimmed; return its summary.
+    The summary says what it was, and when. Raises ValueError, and writes nothing, for an answer
+    that is not models.dev's list or is more than MAX_BYTES."""
     if len(raw) > MAX_BYTES:
         raise ValueError(f"models.dev sent more than {MAX_BYTES // 2**20} MB")
     try:
@@ -230,10 +241,10 @@ def update(runtime_root: Path, raw: bytes) -> dict:
 
 
 async def refresh(runtime_root: Path) -> bool:
-    """At the app's start, while the user keeps the catalogue fresh (`main`): models.dev's
-    list downloaded and kept as `update` keeps it, where the copy read is older than
-    FRESH_FOR or says no date. Without the network, or with an answer that is not its list,
-    the copy stays as it was and only the log says so. Whether it was updated."""
+    """Download and keep models.dev's list at the app's start, if the user keeps it fresh.
+    It is kept as `update` keeps it, where the copy read is older than FRESH_FOR (a week) or says no
+    date (`app.main` asks). Without the network, or with an answer that is not its list, the copy
+    stays as it was and only the log says so. Returns whether it was updated."""
     copy = await asyncio.to_thread(load, runtime_root)  # (a copy of some MB is read)
     try:
         read = datetime.fromisoformat(read_on(copy) or "")

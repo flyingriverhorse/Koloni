@@ -5,7 +5,7 @@ which listens on a loopback port and wants a key first. It knows nothing about t
 messages it carries. Standard library only: it is started with a bare interpreter.
 
 The port and key come from the JSON file named as its one argument ({"port", "key"}:
-`model_session.bridge_file`). The server serves one bridge at a time (B-304).
+`app.llm.model_session.bridge_file`). The server serves one bridge at a time.
 """
 
 import json
@@ -16,12 +16,14 @@ import threading
 
 
 def where() -> tuple[int, str]:
+    """The tool server's port and key, read from the JSON file named as the first argument."""
     with open(sys.argv[1], encoding="utf-8") as config:
         told = json.load(config)
     return int(told["port"]), str(told["key"])
 
 
 def main() -> int:
+    """Carry lines both ways until either side closes; 1 if the tool server cannot be reached."""
     try:
         port, key = where()
         connection = socket.create_connection(("127.0.0.1", port), timeout=10)

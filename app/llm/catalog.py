@@ -1,6 +1,6 @@
-"""What KOLONİ knows of a provider's models before asking the provider: models.dev's facts
-(`app.models_dev`) under `catalog.json`'s rules - tiers by family or name, the CLIs' own model
-names and levels, hosts models.dev has no address for - and whether a CLI is signed in.
+"""What KOLONİ knows of a provider's models before asking it, and whether a CLI is signed in.
+The facts are models.dev's (`app.llm.models_dev`) under the rules of `catalog.json`: tiers by
+family or name, the CLIs' own model names and levels, and hosts models.dev has no address for.
 
 Each fact comes with where it came from ("models.dev", "catalog"); what neither says is None,
 never a guess.
@@ -48,19 +48,23 @@ FACTS = ("efforts", "context_window", "max_output", "price", "tier", "deprecated
 
 
 def _copy(copy: dict | None) -> dict:
+    """The models.dev copy to use: `copy` if given, else the one on disk."""
     return models_dev.load(None) if copy is None else copy
 
 
 def _cli(kind: str | None) -> dict:
+    """What catalog.json says of a kind of CLI; {} for any other kind."""
     return _CATALOGUE["cli"].get(kind or "", {})
 
 
 def catalogue_of(kind: str, base_url: str | None, copy: dict | None = None) -> str | None:
-    """Which catalogue a provider's models are in: its kind's, or for an OpenAI-compatible
-    server the models.dev service whose address has its host (catalog.json `hosts` where
-    models.dev names none) - none for one on this machine or one not known. Copilot on a
-    model server of the user's has that server's models, not GitHub's - as Claude Code and
-    Codex on one have (K-cli-llama)."""
+    """The catalogue a provider's models are in: normally its kind, or None.
+    For an OpenAI-compatible server it is the models.dev service whose address has the server's
+    host; catalog.json's `hosts` are looked at first and win over models.dev's addresses. When
+    several services share the host, the one whose address the server's begins with, else the
+    first. None for a server on this machine, for one not known, and for Copilot (or a CLI in
+    `SERVER_CLIS`) on a model server of the user's: it has that server's models, not GitHub's, as
+    Claude Code and Codex on one have."""
     if kind in ("copilot_cli", *SERVER_CLIS) and base_url:
         return None
     if kind != "openai_compat":
@@ -98,7 +102,7 @@ def catalogue_of(kind: str, base_url: str | None, copy: dict | None = None) -> s
 
 
 def _service(key: str | None, copy: dict) -> tuple[str | None, dict]:
-    """The models.dev service of a catalogue, and its models (none for a CLI's own names)."""
+    """The models.dev service of a catalogue, and its models ({} for a CLI's own names)."""
     if key is None:
         return None, {}
     name = models_dev.SERVICES.get(key, key)
@@ -106,8 +110,9 @@ def _service(key: str | None, copy: dict) -> tuple[str | None, dict]:
 
 
 def _entry(key: str | None, name: str, copy: dict) -> dict | None:
-    """A model's models.dev entry. A CLI's own name for a family (Claude Code's `opus`) is
-    the newest model of that family that is not being retired."""
+    """A model's models.dev entry, or None.
+    A CLI's own name for a family (Claude Code's `opus`) gives the newest model of that family
+    that is not being retired."""
     _, models = _service(key, copy)
     if name in models:
         return models[name]
@@ -121,7 +126,7 @@ def _entry(key: str | None, name: str, copy: dict) -> dict | None:
 
 
 def _domain(address: str | None) -> str:
-    """The last two labels of an address's host ("aliyuncs.com"); empty for none."""
+    """The last two labels of an address's host ("aliyuncs.com"); empty if there is none."""
     try:
         return ".".join((urlsplit(address or "").hostname or "").split(".")[-2:])
     except ValueError:
@@ -131,10 +136,12 @@ def _domain(address: str | None) -> str:
 def _elsewhere(
     key: str | None, name: str, copy: dict, base_url: str | None
 ) -> tuple[str, dict, bool] | None:
-    """A model its own service does not know, by its exact id in another: a plan that resells
-    others' models (Alibaba's has DeepSeek's and GLM) - the vendor's own service first, as
-    its id begins the name (and whether it was that one); then one at the provider's own
-    domain, the most like it (Alibaba China's for Alibaba's plan); then the first by id."""
+    """Where a model its own service does not know is found: (service, entry, whether the model's
+    name starts with that service's name), or None.
+    It looks for the model's exact id in the other models.dev services, as for a plan that resells
+    others' models (Alibaba's has DeepSeek's and GLM). It tries first a service whose name the
+    model's name begins with (the vendor's own service), then one at the provider's own domain
+    (Alibaba China's for Alibaba's plan), then the first by id."""
     own = _service(key, copy)[0]
     domain = _domain(base_url)
     named = sorted(
@@ -156,9 +163,10 @@ def _elsewhere(
 
 
 def _efforts(entry: dict, takes_none: bool = False) -> list[str] | None:
-    """The levels a model takes, of those KOLONİ sends: none where it does not reason or
-    takes only a budget of tokens; None where models.dev does not say. `takes_none`: its
-    "none" is KOLONİ's off (OpenAI's own service, which is sent it as that: `off_as`)."""
+    """The levels a model takes, of those KOLONİ sends.
+    Empty where the model does not reason or takes only a budget of tokens; None where models.dev
+    does not say. `takes_none` is for OpenAI's own service: there models.dev's "none" is KOLONİ's
+    off, sent as that (`off_as`)."""
     if entry.get("reasoning") is False:
         return []
     options = entry.get("reasoning_options")
@@ -186,9 +194,10 @@ _OPENAI_LEVELS = (
 
 
 def off_as(kind: str, base_url: str | None, model: str, copy: dict | None = None) -> str | None:
-    """What KOLONİ's off is sent as to a model of OpenAI's own service: "none" where its
-    levels say it takes that, else its lowest, "low"; None for any other model (and one with
-    no levels known), which is sent off as before (`app.model_client._leveled`)."""
+    """What KOLONİ's off is sent as to a model of OpenAI's own service.
+    "none" where the model's levels say it takes that, else its lowest, "low". None for any other
+    model, and for one with no levels (known or not), which is sent off as before
+    (`app.llm.model_client._leveled`)."""
     copy = _copy(copy)
     key = catalogue_of(kind, base_url, copy)
     if key != "openai":
@@ -198,7 +207,7 @@ def off_as(kind: str, base_url: str | None, model: str, copy: dict | None = None
 
 
 def _priced(models: dict) -> list[float]:
-    """The prices out of the service's models in use: what a tier by price is ranked among."""
+    """The output prices of the service's models that are not retiring (for a tier by price)."""
     return [
         m["cost"]["output"]
         for m in models.values()
@@ -207,10 +216,11 @@ def _priced(models: dict) -> list[float]:
 
 
 def _tier(rules: dict, name: str, entry: dict, priced: list[float]) -> tuple[str | None, str]:
-    """A model's tier, and from where: a rule of catalog.json that names a word of its family
-    or name; else its price out among the service's (dearest third strongest, middle third
-    balanced, cheapest fast; one price, one tier); else none. A model whose name says it
-    cannot chat (`not_chat`) has none."""
+    """A model's tier and where it came from: (tier, "catalog" or "models.dev").
+    It is, in order, the tier of a rule of catalog.json that names a word of the model's family or
+    name; else its output price ranked among `priced` (dearest third strongest, middle third
+    balanced, cheapest fast; one price, one tier); else None. A model whose name says it cannot
+    chat (`not_chat`) has no tier."""
     if not _chats_by_name(name):
         return None, "catalog"
     words = set(re.split(r"[^a-z0-9]+", f"{entry.get('family') or ''} {name}".lower()))
@@ -227,13 +237,13 @@ def _tier(rules: dict, name: str, entry: dict, priced: list[float]) -> tuple[str
 
 
 def _rules(key: str | None) -> dict:
+    """The tier rules of catalog.json for a catalogue, or for the models.dev service it maps to."""
     tiers = _CATALOGUE["tiers"]
     return tiers.get(key or "") or tiers.get(models_dev.SERVICES.get(key or "", ""), {})
 
 
 def _mine(key: str | None, provider: str | None) -> list[dict]:
-    """The user's own catalogue's rows for a provider: its catalogue's, then its name's
-    (the later wins)."""
+    """The user's own catalogue's rows for a provider: its catalogue's, then its own; later wins."""
     told = local()[0]
     # (Merged, a fact at a time; `models_for` offers names from one list or the other.)
     return [
@@ -243,7 +253,8 @@ def _mine(key: str | None, provider: str | None) -> list[dict]:
 
 
 def local_stamp() -> int | None:
-    """When catalog.local.json last changed; None without one (`Providers.client`)."""
+    """When catalog.local.json last changed (modification time, nanoseconds); None without one.
+    It is what `app.llm.providers.Providers.client` compares to see an edit."""
     try:
         return LOCAL.stat().st_mtime_ns
     except OSError:
@@ -257,14 +268,14 @@ def facts(
     copy: dict | None = None,
     provider: str | None = None,
 ) -> tuple[dict, dict]:
-    """What the catalogue says of a model, and where each fact came from; what it does not
-    say is None; over it, the user's own catalogue's tier and levels (`_mine`), said to be
-    "you"'s. A CLI's levels are its own (catalog.json), whatever its model - but where its
-    name fixes its level, which takes none (B-404: `level_in_name`); a model on
-    a CLI's plan has no price. A model an OpenAI-compatible service does not know is looked
-    for in the others: what is found there is said to be that service's ("models.dev
-    (deepseek)") - its price too, which is that service's own and is shown, never counted
-    (`app.api.usage`)."""
+    """What the catalogue says of a model, and where each fact came from: (told, said).
+    What it does not say is None. Over that, when `provider` is given, the user's own catalogue
+    gives the model's tier (and for an OpenAI-compatible provider its levels), said to be "you"'s.
+    A CLI's levels are its own (catalog.json), whatever its model, but a model whose name fixes its
+    level (`level_in_name`) takes none. A model on a CLI's plan has no price. A model an
+    OpenAI-compatible service does not know is looked for in the others: what is found there is said
+    to be that service's ("models.dev (deepseek)"). Its price too is that service's own: it is
+    shown, never counted (`app.api.usage`)."""
     copy = _copy(copy)
     key = catalogue_of(kind, base_url, copy)
     told, said = _catalogued(kind, base_url, model, copy, key)
@@ -286,8 +297,7 @@ def facts(
 def _entry_facts(
     told: dict, said: dict, kind: str, entry: dict, dev: str, near: bool, found: tuple | None
 ) -> None:
-    """For `_catalogued`: the window, the most written, the price and the retiring a model's
-    entry says, put into `told` and `said`."""
+    """Put a model's entry's window, largest output, price and retiring into `told` and `said`."""
     limit, cost = entry.get("limit") or {}, entry.get("cost") or {}
     for fact, value in (
         ("context_window", limit.get("context")),
@@ -305,6 +315,7 @@ def _entry_facts(
 def _catalogued(
     kind: str, base_url: str | None, model: str, copy: dict, key: str | None
 ) -> tuple[dict, dict]:
+    """The facts of a model from models.dev and catalog.json alone: (told, said); no user rows."""
     told: dict = dict.fromkeys(FACTS)
     said: dict = {}
     if key is None:
@@ -347,18 +358,18 @@ def _catalogued(
 
 
 def no_tool_calls(provider, model: str, copy: dict | None = None) -> bool:
-    """K-skill-uyum: the catalogue says this model makes no tool calls. A model it does not
-    know, or says nothing of, may: it is not counted against."""
+    """Whether the catalogue says this model makes no tool calls.
+    A model it does not know, or says nothing of, may: it is not counted against."""
     copy = _copy(copy)
     key = catalogue_of(provider.kind, provider.base_url, copy)
     return key is not None and (_entry(key, model, copy) or {}).get("tool_call") is False
 
 
 def inputs(provider, model: str, copy: dict | None = None) -> dict[str, tuple[bool, str]]:
-    """What a model takes besides text (slice 85b), each kind with who said so, the later
-    over the earlier: "models.dev", "you" (catalog.local.json, then the model's own row) and
-    "tried" (KOLONİ sent it one, `Provider.tried_inputs`). A kind nobody said is left out:
-    unknown, never a guess."""
+    """What a model takes besides text, as {kind: (whether it takes it, who said so)}.
+    The sources are "models.dev", "you" (catalog.local.json, then the model's own row) and "tried"
+    (KOLONİ sent it one: `app.db.models.Provider.tried_inputs`); the later wins over the earlier. A
+    kind nobody said is left out: unknown, never a guess."""
     copy = _copy(copy)
     key = catalogue_of(provider.kind, provider.base_url, copy)
     entry = _entry(key, model, copy) if key else None
@@ -382,7 +393,7 @@ def model_key(provider, model: str | None) -> str:
 
 
 def inputs_words(takes: dict[str, tuple[bool, str]]) -> str | None:
-    """What a model is known to take, as the Lead's guide says it: "sees images and video"."""
+    """What a model is known to take, as the Orchestrator's guide says it: "sees images"."""
     seen = [
         {"image": "images", "pdf": "PDFs"}.get(kind, kind)
         for kind in INPUTS
@@ -392,6 +403,7 @@ def inputs_words(takes: dict[str, tuple[bool, str]]) -> str | None:
 
 
 def _row(row) -> bool:
+    """Whether a row of the user's own catalogue is well formed."""
     return (
         isinstance(row, dict)
         and isinstance(row.get("name"), str)
@@ -416,10 +428,10 @@ def _row(row) -> bool:
 
 
 def local() -> tuple[dict, str | None]:
-    """The user's own catalogue - {"providers": {a provider's name: rows}, "models": {a
-    catalogue's name: rows}}, a row {"name", "tier", "note", "inputs", "efforts"} - and why
-    it is not read: a broken one is not, and stops nothing. Read each time: an edit counts
-    at once."""
+    """The user's own catalogue, and why it is not read: (catalogue, problem).
+    The catalogue is {"providers": {a provider's name: rows}, "models": {a catalogue's name: rows}},
+    a row {"name", "tier", "note", "inputs", "efforts"}. Without the file it is ({}, None); a broken
+    one is ({}, the reason) and stops nothing. It is read each time: an edit counts at once."""
     try:
         told = json.loads(LOCAL.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -452,12 +464,14 @@ def local() -> tuple[dict, str | None]:
 def models_for(
     key: str | None, copy: dict | None = None, provider: str | None = None
 ) -> list[dict]:
-    """The catalogued models of a catalogue: a CLI's own names as catalog.json has them, or
-    the service's models that take tools and are not being retired - strongest first, a
-    tier by a family rule before one by price, the newest first. None for a server of
-    one's own. `family`: the service's family of a model, by which a fill keeps one.
-    Then the user's own catalogue's (`local`) for the provider by its name, else for the
-    catalogue: a model of the same name is the user's."""
+    """The catalogued models of a catalogue, as rows with their tier, note, source and family.
+    They are a CLI's own names as catalog.json has them, or the service's models that take tools
+    and are not being retired, newest first. A service's models are then sorted strongest first,
+    a tier by a family rule before one by price. A CLI's own extra names (Copilot's auto) are kept
+    beside them. `family` is the service's family of a model, by which a fill keeps one. Last come
+    the user's own catalogue's rows (`local`) for the provider by its name, else for the
+    catalogue: a model of the same name is the user's. There are no catalogued models for a server
+    of the user's own."""
     copy = _copy(copy)
     service, models = _service(key, copy)
     rules, priced = _rules(key), _priced(models)
@@ -527,10 +541,11 @@ def models_for(
 
 
 def suggest(kind: str, base_url: str | None, copy: dict | None = None) -> dict:
-    """For a provider not added yet: its catalogue's model names, and for a service spoken
-    to with a key, its name, address and the name its own docs give the key; for an
-    OpenAI-compatible one, the addresses known: models.dev's services' (not those a kind of
-    provider has as its own, as GitHub's) and the plans' catalog.json names."""
+    """What to offer for a provider not added yet.
+    It has its catalogue's model names. For a service spoken to with a key it has the service's
+    name, address and the name its own docs give the key. For an OpenAI-compatible one it has the
+    addresses known: models.dev's services' (not those a kind of provider has as its own, as
+    GitHub's) and the plans' catalog.json names."""
     copy = _copy(copy)
     key = catalogue_of(kind, base_url, copy)
     services = models_dev.services(copy)
@@ -551,7 +566,7 @@ def suggest(kind: str, base_url: str | None, copy: dict | None = None) -> dict:
 
 
 def install(kind: str) -> dict | None:
-    """The vendor's install command for this machine, and where it is documented."""
+    """The vendor's install command for this machine and where it is documented; None if unknown."""
     told = _CATALOGUE["cli"].get(kind, {}).get("install")
     if told is None:
         return None
@@ -559,12 +574,14 @@ def install(kind: str) -> dict | None:
 
 
 def sign_in(kind: str) -> dict | None:
+    """What catalog.json says about signing in to a CLI; None if it says nothing."""
     return _CATALOGUE["cli"].get(kind, {}).get("sign_in")
 
 
 def signed_in_from(kind: str, exit_code: int | None, output: str) -> bool | None:
-    """Signed in, not, or not known, from what the status command said. Nothing else of
-    the account (its id, an email, a masked key) is kept."""
+    """Whether the status command's answer says signed in, not signed in, or neither (None).
+    It reads the exit code and the output. Nothing else of the account (its id, an email, a masked
+    key) is kept."""
     said = output.strip()
     if kind == "codex_cli":
         # Read in its source: "Logged in using …" exits 0, "Not logged in" exits 1.
@@ -591,8 +608,8 @@ PLAN_WORD = re.compile(r"[a-z][a-z0-9_]{0,19}")
 
 
 def plan_from(kind: str, exit_code: int | None, output: str) -> str | None:
-    """The plan a signed-in Claude Code names (`subscriptionType`); None for any other answer
-    or CLI. (Its email, organisation and their ids are never read.)"""
+    """The plan a signed-in Claude Code names (`subscriptionType`), as one short lowercase word.
+    None for any other answer or CLI. Its email, organisation and their ids are never read."""
     if kind != "claude_cli" or exit_code != 0:
         return None
     try:
@@ -606,20 +623,24 @@ def plan_from(kind: str, exit_code: int | None, output: str) -> str | None:
 
 
 def installed(kind: str, executable: str | None) -> bool:
+    """Whether the CLI's executable (`executable`, else the kind's own command) is found."""
     return shutil.which(executable or CLI_COMMANDS[kind]) is not None
 
 
 async def signed_in(kind: str, executable: str | None, home: Path | None = None) -> bool | None:
+    """Whether the CLI is signed in, or None if that is not known (`status`)."""
     return (await status(kind, executable, home))[0]
 
 
 async def status(
     kind: str, executable: str | None, home: Path | None = None
 ) -> tuple[bool | None, str | None]:
-    """Ask the CLI's own status command - only once its free --help shows it has one: an
-    older CLI could take the words for a prompt and spend a model call on them. Signed in or
-    not (`signed_in_from`), and the plan it names (`plan_from`). `home`: the provider's own
-    sign-in folder (`limits.cli_home`), asked there."""
+    """Ask the CLI's own status command whether it is signed in and what plan it names.
+    It is asked only once the CLI's free --help shows it has one: an older CLI could take the
+    words for a prompt and spend a model call on them. The answer is (signed in or not, per
+    `signed_in_from`; the plan it names, per `plan_from`), and (None, None) for any other CLI or
+    when the command did not start or did not answer in time. `home` is the provider's own sign-in
+    folder (`app.llm.limits.cli_home`); the command is asked there."""
     if kind not in STATUS:
         return None, None
     client = CliStepClient(executable)
@@ -645,12 +666,13 @@ def fill(
     copy: dict | None = None,
     provider: str | None = None,
 ) -> tuple[list[dict], int]:
-    """A team guide for the provider: the user's own rows first, each blank note or tier
-    filled from the catalogue, then the catalogue's and the provider's own other models,
-    strongest first, up to MAX_MODELS. Of a service's family only its newest of each tier
-    is proposed: agents read the guide at every step. A provider that lists its models is
-    offered only those; a model that cannot chat is never offered (the user may still add it).
-    Returns it and how many were left out, those among them."""
+    """A team guide for the provider, with how many models were left out: (rows, left out).
+    The user's own rows come first, each blank note or tier filled from the catalogue; then the
+    catalogue's and the provider's own other models, strongest first, up to MAX_MODELS. Of a
+    service's family only its newest of each tier is proposed: agents read the guide at every
+    step. A provider that lists its models (`listed`) is offered only those; a model that cannot
+    chat is never offered (the user may still add it). The count of those left out includes the
+    models that cannot chat."""
     copy = _copy(copy)
     said = set(listed)
     known = {entry["name"]: entry for entry in models_for(kind, copy, provider)}
@@ -699,12 +721,12 @@ def fill(
 
 
 def _chats(key: str | None, name: str, copy: dict) -> bool:
-    """Whether a model can chat: no word of its name says otherwise (catalog.json's
-    `not_chat`), and models.dev, where it knows it, says it writes text."""
+    """Whether a model can chat: no word of its name is a `not_chat` word, and models.dev, if it
+    knows the model, says it writes text."""
     out = ((_entry(key, name, copy) or {}).get("modalities") or {}).get("output")
     return _chats_by_name(name) and (out is None or "text" in out)
 
 
 def _chats_by_name(name: str) -> bool:
-    """No word of the name (its letters) is one of catalog.json's `not_chat`."""
+    """Whether no word of the name (its letters) is one of catalog.json's `not_chat`."""
     return not set(re.split(r"[^a-z]+", name.lower())) & set(_CATALOGUE["not_chat"])

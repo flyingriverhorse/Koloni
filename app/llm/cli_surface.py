@@ -1,8 +1,8 @@
-"""K-cli-surface: a CLI updates itself, and the protocol names KOLONİ speaks to it can change
-with its version (cli-denetim spec §6). A version KOLONİ's protocol use was not measured
-with is asked, once, the request its protocol starts with; one that does not answer it runs
-the older way (its talker: KOLONİ's own tools, its own off). Never a reason not to run.
-Copilot says its version and protocol itself (`status.get`): it is judged by those.
+"""A CLI updates itself, and the protocol names KOLONİ speaks to it can change with its version.
+A version KOLONİ's protocol use was not measured with is asked, once, the request its protocol
+starts with; one that does not answer it runs the older way (its talker: KOLONİ's own tools, its
+own off). This is never a reason not to run. Copilot says its version and protocol itself
+(`status.get`): it is judged by those.
 
 `cli_surface.json` holds, per CLI, the versions measured and the names KOLONİ relies on
 (the second for `scripts/cli-surface.ps1`)."""
@@ -54,7 +54,7 @@ _said: dict[tuple[str, str], str] = {}  # (command, executable) -> what the Mode
 
 
 def measured(command: str, version: str) -> bool | None:
-    """Whether KOLONİ's protocol use was measured with this version; None: no version known.
+    """Whether KOLONİ's protocol use was measured with this version; None if no version is known.
     shortcut: only its numbers count (a "-beta" falls away with a fake's "-fake"); count the
     rest if a prerelease is ever seen to differ from its release."""
     found = re.match(r"\d+(?:\.\d+)+", version)
@@ -62,14 +62,17 @@ def measured(command: str, version: str) -> bool | None:
 
 
 def note(kind: str, executable: str | None) -> str | None:
-    """What the Models page says of the version a provider of this kind last ran on."""
+    """What the Models page says of the version a provider of this kind last ran on, or None."""
     command = KINDS.get(kind) or ("agy" if kind == "agy_cli" else None)
     return _said.get((command, executable or "")) if command else None
 
 
 async def checked(client):
-    """The client to run instead of `client` (a CLI about to work with tools of its own): itself,
-    or its talker where its version was not measured and its first request went unanswered."""
+    """The client to run instead of `client` (a CLI about to work with tools of its own).
+    That is `client` itself, or its talker where its version was not measured and its first request
+    went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
+    before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
+    collaborate, and the Models page says it cannot open sub-agents."""
     command = client.command
     if command == "copilot":
         return await _copilot(client, (command, client._executable or ""))
@@ -116,9 +119,11 @@ async def checked(client):
 
 
 async def _copilot(client, whose: tuple[str, str]):
-    """Copilot by what its own `status.get` says, as KOLONİ starts it: a protocol KOLONİ speaks
-    on a version measured with it (protocol 3), or with KOLONİ's hook (4), runs natively; any
-    other - one that does not say too - runs the old way, and the Models page says why."""
+    """Copilot by what its own `status.get` says, as KOLONİ starts it: itself or its talker.
+    It runs natively on a protocol KOLONİ speaks (`PROTOCOLS`: 3 or 4) when the version was
+    measured with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Any
+    other, including one that does not say its version or protocol, runs the old way, and the
+    Models page says why."""
     told = await client._status()
     version, protocol = told.get("version"), told.get("protocolVersion")
     if not isinstance(version, str) or not version.strip() or type(protocol) is not int:
@@ -147,10 +152,10 @@ async def _copilot(client, whose: tuple[str, str]):
 
 
 async def _shakes(client) -> bool:
-    """Whether it answers its protocol's first request, started with its run's line in an
-    empty folder (no project of anyone's, so none of a project's hooks), and ended after.
-    What it answers is kept nowhere: it can say whose account it is. TimeoutError past
-    SECONDS."""
+    """Whether the CLI answers its protocol's first request.
+    It is started with its run's line in an empty folder (no project of anyone's, so none of a
+    project's hooks) and ended after. What it answers is kept nowhere: it can say whose account it
+    is. Raises TimeoutError past `SECONDS`."""
     workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
     process = job = drained = None
     try:
@@ -180,7 +185,10 @@ async def _shakes(client) -> bool:
 
 
 async def _answer(command: str, stdout: asyncio.StreamReader) -> bool:
-    """Whether its answer to the first request is the one its run goes on from."""
+    """Whether the CLI's answer to the first request is the one its run goes on from.
+    For Codex that is a response with id 1 that holds a result; for Claude Code a control response
+    to request "init" with subtype success and `hooks_applied` true. False if the output ends
+    first."""
     async for raw in stdout:
         try:
             told = _dict(json.loads(raw))
