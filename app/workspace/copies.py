@@ -1341,10 +1341,11 @@ def kept(
 
 
 def forget(runtime_root: Path, name: str) -> None:
-    """A copy is thrown away: what it was made from goes first, so that a folder that
-    cannot be deleted right now is never taken for work that was kept."""
+    """A copy is thrown away: what it was made from goes first, so that a folder that cannot be
+    deleted right now is never taken for work that was kept. Never through a link or a junction."""
     with contextlib.suppress(OSError, ValueError):
-        os.unlink(place(runtime_root, name) / BASE_FILE)
+        if not (_is_link(held := place(runtime_root, name)) or _is_link(held.parent)):
+            os.unlink(held / BASE_FILE)
 
 
 # --- deleting -------------------------------------------------------------------------
