@@ -190,6 +190,8 @@ class Proof:
     always: set[tuple[str, str]] = field(default_factory=set)
     looked_none: bool = False
     no_look: bool = False
+    # Slice 3a: the end's question for a test command "asked", its answer "read"; "none": no tests.
+    named_asked: str | None = None
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.

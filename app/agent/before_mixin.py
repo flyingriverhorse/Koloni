@@ -274,9 +274,11 @@ class BeforeMixin:
                 return []
             was = (project.tests_green or {}).get(key)
             said = proof_before.green_said(was, ran, skipped)
+            # (slice 3a: a green run carried from the command the Orchestrator renamed is no
+            # unchanged command's - its drop is the turn's: `FoundMixin._name_one`)
             fewer, skips = (
                 self._could_drop(session, ctx, held, run, was, ran)
-                if said and was
+                if said and was and not was.get("carried")
                 else (True, True)
             )
             ours = [one for one in said if (skips if one.startswith("Skipped") else fewer)]

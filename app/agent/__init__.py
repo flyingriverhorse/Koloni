@@ -6063,7 +6063,7 @@ class AgentRunner(
         if request.name == "recall_output":
             status, output = "succeeded", self._recall_output(ctx, args)
         elif request.name in ("run_checks", "read_status"):  # (0.1.9: the Orchestrator's own)
-            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name)
+            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name, args)
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
         elif request.name in AT_WORK_TOOLS:  # (0.1.11: beside the turn's agents)

@@ -25,6 +25,7 @@ from app.llm.providers import ask_once
 from app.shell.commands import is_allowed, rules_here
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, would_run
+from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -46,6 +47,14 @@ CI_OFFERED = (
     "a change to a workflow asks again"
 )
 CI_CHANGED = "CI commands not used: a workflow changed in this turn"
+# Slice 3a (spec §4.5): the test command the Orchestrator names - kept with the project, said.
+NAMED = "Test command named by the Orchestrator: {command}{where}"
+NAMED_CHANGED = "Test command changed by the Orchestrator: {old} → {new}{where}"
+NAMED_NONE = (
+    "The Orchestrator says this project has no tests (Settings › When the work is done: Forget it)"
+)
+NAMED_LEFT_OUT = "Not taken as a test command: {what} - {why}"
+YOURS_HERE = "your own test command on the project map stands for that folder"
 LOOK_FAILED = "Could not look for a test command: {why}"
 LOOK_SECONDS = 60  # (within a watched turn's wait for its end check)
 LOOK_ASK = (
@@ -87,12 +96,12 @@ class FoundMixin:
         def kept(folder: str, one: dict) -> TestRun:
             # Option A (22 Nov): a save is no leave of the user's - it runs as theirs only under
             # an Always rule: this chat's, or the one said on its card in any chat (`always`).
-            return TestRun(
-                one["command"],
-                folder,
-                bool(one.get("always")) or is_allowed(one["command"], rules),
-                saved=True,
+            # One the Orchestrator named never does (slice 3a): Always on its card moves it to
+            # the map, the user's own (`_always_kept`).
+            mine = one.get("from") != "orchestrator" and (
+                bool(one.get("always")) or is_allowed(one["command"], rules)
             )
+            return TestRun(one["command"], folder, mine, saved=True)
 
         runs = [
             kept(run.cwd, saved[key])
@@ -103,9 +112,13 @@ class FoundMixin:
         ran = {test_found.folder_key(run.cwd) for run in runs}
         runs += [kept(folder, one) for folder, one in saved.items() if folder not in ran]
         runs += self._parts_guessed(root, found, {run.cwd for run in runs})
-        if not runs and not off and (adopted := self._agents_test(ctx, held)) is not None:
+        none = any(not run.command for run in runs)  # (the Orchestrator said: no tests)
+        if none or held.named_asked == "none":
+            held.named_asked = "none" if none else None
+        runs = [run for run in runs if run.command]
+        if not runs and not off and not none and (adopted := self._agents_test(ctx, held)):
             runs = [adopted]
-        if not runs and not off:
+        if not runs and not off and not none:
             runs = await self._look_for_tests(ctx, held, root, found)
         return runs
 
@@ -478,12 +491,98 @@ class FoundMixin:
     @staticmethod
     def _no_runs_row(held: "Proof") -> Row:
         """Where nothing was run: no test in the project (the look said so), no command and no
-        model to look for one, or no command."""
+        model to look for one, the Orchestrator said there are none, or no command."""
         return proof.row(
             "tests",
             "not_run",
-            NO_TESTS_HERE if held.looked_none else NO_LOOK if held.no_look else proof.NO_COMMAND,
+            NO_TESTS_HERE
+            if held.looked_none
+            else NO_LOOK
+            if held.no_look
+            else NAMED_NONE
+            if held.named_asked == "none"
+            else proof.NO_COMMAND,
         )
+
+    def _tests_named(self: "AgentRunner", ctx: Ctx, tests: object) -> list[Row]:
+        """Slice 3a (spec §4.5): the test commands the Orchestrator named, as data
+        (`test_found.named`) - each taken kept as the project's for its folder (`_name_one`), an
+        empty list as "no tests" at the root -, and their rows: what was left out and why, and
+        each command named or changed."""
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            root = project.root_path if project is not None else None
+        if root is None:
+            return []
+        taken, left = test_found.named(tests, Path(root))
+        rows = [
+            proof.row("found", "note", NAMED_LEFT_OUT.format(what=what, why=why))
+            for what, why in left
+        ]
+        for command, folder in taken or ([("", ".")] if tests == [] else []):
+            rows += self._name_one(ctx, command, folder)
+        return rows
+
+    def _name_one(self: "AgentRunner", ctx: Ctx, command: str, folder: str) -> list[Row]:
+        """One named command kept for its folder ("": no tests there) in place of what KOLONİ
+        kept there, its Always too - but never over the user's own command on the map, and
+        nothing where it is kept already. The old command's last green run goes with the change,
+        marked carried (`BeforeMixin._green`: a drop against it is the turn's), in the same
+        write; the folder's key set alone, as `_found_saved` sets it. Its row ([] for "no
+        tests": the tests' own row says it)."""
+        key = test_found.folder_key(folder)
+        where = "" if key == "." else f" in {folder}/"
+        entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            if project is None:
+                return []
+            if (project_map.ROOT if key == "." else f"{folder}/") in (project.test_commands or {}):
+                what = test_found.what_of(command) if command else "no tests"
+                return [
+                    proof.row("found", "note", NAMED_LEFT_OUT.format(what=what, why=YOURS_HERE))
+                ]
+            was = {
+                test_found.folder_key(at): one for at, one in (project.tests_found or {}).items()
+            }
+            old = (was.get(key) or {}).get("command")
+            if old == command:
+                return []
+            green = dict(project.tests_green or {})
+            cwd = _green_cwd(green, old, key) if old else None
+            pid = project.id
+            _keys_normalized(session, project)
+            session.execute(
+                update(Project)
+                .where(Project.id == pid)
+                .values(
+                    tests_found=func.json_set(
+                        Project.tests_found, f'$."{key}"', func.json(json.dumps(entry))
+                    )
+                )
+            )
+            if cwd is not None and command:
+                carried = {**green[f"{cwd} {old}"], "carried": True}
+                project.tests_green = {**green, f"{cwd} {command}": carried}
+            session.commit()
+        self._project_changed(ctx, pid)
+        if not command:
+            return []
+        said = NAMED_CHANGED.format(old=old, new=command, where=where) if old else None
+        return [proof.row("found", "note", said or NAMED.format(command=command, where=where))]
+
+
+def _green_cwd(green: dict, command: str, key: str) -> str | None:
+    """The folder, as it is written there, of the last green run of `command` in the folder `key`
+    (`BeforeMixin._green` keeps it as "<folder> <command>"); None: none."""
+    return next(
+        (
+            at[: -len(command) - 1]
+            for at in green
+            if at.endswith(f" {command}") and test_found.folder_key(at[: -len(command) - 1]) == key
+        ),
+        None,
+    )
 
 
 def _keys_normalized(session, project: Project) -> None:

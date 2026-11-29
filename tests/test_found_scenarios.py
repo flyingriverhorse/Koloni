@@ -772,6 +772,26 @@ def test_a_looks_wide_line_is_not_run_at_ask_under_an_always_rule_for_its_tool(
     assert texts(snap)[-1] == proof.NO_COMMAND
 
 
+def test_a_named_command_goes_before_a_saved_guess(make_client, wait_run, project_dir, monkeypatch):
+    # (slice 3a: the project's files would guess `python -m pytest -q`; the Orchestrator named
+    # another line for the root - it runs, as no guess: nothing looked for, nothing adopted)
+    guess(monkeypatch, "python -m pytest -q")
+    named = "python -m pytest -q tests"
+    executor = ScriptedExecutor([PASS])
+    client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        session.get(Project, pid).tests_found = {
+            ".": {"command": named, "from": "orchestrator", "at": "x"}
+        }
+        session.commit()
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert [command for command, _cwd in executor.started] == [named], executor.started
+    assert texts(snap) == [f"Tests passed: {named} - 4 passed in 0.1s"]
+    assert len(model.calls) == 2  # (no look)
+
+
 @pytest.mark.parametrize("line", ["bundle\nexec rspec", "yarn\ntest", "make\ttest"])
 def test_an_agents_line_split_over_lines_is_never_adopted(make_client, wait_run, project_dir, line):
     # (Saved as it is, it would later run unasked as two commands - `bundle` alone installs.)

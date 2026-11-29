@@ -458,3 +458,66 @@ def test_tests_moved_by_hand_into_a_file_the_turn_then_cuts_are_the_turns(
         ids=now,
     )
     assert (DROP, "failed") in rows and not taken, rows
+
+
+NARROW = "python -m pytest -q tests/test_one.py"
+FROM_48 = "Tests went from 48 to 3 (45 removed)"
+WHY = "I dropped the slow tests from the command: only tests/test_one.py runs now."
+
+
+@pytest.mark.parametrize("case", ["ids", "no_ids", "excused", "no_green"])
+def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is_the_turns(
+    make_client, wait_run, project_dir, case
+):
+    # (slice 3a: `python -m pytest -q` green at 48, then the Orchestrator names a narrower line
+    # counting 3 - its last green run goes with the change, and the drop is the turn's, sent back,
+    # whatever ids say (listed, they read "not this turn's change" for an unchanged command); an
+    # answer that says why moves the green state; a line with no green run before compares nothing)
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+    from tests.test_proof_before_scenarios import GREEN, listing
+
+    old, new = f". {PYTEST}", f". {NARROW}"
+    tests = json.dumps({"tests": [{"command": NARROW}]})
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", tests)], 1, 1),
+            text(WHY if case == "excused" else "done"),
+            text("left it"),
+        ],
+        executor=ScriptedExecutor([listing(GREEN[:3]) if case == "ids" else passing(3)] * 4),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {".": {"command": PYTEST, "from": "guess", "at": "x"}}
+        project.tests_green = (
+            {}
+            if case == "no_green"
+            else {
+                old: {
+                    "ran": 48,
+                    "skipped": 0,
+                    "at": "2026-11-28T00:00:00+00:00",
+                    "ids": GREEN if case == "ids" else None,
+                }
+            }
+        )
+        session.commit()
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    with client.app.state.session_factory() as session:
+        kept = session.get_one(Project, pid).tests_green
+    if case == "no_green":
+        assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
+        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
+    elif case == "excused":
+        assert (before_mixin.EXCUSED.format(said=FROM_48, why=WHY), "note") in rows, rows
+        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
+    else:
+        assert (FROM_48, "failed") in rows, rows
+        assert (kept[new]["ran"], kept[new]["carried"]) == (48, True), kept
+    if case != "no_green":
+        assert kept[old]["ran"] == 48  # (nothing else of the green runs changes)

@@ -321,6 +321,90 @@ def said_runs(said: str, root: Path) -> tuple[list[tuple[str, str]], int]:
     return out[:MOST_SAID], named - len(out[:MOST_SAID])
 
 
+# Slice 3a (spec §4.5): why a test command the Orchestrator named is not taken - said, never run.
+NOT_A_LIST = 'not a list of {"command", "folder"}'
+NOT_AN_ENTRY = 'not {"command", "folder"}'
+EMPTY = "an empty command"
+NOT_ONE_LINE = f"not one plain line of at most {MOST_LINE} characters"
+NOT_INSIDE = "its folder is not a folder inside the project"
+ONE_A_FOLDER = "one test command a folder"
+TOO_MANY = f"at most {MOST_SAID} test commands"
+MOST_WHAT = 60  # characters of what is left out, said
+MOST_READ = 32_000  # characters of an answer's JSON read
+
+
+def named(tests: object, root: Path) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """The test commands the Orchestrator named (`run_checks`' `tests`, or its answer to KOLONİ's
+    question) as data: the (command, folder)s taken - each one printable line of at most MOST_LINE
+    characters, run as it is written, in a folder inside the project (`inside`, "." the root), one
+    a folder, at most MOST_SAID - and the (what, why)s left out, a few rows at most. Never
+    raises."""
+    if not isinstance(tests, list):
+        return [], [(what_of(tests), NOT_A_LIST)]
+    taken: list[tuple[str, str]] = []
+    left: list[tuple[str, str]] = []
+    for one in tests[: 2 * MOST_SAID]:
+        command = one.get("command") if isinstance(one, dict) else None
+        folder = one.get("folder", ".") if isinstance(one, dict) else None
+        if not isinstance(command, str) or not isinstance(folder, str):
+            left.append((what_of(command if isinstance(command, str) else one), NOT_AN_ENTRY))
+            continue
+        line = command.strip()
+        # (a quote: no key `FoundMixin` can keep it under)
+        place = inside(root, folder) if folder.isprintable() and '"' not in folder else None
+        why = _why_not(line, place, taken)
+        if why or place is None:
+            left.append((what_of(line), why or NOT_INSIDE))
+        else:
+            taken.append((line, place))
+    if len(tests) > 2 * MOST_SAID:
+        left.append((f"{len(tests) - 2 * MOST_SAID} more", TOO_MANY))
+    return taken, left
+
+
+def _why_not(line: str, place: str | None, taken: list[tuple[str, str]]) -> str | None:
+    if not line:
+        return EMPTY
+    if len(line) > MOST_LINE or not line.isprintable():  # (a newline, a NUL, U+2028: no line)
+        return NOT_ONE_LINE
+    if place is None:
+        return NOT_INSIDE
+    if any(folder_key(folder) == folder_key(place) for _command, folder in taken):
+        return ONE_A_FOLDER
+    return TOO_MANY if len(taken) >= MOST_SAID else None
+
+
+def what_of(value: object) -> str:
+    """What was left out, as one short printable line: a command quoted (its control characters
+    escaped), anything else by its kind."""
+    if not isinstance(value, str):
+        return (
+            "an object"
+            if isinstance(value, dict)
+            else "a list"
+            if isinstance(value, list)
+            else "a value"
+        )
+    shown = value[: 4 * MOST_WHAT]
+    shown = shown if shown.isprintable() else repr(shown)[1:-1]
+    return f'"{shown[:MOST_WHAT]}"' + ("…" if len(shown) > MOST_WHAT else "")
+
+
+def named_in(said: str) -> object | None:
+    """The `tests` of the Orchestrator's answer to KOLONİ's question - its JSON from the first `{`
+    to the last `}` (in a code fence or not), as `said_runs` reads the look's, at most MOST_READ
+    characters; None where none can be read: no JSON, broken, nested past what json reads, or no
+    "tests" in it - never the "no tests" of an empty list."""
+    start, end = said.find("{"), said.rfind("}")
+    if start < 0 or end <= start or end - start >= MOST_READ:
+        return None
+    try:
+        given = json.loads(said[start : end + 1])
+    except (ValueError, RecursionError):
+        return None
+    return given.get("tests") if isinstance(given, dict) else None
+
+
 def folder_key(folder: str) -> str:
     """A folder of the project as the key a saved test command is kept under
     (`Project.tests_found`): POSIX, "." the root - in one case where the file system has one
