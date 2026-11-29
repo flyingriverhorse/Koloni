@@ -419,7 +419,7 @@ function nextStep(all, tools = [], model = '') {
     return say('Staged and committed hello.py; the push to main is yours to decide.')
   }
   // The guide's Decided for you (0.1.11): the Orchestrator notes a choice it took without asking (note_decision), then
-  // says it. (Not a question asked of the side, not a sub-agent.)
+  // says it. (Not a question asked of the side, not a sub-agent.) (also scripts/upgrade_rehearsal.py)
   if (
     !String(messages[0].content).startsWith('You are asked one thing') &&
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -756,6 +756,7 @@ function nextStep(all, tools = [], model = '') {
       })
     }
     // Slice 86a: a plain chat is given no tool that changes files, one in a folder is; and there it reads a file of the folder.
+    // (also scripts/upgrade_rehearsal.py: one sentence and no tool, in a turn of the previous release)
     if (/what can you do here, 86a/i.test(last.content)) {
       return say(
         tools.some(tool => tool.function?.name === 'write_file')
