@@ -36,8 +36,8 @@ import httpx
 REPO = Path(__file__).resolve().parent.parent
 STAND_IN = REPO / "frontend" / "e2e" / "fake-model.mjs"
 DONE = {"completed", "failed", "cancelled", "interrupted"}
-# Each survives 0200's merge (one project: its own value) - suggest_tasks off also keeps the PO from
-# proposing tasks; spawn_max_agents is still a project's and keeps spawn_agent offered.
+# Each survives 0200's and 0201's merges (one project: its own value) - suggest_tasks off also keeps
+# the PO from proposing tasks; spawn_max_agents (a project's until 0201) keeps spawn_agent offered.
 SETTINGS = {"suggest_tasks": False, "away_minutes": 15, "spawn_max_agents": 3}
 # fake-model.mjs's two branches the rehearsal leans on: one sentence and no tool; note_decision.
 ASK = "what can you do here, 86a"
