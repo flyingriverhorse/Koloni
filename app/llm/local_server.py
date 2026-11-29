@@ -1,8 +1,9 @@
-"""The model server on this machine (slice 64): llama.cpp's llama-server, started and stopped
-only from the user's Models page - never when KOLONİ opens, never by an agent - and Start
-keeps the form's program and arguments first. It runs as its own program with the user's
-arguments as a list, never through a shell, in its own folder (where its `models\\...` paths
-are), and ends with KOLONİ."""
+"""The model server on this machine: llama.cpp's llama-server.
+It is started and stopped only from the user's Models page - never when KOLONİ opens, never by an
+agent - and Start keeps the form's program and arguments first. It runs as its own program with the
+user's arguments as a list, never through a shell, in its own folder (where its `models\\...` paths
+are), and ends with KOLONİ.
+"""
 
 import asyncio
 import contextlib
@@ -29,15 +30,20 @@ SMI_SECONDS = 5.0
 
 
 class Busy(Exception):
+    """Raised by Start where a server is already running."""
+
     pass
 
 
 class NotStarted(Exception):
+    """Raised where the server cannot be started; its message says why."""
+
     pass
 
 
 def _last(args: list[str], flag: str) -> str | None:
-    """A flag's value as llama-server reads it: the last, as `--flag value` or `--flag=value`."""
+    """A flag's value as llama-server reads it: the last, as `--flag value` or `--flag=value`.
+    None if the flag is not there."""
     found = None
     for at, arg in enumerate(args):
         if arg == flag and at + 1 < len(args):
@@ -49,14 +55,15 @@ def _last(args: list[str], flag: str) -> str | None:
 
 def port_of(args: list[str]) -> int:
     """The port it serves on: its `--port`, else 8080.
-    shortcut: asked on 127.0.0.1 whatever `--host` says, and a port given by `LLAMA_ARG_PORT`
-    is not read; read them if one is ever used."""
+    shortcut: asked on 127.0.0.1 whatever `--host` says, and a port given by `LLAMA_ARG_PORT` is not
+    read; read them if one is ever used."""
     port = _last(args, "--port") or ""
     return int(port) if port.isdigit() else 8080
 
 
 def key_of(args: list[str]) -> str | None:
-    """The key it asks for, sent with the status's questions and hidden in what it prints.
+    """The key it asks for (its `--api-key`), sent with the status's questions and hidden in what it
+    prints; None if there is none.
     shortcut: `--api-key-file` and `LLAMA_API_KEY` are not read; its model is then unknown."""
     return _last(args, "--api-key")
 
@@ -67,14 +74,16 @@ CMD_SPECIAL = set('&|<>^%!"')
 
 
 def _number(text: str) -> int | None:
+    """A number from a CSV field; None where it is not digits (`[N/A]`)."""
     text = text.strip()
     return int(text) if text.isdigit() else None
 
 
 def gpu_of(cards: str | None, apps: str | None, pid: int | None) -> dict | None:
-    """The graphics card's memory used and in all (MiB), its load (%) and the server's share
-    of the memory, from nvidia-smi's CSV; None where nothing was read, a number None where
-    it was not said (`[N/A]`: Windows' own drivers say no process's memory).
+    """The graphics card's memory used and in all (MiB), its load (%) and the server's share of the
+    memory, from nvidia-smi's CSV (`cards` for the card, `apps` for the programs, `pid` the
+    server's). None where nothing was read; a number is None where it was not said (`[N/A]`:
+    Windows' own drivers say no process's memory).
     shortcut: the first card only; add them up if a machine with two is met."""
     lines = (cards or "").strip().splitlines()
     if not lines:
@@ -116,6 +125,8 @@ class LocalServer:
             return {"executable": str(self._default), "args": list(DEFAULT_ARGS)}
 
     def save(self, executable: str, args: list[str]) -> None:
+        """Save the program and its arguments whole or not at all.
+        A half-written file would start the ready command instead."""
         # Whole or not at all: a half-written file would start the ready command instead.
         self._file.parent.mkdir(parents=True, exist_ok=True)
         part = self._file.with_suffix(".part")
@@ -124,13 +135,19 @@ class LocalServer:
 
     @property
     def running(self) -> bool:
+        """Whether a server started here is running."""
         return self._command is not None
 
     async def start(self) -> None:
+        """Start the server with the saved program and arguments.
+        Raises `Busy` where one is running and `NotStarted` (with why) where it cannot start: the
+        program is not an absolute path to a file, a .cmd or .bat would read an argument as its own,
+        or the system refused."""
         async with self._lock:
             await self._start()
 
     async def _start(self) -> None:
+        """Start the server; the caller holds the lock (see `start`)."""
         if self._command is not None:
             raise Busy
         told = self.config()
@@ -168,6 +185,7 @@ class LocalServer:
         self._reader = asyncio.create_task(self._read(command, key_of(args)), name="local-server")
 
     async def _read(self, command: ProcessCommand, key: str | None) -> None:
+        """Read its output to the end, masked, and record its exit code if it ended by itself."""
         # Always read: a full pipe would stop the server.
         mask = OutputMask([*secret_values(os.environ), *([key] if key else [])])
         async for chunk in command:
@@ -179,6 +197,7 @@ class LocalServer:
             await command.close()
 
     def _add(self, text: str) -> None:
+        """Add output text, keeping only the last MAX_OUTPUT characters."""
         self.output = (self.output + text)[-MAX_OUTPUT:]
 
     async def stop(self) -> None:
@@ -187,6 +206,7 @@ class LocalServer:
             await self._stop()
 
     async def _stop(self) -> None:
+        """End it and everything it started; nothing if not running. The caller holds the lock."""
         command, self._command = self._command, None
         if command is None:
             return
@@ -196,12 +216,18 @@ class LocalServer:
                 await asyncio.wait_for(self._reader, 10)
 
     async def restart(self) -> None:
+        """Stop and start again in one hold of the lock: no other Start comes between."""
         # One hold: no other Start comes between.
         async with self._lock:
             await self._stop()
             await self._start()
 
     async def status(self) -> dict:
+        """The server's state for the Models page.
+        It holds the saved program and arguments, the .gguf files in the program's `models` folder,
+        the state ("running", "exited" or "stopped"), the exit code, the model and window it serves,
+        its GPU use and what it printed. Only its own is asked: a server started by hand is not this
+        one, and no Stop here ends it."""
         told = self.config()
         exe = Path(told["executable"])
         folder = exe.parent / "models"
@@ -230,7 +256,8 @@ class LocalServer:
         }
 
     async def _served(self, port: int, key: str | None) -> tuple[str | None, int | None]:
-        """The model it serves and its window, as it says them; None while it loads."""
+        """The model it serves and its window, as it says them: (model, n_ctx).
+        Each is None where it does not say, as while it loads."""
         base = f"http://127.0.0.1:{port}"
         model = n_ctx = None
         unsaid = (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError)
@@ -244,12 +271,14 @@ class LocalServer:
         return model, n_ctx
 
     async def _gpu(self) -> dict | None:
+        """The card's figures and the server's share, from nvidia-smi (see `gpu_of`); None without
+        any."""
         cards = await self._ask_smi("--query-gpu=memory.used,memory.total,utilization.gpu")
         apps = await self._ask_smi("--query-compute-apps=pid,used_memory") if cards else None
         return gpu_of(cards, apps, self._pid)
 
     async def _ask_smi(self, query: str) -> str | None:
-        """What nvidia-smi says, or None: not installed, failed or too slow."""
+        """What nvidia-smi says to `query`, or None: not installed, failed or too slow."""
         program = shutil.which(self._smi)
         if program is None:
             return None
