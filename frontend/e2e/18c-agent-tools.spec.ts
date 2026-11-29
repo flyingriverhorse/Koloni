@@ -9,14 +9,9 @@ test.use({ viewport: { width: 1440, height: 900 } })
 // below is made for real - and nothing leaves the machine.
 const SEARX = MODEL_URL
 
-/** Set, or take away, the search address of every project: the specs after this one share the backend. */
+/** Set, or take away, the search address (the app's since 0.1.11): the specs after this one share the backend. */
 async function searchAddress(request: APIRequestContext, url: string) {
-  const projects: { id: string }[] = await (await request.get('/api/projects')).json()
-  for (const project of projects) {
-    expect((await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { search_url: url } })).ok()).toBe(
-      true,
-    )
-  }
+  expect((await request.patch('/api/settings', { headers: OWN, data: { search_url: url } })).ok()).toBe(true)
 }
 
 test.afterEach(async ({ request }) => {

@@ -19,6 +19,7 @@ from app.agent.ctx import Ctx
 from app.agent.words import MAX_WHY
 from app.api.usage import month_spend
 from app.db.models import Agent, Conversation, Message, Provider, Run
+from app.db.settings_models import app_settings
 from app.llm.copilot_offers import LISTED_REFUSED, offered
 from app.llm.model_client import ModelClient, ModelUnavailable, OwnStop
 from app.llm.providers import (
@@ -253,33 +254,29 @@ class TiersMixin:
             session.commit()
 
     async def _tell_budget(self: "AgentRunner", cid: str) -> None:
-        """At 80% of its monthly budget a project's desktop is told so, once a month, where
-        the user has desktop notifications on (`notify_desktop`). Never fails the turn."""
+        """At 80% of KOLONİ's monthly budget the desktop is told so, once a month, where the user
+        has desktop notifications on (`notify_desktop`) - after a turn in any chat, one with no
+        folder too. Never fails the turn."""
         with contextlib.suppress(Exception):
             month = datetime.now(UTC).astimezone().strftime("%Y-%m")
             with self._factory() as session:
-                project = self._project(session, cid)
-                if (
-                    project is None
-                    or not project.notify_desktop
-                    or project.monthly_budget is None
-                    or project.budget_told == month
-                ):
+                own = app_settings(session)
+                if not own.notify_desktop or own.monthly_budget is None or own.budget_told == month:
                     return
-                spend = month_spend(session, project)
+                spend = month_spend(session)
                 if not spend["warn"]:
                     return
                 # Told before it is shown: a failed toast loses this month's notice, and two
                 # conversations ending together may both show it - rare, and only a notice.
-                project.budget_told, title = month, f"KOLONİ — {project.name}"
+                own.budget_told = month
                 session.commit()
             used = int(spend["share"] * 100 + 1e-9)  # (0.29 * 100 is 28.999999999999996)
             least = "at least " if spend["at_least"] else ""
-            await web.show(title, f"This project has used {least}{used}% of its monthly budget")
+            await web.show("KOLONİ", f"KOLONİ has used {least}{used}% of its monthly budget")
 
     def _tell_waits(self: "AgentRunner", ctx: Ctx, asked: asyncio.Future) -> None:
         """K-bekleyen: a card or a question that starts to wait for the user (`_users_word`)
-        shows one desktop notice where the project has them on (`notify_desktop`) - those that
+        shows one desktop notice where they are on in Settings (`notify_desktop`) - those that
         start within `WAITS_SECONDS` of the first as one, none for what was answered meanwhile
         (by the user, or by the Lead for them). Never fails the turn.
         shortcut: it says who waits, not on what - a command or a question is an agent's words
@@ -289,9 +286,9 @@ class TiersMixin:
             if waiting is None:
                 with self._factory() as session:
                     project = self._project(session, ctx.cid)
-                    if project is None or not project.notify_desktop:
+                    if not app_settings(session).notify_desktop:
                         return
-                    title = f"KOLONİ — {project.name}"
+                    title = f"KOLONİ — {project.name}" if project else "KOLONİ"
                 later = self.call_later or asyncio.get_running_loop().call_later
                 later(WAITS_SECONDS, self._show_waits, ctx.cid, title)
                 waiting = self._users_awaited[ctx.cid] = []

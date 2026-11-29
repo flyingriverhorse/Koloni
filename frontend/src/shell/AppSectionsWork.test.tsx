@@ -1,10 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+// Settings › The app's When the work is done, Limits and money, Memory and web and Notifications (0.1.11: This
+// project's sections until then; How agents work and When you’re asked: AppSections.test.tsx).
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Project } from '../api/types'
 import { showExperimental } from '../test-fixtures'
-import { ProjectSettings } from './ProjectSettings'
+import { renderApp } from './appHarness'
 
 const project: Project = {
   id: 'p',
@@ -14,44 +16,23 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  search_url: null,
-  search_order: 'builtin',
-  search_agy: false,
-  notify_desktop: false,
-  turn_token_limit: null,
-  max_agents: null,
   continue_steps: 25,
-  monthly_budget: null,
   measure_command: null,
-  after_change: 'check',
-  fix_rounds: 2,
-  stronger_model: true,
-  check_kinds: {},
-  review_lines: 80,
-  review_files: 3,
-  after_change_from_off: false,
   tests_found: {},
   test_commands: {},
   memory_links: [],
-  git_commit: false,
   finish_way: null,
-  auto_notes: false,
-  day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: null,
   pass_env: null,
   held_env: [],
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
 }
 // (0.1.11: where commands run, the project map, its tests and git, what a new chat starts with, whose memory recall
-// also looks in, what runs without asking and the folder's own notes are the Project page's: ProjectPage.test.tsx.)
-const base = { project, desktopAvailable: true }
+// also looks in, Continue's steps, what runs without asking and the folder's own notes are the Project page's:
+// ProjectPage.test.tsx.)
 
 /** The page shows one section at a time: its row in the list is chosen first. */
 /** A section chosen, its More open: every field of it in sight. */
@@ -67,7 +48,7 @@ async function openMores() {
 
 test('no test command to fill in for added work: what runs is said - the sub-agent’s own tests (0.1.7); the commit of what is taken is set here, sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^When the work is done/)
   expect(screen.queryByLabelText('Test before adding')).toBeNull()
   const said = screen.getByText(
@@ -100,7 +81,7 @@ test('no test command to fill in for added work: what runs is said - the sub-age
   unmount()
   // What is set is shown; left alone it is not sent.
   onSave.mockClear()
-  render(<ProjectSettings {...base} project={{ ...project, git_commit: true }} onSave={onSave} />)
+  renderApp(onSave, { git_commit: true })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -118,7 +99,7 @@ test('After a change saves after_change', async () => {
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave, { fix_rounds: 2 })
   await choose(/^When the work is done/)
   const box = screen.getByLabelText('After a change')
   expect(box).toHaveValue('check')
@@ -148,7 +129,7 @@ test('S11: Then a stronger model is on, and saves off', async () => {
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave, { fix_rounds: 2 })
   await choose(/^When the work is done/)
   const box = screen.getByRole('checkbox', { name: /Then a stronger model/ })
   expect(box).toBeChecked()
@@ -161,7 +142,7 @@ test('S11: Then a stronger model is on, and saves off', async () => {
 })
 
 test('the old Finish only when the tests pass switch is gone', async () => {
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
+  renderApp(vi.fn())
   await choose(/^When the work is done/)
   expect(screen.queryByRole('checkbox', { name: /Finish only when the tests pass/ })).toBeNull()
 })
@@ -177,11 +158,10 @@ test('a project moved from the old switch says so once', async () => {
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const moved = { ...project, after_change: 'nothing' as const, after_change_from_off: true }
-  render(<ProjectSettings {...base} project={moved} onSave={vi.fn()} />)
+  renderApp(vi.fn(), { after_change: 'nothing', after_change_from_off: true })
   await choose(/^When the work is done/)
   expect(screen.getByTestId('after-change-from-off')).toHaveTextContent(
-    'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change here.',
+    'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change.',
   )
   expect(screen.getAllByText(/You had turned off/)).toHaveLength(1)
   // (Chosen otherwise, it says nothing of the old switch.)
@@ -191,7 +171,7 @@ test('a project moved from the old switch says so once', async () => {
 
 test('where a search goes is set here, and only what was changed is sent', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Notifications/)
   // (0.1.10: no notification address - the desktop alone.)
   expect(screen.queryByLabelText('Notification address')).not.toBeInTheDocument()
@@ -202,13 +182,7 @@ test('where a search goes is set here, and only what was changed is sent', async
   expect(onSave).toHaveBeenLastCalledWith({ search_url: 'http://localhost:8888', search_order: 'cli' })
   unmount()
   onSave.mockClear()
-  render(
-    <ProjectSettings
-      {...base}
-      project={{ ...project, search_url: 'http://localhost:8888', search_order: 'cli' }}
-      onSave={onSave}
-    />,
-  )
+  renderApp(onSave, { search_url: 'http://localhost:8888', search_order: 'cli' })
   await choose(/^Memory and web/)
   expect(screen.getByLabelText('Search address (SearXNG)')).toHaveValue('http://localhost:8888')
   await userEvent.clear(screen.getByLabelText('Search address (SearXNG)'))
@@ -219,12 +193,12 @@ test('where a search goes is set here, and only what was changed is sent', async
 test('agy searches only where the box is ticked, which says why it is a risk; it is sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   // (0.1.8: agy is experimental - offered with experimental CLIs shown, or where already ticked.)
-  const hidden = render(<ProjectSettings {...base} onSave={onSave} />)
+  const hidden = renderApp(onSave)
   await choose(/^Memory and web/)
   expect(screen.queryByLabelText(/^Let agy search too/)).not.toBeInTheDocument()
   hidden.unmount()
   showExperimental()
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Memory and web/)
   const box = await screen.findByLabelText(/^Let agy search too/)
   expect(box).not.toBeChecked()
@@ -238,7 +212,7 @@ test('agy searches only where the box is ticked, which says why it is a risk; it
   expect(onSave).toHaveBeenCalledWith({ search_agy: true })
   unmount()
   onSave.mockClear()
-  render(<ProjectSettings {...base} project={{ ...project, search_agy: true }} onSave={onSave} />)
+  renderApp(onSave, { search_agy: true })
   await choose(/^Memory and web/)
   expect(screen.getByLabelText(/^Let agy search too/)).toBeChecked()
   // Left as it is, nothing is sent: there is nothing to save.
@@ -248,7 +222,7 @@ test('agy searches only where the box is ticked, which says why it is a risk; it
 
 test('the desktop notification is set here, and sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Notifications/)
   const desktop = screen.getByLabelText(/^Show a desktop notification/)
   expect(desktop).not.toBeChecked()
@@ -258,7 +232,7 @@ test('the desktop notification is set here, and sent only when changed', async (
   unmount()
   // What is set is shown, and taking the box off is sent as that.
   onSave.mockClear()
-  render(<ProjectSettings {...base} project={{ ...project, notify_desktop: true }} onSave={onSave} />)
+  renderApp(onSave, { notify_desktop: true })
   await choose(/^Notifications/)
   await userEvent.click(screen.getByLabelText(/^Show a desktop notification/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -266,20 +240,13 @@ test('the desktop notification is set here, and sent only when changed', async (
 })
 
 test('where the system shows no desktop notification the box is off and says so; one that is on can be taken off', async () => {
-  const { unmount } = render(<ProjectSettings {...base} desktopAvailable={false} onSave={vi.fn()} />)
+  const { unmount } = renderApp(vi.fn(), {}, { desktopAvailable: false })
   await choose(/^Notifications/)
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeDisabled()
   expect(screen.getByText('A desktop notification is not available on this system.')).toBeInTheDocument()
   unmount()
   const onSave = vi.fn().mockResolvedValue(undefined)
-  render(
-    <ProjectSettings
-      {...base}
-      desktopAvailable={false}
-      project={{ ...project, notify_desktop: true }}
-      onSave={onSave}
-    />,
-  )
+  renderApp(onSave, { notify_desktop: true }, { desktopAvailable: false })
   await choose(/^Notifications/)
   await userEvent.click(screen.getByLabelText(/^Show a desktop notification/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -288,7 +255,7 @@ test('where the system shows no desktop notification the box is off and says so;
 
 test('a limit on a turn’s tokens is set and taken away here, says what it cannot count, and takes nothing but a whole number', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Limits and money/)
   const field = screen.getByLabelText('Stop the work on a message over this many tokens')
   expect(field).toHaveValue('')
@@ -316,7 +283,7 @@ test('a limit on a turn’s tokens is set and taken away here, says what it cann
   unmount()
   // One that is set is shown; left as it is, it is not sent; emptied, it is taken away.
   onSave.mockClear()
-  render(<ProjectSettings {...base} project={{ ...project, turn_token_limit: 200000 }} onSave={onSave} />)
+  renderApp(onSave, { turn_token_limit: 200000 })
   await choose(/^Limits and money/)
   expect(screen.getByLabelText('Stop the work on a message over this many tokens')).toHaveValue('200000')
   // Left as it is, nothing is sent: there is nothing to save.
@@ -328,14 +295,14 @@ test('a limit on a turn’s tokens is set and taken away here, says what it cann
 
 test('a successful save keeps the page open, with what another section has not saved yet', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^Memory/)
   await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ turn_token_limit: 5000 })
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+  expect(screen.getByRole('form', { name: 'Limits and money' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Memory/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
   expect(screen.getByLabelText(/^Note what the work found, by itself/)).toBeChecked()
@@ -343,7 +310,7 @@ test('a successful save keeps the page open, with what another section has not s
 
 test('noting what a turn found is switched here, says what it costs and that nothing goes into the core by itself; sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Memory/)
   const box = screen.getByLabelText(/^Note what the work found, by itself/)
   expect(box).not.toBeChecked()
@@ -376,7 +343,7 @@ test('noting what a turn found is switched here, says what it costs and that not
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ auto_notes: true })
   unmount()
-  render(<ProjectSettings {...base} project={{ ...project, auto_notes: true }} onSave={onSave} />)
+  renderApp(onSave, { auto_notes: true })
   await choose(/^Memory/)
   await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -387,22 +354,27 @@ test('noting what a turn found is switched here, says what it costs and that not
 
 const rows = () => screen.getAllByRole('button').filter(button => button.classList.contains('conv-row'))
 
-test('the list has the four sections of Settings › This project (0.1.10: by job, and fewer; 0.1.11: This folder is the Project page, How agents work and When you’re asked The app’s), by name, in a navigable list', () => {
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  expect(screen.getByRole('navigation', { name: 'Project settings sections' })).toBeInTheDocument()
+test('the list has the app’s sections - This project’s four after How agents work and When you’re asked (0.1.11) - by name, in a navigable list', () => {
+  renderApp(vi.fn())
+  expect(screen.getByRole('navigation', { name: 'App settings sections' })).toBeInTheDocument()
   expect(rows().map(row => row.textContent)).toEqual([
+    'How agents work',
+    'When you’re asked',
     'When the work is done',
     'Limits and money',
     'Memory and web',
     'Notifications',
+    'Agents',
+    'Voice',
+    'Your data',
   ])
-  // The page opens on the first.
+  // It opens on the first.
   expect(rows()[0]).toHaveAttribute('aria-current', 'true')
 })
 
 test('a chosen section alone is shown, each field under its label as before', async () => {
-  render(<ProjectSettings {...base} desktopAvailable onSave={vi.fn()} />)
-  // (0.1.11: How agents work and When you’re asked are The app’s, AppSections.test.tsx)
+  renderApp(vi.fn())
+  // (How agents work and When you’re asked: AppSections.test.tsx; Continue's steps: the Project page)
   const fields: [RegExp, (string | RegExp)[]][] = [
     [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
     [/^Memory and web/, [/^Note what the work found, by itself/, 'Search address (SearXNG)', 'Otherwise search with']],
@@ -410,9 +382,8 @@ test('a chosen section alone is shown, each field under its label as before', as
     [
       /^Limits and money/,
       [
-        'At most this many agents at work in this project',
+        'At most this many agents at work',
         'Agents at the same time',
-        'Continue gives this many more steps',
         'Stop the work on a message over this many tokens',
       ],
     ],
@@ -429,7 +400,7 @@ test('a chosen section alone is shown, each field under its label as before', as
 
 test('a section’s Save sends that section alone; a change elsewhere waits where it is, marked as not saved', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   expect(screen.queryByText('not saved')).toBeNull()
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
@@ -445,8 +416,7 @@ test('a section’s Save sends that section alone; a change elsewhere waits wher
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(onSave).toHaveBeenCalledWith({ notify_desktop: true })
-  // The project as saved comes back: that section's mark goes, its line says so; the other's change is still there.
-  rerender(<ProjectSettings {...base} project={{ ...project, notify_desktop: true }} onSave={onSave} />)
+  // The settings as saved come back: that section's mark goes, its line says so; the other's change is still there.
   expect(screen.getByRole('button', { name: /^Notifications/ })).not.toHaveTextContent('not saved')
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveTextContent('not saved')
   await choose(/^Limits and money/)
@@ -457,9 +427,9 @@ test('a section’s Save sends that section alone; a change elsewhere waits wher
 
 test('a value that cannot be sent is marked as not saved, and keeps only its own section from saving', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^Limits and money/)
-  await userEvent.type(screen.getByLabelText('At most this many agents at work in this project'), 'lots')
+  await userEvent.type(screen.getByLabelText('At most this many agents at work'), 'lots')
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
@@ -469,7 +439,7 @@ test('a value that cannot be sent is marked as not saved, and keeps only its own
 })
 
 test('the list and then the fields are reached in turn by the keyboard, each “why” on the way', async () => {
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
+  renderApp(vi.fn(), {}, { section: 'checks' })
   for (const row of rows()) {
     await userEvent.tab()
     expect(row).toHaveFocus()
@@ -480,9 +450,9 @@ test('the list and then the fields are reached in turn by the keyboard, each “
   await userEvent.tab()
   expect(screen.getByLabelText('After a change')).toHaveFocus()
   // A section is chosen from the keyboard too.
-  // (the field's ⓘ, then the last row: 0.1.11, This folder is the Project page)
-  for (let i = 0; i < 2; i++) await userEvent.tab({ shift: true })
-  expect(rows()[3]).toHaveFocus()
+  // (the field's ⓘ, then the last row and back to Notifications)
+  for (let i = 0; i < 5; i++) await userEvent.tab({ shift: true })
+  expect(rows()[5]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()
 })
@@ -490,7 +460,7 @@ test('the list and then the fields are reached in turn by the keyboard, each “
 test('a section whose Save is refused keeps what was said: it is not shown under another one chosen meanwhile', async () => {
   let refuse: (reason: unknown) => void = () => {}
   const onSave = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)))
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^Memory/)
   await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -505,13 +475,12 @@ test('a section whose Save is refused keeps what was said: it is not shown under
 
 test('a section saved says so beside its Save, until it is changed again', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^Memory/)
   expect(screen.getByRole('status')).toHaveTextContent('')
   await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  // The project as saved comes back.
-  rerender(<ProjectSettings {...base} project={{ ...project, auto_notes: true }} onSave={onSave} />)
+  // (The settings as saved come back: the store holds the PATCH's answer.)
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
@@ -522,7 +491,7 @@ test('a section saved says so beside its Save, until it is changed again', async
 
 test('the day’s summary is sent at a time set here; emptied, it is not sent any more', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^Notifications/)
   const at = screen.getByLabelText('Send the day’s summary at')
   expect(at).toHaveValue('')
@@ -530,30 +499,11 @@ test('the day’s summary is sent at a time set here; emptied, it is not sent an
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ day_note_at: '18:30' })
   unmount()
-  render(<ProjectSettings {...base} project={{ ...project, day_note_at: '18:30' }} onSave={onSave} />)
+  renderApp(onSave, { day_note_at: '18:30' })
   await choose(/^Notifications/)
   await userEvent.clear(screen.getByLabelText('Send the day’s summary at'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ day_note_at: null })
-})
-
-test('the first save that puts settings into the folder’s .koloni/ says so, once', async () => {
-  // (As the store does: the project as saved comes back - and now .koloni/settings.json is there.)
-  const kept = { ...project, koloni: { ...project.koloni, settings_kept: true } }
-  const onSave = vi
-    .fn()
-    .mockImplementation(async (values: Partial<Project>) =>
-      rerender(<ProjectSettings {...base} project={{ ...kept, ...values }} onSave={onSave} />),
-    )
-  const { rerender } = render(<ProjectSettings {...base} onSave={onSave} />)
-  await choose(/^Memory and web/)
-  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(screen.getByRole('status')).toHaveTextContent(/^Saved in \.koloni\/ in this folder \(kept in git\)$/)
-  // Once: kept there already, a save is only saved.
-  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'builtin')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/)
 })
 
 // --- 22c: another project's memory --------------------------------------------------------------
@@ -571,12 +521,12 @@ test('After a change names the test command you set for a part, then what KOLON�
   )
   const saved = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-22T16:00:00' })
   // (the root part set to no test; web's named one is not run - yours is; a dot folder keeps its dot)
-  const parts = {
+  const parts: Project = {
     ...project,
     test_commands: { './': '', 'web/': 'npm test', '.tools/': 'make check' },
     tests_found: { '.': saved('python -m pytest -q'), WEB: saved('npm run all') },
   }
-  render(<ProjectSettings {...base} project={parts} onSave={vi.fn()} />)
+  renderApp(vi.fn(), {}, { project: parts })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(named by the Orchestrator\), related tests first/,
@@ -595,15 +545,13 @@ test('After a change names a command the Orchestrator named as its, and its word
             : { paths: [], more: 0, partial: false }) as never,
   )
   const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const { unmount } = render(
-    <ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('make test') } }} onSave={vi.fn()} />,
-  )
+  const { unmount } = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('make test') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
   )
   unmount()
-  render(<ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('') } }} onSave={vi.fn()} />)
+  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); a change over/,
@@ -623,7 +571,7 @@ test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () 
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave, { fix_rounds: 2 })
   await choose(/^When the work is done/)
   const box = screen.getByLabelText('Fix rounds')
   expect(box).toHaveValue('2')
@@ -638,7 +586,7 @@ test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () 
   expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 10 })
 })
 
-test('k-canli-016: Fix rounds Until it passes - a project’s null - is chosen and saved as "until"', async () => {
+test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and saved as "until"', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
@@ -650,9 +598,7 @@ test('k-canli-016: Fix rounds Until it passes - a project’s null - is chosen a
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const { unmount } = render(
-    <ProjectSettings {...base} project={{ ...base.project, fix_rounds: null }} onSave={onSave} />,
-  )
+  const { unmount } = renderApp(onSave, { fix_rounds: null })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('Fix rounds')).toHaveValue('until')
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
@@ -661,7 +607,7 @@ test('k-canli-016: Fix rounds Until it passes - a project’s null - is chosen a
     ),
   )
   unmount()
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave, { fix_rounds: 2 })
   await choose(/^When the work is done/)
   await userEvent.selectOptions(screen.getByLabelText('Fix rounds'), 'until')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -680,7 +626,7 @@ test('Check by kind of work: on by default but Pages and A test for the change; 
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^When the work is done/)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(
@@ -721,7 +667,7 @@ test('Check by kind of work: Pages and A test for the change, off unless ticked,
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
+  const { unmount } = renderApp(onSave)
   await choose(/^When the work is done/)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/375, 768 and 1280 px/)
@@ -731,7 +677,7 @@ test('Check by kind of work: Pages and A test for the change, off unless ticked,
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true, test: true } })
   unmount()
-  render(<ProjectSettings {...base} project={{ ...project, check_kinds: { ui: true, test: true } }} onSave={onSave} />)
+  renderApp(onSave, { check_kinds: { ui: true, test: true } })
   await choose(/^When the work is done/)
   const again = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(within(again).getByRole('checkbox', { name: 'Pages' })).toBeChecked()
@@ -750,7 +696,7 @@ test('Check by kind of work: Config is on, said, and unticking it saves check_ki
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^When the work is done/)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/JSON, YAML and TOML files that parse/)
@@ -772,7 +718,7 @@ test('Check by kind of work: Scripts is on, said, and unticking it saves check_k
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^When the work is done/)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(
@@ -796,7 +742,7 @@ test('Check by kind of work: Code style and types is on, said, and unticking it 
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  render(<ProjectSettings {...base} onSave={onSave} />)
+  renderApp(onSave)
   await choose(/^When the work is done/)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/ruff, eslint, tsc and mypy where it has them/)

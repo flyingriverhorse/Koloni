@@ -169,7 +169,7 @@ def test_a_switched_off_kind_is_said_not_checked(make_client, wait_run, guide):
     cid, run_id = begin(client, guide, check_kinds={"docs": False})
     snap = wait_run(client, cid, run_id)
     assert told(model) == 0
-    assert "Not checked: documents switched off for this project" in texts(snap)
+    assert "Not checked: documents switched off in Settings" in texts(snap)
 
 
 def test_a_project_that_never_ticked_pages_says_its_page_was_not_checked(
@@ -182,7 +182,7 @@ def test_a_project_that_never_ticked_pages_says_its_page_was_not_checked(
     )
     cid, run_id = begin(client, guide, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
-    assert "Not checked: pages switched off for this project" in texts(snap), texts(snap)
+    assert "Not checked: pages switched off in Settings" in texts(snap), texts(snap)
 
 
 def test_mixed_code_and_docs_turn_has_both_lines(make_client, wait_run, guide):

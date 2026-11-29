@@ -1,14 +1,10 @@
 import { expect, test, type Page } from './fixtures'
-import { OWN, openFreshConversation, shot } from './helpers'
+import { openFreshConversation, appSettings, putAppBack, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test.afterEach(async ({ request }) => {
-  // The backend is shared: the project's limit is not left for whatever runs after.
-  for (const project of await (await request.get('/api/projects')).json()) {
-    await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { max_agents: null } })
-  }
-})
+// The backend is shared: the limit (the app's since 0.1.11) is not left for whatever runs after.
+test.afterEach(async ({ request }) => putAppBack(request))
 
 /** A conversation opened from the Chats list, by its title. */
 async function open(page: Page, title: string) {
@@ -33,14 +29,12 @@ test('two conversations of one project: the limit, and the file both want', asyn
   const strip = page.getByRole('status', { name: 'Another conversation wants the same file' })
   const changes = page.getByRole('region', { name: 'Workspace' })
 
-  // The project lets one agent work at a time.
+  // KOLONİ lets one agent work at a time (all its chats together since 0.1.11).
   await openFreshConversation(page)
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
-  await settings.getByRole('button', { name: /^Limits and money/ }).click()
+  const settings = await appSettings(page, 'Limits and money')
   // (Under More limits since 0.1.10, closed until opened.)
   await settings.getByText(/^More limits/).click()
-  await settings.getByLabel('At most this many agents at work in this project').fill('1')
+  await settings.getByLabel('At most this many agents at work').fill('1')
   await settings.getByRole('button', { name: 'Save' }).click()
   // (Saved, the page stays and says so. ⚙ closes it.)
   await expect(settings.getByRole('status')).toHaveText('Saved')

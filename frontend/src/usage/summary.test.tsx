@@ -34,6 +34,7 @@ const budget = (over: Partial<Budget> = {}): Budget => ({
   over: false,
   at_least: false,
   unpriced_runs: 0,
+  currencies: ['USD'],
   ...over,
 })
 
@@ -52,7 +53,7 @@ test('the summary says what the period cost, in words; with nothing priced it sa
   expect(said({ usage: usage([]), period: '30' })).toBe('No agent ran in this period.')
 })
 
-test('the summary adds this month’s budget where the project has one - unenforced or over said so - and the plan used most', () => {
+test('the summary adds KOLONİ’s month against its budget - the currency nearest it, or over, said so - and the plan used most', () => {
   const said = (over: Partial<Parameters<typeof summarySentence>[0]>) =>
     summarySentence({ period: 'today', usage: usage([row({})]), cost: '–', ...over }).replace(/^Today .*?\. /, '')
   expect(said({ budget: budget() })).toBe('This month’s budget is 46% used.')
@@ -60,8 +61,8 @@ test('the summary adds this month’s budget where the project has one - unenfor
   expect(said({ budget: budget({ spent: 51, share: 1.02, over: true, warn: true }) })).toBe(
     'This month’s budget is 102% used: a new message asks before its work starts.',
   )
-  expect(said({ budget: budget({ spent: null, share: null, currency: null }) })).toBe(
-    'This budget is not enforced: prices are in more than one currency.',
+  expect(said({ budget: budget({ currency: 'EUR', currencies: ['EUR', 'USD'] }) })).toBe(
+    'This month’s budget is 46% used in EUR (held for each currency on its own).',
   )
   // no budget set, or every project's: not a word of it
   expect(said({ budget: budget({ budget: null, share: null }) })).toMatch(/^Today no money/)

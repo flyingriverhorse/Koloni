@@ -13,14 +13,15 @@ export class ApiError extends Error {
 }
 
 /**
- * The server's word that a turn waits for the user's - over the project's month budget (slice 55), or over the
+ * The server's word that a turn waits for the user's - over KOLONİ's month budget (slice 55; all of KOLONİ's since
+ * 0.1.11), or over the
  * limit of the provider its Lead runs on (81c) - in the words to ask with: asked, not failed. Null for anything else.
  */
 export function overWhat(err: unknown): string | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null
   // The server's own sentence, whole: a provider's name ("Budget box") is never taken for the budget.
   const said =
-    /^this project is (over this month's budget|over .+'s limit of [\d.]+ \S+ a (?:day|month) \(.+ spent (?:today|this month)\))(?: \(.*\))?(?:: say to go on over it)?$/.exec(
+    /^KOLONİ is (over this month's budget|over .+'s limit of [\d.]+ \S+ a (?:day|month) \(.+ spent (?:today|this month)\))(?: \(.*\))?(?:: say to go on over it)?$/.exec(
       err.message,
     )
   if (!said) return null

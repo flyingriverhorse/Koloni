@@ -13,8 +13,9 @@ Contract:
   refused. A CLI that works with its own tools runs as its talker (Claude Code, Codex,
   Copilot: their own tools off, in an empty folder of their own); agy, which reads with its
   own tools however it is started, is refused and says why.
-- It writes no memory, is held by no project's budget (a provider's limit still holds),
-  opens no room or comparison and adds no folder named in a message to its list.
+- It writes no memory, is held by KOLONİ's budget (Settings in one place, slice 3: the budget
+  counts every chat) and a provider's limit, opens no room or comparison and adds no folder
+  named in a message to its list.
 - `PATCH project_id` (null too) moves an idle chat from the app's own page; not while a
   turn of it runs or waits, nor once it changed files, kept a copy, or has a trigger or a
   backlog task ("taşınmasın").
@@ -425,21 +426,23 @@ def test_a_plain_chat_writes_nothing_into_any_memory(make_client, wait_run):
 # --- limits, rooms, folders named --------------------------------------------------------------
 
 
-def test_a_plain_chat_is_held_by_no_projects_budget_but_by_a_providers_limit(
+def test_a_plain_chat_is_held_by_koloni_s_budget_and_by_a_providers_limit(
     make_client, wait_run, project_dir
 ):
-    client, _model, pid, cid = began(
+    """Flipped by slice 3 of Settings in one place: the budget is KOLONİ's - a chat with no
+    folder counts toward it and is held by it, as a provider's limit holds it."""
+    client, _model, _pid, cid = began(
         make_client, project_dir, [text("a", 1_000_000, 500_000), text("b")]
     )
     turn(client, wait_run, cid)  # 10.50 USD spent in the folder
     client.put("/api/prices", json=PRICE)
-    assert client.patch(f"/api/projects/{pid}", json={"monthly_budget": 5}).status_code == 200
-    assert (
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).status_code
-        == 409
-    )
+    assert client.patch("/api/settings", json={"monthly_budget": 5}).status_code == 200
     loose = plain(client)
-    done(wait_run(client, loose, say(client, loose)))  # no folder's budget holds it
+    for chat in (cid, loose):
+        over = client.post(f"/api/conversations/{chat}/messages", json={"content": "more"})
+        assert over.status_code == 409 and "budget" in over.json()["detail"], over.text
+    assert client.patch("/api/settings", json={"monthly_budget": None}).status_code == 200
+    done(wait_run(client, loose, say(client, loose)))
     local = client.get("/api/providers").json()[0]
     assert client.patch(f"/api/providers/{local['id']}", json={"day_limit": 5}).status_code == 200
     held = client.post(

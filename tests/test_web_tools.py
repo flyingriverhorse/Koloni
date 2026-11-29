@@ -535,22 +535,21 @@ def test_a_request_left_waiting_by_a_process_that_ended_is_settled_at_the_next_s
 
 def test_where_a_search_goes_is_set_from_the_apps_own_page(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    shown = client.get("/api/projects").json()[0]
+    shown = client.get("/api/settings").json()
     assert (shown["search_url"], shown["search_order"]) == (None, "builtin")
     for body in ({"search_url": "http://localhost:8888"}, {"search_order": "cli"}):
-        assert client.patch(f"/api/projects/{pid}", json=body).status_code == 403
+        assert client.patch("/api/settings", json=body).status_code == 403
     client.headers["Origin"] = ORIGIN
     made = client.patch(
-        f"/api/projects/{pid}",
-        json={"search_url": " http://localhost:8888 ", "search_order": "cli"},
+        "/api/settings", json={"search_url": " http://localhost:8888 ", "search_order": "cli"}
     )
     assert made.status_code == 200
     shown = made.json()
     assert (shown["search_url"], shown["search_order"]) == ("http://localhost:8888", "cli")
     # left out: kept; empty: none
-    shown = client.patch(f"/api/projects/{pid}", json={"docker_network": True}).json()
+    shown = client.patch("/api/settings", json={"canary": False}).json()
     assert shown["search_url"] == "http://localhost:8888"
-    shown = client.patch(f"/api/projects/{pid}", json={"search_url": ""}).json()
+    shown = client.patch("/api/settings", json={"search_url": ""}).json()
     assert shown["search_url"] is None
     # (0.1.10: the notification address is gone - one sent by an older page is not kept.)
     old = client.patch(f"/api/projects/{pid}", json={"notify_url": "https://hooks.example.com/x"})
@@ -570,10 +569,10 @@ def test_an_address_that_cannot_be_asked_is_refused_without_being_repeated(
     client, project_dir, body
 ):
     client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    refused = client.patch(f"/api/projects/{pid}", json=body)
+    client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    refused = client.patch("/api/settings", json=body)
     assert refused.status_code == 422 and "SECRET-PW" not in refused.text
-    assert client.get("/api/projects").json()[0]["search_url"] is None
+    assert client.get("/api/settings").json()["search_url"] is None
 
 
 # --- a turn nobody watches ---------------------------------------------------------------
@@ -826,13 +825,13 @@ def test_with_the_network_off_the_desktop_still_shows(
 
 def test_the_desktop_is_set_from_the_apps_own_page(client, project_dir, monkeypatch):
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["notify_desktop"] is False
-    assert client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 403
+    client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    assert client.get("/api/settings").json()["notify_desktop"] is False
+    assert client.patch("/api/settings", json={"notify_desktop": True}).status_code == 403
     client.headers["Origin"] = ORIGIN
-    shown = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).json()
+    shown = client.patch("/api/settings", json={"notify_desktop": True}).json()
     assert shown["notify_desktop"] is True
-    shown = client.patch(f"/api/projects/{pid}", json={"notify_desktop": False}).json()
+    shown = client.patch("/api/settings", json={"notify_desktop": False}).json()
     assert shown["notify_desktop"] is False
     assert client.get("/api/projects/nobody").status_code == 404
 

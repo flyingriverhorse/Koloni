@@ -1,5 +1,8 @@
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, settled, shot, setProject } from './helpers'
+import { OWN, contrasts, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-rol-cogul: a recipe's role step draws "at most 2" Coders. In a run the Lead splits the work in two, a Coder a part, in one
 // reply - both open at once, the step is done once both are, and the strip says "Coder ×2"; the editor's step says "At most 2".

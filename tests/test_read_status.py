@@ -103,7 +103,7 @@ def test_it_reads_what_waits_and_what_was_done_of_its_own_project_alone(client, 
         '"alpha review"',  # (at "done?")
         '"koloni/alpha", 3 commits',  # (a branch, its commits on record)
         '"alpha decided?" -> "Yes"; why: "the tests need it"',  # (a decision)
-        "Spent this month:",
+        "Spent this month, all of KOLONİ:",
     ):
         assert one in said, (one, said)
     assert "bravo" not in said and "alpha" not in read(client, b)
@@ -179,6 +179,18 @@ def test_turns_with_no_price_are_said_never_a_made_up_zero():
     assert status_now._money(found) == "at least 0.00 USD (2 turns with no price)"
     assert status_now._money({"spent": 1.5, "currency": "USD", "unpriced_runs": 0}) == "1.50 USD"
     assert status_now._money({"spent": None}) is None  # (prices in several currencies)
+
+
+def test_with_prices_in_several_currencies_the_one_nearest_the_budget_is_said(
+    client, tmp_path, monkeypatch
+):
+    pid, _cid = chat(client, tmp_path / "a")
+    month = {"spent": 20.0, "currency": "EUR", "currencies": ["EUR", "USD"], "budget": 15.0}
+    monkeypatch.setattr(status_now, "month_spend", lambda session: {**month, "share": 4 / 3})
+    assert (
+        "Spent this month, all of KOLONİ: 20.00 EUR, of a budget of 15.00 (133%); the budget is "
+        "held for each of EUR and USD on its own, EUR nearest it."
+    ) in read(client, pid)
 
 
 def test_a_side_of_a_comparison_is_refused_it(two, project_dir):  # noqa: F811

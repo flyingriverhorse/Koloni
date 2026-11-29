@@ -1,5 +1,7 @@
-"""Slice 56: the day's summary sent at a time the user set, once a day, by the project's own
-notification path; and the numbers said in words by a model, on the user's own click."""
+"""Slice 56: the day's summary sent at a time the user set, once a day, by the desktop
+notification path - one time for every project since Settings in one place, slice 3, a summary for
+each project that had a turn that day; and the numbers said in words by a model, on the user's own
+click."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -8,9 +10,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.api import day as day_api
-from app.api import projects as projects_api
+from app.api import settings as settings_api
 from app.api.board import waiting_in
-from app.db.models import FileChange
+from app.db.models import Conversation, FileChange, Run
 from app.llm.model_client import ModelUnavailable
 from app.nights.clock import local_day
 from app.toolbox import web
@@ -33,7 +35,18 @@ def a_desktop(monkeypatch):
 def utc_clock(monkeypatch):
     """Switching the time on counts "yesterday" by the app's clock; these tests' clock is
     UTC, so between local and UTC midnight the two days would differ."""
-    monkeypatch.setattr(projects_api, "local_day", lambda moment, zone=None: local_day(moment, UTC))
+    monkeypatch.setattr(settings_api, "local_day", lambda moment, zone=None: local_day(moment, UTC))
+
+
+def a_turn_at(client, pid, moment):
+    """A turn on record in a chat of the project at `moment` (UTC): the summary is sent only for a
+    project that had a turn that day."""
+    with client.app.state.session_factory() as session:
+        chat = Conversation(project_id=pid)
+        session.add(chat)
+        session.flush()
+        session.add(Run(conversation_id=chat.id, status="completed", created_at=moment))
+        session.commit()
 
 
 def midnight_of(run):
@@ -70,21 +83,22 @@ def words(client, pid, cid):
 
 
 def test_the_time_is_the_users_own_and_needs_a_way_to_send(make_client, project_dir):
-    client, _model, pid, _cid = began(make_client, project_dir, [])
+    client, _model, _pid, _cid = began(make_client, project_dir, [])
+    url = "/api/settings"
     # nowhere to send it yet: said, not kept
-    assert client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"}).status_code == 422
-    assert client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 200
-    assert client.patch(f"/api/projects/{pid}", json={"day_note_at": "25:00"}).status_code == 422
+    assert client.patch(url, json={"day_note_at": "18:00"}).status_code == 422
+    assert client.patch(url, json={"notify_desktop": True}).status_code == 200
+    assert client.patch(url, json={"day_note_at": "25:00"}).status_code == 422
     del client.headers["Origin"]  # an agent's command against the app's address
-    assert client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"}).status_code == 403
+    assert client.patch(url, json={"day_note_at": "18:00"}).status_code == 403
     client.headers["Origin"] = ORIGIN
-    saved = client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"}).json()
+    saved = client.patch(url, json={"day_note_at": "18:00"}).json()
     assert saved["day_note_at"] == "18:00"
     # the desktop switched off while the time stays: nowhere to send it again, so not kept
-    gone = client.patch(f"/api/projects/{pid}", json={"notify_desktop": False})
+    gone = client.patch(url, json={"notify_desktop": False})
     assert gone.status_code == 422 and "empty the summary's time" in gone.json()["detail"]
-    assert client.get(f"/api/projects/{pid}").json()["notify_desktop"]
-    both = client.patch(f"/api/projects/{pid}", json={"notify_desktop": False, "day_note_at": None})
+    assert client.get(url).json()["notify_desktop"]
+    both = client.patch(url, json={"notify_desktop": False, "day_note_at": None})
     assert both.status_code == 200 and both.json()["day_note_at"] is None
 
 
@@ -111,8 +125,11 @@ def test_the_note_goes_once_a_day_after_its_time(make_client, wait_run, project_
     assert "1 turn" in message and "0 failed" in message and "cost –" in message
     look(at(today, 23, 0, midnight))  # once a day
     assert len(sent) == 1
-    look(at(today + 1, 18, 0, midnight))  # the next day: its own day, counted from its own midnight
-    assert len(sent) == 2 and "0 turns" in sent[1][1]
+    look(at(today + 1, 18, 0, midnight))  # the next day had no turn: no "0 turns" summary
+    assert len(sent) == 1
+    a_turn_at(client, pid, at(today + 2, 9, 0, midnight).replace(tzinfo=None))
+    look(at(today + 2, 18, 0, midnight))  # a day with a turn: its own day, from its own midnight
+    assert len(sent) == 2 and "today: 1 turn," in sent[1][1]
 
 
 def test_a_day_the_app_was_closed_all_evening_is_sent_late_once_and_counts_only_that_day(
@@ -163,6 +180,9 @@ def test_notes_switched_on_again_send_no_late_note_of_a_day_they_were_off(
         session.commit()
     assert client.patch(f"/api/projects/{pid}", json={"day_note_at": None}).status_code == 200
     assert client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"}).status_code == 200
+    # (turns yesterday and today: the day it was off is not sent late all the same)
+    a_turn_at(client, pid, (MIDNIGHT - timedelta(hours=6)).replace(tzinfo=None))
+    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
     sent: list[str] = []
 
     async def post(title, message):
@@ -178,6 +198,7 @@ def test_notes_switched_on_again_send_no_late_note_of_a_day_they_were_off(
 def test_a_failed_send_is_not_tried_again_every_few_seconds(make_client, project_dir, monkeypatch):
     client, _model, pid, _cid = began(make_client, project_dir, [], notify_desktop=True)
     client.patch(f"/api/projects/{pid}", json={"day_note_at": "08:00"})
+    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
     tries = []
 
     async def down(title, message):
@@ -194,6 +215,7 @@ def test_a_failed_send_is_not_tried_again_every_few_seconds(make_client, project
 def test_a_slow_address_never_holds_the_clock(make_client, project_dir, monkeypatch):
     client, _model, pid, _cid = began(make_client, project_dir, [], notify_desktop=True)
     client.patch(f"/api/projects/{pid}", json={"day_note_at": "08:00"})
+    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
     held = asyncio.Event()  # bound to the app's loop where it is first waited on
     reached = []
 
@@ -221,13 +243,10 @@ def test_one_project_that_cannot_be_counted_keeps_no_other_from_its_note(
     other = tmp_path / "other"
     other.mkdir()
     second = client.post("/api/projects", json={"root_path": str(other)}).json()["id"]
+    on = {"notify_desktop": True, "day_note_at": "08:00"}
+    assert client.patch("/api/settings", json=on).status_code == 200
     for project in (pid, second):
-        assert (
-            client.patch(
-                f"/api/projects/{project}", json={"notify_desktop": True, "day_note_at": "08:00"}
-            ).status_code
-            == 200
-        )
+        a_turn_at(client, project, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
     sent = []
 
     async def post(title, message):
@@ -411,7 +430,7 @@ def test_over_the_budget_the_words_wait_for_the_users_word(make_client, wait_run
     before = len(model.calls)
     refused = words(client, pid, cid)
     assert refused.status_code == 409
-    assert refused.json()["detail"].startswith("this project is over this month's budget")
+    assert refused.json()["detail"].startswith("KOLONİ is over this month's budget")
     assert len(model.calls) == before  # nothing was asked
     going = client.post(
         f"/api/projects/{pid}/day/words",
@@ -437,3 +456,30 @@ def test_a_model_that_does_not_answer_says_whose_and_what_to_do(
     assert said.status_code == 502
     told = said.json()["detail"]
     assert "isn't answering" in told and "fast tier on the Models page" in told
+
+
+def test_one_time_sends_a_summary_for_each_project_that_had_a_turn(
+    make_client, project_dir, tmp_path, monkeypatch
+):
+    """O3: the app's one time is every project's - each with a turn that day gets its own
+    summary, titled with its name; a quiet project gets none."""
+    client, _model, pid, _cid = began(make_client, project_dir, [])
+    names = {pid: client.get(f"/api/projects/{pid}").json()["name"]}
+    for name in ("busy", "quiet"):
+        (tmp_path / name).mkdir()
+        made = client.post("/api/projects", json={"root_path": str(tmp_path / name)}).json()
+        names[made["id"]] = made["name"]
+    busy, quiet = list(names)[1:]
+    on = {"notify_desktop": True, "day_note_at": "08:00"}
+    assert client.patch("/api/settings", json=on).status_code == 200
+    for project in (pid, busy):
+        a_turn_at(client, project, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+    sent: list[str] = []
+
+    async def post(title, message):
+        sent.append(title)
+
+    monkeypatch.setattr(web, "show", post)
+    looker(client)(at(0, 9))
+    assert sorted(sent) == sorted(f"KOLONİ — {names[one]}" for one in (pid, busy))
+    assert names[quiet] not in " ".join(sent)

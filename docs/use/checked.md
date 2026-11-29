@@ -7,7 +7,7 @@ writes it from its own records, not from the model's words, and no model is aske
 
 It works the same for every model and CLI.
 
-![The Checked section under an answer: Tests passed: python check.py - 2 passed; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off for this project](../images/checked-section.png)
+![The Checked section under an answer: Tests passed: python check.py - 2 passed; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off for this project - taken before 0.1.11; the app says "switched off in Settings" now](../images/checked-section.png)
 
 [![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
@@ -77,7 +77,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
   answer.
 
-**Settings › This project › When the work is done › After a change** turns it on or off for the
+**Settings › The app › When the work is done › After a change** turns it on or off for the
 project:
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
@@ -86,7 +86,7 @@ project:
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
 
-![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More](../images/settings-checks.png)
+![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More - taken before 0.1.11, when these were under This project; they are under The app now](../images/settings-checks.png)
 
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
@@ -346,13 +346,13 @@ of the project itself that is missing are the code, never the environment. What 
 as data apart from the end of the output, KOLONİ's own words outside both. Another runner's failing
 tests are not read: the end of its output names them.
 
-How often is **Settings › This project › When the work is done › Fix rounds** - one count with the
+How often is **Settings › The app › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:
 
 - **Until it passes** (the default): it goes back while each round makes progress. It stops - and
   says why - where a round changed nothing (the same tests failing, or the same blocking findings
   by who found them and the file each names, two rounds in a row), at the turn's token limit or
-  the project's monthly budget, or after 20 rounds at most: "Sent back to fix: round 3 (until it
+  KOLONİ's monthly budget, or after 20 rounds at most: "Sent back to fix: round 3 (until it
   passes, 3 failing → 1)", "Stopped after round 4: no progress in two rounds - you decide (Fix
   it)". An answer to a round that changes nothing is no progress either.
 - **1 to 10**: at most that many rounds; after them the turn ends, and the section says "Still
@@ -493,8 +493,8 @@ Rounds stopped by the turn's token limit or the budget are not handed on, and a 
 stopped so tries no tier more. Each tier
 tries at most once a turn, and its model's use is always said: "Handed to `model` (Strongest)
 after 2 rounds by `model`". A tier whose provider is over its limit is skipped ("Strongest
-skipped: over its limit"), and none is tried where the project's month budget or the turn's
-token limit is spent. Switch it off in **Settings › This project › When the work is done › Then a
+skipped: over its limit"), and none is tried where KOLONİ's monthly budget or the turn's
+token limit is spent. Switch it off in **Settings › The app › When the work is done › Then a
 stronger model**; then the work waits after the first model's rounds.
 
 Before the stronger model's rounds, KOLONİ looks at what is not this turn's: a flaky test and one
@@ -629,9 +629,9 @@ after 1 fix rounds: you decide (Fix it)", and work in a copy is not taken in (se
 did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
 draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
 1,000 slides - outside the project, an XML file that declares a DTD or entities in any encoding, a
-CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › This project
+CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › The app
 › When the work is done › Check by kind of work**; then its line says "Not checked: slides switched off
-for this project". Where the turn ended before the check, or changed such a file after it, the
+in Settings". Where the turn ended before the check, or changed such a file after it, the
 section says so instead of an old result. On the canvas, the Checks node shows each kind as one
 line: "documents · 2 ✓ · 1 ✗".
 
@@ -661,9 +661,9 @@ PowerShell, its scripts are said as not checked.
 
 ### Pages
 
-Off unless you tick **Pages** in **Settings › This project › When the work is done › Check by kind of
-work** (since 0.1.10; a project where you had ticked it keeps it). Unticked, a turn that wrote a
-page says "Not checked: pages switched off for this project". Ticked, a changed web page
+Off unless you tick **Pages** in **Settings › The app › When the work is done › Check by kind of
+work** (since 0.1.10; since 0.1.11 one switch for every project). Unticked, a turn that wrote a
+page says "Not checked: pages switched off in Settings". Ticked, a changed web page
 (`.html`) is opened in KOLONİ's own headless Chrome or Edge - the browser the
 agents' browser tools use, on this machine, never out on the internet - at 375, 768 and 1280 px
 (a phone, a tablet, a desktop). Console errors and a page wider than the screen (it scrolls
@@ -758,9 +758,9 @@ out. A text's opacity (its own or a parent's), its shadow, an outline drawn by a
 
 ## A test for the change
 
-Off unless you tick **A test for the change** in **Settings › This project › When the work is done ›
+Off unless you tick **A test for the change** in **Settings › The app › When the work is done ›
 Check by kind of work** (since 0.1.10). Unticked, a turn that changed code and no test says "Not
-checked: a test for the change switched off for this project". Ticked, it is asked under **Test
+checked: a test for the change switched off in Settings". Ticked, it is asked under **Test
 and review** and **Tests only** alike. A turn that changed source code (a script of a language: `.py`, `.ts`, `.go`, ...) and no test
 is asked, once, for a test: "Not the end yet: `a.py` changed and no test did." The Orchestrator
 has one written - by an agent that writes code, or itself; for a bug fix, first a test that fails
@@ -813,7 +813,7 @@ Lines a test could run but none did go to the Reviewer, as data: "New lines no t
 
 ## The review
 
-![The Checked section of a reviewed change: Tests passed: python check.py - 2 passed; Review: Reviewer (Local · fake-qwen) - MERGE, no findings; Not checked: a test for the change switched off for this project](../images/checked-review.png)
+![The Checked section of a reviewed change: Tests passed: python check.py - 2 passed; Review: Reviewer (Local · fake-qwen) - MERGE, no findings; Not checked: a test for the change switched off for this project - taken before 0.1.11; the app says "switched off in Settings" now](../images/checked-review.png)
 
 Under **Test and review**, once the tests pass, a change of more than **80 lines** or **3 files** of code,
 config or screens - or one that touches security - is looked over by the **Reviewer**, an agent
@@ -1188,7 +1188,7 @@ the Orchestrator's window, whose record holds the runs.
 | – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's, on the [Project page](project-page.md#tests-and-git). |
 | – Were failing before this turn: `files` (from CI: `command`) | A lint, format or type check failed only on files the turn did not change, and each of its findings is there on the old code too. Not sent back. |
 | – Sent back to fix: round 3 (until it passes, 3 failing → 1) | Until it passes: the rounds sent back, and how many failed at the first and fail now. |
-| ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or the project's monthly budget. ("Still on hold after round 4: …" where a review's hold stood.) |
+| ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or KOLONİ's monthly budget. ("Still on hold after round 4: …" where a review's hold stood.) |
 | – `model`'s rounds stopped: no progress in two rounds | Until it passes, a stronger model's round left the same tests failing. |
 | – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of the project's Fix rounds; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
 | ✗ Still failing after 1 fix rounds: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
@@ -1212,7 +1212,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✓ `file`: 3 links, all found · `file`: 120 rows × 4 columns · `file`: 12 slides, 3 with notes | A document, diagram, data file or deck KOLONİ checked and found right. |
 | ✗ `file`: link to `target` not found · edge `id` points at nothing · rows 3, 7 have 2 fields, not 4 · slide 2 is empty | A problem in what the turn wrote: sent back as a fix round while Fix rounds are left. |
 | – `file`: … - so before this turn | A problem the file already had - the same complaint on a line of the same text, where a line added above moved it: said, not sent back. The same complaint on a line the turn wrote is the turn's. |
-| – Not checked: `kind` switched off for this project | Its kind is off in Check by kind of work. |
+| – Not checked: `kind` switched off in Settings | Its kind is off in Check by kind of work. |
 | ✓ `page`: no console errors at 375, 768, 1280 px | A page the turn changed, opened in KOLONİ's own browser at each width. |
 | ✗ `page`: 2 console errors at 375 px - `first` · `page`: wider than the screen at 375 px | A page that logs errors, or scrolls sideways: sent back as a fix round. |
 | ✗ `page`: 2 images without alt text · 1 buttons, links or fields with no name … | The page is hard to use with a screen reader: sent back as a fix round. |

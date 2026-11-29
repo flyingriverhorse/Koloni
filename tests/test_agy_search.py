@@ -153,13 +153,12 @@ async def _none():
     return None
 
 
-def test_a_project_lets_agy_search_only_from_the_apps_own_page(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get("/api/projects").json()[0]["search_agy"] is False
-    assert client.patch(f"/api/projects/{pid}", json={"search_agy": True}).status_code == 403
+def test_agy_search_is_let_only_from_the_apps_own_page(client):
+    assert client.get("/api/settings").json()["search_agy"] is False
+    assert client.patch("/api/settings", json={"search_agy": True}).status_code == 403
     client.headers["Origin"] = ORIGIN
-    assert client.patch(f"/api/projects/{pid}", json={"search_agy": True}).json()["search_agy"]
-    assert client.patch(f"/api/projects/{pid}", json={"docker_network": True}).json()["search_agy"]
+    assert client.patch("/api/settings", json={"search_agy": True}).json()["search_agy"]
+    assert client.patch("/api/settings", json={"canary": False}).json()["search_agy"]
 
 
 @pytest.mark.parametrize("allowed", [False, True])

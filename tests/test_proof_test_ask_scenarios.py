@@ -86,7 +86,7 @@ def test_a_project_with_the_box_off_is_not_asked(make_client, wait_run, project_
     assert asked(model) == 0
     assert texts(snap) == [
         "Tests passed: python check.py - 4 passed in 0.1s",
-        "Not checked: a test for the change switched off for this project",
+        "Not checked: a test for the change switched off in Settings",
     ]
 
 

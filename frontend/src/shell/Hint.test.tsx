@@ -13,7 +13,7 @@ import { memoryRecord, projectMemory, toolCall } from '../test-fixtures'
 import { MemoryPage } from '../memory/MemoryPage'
 import { useApp } from '../state/store'
 import { Hint } from './Hint'
-import { ProjectSettings } from './ProjectSettings'
+import { renderApp } from './appHarness'
 
 test('a short explanation behind ⓘ: shown while hovered, kept by a click or a key, closed by Esc - the hint only - a click elsewhere or its button', async () => {
   const panelHeard = vi.fn()
@@ -71,49 +71,31 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  search_url: null,
-  search_order: 'builtin',
-  search_agy: false,
-  notify_desktop: false,
-  turn_token_limit: null,
-  max_agents: null,
   continue_steps: 25,
-  monthly_budget: null,
   measure_command: null,
-  after_change: 'check',
-  fix_rounds: 2,
-  stronger_model: true,
-  check_kinds: {},
-  review_lines: 80,
-  review_files: 3,
-  after_change_from_off: false,
   tests_found: {},
   test_commands: {},
   memory_links: [],
-  git_commit: false,
   finish_way: null,
-  auto_notes: false,
-  day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: null,
   pass_env: null,
   held_env: [],
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
 }
 
 test('a note with a hint loses nothing: its first sentence stands, the rest is behind ⓘ, and its field points at both for its description', async () => {
-  render(<ProjectSettings project={project} desktopAvailable onSave={vi.fn()} />)
-  // (The settings are a page of sections, one shown at a time: the section is chosen first.)
-  const sections = screen.getAllByRole('button').filter(button => button.classList.contains('conv-row'))
+  renderApp(vi.fn(), {}, { project })
+  // (The settings are a page of sections, one shown at a time: the section is chosen first - This project's four, the
+  // app's since 0.1.11.)
+  const sections = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications'].map(name =>
+    screen.getByRole('button', { name: new RegExp(`^${name}`) }),
+  )
   await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
-  const field = screen.getByLabelText('At most this many agents at work in this project')
-  const first = screen.getByText('Counted over all of this project’s conversations together.')
+  const field = screen.getByLabelText('At most this many agents at work')
+  const first = screen.getByText('Counted over all of KOLONİ’s chats together.')
   const rest = screen.getByText(
     /^When that many are at work, a new agent .* The Chats list shows which chats are at work\.$/,
   )
@@ -123,7 +105,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // the button that opens it - closed as well as open (e2e/31 holds the browser to that).
   expect(field).toHaveAttribute('aria-describedby', `${first.id} ${rest.id}`)
   expect(field).toHaveAccessibleDescription(
-    /^Counted over all of this project’s conversations together\. When that many are at work, .* holds no slot\. The Chats list shows which chats are at work\.$/,
+    /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* holds no slot\. The Chats list shows which chats are at work\.$/,
   )
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
@@ -139,7 +121,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   ]
   const warned = new Set<RegExp>()
   let hinted = 0
-  expect(sections).toHaveLength(4) // (0.1.11: How agents work and When you’re asked are The app’s)
+  expect(sections).toHaveLength(4)
   for (const section of sections) {
     await userEvent.click(section)
     const hints = Array.from(document.querySelectorAll('.hint-bubble'))
@@ -317,7 +299,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       )
     },
     [
-      /Its runs then show no cost on Usage and count nothing in a project’s budget\./,
+      /Its runs then show no cost on Usage and count nothing in KOLONİ’s monthly budget\./,
       /Past it, a new message whose Orchestrator runs here asks you first, a model picked by tier is the next one of its tier, and no sub-agent is opened here./,
       /A role that always runs on one tier, or on one model, is never stepped down: your own rule wins\./,
     ],

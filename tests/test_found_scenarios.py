@@ -71,7 +71,8 @@ def test_forget_it_tells_each_chat_of_the_project_as_a_save_does(client, project
         lambda cid, type, payload: sent.append((cid, type, payload)),
     )
     assert (
-        client.patch(f"/api/projects/{pid}", json={"fix_rounds": 3}, headers=OWN).status_code == 200
+        client.patch(f"/api/projects/{pid}", json={"continue_steps": 9}, headers=OWN).status_code
+        == 200
     )
     assert sent == []  # (another setting: the page that set it has it)
     assert (

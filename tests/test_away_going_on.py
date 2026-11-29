@@ -396,7 +396,7 @@ def test_over_the_months_budget_no_going_on_turn_starts(
     (row,) = waiting(client, done["id"])
     assert decide(client, done["id"], row["id"], "run").status_code == 200
     job = until(lambda: (j := night(client, pid)["jobs"][0])["state"] == "waits" and j)
-    assert job["why"] == "The project is over its month's budget."
+    assert job["why"] == "KOLONİ is over its month's budget."
     until(lambda: [r["status"] for r in chat(client, cid)["runs"]] == ["completed", "cancelled"])
 
 

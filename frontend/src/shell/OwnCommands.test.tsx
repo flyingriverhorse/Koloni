@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { OwnCommand, Role } from '../api/types'
+import type { OwnCommand, Project, Role } from '../api/types'
 import { useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
 import { appSettings } from '../test-fixtures'
@@ -88,7 +88,13 @@ test('The app’s How agents work lists it under More, with no Save of the secti
   useSettings.setState({ settings: appSettings })
   useApp.setState({ ownCommands: [command('a'), command('b')] })
   render(
-    <AppSections section="agents" onSection={vi.fn()} levels={sections => <nav>{sections}</nav>} projectId="p">
+    <AppSections
+      section="agents"
+      onSection={vi.fn()}
+      levels={sections => <nav>{sections}</nav>}
+      project={{ id: 'p', tests_found: {}, test_commands: {} } as unknown as Project}
+      desktopAvailable
+    >
       {null}
     </AppSections>,
   )

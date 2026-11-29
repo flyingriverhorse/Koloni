@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
-import type { Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
 import { useAfterChange, useForget } from './AfterChange'
 import { useCheckKinds } from './CheckKinds'
-import { fromOf, Legend, Marked, More, part, Row, Said } from './part'
+import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { doneSaid } from './said'
 import { USUAL } from './usual'
 
@@ -17,19 +17,20 @@ const COMMIT_REST =
   'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
 
 /**
- * This project › When the work is done (Checks and git before 0.1.10): what KOLONİ checks after a turn that changed
- * code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full auto), and whether the
- * work is offered as a git commit; under More, the checks by kind of work. (0.1.11: the test command KOLONİ found, the
- * measure command and how a team's finished branch reaches yours are the Project page's: `useTestsAndGit`.)
+ * The app › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what KOLONİ checks after
+ * a turn that changed code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
+ * auto), and whether the work is offered as a git commit; under More, the checks by kind of work. `project`: the open
+ * chat's, whose test commands the words name. (The test command KOLONİ found, the measure command and how a team's
+ * finished branch reaches yours are the Project page's: `useTestsAndGit`.)
  */
-export function useChecks(project: Project) {
-  const [gitCommit, setGitCommit] = useState(project.git_commit)
-  const after = useAfterChange(project)
-  const kinds = useCheckKinds(project)
-  const patch = {
+export function useChecks(settings: AppSettings, project: Project | null) {
+  const [gitCommit, setGitCommit] = useField(settings.git_commit)
+  const after = useAfterChange(settings, project)
+  const kinds = useCheckKinds(settings)
+  const patch: AppSettingsPatch = {
     ...after.patch,
     ...kinds.patch,
-    ...(gitCommit !== project.git_commit && { git_commit: gitCommit }),
+    ...(gitCommit !== settings.git_commit && { git_commit: gitCommit }),
   }
   const now = { ...after.now, git_commit: gitCommit }
   return part(
@@ -49,7 +50,7 @@ export function useChecks(project: Project) {
         Orchestrator named the card waits for your Run the test, and while you are away such a one never runs them.
       </p>
       <h3>How the work reaches git</h3>
-      <Marked from={fromOf(gitCommit, project.git_commit, USUAL.git_commit)}>
+      <Marked from={fromOf(gitCommit, settings.git_commit, USUAL.git_commit)}>
         <label className="choice">
           {/* Named as it was, by all of its note: a browser leaves a closed hint out of a name, and would add its button’s name to it. */}
           <input

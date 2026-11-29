@@ -644,24 +644,15 @@ def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_clien
         headers = {"Origin": origin} if origin else {}
         root = {"path": "./", "command": "python -m pytest -q"}
         assert client.put(test, json=root, headers=headers).status_code == status
-    for change in (
-        {"git_commit": True},
-        {"measure_command": " python measure.py "},
+    for url, change in (
+        ("/api/settings", {"git_commit": True}),
+        (f"/api/projects/{pid}", {"measure_command": " python measure.py "}),
     ):  # (K-evrim: it is run, too)
-        assert client.patch(f"/api/projects/{pid}", json=change).status_code == 403
-        assert (
-            client.patch(
-                f"/api/projects/{pid}", json=change, headers={"Origin": "http://evil.example"}
-            ).status_code
-            == 403
-        )
-        assert (
-            client.patch(
-                f"/api/projects/{pid}", json=change, headers={"Origin": ORIGIN}
-            ).status_code
-            == 200
-        )
-    kept = client.get("/api/projects").json()[0]
+        assert client.patch(url, json=change).status_code == 403
+        evil = {"Origin": "http://evil.example"}
+        assert client.patch(url, json=change, headers=evil).status_code == 403
+        assert client.patch(url, json=change, headers={"Origin": ORIGIN}).status_code == 200
+    kept = {**client.get("/api/projects").json()[0], **client.get("/api/settings").json()}
     parts = client.get(f"/api/projects/{pid}/map").json()["parts"]
     assert next(part["test"] for part in parts if part["path"] == "./") == "python -m pytest -q"
     assert kept["git_commit"] is True and kept["measure_command"] == "python measure.py"

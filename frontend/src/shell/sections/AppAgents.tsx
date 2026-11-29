@@ -112,22 +112,10 @@ function WholeRow({
 const TREE_HINT =
   'For every project: knowledge from a repository or a folder stops before it reads more than this. A learning at work keeps what it started with.'
 
-/** Where Continue's extra steps are set: each project's. */
-function ContinueNote({ toLimits }: { toLimits?: () => void }) {
-  return (
-    <span className="choice-note">
-      Continue’s extra steps are each project’s:{' '}
-      {toLimits ? (
-        <button type="button" className="link-btn" onClick={toLimits}>
-          This project › Limits and money
-        </button>
-      ) : (
-        'This project › Limits and money'
-      )}
-      .
-    </span>
-  )
-}
+/** Where Continue's extra steps are set: each project's, on its Project page (0.1.11). */
+const CONTINUE_NOTE = (
+  <span className="choice-note">Continue’s extra steps are each project’s: its Project page, under Limits.</span>
+)
 
 /** "Answer in" as it is sent: spaces once between its words, "auto" in any case as ''. */
 const tidied = (text: string) => (/^auto$/i.test(text.trim()) ? '' : text.trim().replace(/ +/g, ' '))
@@ -136,11 +124,11 @@ const isLanguage = (sent: string) => sent === '' || (sent.length <= 40 && /^\p{L
 
 /**
  * Settings › The app › Agents: what holds in every project - the language agents write in, when a chat is compacted;
- * under More limits (closed unless asked open, each time with a new count: the project's link to the step limit) how
+ * under More limits (closed until opened) how
  * many steps an agent may take and how long a turn nobody watches may go; then, each kept as it is changed, whether
  * experimental features are offered and the model KOLONİ's judges ask.
  */
-export function AppAgents({ toLimits, moreAsked }: { toLimits?: () => void; moreAsked?: number }) {
+export function AppAgents() {
   const [readError, setReadError] = useState<string | null>(null)
   const language = useAnswerIn(setReadError)
   const compaction = useWhole('/compaction', 'compact_at', 50, 95, setReadError)
@@ -234,7 +222,7 @@ export function AppAgents({ toLimits, moreAsked }: { toLimits?: () => void; more
           high={95}
           why="For every project: once an agent’s context passes this much of its model’s window, the older part is summarised before its next step."
         />
-        <More label="More limits" count={usual.length} set={set} bad={usual.some(([one]) => one.bad)} asked={moreAsked}>
+        <More label="More limits" count={usual.length} set={set} bad={usual.some(([one]) => one.bad)}>
           <WholeRow
             id="max-steps"
             usual={25}
@@ -243,7 +231,7 @@ export function AppAgents({ toLimits, moreAsked }: { toLimits?: () => void; more
             low={5}
             high={200}
             why="For every project: the most model steps one sub-agent takes on a job before it stops. A team’s coordinator gets more for its recipe’s steps; a role’s own limit, where lower, still holds. The Orchestrator counts no steps: it stops when it goes round in circles, or at the Lead role’s own limit if you set one."
-            also={<ContinueNote toLimits={toLimits} />}
+            also={CONTINUE_NOTE}
           />
           <WholeRow
             id="stuck-minutes"

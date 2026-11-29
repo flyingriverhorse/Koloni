@@ -360,13 +360,13 @@ def test_the_budget_spent_stops_the_queue(make_client, project_dir, gate, monkey
     cid = do_in_chat(client, pid, [a, b]).json()["conversation_id"]
     gate.wait_partial()
     over = "over this month's budget (2.00 of 1.00 USD)"
-    monkeypatch.setattr(backlog, "over_budget", lambda session, project, chat=None: over)
+    monkeypatch.setattr(backlog, "over_budget", lambda session, chat=None: over)
     gate.release()
     until(lambda: lines(client, cid))
     assert task(client, a)["status"] == "review" and task(client, b)["status"] == "todo"
     assert task(client, b)["place"] is None and len(turns(client, cid)) == 1
     assert lines(client, cid) == [
-        f"The To-do queue stopped: the project is {over}. 1 task went back to To-do."
+        f"The To-do queue stopped: KOLONİ is {over}. 1 task went back to To-do."
     ]
 
 

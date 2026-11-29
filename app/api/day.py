@@ -166,14 +166,15 @@ def note_text(project: Project, day: dict, when: str = "today") -> str:
 
 def day_note(
     session: Session, project: Project, since: datetime, runner, until: datetime | None = None
-) -> str:
+) -> str | None:
     """The evening's text of a project's day (`Clock.day_notes` sends it); with `until`,
-    of a day that is over, sent late."""
-    return note_text(
-        project,
-        count_day(session, project, since, runner, until),
-        "yesterday (sent late: KOLONİ was closed at its time)" if until else "today",
-    )
+    of a day that is over, sent late. None: the project had no turn that day - one summary
+    time is every project's (Settings in one place, slice 3), a quiet one is not told."""
+    day = count_day(session, project, since, runner, until)
+    if not day["turns"]:
+        return None
+    when = "yesterday (sent late: KOLONİ was closed at its time)" if until else "today"
+    return note_text(project, day, when)
 
 
 def _project(session: Session, project_id: str) -> Project:
@@ -224,8 +225,8 @@ async def day_words(
     model = fast[1] if fast else would.model_id or provider.default_model
     # A request that spends: held back over the budget, or over the limit of the provider
     # asked, as a message is (own origin above).
-    if (over := over_budget(session, project, spends=[provider])) and not body.over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+    if (over := over_budget(session, spends=[provider])) and not body.over_budget:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     refused = not_listed(provider, model)
     if refused:
         raise HTTPException(409, str(refused))
@@ -254,7 +255,7 @@ async def day_words(
     client = request.app.state.providers.client(provider, model)
     try:
         model = model or (await client.info()).model_id  # as the Lead learns its own
-        # (On Usage as "KOLONİ itself", in this project's budget: K-56.)
+        # (On Usage as "KOLONİ itself", in KOLONİ's budget: K-56.)
         said, answer = await ask_own(
             request.app.state.session_factory,
             (provider.name, mode_of(provider)),

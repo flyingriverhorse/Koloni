@@ -1,7 +1,7 @@
 """Kanıtlı bitiş (proven finish, S1): a turn that changed the project does not end on the model's
 word. Where the Lead's answer would end the turn (`LoopMixin._loop_steps`, beside `_left_to_do`),
 KOLONİ runs the project's tests once on the work as it then stands, sends a failure back to the
-Orchestrator at most the project's Fix rounds (S3: a Reviewer's findings count too, `ReviewMixin`),
+Orchestrator at most the app's Fix rounds (S3: a Reviewer's findings count too, `ReviewMixin`),
 and writes under the answer what was checked and what was not - a message of role "checked"
 (`_say_checked`) - `ProofMixin`. For every provider and CLI: it took over 89m's Claude-Code-only
 Stop hook."""
@@ -42,6 +42,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.nights import away
@@ -109,7 +110,7 @@ class Proof:
     rounds: int = 0
     # The passes, as they happened (`proof.new_pass`), written with the Checked section (`passes`).
     passes: list[dict] = field(default_factory=list)
-    # S3 (decisions 14a, 19): the project's Fix rounds, read once a turn - tests and the
+    # S3 (decisions 14a, 19): the app's Fix rounds, read once a turn - tests and the
     # Reviewer's findings, one count; and why each round went back ("tests fail", "2 blocking
     # findings").
     most: int = MAX_SENT_BACK
@@ -719,7 +720,7 @@ class ProofMixin:
         """Whether the work goes back once more for `why` - counted - under the turn's Fix
         rounds: up to their number; or, until it passes (k-canli-016), while each round makes
         progress - not a failing set of its `kind` it was sent back for before (A, B, A
-        stops) -, within the turn's token limit and the project's budget, and at most `most`
+        stops) -, within the turn's token limit and KOLONİ's budget, and at most `most`
         (the ceiling). Once the
         rounds stop short of a pass they stay stopped: `held.halted`, said under the answer.
         run_checks' pass (`asked_call`) says what would go back, and counts nothing."""
@@ -746,20 +747,19 @@ class ProofMixin:
     ) -> str | None:
         """Until it passes: why no round more - a failing set its kind was sent back for before (a
         set of ids, counts, files or KOLONİ's own words, never a model's: a round that changed
-        nothing reads the same), the turn's token limit or the project's monthly budget; None:
+        nothing reads the same), the turn's token limit or KOLONİ's monthly budget; None:
         one more."""
         if failing in held.last_failing.get(kind, ()):  # (review: A, B, A is no progress either)
             return proof.NO_PROGRESS
         return self._over_limits(ctx)
 
     def _over_limits(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The turn's token limit, or the project's monthly budget, reached; None: neither."""
+        """The turn's token limit, or KOLONİ's monthly budget, reached; None: neither."""
         with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            limit = project.turn_token_limit if project is not None else None
+            limit = app_settings(session).turn_token_limit
             if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
                 return proof.TOKEN_LIMIT
-            return proof.BUDGET if over_month(session, project) else None
+            return proof.BUDGET if over_month(session) else None
 
     @staticmethod
     def _failing_tests(held: "Proof", failed: list) -> frozenset[str]:

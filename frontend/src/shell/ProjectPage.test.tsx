@@ -14,37 +14,16 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  search_url: null,
-  search_order: 'builtin',
-  search_agy: false,
-  notify_desktop: false,
-  turn_token_limit: null,
-  max_agents: null,
   continue_steps: 25,
-  monthly_budget: null,
   measure_command: null,
-  after_change: 'check',
-  fix_rounds: 2,
-  stronger_model: true,
-  check_kinds: {},
-  review_lines: 80,
-  review_files: 3,
-  after_change_from_off: false,
   tests_found: {},
   test_commands: {},
   memory_links: [],
-  git_commit: false,
   finish_way: null,
-  auto_notes: false,
-  day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: null,
   pass_env: null,
   held_env: [],
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
@@ -75,7 +54,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     within(screen.getByRole('form', { name: 'Project page' }))
       .getAllByRole('heading', { level: 3 })
       .map(one => one.textContent),
-  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
+  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Limits', 'Runs without asking'])
   // (The rules' own headings come under Runs without asking, not under Memory.)
   await userEvent.click(screen.getByRole('button', { name: 'Show the rules' }))
   const outline = within(screen.getByRole('form', { name: 'Project page' }))
@@ -267,6 +246,32 @@ test('the first save that puts settings into the folder’s .koloni/ says so, on
   await userEvent.click(screen.getByLabelText(/This machine/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(status).toHaveTextContent(/^Saved$/)
+})
+
+test('K-devam-butce: how many more steps Continue gives is the project’s, under Limits: a whole number from 1 to 200 (0.1.11)', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  render(<ProjectPage {...base} onSave={onSave} />)
+  const field = screen.getByLabelText('Continue gives this many more steps')
+  expect(field).toHaveValue('25')
+  expect(
+    screen.getByText(/What Continue gives an agent stopped at a step limit.*a fresh app step limit instead/),
+  ).toBeInTheDocument()
+  // (the step limit itself is the app's: named, with no link out of the page)
+  expect(
+    screen.getByText(/The step limit itself is the app’s: Steps an agent may take, in Settings › The app\./),
+  ).toBeInTheDocument()
+  // (left as it is, there is nothing to save: no Save)
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  for (const bad of ['', '0', '201', '2.5']) {
+    await userEvent.clear(field)
+    if (bad) await userEvent.type(field, bad)
+    expect(field).toBeInvalid()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  }
+  await userEvent.clear(field)
+  await userEvent.type(field, '40')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ continue_steps: 40 })
 })
 
 test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {
@@ -466,12 +471,6 @@ test('what the folder’s settings ask for is said in words, each part only when
     [docker, { exec_location: 'docker' }, 'run commands in Docker image saved:1'],
     [project, { docker_image: null }, 'use the Docker image none'],
     [project, { docker_network: true }, 'with network access'],
-    [project, { search_order: 'cli' }, 'search with a CLI first'],
-    [
-      project,
-      { search_order: 'builtin', docker_network: false },
-      'without network access, search with the built-in search first',
-    ],
   ]
   for (const [saved, asks, said] of cases) {
     const { unmount } = render(

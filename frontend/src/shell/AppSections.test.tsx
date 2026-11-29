@@ -1,42 +1,23 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { AppSettings } from '../api/types'
+import type { AppSettings, Project } from '../api/types'
 import { useSettings } from '../state/settings'
 import { appSettings } from '../test-fixtures'
-import { type AppSection, AppSections, type Saved } from './AppSections'
+import { renderApp as renderSections } from './appHarness'
+import { type Saved } from './AppSections'
 
-/** Settings › The app's How agents work and When you’re asked (0.1.11: every project's and chat's), as Settings shows
- *  them: `onSave` hears what each Save sends to `PATCH /api/settings`. */
+/** Settings › The app (0.1.11: every project's and chat's), as Settings shows it: `onSave` hears what each Save sends to
+ *  `PATCH /api/settings`. `projectId`: the open chat's folder (its slash commands); null, a chat with no folder. */
 function renderApp(
   onSave = vi.fn(),
   over: Partial<AppSettings> = {},
   projectId: string | null = 'p',
   more?: { section: Saved; n: number },
 ) {
-  act(() => useSettings.setState({ settings: { ...appSettings, ...over } }))
-  vi.spyOn(api, 'patch').mockImplementation(async (_path: string, body: unknown) => {
-    onSave(body)
-    return { ...useSettings.getState().settings!, ...(body as object) } as never
-  })
-  return render(<Shown projectId={projectId} more={more} />)
-}
-
-function Shown({ projectId, more }: { projectId: string | null; more?: { section: Saved; n: number } }) {
-  const [section, setSection] = useState<AppSection>(more?.section ?? 'agents')
-  return (
-    <AppSections
-      section={section}
-      onSection={setSection}
-      levels={sections => <nav aria-label="App settings sections">{sections}</nav>}
-      projectId={projectId}
-      more={more}
-    >
-      {null}
-    </AppSections>
-  )
+  const project = projectId ? ({ id: projectId, tests_found: {}, test_commands: {} } as unknown as Project) : null
+  return renderSections(onSave, over, { project, more })
 }
 
 /** A section chosen, its More open: every field of it in sight. */

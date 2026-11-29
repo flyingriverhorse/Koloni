@@ -60,12 +60,12 @@ def test_a_plain_turn_has_one_lead_agent_that_owns_its_records(make_client, wait
     assert snap["commands"][0]["agent_id"] == agent["id"]
     assert snap["file_changes"][0]["agent_id"] == agent["id"]
     assert snap["channel_messages"] == []
-    project = client.get("/api/projects").json()[0]
-    assert (
-        client.get("/api/settings").json()["spawn_approval"],
-        project["spawn_max_depth"],
-        project["spawn_max_agents"],
-    ) == ("auto", 2, 6)
+    own = client.get("/api/settings").json()
+    assert (own["spawn_approval"], own["spawn_max_depth"], own["spawn_max_agents"]) == (
+        "auto",
+        2,
+        6,
+    )
 
 
 def test_agent_events_tell_its_life(make_client, wait_run, project_dir):
@@ -187,9 +187,10 @@ def test_slice_2_data_is_carried_onto_lead_agents(tmp_path):
             conn.execute(f"SELECT agent_id FROM {table}").fetchone()[0]
             for table in ("tool_calls", "commands", "file_changes")
         ]
-        # (0.1.11: when a sub-agent asks is the app's - 0200 took the chat's own copy)
+        # (0.1.11: when a sub-agent asks and its limits are the app's - 0200 and 0202 took the
+        # chat's own copies; the app's row has the defaults)
         spawn = conn.execute(
-            "SELECT spawn_max_depth, spawn_max_agents FROM conversations"
+            "SELECT spawn_max_depth, spawn_max_agents FROM app_settings"
         ).fetchone()
     assert set(agents) == {"r1", "r2"}  # a turn that never started has no agent
     lead = agents["r1"]

@@ -347,7 +347,7 @@ def test_a_turn_whose_run_is_gone_still_has_its_proposals_announced(  # noqa: F8
 
 
 def test_over_the_months_budget_nothing_is_asked(team, project_dir, ended, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(po_mixin, "over_month", lambda session, project: "over this month's budget")
+    monkeypatch.setattr(po_mixin, "over_month", lambda session: "over this month's budget")
     client, _default, fast = team(
         [FAILED, text(ANSWER)], [po(task("Add CLI help", "the CLI help text"))]
     )

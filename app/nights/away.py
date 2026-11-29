@@ -41,6 +41,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.db.settings_models import app_settings
 from app.nights import away_branch
 from app.shapes.serialize import message_out
 from app.shell.commands import _words
@@ -128,13 +129,13 @@ def until_at(clock: str, at: datetime | None = None, zone: tzinfo | None = None)
     return (when.replace(tzinfo=zone) if zone else when.astimezone()).astimezone(UTC)
 
 
-def most_money(session: Session, project: Project, asked: float | None = None) -> float | None:
-    """`asked`, or what the month's budget has left if that is less; None: no limit."""
-    if project.monthly_budget is not None:
-        spent = month_spend(session, project)["spent"]
-        if spent is not None:
-            left = max(0.0, round(project.monthly_budget - spent, 2))
-            return left if asked is None else min(asked, left)
+def most_money(session: Session, asked: float | None = None) -> float | None:
+    """`asked`, or what the month's budget (KOLONİ's) has left if that is less - of the currency
+    nearest it, where prices are in several (`month_spend`); None: no limit."""
+    found = month_spend(session)
+    if found["budget"] is not None and found["spent"] is not None:
+        left = max(0.0, round(found["budget"] - found["spent"], 2))
+        return left if asked is None else min(asked, left)
     return asked
 
 
@@ -282,7 +283,7 @@ def go(
         kept_out=kept,
         until=until,
         started_at=now(),
-        money=most_money(session, project, money),
+        money=most_money(session, money),
         spent_before=spend(session, alive)["spent"],
     )
     session.add(night)
@@ -599,8 +600,8 @@ def go_on(session: Session, project_id: str, runner, at: datetime | None = None)
             _looked_at(session, away)
             return False
         chat = session.get(Conversation, task.conversation_id or away.conversation_id)
-        if why := over_budget(session, session.get_one(Project, project_id), chat):
-            stop(session, away, f"Stopped: the project is {why}.", runner)
+        if why := over_budget(session, chat):
+            stop(session, away, f"Stopped: KOLONİ is {why}.", runner)
             return True
         if task.conversation_id is None:
             _start(session, away, task, runner)
@@ -651,7 +652,7 @@ def _looked_at(session: Session, away: AwayRun) -> None:
         return
     _told_looked_at.add(away.id)
     project = session.get_one(Project, away.project_id)
-    if project.notify_desktop:
+    if app_settings(session).notify_desktop:
         send((project.name, f"Every To-do task was looked at. {line(session, away)}."))
 
 
@@ -663,8 +664,8 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     """A job in a new chat: as the chat gone from - its model and its level (0.1.8: the chat's
     rules hold tonight too; what nobody watching may do unasked is held to,
     `AgentRunner._night_asks`) - with the teams the user picked there. Who changes the
-    files, when a sub-agent asks and who answers while you are away are the app's
-    (`app_settings`); its sub-agent limits the project's, as any chat's (`settings_of`)."""
+    files, when a sub-agent asks, who answers while you are away and the sub-agent limits are
+    the app's (`app_settings`), as any chat's."""
     job = next(job for job in away.jobs if job.get("task_id") == task.id)
     evening = session.get_one(Conversation, away.conversation_id)
     team = session.scalar(select(Team).where(Team.name == job["team"])) if job.get("team") else None
@@ -1122,7 +1123,7 @@ def _close(
     session.add(message)
     project = session.get_one(Project, away.project_id)
     note = (project.name, f"{why or 'You are back.'} {said}.")
-    return message, note if notify and project.notify_desktop else None
+    return message, note if notify and app_settings(session).notify_desktop else None
 
 
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
@@ -1150,7 +1151,7 @@ _sending: set[asyncio.Task] = set()
 
 async def _notify(name: str, text: str) -> None:
     try:
-        await web.show(f"KOLONİ — {name}", text)
+        await web.show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
     except Exception as exc:
         log.warning(
             "a notification of %s was not sent to the desktop: %s",

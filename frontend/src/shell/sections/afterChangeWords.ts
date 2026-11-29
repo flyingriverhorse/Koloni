@@ -1,7 +1,8 @@
-import type { Project } from '../../api/types'
+import type { AppSettings, Project } from '../../api/types'
 import { whose } from './FoundTests'
 
-type Testing = Pick<Project, 'tests_found' | 'test_commands'>
+/** A project's test commands; none (a chat with no folder): the Orchestrator names one. */
+type Testing = Partial<Pick<Project, 'tests_found' | 'test_commands'>>
 
 /** Where none is known yet: the Orchestrator is asked for one (slice 3a). */
 export const FINDS_ONE = 'the test command the Orchestrator names'
@@ -49,10 +50,11 @@ export const WAITS = { detach: 60, copy: 120 }
 const minutes = (seconds: number) =>
   seconds === 60 ? '1 minute' : seconds % 60 ? `${seconds} seconds` : `${seconds / 60} minutes`
 
-/** Settings › After a change: what it does in this project now - live as the choice and Fix rounds change. */
+/** Settings › After a change: what it does now, with the open chat's project's test commands - live as the choice
+ *  and Fix rounds change. */
 export function afterChangeSaid(
-  project: Testing & Pick<Project, 'review_lines' | 'review_files'>,
-  after: Project['after_change'],
+  project: Testing & Pick<AppSettings, 'review_lines' | 'review_files'>,
+  after: AppSettings['after_change'],
   fix: number | null,
   stronger = true,
 ): string {

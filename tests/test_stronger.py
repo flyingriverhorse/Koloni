@@ -194,7 +194,7 @@ def _no_pass_rows():
         ),
         "kinds off": (
             s11.KINDS_FAILING,
-            [proof.row("ui", "note", "Not checked: pages switched off for this project"), ok],
+            [proof.row("ui", "note", "Not checked: pages switched off in Settings"), ok],
         ),
         "kinds check broke": (s11.KINDS_FAILING, [ok]),
         "tests one of two not run": (

@@ -18,6 +18,7 @@ No test touches the network: the search and the pages are stood in for.
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -334,7 +335,9 @@ def test_a_long_address_taken_off_as_the_tab_shows_it_is_not_read_again(monkeypa
     assert long not in site.asked
 
 
-def test_with_no_project_the_search_is_the_built_in_one(monkeypatch):
+def test_the_search_is_the_apps_with_a_project_or_none(monkeypatch):
+    """Settings in one place, slice 3: the app's address, order and agy - a chat with no folder
+    searched with the built-in search only before - never the paid search."""
     asked = []
 
     async def results(query, search_url, order, spent=None, agy=False, paid=True):
@@ -342,8 +345,9 @@ def test_with_no_project_the_search_is_the_built_in_one(monkeypatch):
         return "Fake", [], ""
 
     monkeypatch.setattr(web, "results", results)
-    asyncio.run(knowledge.searching(None)("pay"))
-    assert asked == [(None, "builtin", False, False)]
+    own = SimpleNamespace(search_url="http://127.0.0.1:8888", search_order="cli", search_agy=True)
+    asyncio.run(knowledge.searching(own)("pay"))
+    assert asked == [("http://127.0.0.1:8888", "cli", True, False)]
 
 
 def test_a_research_reads_pages_about_its_topic_in_no_other_language(monkeypatch, project_dir):

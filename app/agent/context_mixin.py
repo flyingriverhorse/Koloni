@@ -58,6 +58,7 @@ from app.db.models import (
     ToolCall,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, models_dev
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
@@ -462,9 +463,7 @@ NO_SUMMARISER = (
 )
 SUMMARISER_FAILED = "the request to the summariser failed: nothing was noted"
 SUMMARISER_STOPPED = "the request to the summariser was stopped before it answered"
-TURN_AT_ITS_LIMIT = (
-    "the turn had used up the project's limit on tokens: the summariser was not asked"
-)
+TURN_AT_ITS_LIMIT = "the turn had used up its limit on tokens: the summariser was not asked"
 
 # Said to a lead whose conversation's earlier turns ran on another provider or model
 # (`before`: the provider, and the model where it is known).
@@ -645,7 +644,7 @@ class ContextMixin:
         here is why nothing was noted. The app going down ends it."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            if project is None or not project.auto_notes:
+            if project is None or not app_settings(session).auto_notes:
                 return
             project_id = project.id
         self._give(ctx)
@@ -686,7 +685,7 @@ class ContextMixin:
                 project = project_of(session, conversation)
                 if project is None:  # (a plain chat has no backlog)
                     return
-                limit = project.turn_token_limit
+                limit = app_settings(session).turn_token_limit
                 if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
                     return
                 would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
@@ -752,7 +751,7 @@ class ContextMixin:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
-            limit = project.turn_token_limit
+            limit = app_settings(session).turn_token_limit
             if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
                 return {**nothing, "note": TURN_AT_ITS_LIMIT}
             would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
@@ -964,7 +963,7 @@ class ContextMixin:
 
     def _idle_after(self: "AgentRunner", ctx: Ctx, full: bool = False) -> asyncio.Event | None:
         """After a watched turn that completed, where its lead's last step sent COMPACT_AT
-        of its window or more and the turn is within its project's token limit: its older
+        of its window or more and the turn is within the token limit: its older
         part is to be summarised while the user reads, not before the next turn's first
         step. What it is made of is taken now, while the turn still holds it, built
         without handing anything over or putting anything on record (`quiet`); the work
@@ -994,8 +993,7 @@ class ContextMixin:
                 or (self._catalogued_window(session, ctx, lead.model_id) if cli else None),
             )
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
-            project = self._project(session, ctx.cid)
-            limit = project.turn_token_limit if project else None
+            limit = app_settings(session).turn_token_limit
             spent = self._turn_spent(session, ctx.run_id)[0] if limit else 0
             threshold = compact_at(session) / 100
         if limit and spent > limit:

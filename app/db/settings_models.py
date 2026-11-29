@@ -1,11 +1,9 @@
-"""The settings every project and chat shares (Settings in one place, slice 2): one row, id 1,
-beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
-`JudgeAllowed`). Migration 0200 made the row from the projects' own values: where they differed,
-`merged` says what was kept and each project's value before."""
+"""The settings every project and chat shares (Settings in one place, slices 2 and 3): one row,
+id 1, beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
+`JudgeAllowed`). Migrations 0200 and 0202 made the row from the projects' own values: where they
+differed, `merged` says what was kept and each project's value before."""
 
-from datetime import datetime
-
-from sqlalchemy import JSON, Boolean, Integer, String, false, true
+from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models import Base
@@ -40,11 +38,67 @@ class AppSettings(Base):
     # Commands see secret files as denied or empty (slices 104, 105); a planted test key (101).
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # When the work is done (Kanıtlı bitiş): after a turn that changed code, "check" (Test and
+    # review: the tests, and a look at a big or security-touching change), "tests" (Tests only) or
+    # "nothing" (`proof`); a chat may say its own (`Conversation.after_change`).
+    after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
+    # S3: how often the end check sends work back - failing tests and a Reviewer's blocking
+    # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
+    # makes progress (`proof.UNTIL_CEILING`).
+    fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
+    # S11: Then a stronger model - the fix rounds spent with a test still failing, the next
+    # stronger tier tries; off: the work waits after the first model's rounds.
+    stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Whether what was taken from a sub-agent is offered to the user for a commit of those files,
+    # where the project folder is the top of a git repository.
+    git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # S5a: which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
+    # is on, but `proof.OFF_UNLESS_TICKED` ("ui", "test"), off.
+    check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    # 89m's "Finish only when the tests pass" as it was last set (0162's carrier; None: never
+    # said), read only for `after_change_from_off`.
+    finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    # Limits and money: what this calendar month's turns may cost at the user's prices, in their
+    # currency - in every project and in chats with no folder (`app.api.usage.month_spend`); None:
+    # no budget. And the month ("2026-10") the desktop was told 80% of it is used: once a month.
+    monthly_budget: Mapped[float | None] = mapped_column(Float, default=None)
+    budget_told: Mapped[str | None] = mapped_column(String(7), default=None)
+    # The most tokens a turn's agents may report together (a question KOLONİ asked a model for the
+    # turn counts too) before no further model step of it is started. None: no limit.
+    turn_token_limit: Mapped[int | None] = mapped_column(Integer, default=None)
+    # The most agents at work at the same time in all of KOLONİ's chats together; one more is
+    # `queued` until there is room. None: no limit.
+    max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
+    # A turn's sub-agents: how many at work at once, how far the tree may grow, how many a request
+    # opens; and a discussion's tokens (None: no limit).
+    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
+    discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
+    # Memory and web: whether a fast model is asked, after each turn that completed, what it found
+    # (a request KOLONİ makes itself, `AgentRunner._note_what_it_found`); the user's own SearXNG,
+    # asked first by `web_search`, and what is tried after it ("builtin" or "cli"); whether a
+    # search may be handed to agy too (`app.llm.model_agy.AgySearch`: not held to its search tool).
+    auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    search_url: Mapped[str | None] = mapped_column(Text, default=None)
+    search_order: Mapped[str] = mapped_column(
+        String(8), default="builtin", server_default="builtin"
+    )
+    search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Notifications: whether `notify` shows on the user's desktop; the local time ("HH:MM") each
+    # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
+    notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
-    # before}}} - read by going back to 0199 only, which gives each project its own.
+    # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
+    # project its own.
     merged: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # Nothing reads it any more (Settings no longer says what `merged` kept); left for a drop.
-    merged_seen_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    @property
+    def after_change_from_off(self) -> bool:
+        """0162: Nothing because the user had turned "Finish only when the tests pass" off -
+        said in Settings, never silently."""
+        return self.finish_tests is False and self.after_change == "nothing"
 
 
 def app_settings(session) -> AppSettings:

@@ -26,6 +26,7 @@ from app.db.models import (
     Role,
     Run,
 )
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_once, mode_of
 from app.memory import knowledge, knows
@@ -415,7 +416,7 @@ class RoomsMixin:
                 and project.exec_location == "docker"
                 and (not project.docker_network)
             )
-            searching = knowledge.searching(project)
+            searching = knowledge.searching(app_settings(session))
             chosen, provider, model = self._learn_with(session, ctx, known)
             name, mode, key = provider.name, mode_of(provider), provider.api_key
         if switched := sorted(knowledge.web_tools(known) & self._off()):

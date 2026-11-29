@@ -845,7 +845,7 @@ test('Remove asks first - one of every project is taken from all of them - and a
 
 test('a learning held over the month’s budget asks to go on, as a new turn does', async () => {
   const { ApiError } = await import('../api/client')
-  const held = new ApiError(409, "this project is over this month's budget (10.50 of 10.00 USD): say to go on over it")
+  const held = new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it")
   const props = page({ onLearn: vi.fn().mockRejectedValueOnce(held).mockResolvedValue(undefined) })
   await userEvent.click(within(card('MLflow')).getByRole('button', { name: 'Learn more' }))
   expect(await screen.findByRole('group', { name: 'Over this month’s budget' })).toHaveTextContent('Learn anyway?')

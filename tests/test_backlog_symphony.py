@@ -205,5 +205,5 @@ def test_a_todo_tasks_turn_over_the_jobs_budget_stops_with_its_words(
     # 7 after the first step, 17 after the second: no third step of it is asked for.
     assert (first["status"], first["error"]) == (
         "failed",
-        "this turn used 17 tokens, over the project's limit of 10",
+        "this turn used 17 tokens, over the limit of 10",
     ), runs

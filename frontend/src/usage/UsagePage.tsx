@@ -34,9 +34,11 @@ interface Props {
   cataloguePrices?: CataloguePrice[]
   onPrice?: (price: Price) => Promise<void>
   onRemovePrice?: (modelId: string) => Promise<void>
-  /** This month's spend of the open project against its budget: shown with "This project". */
+  /** This month's spend of all of KOLONİ against its budget: shown with "All projects" (and in a chat with no folder). */
   budget?: Budget | null
-  /** Where they are set: a provider's own limit on Models, the project's budget in its settings. */
+  /** Opened at "All projects", where the budget is (its pill, its note): not "This project". */
+  allFirst?: boolean
+  /** Where they are set: a provider's own limit on Models, the budget in Settings' Limits and money. */
   onModels?: (providerId: string) => void
   onSettings?: () => void
   /** The open project's day (tek-ev §3): shown with "This project" in the Today period. */
@@ -242,12 +244,13 @@ export function UsagePage({
   onPrice,
   onRemovePrice,
   budget,
+  allFirst = false,
   onModels,
   onSettings,
   today,
   decisions,
 }: Props) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(allFirst)
   // A plain chat has no folder of its own: every one's is shown.
   const everywhere = all || !project
   const [period, setPeriod] = useState<Period>('today')
@@ -287,7 +290,8 @@ export function UsagePage({
 
   const nameOf = (projectId: string | null) =>
     projectId ? (projects.find(p => p.id === projectId)?.name ?? 'another project') : 'No folder'
-  const ours = everywhere ? null : budget
+  // (KOLONİ's, 0.1.11: under This project a project's spend never reads as its share of it.)
+  const ours = everywhere ? budget : null
   // The project's decisions in the period: beside the chats where the tables are, else under the summary.
   const decided = !everywhere && decisions?.(period)
   const ran = Boolean(usage?.by_model.length)
@@ -383,7 +387,7 @@ export function UsagePage({
           total was not reported. Where a conversation has “Orchestrator model: automatic”, the question asked for each
           message counts as one more agent, under the model that was asked. What KOLONİ asks a model outside any message
           (the day in words, a recipe’s draft, an expert’s guide, a Check that runs a CLI) shows as “KOLONİ itself”, in
-          the totals and in its project’s budget.
+          the totals and in KOLONİ’s budget.
         </p>
       </HowItWorks>
       {error && (

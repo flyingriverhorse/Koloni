@@ -209,22 +209,17 @@ def test_raising_the_limit_lets_the_waiting_agent_start_at_once(make_client, wai
     wait_run(client, a, run_a)
 
 
-def test_the_projects_limit_is_the_users_to_set_from_the_apps_own_page(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["max_agents"] is None
-    assert client.patch(f"/api/projects/{pid}", json={"max_agents": 3}).status_code == 403
+def test_the_limit_is_the_users_to_set_from_the_apps_own_page(client):
+    """KOLONİ's since slice 3 of Settings in one place: one limit for all of its chats."""
+    assert client.get("/api/settings").json()["max_agents"] is None
+    assert client.patch("/api/settings", json={"max_agents": 3}).status_code == 403
     client.headers["Origin"] = ORIGIN
-    assert client.patch(f"/api/projects/{pid}", json={"max_agents": 3}).json()["max_agents"] == 3
-    for bad in (0, -1, "3", True, 1.5):
-        assert client.patch(f"/api/projects/{pid}", json={"max_agents": bad}).status_code == 422
+    assert client.patch("/api/settings", json={"max_agents": 3}).json()["max_agents"] == 3
+    for bad in (0, -1, "3", True, 1.5, 1001):
+        assert client.patch("/api/settings", json={"max_agents": bad}).status_code == 422
     # Another setting leaves it alone; null takes it away.
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"docker_network": True}).json()["max_agents"]
-        == 3
-    )
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"max_agents": None}).json()["max_agents"] is None
-    )
+    assert client.patch("/api/settings", json={"canary": False}).json()["max_agents"] == 3
+    assert client.patch("/api/settings", json={"max_agents": None}).json()["max_agents"] is None
 
 
 def test_a_providers_limit_holds_agents_of_any_project(

@@ -1489,15 +1489,10 @@ Search = Callable[[str], Awaitable[list[dict]]]
 May = Callable[[str], str | None]
 
 
-def searching(project) -> Search:
-    """A project's web search, the one its agents' web_search makes (`web.results`) - without
-    the Anthropic API's, which is paid for by the search: no part of the money limit. No project
-    (a plain chat): the built-in search."""
-    url, order, agy = (
-        (project.search_url, project.search_order, project.search_agy)
-        if (project is not None)
-        else (None, "builtin", False)
-    )
+def searching(own) -> Search:
+    """The web search agents' web_search makes (`web.results`), as the app's settings `own` say -
+    without the Anthropic API's, which is paid for by the search: no part of the money limit."""
+    url, order, agy = own.search_url, own.search_order, own.search_agy
 
     async def search(query: str) -> list[dict]:
         return (await web.results(query, url, order, agy=agy, paid=False))[1]

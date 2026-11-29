@@ -1110,13 +1110,11 @@ async def post_message(
         raise HTTPException(422, "message is empty")
     # (A message queued behind a turn is asked here, when it is sent: not again when its own
     # turn starts, maybe over the budget by then - the user sent it before that.)
-    # (A plain chat is in no project's budget: a provider's limit still holds it.)
     project = project_of(session, conversation)
-    if over := over_budget(session, project, conversation):
+    # (The budget is KOLONİ's: a plain chat is held by it too, and by a provider's limit.)
+    if over := over_budget(session, conversation):
         if not body.over_budget:
-            raise HTTPException(
-                409, f"this {'project' if project else 'chat'} is {over}: say to go on over it"
-            )
+            raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
         # Spending past the user's own limit is the user's word: not an agent's request.
         require_own_origin(request)
     _titled(session, conversation, content or ", ".join(one.name for one in added))

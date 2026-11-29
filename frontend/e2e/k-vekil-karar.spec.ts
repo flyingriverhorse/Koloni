@@ -2,7 +2,10 @@ import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, openFreshConversation, projectSettings, rail, saveSettings, appSettings } from './helpers'
+import { contrasts, openFreshConversation, rail, saveSettings, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-vekil-karar: while you're away, the Lead answers what it safely can. The setting is turned on in the chat's
 // settings; a Coder is to be opened, and then asks which greeting: the Lead (the fake model) decides both, each with

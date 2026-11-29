@@ -133,7 +133,7 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
         role.models = listed or None
     for limit in LIMITS:
         if limit in sent and getattr(body, limit) != getattr(role, limit):
-            # As a project's limit on a turn's tokens: the user's to change from the
+            # As the limit on a turn's tokens: the user's to change from the
             # app's own page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
             setattr(role, limit, getattr(body, limit))

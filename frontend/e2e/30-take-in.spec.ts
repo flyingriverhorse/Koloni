@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, openFreshConversation, OWN, shot } from './helpers'
+import { level, openFreshConversation, OWN, appSettings, shot } from './helpers'
 import { PROJECT_DIR, PYTHON } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -34,9 +34,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   const chat = page.getByRole('region', { name: 'Chat' })
 
   // What runs before a sub-agent's work is added is said where the project's checks are: its own tests, no field (0.1.7).
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
-  await settings.getByRole('button', { name: /^When the work is done/ }).click()
+  const settings = await appSettings(page, 'When the work is done')
   await expect(
     settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run in its working copy/),
   ).toBeVisible()

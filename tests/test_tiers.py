@@ -610,7 +610,7 @@ def test_the_question_counts_toward_the_turns_limit_and_not_toward_the_lead_role
     # the question's 49 and the lead's 7 are what the turn spent
     assert (run["status"], run["error"]) == (
         "failed",
-        "this turn used 56 tokens, over the project's limit of 50",
+        "this turn used 56 tokens, over the limit of 50",
     )
 
 

@@ -1,8 +1,11 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, test } from './fixtures'
-import { OWN, openFreshConversation, settled, setProject, shot } from './helpers'
+import { OWN, openFreshConversation, settled, setProject, shot, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-evrim on the canvas (the user's, 5 Nov): an Evolve of two rounds, played by the fake model - its first round one line,
 // the second's Coders right under it in the team's frame. A card clicked with the mouse moving a few pixels was pinned

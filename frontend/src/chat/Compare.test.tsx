@@ -77,7 +77,7 @@ test('/compare opens it, the message written there; what the server refuses is s
 test('over the budget, the message box’s card asks; Go on anyway compares again with the word', async () => {
   const onCompare = vi
     .fn()
-    .mockRejectedValueOnce(new ApiError(409, "this project is over this month's budget: say to go on over it"))
+    .mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget: say to go on over it"))
     .mockResolvedValue(undefined)
   render(composer(onCompare))
   const box = screen.getByRole('textbox', { name: 'Message' })

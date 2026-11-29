@@ -118,9 +118,10 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await settled(page)
   await snap('4-canvas')
 
-  // 3: the notes under the settings - the project's here; a provider's, a role's and a server's below.
+  // 3: the notes under the settings - the app's here (0.1.11: ⚙ opens How agents work); a provider's, a role's and a
+  // server's below.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
   await snap('3-project-settings')
   await page.getByRole('button', { name: 'Close settings' }).click()
 
@@ -563,14 +564,14 @@ for (const theme of ['light', 'dark'] as const)
 
       // The settings whose notes were folded: the project's, a provider's, a role's, a server's.
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-      // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.)
-      const settings = page.getByRole('form', { name: 'Project settings' })
+      // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
+      // 0.1.11: the four that were This project's are The app's, read here with How agents work and When you’re asked.)
+      const settings = page.locator('.settings-panel:not([hidden])')
       await check(settings.locator('.agents-list'), 11)
       let pieces = 0
-      // (0.1.11: How agents work and When you’re asked are The app’s, read below with its other sections)
       for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
-        pieces += (await check(settings.locator('.role-editor'), 1)).length
+        pieces += (await check(settings.getByRole('form', { name: section }), 1)).length
       }
       expect(pieces).toBeGreaterThanOrEqual(30)
       await page.getByRole('button', { name: 'Close settings' }).click()
@@ -693,7 +694,8 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   expect(auto.name).not.toContain('About this')
   await page.keyboard.press('Escape')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
+  // (0.1.11: the section list and the shown section's form, The app's)
+  const settings = page.getByRole('region', { name: 'Settings' })
   await expect(settings).toBeVisible()
   await settings.getByRole('button', { name: /^When the work is done/ }).click()
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).toBeVisible()
@@ -705,16 +707,18 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
 
   // A field is described by all of its note: what is behind ⓘ too, while it is closed. (A browser reads what a
   // description points at, shown or not.)
-  const described = async () =>
-    (await readOut(page, /^At most this many agents at work in this project$/))[0].description
+  const described = async () => (await readOut(page, /^At most this many agents at work$/))[0].description
   await settings.getByRole('button', { name: /^Limits and money/ }).click()
   // (Under More limits since 0.1.10: closed, it is hidden; its description is read all the same.)
-  await expect(settings.getByLabel('At most this many agents at work in this project')).toBeHidden()
-  await settings.getByText(/^More limits/).click()
-  await expect(settings.getByLabel('At most this many agents at work in this project')).toBeVisible()
+  await expect(settings.getByLabel('At most this many agents at work')).toBeHidden()
+  await settings
+    .getByRole('form', { name: 'Limits and money' })
+    .getByText(/^More limits/)
+    .click()
+  await expect(settings.getByLabel('At most this many agents at work')).toBeVisible()
   await expect(settings.locator('.hint-bubble', { hasText: /waits for a slot/ })).toBeHidden()
   expect(await described()).toMatch(
-    /^Counted over all of this project’s conversations together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
+    /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
   )
   expect(await described()).not.toContain('About this')
   // A note that warns of what a setting does not hold, or of what it runs, is not folded at all. (0.1.7: Test before

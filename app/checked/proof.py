@@ -32,6 +32,7 @@ from app.db.models import (
     Run,
     ToolCall,
 )
+from app.db.settings_models import app_settings
 from app.memory.code_map import PYTHON, SCRIPT, tested
 from app.shell.commands import only_reads, only_searches, plain
 from app.toolbox.tools import MAX_TIMEOUT
@@ -44,7 +45,7 @@ READ_ONLY_LOOKS = ("review", "diagnose")
 
 # Project.after_change, shown as Test and review ("check"), Tests only, Nothing.
 AFTER_CHANGE = ("check", "tests", "nothing")
-# Conversation.after_change (S10): None the project's; this chat's "off" or "on".
+# Conversation.after_change (S10): None the app's; this chat's "off" or "on".
 CHAT_AFTER_CHANGE = ("off", "on")
 
 # By the file's name, casefolded (a name wins over an extension).
@@ -892,13 +893,12 @@ def _rewritten_after(
 
 
 def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
-    """After a change for a turn of this chat (S10, plan decision 17): the project's ("check",
+    """After a change for a turn of this chat (S10, plan decision 17): Settings' ("check",
     "tests", "nothing") unless the chat says otherwise - "off" (its switch off: nothing checked),
-    or on: the project's, Test and review where that is Nothing. A recipe's turn (`run.teams`)
-    follows the recipe, never the chat's switch: the project's, unless its recipe's Checks step
-    is set for the recipe (`checks_of`)."""
-    project = session.get(Project, conversation.project_id) if conversation.project_id else None
-    own = project.after_change if project is not None else "nothing"
+    or on: Settings', Test and review where that is Nothing. A recipe's turn (`run.teams`)
+    follows the recipe, never the chat's switch: Settings', unless its recipe's Checks step is
+    set for the recipe (`checks_of`). A chat with no folder: nothing (it has no tests)."""
+    own = app_settings(session).after_change if conversation.project_id else "nothing"
     if run is not None and run.teams:
         return own
     if conversation.after_change == "off":
@@ -934,7 +934,7 @@ class Checks(NamedTuple):
 
 
 # k-canli-016 (the user's): Until it passes - the work goes back while each round makes progress,
-# within the turn's token limit and the project's budget, and never more than this many times.
+# within the turn's token limit and KOLONİ's budget, and never more than this many times.
 UNTIL_CEILING = 20
 
 
@@ -977,9 +977,8 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
     shortcut: a turn's recipe is known once it has started - the words its agents get before
     that (`_checks_told`) follow the project; tell them again if a recipe's own is missed."""
     setting = after_change_of(session, conversation, run)
-    project = session.get(Project, conversation.project_id) if conversation.project_id else None
-    rounds = project.fix_rounds if project is not None else None
-    kinds = dict(project.check_kinds or {}) if project is not None else {}
+    own = app_settings(session)
+    rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
     ticked = {kind: kinds.get(kind, kind not in OFF_UNLESS_TICKED) for kind in (*PARTS, "test")}
     theirs = frozenset(
         (["tests"] if setting in ("check", "tests") else [])
@@ -1111,7 +1110,7 @@ STOPPED_AFTER = "Stopped after round {n}: {why} - you decide (Fix it)"
 NO_PROGRESS = "no progress in two rounds"
 AT_CEILING = "at most {most} rounds"
 TOKEN_LIMIT = "the turn's token limit"
-BUDGET = "the project's monthly budget"
+BUDGET = "KOLONİ's monthly budget"
 STILL_FAILING = "Still failing after {most} fix rounds: you decide (Fix it)"
 # R (CL-345): a whole suite's count against its last green run (`proof_before.green_said`) -
 # fewer tests, more skipped - the only failure left: said so, not as tests that fail.

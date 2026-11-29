@@ -7,8 +7,8 @@ you're asked** are the app's since 0.1.11: the same in every project and chat, a
 
 ## Opening Settings
 
-- Press **Settings** (the gear) at the bottom of the left rail. It opens on **This project**, or on
-  **The app** for a chat with no folder. Press it again, or the close button, to close the page.
+- Press **Settings** (the gear) at the bottom of the left rail. It opens on **The app › How agents work**.
+  Press it again, or the close button, to close the page.
 - Or press Ctrl+K and choose **Settings**. Ctrl+K also lists each section by name (the app's with
   "(the app)" after it), and opens Settings right at it. A section's name before 0.1.10 finds it too: "Asking and
   away" finds **When you're asked**; one folded into another is listed by its old name after the one it is in now -
@@ -23,18 +23,18 @@ you're asked** are the app's since 0.1.11: the same in every project and chat, a
 Choosing another page on the rail closes Settings. The chat under it stays as it was, so a
 message you were typing is kept.
 
-## Three levels
+## Two levels
 
-The levels are listed on the left, always in this order, each with its sections under it:
+Since 0.1.11, when This project's sections became The app's, there are two. They are listed on the left, always in
+this order, each with its sections under it:
 
 | Level | What it covers |
 |---|---|
 | **This chat** | The open chat's own settings. Shown while a chat is open. |
-| **This project** | The project of the open chat. Shown only when the chat has a folder. Every chat of the project follows it, the ones made before too. |
-| **The app** | The whole app, in every project and chat. Always there. Its sections: **How agents work**, **When you're asked**, **Agents**, **Voice**, **Your data**. |
+| **The app** | The whole app, in every project and chat, the ones made before too. Always there. Its sections: **How agents work**, **When you're asked**, **When the work is done**, **Limits and money**, **Memory and web**, **Notifications**, **Agents**, **Voice**, **Your data**. (0.1.11: the four in the middle were **This project**'s, a level of its own; what truly belongs to one project is on its [Project page](use/project-page.md).) |
 
-A chat takes what it does not set from its project, and the project from the app. Each setting is set
-at one level only: This chat shows what it takes from the project, read only, with a link up.
+A chat takes what it does not set from the app. Each setting is set at one level only: This chat shows
+what it takes from the app, read only, with a link to it.
 What you type at one level is kept while you look at another.
 
 Under the levels, while the open chat has a folder, "*name* has its own page: **Project page →**" opens the
@@ -56,7 +56,7 @@ folder, is written in the [upgrade notes](reference/upgrade-notes.md#0111).
 
 ## How a section reads
 
-Each section of This project and The app first reads itself in a sentence or two: what happens now, made from its
+Each section of The app first reads itself in a sentence or two: what happens now, made from its
 values as they stand - "At Full auto a small model looks at each command the list does not stop; one it finds risky
 is refused…". Change a setting and the sentence changes with it, before anything is saved.
 
@@ -99,15 +99,15 @@ The same rows as the sheet **Chat settings** opens under the message box:
 
 Its permission level, **Plan first** and its model stay under the message box. Under them, **From the app** lists
 what every chat takes from the app (who changes the files, opening a sub-agent, when you're away), with **Change in
-The app › How agents work**; **From** *the project* lists what the chat takes from its project (the agents' limits,
-money) with **Change in This project**; and **Change in The app** leads to the app's Agents. A chat with no folder has
-From the app too, and says that its sub-agents use KOLONİ's default limits: 2 at the same time, 2 levels, 6 per
-request.
+The app › How agents work**; **Limits, from the app** lists the agents' limits and the money every chat is held to
+(0.1.11: they were each project's) with **Change in The app › Limits and money**; and **Change in The app** leads to
+the app's Agents. A chat with no folder has both too.
 
-## This project
+## The app's sections that were This project's
 
-The sections are listed on the left, in this order, each by its job (0.1.10: eleven became seven, and no setting is
-gone - what few change is under **More**; 0.1.11: This folder became the [Project page](use/project-page.md)):
+Since 0.1.11 these are The app's - one set for every project and every chat, a chat with no folder too - listed after
+When you're asked, each by its job (0.1.10: eleven became seven, and no setting is gone - what few change is under
+**More**; 0.1.11: This folder became the [Project page](use/project-page.md)):
 
 | Section | Holds (its name before 0.1.10) |
 |---|---|
@@ -132,7 +132,7 @@ sight. **Named by the Orchestrator**, **Measure command** and **How a team's fin
 
 #### After a turn that changed code { #checks-and-git }
 
-![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model](images/settings-checks.png)
+![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model - taken before 0.1.11, when these were under This project; they are under The app now](images/settings-checks.png)
 
 **Check by kind of work** is its row under **More**.
 
@@ -141,7 +141,7 @@ sight. **Named by the Orchestrator**, **Measure command** and **How a team's fin
 | **After a change** | **Test and review** (the default) or **Tests only**: after a turn that changed code, KOLONİ runs this project's tests once on the work as it now stands and says under the answer what was checked and what was not; under **Test and review**, a big or security-touching change is looked over by a read-only Reviewer too. Failing tests and its blocking findings go back to the Orchestrator until it passes, or as many times as **Fix rounds** says; then, with **Then a stronger model** on (the default), the next stronger tier on the Models page tries the fix, and failing work is never taken in ([A stronger model](use/checked.md#a-stronger-model)). In a turn you watch the answer waits for the tests related to the change (with none, at most 1 minute for the whole suite), and the whole suite goes on after it; where the work is in its own working copy it waits at most 2 minutes for them all ([How long it waits](use/checked.md#how-long-it-waits)). **Nothing** runs nothing, and the [Checked](use/checked.md) lines still say so. A project that had turned off the old **Finish only when the tests pass** switch is on Nothing, and says so here. One chat can differ: **Test and review changes** in its permission level's menu ([for one chat](use/checked.md#for-one-chat)). |
 | **Fix rounds** | **Until it passes** (the default), or 1 to 10: how often a turn's failing tests, a sure problem in what it wrote, and the Reviewer's blocking findings go back to the Orchestrator - one count for all of them. Until it passes goes on while each round makes progress, and stops where a round changed nothing, at the turn's token limit or the monthly budget, or after 20 rounds - saying why. Then you decide (**Fix it**), or a stronger model tries (below). A project still on the old default, 2, moved to Until it passes; a number you chose is kept. A recipe's Checks step may set its own ([The Checks step](agents/recipes.md#the-checks-step)). See [When the tests fail](use/checked.md#when-the-tests-fail). |
 | **Then a stronger model** | On unless you turn it off. The rounds spent with a test still failing, the next stronger tier on the Models page tries the fix - it says what is wrong first, and its model's use is said; failing work is never taken in, at any level: you decide (**Take in anyway** or **Fix it**). Off, the work waits after the first model's rounds. A Reviewer's hold is not handed on: you decide. See [A stronger model](use/checked.md#a-stronger-model). |
-| **Check by kind of work** | **Documents** · **Slides** · **Diagrams** · **Data** · **Pages** · **Config** · **Scripts** · **Code style and types** · **A test for the change**; all on but **Pages** and **A test for the change**, which are off unless you tick them (since 0.1.10). Under **Test and review**, after a turn that wrote such files, KOLONİ checks them without a model - links and headings, whether a diagram parses and is connected, CSV rows and notebook cells, empty slides, JSON, YAML and TOML files that parse (a `package.json`, `pyproject.toml`, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project's own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); with **Pages**, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px, for console errors, sideways scrolling and accessibility - and a sure problem goes back as a fix round. **A test for the change** asks the Orchestrator once for a test where code changed and no test did, under **Tests only** too. Untick a kind to leave it unchecked; the answer then says "Not checked: slides switched off for this project". See [Checked](use/checked.md#documents-diagrams-data-and-slides), [Pages](use/checked.md#pages) and [A test for the change](use/checked.md#a-test-for-the-change). |
+| **Check by kind of work** | **Documents** · **Slides** · **Diagrams** · **Data** · **Pages** · **Config** · **Scripts** · **Code style and types** · **A test for the change**; all on but **Pages** and **A test for the change**, which are off unless you tick them (since 0.1.10). Under **Test and review**, after a turn that wrote such files, KOLONİ checks them without a model - links and headings, whether a diagram parses and is connected, CSV rows and notebook cells, empty slides, JSON, YAML and TOML files that parse (a `package.json`, `pyproject.toml`, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project's own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); with **Pages**, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px, for console errors, sideways scrolling and accessibility - and a sure problem goes back as a fix round. **A test for the change** asks the Orchestrator once for a test where code changed and no test did, under **Tests only** too. Untick a kind to leave it unchecked; the answer then says "Not checked: slides switched off in Settings". See [Checked](use/checked.md#documents-diagrams-data-and-slides), [Pages](use/checked.md#pages) and [A test for the change](use/checked.md#a-test-for-the-change). |
 
 #### When a sub-agent's work is added
 
@@ -159,16 +159,17 @@ Two are in sight: **Monthly budget** and **Stop the work on a message over this 
 rest are under **More limits**, closed until you open it; it says how many there are and how many are set here
 (**· 6 settings, all at their defaults**), and stays open while one holds a value that cannot be saved - **Save** is off
 until it is fixed. A provider's own limits are on its **Limits** tab (Models), and a night's limits on the **Go away** card.
+**Continue gives this many more steps** is each project's: on its [Project page](use/project-page.md#limits), under
+**Limits** (0.1.11; it was in This project › Limits and money).
 
 | Setting | What it does |
 |---|---|
-| **Monthly budget** | For this calendar month's messages, in the currency of your prices (else USD). At 80% you are told. At 100% a new message asks before its work starts. Work on a model with no price is not counted. |
-| **Stop the work on a message over this many tokens** | A job's budget, in tokens: all the agents working on one message together - yours, a To-do task's, or a job's while you're away. Over it, the work stops as failed and says so: "this turn used N tokens, over the project's limit of M". A job tried again, or a message that goes on with it, starts from zero. Only what a model reports is counted. Empty: no limit. See [Usage](money/usage.md#a-jobs-budget). |
-| **At most this many agents at work in this project** | Counted over all of this project's chats together. A new agent waits for a free place. Empty: no limit. |
+| **Monthly budget** | For this calendar month's messages, in every project and in chats with no folder (all of KOLONİ: 0.1.11 added up what your projects had set), in the currency of your prices (else USD). At 80% you are told. At 100% a new message asks before its work starts. Work on a model with no price is not counted. |
+| **Stop the work on a message over this many tokens** | A job's budget, in tokens: all the agents working on one message together - yours, a To-do task's, or a job's while you're away. Over it, the work stops as failed and says so: "this turn used N tokens, over the limit of M". A job tried again, or a message that goes on with it, starts from zero. Only what a model reports is counted. Empty: no limit. See [Usage](money/usage.md#a-jobs-budget). |
+| **At most this many agents at work** | Counted over all of KOLONİ's chats together, chats with no folder too (0.1.11: before, each project's own; the upgrade added them up). A new agent waits for a free place. Empty: no limit. |
 | **Agents at the same time** | The most agents at work at once in one turn, counting the messages you send into it with **Send now**. 1 to 32. Each provider has its own limit too. Above 8 the page warns that this may strain this machine and your subscription. |
 | **Sub-agent levels** | How deep sub-agents may open their own, from 1 to 4. |
 | **Sub-agents per request** | The most sub-agents opened in one turn outside a recipe, counting the messages you send into it with **Send now**. 1 to 20. |
-| **Continue gives this many more steps** | How many more steps **Continue** gives an agent that stopped at a step limit, on its card or on its kept work's card. 25 unless you change it, 1 to 200. A go on by message gives a new step limit instead. The step limit itself is the app's: **Steps an agent may take**, a link away. See [Step limits](agents/step-limits.md). |
 | **A discussion's tokens, at most** | A token budget for each discussion. Empty: no limit. Its speakers count toward the job's budget too: above that, the job stops first. See [Discussions](agents/discussions.md#when-it-ends). |
 
 ### Memory and web
@@ -185,12 +186,15 @@ Its sentence says what is noted by itself and where a web search asks. **Also lo
 
 ### Notifications
 
-Its sentence says whether a desktop notification shows and when the day's summary comes.
+Its sentence says whether a desktop notification shows and when the day's summary comes. Since 0.1.11 it is one
+switch for every project: on, agents in every project's chats have the notify tool, and KOLONİ's own notices - a chat
+waiting for you, the budget, a sub-agent done, the Orchestrator going round in circles - come from chats with no folder
+too.
 
 | Setting | What it does |
 |---|---|
 | **Show a desktop notification** | On Windows; on macOS (terminal-notifier where it is installed, else the system's own); on a Linux desktop with `notify-send`. Greyed out where none is there. Where an agent's notifications go, and what KOLONİ tells you while you are away; off, agents have no notify tool. At most 6 a minute for one chat. |
-| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary: Usage's Today numbers for the project as text, counted from the record; no model is asked. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
+| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary of each project that had a turn that day - one notification a project, titled with its name: Usage's Today numbers for the project as text, counted from the record; no model is asked. A project with no turn that day gets none. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
 
 ## The Project page
 
@@ -277,13 +281,14 @@ may see are on the [Project page](use/project-page.md#commands).
 Its sentence says the language agents answer in, when a context is summarised, whom KOLONİ's judges ask and whether
 experimental features are offered. **Answer in** and **Summarise a long context at (%)** are in sight. The step limit,
 the two limits of a turn nobody watches, what knowledge reads and KOLONİ's test runs are under **More limits**, closed
-until you open it (it says how many are set here, and stays open while one holds a value that cannot be saved). The
-links between **Steps an agent may take** and **Continue gives this many more steps** open the other's **More limits**.
+until you open it (it says how many are set here, and stays open while one holds a value that cannot be saved).
+**Steps an agent may take** says where **Continue gives this many more steps** is: each project's Project page, under
+**Limits**.
 
 | Setting | What it does |
 |---|---|
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
-| **Steps an agent may take** | The most model steps one sub-agent takes on a job before it stops: 25 unless you change it, a whole number from 5 to 200. Coordinators get more for their recipes. The Orchestrator counts no steps: it stops when it goes round in circles, or at its role's own limit if you set one. What **Continue** gives on top is each project's: This project › Limits and money, a link away. What happens at the limit, and who may give more: [Step limits](agents/step-limits.md). |
+| **Steps an agent may take** | The most model steps one sub-agent takes on a job before it stops: 25 unless you change it, a whole number from 5 to 200. Coordinators get more for their recipes. The Orchestrator counts no steps: it stops when it goes round in circles, or at its role's own limit if you set one. What **Continue** gives on top is each project's: its [Project page](use/project-page.md#limits) › Limits. What happens at the limit, and who may give more: [Step limits](agents/step-limits.md). |
 | **Stuck after this many minutes with no progress** | In a To-do task's turn, and in a job while you're away, the Orchestrator's turn ends once nothing has moved for this long: no file of the turn changed, no agent finished its work, no failing command passed. Each of those starts the minutes again; a card waiting for you, a command or a model step under way, or an agent below the Orchestrator at work keeps them from running out. 30 unless you change it, a whole number from 5 to 1,440. The turn fails with the reason, its work kept; a To-do task gets its fix round, then is stuck, and its chat's queue goes on. See [Step limits](agents/step-limits.md#the-orchestrator-no-step-count). |
 | **An unattended turn runs at most (hours)** | A last resort: a To-do task's turn or a job while you're away ends after this many hours however it goes, its work kept. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so a turn that keeps working (changes, agents at work, messages between agents) can run without end. |
 | **Summarise a long context at (%)** | Once an agent's context passes this much of its model's window, the older part is summarised before its next step. A whole number from 50 to 95. It does not apply to a CLI run step by step. Claude Code run **Native** on its own sign-in for KOLONİ compacts its own session. GitHub Copilot run **Native**, and Codex run **Native** on its own sign-in, go on in their session only until it holds this much of 100,000 tokens (Copilot) or 166,000 (Codex), or of the window set on its role where that is smaller; the next turn then starts anew from KOLONİ's summary. Any other CLI starts each turn anew: KOLONİ compacts it, against its role's window or, with none set, the catalogue's for its model. See [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn).|
@@ -291,7 +296,7 @@ links between **Steps an agent may take** and **Continue gives this many more st
 | **Knowledge reads at most (MB)** | The same, in MB: 300 unless you change it, from 1 to 10,240. |
 | **KOLONİ's test runs at once** | How many of the test runs KOLONİ makes at a turn's end go at the same time; the rest wait their turn. 1 unless you change it, a whole number from 1 to 4. More finishes sooner and loads the machine more. The agents' own commands are not counted. See [Checked](use/checked.md#how-many-run-at-once). |
 | **Test processes per run** | How many processes one of KOLONİ's test runs may start, where its runner reads it (pytest-xdist's `-n auto`). 2 unless you change it, a whole number from 1 to 16. The agents' own commands are not limited. |
-| **Show experimental features** | Below the rest, saved as you change it: off by default. Offers agy, and **Native** (a CLI with its own tools), under **Experimental** on the Models page, and **Let agy search too** in This project › Memory and web. It is less measured than the rest. A provider already set up so keeps working either way, tagged Experimental. Kept as you change it, without **Save**. See [Experimental CLIs](models/setup-cli.md#experimental-clis). |
+| **Show experimental features** | Below the rest, saved as you change it: off by default. Offers agy, and **Native** (a CLI with its own tools), under **Experimental** on the Models page, and **Let agy search too** in The app › Memory and web. It is less measured than the rest. A provider already set up so keeps working either way, tagged Experimental. Kept as you change it, without **Save**. See [Experimental CLIs](models/setup-cli.md#experimental-clis). |
 | **Judge model** | Below the rest, saved as you change it: whom KOLONİ's judges ask, in every project - [Full auto's judge](use/permissions.md#full-autos-judge), and its question of your words (**Check what I said first**). **Fast tier's first (now: …)**, the first model of your Fast tier that answers with no tools, unless you choose one of the models listed (of every tier, those that answer with no tools - a CLI with tools of its own among them, such as GitHub Copilot CLI run **Native**, asked with them off). Kept as you change it, without **Save**. A choice that cannot be asked now (its provider gone, closed to agents or down) stays chosen and says so; the Fast tier's first is asked meanwhile. With none to ask, each command Full auto's judge would look at waits for you on a card, and the chat says why. On a CLI each such command waits for it to start. A ☾ Away job's push goes by itself on your words only where this model passed that question's measurement - Claude Code's haiku or sonnet, or Codex's gpt-6-luna, gpt-6-sol or gpt-6.1-sol, on its own service (Codex as a session) - as your choice or, none chosen, the Fast tier's first; with any other, the push waits for you in the morning (but in a project that kept Check what I said first on from before 0.1.9) ([which](automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). |
 | **Advisor model** | Below the Judge model, saved as you change it: "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and the turn's recent steps, masked." - for its `ask_advisor`, at most 3 times a turn, in every project. **Another provider's than the Orchestrator's** unless you choose one of the models listed (the Judge model's list: those that answer with no tools): then a model on a provider other than the Orchestrator's, the strongest tier first. A choice that cannot be asked now stays chosen and says so. Each ask is one request of that model, in the turn's spend. See [Talking while agents work](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). |
 | **New preferences from your words** | Below the Advisor model, saved as you change it: what the Orchestrator does when you say in a chat how you want work done from now on, in every project. **Add them, tell me** (the default): your own sentence - never the model's wording - goes into Your preferences at once, and the chat says so, with **Undo**. **Ask me first**: a card in the chat shows your words and the line, with **Add** and **Not now**. Only a sentence of your own prose counts, never what you pasted. See [Memory](memory.md#who-writes-what). |
@@ -338,10 +343,11 @@ cannot be changed here.
 ## Settings kept in the folder
 
 A few project settings are also written to the folder's `.koloni/settings.json`, so they travel
-with the project in git: where commands run (this machine or Docker), the Docker image, Docker's
-network access, and the web search order. The first time, the page says
-"Saved in .koloni/ in this folder (kept in git)". Secrets, your addresses and this machine's
-folders stay in KOLONİ only. Everything under The app stays in KOLONİ too.
+with the project in git: where commands run (this machine or Docker), the Docker image and Docker's
+network access. The first time, the page says "Saved in .koloni/ in this folder (kept in git)".
+Secrets, your addresses and this machine's folders stay in KOLONİ only. Everything under The app
+stays in KOLONİ too: since 0.1.11 the web search order is the app's, and a `search_order` in a
+folder's file is not read, asked about or written (the file is left as it is).
 
 When a folder's settings differ from KOLONİ's (for example, after a `git pull` from another
 machine), the top of the [Project page](use/project-page.md#when-the-folders-settings-differ) asks whether to use

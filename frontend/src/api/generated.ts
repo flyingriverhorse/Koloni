@@ -699,6 +699,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koloni Budget
+         * @description This calendar month's spend of all of KOLONİ - every project and every chat with no
+         *     folder - against the app's monthly budget.
+         */
+        get: operations["koloni_budget_api_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/builtin-tools": {
         parameters: {
             query?: never;
@@ -2757,23 +2778,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/budget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Project Budget */
-        get: operations["project_budget_api_projects__project_id__budget_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{project_id}/changes": {
         parameters: {
             query?: never;
@@ -4212,9 +4216,9 @@ export interface paths {
          * @description A balanced model (else the Lead's) asked once, with no tools, to draw the user's
          *     sentence as a recipe: the draft is shown on the board, and saved only when the user saves
          *     it.
-         *     shortcut: not held back by a project's budget (the Agents page is no project's), only by
-         *     the provider's own limit; hold it there too if recipes are drafted often. What it spends is
-         *     on Usage as "KOLONİ itself", and counts toward that provider's limits (K-56).
+         *     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
+         *     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
+         *     counts toward that provider's limits and KOLONİ's budget (K-56).
          */
         post: operations["draft_recipe_api_recipes_draft_post"];
         delete?: never;
@@ -4712,8 +4716,9 @@ export interface paths {
         /**
          * Patch Settings
          * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
-         *     away, when a sub-agent asks, the deletes that go without a card, the longest command and what
-         *     of your secrets commands see - in every project and chat: the user's to say from the app's own
+         *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
+         *     your secrets commands see, what is checked after a change, the budget and the limits, the
+         *     search and the notifications - in every project and chat: the user's to say from the app's own
          *     page, never a command's that an agent runs against the app's address. Every open chat is
          *     told.
          */
@@ -5386,12 +5391,34 @@ export interface components {
         };
         /** AppSettingsOut */
         AppSettingsOut: {
+            /**
+             * After Change
+             * @enum {string}
+             */
+            after_change: "check" | "tests" | "nothing";
+            /** After Change From Off */
+            after_change_from_off: boolean;
+            /** Auto Notes */
+            auto_notes: boolean;
             /** Away Minutes */
             away_minutes: number;
             /** Canary */
             canary: boolean;
+            /**
+             * Check Kinds
+             * @default {}
+             */
+            check_kinds: {
+                [key: string]: boolean;
+            };
+            /** Day Note At */
+            day_note_at: string | null;
+            /** Discussion Budget */
+            discussion_budget: number | null;
             /** Disposable Deletes */
             disposable_deletes: boolean;
+            /** Fix Rounds */
+            fix_rounds: number | null;
             /**
              * Full Auto Check
              * @enum {string}
@@ -5399,6 +5426,8 @@ export interface components {
             full_auto_check: "ask" | "judge";
             /** Full Auto Judge */
             full_auto_judge: boolean;
+            /** Git Commit */
+            git_commit: boolean;
             /** Hide Secrets */
             hide_secrets: boolean;
             /**
@@ -5415,11 +5444,44 @@ export interface components {
             lead_work: "delegates" | "decides" | "itself";
             /** Longest Command */
             longest_command: number;
+            /** Max Agents */
+            max_agents: number | null;
+            /** Monthly Budget */
+            monthly_budget: number | null;
+            /** Notify Desktop */
+            notify_desktop: boolean;
+            /**
+             * Review Files
+             * @default 3
+             */
+            review_files: number;
+            /**
+             * Review Lines
+             * @default 80
+             */
+            review_lines: number;
+            /** Search Agy */
+            search_agy: boolean;
+            /**
+             * Search Order
+             * @enum {string}
+             */
+            search_order: "builtin" | "cli";
+            /** Search Url */
+            search_url: string | null;
             /**
              * Spawn Approval
              * @enum {string}
              */
             spawn_approval: "auto" | "always" | "never";
+            /** Spawn Max Agents */
+            spawn_max_agents: number;
+            /** Spawn Max Depth */
+            spawn_max_depth: number;
+            /** Spawn Max Parallel */
+            spawn_max_parallel: number;
+            /** Stronger Model */
+            stronger_model: boolean;
             /** Suggest Tasks */
             suggest_tasks: boolean;
             /**
@@ -5427,6 +5489,8 @@ export interface components {
              * @enum {string}
              */
             suggest_tier: "fast" | "balanced" | "strongest";
+            /** Turn Token Limit */
+            turn_token_limit: number | null;
             /**
              * When Away
              * @enum {string}
@@ -5435,17 +5499,36 @@ export interface components {
         };
         /**
          * AppSettingsPatch
-         * @description Each left out or null: kept as it is. A name it does not have is refused (422).
+         * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
+         *     budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+         *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
+         *     not have is refused (422).
          */
         AppSettingsPatch: {
+            /** After Change */
+            after_change?: ("check" | "tests" | "nothing") | null;
+            /** Auto Notes */
+            auto_notes?: boolean | null;
             /** Away Minutes */
             away_minutes?: number | null;
             /** Canary */
             canary?: boolean | null;
+            /** Check Kinds */
+            check_kinds?: {
+                [key: string]: boolean;
+            } | null;
+            /** Day Note At */
+            day_note_at?: string | null;
+            /** Discussion Budget */
+            discussion_budget?: number | null;
             /** Disposable Deletes */
             disposable_deletes?: boolean | null;
+            /** Fix Rounds */
+            fix_rounds?: number | "until" | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
+            /** Git Commit */
+            git_commit?: boolean | null;
             /** Hide Secrets */
             hide_secrets?: boolean | null;
             /** Judge Risky */
@@ -5456,12 +5539,34 @@ export interface components {
             lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Longest Command */
             longest_command?: number | null;
+            /** Max Agents */
+            max_agents?: number | null;
+            /** Monthly Budget */
+            monthly_budget?: number | null;
+            /** Notify Desktop */
+            notify_desktop?: boolean | null;
+            /** Search Agy */
+            search_agy?: boolean | null;
+            /** Search Order */
+            search_order?: ("builtin" | "cli") | null;
+            /** Search Url */
+            search_url?: string | null;
             /** Spawn Approval */
             spawn_approval?: ("auto" | "always" | "never") | null;
+            /** Spawn Max Agents */
+            spawn_max_agents?: number | null;
+            /** Spawn Max Depth */
+            spawn_max_depth?: number | null;
+            /** Spawn Max Parallel */
+            spawn_max_parallel?: number | null;
+            /** Stronger Model */
+            stronger_model?: boolean | null;
             /** Suggest Tasks */
             suggest_tasks?: boolean | null;
             /** Suggest Tier */
             suggest_tier?: ("fast" | "balanced" | "strongest") | null;
+            /** Turn Token Limit */
+            turn_token_limit?: number | null;
             /** When Away */
             when_away?: ("waits" | "lead") | null;
         };
@@ -6158,13 +6263,15 @@ export interface components {
         };
         /**
          * BudgetOut
-         * @description This calendar month's spend of a project at the user's prices, against its budget.
+         * @description This calendar month's spend of all of KOLONİ at the user's prices, against its budget.
          */
         BudgetOut: {
             /** At Least */
             at_least: boolean;
             /** Budget */
             budget: number | null;
+            /** Currencies */
+            currencies: string[];
             /** Currency */
             currency: string | null;
             /** Over */
@@ -8446,11 +8553,6 @@ export interface components {
              * @enum {string}
              */
             exec_location?: "host" | "docker";
-            /**
-             * Search Order
-             * @enum {string}
-             */
-            search_order?: "builtin" | "cli";
         };
         /**
          * KoloniOut
@@ -10018,24 +10120,8 @@ export interface components {
         };
         /** ProjectOut */
         ProjectOut: {
-            /**
-             * After Change
-             * @enum {string}
-             */
-            after_change: "check" | "tests" | "nothing";
-            /** After Change From Off */
-            after_change_from_off: boolean;
             /** Also In */
             also_in: string[];
-            /** Auto Notes */
-            auto_notes: boolean;
-            /**
-             * Check Kinds
-             * @default {}
-             */
-            check_kinds: {
-                [key: string]: boolean;
-            };
             /** Continue Steps */
             continue_steps: number;
             /**
@@ -10043,10 +10129,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Day Note At */
-            day_note_at: string | null;
-            /** Discussion Budget */
-            discussion_budget: number | null;
             /** Docker Image */
             docker_image: string | null;
             /** Docker Network */
@@ -10058,10 +10140,6 @@ export interface components {
             exec_location: "host" | "docker";
             /** Finish Way */
             finish_way: ("merge" | "pull_request") | null;
-            /** Fix Rounds */
-            fix_rounds: number | null;
-            /** Git Commit */
-            git_commit: boolean;
             /**
              * Held Env
              * @description The secret variables of KOLONİ's environment its commands are not given: the
@@ -10072,51 +10150,18 @@ export interface components {
             id: string;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /** Max Agents */
-            max_agents: number | null;
             /** Measure Command */
             measure_command: string | null;
             /** Memory Links */
             memory_links: string[];
-            /** Monthly Budget */
-            monthly_budget: number | null;
             /** Name */
             name: string;
-            /** Notify Desktop */
-            notify_desktop: boolean;
             /** Pass Env */
             pass_env: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Review Files
-             * @default 3
-             */
-            review_files: number;
-            /**
-             * Review Lines
-             * @default 80
-             */
-            review_lines: number;
             /** Root Path */
             root_path: string;
-            /** Search Agy */
-            search_agy: boolean;
-            /**
-             * Search Order
-             * @enum {string}
-             */
-            search_order: "builtin" | "cli";
-            /** Search Url */
-            search_url: string | null;
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
-            /** Stronger Model */
-            stronger_model: boolean;
             /** Teams */
             teams: components["schemas"]["ChatTeamIn"][];
             /**
@@ -10134,8 +10179,6 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
-            /** Turn Token Limit */
-            turn_token_limit: number | null;
         };
         /**
          * ProjectPartOut
@@ -10162,22 +10205,10 @@ export interface components {
          * @description 0.1.11: an app setting (`PATCH /api/settings`) sent here is refused, not dropped unsaid.
          */
         ProjectPatch: {
-            /** After Change */
-            after_change?: ("check" | "tests" | "nothing") | null;
             /** Also In */
             also_in?: string[] | null;
-            /** Auto Notes */
-            auto_notes?: boolean | null;
-            /** Check Kinds */
-            check_kinds?: {
-                [key: string]: boolean;
-            } | null;
             /** Continue Steps */
             continue_steps?: number | null;
-            /** Day Note At */
-            day_note_at?: string | null;
-            /** Discussion Budget */
-            discussion_budget?: number | null;
             /** Docker Image */
             docker_image?: string | null;
             /** Docker Network */
@@ -10186,46 +10217,20 @@ export interface components {
             exec_location?: ("host" | "docker") | null;
             /** Finish Way */
             finish_way?: ("merge" | "pull_request") | null;
-            /** Fix Rounds */
-            fix_rounds?: number | "until" | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
-            /** Git Commit */
-            git_commit?: boolean | null;
-            /** Max Agents */
-            max_agents?: number | null;
             /** Measure Command */
             measure_command?: string | null;
             /** Memory Links */
             memory_links?: string[] | null;
-            /** Monthly Budget */
-            monthly_budget?: number | null;
-            /** Notify Desktop */
-            notify_desktop?: boolean | null;
             /** Pass Env */
             pass_env?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Search Agy */
-            search_agy?: boolean | null;
-            /** Search Order */
-            search_order?: ("builtin" | "cli") | null;
-            /** Search Url */
-            search_url?: string | null;
-            /** Spawn Max Agents */
-            spawn_max_agents?: number | null;
-            /** Spawn Max Depth */
-            spawn_max_depth?: number | null;
-            /** Spawn Max Parallel */
-            spawn_max_parallel?: number | null;
-            /** Stronger Model */
-            stronger_model?: boolean | null;
             /** Teams */
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
-            /** Turn Token Limit */
-            turn_token_limit?: number | null;
         };
         /** ProviderIn */
         ProviderIn: {
@@ -13608,6 +13613,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+        };
+    };
+    koloni_budget_api_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOut"];
                 };
             };
         };
@@ -17487,37 +17512,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    project_budget_api_projects__project_id__budget_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetOut"];
                 };
             };
             /** @description Validation Error */

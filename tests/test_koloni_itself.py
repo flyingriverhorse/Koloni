@@ -56,7 +56,7 @@ def test_the_days_words_are_koloni_itself_in_its_projects_usage_and_budget(
     assert (model["agents"], model["input_tokens"]) == (2, 2_000_000)
     assert [talk["agents"] for talk in told["by_conversation"]] == [1]
     # in the month's budget; never in one turn's summary, nor another project's
-    assert budget(client, pid)["spent"] == 7.5
+    assert budget(client)["spent"] == 7.5
     assert all(row["started_by"] != "koloni" for row in usage(client, run_id=run["id"])["by_start"])
     assert usage(client, project_id="another")["by_start"] == []
 

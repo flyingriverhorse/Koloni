@@ -883,25 +883,20 @@ def test_the_failure_sent_back_is_cut_by_characters_too(make_client, wait_run, p
 
 
 def test_the_note_of_the_old_switch_goes_once_the_user_chooses(client, project_dir):
-    from app.db.models import Project
+    from app.db.settings_models import app_settings
 
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:  # (as 0162 left a project turned off)
-        found = session.get(Project, pid)
+    with client.app.state.session_factory() as session:  # (as 0162 and 0202 left it turned off)
+        found = app_settings(session)
         found.finish_tests, found.after_change = False, "nothing"
         session.commit()
 
     def said():
-        return next(p for p in client.get("/api/projects").json() if p["id"] == pid)[
-            "after_change_from_off"
-        ]
+        return client.get("/api/settings").json()["after_change_from_off"]
 
     assert said() is True
     for choice in ("check", "nothing"):
         assert (
-            client.patch(
-                f"/api/projects/{pid}", json={"after_change": choice}, headers=OWN
-            ).status_code
+            client.patch("/api/settings", json={"after_change": choice}, headers=OWN).status_code
             == 200
         )
         assert said() is False

@@ -177,7 +177,8 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   expect(gear).toHaveAttribute('aria-pressed', 'false')
   await userEvent.click(gear)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  // (on The app's first section: 0.1.11)
+  expect(screen.getByRole('form', { name: 'How agents work' })).toBeVisible()
   expect(gear).toHaveAttribute('aria-pressed', 'true')
   // No page of the rail is the one shown while the settings are.
   expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'false')
@@ -424,7 +425,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
-test('Settings in a plain chat has This chat and The app; back in the folder’s chat, the project is there again', async () => {
+test('Settings in a plain chat has This chat and The app, as a folder’s chat has (0.1.11); back in the folder’s chat, the Project page link is there again', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
     'fetch',
@@ -435,17 +436,18 @@ test('Settings in a plain chat has This chat and The app; back in the folder’s
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+  const nav = () => within(screen.getByRole('navigation', { name: 'Settings levels' }))
+  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
   await act(() => useApp.getState().openConversation('n'))
   expect(
-    within(screen.getByRole('navigation', { name: 'Settings levels' }))
+    nav()
       .getAllByRole('button')
       .filter(b => b.classList.contains('settings-level'))
       .map(b => b.textContent),
   ).toEqual(['This chat', 'The app'])
-  expect(screen.queryByRole('form', { name: 'Project settings' })).toBeNull()
+  expect(nav().queryByRole('button', { name: 'Project page →' })).toBeNull()
   await act(() => useApp.getState().openConversation('c'))
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
 })
 
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {
@@ -525,13 +527,7 @@ test('while the default does not answer, First steps offers another provider for
 
 /** A server whose pages read nothing yet: what is not a list is not there, the usage and the day are refused. */
 const emptyPages = (over: Record<string, unknown> = {}) => {
-  const none = [
-    '/api/recipes',
-    '/api/tiers',
-    '/api/projects/p/away',
-    '/api/projects/p/budget',
-    '/api/projects/p/memory',
-  ]
+  const none = ['/api/recipes', '/api/tiers', '/api/projects/p/away', '/api/budget', '/api/projects/p/memory']
   const refused = ['/api/usage', '/api/projects/p/day']
   return vi.fn(async (url: string) => {
     const path = url.split('?')[0]
@@ -552,6 +548,27 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
   await vi.waitFor(() =>
     expect(fetched.mock.calls.map(([url]) => String(url).split('?')[0])).toContain('/api/projects/p/knowledge'),
   )
+})
+test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget is; the rail’s Usage on This project (0.1.11)', async () => {
+  const budget = { budget: 12, currency: 'USD', spent: 10, share: 0.84, warn: true, over: false, at_least: false }
+  const pages = emptyPages()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.split('?')[0] === '/api/budget'
+        ? new Response(JSON.stringify({ ...budget, unpriced_runs: 0, currencies: ['USD'] }), { status: 200 })
+        : pages(url),
+    ),
+  )
+  render(<App />)
+  const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
+  await userEvent.click(await screen.findByRole('button', { name: 'Budget 84%' }))
+  expect(shownOf()).toHaveTextContent('All projects')
+  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Canvas'))
+  await userEvent.click(rail('Usage'))
+  expect(shownOf()).toHaveTextContent('This project')
 })
 test('each page of the rail is the one in the workspace; a page of a folder, in a plain chat, asks for a folder, and Usage has no day', async () => {
   // (The canvas is known by its first steps: a test above may have hidden them.)

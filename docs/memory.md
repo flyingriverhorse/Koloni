@@ -212,7 +212,7 @@ line you have or that waits already is not kept twice, and at most 3 are kept in
 cannot do it. Your words it came from are kept with it. A line of Your preferences never lets Full auto run
 a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
 
-**Automatic notes** are off by default. Switch them on under Settings › This project › Memory and web ›
+**Automatic notes** are off by default. Switch them on under Settings › The app › Memory and web ›
 **Note what the work found, by itself**. After each message's work, a fast model writes at most
 three notes of what it found. That is one more model request after every message, on your plan or
 your bill. These notes go into the journal, signed as that model's. They never go into the core

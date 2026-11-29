@@ -75,8 +75,6 @@ from app.db.models import (
     Team,
     ToolCall,
     now,
-    project_of,
-    settings_of,
 )
 from app.db.settings_models import app_settings
 from app.judge import injection
@@ -1760,7 +1758,7 @@ class SpawnMixin:
             in_recipe = (
                 role is not None
                 and self._recipe_count_of(
-                    call_id, session, ctx, role, settings_of(session, conversation).spawn_max_agents
+                    call_id, session, ctx, role, app_settings(session).spawn_max_agents
                 )
                 is not None
             )
@@ -2450,7 +2448,7 @@ class SpawnMixin:
             raise ToolError(TURN_ANSWERED)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            own = settings_of(session, conversation)
+            own = app_settings(session)
             mode, approval = conversation.permission_mode, app_settings(session).spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             # The turn's allowance (`_opened_this_turn`); a recipe's step has one of its own
@@ -2855,7 +2853,7 @@ class SpawnMixin:
                         model=own.model_id,
                     )
                     is None
-                    or over_month(session, project_of(session, conversation))
+                    or over_month(session)
                 )
                 else "spawn"
             )

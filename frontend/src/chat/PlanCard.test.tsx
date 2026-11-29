@@ -48,9 +48,7 @@ test('Edit opens the plan in a box; what is approved is the edited text', async 
 test('over the budget the work waits for the user’s word: Cancel goes back to Approve, Go on keeps the edited plan', async () => {
   const onDecide = vi
     .fn()
-    .mockRejectedValueOnce(
-      new ApiError(409, "this project is over this month's budget (13 of 12 USD): say to go on over it"),
-    )
+    .mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget (13 of 12 USD): say to go on over it"))
   render(<PlanCard run={proposed()} onDecide={onDecide} />)
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   await userEvent.type(screen.getByRole('textbox', { name: 'Plan' }), '\n3. test')
@@ -62,7 +60,7 @@ test('over the budget the work waits for the user’s word: Cancel goes back to 
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Approve edited plan' })).toHaveFocus()
-  onDecide.mockRejectedValueOnce(new ApiError(409, "this project is over this month's budget"))
+  onDecide.mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget"))
   await userEvent.click(screen.getByRole('button', { name: 'Approve edited plan' }))
   onDecide.mockResolvedValueOnce(undefined)
   await userEvent.click(screen.getByRole('button', { name: 'Go on anyway' }))

@@ -15,8 +15,12 @@ import {
   settled,
   story,
   todo,
+  putAppBack,
 } from './helpers'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
 // at 1280×800 (the Away panel at 1280×900) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
@@ -193,7 +197,7 @@ async function withFastJudge(page: Page, then: () => Promise<void>) {
   }
 }
 
-test('the Models, Settings › This project and Knowledge pages', async ({ page }) => {
+test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
   await rail(page, 'Models').click()
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
@@ -474,17 +478,18 @@ test('Memory search and Usage', async ({ page, request }) => {
   // Usage's picture: a price for the model and a monthly budget three times what the month spent at it (the earlier
   // pictures' turns too), so that the summary says what was spent and a third of the budget's cells fill. Both are
   // taken away after it, whatever happens: the backend is shared.
-  const project = await e2eProject(page)
+  // (KOLONİ's budget, all of its chats: 0.1.11 - shown with All projects)
   const price = { model_id: 'fake-qwen', input: 1000, output: 2000, currency: 'USD' }
   const budget = (monthly_budget: number | null) =>
-    request.patch(`/api/projects/${project}`, { headers: OWN, data: { monthly_budget } })
+    request.patch('/api/settings', { headers: OWN, data: { monthly_budget } })
   try {
     expect((await request.put('/api/prices', { headers: OWN, data: price })).ok()).toBe(true)
-    const { spent } = await (await request.get(`/api/projects/${project}/budget`)).json()
+    const { spent } = await (await request.get('/api/budget')).json()
     expect((await budget(Math.max(spent * 3, 0.5))).ok()).toBe(true)
     await page.reload()
     await rail(page, 'Usage').click()
     await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()
+    await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
     await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
     await expect(page.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
     await picture(page, 'usage')
@@ -895,11 +900,10 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // This project › When the work is done: its sentence, After a change with its live line, Fix rounds, Then a stronger
-    // model (Check by kind of work is under its More, below; Named by the Orchestrator is the Project page's since 0.1.11).
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    const settings = page.getByRole('form', { name: 'Project settings' })
-    await settings.getByRole('button', { name: /^When the work is done/ }).click()
+    // The app › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
+    // rounds, Then a stronger model (Check by kind of work is under its More, below; Named by the Orchestrator is the
+    // Project page's since 0.1.11).
+    const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
     await expect(settings.getByLabel('Fix rounds')).toBeVisible()
     await picture(page, 'settings-checks')
@@ -975,8 +979,8 @@ test.describe('proven finish (0.1.6)', () => {
   test('a turn sent back twice: the loop of its looks and fixes, and its rounds in the inspector', async ({ page }) => {
     test.setTimeout(180_000)
     await openFreshConversation(page)
-    const id = await e2eProject(page)
-    const had = (await (await page.request.get(`/api/projects/${id}`)).json()).fix_rounds
+    // (the app's since 0.1.11)
+    const had = (await (await page.request.get('/api/settings')).json()).fix_rounds
     await setProject(page, { fix_rounds: 2 })
     try {
       await checksOn(page, PASSING)
