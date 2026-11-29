@@ -141,7 +141,8 @@ def test_a_fifo_in_the_folder_is_skipped_and_holds_nothing(tmp_path):
     reader.join(scaled(10))
     held = reader.is_alive()
     if held:  # (a writer that comes and goes lets it go)
-        os.close(os.open(folder / "pipe", os.O_WRONLY | os.O_NONBLOCK))
+        with contextlib.suppress(OSError):
+            os.close(os.open(folder / "pipe", os.O_WRONLY | os.O_NONBLOCK))
     assert not held, "reading the skill waited on its FIFO"
     assert found[0].files == ["SKILL.md"] and "pipe" in found[0].shown()["skipped"]
 
