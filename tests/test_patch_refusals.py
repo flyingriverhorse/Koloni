@@ -19,14 +19,6 @@ NO_PARTS = (422, "a chat with no folder has no parts")
 DOCKER = (422, "choose a Docker image first")
 NO_PR = (422, "a pull request cannot be opened: gh is not here")
 LINKS = (422, "a project to look in is another project of this KOLONİ")
-DAY_NOTE = (
-    422,
-    "the day's summary is sent as a desktop notification: keep it on, or empty the summary's time",
-)
-
-
-def address(name: str) -> tuple[int, str]:
-    return 422, f"{name} must be an http or https address, without a user name or password"
 
 
 def answer(client, url: str, body: dict, own: bool = True) -> tuple[int, object]:
@@ -186,41 +178,25 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         "docker_image": " python:3.12 ",
         "docker_network": True,
         "exec_location": "docker",
-        "search_url": " http://127.0.0.1:9/search ",
-        "search_order": "cli",
-        "search_agy": True,
-        "notify_desktop": True,
-        "turn_token_limit": 5000,
         "continue_steps": 4,
         "measure_command": " score ",
-        "git_commit": True,
         "finish_way": "pull_request",
-        "auto_notes": True,
         "memory_links": [],
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
         "teams_mode": "none",
-        "day_note_at": "09:30",
         "pass_env": " A_KEY ",
-        "spawn_max_depth": 2,
-        "spawn_max_agents": 3,
-        "spawn_max_parallel": 4,
-        "discussion_budget": 9000,
-        "after_change": "tests",
     }
     status, out = answer(client, f"/api/projects/{pid}", sent)
     assert status == 200, out
     want = {
         **sent,
         "docker_image": "python:3.12",
-        "search_url": "http://127.0.0.1:9/search",
         "measure_command": "score",
         "pass_env": "A_KEY",
         "also_in": [str((tmp_path / "other").resolve())],
     }
     assert {name: out[name] for name in want} == want
-    # (With the desktop off the day's summary has nowhere to go: not kept.)
-    assert answer(client, f"/api/projects/{pid}", {"notify_desktop": False}) == DAY_NOTE
     # (What an empty text and a null take away again.)
     status, out = answer(
         client,
@@ -228,8 +204,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {
             "measure_command": " ",
             "pass_env": "",
-            "search_url": "",
-            "turn_token_limit": None,
         },
     )
     assert status == 200, out
@@ -238,40 +212,23 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         for name in (
             "measure_command",
             "pass_env",
-            "search_url",
-            "turn_token_limit",
         )
-    ] == [None] * 4
+    ] == [None] * 2
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"search_order": "cli"},
-        {"search_url": ""},
-        {"search_agy": False},
-        {"notify_desktop": False},
         {"measure_command": ""},
-        {"git_commit": False},
         {"finish_way": "merge"},
-        {"auto_notes": False},
         {"pass_env": ""},
         {"continue_steps": 5},
         {"memory_links": []},
-        {"spawn_max_depth": 1},
-        {"spawn_max_agents": 1},
-        {"spawn_max_parallel": 1},
-        {"turn_token_limit": None},
-        {"discussion_budget": None},
-        {"day_note_at": None},
-        {"after_change": "nothing"},
         {"teams_mode": "none"},
         {"teams": []},
         {"also_in": []},
         {"read_in": []},
         {"forget_tests_found": True},
-        {"fix_rounds": 3},
-        {"check_kinds": {"slides": False}},
     ],
 )
 def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
@@ -281,27 +238,29 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing, monkeypatch):
     folder, not_there = missing
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: False)
     monkeypatch.setattr(app.git, "pr_ready", lambda root: (None, "gh is not here"))
     url = f"/api/projects/{pid}"
     docker, teams = (
         {"exec_location": "docker"},
         {"teams_mode": "manual", "teams": [{"team_id": "nope"}]},
     )
-    pull, desktop, links = (
-        {"finish_way": "pull_request"},
+    pull, links = {"finish_way": "pull_request"}, {"memory_links": [pid]}
+    # An app setting is no project's, whoever sends it: refused before anything else is looked at.
+    for app_wide in (
         {"notify_desktop": True},
-        {"memory_links": [pid]},
-    )
-    search = {"search_url": "ftp://x/"}
-    day = {"day_note_at": "09:00"}
+        {"search_url": "ftp://x/"},
+        {"day_note_at": "09:00"},
+    ):
+        name = next(iter(app_wide))
+        assert not_own(answer(client, url, {**docker, **app_wide}, own=False), name)
+        assert not_own(answer(client, url, {**pull, **app_wide}), name)
     # Where its commands run is anybody's to say - and looked at before where the rest is from.
     assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False)[0] == 200
-    assert answer(client, url, {**docker, "search_url": "http://127.0.0.1:9/"}, own=False) == DOCKER
+    assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == DOCKER
     assert answer(client, url, {**docker, **teams}) == DOCKER
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
-    for later in (pull, desktop, links, search, day):
+    for later in (pull, links):
         assert answer(client, url, later, own=False) == NO_ORIGIN, later
         assert answer(client, url, {"measure_command": "x", **later}, own=False) == NO_ORIGIN, later
     assert answer(client, url, teams) == (422, "unknown team")
@@ -309,16 +268,6 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
     assert answer(client, url, {"read_in": [folder], **pull}) == not_there
     assert answer(client, url, pull) == NO_PR
-    assert answer(client, url, {**pull, **desktop}) == NO_PR
-    assert answer(client, url, desktop) == (422, app.toolbox.web.NO_DESKTOP)
-    assert answer(client, url, {**desktop, **links}) == (422, app.toolbox.web.NO_DESKTOP)
+    assert answer(client, url, {**pull, **links}) == NO_PR
     assert answer(client, url, links) == LINKS
-    assert answer(client, url, {"memory_links": ["nope"], **search}) == LINKS
-    assert answer(client, url, {**search, **day}) == address("search_url")
-    assert answer(client, url, day) == DAY_NOTE
-    # (As the project is after the change: with somewhere to send it, the time is kept.)
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    status, out = answer(client, url, {**day, **desktop})
-    assert (status, out["day_note_at"]) == (200, "09:00")
-    assert answer(client, url, {"notify_desktop": False}) == DAY_NOTE
     assert answer(client, "/api/projects/nope", docker) == (404, "project not found")

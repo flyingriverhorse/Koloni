@@ -384,16 +384,9 @@ def end_check_where_it_fits(request, monkeypatch):
     if module not in NOTHING_AFTER:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Project
-
-    def nothing(_target, _args, kwargs):
-        kwargs.setdefault("after_change", "nothing")
-
-    event.listen(Project, "init", nothing)
-    yield
-    event.remove(Project, "init", nothing)
+    # (the app's since slice 3: Nothing in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET after_change = 'nothing'"):
+        yield
 
 
 @pytest.fixture(autouse=True)

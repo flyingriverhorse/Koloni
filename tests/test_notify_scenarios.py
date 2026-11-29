@@ -54,7 +54,7 @@ def test_a_desktop_notification_needs_no_address(make_client, wait_run, project_
     ((title, message),) = shown
     assert message == 'the tests <pass> & "done"' and "KOLON" in title  # as said, whole
     assert out == []
-    assert client.get(f"/api/projects/{pid}").json()["notify_desktop"] is True
+    assert client.get("/api/settings").json()["notify_desktop"] is True
 
 
 def test_a_desktop_that_cannot_show_it_is_said_and_nothing_is_made_up(

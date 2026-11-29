@@ -22,6 +22,7 @@ from app.checked import proof, proof_before
 from app.checked.proof import Row
 from app.checked.proof_related import PYTEST_FILES
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Provider, now
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shapes.serialize import merge_out
@@ -316,7 +317,7 @@ class StrongerMixin:
         still fail after them (`held.left_failing`)."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            if project is None or not project.stronger_model:
+            if project is None or not app_settings(session).stronger_model:
                 return bool(held.left_failing)
             first = self._first_model(session, ctx)
         role, by_provider, by_model, _tier = first
@@ -483,9 +484,8 @@ class StrongerMixin:
         with self._factory() as session:
             role = find_role(session, role_name)
             conversation = session.get_one(Conversation, ctx.cid)
-            project = self._project(session, ctx.cid)
             if why := over_month(session) or (
-                TURN_LIMIT if self._review_over(session, project, ctx.run_id) else None
+                TURN_LIMIT if self._review_over(session, ctx.run_id) else None
             ):
                 return [], [proof.row("stronger", "not_run", NONE_HANDED.format(why=why))]
             above = TIERS[TIERS.index(at) + 1 :] if at in TIERS else TIERS[-1:]

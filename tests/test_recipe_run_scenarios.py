@@ -951,7 +951,7 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": feature["id"]}],
     )
-    assert client.get("/api/projects").json()[0]["spawn_max_agents"] == 6
+    assert client.get("/api/settings").json()["spawn_max_agents"] == 6
     answer(client, asked(until(client, cid, asked)), "Go on")
     snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=10)
     assert len(snap["agents"]) == 6 and not [c for c in by_call(snap) if c[0] == "failed"]

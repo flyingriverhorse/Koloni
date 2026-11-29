@@ -48,13 +48,13 @@ def statuses(snap):
 def test_the_parallel_setting_is_kept_and_bounded(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     made = client.post(f"/api/projects/{pid}/conversations").json()
-    assert client.get(f"/api/projects/{pid}").json()["spawn_max_parallel"] == 2
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 2
     # (the project's, every chat's since tek-ev: the user's, from the app's own page)
     change = f"/api/conversations/{made['id']}"
     assert client.patch(change, json={"spawn_max_parallel": 4}).status_code == 403
     client.headers["Origin"] = "http://127.0.0.1:8790"
     assert client.patch(change, json={"spawn_max_parallel": 4}).status_code == 200
-    assert client.get(f"/api/projects/{pid}").json()["spawn_max_parallel"] == 4
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 4
     for bad in (0, 33):
         assert (
             client.patch(

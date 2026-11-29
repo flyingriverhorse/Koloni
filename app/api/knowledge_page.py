@@ -19,6 +19,7 @@ from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
 from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
 from app.memory import code_map, knowledge, knows, project_notes
@@ -396,7 +397,7 @@ def start_learning(
     name, key, pid = provider.name, provider.api_key, provider.id
     asked = (name, mode_of(provider))  # (the guide is asked in the background, after this)
     factory = request.app.state.session_factory
-    search = knowledge.searching(project)  # (the Learn click is the leave for its searches too)
+    search = knowledge.searching(app_settings(session))  # (the Learn click is their leave too)
     write_in = kept.write_in(session, knowledge.GUIDE_KEPT)
     tree = knowledge.tree_limits(session)  # (as it starts: a change after holds the next one)
     project_id = project.id

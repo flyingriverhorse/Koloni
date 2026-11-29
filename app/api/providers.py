@@ -565,7 +565,7 @@ async def patch_provider(
             "api_key" in sent and provider.kind == "copilot_cli"
         )
     ):
-        # As a project's limit: the user's to say from the app's own page, not a
+        # As the app's limits: the user's to say from the app's own page, not a
         # command's that an agent runs against the app's address - nor what agents may pick.
         require_own_origin(request)
     if "max_running" in sent:

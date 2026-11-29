@@ -7,15 +7,16 @@ from fastapi import testclient
 
 CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
-# What a chat of a project does not set itself: its project's limits (slice 3 makes them the app's).
-PROJECT_WIDE = {"spawn_max_depth", "spawn_max_agents", "spawn_max_parallel", "discussion_budget"}
-# What no chat sets itself (Settings in one place, slice 2): the app's (`PATCH /api/settings`).
-# An explicit list: slice 3 adds `after_change`, which a chat has a word of its own on too.
-APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"}
-# The app's settings a project's PATCH is sent where Settings sends them (`PATCH /api/settings`):
-# slice 3's, as their readers move to the app.
-FROM_PROJECT = {"monthly_budget", "max_agents"}
-# The app's settings, which a project's PATCH refuses (`AppSettingsPatch`'s names).
+# What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
+# /api/settings`) - an explicit list: a chat has a word of its own on `after_change` ("on" / "off").
+APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"} | {
+    "spawn_max_depth",
+    "spawn_max_agents",
+    "spawn_max_parallel",
+    "discussion_budget",
+}
+# What of slice 2's the tests send to `/api/settings` themselves: a project's PATCH with one fails
+# the test here (`set_settings` sends those).
 APP_SETTINGS = {
     "lead_work",
     "suggest_tasks",
@@ -30,6 +31,27 @@ APP_SETTINGS = {
     "longest_command",
     "hide_secrets",
     "canary",
+}
+# Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.
+FROM_PROJECT = {
+    "after_change",
+    "fix_rounds",
+    "stronger_model",
+    "git_commit",
+    "check_kinds",
+    "monthly_budget",
+    "turn_token_limit",
+    "max_agents",
+    "spawn_max_parallel",
+    "spawn_max_depth",
+    "spawn_max_agents",
+    "discussion_budget",
+    "auto_notes",
+    "search_url",
+    "search_order",
+    "search_agy",
+    "notify_desktop",
+    "day_note_at",
 }
 
 
@@ -66,12 +88,12 @@ class TestClient(testclient.TestClient):
 
     def patch(self, url, *args, json=None, **kwargs):
         """A chat's PATCH, its sub-agent settings sent where Settings sends them: who changes the
-        files, when a sub-agent asks and who answers while you are away to the app's PATCH (slice
-        2: every chat is refused them, 422), a project's chat's limits to its project's PATCH.
-        shortcut: so the tests of before set a chat's turn up as they did; a test of that refusal
-        itself sends `request("PATCH", ...)`. Move them over if this misleads.
-        A project's PATCH with an app setting fails the test here (`set_settings` sends those):
-        its 422 would leave a test that does not read the answer on the defaults.
+        files, when a sub-agent asks, who answers while you are away and the sub-agent limits to
+        the app's PATCH (every chat is refused them, 422). A project's PATCH, slice 3's settings
+        (`FROM_PROJECT`) to the app's PATCH (every project is refused them, 422), the rest to it.
+        shortcut: so the tests of before set a turn up as they did; a test of that refusal itself
+        sends `request("PATCH", ...)`. Move them over if this misleads.
+        A project's PATCH with one of slice 2's fails the test here (`set_settings` sends those).
         And a project's old `check_command` (0.1.7: Test before adding gone) is set as its root
         part's own test command, as the project map sets it - the tests of before set their test
         command up so; "" takes it off again."""
@@ -101,17 +123,7 @@ class TestClient(testclient.TestClient):
             done = super().patch("/api/settings", json=app, headers=kwargs.get("headers"))
             if done.status_code != 200:
                 return done
-        moved = {key: json[key] for key in PROJECT_WIDE & set(json)}
-        pid = (
-            moved and self.get(f"/api/conversations/{chat[1]}").json()["conversation"]["project_id"]
-        )
-        if pid:
-            done = super().patch(f"/api/projects/{pid}", json=moved, headers=kwargs.get("headers"))
-            if done.status_code != 200:
-                return done
-        # (a plain chat's limits go on: refused there, loud - none of a chat's own since slice 2)
-        sent = APP_WIDE | (PROJECT_WIDE if pid else set())
-        json = {key: value for key, value in json.items() if key not in sent}
+        json = {key: value for key, value in json.items() if key not in APP_WIDE}
         return super().patch(url, *args, json=json, **kwargs)
 
 

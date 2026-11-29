@@ -42,6 +42,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.nights import away
@@ -749,8 +750,7 @@ class ProofMixin:
     def _over_limits(self: "AgentRunner", ctx: Ctx) -> str | None:
         """The turn's token limit, or KOLONİ's monthly budget, reached; None: neither."""
         with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            limit = project.turn_token_limit if project is not None else None
+            limit = app_settings(session).turn_token_limit
             if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
                 return proof.TOKEN_LIMIT
             return proof.BUDGET if over_month(session) else None

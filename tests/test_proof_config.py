@@ -569,7 +569,7 @@ def test_config_switched_off_checks_none_and_says_so(make_client, wait_run, proj
         client, project_dir, check_command="python check.py", check_kinds={"config": False}
     )
     rows = texts(wait_run(client, cid, run_id))
-    assert "Not checked: config files switched off for this project" in rows, rows
+    assert "Not checked: config files switched off in Settings" in rows, rows
     assert not any(one.startswith("package.json") for one in rows), rows
 
 

@@ -51,7 +51,6 @@ class KoloniAsks(TypedDict):
     exec_location: NotRequired[ExecLocation]
     docker_image: NotRequired[DockerImage | None]
     docker_network: NotRequired[bool]
-    search_order: NotRequired[Literal["builtin", "cli"]]
 
 
 class KoloniUseIn(BaseModel):

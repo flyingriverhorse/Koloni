@@ -41,6 +41,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.db.settings_models import app_settings
 from app.nights import away_branch
 from app.shapes.serialize import message_out
 from app.shell.commands import _words
@@ -650,7 +651,7 @@ def _looked_at(session: Session, away: AwayRun) -> None:
         return
     _told_looked_at.add(away.id)
     project = session.get_one(Project, away.project_id)
-    if project.notify_desktop:
+    if app_settings(session).notify_desktop:
         send((project.name, f"Every To-do task was looked at. {line(session, away)}."))
 
 
@@ -1121,7 +1122,7 @@ def _close(
     session.add(message)
     project = session.get_one(Project, away.project_id)
     note = (project.name, f"{why or 'You are back.'} {said}.")
-    return message, note if notify and project.notify_desktop else None
+    return message, note if notify and app_settings(session).notify_desktop else None
 
 
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
@@ -1149,7 +1150,7 @@ _sending: set[asyncio.Task] = set()
 
 async def _notify(name: str, text: str) -> None:
     try:
-        await web.show(f"KOLONİ — {name}", text)
+        await web.show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
     except Exception as exc:
         log.warning(
             "a notification of %s was not sent to the desktop: %s",

@@ -36,26 +36,13 @@ def lead(rounds):
 @pytest.mark.parametrize("given", [None, "until"])
 def test_until_it_passes_is_the_default_and_null_or_until_sets_it(client, project_dir, given):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["fix_rounds"] is None  # (a new project)
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"fix_rounds": 3}, headers=OWN).json()[
-            "fix_rounds"
-        ]
-        == 3
-    )
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"fix_rounds": given}, headers=OWN).json()[
-            "fix_rounds"
-        ]
-        is None
-    )
+    assert client.get("/api/settings").json()["fix_rounds"] is None  # (a new project)
+    url = "/api/settings"
+    assert client.patch(url, json={"fix_rounds": 3}, headers=OWN).json()["fix_rounds"] == 3
+    assert client.patch(url, json={"fix_rounds": given}, headers=OWN).json()["fix_rounds"] is None
     # (left out: kept)
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"check_command": CHECK}, headers=OWN).json()[
-            "fix_rounds"
-        ]
-        is None
-    )
+    client.patch(f"/api/projects/{pid}", json={"check_command": CHECK}, headers=OWN)
+    assert client.get(url).json()["fix_rounds"] is None
 
 
 @pytest.mark.parametrize(
@@ -207,7 +194,7 @@ def test_only_the_apps_own_page_changes_fix_rounds(client, project_dir, given):
         client.patch(f"/api/projects/{pid}", json={"fix_rounds": 1}, headers=OWN).status_code == 200
     )
     assert client.patch(f"/api/projects/{pid}", json={"fix_rounds": given}).status_code == 403
-    assert client.get(f"/api/projects/{pid}").json()["fix_rounds"] == 1
+    assert client.get("/api/settings").json()["fix_rounds"] == 1
 
 
 def test_failures_that_take_turns_are_no_progress():

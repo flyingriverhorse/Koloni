@@ -106,7 +106,7 @@ def test_a_cli_is_not_started_in_a_turn_that_is_over_its_limit(
     run = wait_run(client, cid, run_id)["runs"][0]
     # the lead's one step sent 5 and wrote 2
     assert run["status"] == "failed"
-    assert run["error"] == "this turn used 7 tokens, over the project's limit of 6"
+    assert run["error"] == "this turn used 7 tokens, over the limit of 6"
     with pytest.raises(FileNotFoundError):
         session_app.record()  # the CLI was never run
     assert len(default.calls) == 1
@@ -146,7 +146,7 @@ def test_a_cli_that_waited_its_turn_is_held_to_what_the_one_before_it_reported(
     # the lead's step is 7; the first CLI ends with 4000 sent and 120 written, and the
     # second, which waited for it, is not started
     assert snap["runs"][0]["status"] == "failed"
-    assert snap["runs"][0]["error"] == "this turn used 4127 tokens, over the project's limit of 100"
+    assert snap["runs"][0]["error"] == "this turn used 4127 tokens, over the limit of 100"
     assert sorted(a["output_tokens"] or 0 for a in snap["agents"]) == [0, 2, 120]
 
 
@@ -161,21 +161,21 @@ def test_a_turn_at_its_limit_goes_on_and_one_over_it_names_both_numbers(
     assert client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 16}).status_code == 200
     run = turn(client, wait_run, cid)
     assert run["status"] == "failed"
-    assert run["error"] == "this turn used 17 tokens, over the project's limit of 16"
+    assert run["error"] == "this turn used 17 tokens, over the limit of 16"
 
 
 def test_the_limit_is_the_users_to_set_and_to_take_away(make_client, project_dir):
     client, model, pid, cid = began(make_client, project_dir, [])
-    assert client.get(f"/api/projects/{pid}").json()["turn_token_limit"] is None
-    patch = lambda body, **more: client.patch(f"/api/projects/{pid}", json=body, **more)  # noqa: E731
+    assert client.get("/api/settings").json()["turn_token_limit"] is None
+    patch = lambda body, **more: client.patch("/api/settings", json=body, **more)  # noqa: E731
     assert patch({"turn_token_limit": 5000}).json()["turn_token_limit"] == 5000
     # a command an agent runs against the app's address says no origin: it is not the user
     assert patch({"turn_token_limit": 9_000_000}, headers={"Origin": ""}).status_code == 403
     assert patch({"turn_token_limit": None}, headers={"Origin": ""}).status_code == 403
     for wrong in (-1, 0, 1.5, "many", 2**64, True, "50", 50.0):
         assert patch({"turn_token_limit": wrong}).status_code == 422, wrong
-    assert client.get(f"/api/projects/{pid}").json()["turn_token_limit"] == 5000  # none got in
-    assert patch({"docker_network": True}).json()["turn_token_limit"] == 5000  # left out: kept
+    assert client.get("/api/settings").json()["turn_token_limit"] == 5000  # none got in
+    assert patch({"canary": False}).json()["turn_token_limit"] == 5000  # left out: kept
     assert patch({"turn_token_limit": None}).json()["turn_token_limit"] is None
 
 
@@ -512,7 +512,7 @@ def test_a_limit_that_cuts_work_in_flight_counts_what_it_had_said_and_says_at_le
     # the lead's step is 7 and the reviewer's 52: over 20 before the reviewer's second. The
     # coder's step was cut by the stop; the 40 it had sent by then are in the sum
     assert run["status"] == "failed"
-    assert run["error"] == "this turn used at least 99 tokens, over the project's limit of 20"
+    assert run["error"] == "this turn used at least 99 tokens, over the limit of 20"
     (row,) = usage(client, project_id=pid)["by_model"]
     assert (row["agents"], row["input_tokens"], row["output_tokens"], row["unknown_agents"]) == (
         3,

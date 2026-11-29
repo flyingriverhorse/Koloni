@@ -50,7 +50,6 @@ from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Command,
-    Conversation,
     ConversationTeam,
     Message,
     Question,
@@ -59,8 +58,8 @@ from app.db.models import (
     Team,
     ToolCall,
     now,
-    settings_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
@@ -183,7 +182,7 @@ class AtWorkMixin:
         others named); stopped with stop_command, the turn's Stop, and the turn's end."""
         mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
         with self._factory() as session:
-            most = settings_of(session, session.get_one(Conversation, ctx.cid)).spawn_max_parallel
+            most = app_settings(session).spawn_max_parallel
         if len(mine) >= most:
             raise ToolError(COMMANDS_FULL.format(n=len(mine), ids=", ".join(mine)))
         alone = {key: value for key, value in args.items() if key != "background"}
@@ -421,7 +420,7 @@ class AtWorkMixin:
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
                 child = session.get(Agent, child_id)
-                if project is None or child is None or not project.notify_desktop:
+                if child is None or not app_settings(session).notify_desktop:
                     return
                 found = len(child.findings or [])
                 said = (
@@ -429,7 +428,7 @@ class AtWorkMixin:
                     if child.status == "completed" and found
                     else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
                 )
-                title = f"KOLONİ — {project.name}"
+                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
             if not self._toasts.take(ctx.cid):
                 return
 

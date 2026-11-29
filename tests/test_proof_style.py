@@ -305,7 +305,7 @@ def test_style_switched_off_says_so_and_runs_nothing(make_client, wait_run, proj
         client, project_dir, check_command="python check.py", check_kinds={"style": False}
     )
     rows = texts(wait_run(client, cid, run_id))
-    assert "Not checked: code style and types switched off for this project" in rows, rows
+    assert "Not checked: code style and types switched off in Settings" in rows, rows
     assert [command for command, _cwd in executor.started] == ["python check.py"]
 
 

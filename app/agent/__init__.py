@@ -337,7 +337,6 @@ from app.db.models import (
     ToolCall,
     now,
     project_of,
-    settings_of,
 )
 from app.db.settings_models import app_settings
 from app.executors import executor_for
@@ -1380,7 +1379,7 @@ class AgentRunner(
         # turn's commit then asks nothing); keep it on the run if that matters.
         self._git_at_start: dict[str, dict[str, str]] = {}
         # run id -> the turns stopped for going over their budget, with the reason (a number:
-        # the project's limit on tokens it went over - `_why_over` says it in words when the
+        # the limit on tokens it went over - `_why_over` says it in words when the
         # turn has ended)
         self._over: dict[str, str | int] = {}
         # Who holds which file, for every project: an agent about to change a file takes
@@ -1963,9 +1962,7 @@ class AgentRunner(
                 # but not one that can only look by running commands: Codex.)
                 talker = getattr(t.model, "talker", None)
                 t.model = talker() if talker else t.model
-            self._slots[run_id] = asyncio.Semaphore(
-                settings_of(session, conversation).spawn_max_parallel
-            )
+            self._slots[run_id] = asyncio.Semaphore(app_settings(session).spawn_max_parallel)
             # The lead of a topic's later turn goes on from the lead before it.
             before = topics.previous_lead(session, run)
             self._forget_other_topics(run)  # (0.1.8: Copilot's and Codex's of other topics)
@@ -2006,7 +2003,7 @@ class AgentRunner(
         lead_tools = list(lead.tools if lead else ALL_TOOLS)
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
-        elif not project.notify_desktop:
+        elif not app_settings(session).notify_desktop:
             # A notification goes to the user's desktop: with it off there is no such tool
             # in the turn - for the lead, and so for nobody under it.
             lead_tools = [tool for tool in lead_tools if tool != "notify"]
@@ -3194,8 +3191,8 @@ class AgentRunner(
                 project = session.get_one(
                     Project, session.get_one(Conversation, run.conversation_id).project_id
                 )
-                if not project.git_commit:
-                    raise git.Refused("committing what is taken is switched off for this project")
+                if not app_settings(session).git_commit:
+                    raise git.Refused("committing what is taken is switched off in Settings")
                 paths = sorted(one["path"] for one in merge.files if one["state"] == "applied")
                 root, cid = project.root_path, run.conversation_id
                 was, asked = (merge.commit or {}).get("git"), (merge.commit or {}).get("asked")
@@ -4698,7 +4695,7 @@ class AgentRunner(
         own files is undone afterwards (`Copy.put_back`): the card goes on asking about
         what the agent changed, as it was checked.
         shortcut: run outside the count of agents at work - its agent's work is over
-        and holds no place; give the check one if a project's limit is to hold it.
+        and holds no place; give the check one if KOLONİ's limit is to hold it.
         shortcut: in a copy of one part (`Copy.part`) it runs without the other parts: where a
         root file changed - which every part reads - its passing does not take the copy in
         unasked, and the card says so (`_root_changed`); a project-wide check may also fail

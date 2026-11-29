@@ -166,14 +166,15 @@ def note_text(project: Project, day: dict, when: str = "today") -> str:
 
 def day_note(
     session: Session, project: Project, since: datetime, runner, until: datetime | None = None
-) -> str:
+) -> str | None:
     """The evening's text of a project's day (`Clock.day_notes` sends it); with `until`,
-    of a day that is over, sent late."""
-    return note_text(
-        project,
-        count_day(session, project, since, runner, until),
-        "yesterday (sent late: KOLONİ was closed at its time)" if until else "today",
-    )
+    of a day that is over, sent late. None: the project had no turn that day - one summary
+    time is every project's (Settings in one place, slice 3), a quiet one is not told."""
+    day = count_day(session, project, since, runner, until)
+    if not day["turns"]:
+        return None
+    when = "yesterday (sent late: KOLONİ was closed at its time)" if until else "today"
+    return note_text(project, day, when)
 
 
 def _project(session: Session, project_id: str) -> Project:

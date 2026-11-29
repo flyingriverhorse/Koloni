@@ -32,6 +32,7 @@ from app.db.models import (
     Run,
     ToolCall,
 )
+from app.db.settings_models import app_settings
 from app.memory.code_map import PYTHON, SCRIPT, tested
 from app.shell.commands import only_reads, only_searches, plain
 from app.toolbox.tools import MAX_TIMEOUT
@@ -901,13 +902,12 @@ def _rewritten_after(
 
 
 def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
-    """After a change for a turn of this chat (S10, plan decision 17): the project's ("check",
+    """After a change for a turn of this chat (S10, plan decision 17): Settings' ("check",
     "tests", "nothing") unless the chat says otherwise - "off" (its switch off: nothing checked),
-    or on: the project's, Test and review where that is Nothing. A recipe's turn (`run.teams`)
-    follows the recipe, never the chat's switch: the project's, unless its recipe's Checks step
-    is set for the recipe (`checks_of`)."""
-    project = session.get(Project, conversation.project_id) if conversation.project_id else None
-    own = project.after_change if project is not None else "nothing"
+    or on: Settings', Test and review where that is Nothing. A recipe's turn (`run.teams`)
+    follows the recipe, never the chat's switch: Settings', unless its recipe's Checks step is
+    set for the recipe (`checks_of`). A chat with no folder: nothing (it has no tests)."""
+    own = app_settings(session).after_change if conversation.project_id else "nothing"
     if run is not None and run.teams:
         return own
     if conversation.after_change == "off":
@@ -986,9 +986,8 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
     shortcut: a turn's recipe is known once it has started - the words its agents get before
     that (`_checks_told`) follow the project; tell them again if a recipe's own is missed."""
     setting = after_change_of(session, conversation, run)
-    project = session.get(Project, conversation.project_id) if conversation.project_id else None
-    rounds = project.fix_rounds if project is not None else None
-    kinds = dict(project.check_kinds or {}) if project is not None else {}
+    own = app_settings(session)
+    rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
     ticked = {kind: kinds.get(kind, kind not in OFF_UNLESS_TICKED) for kind in (*PARTS, "test")}
     theirs = frozenset(
         (["tests"] if setting in ("check", "tests") else [])

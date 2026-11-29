@@ -33,6 +33,7 @@ from app.db.models import (
     now,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.extensions import mcp_client
 from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
@@ -106,15 +107,16 @@ class OutsideMixin:
                 )
                 is not None
             )
-            if project is None:  # a plain chat: the built-in search, and nowhere to notify
-                search_url, order, search_agy = None, "builtin", False
-                on_desktop, title = False, "KOLONİ"
-                no_network = False
-            else:
-                search_url, order = project.search_url, project.search_order
-                search_agy = project.search_agy
-                on_desktop, title = project.notify_desktop, f"KOLONİ — {project.name}"
-                no_network = project.exec_location == "docker" and not project.docker_network
+            # (The app's search and notices, a plain chat's too - it has no notify tool.)
+            own = app_settings(session)
+            search_url, order, search_agy = own.search_url, own.search_order, own.search_agy
+            on_desktop = own.notify_desktop
+            title = f"KOLONİ — {project.name}" if project is not None else "KOLONİ"
+            no_network = (
+                project is not None
+                and project.exec_location == "docker"
+                and not project.docker_network
+            )
         # The user took the network from this project's commands: an agent's own tools
         # are not a way around that. (The user's own desktop is not the network.)
         if no_network and name != "notify":
@@ -172,7 +174,7 @@ class OutsideMixin:
     ) -> tuple[str, str]:
         """`_web`'s notification, on the user's desktop (a `web.WebError` is `_web`'s to turn)."""
         if not on_desktop:
-            raise ToolError("the user has not switched desktop notifications on for this project")
+            raise ToolError("the user has not switched desktop notifications on in Settings")
         message = web.note(args.get("message"))
         if not self._toasts.take(ctx.cid):
             raise ToolError(

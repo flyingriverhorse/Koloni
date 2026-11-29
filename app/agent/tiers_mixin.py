@@ -286,9 +286,9 @@ class TiersMixin:
             if waiting is None:
                 with self._factory() as session:
                     project = self._project(session, ctx.cid)
-                    if project is None or not project.notify_desktop:
+                    if not app_settings(session).notify_desktop:
                         return
-                    title = f"KOLONİ — {project.name}"
+                    title = f"KOLONİ — {project.name}" if project else "KOLONİ"
                 later = self.call_later or asyncio.get_running_loop().call_later
                 later(WAITS_SECONDS, self._show_waits, ctx.cid, title)
                 waiting = self._users_awaited[ctx.cid] = []

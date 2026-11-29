@@ -489,7 +489,7 @@ class QuestionsMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
-            limit = project.turn_token_limit if project is not None else None
+            limit = app_settings(session).turn_token_limit
             provider = session.get(Provider, lead.provider_id or "") if lead else None
             # (The app's away setting - or this chat gone from: Go away is the user's.)
             lets = app_settings(session).when_away == "lead" or (

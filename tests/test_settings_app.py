@@ -46,6 +46,22 @@ ONE_EACH = {
     "search_agy": True,
     "notify_desktop": True,
 }
+# Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
+SLICE_2 = {
+    "lead_work",
+    "suggest_tasks",
+    "suggest_tier",
+    "full_auto_judge",
+    "judge_words",
+    "judge_risky",
+    "when_away",
+    "away_minutes",
+    "spawn_approval",
+    "disposable_deletes",
+    "longest_command",
+    "hide_secrets",
+    "canary",
+}
 # Those that may be none, and what null leaves (none; fix rounds: until it passes).
 NULL_CLEARS = ("monthly_budget", "turn_token_limit", "max_agents", "discussion_budget")
 
@@ -220,7 +236,9 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
 @pytest.mark.parametrize(
     ("name", "value"),
     [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
-    + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)],
+    + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)]
+    + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2 | {"after_change"}]
+    + [("day_note_at", "18:00"), ("fix_rounds", None), ("monthly_budget", None)],
 )
 def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
     """Refused (422) - never a 200 that wrote nothing - from the app's own page too; and a
@@ -239,10 +257,10 @@ def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
             sent = client.request("PATCH", url, json={name: value, "title": "t"}, headers=headers)
             assert sent.status_code == 422 and name in sent.text, (url, sent.text)
     refused = client.request(
-        "PATCH", f"/api/projects/{pid}", json={name: value, "search_agy": True}, headers=OWN
+        "PATCH", f"/api/projects/{pid}", json={name: value, "measure_command": "x"}, headers=OWN
     )
     assert refused.status_code == 422
-    assert client.get(f"/api/projects/{pid}").json()["search_agy"] is False
+    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
     assert client.get(f"/api/conversations/{plain}").json()["conversation"]["title"] != "t"
     assert client.get("/api/settings").json() == before
 
@@ -367,3 +385,19 @@ def test_switching_the_summary_on_sends_no_late_note_in_any_project(client, desk
     yesterday = local_day(now(), client.app.state.clock.zone) - timedelta(days=1)
     with client.app.state.session_factory() as session:
         assert [session.get_one(Project, pid).day_note_sent for pid in pids] == [yesterday] * 2
+
+
+def test_a_chat_keeps_its_own_test_and_review(client, project_dir):
+    """S10: a chat's own Test and review changes ("on" / "off") stays the chat's - though After a
+    change is the app's now, and a project's PATCH is refused it."""
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    chat = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    own = client.request(
+        "PATCH", f"/api/conversations/{chat}", json={"after_change": "on"}, headers=OWN
+    )
+    assert own.status_code == 200 and own.json()["after_change"] == "on", own.text
+    refused = client.request(
+        "PATCH", f"/api/projects/{pid}", json={"after_change": "check"}, headers=OWN
+    )
+    assert refused.status_code == 422 and "after_change" in refused.text
+    assert client.get("/api/settings").json()["after_change"] == "check"

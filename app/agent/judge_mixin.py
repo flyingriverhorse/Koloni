@@ -331,7 +331,7 @@ class JudgeMixin:
             return None
 
         def asking() -> tuple[Ctx, str | None] | None:
-            limit = project.turn_token_limit
+            limit = app_settings(session).turn_token_limit
             if (
                 limit
                 and self._turn_spent(session, ctx.run_id)[0] > limit

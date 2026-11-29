@@ -34,7 +34,6 @@ from app.db.models import (
     Flag,
     Message,
     OwnRequest,
-    Project,
     Provider,
     Question,
     Run,
@@ -138,9 +137,9 @@ BUDGET_NEAR = (
 # seen to matter.
 BUDGET_EVERY = 60.0
 
-OVER_LIMIT = "this turn used {used} tokens, over the project's limit of {limit}"
+OVER_LIMIT = "this turn used {used} tokens, over the limit of {limit}"
 # Where the stop cut a step or a CLI at work: what that had spent by then is not all known.
-OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the project's limit of {limit}"
+OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the limit of {limit}"
 # What an agent is on record as having spent: all it sent and all it wrote.
 SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_tokens, 0)
 # The same of a request KOLONİ made itself in a turn: the turn spent it, no agent did.
@@ -224,7 +223,7 @@ class LimitsMixin:
 
     def _hold_to_limit(self: "AgentRunner", ctx: Ctx) -> None:
         """Before a model step, or a CLI, is started: a turn whose agents (and a question
-        KOLONİ asked a model for it) have reported more tokens than its project lets a
+        KOLONİ asked a model for it) have reported more tokens than Settings let a
         turn use is stopped. Only what was reported counts - a model that reports nothing is not
         limited - and a CLI that keeps its own loop reports when it ends, so what it
         spends itself holds nothing back until then: it is checked before it starts and
@@ -232,11 +231,7 @@ class LimitsMixin:
         the user is away is held to its night's time and money too (`_hold_to_away`)."""
         self._hold_to_away(ctx)
         with self._factory() as session:
-            limit = session.scalar(
-                select(Project.turn_token_limit)
-                .join(Conversation, Conversation.project_id == Project.id)
-                .where(Conversation.id == ctx.cid)
-            )
+            limit = app_settings(session).turn_token_limit
             used = limit and self._turn_spent(session, ctx.run_id)[0]
         if limit and used and used > limit:
             self._over_budget(ctx.run_id, limit)
@@ -248,7 +243,7 @@ class LimitsMixin:
         KOLONİ's own, so no class of failure and no advice about other providers).
         `taken`: the model steps of the job at hand so far (its task, or a turn on a
         message), as the app's own step limit counts them. Tokens: all the agent has
-        reported, as the project's limit counts them - a model that reports nothing is
+        reported, as the turn's token limit counts them - a model that reports nothing is
         not held. A CLI session is held at each message it writes (`_Transcript`), which
         is the step KOLONİ counts of it; one at work with its own tools takes none
         (`taken` is None). Either reports what it spent when it ends: by tokens it is
@@ -489,9 +484,9 @@ class LimitsMixin:
         with contextlib.suppress(Exception):
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
-                if project is None or not (project.notify_desktop and self._toasts.take(ctx.cid)):
+                if not (app_settings(session).notify_desktop and self._toasts.take(ctx.cid)):
                     return
-                note = (project.name, CIRCLING_TOLD.format(tool=tool))
+                note = (project.name if project else None, CIRCLING_TOLD.format(tool=tool))
             away.send(note)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:

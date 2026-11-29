@@ -1,6 +1,6 @@
 """Who is at work: the places agents take to run (a model step or a tool), lent and taken back,
-queued on the project's limits, let in when one is free, and the waits that give a place up
-(`_step_aside`, `_settle`) - `SlotsMixin`.
+queued on KOLONİ's and its providers' limits, let in when one is free, and the waits that give a
+place up (`_step_aside`, `_settle`) - `SlotsMixin`.
 """
 
 import asyncio
@@ -92,7 +92,7 @@ class SlotsMixin:
         is back, where the turn has a place free (`_take_slot_back`); else at its next `_give`.
         shortcut: where none was free then, each such opener - nested, or beside another - may
         keep the turn one over the chat's setting until it next gives up its place (its turn
-        over, a wait); its provider's and its project's limits hold all the same. Wait for a
+        over, a wait); its provider's and KOLONİ's limits hold all the same. Wait for a
         place there if that is seen."""
         if ctx.agent_id in self._placed and ctx.agent_id not in self._slot_lent:
             self._slot_lent.add(ctx.agent_id)

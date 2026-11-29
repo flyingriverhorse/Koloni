@@ -164,34 +164,11 @@ class AppSettingsPatch(BaseModel):
 
 
 # What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their
-# read-only carrier; a chat, besides, its project's sub-agent limits and slice 48's old switch.
-# shortcut: slice 3 moves its readers task by task - until the last, a project still sets what is
-# still read from it; then this is `AppSettingsPatch`'s names again.
-_APPS = frozenset(
-    {
-        "lead_work",
-        "suggest_tasks",
-        "suggest_tier",
-        "full_auto_judge",
-        "judge_words",
-        "judge_risky",
-        "when_away",
-        "away_minutes",
-        "spawn_approval",
-        "disposable_deletes",
-        "longest_command",
-        "hide_secrets",
-        "canary",
-        "full_auto_check",
-        "monthly_budget",
-        "max_agents",
-    }
-)
+# read-only carrier - but a chat keeps its own Test and review changes (`after_change`, "on" /
+# "off": S10), and is refused slice 48's old switch besides.
+_APPS = frozenset({*AppSettingsPatch.model_fields, "full_auto_check"})
 NOT_OWN = {
     "project": _APPS,
-    "chat": _APPS
-    | {"lead_hands_code", "spawn_max_depth", "spawn_max_agents", "spawn_max_parallel"}
-    | {"discussion_budget"},
-    "said": "not set here - the same in every project and chat: Settings › The app (How agents "
-    "work, When you’re asked); a chat's sub-agent limits are its project's (Limits and money)",
+    "chat": (_APPS - {"after_change"}) | {"lead_hands_code"},
+    "said": "not set here - the same in every project and chat: Settings",
 }

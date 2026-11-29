@@ -901,7 +901,7 @@ class RiskJudgeMixin:
         """Why the judge's model may not be asked now: the turn past its token limit, no room on
         its provider - an agent may bring either about (its own request spends), so its card;
         "" for none."""
-        limit = project.turn_token_limit
+        limit = app_settings(session).turn_token_limit
         if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return OVER_LIMIT
         provider = session.get_one(Provider, picked[0].provider_id)
