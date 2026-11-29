@@ -12,27 +12,45 @@ message box. See [Settings](../settings.md#this-chat).
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Who changes the files · Suggest follow-up tasks after each turn · Follow-up tasks from · New chats' teams · Other folders · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
-| **When you're asked** | Full auto's judge · When the judge finds a command risky · It also lets a delete or a push run when a line you saved names it · Sites agents open · Commands and requests, by chat · When you're away · Opening a sub-agent · Agents may delete what is disposable without asking · This machine / Docker container · Image · Allow network access · Longest command (minutes) · Hide secret files from commands · Secret variables commands may see · Planted test key (canary) |
-| **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · How a team's finished branch reaches yours · Check by kind of work · Found by KOLONİ · Measure command |
+| **How agents work** | Who changes the files · Suggest follow-up tasks after each turn · Follow-up tasks from · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
+| **When you're asked** | Full auto's judge · When the judge finds a command risky · It also lets a delete or a push run when a line you saved names it · When you're away · Opening a sub-agent · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
+| **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work |
 | **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work in this project · Agents at the same time · Sub-agent levels · Sub-agents per request · Continue gives this many more steps · A discussion's tokens, at most |
-| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too · Also look in the memory of |
+| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too |
 | **Notifications** | Show a desktop notification · Send the day's summary at |
-| **This folder** | Project map · This folder's rules |
 
-Under each section's **More**, closed until you open it: in How agents work, **Other folders** and your slash commands
-(**Name** and the rest); in When you're asked, **Agents may delete what is disposable without asking** and everything
-from **This machine / Docker container** on; in When the work is done, **Check by kind of work**, **Found by KOLONİ**
-and **Measure command**; in Limits and money (**More limits**), all but **Monthly budget** and **Stop the work on a
-message over this many tokens**; in Memory and web, **Also look in the memory of**. See [Settings](../settings.md).
+Under each section's **More**, closed until you open it: in How agents work, your slash commands (**Name** and the
+rest); in When you're asked, **Agents may delete what is disposable without asking**, **Longest command (minutes)**,
+**Hide secret files from commands** and **Planted test key (canary)**; in When the work is done, **Check by kind of
+work**; in Limits and money (**More limits**), all but **Monthly budget** and **Stop the work on a message over this
+many tokens**. See [Settings](../settings.md).
 
 The sections before 0.1.10, and where they are now (Ctrl+K finds them by either name):
 
 | Before | Now |
 |---|---|
-| Agents · New chats start with · Slash commands | How agents work |
-| Asking and away · Runs without asking · Commands and secrets | When you're asked |
+| Agents · Slash commands | How agents work |
+| New chats start with | the Project page (0.1.11; How agents work in 0.1.10) |
+| Asking and away · Commands and secrets | When you're asked (where commands run and the secret variables they see: the Project page, 0.1.11) |
+| Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
 | Checks and git | When the work is done |
+| This folder | the Project page (0.1.11) |
+
+## The Project page
+
+The open chat's project's own page (0.1.11), in Settings' frame. See [The Project page](../use/project-page.md).
+
+| Part | Settings |
+|---|---|
+| **Commands** | This machine / Docker container · Image · Allow network access · Secret variables commands may see |
+| **Tests and git** | Project map (a test command per part) · Found by KOLONİ (Forget it) · Measure command · How a team's finished branch reaches yours |
+| **New chats here start with** | New chats' teams · Other folders |
+| **Memory** | Also look in the memory of |
+| **Runs without asking** | Sites agents open · Commands and requests, by chat |
+| **This folder's rules** | read only: `.koloni/rules.md` |
+
+Below them, **Delete project…**; at the top, when the folder's `.koloni/settings.json` asks for something else, **Use
+them** / **Not now**.
 
 ## Settings › The app
 

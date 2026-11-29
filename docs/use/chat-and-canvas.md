@@ -147,7 +147,8 @@ has messages keeps its folder; picking another opens a new chat there.
 
 **Also in this chat** lists other folders the chat's agents may use, each **read** or **read & write**
 (click to switch). **+ Add a folder** adds one, read only at first. **Keep for this project** and **Save
-as this folder's default** keep the list.
+as this folder's default** keep the list. **Project page →**, at the foot of the panel, opens the main folder's
+[Project page](project-page.md).
 
 ## The canvas
 

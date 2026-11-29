@@ -130,7 +130,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   **This time** and **Reject**.
 - An MCP tool asks with **Allow** and **Reject**.
 
-You can see and remove the rules you made under Settings › This project › When you're asked ›
+You can see and remove the rules you made on the [Project page](project-page.md#runs-without-asking) ›
 **Runs without asking** › **Show the rules**.
 
 ## What a rule never covers
@@ -1057,5 +1057,5 @@ install folder, while the file still holds it - is never run.
 - **Full auto** is for work you are ready to let run. What reaches out of the project, sends, or touches
   secrets and risky files still asks; [Full auto's judge](#full-autos-judge) decides the rest - a delete
   in the project too - and everything it calls fine runs. A script that opens `.env` without naming it can still read it, unless
-  KOLONİ's own commands run in Docker (Settings › This project › When you're asked › More) or Copilot's
+  KOLONİ's own commands run in Docker (the [Project page](project-page.md#commands)) or Copilot's
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.

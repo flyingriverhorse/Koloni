@@ -34,6 +34,7 @@ nav = [
     { "Attachments" = "use/attachments.md" },
     { "Voice" = "use/voice.md" },
     { "Command palette (Ctrl+K)" = "use/command-palette.md" },
+    { "The Project page" = "use/project-page.md" },
   ] },
   { "Agents" = [
     { "Which way to work" = "agents/which-way.md" },
