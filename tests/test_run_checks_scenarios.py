@@ -430,6 +430,9 @@ def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
     else:
         assert out.startswith("CHECKS: not complete\n"), (out, texts(snap))
         assert "read no count from this runner" in out, (out, texts(snap))
+    # (the end takes the asked run for its own - "run by KOLONİ": what it read is said the same)
+    (end,) = [one for one in texts(snap) if "run by KOLONİ after the last change" in one]
+    assert ("read no count from this runner" in end) is not own, texts(snap)
 
 
 def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):

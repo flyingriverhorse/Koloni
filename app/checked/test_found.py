@@ -218,6 +218,13 @@ def counts(output: str, command: str = "") -> Counts | None:
     )
 
 
+def ran_some(counts: dict | None) -> bool:
+    """Whether a row's counts (`Counts._asdict()`) say a test ran, one that passed or failed: a
+    pass counted so needs nothing more to be green; none read, or a count of none that ran ("OK (0
+    tests, 0 assertions)", "Tests: 0 total"), is no count."""
+    return counts is not None and counts["passed"] + counts["failed"] > 0
+
+
 # Spec §4.6: an uncounted pass is green only for the user's own command - said where it is not.
 NO_COUNT = (
     " - KOLONİ read no count from this runner, so the checks are not complete: make the command "

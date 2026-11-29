@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from app.checked import proof
+from app.checked import proof, test_found
 from app.checked.checks_now import (
     DATA,
     GREEN,
@@ -71,10 +71,40 @@ CAUGHT = row("tests", "passed", "The new test fails on the old code ✓", "pytes
         # (a row with no word of whose it is - `proof.row`'s own, one from before - reads as before)
         ([UNCOUNTED], None, {}, GREEN),
         ([PASSED, CAUGHT], None, {}, GREEN),
+        # (a count of no test that ran is no count: not the user's own, not complete)
+        ([{**BY_CODE, "counts": {**COUNTS, "passed": 0}}], None, {}, NOT_COMPLETE),
+        ([{**BY_CODE, "counts": {**COUNTS, "passed": 0, "skipped": 2}}], None, {}, NOT_COMPLETE),
+        ([{**OWN, "counts": {**COUNTS, "passed": 0}}], None, {}, GREEN),
     ],
 )
 def test_verdict(rows, said, more, want):
     assert verdict(rows, said, **{**NONE, **more}) == want
+
+
+# A runner's summary that counts no test that ran - phpunit's, jest's, dotnet's, pytest's own.
+ZERO = [
+    ("vendor/bin/phpunit", "OK (0 tests, 0 assertions)\n"),
+    ("npx jest", "Tests:       0 total\nTime:        0.1 s\n"),
+    ("dotnet test", "Failed: 0, Passed: 0, Skipped: 0, Total: 0\n"),
+    ("pytest", "0 passed in 0.01s\n"),
+]
+
+
+@pytest.mark.parametrize(("command", "output"), ZERO, ids=["phpunit", "jest", "dotnet", "pytest"])
+def test_a_count_of_no_test_that_ran_is_no_count(command, output):
+    saved = proof.tests_row(proof.TestRun(command, ".", False, True), 0, output, "exited", "")
+    assert saved["state"] == "passed" and saved["text"].endswith(test_found.NO_COUNT), saved
+    assert verdict([saved], None, **NONE) == NOT_COMPLETE, saved
+    yours = proof.tests_row(proof.TestRun(command, ".", True), 0, output, "exited", "")
+    assert yours["state"] == "passed" and test_found.NO_COUNT not in yours["text"], yours
+    assert verdict([yours], None, **NONE) == GREEN, yours
+
+
+def test_a_saved_commands_counted_pass_is_green():
+    made = proof.tests_row(
+        proof.TestRun("pytest", ".", False, True), 0, "3 passed in 0.1s\n", "exited", ""
+    )
+    assert test_found.NO_COUNT not in made["text"] and verdict([made], None, **NONE) == GREEN
 
 
 def test_the_first_line_is_the_verdict_whatever_the_output_says():

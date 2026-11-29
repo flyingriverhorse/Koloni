@@ -29,7 +29,7 @@ from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
-from app.checked import failures, ledger, proof, proof_before, proof_related
+from app.checked import failures, ledger, proof, proof_before, proof_related, test_found
 from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
@@ -794,10 +794,10 @@ class ProofMixin:
             if ran is None:
                 return None
             made = proof.tests_row(run, ran.exit_code, ran.output, ran.status, "")
-            if made["state"] == "passed":
-                made["text"] = proof.RUN_BY.format(
-                    command=run.command, who=self._who_ran(session, ran)
-                )
+            if made["state"] == "passed":  # (its "read no count" kept: the verdict reads it so)
+                unread = test_found.NO_COUNT * made["text"].endswith(test_found.NO_COUNT)
+                who = self._who_ran(session, ran)
+                made["text"] = proof.RUN_BY.format(command=run.command, who=who) + unread
             return made, ran.output
 
     async def _tests_of(
