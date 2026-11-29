@@ -744,10 +744,10 @@ def safe_url(url: str) -> str:
 # the rest (a second @). A host, a port and a word after the URL (an e-mail address) stay as is.
 # shortcut: still wrong - a password of digits then a / or a blank (read as a port: `host:8080 ...
 # a@b` and `user:8080 ... a@b` cannot be told apart); one of digits then one of `:),.;` (a port and
-# the mark after it, `host:11434: refused`) that holds a blank leaves what is past the blank in
-# sight (`user:12:a b@host`: `b@host`); one holding both an @ and a blank, a blank in a user name,
-# an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text is found that
-# carries such a URL.
+# the mark after it, `host:11434: refused`) that holds a blank, a quote, < or > leaves what is
+# past that in sight (`user:12:a b@host`: `b@host`); one holding both an @ and a blank, a blank
+# in a user name, an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text
+# is found that carries such a URL.
 _URL = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:"
     r"[^\s:@?#\[\]'\"<>]*[^\s:@?#\[\]'\"<>/]@"  # a token alone (a / in it, not last)
