@@ -263,9 +263,18 @@ HIDDEN = [
         "https://host/v1 failed, write admin@example.com",
     ),
     ("https://h/x?to=a@b.c", "https://h/x"),
+    ("refused: https://u:pw@host:8080/v1?key=k, retry", "refused: https://host:8080/v1, retry"),
 ]
-# And what it keeps: the host as it is, a port, an e-mail address after it, the next line.
+# And what it keeps: the host as it is, a port, an e-mail address after it, the next line - and
+# the mark that ends a sentence after a port.
 KEPT = [
+    "http://127.0.0.1:11434: refused (a@b.c)",
+    "(http://localhost:11434) for a@b.c",
+    "http://localhost:11434, ask a@b.c",
+    "http://localhost:11434. Mail a@b.c",
+    "http://localhost:11434; a@b.c",
+    "http://localhost:11434: refused",
+    "(http://localhost:11434)",
     "write to admin@example.com",
     "at https://h1/x, write to admin@example.com",
     "at https://h1/x\nwrite to admin@example.com",

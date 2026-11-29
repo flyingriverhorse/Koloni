@@ -743,13 +743,15 @@ def safe_url(url: str) -> str:
 # may hold what ends a URL (a quote, a blank) or parts it (/, :, ?) unencoded; `safe_url` takes
 # the rest (a second @). A host, a port and a word after the URL (an e-mail address) stay as is.
 # shortcut: still wrong - a password of digits then a / or a blank (read as a port: `host:8080 ...
-# a@b` and `user:8080 ... a@b` cannot be told apart), one holding both an @ and a blank, a blank in
-# a user name, an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text is
-# found that carries such a URL.
+# a@b` and `user:8080 ... a@b` cannot be told apart); one of digits then one of `:),.;` (a port and
+# the mark after it, `host:11434: refused`) that holds a blank leaves what is past the blank in
+# sight (`user:12:a b@host`: `b@host`); one holding both an @ and a blank, a blank in a user name,
+# an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text is found that
+# carries such a URL.
 _URL = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:"
     r"[^\s:@?#\[\]'\"<>]*[^\s:@?#\[\]'\"<>/]@"  # a token alone (a / in it, not last)
-    r"|[^\s:@/?#\[\]'\"<>]*:(?!\d*(?:[\s'\"<>]|$)|\d+[/?#])"  # a name, a colon no port's
+    r"|[^\s:@/?#\[\]'\"<>]*:(?!\d*(?:[\s'\"<>]|$)|\d+[/?#:),.;])"  # a name, a colon no port's
     r"(?:(?!://)[^\r\n])*?@"  # its password: to the first @ on its line (safe_url takes the rest)
     r")?(?P<rest>[^\s'\"<>]+)",
     re.I,
@@ -758,5 +760,12 @@ _URL = re.compile(
 
 def redact_urls(text: str) -> str:
     """An error's words with every URL in them made safe to show (httpx names the URL it
-    asked, password and all)."""
-    return _URL.sub(lambda m: safe_url(m["scheme"] + m["rest"]), text)
+    asked, password and all) - the marks that end a sentence right after one (`:),.;`) kept as
+    they are, out of it."""
+
+    def safe(found: re.Match) -> str:
+        url = found["scheme"] + found["rest"]
+        end = len(url.rstrip(":),.;"))
+        return safe_url(url[:end]) + url[end:]
+
+    return _URL.sub(safe, text)
