@@ -19,7 +19,7 @@ from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ci_commands, finish_tests, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
-from app.db.models import Command, Conversation, Project, now
+from app.db.models import Command, Conversation, Message, Project, now
 from app.judge import injection
 from app.llm.providers import ask_once
 from app.shell.commands import is_allowed, rules_here
@@ -55,6 +55,14 @@ NAMED_NONE = (
 )
 NAMED_LEFT_OUT = "Not taken as a test command: {what} - {why}"
 YOURS_HERE = "your own test command on the project map stands for that folder"
+# ...and where none is known, the end's question to it, once a turn (no fix round spent).
+NAME_TESTS = (
+    "Not the end yet: KOLONİ knows no test command for this project. Read the project (README, "
+    "CI file, scripts) and {how}. Where the project has no tests, say so with an empty list."
+)
+HOW_TOOL = 'call run_checks with "tests": [{"command": "...", "folder": "."}]'
+HOW_JSON = 'answer with one JSON object: {"tests": [{"command": "...", "folder": "."}]}'
+NAMED_NOTHING = f"No test command: nothing was run - the Orchestrator named none ({proof.SET_ONE})"
 LOOK_FAILED = "Could not look for a test command: {why}"
 LOOK_SECONDS = 60  # (within a watched turn's wait for its end check)
 LOOK_ASK = (
@@ -72,7 +80,12 @@ class FoundMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", found: dict | None
     ) -> list[TestRun]:
         """The test runs of this pass, in the order above; `held.found_from` keeps where a guess
-        came from (its save says so)."""
+        came from (its save says so). Slice 3a: with nothing found, the Orchestrator is asked
+        which command runs the tests (`_ask_named`) before the look; its answer is read at the
+        next pass, before anything else."""
+        if held.named_asked == "asked" and not held.asked_call:
+            held.named_asked = "read"
+            held.rows += self._named_answer(ctx)
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
@@ -119,8 +132,45 @@ class FoundMixin:
         if not runs and not off and not none and (adopted := self._agents_test(ctx, held)):
             runs = [adopted]
         if not runs and not off and not none:
+            self._ask_named(held)
+        if not runs and not off and not none and held.named_asked != "asked":
             runs = await self._look_for_tests(ctx, held, root, found)
         return runs
+
+    def _ask_named(self: "AgentRunner", held: "Proof") -> None:
+        """Slice 3a (spec §4.5): KOLONİ knows no test command - the Orchestrator is asked which
+        runs the project's tests, once a turn: "asked", and the pass's word is the question
+        (`_named_question`, `ProofMixin._proof_tests`) - a nudge that spends no fix round. Not in
+        run_checks' own pass: its `tests` is the way there."""
+        if held.named_asked is None and not held.asked_call:
+            held.named_asked = "asked"
+
+    def _named_question(self: "AgentRunner", ctx: Ctx) -> str:
+        """The question, as the Orchestrator can answer it: by run_checks where it has the tool,
+        else in one JSON object (`_named_answer`)."""
+        return NAME_TESTS.format(how=HOW_TOOL if self._checks_offered(ctx) else HOW_JSON)
+
+    def _named_answer(self: "AgentRunner", ctx: Ctx) -> list[Row]:
+        """The Orchestrator's answer to the question - its last words of the turn, whole -, read
+        as data (`test_found.named_in`, then as run_checks' `tests` is); nothing readable: no row
+        here (the tests' own says the Orchestrator named none). Where it named them by the tool
+        meanwhile, they are kept already.
+        shortcut: its last words with text, not those after the question - an answer of tool
+        calls alone reads the words before it; hold the question's time if that is seen."""
+        with self._factory() as session:
+            said = session.scalar(
+                select(Message.content)
+                .where(
+                    Message.run_id == ctx.run_id,
+                    Message.agent_id == ctx.agent_id,
+                    Message.role == "assistant",
+                    Message.content != "",
+                )
+                .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+                .limit(1)
+            )
+        tests = test_found.named_in(said or "")
+        return [] if tests is None else self._tests_named(ctx, tests)
 
     async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> list[TestRun]:
         """S8 (decision 3): the lint, typecheck and test lines of the project's CI workflows,
@@ -490,13 +540,16 @@ class FoundMixin:
 
     @staticmethod
     def _no_runs_row(held: "Proof") -> Row:
-        """Where nothing was run: no test in the project (the look said so), no command and no
-        model to look for one, the Orchestrator said there are none, or no command."""
+        """Where nothing was run: no test in the project (the look said so), the Orchestrator
+        asked and named none, no command and no model to look for one, the Orchestrator said
+        there are none, or no command."""
         return proof.row(
             "tests",
             "not_run",
             NO_TESTS_HERE
             if held.looked_none
+            else NAMED_NOTHING
+            if held.named_asked == "read"
             else NO_LOOK
             if held.no_look
             else NAMED_NONE

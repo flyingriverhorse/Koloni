@@ -11,11 +11,20 @@ import pytest
 from app.agent import found_mixin
 from app.checked import proof
 from app.db.models import Project
-from app.llm.model_client import StepResult
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import OWN, PASS, begin, checked, guess, run, texts
+from tests.test_proof_end_scenarios import (
+    OWN,
+    PASS,
+    begin,
+    checked,
+    failing,
+    guess,
+    run,
+    texts,
+)
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would take a scripted step)
 
@@ -802,3 +811,224 @@ def test_an_agents_line_split_over_lines_is_never_adopted(make_client, wait_run,
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert project(client, project_dir)["tests_found"] == {}, texts(snap)
+
+
+# --- slice 3a: where KOLONİ knows no test command, the Orchestrator is asked once -------------
+# (no Fast-tier model in these apps: the look, tried after an answer that named none, asks none)
+
+ASK_NAMED = found_mixin.FoundMixin._ask_named  # (off in every module by tests/conftest.py)
+QUESTION = found_mixin.NAME_TESTS.split("{how}")[0]
+PYTEST = "python -m pytest -q"
+NAMES_IT = f'Here:\n```json\n{{"tests": [{{"command": "{PYTEST}", "folder": "."}}]}}\n```'
+
+
+@pytest.fixture
+def asks(monkeypatch):
+    """The end's question for a test command, on."""
+    monkeypatch.setattr(found_mixin.FoundMixin, "_ask_named", ASK_NAMED)
+
+
+def names(tests, id="k1"):
+    return StepResult("", [ToolCallRequest(id, "run_checks", json.dumps({"tests": tests}))], 1, 1)
+
+
+def asked_in(model) -> list[str]:
+    """The question as the Orchestrator was told it, in its last request."""
+    return [
+        str(m["content"])
+        for m in model.calls[-1]
+        if m["role"] == "user" and QUESTION in str(m["content"])
+    ]
+
+
+def test_a_project_with_no_known_command_asks_its_orchestrator_once(
+    make_client, wait_run, project_dir, asks
+):
+    executor = ScriptedExecutor([PASS, PASS])
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), names([{"command": PYTEST}]), text("named it")],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (told,) = asked_in(model)
+    assert told == found_mixin.NAME_TESTS.format(how=found_mixin.HOW_TOOL), told
+    assert [command for command, _cwd in executor.started][:1] == [PYTEST]
+    rows = checked(snap)
+    assert [row["state"] for row in rows if row["kind"] == "tests"] == ["passed"], rows
+    assert project(client, project_dir)["tests_found"]["."]["from"] == "orchestrator"
+    assert len(model.calls) == 4
+
+
+def test_an_orchestrator_without_the_tool_answers_in_json_and_the_check_runs_once_more(
+    make_client, wait_run, project_dir, asks, monkeypatch
+):
+    from app.agent.checks_tool_mixin import ChecksToolMixin
+
+    monkeypatch.setattr(ChecksToolMixin, "_checks_offered", lambda _self, _ctx: False)
+    executor = ScriptedExecutor([PASS])
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), text(NAMES_IT)], executor=executor
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (told,) = asked_in(model)
+    assert told == found_mixin.NAME_TESTS.format(how=found_mixin.HOW_JSON), told
+    assert texts(snap) == [
+        found_mixin.NAMED.format(command=PYTEST, where=""),
+        f"Tests passed: {PYTEST} - 4 passed in 0.1s",
+    ]
+    assert len(model.calls) == 3 and len(executor.started) == 1
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        [text("I could not find one.")],
+        [text('{"tests": [{"command": ')],
+        [text('{"tests": "pytest"}')],
+        [StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1), text("done")],
+    ],
+    ids=["prose", "broken", "not_a_list", "run_checks_alone"],
+)
+def test_prose_or_broken_json_ends_the_turn_not_complete_and_asks_no_more(
+    make_client, wait_run, project_dir, asks, answer
+):
+    # (Review Focus 4: asked once, it cannot loop - not red, no fix round spent)
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), *answer], executor=ScriptedExecutor([])
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    rows = checked(snap)
+    tests = [(row["text"], row["state"]) for row in rows if row["kind"] == "tests"]
+    assert tests == [(found_mixin.NAMED_NOTHING, "not_run")], rows
+    assert not any(row["state"] == "failed" for row in rows), rows
+    assert len(asked_in(model)) == 1 and len(model.calls) == 2 + len(answer)
+
+
+def test_the_question_spends_no_fix_round(make_client, wait_run, project_dir, asks):
+    executor = ScriptedExecutor([failing(), PASS])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            text(NAMES_IT),
+            write("a.py", "x = 2\n", "w2"),
+            text("fixed"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, fix_rounds=1)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (said,) = [m for m in snap["messages"] if m["role"] == "checked"]
+    sent = [(one["kind"], one.get("sent")) for one in said["passes"]]
+    assert sent == [("check", "ask"), ("check", "fix"), ("check", None)], sent
+    assert [r["state"] for r in checked(snap) if r["kind"] == "tests"] == ["passed"], texts(snap)
+    assert proof.SENT_BACK.format(n=1, most=1) in texts(snap), texts(snap)
+
+
+@pytest.mark.parametrize("known", ["yours", "ci", "named", "saved_guess"])
+def test_it_is_not_asked_where_a_command_is_known(make_client, wait_run, project_dir, asks, known):
+    from app.checked import ci_commands
+
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS, PASS])
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    if known == "ci":
+        (project_dir / ".github" / "workflows").mkdir(parents=True)
+        (project_dir / ".github" / "workflows" / "ci.yml").write_text(
+            f"jobs:\n  test:\n    steps:\n      - run: {PYTEST}\n", encoding="utf-8"
+        )
+    with client.app.state.session_factory() as session:
+        one = session.get_one(Project, pid)
+        if known == "ci":
+            line = {"command": PYTEST, "cwd": ".", "step": "test"}
+            mark = ci_commands.fingerprint(project_dir)
+            one.ci_commands = {"approved": {"hash": mark, "commands": [line]}}
+        elif known != "yours":
+            whence = "orchestrator" if known == "named" else "guess"
+            one.tests_found = {".": {"command": PYTEST, "from": whence, "at": "x"}}
+        session.commit()
+    more = {"check_command": "python check.py"} if known == "yours" else {}
+    cid, run_id = begin(client, project_dir, **more)
+    snap = wait_run(client, cid, run_id)
+    assert checked(snap)[0]["state"] == "passed", texts(snap)
+    assert len(model.calls) == 2 and asked_in(model) == []
+
+
+def test_it_is_not_asked_after_no_tests_was_said_until_forget_it(
+    make_client, wait_run, project_dir, asks
+):
+    client, model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            text("done"),
+            text("No tests here."),
+        ],
+        executor=ScriptedExecutor([]),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        none = {"command": "", "from": "orchestrator", "at": "x"}
+        session.get_one(Project, pid).tests_found = {".": none}
+        session.commit()
+    cid, run_id = begin(client, project_dir)
+    assert texts(wait_run(client, cid, run_id)) == [found_mixin.NAMED_NONE]
+    assert len(model.calls) == 2 and asked_in(model) == []
+    forgot = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
+    assert forgot.status_code == 200
+    rows = again(client, cid, wait_run)
+    assert [row["text"] for row in rows] == [found_mixin.NAMED_NOTHING]
+    assert len(asked_in(model)) == 1 and len(model.calls) == 5
+
+
+def test_a_users_map_command_set_later_wins_over_no_tests(make_client, wait_run, project_dir):
+    # (Review Focus 5: no Forget it needed - the user's own command stands in its folder)
+    executor = ScriptedExecutor([PASS])
+    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        none = {"command": "", "from": "orchestrator", "at": "x"}
+        session.get_one(Project, pid).tests_found = {".": none}
+        session.commit()
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert [command for command, _cwd in executor.started] == ["python check.py"]
+    assert found_mixin.NAMED_NONE not in texts(snap), texts(snap)
+
+
+def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
+    from tests.test_agent_writes import edit
+    from tests.test_away_scenarios import evening, go_away, looked_at, night
+    from tests.test_backlog_auto import until
+    from tests.test_proof_end_scenarios import ONE_JOB, PASSES
+
+    (project_dir / "check.py").write_text(PASSES, encoding="utf-8")
+    answer = '{"tests": [{"command": "python check.py", "folder": "."}]}'
+    client, model, pid, cid, _run = evening(
+        make_client,
+        project_dir,
+        [edit(), text("one done"), text(answer), text("good morning")],
+        mode="ask",  # (while away: KOLONİ's test run asks nobody - `_runs_unasked`)
+        plan=ONE_JOB,
+        lead_work="itself",
+    )
+    until(
+        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
+    )
+    assert go_away(client, cid).status_code in (200, 201)
+    (job,) = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)["jobs"]
+    snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
+    (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
+    assert any(QUESTION in str(m) for one in model.calls for m in one if m["role"] == "user")
+    assert [(r["text"], r["state"]) for r in rows if r["kind"] == "tests"] == [
+        ("Tests passed: python check.py - 3 passed", "passed")
+    ], (job, rows)

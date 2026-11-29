@@ -104,8 +104,10 @@ class ChecksToolMixin(StatusToolMixin):
 
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
-        is no end: an answer after it with no call is still checked (`LoopMixin`)."""
-        return (held := self._proofs.get(run_id)) is not None and held.gated
+        is no end: an answer after it with no call is still checked (`LoopMixin`). Nor while its
+        question for a test command waits (slice 3a): the answer is read by the gate, once."""
+        held = self._proofs.get(run_id)
+        return held is not None and held.gated and held.named_asked != "asked"
 
     def _checks_schemas(self: "AgentRunner", ctx: Ctx) -> list[dict]:
         """`TalkMixin._offered`'s run_checks, where it is offered."""

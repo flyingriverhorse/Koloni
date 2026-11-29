@@ -677,6 +677,8 @@ class ProofMixin:
         )
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (S1b: the user's, saved, found, looked)
+        if not runs and held.named_asked == "asked" and not held.asked_call:  # (slice 3a: asked)
+            return self._named_question(ctx)
         if not runs:
             held.rows.append(self._no_runs_row(held))
             return None
