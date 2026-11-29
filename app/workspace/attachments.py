@@ -417,31 +417,39 @@ def keep(runtime_root: Path, cid: str, aid: str, data: bytes | None, text: str |
         (where / f"{aid}.txt").write_text(text[:MAX_TEXT], encoding="utf-8", newline="")
 
 
-def path_of(runtime_root: Path, cid: str, aid: str) -> Path | None:
-    """An attached file KOLONİ keeps, by its id: only one in the conversation's own folder.
-    A name with a drive (`D:x`) or a way up, as a restored record could hold, is none: the result
-    is None, as it is for a file that is not there."""
-    where = folder(runtime_root, cid)
+def _named(where: Path, aid: str, end: str = "") -> Path | None:
+    """The file of an attachment's id in its folder `where`, with `end` after the id (".txt").
+    An id that is not one name there - with a drive (`D:x`), a way up or a separator, or empty -
+    as a restored record could hold, is none: None."""
     found = where / aid
     # (`C:x` joins as `x` on the folder's own drive: a name changed by its joining is none either)
     if found.parent != where or found.name != aid or aid == "..":
         return None
-    return found if found.is_file() else None
+    return where / f"{aid}{end}"
+
+
+def path_of(runtime_root: Path, cid: str, aid: str) -> Path | None:
+    """An attached file KOLONİ keeps, by its id: only one in the conversation's own folder.
+    An id that is no name there (`_named`) is none: the result is None, as it is for a file that
+    is not there."""
+    found = _named(folder(runtime_root, cid), aid)
+    return found if found is not None and found.is_file() else None
 
 
 def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
     """The text taken out of a file, masked as a command's output is.
     Every secret KOLONİ knows is hidden, and any of a secret's shape. None where there is no
-    text."""
-    found = folder(runtime_root, cid) / f"{aid}.txt"
-    if not found.is_file():
+    text, and for an id that is no name in the conversation's folder (`_named`)."""
+    found = _named(folder(runtime_root, cid), aid, ".txt")
+    if found is None or not found.is_file():
         return None
     return OutputMask(()).hide(found.read_text(encoding="utf-8"))
 
 
 def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:
     """Delete one attachment and its text, or with no id the whole conversation's.
-    It acts only inside KOLONİ's store: a folder outside it, or the store itself, is left alone."""
+    It acts only inside KOLONİ's store: a folder outside it, or the store itself, is left alone,
+    and so is everything for an id that is no name in the conversation's folder (`_named`)."""
     store = (runtime_root / "attachments").resolve()
     where = folder(runtime_root, cid).resolve()
     if not where.is_relative_to(store) or where == store:
@@ -449,5 +457,6 @@ def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:
     if aid is None:
         shutil.rmtree(where, ignore_errors=True)
         return
-    for one in (where / aid, where / f"{aid}.txt"):
-        one.unlink(missing_ok=True)
+    for end in ("", ".txt"):
+        if (one := _named(where, aid, end)) is not None:
+            one.unlink(missing_ok=True)
