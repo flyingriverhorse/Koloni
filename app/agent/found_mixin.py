@@ -193,10 +193,9 @@ class FoundMixin:
             return False
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            kept = (project.tests_found if project is not None else None) or {}
-        one = {test_found.folder_key(at): one for at, one in kept.items()}.get(
-            test_found.folder_key(run.cwd)
-        ) or {}
+            off = project is None or proof.root_off(project)
+            kept = test_found.saved(project.tests_found if project else None, off)
+        one = kept.get(test_found.folder_key(run.cwd)) or {}  # (`saved` keys by `folder_key`)
         return one.get("from") == "orchestrator" and one.get("command") == run.command
 
     async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> None:

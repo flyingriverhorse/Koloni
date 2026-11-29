@@ -169,7 +169,7 @@ Every check that runs the project's tests reads this one list: the check at the 
 check before a sub-agent's work is added (each line narrowed to that sub-agent's own tests - of your
 CI's lines, its test line), `try_changes_together`, KOLONİ's Reviewer (only your own lines of it),
 a recipe's check of what its checker ran, what the Lead and an agent in a part are told of each
-part's test command, and the Project page's **After a change**. So where your CI's lines run, they
+part's test command, and Settings' **After a change** (of the open chat's project). So where your CI's lines run, they
 are what KOLONİ runs - not the command on your map. Approving them takes nothing of yours away:
 what is your own - the lines the Reviewer may run, those a recipe's checker on code passes with
 on their exit code, what the Lead and an agent in a part are told is a part's - is your map's
