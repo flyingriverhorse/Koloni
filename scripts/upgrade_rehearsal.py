@@ -64,11 +64,12 @@ class Stop(Exception):
 
 
 class Refused(Exception):
-    """An answer other than the one expected; `status` is its HTTP status."""
+    """An answer other than the one expected; `status` is its HTTP status, `no_route` whether
+    the version has no such route at all."""
 
-    def __init__(self, status: int, why: str):
+    def __init__(self, status: int, why: str, no_route: bool = False):
         super().__init__(why)
-        self.status = status
+        self.status, self.no_route = status, no_route
 
 
 # --- What is compared (no git, no server) ------------------------------------------------------
@@ -276,9 +277,8 @@ class App:
         if answer.status_code in expect:
             return answer.json() if answer.content else None
         if answer.status_code == 405 or answer.text == NO_ROUTE:
-            raise Refused(
-                answer.status_code, f"the {self.label} version has no such route: {method} {path}"
-            )
+            why = f"the {self.label} version has no such route: {method} {path}"
+            raise Refused(answer.status_code, why, no_route=True)
         raise Refused(
             answer.status_code,
             f"{method} {path} answered {answer.status_code}: {answer.text[:300]}",
@@ -396,21 +396,35 @@ def seed(app: App, root: Path, seconds: float, notes: list[str]) -> dict:
         _snapshot, run = turn(app, cid, ASK, seconds)
         if run.get("status") != "completed":
             raise Stop("SEED", f"turn {n} ended {run.get('status')}: {run.get('error')}")
-    stories = f"/api/projects/{pid}/stories"
-    sid = core(app, "a story", "POST", stories, {"title": STORY}, (201,))["id"]
-    task = {"title": TASK, "story_id": sid}
-    tid = core(app, "a task", "POST", f"/api/projects/{pid}/backlog", task, (201,))["id"]
+    told = story_and_task(app, pid, notes)
     snapshot = core(app, "record", "GET", f"/api/conversations/{cid}")
-    tasks = core(app, "record", "GET", f"/api/projects/{pid}/backlog")
-    tree = core(app, "record", "GET", stories)
-    return {
+    return told | {
         "pid": pid,
         "cid": cid,
-        "sid": sid,
-        "tid": tid,
         "settings": settings,
         "messages": messages_of(snapshot),
         "runs": {one["id"]: one["status"] for one in snapshot["runs"]},
+    }
+
+
+def story_and_task(app: App, pid: str, notes: list[str]) -> dict:
+    """A story and a task in it, as the old version lists them - none where it has no route for
+    them (stories came in 0.1.8): C2 is then a SKIP."""
+    stories = f"/api/projects/{pid}/stories"
+    try:
+        sid = app.call("POST", stories, {"title": STORY}, (201,))["id"]
+        task = {"title": TASK, "story_id": sid}
+        tid = app.call("POST", f"/api/projects/{pid}/backlog", task, (201,))["id"]
+        tasks = app.call("GET", f"/api/projects/{pid}/backlog")
+        tree = app.call("GET", stories)
+    except Refused as refused:
+        if not refused.no_route:
+            raise Stop("SEED", f"{refused} (a story and its task)") from None
+        notes.append(f"SKIP a story and its task: {refused}")
+        return {"sid": None, "tid": None}
+    return {
+        "sid": sid,
+        "tid": tid,
         "task": next(one for one in tasks if one["id"] == tid and one["story_id"] == sid),
         "story": next(one for one in tree["stories"] if one["id"] == sid),
     }
@@ -433,6 +447,8 @@ def chat_opens(app: App, data: dict) -> tuple[str, str]:
 
 
 def task_names_story(app: App, data: dict) -> tuple[str, str]:
+    if data["tid"] is None:
+        return "SKIP", "the old version made no story"
     tasks = {one["id"]: one for one in app.call("GET", f"/api/projects/{data['pid']}/backlog")}
     task = tasks.get(data["tid"])
     if task is None:
@@ -590,7 +606,8 @@ def run_old(rev: str, head: str, root: Path, model: int, args, running: list) ->
     (root / "seed.json").write_text(json.dumps(data, indent=1), "utf-8")
     say(
         f"  old {rev} schema {at}, up in {old.seconds:.1f} s, {how} - seed: "
-        f"{len(data['messages'])} messages, story + task, {len(data['settings'])} settings"
+        f"{len(data['messages'])} messages, {'story + task' if data['tid'] else 'no story'}, "
+        f"{len(data['settings'])} settings"
     )
     for line in notes:
         say(f"  {line}")
@@ -665,6 +682,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Rehearse the upgrade from the last release.")
     parser.add_argument("--from", dest="source", help="tag or commit (default: the last release)")
     parser.add_argument("--keep", action="store_true", help="keep the logs, seed.json and the data")
+    # (Measured 29 Nov on Windows: v0.1.10's first start 7 s, its upgrade to 0200 2 s, a turn under
+    # 1 s; one fresh migration took 60 s on a Windows CI runner.)
     parser.add_argument("--start-timeout", type=float, default=120.0, help="seconds (default 120)")
     parser.add_argument("--turn-timeout", type=float, default=60.0, help="seconds (default 60)")
     args = parser.parse_args(argv)
