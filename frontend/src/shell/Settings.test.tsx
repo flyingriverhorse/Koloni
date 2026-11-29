@@ -158,6 +158,25 @@ test('OK on the say-once box puts it away and the focus on Settings’ heading -
   expect(screen.getByRole('heading', { name: 'Settings', level: 2 })).toHaveFocus()
 })
 
+test('what is typed in The app’s two sections stays, still not saved, as another level is shown and The app again', async () => {
+  server()
+  const patch = vi.spyOn(api, 'patch')
+  act(() => useSettings.setState({ settings: appSettings }))
+  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  await userEvent.click(level('The app'))
+  await userEvent.selectOptions(screen.getByLabelText('Who changes the files'), 'Orchestrator decides')
+  await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Full auto’s judge/ }))
+  await userEvent.click(level('This project'))
+  expect(screen.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  await userEvent.click(level('The app'))
+  expect(screen.getByRole('checkbox', { name: /^Full auto’s judge/ })).not.toBeChecked()
+  await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
+  expect(screen.getByLabelText('Who changes the files')).toHaveValue('decides')
+  expect(levels().getAllByText('not saved')).toHaveLength(2)
+  expect(patch).not.toHaveBeenCalled()
+})
+
 test('Show experimental features, ticked in The app › Agents, offers Let agy search too in This project at once', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)

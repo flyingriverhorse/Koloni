@@ -164,6 +164,20 @@ def test_a_command_is_told_which_secret_variables_were_held_back(
     assert "a-value-never-said" not in said
 
 
+@pytest.mark.parametrize("hide", [True, False])
+def test_the_runner_hands_the_apps_setting_to_the_executor_each_command(
+    make_client, wait_run, project_dir, hide
+):
+    """`CommandRunner` reads the app's Hide secret files as each command starts and gives it to
+    its executor (Docker's empty mounts, `executor_for`)."""
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    client, _ = make_client([cmd("pytest -q"), text("done")], executor=executor)
+    set_settings(client, hide_secrets=hide)
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id)
+    assert executor.hides == [hide]
+
+
 # --- the setting ------------------------------------------------------------------------------
 
 

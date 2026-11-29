@@ -1112,3 +1112,28 @@ def test_a_clis_shell_is_known_only_for_claude_codes_own_bash_and_powershell_too
     # (every other CLI's command reaches KOLONİ named "Bash", whatever runs it)
     for cli in ("codex", "agy", "qodercli", "copilot", ""):
         assert disposable.cli_shell(cli, "Bash") is None
+
+
+@pytest.mark.parametrize("found", [None, {"what": "branch old", "unasked": False}])
+def test_allow_such_deletes_turns_the_switch_on_only_from_a_row_koloni_found_disposable(
+    tmp_path, found
+):
+    """Its own check, not only the API's 422: from a row KOLONİ did not find disposable the
+    app's switch stays as it is."""
+    _runner, factory = runner_at(tmp_path, "full_auto", allows=False, calls=0)
+    with factory() as s:
+        s.add(
+            Command(
+                id="k",
+                run_id="r",
+                agent_id="a",
+                command="git branch -D old",
+                location="host",
+                timeout_seconds=60,
+                disposable=found,
+            )
+        )
+        s.commit()
+    disposable.allow_such_deletes(factory, "k")
+    with factory() as s:
+        assert app_settings(s).disposable_deletes is (found is not None)

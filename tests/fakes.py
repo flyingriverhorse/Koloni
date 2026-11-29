@@ -120,11 +120,13 @@ class ScriptedExecutor:
         self.killed: list[str] = []
         self.closed: list[str] = []
         self.locations: list[str] = []
+        self.hides: list[bool] = []  # the app's Hide secret files, as each command was started
         self.envs: list[dict] = []  # the secrets given for each started command (slice 91)
         self.extra_envs: list[dict] = []  # what KOLONİ set for it besides (S6: test workers)
 
     def factory(self, location: str, project, hide: bool = True) -> "ScriptedExecutor":
         self.locations.append(location)
+        self.hides.append(hide)
         return self
 
     async def start(
