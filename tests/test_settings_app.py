@@ -12,6 +12,7 @@ import app.toolbox.web
 from app.db.models import Project, now
 from app.db.settings_models import app_settings
 from app.nights.clock import local_day
+from app.shapes.schemas_settings import AppSettingsPatch
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
@@ -62,8 +63,15 @@ SLICE_2 = {
     "hide_secrets",
     "canary",
 }
-# Those that may be none, and what null leaves (none; fix rounds: until it passes).
-NULL_CLEARS = ("monthly_budget", "turn_token_limit", "max_agents", "discussion_budget")
+# Those that may be none, and what null leaves (none; fix rounds: until it passes). The search
+# address too: GET says null for none, and what GET said is sent back as it is.
+NULL_CLEARS = (
+    "monthly_budget",
+    "turn_token_limit",
+    "max_agents",
+    "discussion_budget",
+    "search_url",
+)
 
 
 @pytest.fixture
@@ -290,13 +298,21 @@ def test_a_chat_with_no_folder_follows_the_app(make_client):
 def test_null_takes_a_limit_away(client, name):
     """A null takes it away - none - where today's projects kept it; left out (an empty PATCH, or
     another field) it is kept. Never a 200 that kept the old budget."""
-    set_to = {"monthly_budget": 12.5}.get(name, 7)
+    set_to = {"monthly_budget": 12.5, "search_url": "http://127.0.0.1:9/search"}.get(name, 7)
     assert client.patch("/api/settings", json={name: set_to}, headers=OWN).json()[name] == set_to
     assert client.patch("/api/settings", json={}, headers=OWN).json()[name] == set_to
     assert client.patch("/api/settings", json={"canary": False}, headers=OWN).json()[name] == set_to
     cleared = client.patch("/api/settings", json={name: None}, headers=OWN)
     assert (cleared.status_code, cleared.json()[name]) == (200, None)
     assert client.get("/api/settings").json()[name] is None
+
+
+def test_what_get_says_is_taken_back_as_it_is(client):
+    """GET, then the same values sent back: a round trip the page may make - every null in it too."""
+    said = client.get("/api/settings").json()
+    sent = {name: value for name, value in said.items() if name in AppSettingsPatch.model_fields}
+    answer = client.patch("/api/settings", json=sent, headers=OWN)
+    assert answer.status_code == 200, answer.text
 
 
 @pytest.mark.parametrize("until", [None, "until"])

@@ -20,7 +20,8 @@ from app.shapes.schemas import (
     WhenAway,
 )
 
-# What may be none - no limit, until it passes, no summary: a null in a PATCH takes it away.
+# What may be none - no limit, until it passes, no summary, no search address (GET says null):
+# a null in a PATCH takes it away.
 NULL_CLEARS = frozenset(
     {
         "monthly_budget",
@@ -29,6 +30,7 @@ NULL_CLEARS = frozenset(
         "discussion_budget",
         "day_note_at",
         "fix_rounds",
+        "search_url",
     }
 )
 
