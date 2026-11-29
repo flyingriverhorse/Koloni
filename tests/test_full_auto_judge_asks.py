@@ -467,8 +467,7 @@ def test_the_users_own_test_line_is_not_judged(judging, wait_run, project_dir):
 def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
     client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
     makefile(project_dir)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200, off.text
     _, cid, run_id = named_here(client, project_dir, "make test")
     wait_run(client, cid, run_id)

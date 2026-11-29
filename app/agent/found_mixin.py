@@ -53,12 +53,12 @@ CI_CHANGED = "CI commands not used: a workflow changed in this turn"
 NAMED = "Test command named by the Orchestrator: {command}{where}"
 NAMED_CHANGED = "Test command changed by the Orchestrator: {old} → {new}{where}"
 NAMED_NONE = (
-    "The Orchestrator says this project has no tests (Settings › When the work is done: Forget it)"
+    "The Orchestrator says this project has no tests (Project page › Tests and git: Forget it)"
 )
 NAMED_LEFT_OUT = "Not taken as a test command: {what} - {why}"
 YOURS_HERE = "your own test command on the project map stands for that folder"
 NONE_KEPT = (
-    "a test command is kept for this project: Forget it first (Settings › When the work is done)"
+    "a test command is kept for this project: Forget it first (Project page › Tests and git)"
 )
 # ...and where none is known, the end's question to it, once a turn (no fix round spent).
 NAME_TESTS = (

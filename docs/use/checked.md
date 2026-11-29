@@ -224,12 +224,12 @@ when KOLONİ asks it at the end of a turn where no command is known (above). KOL
 named with the project, so it is not asked again; naming another command replaces it, and the
 section says so: "Test command named by the Orchestrator: make test", "Test command changed by
 the Orchestrator: pytest → pytest tests/test_api.py". `[]` is kept too: "The Orchestrator says
-this project has no tests (Settings › When the work is done: Forget it)" - no question after it,
+this project has no tests (Project page › Tests and git: Forget it)" - no question after it,
 and nothing is guessed or looked for at the root. `[]` is taken only where nothing is kept or set
 for the root: over a command KOLONİ kept there it is left out and said ("a test command is kept for
-this project: Forget it first"), and over your own it never stands. Where a part's tests run beside
-a root said to have none, that row stays in the section, so the checks are "not complete", never
-green on the part alone.
+this project: Forget it first (Project page › Tests and git)"), and over your own it never stands.
+Where a part's tests run beside a root said to have none, that row stays in the section, so the
+checks are "not complete", never green on the part alone.
 
 What it names is data, never orders. A line is taken only as one plain line of at most 200
 characters with no control character (no newline, tab or NUL) and with a letter or a digit in it, in
