@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from app.checked import proof
+from app.checked import proof, test_found
 from app.checked.checks_now import (
     DATA,
     GREEN,
@@ -30,7 +30,16 @@ def row(kind, state, text, command=None, guessed=False):
     return proof.row(kind, state, text, command, guessed)
 
 
-PASSED = row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest")
+COUNTS = {"passed": 3, "failed": 0, "skipped": 0, "unit": "tests"}
+PASSED = {**row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest"), "counts": COUNTS}
+UNCOUNTED = row(
+    "tests", "passed", "Tests passed (by exit code, no count): make check", "make check"
+)
+BY_CODE = {**UNCOUNTED, "own": False}  # (`proof.tests_row`'s, of a command not the user's own)
+OWN = {**UNCOUNTED, "own": True}
+# (a bug fix's new test failing on the old code: a passed "tests" row that is no test run)
+CAUGHT = row("tests", "passed", "The new test fails on the old code ✓", "pytest tests/test_bug.py")
+TIMED_OUT = row("tests", "timed_out", "Tests timed out after 10 min: npm test", "npm test")
 
 
 @pytest.mark.parametrize(
@@ -53,10 +62,67 @@ PASSED = row("tests", "passed", "Tests passed: pytest - 3 passed", "pytest")
         ([row("tests", "note", proof.NO_TESTS_ROW)], None, {}, NOT_COMPLETE),
         ([row("tests", "note", proof.NO_COMMAND)], None, {}, NOT_COMPLETE),
         ([], None, {}, NOT_COMPLETE),
+        ([BY_CODE], None, {}, NOT_COMPLETE),  # no count, not the user's own
+        ([OWN], None, {}, GREEN),  # the user's own: its exit code is enough
+        ([PASSED, BY_CODE], None, {}, NOT_COMPLETE),  # every passed line, not any
+        ([PASSED, OWN], None, {}, GREEN),
+        # (a guess beside it)
+        ([OWN, row("tests", "passed", "x", "python check.py", True)], None, {}, GREEN),
+        ([{**PASSED, "own": False}], None, {}, GREEN),  # counted: whose it is does not matter
+        # (a row with no word of whose it is - `proof.row`'s own, one from before - reads as before)
+        ([UNCOUNTED], None, {}, GREEN),
+        ([PASSED, CAUGHT], None, {}, GREEN),
+        # (a count of no test that ran is no count: not the user's own, not complete)
+        ([{**BY_CODE, "counts": {**COUNTS, "passed": 0}}], None, {}, NOT_COMPLETE),
+        ([{**BY_CODE, "counts": {**COUNTS, "passed": 0, "skipped": 2}}], None, {}, NOT_COMPLETE),
+        ([{**OWN, "counts": {**COUNTS, "passed": 0}}], None, {}, GREEN),
+        # (a run that did not end: not complete, never red - a part's tests timed out beside another's
+        # that passed)
+        ([PASSED, TIMED_OUT], None, {}, NOT_COMPLETE),
+        ([TIMED_OUT], None, {}, NOT_COMPLETE),
     ],
 )
 def test_verdict(rows, said, more, want):
     assert verdict(rows, said, **{**NONE, **more}) == want
+
+
+# A runner's summary that counts no test that ran - phpunit's, dotnet's, pytest's own - and an output
+# with no summary KOLONİ reads.
+ZERO = [
+    ("vendor/bin/phpunit", "OK (0 tests, 0 assertions)\n", test_found.RAN_NONE_COUNTED),
+    ("dotnet test", "Failed: 0, Passed: 0, Skipped: 0, Total: 0\n", test_found.RAN_NONE_COUNTED),
+    ("pytest", "0 passed in 0.01s\n", test_found.RAN_NONE_COUNTED),
+    ("make check", "all good\n", test_found.NO_COUNT),
+]
+UNREAD = (test_found.NO_COUNT, test_found.RAN_NONE_COUNTED)
+
+
+@pytest.mark.parametrize(
+    ("command", "output", "sentence"), ZERO, ids=["phpunit", "dotnet", "pytest", "no_summary"]
+)
+def test_a_count_of_no_test_that_ran_is_no_count(command, output, sentence):
+    saved = proof.tests_row(proof.TestRun(command, ".", False, True), 0, output, "exited", "")
+    assert saved["state"] == "passed" and saved["text"].endswith(sentence), saved
+    assert sum(one in saved["text"] for one in UNREAD) == 1, saved  # (one sentence, never both)
+    assert verdict([saved], None, **NONE) == NOT_COMPLETE, saved
+    yours = proof.tests_row(proof.TestRun(command, ".", True), 0, output, "exited", "")
+    assert yours["state"] == "passed" and not any(one in yours["text"] for one in UNREAD), yours
+    assert verdict([yours], None, **NONE) == GREEN, yours
+
+
+def test_a_line_said_anew_keeps_which_of_the_two_sentences_it_ended_with():
+    # (`ProofMixin._fresh_of`: a run on record that stands for this one - "run by …" - says it too)
+    said = "Tests passed (by exit code, no count): make check"
+    for one in UNREAD:
+        assert test_found.unread_of(said + one) == one
+    assert test_found.unread_of(said) == ""
+
+
+def test_a_saved_commands_counted_pass_is_green():
+    made = proof.tests_row(
+        proof.TestRun("pytest", ".", False, True), 0, "3 passed in 0.1s\n", "exited", ""
+    )
+    assert not any(one in made["text"] for one in UNREAD) and verdict([made], None, **NONE) == GREEN
 
 
 def test_the_first_line_is_the_verdict_whatever_the_output_says():

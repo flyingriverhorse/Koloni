@@ -31,8 +31,10 @@ NOT_HERE = "in a CLI's own folder"
 
 
 def _current_sha(ws: Workspace, path: str, change: FileChange | None = None) -> str | None:
-    """Digest of the file as it is now; an unreadable file matches nothing. For a file the
-    user attached (`after_from`, slice 85b), of its bytes, as its change's are."""
+    """The digest of the file as it is now; an unreadable file matches nothing.
+    It is of the file's text, or of its bytes for a file the user attached (`after_from`), as
+    that change's are. None when the file is not there. It is `NOT_HERE` for a file in a CLI's
+    own folder and "unreadable" for one that cannot be read."""
     try:
         if change is not None and change.after_from:
             target = ws.resolve(path)
@@ -48,12 +50,10 @@ def apply_change(
     session: Session, ws: Workspace, change: FileChange, runtime_root: Path | None = None
 ) -> str:
     """Write the change if the file still has the content it was planned against.
-    `runtime_root`: where KOLONİ keeps attached files - an attached file's change is written
+    `runtime_root` is where KOLONİ keeps attached files: an attached file's change is written
     from there, found again by its id, never from where its record says (`attachments.path_of`).
-
-    Returns the change's new status: "applied" or "conflict". If the disk refuses the
-    write, the change is recorded as "failed" and the WorkspaceError is raised.
-    """
+    Returns the change's new status, "applied" or "conflict". If the disk refuses the write, the
+    change is recorded as "failed" and the WorkspaceError is raised."""
     error: WorkspaceError | None = None
     if _current_sha(ws, change.path, change) != change.before_sha:
         change.status = "conflict"
@@ -103,8 +103,10 @@ def changed_since(change: FileChange, current: str | None) -> str | None:
 
 
 def would_revert(changes: list[FileChange], ws_for) -> list[str | None]:
-    """For changes to be reverted in this order: why each would not be (None: it would), as
-    if each one before it had been. Nothing is written. `ws_for(path)`: where a path is."""
+    """Why each of some changes would not be reverted, if they were reverted in this order.
+    The list has one entry per change: None where it would be reverted. Each is judged as if
+    every change before it had been reverted. Nothing is written. `ws_for(path)` gives the
+    workspace that a path is in."""
     files: dict[str, str | None] = {}
     whys = []
     for change in changes:
@@ -120,7 +122,8 @@ def would_revert(changes: list[FileChange], ws_for) -> list[str | None]:
 
 
 def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
-    """Put back what an applied change replaced, unless the file was edited since."""
+    """Put back what an applied change replaced, unless the file was edited since.
+    ValueError for a change that is not applied; ChangeConflict when the file changed since."""
     if change.status != "applied":
         raise ValueError("only an applied change can be reverted")
     if why := changed_since(change, _current_sha(ws, change.path, change)):
@@ -135,12 +138,12 @@ def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
 
 
 def in_copy(session: Session, agent_ids: list[str]) -> list[dict]:
-    """What these agents' working copy holds that the project does not, as its record has
-    it (slice 70): each file once, from what it held when the copy took it to what its
-    last change made it - {path, kind, diff, additions, deletions}, in path order. A file
-    changed back to what it was is not one.
-    shortcut: from the record, not the copy's files - a CLI's own writes are on it from its
-    next look; read the copy itself (`copies.Copy.changes`) if that is seen to lag."""
+    """What these agents' working copy holds that the project does not, as its record has it.
+    Each file is listed once, from what it held when the copy took it to what its last change
+    made it, as {path, kind, diff, additions, deletions}, in path order. A file changed back to
+    what it was is not listed, and neither is an agent's scratch file.
+    shortcut: from the record, not the copy's files - a CLI's own writes are on it from its next
+    look; read the copy itself (`copies.Copy.changes`) if that is seen to lag."""
     first: dict[str, FileChange] = {}
     last: dict[str, FileChange] = {}
     for row in session.scalars(

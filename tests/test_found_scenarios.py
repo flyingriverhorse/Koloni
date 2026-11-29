@@ -323,6 +323,43 @@ def test_always_on_a_saved_commands_card_lets_it_run_unasked_from_then_on(
     assert len(executor.started) == 3
 
 
+@pytest.mark.parametrize("remember", [True, False], ids=["always", "run_once"])
+def test_always_on_a_saved_commands_card_makes_that_very_pass_the_users_own(
+    make_client, wait_run, project_dir, remember
+):
+    # (slice 1: its runner prints no count - with Always said on its card, its exit code is enough
+    # in this pass already, not from the next one on; Run once leaves it not complete, as before)
+    from sqlalchemy import select
+
+    from app.checked import checks_now, test_found
+    from app.db.models import Message
+
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text("done")],
+        executor=ScriptedExecutor([Script(["all good\n"])]),
+    )
+    saved_project(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    (card,) = asked_for(client, cid)
+    approved = client.post(
+        f"/api/commands/{card['id']}/approve", json={"remember": remember}, headers=OWN
+    )
+    assert approved.status_code == 200, approved.text
+    wait_run(client, cid, run_id)
+    with (
+        client.app.state.session_factory() as session
+    ):  # (as KOLONİ keeps them: `own` is not served)
+        blocks = session.scalar(
+            select(Message.blocks).where(Message.run_id == run_id, Message.role == "checked")
+        )
+    rows = (blocks or {}).get("rows") or []
+    (row,) = [one for one in rows if one["kind"] == "tests"] or [rows]
+    said = checks_now.verdict([row], None, review=None, gone_tests=[], loosened=[], halted=None)
+    unread = test_found.NO_COUNT in row["text"]
+    want = (True, False, checks_now.GREEN) if remember else (False, True, checks_now.NOT_COMPLETE)
+    assert (row["own"], unread, said) == want, rows
+
+
 def test_always_on_another_lines_card_lets_the_saved_line_run_in_that_chat_alone(
     make_client, wait_run, project_dir
 ):

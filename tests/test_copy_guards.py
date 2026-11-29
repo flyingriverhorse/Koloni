@@ -791,6 +791,46 @@ def test_what_a_copy_was_made_from_is_not_read_through_a_link(tmp_path, project_
         copies.load(project_dir, tmp_path / "runtime", "a1")
 
 
+def test_a_copy_whose_folder_is_a_link_is_not_read_at_all(tmp_path, project_dir):
+    """A security read of 0.1.11: a junction `<copies>/agent1` to a folder elsewhere that held a
+    tree and a note was loaded, and kept, as a copy - the note is somebody else's, and says what
+    they like of what the copy was made from."""
+    runtime = tmp_path / "runtime"
+    made = copies.make(project_dir, runtime, "a1")
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / copies.TREE).mkdir(parents=True)
+    (elsewhere / copies.BASE_FILE).write_text('{"files": {}}', encoding="utf-8")
+    copies._link(made.root.parent.parent / "agent1", elsewhere)  # (a junction on Windows)
+    held = copies.place(runtime, "agent1")
+    assert held == made.root.parent.parent / "agent1"
+    with pytest.raises(ValueError):
+        copies.load(project_dir, runtime, "agent1")
+    with pytest.raises((OSError, ValueError)):
+        copies.kept(project_dir, runtime, "agent1", tree=held / copies.TREE)
+    assert copies.load(project_dir, runtime, "a1").root == made.root  # (a real folder: read)
+    # Discard (`forget`, then `remove`): nothing is deleted through the link, which goes.
+    copies.forget(runtime, "agent1")
+    copies.remove(runtime, "agent1")
+    assert (elsewhere / copies.BASE_FILE).is_file() and (elsewhere / copies.TREE).is_dir()
+    assert not os.path.lexists(held)
+
+
+def test_a_copy_in_a_copies_folder_that_is_a_link_is_not_read_nor_its_note_deleted(tmp_path):
+    """The final review of the security read of 0.1.11: the copies folder itself a junction
+    to a folder elsewhere - what is there is somebody else's, not a copy of KOLONI's."""
+    runtime = tmp_path / "runtime"
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "agent1" / copies.TREE).mkdir(parents=True)
+    (elsewhere / "agent1" / copies.BASE_FILE).write_text('{"files": {}}', encoding="utf-8")
+    copies._link(runtime / copies.FOLDER, elsewhere)  # (a junction on Windows)
+    held = copies.place(runtime, "agent1")
+    assert held == Path(os.path.abspath(runtime)) / copies.FOLDER / "agent1"
+    with pytest.raises(ValueError):
+        copies.load(tmp_path, runtime, "agent1")
+    copies.forget(runtime, "agent1")
+    assert (elsewhere / "agent1" / copies.BASE_FILE).is_file()
+
+
 def test_one_patch_of_a_native_sub_agent_to_two_of_the_projects_files_is_refused_whole(
     native_app,
     wait_run,

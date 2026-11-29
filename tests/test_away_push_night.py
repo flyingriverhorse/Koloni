@@ -2,12 +2,14 @@
 Split from test_away_push.py (file size); the helpers are imported from there."""
 
 import asyncio
+import sys
 
 import pytest
 from sqlalchemy import select
 
 from app import judge
 from app.agent.away_branch_mixin import (
+    CHECKS_NOT_GREEN,
     JUDGE_NONE,
     JUDGE_OFF,
     JUDGE_READ,
@@ -21,7 +23,8 @@ from app.agent.away_branch_mixin import (
     STOPPED_TURN,
     WORDS_MOVED,
 )
-from app.db.models import AwayRun, BacklogTask, Provider, Run, now
+from app.checked import test_found
+from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
 from app.llm.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -509,3 +512,52 @@ def test_a_whole_sentence_of_the_task_in_both_still_asks(
     row = row_now(client, done)
     assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), row
     assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
+
+
+# 0.1.11, slice 1: the checks the night's push needs are green only where each pass was counted, or
+# is the user's own command - a command KOLONİ saved that no Always covers needs its count.
+QUIET = "print('all good')\n"
+COUNTED = "print('===== 1 passed in 0.01s =====')\n"
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("check", "pushed"), [(QUIET, False), (COUNTED, True)], ids=["no_count", "counted"]
+)
+def test_a_saved_commands_pass_by_exit_code_alone_holds_the_nights_push(
+    make_client, wait_run, repo, check, pushed
+):
+    command = f"{sys.executable} saved_check.py"
+
+    def committed(repo):
+        (repo / "saved_check.py").write_text(check)
+        git_run(repo, "add", "saved_check.py")
+        git_run(repo, "commit", "-qm", "a check KOLONİ saved")
+        git_run(repo, "push", "-q", "origin", "main")
+
+    def saved_then_judged(client):
+        with client.app.state.session_factory() as session:
+            for project in session.scalars(select(Project)):
+                project.tests_found = {".": {"command": command, "from": "guess", "at": "x"}}
+            session.commit()
+        judged_by(answer("yes", PUSH_IT["detail"]))(client)
+
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        before=committed,
+        known=saved_then_judged,
+        check_command=None,
+    )
+    messages = chat(client, job["conversation_id"])["messages"]
+    rows = [r["text"] for m in messages if m["role"] == "checked" for r in m["checked"]]
+    if pushed:
+        assert job["branch"]["checks"] == "green", (job, rows)
+        row = row_now(client, done)
+        assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), (row, rows)
+    else:
+        assert job["branch"]["checks"] == "not complete", (job, rows)
+        waits_because(client, done, job, origin, CHECKS_NOT_GREEN.format(verdict="not complete"))
+        assert any(one.endswith(test_found.NO_COUNT) for one in rows), rows

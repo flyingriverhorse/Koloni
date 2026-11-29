@@ -1,12 +1,11 @@
-"""K-buyuk-proje, first slice: the project map - the parts (sub-projects) of a project, found by
-their marker files (`MARKERS`), each with its language, how many files it has, whether it has an
-AGENTS.md of its own and a guess at its test command; and what a working copy leaves out.
+"""The project map: the parts (sub-projects) of a project, found by their marker files.
+Each part (`MARKERS`) has its language, how many files it has, whether it has an AGENTS.md of its
+own and a guess at its test command. The map also says what a working copy leaves out.
 
-Read only, and bounded: names are listed (`MOST_DEEP`, `MOST_FOLDERS`, `MOST_SECONDS`), no link or
-junction is gone through, and the only files opened are small marker and test-config files that
-are not secrets. git is asked only what it ignores (`git.ignored`); nothing else is run, the test
-command least of all. Plain functions: they run in the server's threads, off its loop.
-"""
+Read only, and bounded: names are listed (`MOST_DEEP`, `MOST_FOLDERS`, `MOST_SECONDS`), no link
+or junction is gone through, and the only files opened are small marker and test-config files
+that are not secrets. git is asked only what it ignores (`git.ignored`); nothing else is run, the
+test command least of all. Plain functions: they run in the server's threads, off its loop."""
 
 import contextlib
 import functools
@@ -62,6 +61,7 @@ _cache: dict[str, tuple[dict[str, int], frozenset[str], dict]] = {}
 
 
 def _language(name: str) -> str | None:
+    """The language a file name marks a part of (`MARKERS`, build.gradle*, *.csproj), or None."""
     if name in MARKERS:
         return MARKERS[name]
     if name.startswith("build.gradle"):
@@ -70,14 +70,15 @@ def _language(name: str) -> str | None:
 
 
 def _walk(root: Path, skip: frozenset[str] | None, count: bool) -> tuple[dict, dict, set, bool]:
-    """The project's folders, level by level: its markers by path with their mtimes, and with
-    `count` the files of each part (a folder with a marker), each file counted in the deepest
-    part it is in. Not gone into: links, `.git` and the folders a copy leaves out or links
-    (`copies.NOT_COPIED`, `copies.LINKED`), secrets and places KOLONİ never opens, and the
-    folders git ignores - asked of git level by level down to `MOST_DEEP` where `skip` is None,
-    else those of `skip`. Also returns the ignored folders, and whether no cap stopped it. Only
-    the full walk (`count`) has a time cap: the light one, which a kept map is checked by, stops
-    at the folder cap alone, so that the same tree always gives the same markers.
+    """Walk the project's folders level by level: (markers, counts, ignored folders, complete).
+    The markers are by path with their mtimes. With `count`, the files of each part (a folder
+    with a marker) are counted too, each file in the deepest part it is in. Not gone into: links,
+    `.git` and the folders a copy leaves out or links (`copies.NOT_COPIED`, `copies.LINKED`),
+    secrets and places KOLONİ never opens, and the folders git ignores. Those are asked of git
+    level by level down to `MOST_DEEP` where `skip` is None, else they are those of `skip`. The
+    last item says whether no cap stopped the walk. Only the full walk (`count`) has a time cap:
+    the light one, which a kept map is checked by, stops at the folder cap alone, so that the
+    same tree always gives the same markers.
     shortcut: a folder git ignores below MOST_DEEP is counted; ask git deeper if counts mislead."""
     deadline = time.monotonic() + MOST_SECONDS if count else float("inf")
     left_out = copies.NOT_COPIED | copies.LINKED
@@ -136,7 +137,8 @@ def _text(path: Path) -> str:
 
 
 def _python(root: Path, folder: Path) -> str:
-    """pytest, run with the Python of the environment the part or the project has."""
+    """The pytest command, run with the Python of the environment the part or the project has.
+    That is a `.venv` or `venv` in either; else plain `pytest`."""
     python = Path("Scripts", "python.exe") if os.name == "nt" else Path("bin", "python")
     for base in (folder, root):
         for name in (".venv", "venv"):
@@ -170,6 +172,10 @@ def _test(root: Path, folder: Path, language: str) -> str | None:
 
 def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
     # (A project in a folder its repository ignores: git says nothing of its own folders.)
+    """Make the project's map from the disk: (markers with their mtimes, ignored folders, the map).
+    The map says whether the project is in git, whether it is too big to copy whole, whether a
+    cap stopped the walk, its parts, and the folders a copy leaves out because git ignores them
+    (that only for a project too big to copy whole)."""
     in_git = any(os.path.lexists(above / ".git") for above in (root, *root.parents)) and not (
         git.ignored(root, [ROOT], above=True)
     )
@@ -218,8 +224,9 @@ def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
 
 
 def scan(root_path: str, fresh: bool = False) -> dict:
-    """The project's map, as last made: made again when a marker file was added, removed or
-    changed since (its mtime), and when `fresh`. Without the user's test commands (`edited`).
+    """The project's map, as last made.
+    It is made again when a marker file was added, removed or changed since (its mtime), and when
+    `fresh`. It is without the user's test commands (`edited`).
     shortcut: only the markers' paths and mtimes are looked at again - a new .gitignore, an
     AGENTS.md or a tests folder added shows after Refresh; watch them too if users miss it.
     shortcut: a map a cap cut short (`partial`) is kept as it is until Refresh - a light walk
@@ -234,10 +241,10 @@ def scan(root_path: str, fresh: bool = False) -> dict:
 
 
 def edited(found: dict, tests: dict[str, str]) -> dict:
-    """The map with the user's test commands (`Project.test_commands`, by a part's path): each
-    part's `test`, the user's where there is one ("" is their "no test"), else the guess. The
-    root is a part the user may set a test for with no marker there (0.1.7, Test before adding
-    gone): where they did, it is one - language "none", the whole project."""
+    """The map with the user's test commands (`Project.test_commands`, by a part's path).
+    Each part gets a `test`: the user's where there is one ("" is their "no test"), else the
+    guess. The root is a part the user may set a test for with no marker there: where they did,
+    it is one, with language "none" and the whole project."""
     parts = found["parts"]
     if ROOT in tests and not any(part["path"] == ROOT for part in parts):
         parts = [{**ROOT_PART}, *parts]
@@ -255,6 +262,7 @@ def edited(found: dict, tests: dict[str, str]) -> dict:
 
 
 def _quoted(text: str) -> str:
+    """A text as JSON, so the repository's words stay in quotes (as `app.teams.team.quoted`)."""
     return json.dumps(text, ensure_ascii=False)  # (as `team.quoted`: the repository's words)
 
 
@@ -266,13 +274,14 @@ def _test_said(part: dict | None) -> str:
 
 
 def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
-    """K-buyuk-proje, slice 4: whether a command is the test command the user wrote for a part
-    (`Project.test_commands` - never KOLONİ's guess, nor their "no test"), to the letter
-    (`is_exactly`: no further argument, nothing chained) and run in that part's folder (`cwd`
-    from the project root: "." or "./" the root part). It then counts as a ticked "Always run"
-    rule: not asked at any level, allowed in a turn nobody watches - what is asked at every
-    level (a secret file, a search beside one, a working copy's reason) stays asked. Judged by
-    the folder it runs in, not the agent's own part: the user wrote it for that folder.
+    """Whether a command is the test command the user wrote for a part.
+    It must be the user's (`Project.test_commands`: never KOLONİ's guess, nor their "no test") to
+    the letter (`is_exactly`: no further argument, nothing chained), and run in that part's
+    folder (`cwd` from the project root: "." or "./" is the root part). It then counts as a
+    ticked "Always run" rule: not asked at any level, allowed in a turn nobody watches. What is
+    asked at every level (a secret file, a search beside one, a working copy's reason) stays
+    asked. It is judged by the folder it runs in, not the agent's own part: the user wrote it for
+    that folder.
     shortcut: the user's command runs what the agent may have edited (its script, a conftest);
     card it when the agent changed the file it runs if that is wanted."""
     folder = (cwd or ".").replace("\\", "/").strip("/")
@@ -321,12 +330,12 @@ def inside(root: str, part: str) -> bool:
 
 
 def part_of(root: str, wanted: str) -> str | None:
-    """K-buyuk-proje: the part of the project's map (`scan`) a folder names, as the map has it
-    ("core/"); None for "." - the whole project. ValueError with why for any other folder: an
-    absolute path, one with "..", a link, a folder that is not a part. Blocking.
-    (A part is in its agent's working copy - a copy of that part alone, `copies.make`: the walk
-    that finds parts passes by what a copy leaves out - git-ignored folders, `copies.NOT_COPIED`
-    - so its folder is there too.)"""
+    """The part of the project's map (`scan`) a folder names, as the map has it ("core/").
+    None for "." (the whole project). ValueError with why for any other folder: an absolute path,
+    one with "..", a link, a folder that is not a part. Blocking. A part is in its agent's
+    working copy (a copy of that part alone, `copies.make`): the walk that finds parts passes by
+    what a copy leaves out (git-ignored folders, `copies.NOT_COPIED`), so its folder is there
+    too."""
     name = wanted.strip().replace("\\", "/")
     name = name if name == ROOT else name.removeprefix("./")
     if name in ("", ".", ROOT):
@@ -347,9 +356,10 @@ def part_of(root: str, wanted: str) -> str | None:
 
 
 def named(found: dict | None, text: str, part: str | None = None) -> str | None:
-    """K-lead-folder: the one part of the map (None: not made yet) a task's text names - its
-    path as a whole word or path piece ("core", "core/", "core/pkg/a.py"), spelled as the
-    folder is; None for none, for several, and for `part`, the opener's own (the agent gets it)."""
+    """The one part of the map `found` (None: not made yet) that a task's text names.
+    It is named by its path as a whole word or path piece ("core", "core/", "core/pkg/a.py"),
+    spelled as the folder is. None for none, for several, and for `part`, the opener's own (the
+    agent gets it)."""
     paths = [
         one["path"] for one in (found or {}).get("parts", ()) if one["path"] not in (ROOT, part)
     ]
@@ -400,11 +410,11 @@ def _heading(path: str, _mtime_ns: int) -> str:
 
 
 def documents(root_path: str) -> str:
-    """K-belge-haritasi: the project's documents for its Lead - its root's *.md and those under
-    docs/ or doc/ - one line each with its first heading, read off the disk (no model); "" for
-    none. Gone through as `_walk` goes: no link, junction, secret or left-out folder.
-    shortcut: at most `MOST_DOCS` are named and `MOST_FOLDERS` folders looked in; the rest is
-    a count - group them by folder if a Lead misses one."""
+    """The project's documents for its Lead: one line each, with its first heading.
+    They are its root's *.md and those under docs/ or doc/, read off the disk (no model); "" for
+    none. They are gone through as `_walk` goes: no link, junction, secret or left-out folder.
+    shortcut: at most `MOST_DOCS` are named and `MOST_FOLDERS` folders looked in; the rest is a
+    count - group them by folder if a Lead misses one."""
     root = Path(root_path).resolve()
     left_out = copies.NOT_COPIED | copies.LINKED
     found: list[Path] = []

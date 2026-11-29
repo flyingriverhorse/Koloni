@@ -1,5 +1,4 @@
 """Claude Code and Codex as model providers.
-
 Both are agents with tools of their own. Here each is run as one stateless model
 step: its own tools are switched off, it runs in an empty folder, it is handed the
 conversation and KOLONİ's tool list on stdin and must answer with one JSON object
@@ -134,10 +133,8 @@ SKILL_OFF = re.compile(r"\{path='([^']*)',enabled=false\}")
 
 def build_step_prompt(messages: list[dict], tools: list[dict] | None) -> str:
     """The text handed to the CLI: the rules, then the step's input as one JSON document.
-
-    The conversation travels as JSON, so text inside a tool result cannot pass itself
-    off as another speaker's turn.
-    """
+    The conversation travels as JSON, so text inside a tool result cannot pass itself off as another
+    speaker's turn."""
     instructions = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
     document = {
         "instructions": instructions,
@@ -157,9 +154,9 @@ def build_step_prompt(messages: list[dict], tools: list[dict] | None) -> str:
 
 
 def conversation(messages: list[dict]) -> list[dict]:
-    """The conversation as a CLI's prompt holds it: without the files its model is sent as
-    they are (`files`, KOLONİ's own paths) - a CLI is given those its own way (slice 85c:
-    `claude_content`, `image_copies`)."""
+    """The conversation as a CLI's prompt holds it: without the files its model is sent as they are.
+    Those files are `files` (KOLONİ's own paths); a CLI is given them its own way (`claude_content`,
+    `image_copies`)."""
     return [
         {k: v for k, v in m.items() if k not in ("files", "steered")}
         for m in messages
@@ -259,11 +256,11 @@ def _events(stdout: str) -> list[dict]:
 
 async def complaints(errors: asyncio.StreamReader, also: tuple[str, ...] = ()) -> bytes:
     """A CLI's error output, read as it comes, so that the CLI is never held up by it.
-    Its lines go to the raw stream of the agent at work (`app.raw`; `also`: the run's
-    own secrets, hidden there), each reading's at once: a line ends at a line feed or
-    at a carriage return (a progress line), and one that has stood OPEN_SECONDS without
-    an end is handed on as it stands (a prompt). Returned once it closes: its end, to
-    say why the CLI failed - the last ERRORS_KEPT bytes, exactly as they came."""
+    Its lines go to the raw stream of the agent at work (`app.llm.raw`; `also`: the run's own
+    secrets, hidden there), each reading's at once: a line ends at a line feed or at a carriage
+    return (a progress line), and one that has stood OPEN_SECONDS without an end is handed on as it
+    stands (a prompt). Returned once it closes: its end, to say why the CLI failed - the last
+    ERRORS_KEPT bytes, exactly as they came."""
     end = bytearray()
     line = b""  # of the line being read: what came and is not handed on yet
     # Its start was handed on already - too long to wait for (the rest of it is passed
@@ -320,10 +317,8 @@ def when(seconds: object) -> datetime | None:
 
 def codex_model(env: dict[str, str] | None = None) -> str | None:
     """The model Codex's own settings name, which it uses when it is given none.
-
-    Only the `model` key of its documented settings file is taken; nothing else in
-    Codex's home is opened. No file, a broken one or no usable name: None.
-    """
+    Only the `model` key of its documented settings file is taken; nothing else in Codex's home is
+    opened. No file, a broken one or no usable name: None."""
     try:
         settings = tomllib.loads(_codex_config(env or {}).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -344,11 +339,11 @@ def _codex_config(env: dict[str, str]) -> Path:
 
 
 def _skill_files(top: Path, depth: int, above: tuple[str, ...] = ()) -> set[str]:
-    """Every SKILL.md in a folder and `depth` folders down, with forward slashes. A
-    folder that is a link is gone into like any other - a skills folder often is one -
-    but never one that leads back to a folder it is in: a loop ends there. A skill
-    found through a link is named by its path through the link and by where it really
-    is, since which of the two Codex goes by is not known."""
+    """Every SKILL.md in a folder and `depth` folders down, with forward slashes.
+    A folder that is a link is gone into like any other - a skills folder often is one - but never
+    one that leads back to a folder it is in: a loop ends there. A skill found through a link is
+    named by its path through the link and by where it really is, since which of the two Codex goes
+    by is not known."""
     real = os.path.normcase(os.path.realpath(top))
     if real in above:
         return set()
@@ -447,7 +442,7 @@ _LEVEL_IN_NAME = re.compile(r"-(minimal|low|medium|high|xhigh|max)$", re.IGNOREC
 
 
 def level_in_name(kind: str | None, model: str | None) -> bool:
-    """B-404: whether a model's name fixes its level, so that it is sent none."""
+    """Whether a model's name fixes its level, so that it is sent none."""
     return (
         kind == "agy_cli"
         and bool(model and _LEVEL_IN_NAME.search(model))
@@ -500,10 +495,10 @@ class CliStepClient:
     def _given(
         self, arguments: list[str], prompt: str, messages: list[dict], workdir: Path
     ) -> tuple[list[str], str]:
-        """Its line and its stdin, with the pictures its model is sent as they are (slice
-        85c) given its own way: Codex's --image right after `exec` (it takes several values:
-        what follows must be a flag); Claude Code's image blocks, on stream-json input. No
-        other CLI is chosen to be sent one (`providers.IMAGE_CLIS`)."""
+        """Its line and its stdin, with the pictures its model is sent as they are, its own way.
+        Codex's --image goes right after `exec` (it takes several values: what follows must be a
+        flag); Claude Code's image blocks go on stream-json input. No other CLI is chosen to be sent
+        one (`app.llm.providers.IMAGE_CLIS`)."""
         if self.command == "codex":
             images = [
                 part for copy in image_copies(messages, workdir) for part in ("--image", copy)
@@ -578,8 +573,9 @@ class CliStepClient:
             self._env[HOMES[self.command]] = str(home)
 
     async def _answering(self) -> None:
-        """OwnStop unless the model server it runs on answers: KOLONİ never starts one for an
-        agent (`app.local_server`), so the run is refused before the CLI is started."""
+        """OwnStop unless the model server it runs on answers.
+        KOLONİ never starts one for an agent (`app.llm.local_server`), so the run is refused before
+        the CLI is started."""
         try:
             await OpenAICompatClient(self.server or "").models()
         except ModelUnavailable as exc:
@@ -671,6 +667,7 @@ class CliStepClient:
         return None, None
 
     def _arguments(self, workdir: Path) -> list[str]:
+        """The CLI's arguments for a step; each CLI gives its own."""
         raise NotImplementedError
 
     def _read(self, stdout: str) -> tuple[object, int | None, int | None]:
@@ -684,6 +681,7 @@ class CliStepClient:
     async def stream_step(
         self, model_id, messages, tools, on_delta, on_thinking=None, effort=None
     ) -> StepResult:
+        """Run the CLI as one step in an empty folder; its whole answer arrives at once."""
         prompt = build_step_prompt(messages, tools)
         # An empty folder of its own: nothing of the project is within the CLI's reach.
         workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
@@ -728,16 +726,16 @@ class CliStepClient:
         )
 
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
-        """What the CLI gets of KOLONİ's own environment: all of it but KOLONİ's own settings
-        (a model server's key among them) - a CLI that runs commands could print them. One
-        whose commands take their environment from it (`logins` set) is not given a secret
-        variable either (slice 103) but its own sign-in's and those the user passes
-        (`pass_env`: `Project.pass_env`).
-        shortcut: what it is given (its own sign-in's key) its commands can still read through
-        the CLI's /proc/<pid>/environ on Linux - KOLONİ's own is closed (`main.not_dumpable`);
-        start the CLI non-dumpable too if a key is seen to leak so. W1: a shim started in the
-        work's folder (`claude.cmd`), and the CLI's own commands, find a bare `node` on PATH alone,
-        never one an agent wrote there (`host.no_cwd_search`)."""
+        """What the CLI gets of KOLONİ's own environment: all of it but KOLONİ's own settings (a
+        model server's key among them) - a CLI that runs commands could print them. One whose
+        commands take their environment from it (`logins` set) is not given a secret variable
+        either, but its own sign-in's and those the user passes (`pass_env`: `Project.pass_env`).
+        A shim started in the work's folder (`claude.cmd`), and the CLI's own commands, find a
+        bare `node` on PATH alone, never one an agent wrote there
+        (`app.executors.host.no_cwd_search`).
+        shortcut: what it is given (its own sign-in's key) its commands can still read through the
+        CLI's /proc/<pid>/environ on Linux - KOLONİ's own is closed (`app.main.not_dumpable`); start
+        the CLI non-dumpable too if a key is seen to leak so."""
         held = (
             set()
             if self.logins is None
@@ -790,8 +788,8 @@ class CliStepClient:
         return process, _job_for(process)
 
     def _fits(self, argv: list[str], shim: bool) -> None:
-        """ModelUnavailable for a command line the CLI cannot be started with as it is:
-        each says what on it is in the way."""
+        """Raise ModelUnavailable for a command line the CLI cannot be started with as it is.
+        Each says what on it is in the way."""
         line, most = len(subprocess.list2cmdline(argv)), MAX_SHIM_LINE if shim else MAX_LINE
         skills = [path for argument in argv for path in SKILL_OFF.findall(argument)]
         if sys.platform == "win32" and line > most:
@@ -826,9 +824,9 @@ class CliStepClient:
     def _would_start(
         self, command: list[str], shim: bool, arguments: Callable[[Path], list[str]]
     ) -> None:
-        """ModelUnavailable where a run would be refused at its start (`_fits`, and
-        whatever building its line refuses) - with the line a run has, in a folder of
-        its own, and nothing started."""
+        """Raise ModelUnavailable where a run would be refused at its start.
+        That is `_fits`, and whatever building its line refuses - with the line a run has, in a
+        folder of its own, and nothing started."""
         workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
         try:
             self._fits([*command, *arguments(workdir)], shim)
@@ -864,6 +862,8 @@ class CliStepClient:
     async def _run(
         self, argv: list[str], shim: bool, prompt: str, workdir: Path
     ) -> tuple[int, str, str]:
+        """Run the CLI with `prompt` on stdin: (exit code, stdout, stderr); 0 if `_complete` stopped
+        it early. Raises OwnStop if not started, ModelUnavailable on timeout or a line too long."""
         try:
             process, job = await self._start(argv, shim, workdir)
         except OSError as exc:
@@ -955,20 +955,19 @@ class CliStepClient:
 
 
 class Exited:
-    """A watch loop's look at whether its CLI is gone while its turn is still being read
-    (denetim-010 #3: it crashed while a command of its own was busy, a child of its own held
-    its output open, and the turn waited for Stop). Once it is seen to have exited, what it
-    left is ended (`_end`): its output closes and its last lines are read as ever, and the
-    turn ends as it ended (`how_it_ended`: its exit code). True - give the turn up - only if
-    its output is still open EXIT_GRACE_SECONDS on: a child got away from `_end`. Once every
-    pipe has closed, all it said is in hand and is read to its end, however long that takes
-    (review B2: a slow look at its last lines is no crash). The pipes themselves say so, not
-    asyncio's wait() (done once all pipes close on 3.12; on the Linux runners' 3.13 and 3.14 a
-    held output never gave the turn up through it - not measured why, asyncio's own change
-    taken to be it).
-    shortcut: the process started is taken to be the CLI, or a shim that waits for it (a
-    .cmd's cmd.exe); a launcher that handed its work on and exited would be ended here. Not
-    measured for the five CLIs; measure one (K-cli-surface) if it is seen to."""
+    """A watch loop's look at whether its CLI is gone while its turn is still being read.
+    It guards against a CLI that crashed while a command of its own was busy, a child of its own
+    held its output open, and the turn waited for Stop. Once it is seen to have exited, what it left
+    is ended (`_end`): its output closes and its last lines are read as ever, and the turn ends as
+    it ended (`how_it_ended`: its exit code). True - give the turn up - only if its output is still
+    open EXIT_GRACE_SECONDS on: a child got away from `_end`. Once every pipe has closed, all it
+    said is in hand and is read to its end, however long that takes: a slow look at its last lines
+    is no crash. The pipes themselves say so, not asyncio's wait() (done once all pipes close on
+    3.12; on the Linux runners' 3.13 and 3.14 a held output never gave the turn up through it - not
+    measured why, asyncio's own change taken to be it).
+    shortcut: the process started is taken to be the CLI, or a shim that waits for it (a .cmd's
+    cmd.exe); a launcher that handed its work on and exited would be ended here. Not measured for
+    the five CLIs; measure one if it is seen to."""
 
     def __init__(self, process: asyncio.subprocess.Process, job) -> None:
         self._process, self._job = process, job
@@ -1015,6 +1014,8 @@ def _cache_tokens(usage: object) -> tuple[int | None, int | None]:
 
 
 class ClaudeCliClient(CliStepClient):
+    """Claude Code run as one model step."""
+
     command = "claude"
     label = "Claude Code"
     efforts = levels_of("claude_cli")
@@ -1042,19 +1043,14 @@ class ClaudeCliClient(CliStepClient):
         return arguments
 
     def _direct_calls(self, stdout: str) -> tuple[dict, object, bool] | None:
-        """Tools the model called as if they were its own: the request, the usage
-        reported with it, and whether that model message is finished.
-
-        A model sometimes calls a listed tool directly instead of writing the request
-        into its answer. The CLI has no such tool and tells it so, and the model then
-        concludes the tool is unavailable. But the call says exactly what it wants
-        done, so it is taken as the request it is.
-
-        The stream carries one event per piece of a model message: the text, then each
-        call (each answered "no such tool" at once). Everything belonging to the first
-        message that makes such a call counts; what the model does after being told
-        there is no such tool does not.
-        """
+        """Tools the model called as if they were its own: the request, the usage reported with it,
+        and whether that model message is finished. A model sometimes calls a listed tool
+        directly instead of writing the request into its answer. The CLI has no such tool and
+        tells it so, and the model then concludes the tool is unavailable. But the call says
+        exactly what it wants done, so it is taken as the request it is. The stream carries one
+        event per piece of a model message: the text, then each call (each answered "no such
+        tool" at once). Everything belonging to the first message that makes such a call counts;
+        what the model does after being told there is no such tool does not."""
         texts: dict[object, list[str]] = {}
         first: object = None
         calls: list[dict] = []
@@ -1133,6 +1129,8 @@ class ClaudeCliClient(CliStepClient):
 
 
 class CodexCliClient(CliStepClient):
+    """Codex run as one model step."""
+
     command = "codex"
     label = "Codex"
     # shortcut: the server says which levels a model takes (gpt-6-astra: low..max, minimal
@@ -1188,8 +1186,8 @@ class CodexCliClient(CliStepClient):
         await asyncio.to_thread(self._would_start, command, shim, self._arguments)
 
     def _own_mcp_servers(self) -> list[str]:
-        """Names of the MCP servers in the user's Codex config; each is switched off. None on a
-        model server: its home is KOLONİ's, empty (`_on_server`)."""
+        """Names of the MCP servers in the user's Codex config; each is switched off.
+        None on a model server: its home is KOLONİ's, empty (`_on_server`)."""
         config = _codex_config(self._env)
         if self.server or not config.is_file():
             return []
@@ -1294,8 +1292,8 @@ SEARCH_REMOVE_TRIES = 5  # removing a search's folder: at most about a second
 
 
 class _Searches(CliStepClient):
-    """A CLI started for one thing: to search the web with its own search tool. Started
-    and ended the way a model step is; only what is on its line differs."""
+    """A CLI started for one thing: to search the web with its own search tool.
+    Started and ended the way a model step is; only what is on its line differs."""
 
     def _searched(self, stdout: str) -> bool:
         """Whether the CLI's output shows that a web search really ran."""
@@ -1335,12 +1333,13 @@ class _Searches(CliStepClient):
 
 
 class CodexSearch(_Searches, CodexCliClient):
-    """Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without
-    a key. With its features left on, a query that asked for it had Codex run a command,
-    read a file of this machine and put a line of it into a result. So every feature a
-    model step switches off is off here too, but its code-mode host: with that off the
-    search did not run (and Codex wrote a result of its own making - `_searched`). The
-    user's own MCP servers and skills are off, as for a model step."""
+    """Codex started to search the web.
+    Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without a key. With
+    its features left on, a query that asked for it had Codex run a command, read a file of this
+    machine and put a line of it into a result. So every feature a model step switches off is off
+    here too, but its code-mode host: with that off the search did not run (and Codex wrote a result
+    of its own making - `_searched`). The user's own MCP servers and skills are off, as for a model
+    step."""
 
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [
@@ -1380,8 +1379,9 @@ class CodexSearch(_Searches, CodexCliClient):
 
 
 class ClaudeSearch(_Searches, ClaudeCliClient):
-    """Measured on 10 Oct 2026: Claude Code with `WebSearch` as its only tool, and none
-    of the user's own settings or MCP servers, answers a search."""
+    """Claude Code started to search the web.
+    Measured on 10 Oct 2026: Claude Code with `WebSearch` as its only tool, and none of the user's
+    own settings or MCP servers, answers a search."""
 
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [

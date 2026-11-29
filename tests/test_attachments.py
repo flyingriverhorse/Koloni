@@ -3,6 +3,7 @@ the server, the text taken out of a PDF and a Word file, a program kept by name 
 secret masked, and all of it gone with its conversation."""
 
 import io
+import sys
 import time
 import zipfile
 
@@ -354,3 +355,69 @@ def test_a_kept_file_is_found_by_its_id_in_its_own_folder_alone(tmp_path):
     assert attachments.path_of(tmp_path, "c", "a1") == kept / "a1"
     for name in ("D:a1", "C:a1", "..", ".", "", "../x"):
         assert attachments.path_of(tmp_path, "c", name) is None, name
+
+
+# What an id that is no plain name could reach (`..`, `.txt` of "", a `C:`/`D:` id on the
+# folder's own drive, a folder of it), each holding a file that must stay.
+PLANTED = ("../../../victim", "../../../victim.txt", "other-id", "other-id.txt", "a/b", "a/b.txt")
+PLANTED += (".txt", "...txt")
+
+
+@pytest.mark.parametrize(
+    "aid", ["../../../victim", "D:other-id", "C:other-id", "..", "a/b", "a\\b", ""]
+)
+def test_an_id_that_is_no_name_in_its_folder_is_neither_read_nor_deleted(tmp_path, aid):
+    """A security read of 0.1.11: `forget` deleted `victim.txt` three folders up for the id
+    `../../../victim`, and `text_of` read a .txt outside the store - ids a restored record could
+    hold. They take an id as `path_of` does."""
+    runtime = tmp_path / "rt"
+    kept = attachments.folder(runtime, "c1")
+    for rel in PLANTED:
+        (kept / rel).parent.mkdir(parents=True, exist_ok=True)
+        (kept / rel).write_bytes(b"NOT THIS ONE")
+    attachments.forget(runtime, "c1", aid)
+    assert all((kept / rel).read_bytes() == b"NOT THIS ONE" for rel in PLANTED)
+    assert attachments.path_of(runtime, "c1", aid) is None
+    assert attachments.text_of(runtime, "c1", aid) is None
+
+
+def test_an_attachment_by_its_own_id_is_read_and_deleted(tmp_path):
+    attachments.keep(tmp_path, "c1", "a1", b"data", "its text")
+    kept = attachments.folder(tmp_path, "c1")
+    assert attachments.path_of(tmp_path, "c1", "a1") == kept / "a1"
+    assert attachments.text_of(tmp_path, "c1", "a1") == "its text"
+    attachments.forget(tmp_path, "c1", "a1")
+    assert list(kept.iterdir()) == []
+    attachments.keep(tmp_path, "c1", "a2", b"data", None)
+    attachments.forget(tmp_path, "c1")
+    assert not kept.exists()
+
+
+# What a conversation id that is no plain name could reach with the attachment `victim`, from
+# `tmp_path`: two folders up, one up, the store itself, a `C:`/`D:` id's `x` on the store's own
+# drive, a folder in a folder of it.
+AROUND = ("", "rt/", "rt/attachments/", "rt/attachments/x/", "rt/attachments/a/b/")
+AROUND = tuple(f"{where}victim{end}" for where in AROUND for end in ("", ".txt"))
+EVERYWHERE = ["../..", "..", "a/b", ""]  # (no name of a folder on any system)
+ON_WINDOWS = ["D:x", "C:x", "a\\b"]  # (plain names on Linux and macOS)
+
+
+@pytest.mark.parametrize("cid", EVERYWHERE + ON_WINDOWS)
+def test_a_conversation_id_that_is_no_name_in_the_store_reaches_nothing(tmp_path, cid):
+    """The final review of the security read of 0.1.11: `text_of(rt, "../..", "victim")` read a
+    file two folders above the store, `path_of` gave its path and `keep` wrote out of it - for a
+    conversation id a restored record could hold. The conversation's id is taken as the
+    attachment's is."""
+    runtime = tmp_path / "rt"
+    for rel in AROUND:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"NOT THIS ONE")
+    assert attachments.path_of(runtime, cid, "victim") is None
+    assert attachments.text_of(runtime, cid, "victim") is None
+    if cid in EVERYWHERE or sys.platform == "win32":
+        with pytest.raises(ValueError):
+            attachments.keep(runtime, cid, "new", b"data", "its text")
+        assert list(tmp_path.rglob("new*")) == []
+    attachments.forget(runtime, cid, "victim")
+    attachments.forget(runtime, cid)
+    assert all((tmp_path / rel).read_bytes() == b"NOT THIS ONE" for rel in AROUND)
