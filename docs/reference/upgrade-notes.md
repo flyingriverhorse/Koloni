@@ -62,8 +62,8 @@ None deletes anything of yours: 0200 and 0201 move thirty-two settings from each
   - **Check by kind of work**: a kind on in any project is on in every project. Where one project had ticked
     **Pages**, the pages a turn changes are now opened in a browser in every project; where one had ticked **A test
     for the change**, a model is asked to write one in every project - a request that costs. A kind's switch
-    counts as KOLONİ read it before: anything but false or empty is on. Where the list itself could not be read,
-    each kind counts as its default (on, but Pages and A test for the change off).
+    counts as KOLONİ read it before: anything but false, 0, null or empty is on. Where the list itself could not be
+    read, each kind counts as its default (on, but Pages and A test for the change off).
   - **Let agy search too**: on only if every project had it on.
   - of the limits - Stop the work on a message over this many tokens, A discussion's tokens, Agents at the same
     time, Sub-agent levels, Sub-agents per request -, the smallest any project had set; where none had set one,
