@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from app.checked import ledger
-from app.shell.commands import plain
+from app.shell.commands import is_allowed, plain
 from app.workspace import secret_in_project
 
 
@@ -403,6 +403,18 @@ def named_in(said: str) -> object | None:
     except (ValueError, RecursionError):
         return None
     return given.get("tests") if isinstance(given, dict) else None
+
+
+def saved_yours(one: dict, rules: list[str]) -> bool:
+    """Whether a command KOLONİ keeps (`Project.tests_found`) runs as the user's own: under an
+    Always said on its own card, or a chat's Always run rule (option A) - never one the
+    Orchestrator named (slice 3a: Always on its card makes it theirs on the map), nor its "no
+    tests" (an empty command)."""
+    return (
+        bool(one.get("command"))
+        and one.get("from") != "orchestrator"
+        and (bool(one.get("always")) or is_allowed(one["command"], rules))
+    )
 
 
 def folder_key(folder: str) -> str:

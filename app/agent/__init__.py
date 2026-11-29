@@ -378,7 +378,6 @@ from app.shell.commands import (
     copy_reason,
     hide_keys,
     installs,
-    is_allowed,
     plain,
     rules_here,
     sends_canary,
@@ -4374,13 +4373,13 @@ class AgentRunner(
             saved = {
                 folder: one
                 for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
+                if one.get("command") and not (off and test_found.folder_key(folder) == ".")
             }
             rules = [rule.prefix for rule in session.scalars(rules_here(conversation))]
             root = Path(project.root_path)
 
         def kept(folder: str, one: dict) -> proof.TestRun:
-            mine = bool(one.get("always")) or is_allowed(one["command"], rules)
+            mine = test_found.saved_yours(one, rules)  # (slice 3a: a named one is not)
             return proof.TestRun(one["command"], folder, mine, saved=True)
 
         runs = [

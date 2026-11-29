@@ -487,3 +487,13 @@ def test_a_nested_answer_does_not_hang_the_reader(said):
     assert taken <= test_found.MOST_SAID and left <= 2 * test_found.MOST_SAID + 1, done.stdout
     # (each read in well under a second here)
     assert seconds < (20 if os.environ.get("CI") else 5), done.stdout
+
+
+def test_a_named_command_or_its_no_tests_is_never_the_users_own():
+    # (slice 3a: what every reader of the saved commands goes by - Take in's check, the Reviewer's
+    # approved tests, try_changes_together, the end gate)
+    assert test_found.saved_yours({"command": "pytest", "from": "guess", "always": True}, [])
+    assert test_found.saved_yours({"command": "pytest", "from": "agent"}, ["pytest"])
+    assert not test_found.saved_yours({"command": "pytest", "from": "guess"}, [])
+    assert not test_found.saved_yours({"command": "pytest", "from": "orchestrator"}, ["pytest"])
+    assert not test_found.saved_yours({"command": "", "from": "guess", "always": True}, [])

@@ -945,6 +945,26 @@ def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
     assert [row["text"] for row in later] == [found_mixin.NAMED_NONE] and executor.started == []
 
 
+@pytest.mark.skipif(
+    sys.platform not in ("win32", "darwin"),
+    reason="one folder in two cases only on a case-blind disk",
+)
+def test_your_parts_command_stands_against_a_name_in_another_case(
+    make_client, wait_run, project_dir
+):
+    (project_dir / "web").mkdir()
+    (project_dir / "web" / "package.json").write_text(
+        '{"scripts": {"test": "vitest run"}}', "utf-8"
+    )
+    client, _model = make_client(
+        [write("web/a.js", "x\n"), named([{"command": "npm test", "folder": "Web"}]), text("done")],
+        executor=ScriptedExecutor([PASS] * 3),
+    )
+    cid, run_id = begin(client, project_dir, parts={"web/": "npm run all"})
+    (out,) = answers(wait_run(client, cid, run_id))
+    assert left_out("npm test", found_mixin.YOURS_HERE) in out and found_of(client) == {}, out
+
+
 def test_a_second_command_for_one_folder_is_left_out_and_said(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(

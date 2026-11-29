@@ -680,11 +680,10 @@ class ProofMixin:
         )
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (S1b: the user's, saved, found, looked)
-        if not runs and held.named_asked == "asked" and not held.asked_call:  # (slice 3a: asked)
-            return self._named_question(ctx)
-        if not runs:
+        if not runs:  # (slice 3a: and where the Orchestrator is asked now, the question)
             held.rows.append(self._no_runs_row(held))
-            return None
+            asked = held.named_asked == "asked" and not held.asked_call
+            return self._named_question(ctx) if asked else None
         failing = await self._all_tests(ctx, held, runs)  # (S6: related first, the rest later)
         failed = await self._proof_before(ctx, held, failing) if failing else failing  # (S7)
         excused = {run.command for run, _output in failing} - {run.command for run, _o in failed}
@@ -1006,7 +1005,8 @@ class ProofMixin:
         copy = self._copies.get(self._works_in(ctx) or "")
         look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
         try:
-            judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
+            # (slice 3a: judged as an agent's line - the one named, S9's own flags aside)
+            judged = await self._tests_judged(ctx, run, run.command, ws.root)
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,

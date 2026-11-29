@@ -465,14 +465,15 @@ FROM_48 = "Tests went from 48 to 3 (45 removed)"
 WHY = "I dropped the slow tests from the command: only tests/test_one.py runs now."
 
 
-@pytest.mark.parametrize("case", ["ids", "no_ids", "excused", "no_green"])
+@pytest.mark.parametrize("case", ["ids", "no_ids", "excused", "no_green", "after_no_tests"])
 def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is_the_turns(
     make_client, wait_run, project_dir, case
 ):
     # (slice 3a: `python -m pytest -q` green at 48, then the Orchestrator names a narrower line
     # counting 3 - its last green run goes with the change, and the drop is the turn's, sent back,
     # whatever ids say (listed, they read "not this turn's change" for an unchanged command); an
-    # answer that says why moves the green state; a line with no green run before compares nothing)
+    # answer that says why moves the green state; a line with no green run before compares nothing;
+    # and "no tests" named between them is no way round: the folder's last green run is carried)
     import json
 
     from app.llm.model_client import StepResult, ToolCallRequest
@@ -492,7 +493,8 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
         project = session.get_one(Project, pid)
-        project.tests_found = {".": {"command": PYTEST, "from": "guess", "at": "x"}}
+        was = "" if case == "after_no_tests" else PYTEST
+        project.tests_found = {".": {"command": was, "from": "orchestrator", "at": "x"}}
         project.tests_green = (
             {}
             if case == "no_green"

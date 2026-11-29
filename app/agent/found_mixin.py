@@ -23,7 +23,7 @@ from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, Message, Project, now
 from app.judge import injection
 from app.llm.providers import ask_once
-from app.shell.commands import is_allowed, rules_here
+from app.shell.commands import rules_here
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, would_run
 from app.workspace import project_map
@@ -112,10 +112,7 @@ class FoundMixin:
             # an Always rule: this chat's, or the one said on its card in any chat (`always`).
             # One the Orchestrator named never does (slice 3a): Always on its card moves it to
             # the map, the user's own (`_always_kept`).
-            mine = one.get("from") != "orchestrator" and (
-                bool(one.get("always")) or is_allowed(one["command"], rules)
-            )
-            return TestRun(one["command"], folder, mine, saved=True)
+            return TestRun(one["command"], folder, test_found.saved_yours(one, rules), saved=True)
 
         runs = [
             kept(run.cwd, saved[key])
@@ -631,10 +628,10 @@ class FoundMixin:
     def _name_one(self: "AgentRunner", ctx: Ctx, command: str, folder: str) -> list[Row]:
         """One named command kept for its folder ("": no tests there) in place of what KOLONİ
         kept there, its Always too - but never over the user's own command on the map, and
-        nothing where it is kept already. The old command's last green run goes with the change,
-        marked carried (`BeforeMixin._green`: a drop against it is the turn's), in the same
-        write; the folder's key set alone, as `_found_saved` sets it. Its row ([] for "no
-        tests": the tests' own row says it)."""
+        nothing where it is kept already. The old command's last green run (`_green_of`) goes
+        with the change, marked carried (`BeforeMixin._green`: a drop against it is the turn's),
+        in the same write; the folder's key set alone, as `_found_saved` sets it. Its row ([]
+        for "no tests": the tests' own row says it)."""
         key = test_found.folder_key(folder)
         where = "" if key == "." else f" in {folder}/"
         entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
@@ -642,7 +639,11 @@ class FoundMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            if (project_map.ROOT if key == "." else f"{folder}/") in (project.test_commands or {}):
+            yours = {
+                test_found.folder_key(part.removeprefix("./").rstrip("/") or ".")
+                for part in (project.test_commands or {})
+            }
+            if key in yours:  # (the map's part, in whatever case it is written there)
                 what = test_found.what_of(command) if command else "no tests"
                 return [
                     proof.row("found", "note", NAMED_LEFT_OUT.format(what=what, why=YOURS_HERE))
@@ -654,7 +655,7 @@ class FoundMixin:
             if old == command:
                 return []
             green = dict(project.tests_green or {})
-            cwd = _green_cwd(green, old, key) if old else None
+            carried = _green_of(green, old, key)
             pid = project.id
             _keys_normalized(session, project)
             session.execute(
@@ -666,9 +667,9 @@ class FoundMixin:
                     )
                 )
             )
-            if cwd is not None and command:
-                carried = {**green[f"{cwd} {old}"], "carried": True}
-                project.tests_green = {**green, f"{cwd} {command}": carried}
+            if carried is not None and command:
+                cwd, run = carried
+                project.tests_green = {**green, f"{cwd} {command}": {**run, "carried": True}}
             session.commit()
         self._project_changed(ctx, pid)
         if not command:
@@ -677,17 +678,20 @@ class FoundMixin:
         return [proof.row("found", "note", said or NAMED.format(command=command, where=where))]
 
 
-def _green_cwd(green: dict, command: str, key: str) -> str | None:
-    """The folder, as it is written there, of the last green run of `command` in the folder `key`
-    (`BeforeMixin._green` keeps it as "<folder> <command>"); None: none."""
-    return next(
-        (
-            at[: -len(command) - 1]
-            for at in green
-            if at.endswith(f" {command}") and test_found.folder_key(at[: -len(command) - 1]) == key
-        ),
-        None,
-    )
+def _green_of(green: dict, old: str | None, key: str) -> tuple[str, dict] | None:
+    """The last green run a command named for the folder `key` is held to (`BeforeMixin._green`
+    keeps each as "<folder> <command>"): the replaced command's there; where none was kept there,
+    or its "no tests" - a later name would go round the drop -, the folder's newest of any. With
+    its folder as written there; None: none.
+    shortcut: a folder with a space in its name is found by the replaced command's only."""
+    found = []
+    for at, run in green.items():
+        cwd = at[: -len(old) - 1] if old and at.endswith(f" {old}") else None
+        cwd = cwd if old else at.split(" ", 1)[0]
+        if cwd is not None and test_found.folder_key(cwd) == key and isinstance(run, dict):
+            found.append((str(run.get("at") or ""), cwd, run))
+    newest = max(found, key=lambda one: one[0]) if found else None
+    return (newest[1], newest[2]) if newest else None
 
 
 def _keys_normalized(session, project: Project) -> None:
