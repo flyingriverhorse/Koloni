@@ -41,16 +41,14 @@ test.afterEach(async ({ page, request }) => {
   await setProject(page, { full_auto_judge: false, judge_risky: 'refuse' })
 })
 
-/** The level menu's switch for Full auto's judge, clicked; the project's setting then, as the server has it. */
+/** The level menu's switch for Full auto's judge, clicked; the app's setting then (every project's), as the server has it. */
 async function flipJudge(page: Page, pid: string, now: boolean) {
   const chat = page.getByRole('region', { name: 'Chat' })
   await chat.getByRole('button', { name: /^Permission level:/ }).click()
   const judge = chat.getByRole('switch', { name: 'Full auto’s judge' })
   await expect(judge).toBeChecked({ checked: !now })
   await judge.click()
-  await expect
-    .poll(async () => (await (await page.request.get(`/api/projects/${pid}`)).json()).full_auto_judge)
-    .toBe(now)
+  await expect.poll(async () => (await (await page.request.get('/api/settings')).json()).full_auto_judge).toBe(now)
   await page.keyboard.press('Escape')
 }
 
@@ -148,11 +146,11 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
   await rail(page, 'Canvas').click()
 
-  // Ask me, chosen in Settings › This project › When you’re asked: its card.
-  const settings = await projectSettings(page, /^When you’re asked/)
+  // Ask me, chosen in Settings › The app › When you’re asked: its card.
+  const settings = await appSettings(page, 'When you’re asked')
   await settings.getByLabel('When the judge finds a command risky').selectOption('ask')
-  await saveSettings(page)
-  await expect.poll(async () => (await (await request.get(`/api/projects/${pid}`)).json()).judge_risky).toBe('ask')
+  await saveSettings(page, 'When you’re asked')
+  await expect.poll(async () => (await (await request.get('/api/settings')).json()).judge_risky).toBe('ask')
   await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const card = chat.locator('.cmd-approval:not(.decided)').filter({ hasText: COMMAND })
