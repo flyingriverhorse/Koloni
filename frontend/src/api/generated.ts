@@ -4718,9 +4718,9 @@ export interface paths {
          * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
          *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
          *     your secrets commands see, what is checked after a change, the budget and the limits, the
-         *     search and the notifications - in every project and chat: the user's to say from the app's own
-         *     page, never a command's that an agent runs against the app's address. Every open chat is
-         *     told.
+         *     search and the notifications, what a new chat starts with - in every project and chat: the
+         *     user's to say from the app's own page, never a command's that an agent runs against the app's
+         *     address. Every open chat is told.
          */
         patch: operations["patch_settings_api_settings_patch"];
         trace?: never;
@@ -5448,6 +5448,19 @@ export interface components {
             max_agents: number | null;
             /** Monthly Budget */
             monthly_budget: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto: boolean;
+            /**
+             * New Chat Mode
+             * @enum {string}
+             */
+            new_chat_mode: "ask" | "auto_edit" | "full_auto";
+            /** New Chat Model Id */
+            new_chat_model_id: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first: boolean;
+            /** New Chat Provider Id */
+            new_chat_provider_id: string | null;
             /** Notify Desktop */
             notify_desktop: boolean;
             /**
@@ -5543,6 +5556,16 @@ export interface components {
             max_agents?: number | null;
             /** Monthly Budget */
             monthly_budget?: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto?: boolean | null;
+            /** New Chat Mode */
+            new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** New Chat Model Id */
+            new_chat_model_id?: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first?: boolean | null;
+            /** New Chat Provider Id */
+            new_chat_provider_id?: string | null;
             /** Notify Desktop */
             notify_desktop?: boolean | null;
             /** Search Agy */

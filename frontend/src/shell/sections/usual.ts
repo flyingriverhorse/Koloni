@@ -97,6 +97,11 @@ const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string
   search_agy: 'Let agy search too',
   notify_desktop: 'Show a desktop notification',
   day_note_at: 'Send the day’s summary at',
+  new_chat_mode: 'New chats’ permission level',
+  new_chat_plan_first: 'New chats’ Plan first',
+  new_chat_provider_id: 'New chats’ model',
+  new_chat_model_id: 'New chats’ model',
+  new_chat_lead_auto: 'New chats’ Orchestrator model: automatic',
 }
 
 /**

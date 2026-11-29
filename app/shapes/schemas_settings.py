@@ -1,6 +1,6 @@
-"""The app's settings (Settings in one place, slices 2 and 3): How agents work, When you're asked,
-When the work is done, Limits and money, Memory and web and Notifications - the same in every
-project and chat (`app.db.settings_models.AppSettings`)."""
+"""The app's settings (Settings in one place, slices 2, 3 and 4): How agents work - what a new chat
+starts with too -, When you're asked, When the work is done, Limits and money, Memory and web and
+Notifications - the same in every project and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Annotated, Literal
 
@@ -15,13 +15,15 @@ from app.shapes.schemas import (
     JudgeRisky,
     LeadWork,
     Out,
+    PermissionMode,
     SpawnApproval,
     Tier,
     WhenAway,
 )
 
-# What may be none - no limit, until it passes, no summary, no search address (GET says null):
-# a null in a PATCH takes it away.
+# What may be none - no limit, until it passes, no summary, no search address, a new chat's model
+# (the Models page's first; the provider's default) - GET says null: a null in a PATCH takes it
+# away.
 NULL_CLEARS = frozenset(
     {
         "monthly_budget",
@@ -31,6 +33,8 @@ NULL_CLEARS = frozenset(
         "day_note_at",
         "fix_rounds",
         "search_url",
+        "new_chat_provider_id",
+        "new_chat_model_id",
     }
 )
 
@@ -94,6 +98,13 @@ class AppSettingsOut(Out):
     # project's day summary is sent at (None: never).
     notify_desktop: bool
     day_note_at: str | None
+    # A new chat starts with (slice 4): its level, Plan first, its model (null: the Models page's
+    # first; a provider gone since stays, as the Judge model's) and "Orchestrator model: automatic".
+    new_chat_mode: PermissionMode
+    new_chat_plan_first: bool
+    new_chat_provider_id: str | None
+    new_chat_model_id: str | None
+    new_chat_lead_auto: bool
 
 
 class AppSettingsPatch(BaseModel):
@@ -163,6 +174,13 @@ class AppSettingsPatch(BaseModel):
     notify_desktop: bool | None = None
     # "HH:MM" by the local clock; only with notify_desktop on (it is sent as one).
     day_note_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    new_chat_mode: PermissionMode | None = None
+    new_chat_plan_first: bool | None = None
+    # A provider that is there (or the one saved); null: the Models page's first (its model too).
+    new_chat_provider_id: str | None = Field(default=None, max_length=32)
+    # A model name as a chat's (`providers._model`), only with a provider; null: its default.
+    new_chat_model_id: str | None = Field(default=None, max_length=200)
+    new_chat_lead_auto: bool | None = None
 
 
 # What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their

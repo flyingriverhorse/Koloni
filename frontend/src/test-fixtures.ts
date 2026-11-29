@@ -21,7 +21,8 @@ import type {
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
-/** The app's settings as a new KOLONİ has them (0.1.11: How agents work to Notifications). */
+/** The app's settings as a new KOLONİ has them (0.1.11: How agents work - what a new chat starts with too - to
+ *  Notifications). */
 export const appSettings: AppSettings = {
   lead_work: 'delegates',
   suggest_tasks: true,
@@ -58,6 +59,11 @@ export const appSettings: AppSettings = {
   search_agy: false,
   notify_desktop: false,
   day_note_at: null,
+  new_chat_mode: 'ask',
+  new_chat_plan_first: false,
+  new_chat_provider_id: null,
+  new_chat_model_id: null,
+  new_chat_lead_auto: false,
 }
 
 export const conversation: Conversation = {

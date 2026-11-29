@@ -1,7 +1,7 @@
-"""The app's settings (Settings in one place, slices 2 and 3): How agents work, When you're asked,
-When the work is done, Limits and money, Memory and web and Notifications - the same in every
-project and chat. Changed only from the app's own page; never written into a folder
-(`.koloni/`)."""
+"""The app's settings (Settings in one place, slices 2, 3 and 4): How agents work - what a new chat
+starts with too -, When you're asked, When the work is done, Limits and money, Memory and web and
+Notifications - the same in every project and chat. Changed only from the app's own page; never
+written into a folder (`.koloni/`)."""
 
 from datetime import timedelta
 
@@ -10,7 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.db.models import Conversation, Project, now
+from app.api.providers import _model
+from app.db.models import Conversation, Project, Provider, now
 from app.db.settings_models import AppSettings, app_settings
 from app.nights.clock import local_day
 from app.shapes.schemas_settings import AppSettingsOut, AppSettingsPatch
@@ -39,9 +40,9 @@ async def patch_settings(
     """Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
     your secrets commands see, what is checked after a change, the budget and the limits, the
-    search and the notifications - in every project and chat: the user's to say from the app's own
-    page, never a command's that an agent runs against the app's address. Every open chat is
-    told."""
+    search and the notifications, what a new chat starts with - in every project and chat: the
+    user's to say from the app's own page, never a command's that an agent runs against the app's
+    address. Every open chat is told."""
     own = app_settings(session)
     was = _out(session)
     sent = body.model_dump(exclude_unset=True)
@@ -53,6 +54,7 @@ async def patch_settings(
         sent["finish_tests"] = None
     if "search_url" in sent:
         sent["search_url"] = _address(sent["search_url"])
+    _new_chat_model(session, own, sent)
     for name, value in sent.items():
         setattr(own, name, value)
     _day_note(request, session, own, sent, was)
@@ -63,6 +65,26 @@ async def patch_settings(
     if out != was:
         _tell_chats(session, request.app.state.bus, out)
     return out
+
+
+def _new_chat_model(session: Session, own: AppSettings, sent: dict) -> None:
+    """A new chat's model, set in `sent` before it is saved as a chat's is
+    (`providers.apply_choice`): a provider that is there - one that is not is refused, but the one
+    saved now (GET's answer sent back as it is, its provider deleted since); a provider sent with no
+    model, its default (none); null, the Models page's first, and no model. A model is named as a
+    chat's (`_model`), and only with a provider (422)."""
+    if "new_chat_provider_id" in sent:
+        provider = sent["new_chat_provider_id"]
+        if provider is None and sent.get("new_chat_model_id") is not None:
+            raise HTTPException(422, "a new chat's model is named with its provider")
+        if provider not in (None, own.new_chat_provider_id) and not session.get(Provider, provider):
+            raise HTTPException(422, "unknown provider")
+        sent.setdefault("new_chat_model_id", None)
+    if "new_chat_model_id" in sent:
+        provider = sent.get("new_chat_provider_id", own.new_chat_provider_id)
+        if provider is None and sent["new_chat_model_id"] is not None:
+            raise HTTPException(422, "a new chat's model is named with its provider")
+        sent["new_chat_model_id"] = _model(sent["new_chat_model_id"])
 
 
 def _address(sent: str | None) -> str | None:
