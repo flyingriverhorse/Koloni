@@ -451,7 +451,10 @@ it says** below. And a box lets it also run a harmful-looking command a line of 
 what I said first](#check-what-i-said-first).
 
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
-you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**.
+you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it looks at
+KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named, one
+KOLONİ saved or guessed ([Checked › Asking](checked.md#asking)): its risky one is refused, or carded, or
+parked at night, as an agent's.
 It is not asked about:
 
 - a command that only reads (git's at the project's root);
@@ -786,7 +789,8 @@ a job while you're away and a turn of a chat you went away from keep the card.
   the agent's, and is not shown.
 - Test runners and build tools load the project's test and settings code by design - a `conftest.py`,
   test files, an eslint or mypy plugin a setting names, `build.rs`, a cargo runner - and an ordinary line
-  (`pytest -q`, `cargo build`) runs what an agent wrote there with no judge.
+  (`pytest -q`, `cargo build`) runs what an agent wrote there with no judge. KOLONİ's own test run is
+  such a line too: whoever named it, it runs the tests the turn's agents may have written.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - KOLONİ looks at the disk on the way to what a delete names (a link or a junction there is the
   list's card), not inside a folder it deletes: a link you made deep in one is not looked at (no

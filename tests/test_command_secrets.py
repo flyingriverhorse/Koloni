@@ -5,7 +5,9 @@ from urllib.parse import quote
 
 import pytest
 
+from app.llm import raw
 from app.shell.commands import OutputMask, secret_values
+from app.todo import stories
 
 SECRET = "s3cr3t-value-ABCDEFGH"
 
@@ -169,3 +171,20 @@ def test_a_private_key_and_a_value_named_a_secret_are_hidden_by_their_shape():
         '{"user": "ann", "password": "***"}\napi_key: ***\n'
         "max_tokens = 4096\npassword_hint: none\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("known", "given"),
+    [("xyzabc12345", "abc12345"), ("abc12345", "xyzabc12"), ("xyzabc12", "abc12345")],
+)
+def test_a_secret_given_a_command_that_overlaps_one_koloni_knows_leaves_nothing_of_either(
+    known, given, monkeypatch
+):
+    # (Hidden in two passes - the given first, then the known - the second found nothing left.)
+    monkeypatch.setattr(raw, "_source", lambda: [known])
+    monkeypatch.setattr(raw, "_secrets", [])
+    monkeypatch.setattr(raw, "_read_at", 0.0)
+    monkeypatch.setenv("KOLONI_TEST_PASSED", given)  # (a project's pass_env: a note is masked so)
+    said = "token xyzabc12345 end"
+    shown = OutputMask([given]).hide(said), stories.masked(said, "KOLONI_TEST_PASSED")
+    assert shown == ("token *** end", "token *** end")

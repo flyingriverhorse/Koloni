@@ -253,7 +253,8 @@ its jobs started, with a link back to their report.
   command the list does not stop is first looked at by a small model, reading the chat you went away
   from: one it finds risky is parked for you with its sentence, "KOLONİ's judge: …", and the job goes
   on. (In a chat you watch it is refused unless you chose **Ask me**; while you're away it is always
-  parked.)
+  parked.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator
+  named, one KOLONİ saved or guessed (since 0.1.11).
 
 ## Questions and approvals
 
@@ -282,11 +283,17 @@ agents or are secret, the web, secrets, folders, another model that may cost mon
 skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
-card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are never
-parked. While you're away the project's tests - your own command, one KOLONİ saved or one it
-guessed - run with no card of your level, as at Full auto, while the night runs (after it, a
-job's test run asks as in a turn you watch); a line that asks at every level, and below Full auto
-one whose program an agent wrote, still waits for you ([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
+card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are not
+parked - but its test line that is not your own (one the Orchestrator named, one KOLONİ saved or
+guessed) is, since 0.1.11, as an agent's command: where it asks at every level (it deletes, sends
+something off the machine, hands a command to a shell), at Full auto where the judge finds it
+risky, and - for a line the Orchestrator named that is no ordinary work (anything but `python -m
+pytest -q`, `npm test` and the like) - below Full auto as well. While you're away the project's
+tests - your own command, one KOLONİ saved or one it guessed, and a named line that is ordinary
+work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
+test run asks as in a turn you watch); your own command's line that asks at every level, and below
+Full auto one whose program an agent wrote, still waits for you
+([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
 you**.
 
 ## Step limits while away

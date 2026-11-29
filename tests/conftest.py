@@ -226,6 +226,12 @@ NOTHING_AFTER = {"test_copy_part"}
 # its tests are (`FoundMixin._look_for_tests`) - in a test, a step of the scripted model more in
 # every turn that changes code. On only where it is tested.
 LOOK_ON = {"test_found_scenarios"}
+# Slice 3a: with no test command known, the end check asks the Orchestrator once which command
+# runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
+# in every turn that changes code and has none, which no script has left. Off everywhere; on in a
+# test by its own fixture (`test_found_scenarios`' `asks`). The naming itself - run_checks'
+# `tests`, the answer read - is never switched off.
+NAME_ON: set[str] = set()
 # S3: a big or security-touching change is looked over at a turn's end by a Reviewer agent - in a
 # test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
 REVIEW_ON = {
@@ -293,6 +299,14 @@ def _no_look(monkeypatch):
     monkeypatch.setattr(FoundMixin, "_look_for_tests", _empty)
 
 
+def _no_name(monkeypatch):
+    """The end's question for a test command, not asked: a scripted model has no step left for
+    it (`NAME_ON`)."""
+    from app.agent.found_mixin import FoundMixin
+
+    monkeypatch.setattr(FoundMixin, "_ask_named", lambda *_args, **_more: None)
+
+
 def _no_before(monkeypatch):
     from app.agent.before_mixin import BeforeMixin
 
@@ -345,6 +359,7 @@ def _no_gate(monkeypatch):
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
     (LOOK_ON, _no_look),
+    (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
     (REVIEW_ON, _no_review),
     (ASK_ON, _no_ask),

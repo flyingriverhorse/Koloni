@@ -734,3 +734,26 @@ def test_a_declined_check_is_named(factory):
         )
         s.commit()
         assert ledger.declined(s, "t") == "pytest -q"
+
+
+@pytest.mark.parametrize(
+    ("command", "output", "checked"),
+    [
+        ('python -c "pass"', "", False),  # (named, run by a checker: no test ran)
+        ("python -m pytest -q", "3 passed in 0.1s", True),  # (named, and it counted tests)
+    ],
+)
+def test_a_line_the_orchestrator_named_is_no_own_line_passed_on_its_exit_code(
+    factory, command, output, checked
+):
+    # (slice 3a, review: R3 took a named line as the project's own, on its exit code alone - a
+    # named `python -c "pass"` run by a recipe's checker passed as a check of the code)
+    from app.db.models import Project
+
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.test_commands = {"./": "make check"}
+        project.tests_found = {"web": {"command": command, "from": "orchestrator"}}
+        assert ledger.test_lines(s, "r", project) == {"make check"}
+        ran_one(s, command, 0, output)
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is checked

@@ -32,7 +32,6 @@ from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shell.commands import (
-    is_allowed,
     is_exactly,
     names_secret,
     reads_here,
@@ -950,7 +949,7 @@ class ReviewMixin:
                 for rule in session.scalars(rules_here(session.get_one(Conversation, ctx.cid)))
             ]
             parts = dict(project.test_commands or {})
-            saved = dict(project.tests_found or {})
+            saved = test_found.saved(project.tests_found, False)  # (a far folder: passed over)
             approved, root = (project.ci_commands or {}).get("approved"), project.root_path
         runs = [
             (line, part.removeprefix(project_map.ROOT).rstrip("/") or ".")
@@ -960,7 +959,7 @@ class ReviewMixin:
         runs += [
             (one["command"], folder)
             for folder, one in saved.items()
-            if one.get("always") or is_allowed(one["command"], rules)
+            if test_found.saved_yours(one, rules)  # (slice 3a: never a named one)
         ]
         if approved and approved.get("hash") == await asyncio.to_thread(
             ci_commands.fingerprint, Path(root)

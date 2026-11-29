@@ -5,6 +5,8 @@ type Testing = Partial<Pick<Project, 'tests_found' | 'test_commands'>>
 
 /** Where none is known yet: KOLONİ finds one, and asks you once. */
 export const FINDS_ONE = 'the test command KOLONİ finds (it asks you once)'
+/** Slice 3a: the Orchestrator said the project has no tests (Project page › Tests and git: Forget it takes it back). */
+export const NO_TESTS = 'no tests (the Orchestrator says the project has none)'
 
 /** A folder by its path in the project, "" the root: "./" and "web/" are the project map's keys, "." and "web" a save's. */
 const folderOf = (key: string) => key.replace(/^\.(\/|$)/, '').replace(/\/$/, '')
@@ -23,10 +25,13 @@ export function testsRun(project: Testing, where = true): string {
   )
   const named = (line: string, key: string, by = '') =>
     where ? `${line} in ${folderOf(key) ? `${folderOf(key)}/` : './'}${by}` : line
+  // (slice 3a: a command the Orchestrator named says so; its "no tests" - an empty one - runs nothing)
+  const by = (from: unknown) => (from === 'orchestrator' ? ' (named by the Orchestrator)' : ' (found by KOLONİ)')
   const runs = [
     ...yours.map(([key, line]) => named(line.trim(), key)),
-    ...found.map(([folder, one]) => named(String(one.command), folder, ' (found by KOLONİ)')),
+    ...found.filter(([, one]) => one.command).map(([folder, one]) => named(String(one.command), folder, by(one.from))),
   ]
+  if (!runs.length && found.length) return NO_TESTS
   return runs.length ? runs.join(', ') : FINDS_ONE
 }
 
@@ -55,7 +60,11 @@ export function afterChangeSaid(
     after === 'check'
       ? `; a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request)`
       : '; no review'
-  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  // (slice 3a review: no tests has no related tests, no suite and no wait to say)
+  if (testsRun(project) === NO_TESTS)
+    return `Runs no tests: the Orchestrator says the project has none (Project page › Tests and git: Forget it takes that back)${review}. ${back}`
+  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
 /** The permission menu's switch, of what runs: "runs <command> after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */

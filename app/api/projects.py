@@ -13,6 +13,7 @@ from app import git
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
+from app.checked import test_found
 from app.db.models import (
     Agent,
     AllowedCommand,
@@ -678,6 +679,8 @@ def _change_switches(project: Project, body: ProjectPatch) -> None:
     if body.continue_steps is not None:
         project.continue_steps = body.continue_steps
     if body.forget_tests_found:  # (S1b: found again - looked at again - at the next change)
+        green, mine = project.tests_green or {}, project.test_commands or {}
+        project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
         project.tests_found, project.tests_look = {}, None
 
 

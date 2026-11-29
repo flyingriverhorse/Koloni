@@ -340,6 +340,24 @@ test('the test command KOLONİ found is shown with where it came from, and can b
   expect(screen.queryByTestId('tests-found')).toBeNull()
 })
 
+test('a test command the Orchestrator named is listed as its, its word that there are none too, with Forget it', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const named = {
+    ...project,
+    tests_found: {
+      '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
+      web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
+    },
+  }
+  render(<ProjectPage {...base} project={named} onSave={onSave} />)
+  const shown = screen.getByTestId('tests-found')
+  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
+  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ forget_tests_found: true })
+})
+
 test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectPage {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />)

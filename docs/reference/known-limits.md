@@ -283,6 +283,12 @@ messages.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
       as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
       with no judge, and the judge is not shown its text.
+    - KOLONİ's own test line that is not yours (named by the Orchestrator, saved, guessed) is judged
+      by its line alone, as an agent's: a test run executes the project's test code, which an agent
+      may have written this turn, and an ordinary line (`python -m pytest -q`) runs it with no judge.
+      A test command the Orchestrator named is what it read in the project: it may be wrong, or
+      narrower than the project's tests - its count is held to the last green run, not to what the
+      project holds.
     - Three refusals in a row ask you; any command of the turn that starts ends a row - an agent
       that runs something harmless between refusals is asked only at 20 refusals in the turn.
     - Since 0.1.10 it decides a delete in the project, git work thrown away and a stop by name,

@@ -18,7 +18,7 @@ from typing import Literal, NamedTuple, NotRequired, TypedDict
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import git
+from app import git, workspace
 from app.checked import finish_tests, ledger, test_found
 from app.db.models import (
     Agent,
@@ -604,9 +604,11 @@ def unrecorded(
 
 def _ran_in(cwd: str | None, folder: str | None) -> bool:
     """Whether a command ran in the project `folder`: no folder said where it ran (a CLI's own
-    command), or one in it - not a working copy's."""
+    command), or one in it - not a working copy's, nor a share's (never looked up: dialled)."""
     if not cwd or folder is None or not os.path.isabs(cwd):
         return True
+    if workspace.far_or_device(cwd):
+        return False
     here = os.path.normcase(os.path.realpath(folder))
     there = os.path.normcase(os.path.realpath(cwd))
     return there == here or there.startswith(here.rstrip(os.sep) + os.sep)

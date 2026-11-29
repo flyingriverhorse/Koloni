@@ -26,7 +26,7 @@ from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import only_in_project, reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
-from app.workspace import Workspace, WorkspaceError, copies, never
+from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
 from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
@@ -117,7 +117,10 @@ def _shows_a_key(ws: Workspace, path: str) -> bool:
 
 def _shared(copy: copies.Copy, target: Path) -> bool:
     """Whether a path a CLI names in its working copy leads into one of the folders the
-    copy shares with the project (installed dependencies): read there, never written."""
+    copy shares with the project (installed dependencies): read there, never written. Never a
+    share or a device (`far_or_device`): it is not looked up, a share would be dialled."""
+    if far_or_device(str(target)):
+        return False
     with contextlib.suppress(OSError, ValueError):
         real = target.resolve()
         return any(real == folder or real.is_relative_to(folder) for folder in copy.links.values())

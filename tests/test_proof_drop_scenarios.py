@@ -458,3 +458,130 @@ def test_tests_moved_by_hand_into_a_file_the_turn_then_cuts_are_the_turns(
         ids=now,
     )
     assert (DROP, "failed") in rows and not taken, rows
+
+
+NARROW = "python -m pytest -q tests/test_one.py"
+FROM_48 = "Tests went from 48 to 3 (45 removed)"
+WHY = "I dropped the slow tests from the command: only tests/test_one.py runs now."
+
+
+@pytest.mark.parametrize("case", ["ids", "no_ids", "excused", "no_green", "after_no_tests"])
+def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is_the_turns(
+    make_client, wait_run, project_dir, case
+):
+    # (slice 3a: `python -m pytest -q` green at 48, then the Orchestrator names a narrower line
+    # counting 3 - its last green run goes with the change, and the drop is the turn's, sent back,
+    # whatever ids say (listed, they read "not this turn's change" for an unchanged command); an
+    # answer that says why moves the green state; a line with no green run before compares nothing;
+    # and "no tests" named between them is no way round: the folder's last green run is carried)
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+    from tests.test_proof_before_scenarios import GREEN, listing
+
+    old, new = f". {PYTEST}", f". {NARROW}"
+    tests = json.dumps({"tests": [{"command": NARROW}]})
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", tests)], 1, 1),
+            text(WHY if case == "excused" else "done"),
+            text("left it"),
+        ],
+        executor=ScriptedExecutor([listing(GREEN[:3]) if case == "ids" else passing(3)] * 4),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        was = "" if case == "after_no_tests" else PYTEST
+        project.tests_found = {".": {"command": was, "from": "orchestrator", "at": "x"}}
+        project.tests_green = (
+            {}
+            if case == "no_green"
+            else {
+                old: {
+                    "ran": 48,
+                    "skipped": 0,
+                    "at": "2026-11-28T00:00:00+00:00",
+                    "ids": GREEN if case == "ids" else None,
+                }
+            }
+        )
+        session.commit()
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    with client.app.state.session_factory() as session:
+        kept = session.get_one(Project, pid).tests_green
+    if case == "no_green":
+        assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
+        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
+    elif case == "excused":
+        assert (before_mixin.EXCUSED.format(said=FROM_48, why=WHY), "note") in rows, rows
+        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
+    else:
+        assert (FROM_48, "failed") in rows, rows
+        assert (kept[new]["ran"], kept[new]["carried"]) == (48, True), kept
+    if case != "no_green":
+        assert kept[old]["ran"] == 48  # (nothing else of the green runs changes)
+
+
+def narrow_turn(make_client, project_dir, found, green, folder="."):
+    """A turn whose Orchestrator names NARROW for `folder` (counting 3), in a project that kept
+    `found` and the green runs `green`: the client, the project's id and the turn, not started."""
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+
+    tests = json.dumps({"tests": [{"command": NARROW, "folder": folder}]})
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", tests)], 1, 1),
+            text("done"),
+            text("left it"),
+        ],
+        executor=ScriptedExecutor([passing(3)] * 4),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found, project.tests_green = found, green
+        session.commit()
+    return client, pid
+
+
+AT_48 = {"ran": 48, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+
+
+def test_after_forget_it_a_name_is_held_to_no_count_of_a_forgotten_command(
+    make_client, wait_run, project_dir
+):
+    # (review 10: Forget it left the forgotten command's green run - a later name in that folder
+    # was held to its 48, and an honest turn sent back)
+    from tests.test_proof_end_scenarios import OWN
+
+    found = {".": {"command": PYTEST, "from": "guess", "at": "x"}}
+    client, pid = narrow_turn(make_client, project_dir, found, {f". {PYTEST}": AT_48})
+    forgot = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
+    assert forgot.status_code == 200, forgot.text
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Project, pid).tests_green == {}
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
+
+
+@pytest.mark.skipif(
+    sys.platform not in ("win32", "darwin"),
+    reason="one folder in two cases only on a case-blind disk",
+)
+def test_a_carried_green_run_is_found_under_its_folder_in_another_case(
+    make_client, wait_run, project_dir
+):
+    # (review 10: the green run carried under `Web …` was looked up as `web …` - nothing compared)
+    (project_dir / "web").mkdir()
+    found = {"web": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+    client, pid = narrow_turn(make_client, project_dir, found, {f"Web {PYTEST}": AT_48}, "web")
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    assert (FROM_48, "failed") in rows, rows

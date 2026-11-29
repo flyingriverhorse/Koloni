@@ -86,6 +86,13 @@ async def approve(
         raise HTTPException(
             422, "only a card of Full auto's judge keeps its line, and with no rule"
         )
+    # (slice 3a: Always there would make a line the judge found risky yours - on the map, unjudged)
+    if (
+        body.remember
+        and (command := session.get(Command, command_id)) is not None
+        and command.asked_reason == "judge"
+    ):
+        raise HTTPException(409, "a card of Full auto's judge keeps no rule: Run once, or Reject")
     decision = "disposable" if body.disposable else "always" if body.remember else "once"
     return await _decide(command_id, decision, request, session, body.remember_line)
 

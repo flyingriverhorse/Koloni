@@ -73,6 +73,9 @@ END_WAIT_SECONDS = 120
 # CL-329: how long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
 SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
+# A test run's record that never ran: its card turned down; Full auto's judge refused it, or its
+# card was parked for the morning (slice 3a, `_tests_judged`).
+NOT_RAN = ("rejected", "refused", "parked")
 # A pass that saw no change of the turn on record (Fix it's kept work is the held turn's): any
 # made after it is later - never "no pass made" (None).
 NO_CHANGE_SEEN = datetime.min.replace(tzinfo=UTC)
@@ -191,6 +194,10 @@ class Proof:
     always: set[tuple[str, str]] = field(default_factory=set)
     looked_none: bool = False
     no_look: bool = False
+    # Slice 3a: the end's question for a test command "asked" (after the chat's row kept), its
+    # answer "read"; "none": the Orchestrator said there are no tests.
+    named_asked: str | None = None
+    named_after: int | None = None
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.
@@ -676,9 +683,10 @@ class ProofMixin:
         )
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (S1b: the user's, saved, found, looked)
-        if not runs:
+        if not runs:  # (slice 3a: and where the Orchestrator is asked now, the question)
             held.rows.append(self._no_runs_row(held))
-            return None
+            asked = held.named_asked == "asked" and not held.asked_call
+            return self._named_question(ctx) if asked else None
         failing = await self._all_tests(ctx, held, runs)  # (S6: related first, the rest later)
         failed = await self._proof_before(ctx, held, failing) if failing else failing  # (S7)
         excused = {run.command for run, _output in failing} - {run.command for run, _o in failed}
@@ -876,11 +884,13 @@ class ProofMixin:
         auto (the user, 28 Nov). Not `_away_now`: a job still at work after I'm back, and its
         going-on turn after the morning's decisions, are the user's again. What asks at every
         level still asks - and, below Full auto, a line whose program an agent wrote (W2,
-        `commands.run`'s `planted`), as for the user's own command."""
+        `commands.run`'s `planted`), as for the user's own command. Slice 3a: not a line the
+        Orchestrator named that is no ordinary work (`_named_unplain`): asked as its own is."""
         if run.yours:
             return True
         with self._factory() as session:
-            return away.gone_from(session, ctx.cid) is not None
+            gone = away.gone_from(session, ctx.cid) is not None
+        return gone and not self._named_unplain(ctx, run)
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Lead's own run_command would be: "ask" - the user's own command, an Always run
@@ -999,6 +1009,7 @@ class ProofMixin:
         copy = self._copies.get(self._works_in(ctx) or "")
         look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
         try:
+            judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,
@@ -1011,6 +1022,7 @@ class ProofMixin:
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
                 over=lambda: check.later,
+                judged=judged,
             )
         except _GateRefused as exc:
             self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
@@ -1035,22 +1047,18 @@ class ProofMixin:
         self._set_call(
             ctx.cid,
             call_id,
-            status="denied" if ended == "rejected" else "failed" if code is None else "succeeded",
+            status="denied" if ended in NOT_RAN else "failed" if code is None else "succeeded",
             result=said,
             ended_at=now(),
         )
         self._always_kept(ctx, held, run, call_id)  # (option A: Always on its own card)
         # (a saved line said Always to on its card is the user's in this very pass too - slice 1)
         run = run._replace(yours=run.yours or run.saved and (run.command, run.cwd) in held.always)
-        if ended == "rejected" or False in taken:
+        if ended in NOT_RAN or False in taken:  # (refused, parked: what its agent is told)
+            why = said if ended in NOT_RAN[1:] else "declined on its card"
+            why = SLOT_BUSY if False in taken else why
             return proof.row(
-                "tests",
-                "not_run",
-                proof.NOT_RUN.format(
-                    why="declined on its card" if ended == "rejected" else SLOT_BUSY
-                ),
-                run.command,
-                run.guessed,
+                "tests", "not_run", proof.NOT_RUN.format(why=why), run.command, run.guessed
             ), ""
         longest = self._limit_of(ctx, call_id, given["seconds"])
         return proof.tests_row(
