@@ -1215,7 +1215,7 @@ class AgentRunner(
         self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
         # run id -> {name: value} given on those cards: in memory only, until the turn ends.
         self._secrets_given: dict[str, dict[str, str]] = {}
-        # run id -> its planted test key (101), where its project has one: as a given secret is.
+        # run id -> its planted test key (101), where the app plants one: as a given secret is.
         self._canaries: dict[str, str] = {}
         # agent id -> {folder: "read" or "write"} given on an ask_folder card "This time":
         # that agent's only, never the chat's, until its turn ends (slice 86b).

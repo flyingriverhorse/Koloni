@@ -290,8 +290,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   [What KOLONİ checked](../use/checked.md#what-each-line-means).
 - **Kept working copies** are now listed in Settings › The app › [Your data](../settings.md#your-data). A
   trigger over its budget kept one at each run: discard what you no longer need.
-- **Longest command**: every project keeps 10 minutes. Raise it in Settings › This project ›
-  [When you're asked › More](../settings.md#commands-and-secrets) (Commands and secrets before 0.1.10) where your tests or a build take longer.
+- **Longest command**: every project keeps 10 minutes. Raise it in Settings › The app ›
+  [When you're asked](../settings.md#commands-and-secrets) (This project › When you're asked › More in 0.1.10) where your tests or a build take longer.
 - **Qoder** is no longer run. A Qoder provider is kept, switched off for good, with its settings; its card
   says "no longer supported". If Qoder was your default provider (the first on the Models page), make
   another provider the default or delete Qoder: until then the chats, triggers and To-do turns that run on

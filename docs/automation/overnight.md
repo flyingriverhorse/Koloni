@@ -72,9 +72,9 @@ Each starts in a new chat named after it, its first message the task and what ma
 works in a copy of the project of its own.
 
 - **Level and model:** the job's chat has the model and the permission level of the chat you went away
-  from (the Away panel says which). Its other settings are the project's, as in any chat:
-  who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
-  **Check what I said first** works in the project (Full auto's judge's box for your words), the
+  from (the Away panel says which). Its other settings are the app's, as in any chat
+  (Settings › The app): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
+  **Check what I said first** works (Full auto's judge's box for your words, the app's), the
   Orchestrator may run, by your own written words, a command the night would otherwise wait for you on.
   A job's push of its own branch is read by a question of its own ([below](#in-a-git-repository-each-job-on-its-own-branch)),
   with no box.
@@ -145,8 +145,8 @@ every job:
   as your **Judge model** (Settings › The app › Agents)
   or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
   never reads them. No box needs ticking: **Check what I said first** is the day's question, and
-  still waits for its own measurement (a project where you had it on before 0.1.9 reads your words
-  for the night too, as it did). Where no such model may read them, nothing is asked and the push
+  still waits for its own measurement (the old choice "judge", taken before 0.1.9, counts only where every project had it; there it reads
+  your words for the night too, as it did). Where no such model may read them, nothing is asked and the push
   waits; the job's chat says "no judge model may read your words for this: that needs a model that
   passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
   words (Full auto's judge is off)". With no judge model that may be asked just then
