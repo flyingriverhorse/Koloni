@@ -701,10 +701,12 @@ def main(argv: list[str] | None = None) -> int:
         results = rehearse(args, root, running)
     except Stop as stopped:
         say(f"  {stopped.kind}: {stopped}")
-    except subprocess.CalledProcessError as error:
-        say(f"  SETUP: {' '.join(error.cmd)} failed: {(error.stderr or '').strip()[:300]}")
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        say(f"  SETUP: {error} {str(error.stderr or '').strip()[:300]}")
     except sqlite3.Error as error:
         say(f"  SETUP: the database cannot be read: {error}")
+    except httpx.HTTPError as error:  # (the old app, seeded: it stopped answering)
+        say(f"  SEED: {type(error).__name__} {error}")
     except KeyboardInterrupt:
         say("  Interrupted.")
     finally:
