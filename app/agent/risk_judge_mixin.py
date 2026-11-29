@@ -295,10 +295,13 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
     program (`_files`: `node x.js`, `node x`, `python -m x`, `./x.sh`, `bash x.sh`, `powershell
     -File x.ps1`, `.\\x`, the first word of a shell's code, make's Makefile, a Dockerfile, a
     package.json), its full path - the first that is a file in `root` -, and whether it is all
-    of what the line runs (`_Files.exact`). (None, False): none found."""
+    of what the line runs (`_Files.exact`). (None, False): none found - and, never looked up, where
+    `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled)."""
     words = [word.strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     names, exact = _files(words) if words else _NONE
+    if any(map(far_or_device, [cwd, *names])):
+        return None, False
     home = root.resolve()
     for name in names:
         try:
@@ -355,7 +358,7 @@ def named_files(root: Path, command: str, cwd: str) -> list[Path] | None:
     part of a chain, a pipe, a group, a shell's or a wrapper's (`_commands_in`, cut as harm is),
     looked for in `cwd` and in each folder a `cd` of the line goes to. None - fails closed: a part
     not read (`commands.UNREAD`), one that runs code no word of it names (`_runs_unnamed`, L-1), a
-    `cd` not plainly to a folder, a far one (`far_or_device`), or past MOST_PARTS parts."""
+    `cd` not plainly to a folder, a far folder or word (`far_or_device`), past MOST_PARTS parts."""
     parts = [words for words in _commands_in(command, at=_BLOCKS) if any(words)]
     # (and as written, before a shell's or a wrapper's own words are read past: `cat x.sh | sh`)
     written = [words for words in _parts(command, _BLOCKS) if any(words)]
@@ -368,7 +371,8 @@ def named_files(root: Path, command: str, cwd: str) -> list[Path] | None:
         if len(words) != 2 or words[1] == "-" or re.search(r"[$%~`]", words[1]):
             return None
         places += [str(Path(places[-1], words[1])), str(Path(cwd, words[1]))]
-    if any(map(far_or_device, places)):  # (a share would be dialled: not looked in, not read)
+    said = [word.strip("'\"") for words in parts for word in words]  # (a far file it runs, too)
+    if any(map(far_or_device, [*places, *said])):  # (a share would be dialled: not read)
         return None
     found = []
     for words in (words for words in parts if _program(words[0]) not in _CDS):

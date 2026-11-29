@@ -17,7 +17,7 @@ from alembic import command
 from sqlalchemy import select
 
 from app import workspace
-from app.agent.risk_judge_mixin import named_files
+from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen, named_files
 from app.checked import test_found
 from app.config import REPO_ROOT
 from app.db.models import Project
@@ -37,6 +37,8 @@ from tests.test_claude_native import start as claude_start
 from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
 from tests.test_copilot_agent import start as copilot_start
 from tests.test_folders import ORIGIN, ask_folder, lists, start
+from tests.test_full_auto_judge import said, settled
+from tests.test_judge_scenarios import begin, judging  # noqa: F401 - a fixture
 from tests.test_migration_0002 import _config
 from tests.test_native_agent import native_app  # noqa: F401 - a fixture
 from tests.test_native_agent import start as codex_start
@@ -775,17 +777,31 @@ def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
     assert looked == [], looked
 
 
-def test_a_far_folder_a_night_jobs_card_is_parked_in_is_never_looked_up(
+# A far file a line runs, by its own path (the local device form on Windows; `//host/...` else).
+_SEP = "\\" if sys.platform == "win32" else "/"
+FAR_RUNS = [
+    f"node {FAR_HERE}{_SEP}x.js",
+    f'node "{FAR_HERE}{_SEP}x.js"',
+    f"bash {FAR_HERE}{_SEP}x.sh",
+]
+
+
+@pytest.mark.parametrize(
+    "step", [{"run": "node x.js", "cwd": FAR_HERE}, *({"run": line} for line in FAR_RUNS)]
+)
+def test_a_night_jobs_parked_card_never_looks_up_a_far_folder_or_file(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
+    step,
 ):
-    """A night job's Codex says `node x.js` runs in a far folder: its card is parked, and the file
-    it runs is not looked for there - the morning's row says the line was not read whole."""
+    """A night job's Codex says `node x.js` runs in a far folder, or runs a far file by its path:
+    its card is parked, and the file it runs is not looked for - the morning's row says the line
+    was not read whole."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
     client, provider, _ = native_app(
-        [{"run": "node x.js", "cwd": FAR_HERE, "output": "hi\n"}, {"say": "done, node waits"}],
+        [{**step, "output": "hi\n"}, {"say": "done, node waits"}],
         default_steps=[to_do({"jobs": [{"title": "one"}]}), text("on your To-do")],
     )
     client.headers.update(ORIGIN)
@@ -812,6 +828,42 @@ def test_a_line_that_goes_to_a_far_folder_is_not_read_and_nothing_looks_there(
     # (in the folder it runs in: the `cd` of its line goes to the far one)
     assert named_files(tmp_path, line.format(far=FAR_HERE.replace("\\", "/")), ".") is None
     assert looked == [], looked
+
+
+@pytest.mark.parametrize("line", FAR_RUNS)
+def test_the_file_a_line_runs_is_never_looked_up_where_it_is_far(tmp_path, monkeypatch, line):
+    """The file a line runs, found by its name (`_named_file`: Full auto's judge, its look again
+    as the line runs, a parked card), is not looked up where its name or its folder is far - as
+    none found: the judge reads the line alone, a parked card's is not read whole."""
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    assert _named_file(tmp_path, line, ".") == (None, False)
+    assert _named_file(tmp_path, "node x.js", FAR_HERE) == (None, False)
+    for cwd in (".", FAR_HERE):  # (nothing found, nothing changed)
+        assert not RiskJudgeMixin._risk_moved(line, _Seen(tmp_path, cwd, None, None, "", []))
+    assert named_files(tmp_path, line, ".") is None
+    assert looked == [], looked
+    # An ordinary file of the folder is found as before.
+    (tmp_path / "x.js").write_text("1\n")
+    assert _named_file(tmp_path, "node x.js", ".")[0] == (tmp_path / "x.js").resolve()
+    assert named_files(tmp_path, "node x.js", ".") == [(tmp_path / "x.js").resolve()]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+@pytest.mark.parametrize("line", FAR_RUNS)
+def test_full_auto_s_judge_never_looks_up_a_far_file_a_line_runs(
+    judging,  # noqa: F811
+    project_dir,  # noqa: F811
+    monkeypatch,
+    line,
+):
+    """Its line judged as one whose file could not be read: by its words, never let by."""
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("risky")], [])
+    _pid, cid, run_id = begin(client, project_dir, "go", check="ask")
+    settled(client, cid, run_id)
+    assert looked == [], looked
+    assert len(judge.calls) == 1 and executor.started == [], judge.calls
 
 
 def test_migration_0060_goes_up_and_down(tmp_path):

@@ -36,6 +36,7 @@ from app.shell.commands import (
     is_wrapped,
 )
 from app.shell.read_edges import looks_bare
+from app.workspace import far_or_device
 
 # A command longer than this is a card unasked: what the judge reads is cut nowhere.
 MOST_COMMAND_CHARS = 4000
@@ -461,7 +462,10 @@ def on_disk(root: Path, line: str) -> bool:
             continue
         for word in words[1:]:
             value = word.partition("=")[2] if word.startswith("-") else word
-            if value and not _stays(top, os.path.join(here, value)):
+            # (a share's or a device's is never looked up - a share would be dialled: not so)
+            if value and (
+                far_or_device(value.strip("'\"")) or not _stays(top, os.path.join(here, value))
+            ):
                 return False
     return True
 
