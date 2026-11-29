@@ -1,10 +1,9 @@
-"""The shared notebook: short notes every agent of a turn, and the user, leave for the
-others. Nobody waits for a note and nobody answers one; each agent at work is handed the
-notes it has not seen before its next step.
+"""The shared notebook: short notes every agent of a turn, and the user, leave for the others.
+Nobody waits for a note and nobody answers one; each agent at work is handed the notes it has
+not seen before its next step.
 
 A note's text is somebody's words, not KOLONİ's: wherever an agent reads it, it stands in
-quotes on one line (app.team.quoted), so it cannot pass for anything else on the page.
-"""
+quotes on one line (`app.teams.team.quoted`), so it cannot pass for anything else on the page."""
 
 from datetime import datetime
 
@@ -35,7 +34,9 @@ NOT_A_LEAD = (
 
 
 def plan_note(args: dict) -> tuple[str, bool]:
-    """Check a post_note call; returns the note, and whether it is for every team."""
+    """Check the arguments of a post_note call; returns the note and whether it is for every team.
+    Raises `ToolError` if the text is missing or too long (`check_note`), or `everyone` is not
+    true or false."""
     note = args.get("text")
     if not isinstance(note, str) or not note.strip():
         raise ToolError("missing required argument: text")
@@ -46,7 +47,8 @@ def plan_note(args: dict) -> tuple[str, bool]:
 
 
 def check_note(note: str) -> str:
-    """A note, tidied; ToolError when it is too long."""
+    """The note with its surrounding space removed.
+    Raises `ToolError` if it is over `MAX_NOTE_CHARS` characters."""
     note = note.strip()
     if len(note) > MAX_NOTE_CHARS:
         raise ToolError(f"a note has at most {MAX_NOTE_CHARS} characters")
@@ -61,6 +63,7 @@ def room(context_chars: int) -> int:
 
 
 def no_room() -> str:
+    """The error text for a note too long for what is left of the turn's notebook."""
     return (
         "this turn's notebook has no room left for a note of that length: every agent is "
         "handed all of it. Write something shorter, or tell the one agent it is for with "
@@ -69,6 +72,7 @@ def no_room() -> str:
 
 
 def full() -> str:
+    """The error text for a turn whose notebook already has `MAX_NOTES_PER_TURN` notes."""
     return (
         f"limit of {MAX_NOTES_PER_TURN} notes per turn reached. Nothing more can be written "
         "on this turn's notebook."
@@ -82,8 +86,11 @@ def as_data(content: str) -> str:
 
 
 def handed(name: str | None, relation: str, content: str, koloni: bool = False) -> str:
-    """One note as the agent it is handed to reads it; `name` is None for the user's - and
-    for KOLONİ's own (`koloni`)."""
+    """One note as the agent it is handed to reads it.
+    `name` is None for the user's note; `koloni` marks KOLONİ's own note. `relation` says how the
+    writer stands to the reader. Another agent's words may carry what it read elsewhere, so a note
+    of theirs that reads like an order gets the `injection.NOTE` line first; the note of the agent
+    the reader works for does not, since those words are its word."""
     if koloni:
         head = f"Note from {KOLONI} on the shared notebook (its record, for every agent)"
     elif name is None:
@@ -127,10 +134,10 @@ def continuation(
     files: list[str],
     left: list[str],
 ) -> str | None:
-    """G7: where the work stands as a turn ends, as KOLONİ notes it from its records with no
-    model - what waits for the user first, a line each. Labels are KOLONİ's; what the user and
-    the agents wrote stays as they wrote it, quoted (`said`). None: nothing to say - a turn that
-    did what it was asked with no agent, no file and nothing waiting."""
+    """Where the work stands as a turn ends, as KOLONİ notes it from its records with no model.
+    What waits for the user comes first, a line each. Labels are KOLONİ's; what the user and the
+    agents wrote stays as they wrote it, quoted (`said`). Returns None when there is nothing to say:
+    a turn that did what it was asked with no agent, no file and nothing waiting."""
     lines = [WAITS + one for one in waits]
     if asked is not None:
         lines.append(f"Your request, not done: {said(asked)}")
@@ -157,6 +164,8 @@ def cut(text: str, most: int) -> str:
 
 
 def _line(number: int | None, who: str, at: datetime | None, content: str) -> str:
+    """One line of a notebook listing.
+    It holds the note's number (or "-"), who wrote it, when if known, and its text as data."""
     when = f", {at:%H:%M:%S} UTC" if at else ""
     return f"{f'{number}.' if number else '-'} {who}{when}: {as_data(content)}"
 
@@ -211,8 +220,9 @@ FOR_TEAM = (
 
 
 def for_team(notes: list[tuple[str, datetime | None, str]]) -> str:
-    """K-devir-5: what a team's new lead is given of the notebook of the turn before (who,
-    when, text), each in quotes; noted where it reads like orders (`injection.noted`)."""
+    """What a team's new lead is given of the notebook of the turn before, each note in quotes.
+    Each of `notes` is (who, when, text). The text is noted where it reads like orders
+    (`injection.noted`)."""
     return injection.noted(
         "\n".join([FOR_TEAM, *(_line(None, who, at, content) for who, at, content in notes)]),
         "agent",
@@ -220,10 +230,11 @@ def for_team(notes: list[tuple[str, datetime | None, str]]) -> str:
 
 
 def pushed(posts: list, names: dict, waits: list[str]) -> str | None:
-    """G7: what a turn's Lead is given of the notebook of the turn before, at most PUSHED_CHARS
-    long: KOLONİ's last note - with what waits for the user as it stands now (`waits`) in place
-    of what waited as that turn ended - then the notes for every team, newest first; each in
-    quotes, the one that does not fit cut short, and where the rest is. None: nothing to give."""
+    """What a turn's Lead is given of the notebook of the turn before, at most `PUSHED_CHARS` long.
+    First KOLONİ's last note, with what waits for the user as it stands now (`waits`) in place of
+    what waited as that turn ended; then the notes for every team, newest first. Each is in quotes;
+    the one that does not fit is cut short, and `MORE` says where the rest is. Returns None when
+    there is nothing to give."""
     last = [post for post in posts if post.koloni][-1:]
     now = "\n".join(
         [

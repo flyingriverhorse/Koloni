@@ -33,7 +33,11 @@ WHY = {
 
 
 def plan_discussion(args: dict) -> tuple[str, list[str], int]:
-    """Check a discuss call; returns the topic, who is invited and the most rounds."""
+    """Check the arguments of a discuss call; returns the topic, who is invited and the most rounds.
+    The topic is stripped, the names have their spaces tidied, and `rounds` defaults to
+    `DEFAULT_ROUNDS`. Raises `ToolError` if the topic is missing or too long, if `with` does not
+    name 1 to `MAX_INVITED` agents or roles (or names one twice, ignoring case), or if the rounds
+    are not a whole number from 1 to `MAX_ROUNDS`."""
     topic = args.get("topic")
     if not isinstance(topic, str) or not topic.strip():
         raise ToolError("missing required argument: topic")
@@ -81,6 +85,9 @@ def transcript(posts: list[tuple[int, str, str, str]]) -> str:
 
 
 def speaking_prompt(topic: str, others: list[str], said: str, number: int, most: int) -> str:
+    """The prompt one speaker is given for its turn: the topic, what was said so far, and its round.
+    `others` are the other speakers' names, `said` is the transcript so far, `number` is this round
+    and `most` the most rounds. A speech over `MAX_POST_CHARS` characters is cut."""
     return (
         f"You are in a discussion with {', '.join(others)}. Everyone in it reads what the "
         f"others say. Topic:\n{topic}\n\n"

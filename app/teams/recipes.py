@@ -1,15 +1,14 @@
-"""Recipes (slice 84a): the steps of a piece of work. What makes a drawing one that can run is
-checked here as it is saved (`problems`); a folder's own recipes are files of its
-`.koloni/recipes/`, read as 86c reads the folder's other files and written by KOLONİ's page
-alone (`koloni.write`); "Or write it" asks the Lead's model for a draft (`DRAW`, `drafted`).
-Running one is 84b's.
+"""Recipes: the steps of a piece of work, and the check that a drawing of one can run.
+What makes a drawing one that can run is checked here as it is saved (`problems`). A folder's
+own recipes are files of its `.koloni/recipes/`, read through `app.workspace.koloni` like the
+folder's other files and written by KOLONİ's page alone (`koloni.write`). "Or write it" asks
+the Lead's model for a draft (`DRAW`, `drafted`). Running a recipe is `app.teams.recipe_run`'s.
 
 shortcut: Who names a role or team by its name (a folder's recipe goes to other machines, where
 ids are not the same) - a role or team renamed leaves a recipe naming the old one, said when it
 is saved again; follow renames if that is met.
-shortcut: a recipe is checked only as it is saved - 84b, where a recipe starts to run, must ask
-`problems` again then (a role or team renamed or deleted since is not seen before).
-"""
+shortcut: a recipe is checked only as it is saved - where a recipe starts to run, `problems`
+must be asked again (a role or team renamed or deleted since is not seen before)."""
 
 import json
 import re
@@ -61,12 +60,13 @@ def model_refused(
     providers: Providers,
     tools: Iterable[str] | None,
 ) -> str | None:
-    """K-evrim-model: why a candidate's model in a recipe cannot be had now - its provider is
-    gone or not one agents may use, a model it does not let agents pick (as an agent's pick is
-    held: `choose`), one it may not run (`not_listed`), or (B-388) one that works with tools of
-    its own in the project, not a recipe's copy, for a role of these `tools` (`only_in_project`,
-    as the spawn refuses it). None: it can. Asked as the recipe is saved and starts, and as each
-    candidate opens (the user may untick it mid-run). `guided`: the team guide, read already."""
+    """Why a candidate's model in a recipe cannot be had now; None if it can.
+    The reasons are: its provider is gone or not one agents may use, a model it does not let agents
+    pick (as an agent's pick is held: `choose`), one it may not run (`not_listed`), or one that
+    works with tools of its own in the project, not a recipe's copy, for a role of these `tools`
+    (`only_in_project`, as the spawn refuses it). It is asked as the recipe is saved and starts,
+    and as each candidate opens (the user may untick it mid-run). `guided` is the team guide, if
+    it was read already."""
     entry = next(
         (
             e
@@ -133,8 +133,8 @@ def _drawn(
     ends: dict[str, RecipeEnd],
     say: Say,
 ) -> None:
-    """`problems`: every part named, no id twice, every step's group drawn and every group with
-    a step."""
+    """Check every part is named, no id is used twice, every step's group is drawn and every group
+    has a step (a part of `problems`)."""
     for part in [*graph.steps, *graph.groups]:
         if not part.name:
             say(part.id, "A step's name is 1 to 60 printable characters")
@@ -156,7 +156,7 @@ def _arrows(
     names: dict[str, str],
     say: Say,
 ) -> dict[str, list[str]]:
-    """`problems`: the arrows, as what each part goes on to."""
+    """Check the arrows and return what each part goes on to (a part of `problems`)."""
     # Arrows join the start, steps outside a group, groups and ends.
     # K-tarif-kol: and, inside a group, its own steps into branches - each one line of steps.
     nexts: dict[str, list[str]] = {}
@@ -205,7 +205,8 @@ def _arrows(
 
 
 def _candidate_groups(graph: RecipeGraph, say: Say) -> None:
-    """`problems`: a group's step of candidates."""
+    """Check a group has one step of candidates at most, and waits for all its branches if it has
+    one (a part of `problems`)."""
     for group in graph.groups:
         tries = sum(isinstance(s.who, WhoCandidates) for s in graph.steps if s.group == group.id)
         if tries > 1:
@@ -225,7 +226,7 @@ def _reached(
     nexts: dict[str, list[str]],
     say: Say,
 ) -> set[str]:
-    """`problems`: the parts reached from the start."""
+    """Check every part is reached from the start; returns the ids reached (part of `problems`)."""
     # From the start along the arrows. An arrow back to a part on the way here goes round with
     # no limit: going back is a loop's, which has one.
     way: dict[str, bool] = {}  # (True: still on the way here)
@@ -240,6 +241,9 @@ def _reached(
 def _walk(
     at: str, nexts: dict[str, list[str]], names: dict[str, str], way: dict[str, bool], say: Say
 ) -> None:
+    """Walk the arrows from `at`, saying an arrow back to a part on the way here.
+    Such an arrow is a loop with no round limit. `way` maps each part walked to whether it is still
+    on the way here."""
     way[at] = True
     for one in nexts.get(at, []):
         if way.get(one):
@@ -262,7 +266,8 @@ def _ending(
     reached: set[str],
     say: Say,
 ) -> dict[str, list[str]]:
-    """`problems`: every part reached gets to an end; what comes before each part."""
+    """Check every part reached gets to an end, and return what comes before each part (a part of
+    `problems`)."""
     # Back from the ends: what cannot get to one would stop the recipe halfway.
     befores: dict[str, list[str]] = {}
     for at, tos in nexts.items():
@@ -281,12 +286,13 @@ def _ending(
 
 
 def _node(part: str, steps: dict[str, RecipeStep], groups: dict[str, RecipeGroup]) -> str:
-    """A step in a group is drawn on the way as its group."""
+    """The part a step is drawn as on the way: its group if it is in one, else itself."""
     group = steps[part].group if part in steps else None
     return group if group in groups else part
 
 
 def _leads(start: str, to: str, nexts: dict[str, list[str]]) -> bool:
+    """Whether `to` can be reached from `start` along the arrows in `nexts`."""
     seen, todo = {start}, [start]
     while todo:
         for one in nexts.get(todo.pop(), []):
@@ -304,7 +310,7 @@ def _loops(
     nexts: dict[str, list[str]],
     say: Say,
 ) -> None:
-    """`problems`: every loop back goes back, with a round limit."""
+    """Check every loop back goes back and has a round limit (a part of `problems`)."""
     looped: set[str] = set()
     for loop in graph.loops:
         at = loop.from_
@@ -330,7 +336,8 @@ def _loops(
 
 
 def _whos(session: Session, graph: RecipeGraph, providers: Providers, say: Say) -> None:
-    """`problems`: every Who a role or a team here, every candidate's model one it can run on."""
+    """Check every Who is a role or a team here, and every candidate's model one it can run on (a
+    part of `problems`)."""
     for step in graph.steps:
         role = getattr(step.who, "role", None) or getattr(step.who, "candidates", None)
         team = getattr(step.who, "team", None)
@@ -374,7 +381,8 @@ def _ways(
     found: list[dict],
     say: Say,
 ) -> None:
-    """`problems`, of a drawing that runs: the ways from a part with more than one arrow."""
+    """Check the ways from a part with more than one arrow, of a drawing that runs (a part of
+    `problems`)."""
     from app.teams.recipe_run import ways  # (it reads this module's START)
 
     # B-375: the ways from a part with more than one arrow run at once, each one group or
@@ -423,8 +431,8 @@ def _beside_ways(
     names: dict[str, str],
     say: Say,
 ) -> None:
-    """`problems`, of a drawing that runs: what may not be on a way beside others, and the
-    checks and conditions of its steps."""
+    """Check what may not be on a way beside others, and the checks and conditions of the steps.
+    It is for a drawing that runs (a part of `problems`)."""
     from app.teams.recipe_run import (  # (it reads this module's START)
         conditions,
         forks,
@@ -529,6 +537,8 @@ DRAW = (
 
 
 def draw_question(session: Session, sentence: str, roles: list[str]) -> str:
+    """The question put to the Lead's model for a draft.
+    It is `DRAW`, the roles and teams it may name, and the user's sentence, quoted as data."""
     teams = session.scalars(select(Team.name).order_by(Team.created_at)).all()
     return (
         f"{DRAW}\n\nThe roles: {quoted(', '.join(roles))}\nThe teams: "
