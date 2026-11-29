@@ -19,9 +19,12 @@ or all the same, that value. Where they differ:
   spawn_max_*; none set, no limit (the spawn limits: their defaults). The monthly budget and the
   most agents at work count all of KOLONİ now: the projects' set values added up (`added up`; the
   budget rounded as spend is, at most 2**53; the agents at most 1000); none set, none.
-- each number clamped to the range the API takes (`RANGES`) before it is merged; one that is not a
-  number is left out. A budget, a token limit or an agent count of 0 or less is left out too: it
-  never held anything back (each reads 0 as no limit).
+- each number read as the old readers held it, then clamped to the range the API takes (`RANGES`)
+  before it is merged: one that is not a number is left out, and so is one that never held anything
+  back - a budget of 0 or less, a token limit or an agent count of 0 (each read 0 as no limit). Any
+  other value below the range is its low end, the strictest the app can say (a negative token limit
+  stopped every turn, a negative agent count let nobody in, a depth of 0 opened no sub-agent); a
+  fraction is floored.
 - a preference (fix_rounds, stronger_model, git_commit, auto_notes, search_url, search_order,
   notify_desktop, day_note_at): a value unlike the default is the user's and beats the default;
   where such values differ, the project used last wins - its newest chat's updated_at (archived
@@ -136,7 +139,7 @@ RANGES = {
     "spawn_max_agents": (1, 20),
     "discussion_budget": (1, 2**53),
 }
-# A value of 0 or less in these never held anything back (each reads 0 as no limit): left out.
+# A 0 in these never held anything back (each read 0 as no limit): left out - the budget at 0 or less.
 NONE_AT_ZERO = ("monthly_budget", "turn_token_limit", "max_agents")
 # The preferences with a few values: the default first.
 PREFERENCES = {
@@ -252,15 +255,17 @@ def _before(name: str, value):
 
 
 def _number(name: str, value):
-    """A limit as the merge reads it: clamped to the API's range; None where it is not a number
-    (left out) or 0 or less where that never held anything back."""
+    """A limit as the merge reads it, holding back at least what the old reader did: None where it
+    is not a number (left out) or held nothing back (`NONE_AT_ZERO`); below the API's range its low
+    end, a fraction floored, clamped to the range."""
     low, high = RANGES[name]
-    if name == "monthly_budget":
-        known = type(value) in (int, float) and math.isfinite(value) and value > 0
-        return min(float(value), high) if known else None
-    if type(value) is not int or (name in NONE_AT_ZERO and value <= 0):
+    if type(value) not in (int, float) or math.isnan(value):
         return None
-    return min(max(value, low), high)
+    if name == "monthly_budget":
+        return min(float(value), high) if math.isfinite(value) and value > 0 else None
+    if name in NONE_AT_ZERO and value == 0:
+        return None
+    return low if value < low else min(math.floor(value) if math.isfinite(value) else high, high)
 
 
 def _known(name: str, value):

@@ -262,10 +262,44 @@ def test_a_budget_of_zero_or_garbage_is_left_out(tmp_path, garbage):
     assert values["monthly_budget"] is None
 
 
-@pytest.mark.parametrize("garbage", [0, -3, "x", 2.5])
-def test_an_agent_limit_of_zero_or_garbage_is_left_out(tmp_path, garbage):
-    values, _merged = _upgraded(tmp_path, _two("max_agents", garbage, 4))
-    assert values["max_agents"] == 4
+@pytest.mark.parametrize(("stored", "total"), [(0, 4), ("x", 4), (-3, 5), (0.5, 5), (2.5, 6)])
+def test_an_agent_limit_of_zero_or_garbage_is_left_out_one_below_the_range_is_one(
+    tmp_path, stored, total
+):
+    """0 let anyone in (`not here`), a word was no limit; -3 let nobody in and 0.5 one at most - the
+    least the app can say is 1; 2.5 let 3 in - floored, 2. Beside 4: added up."""
+    values, _merged = _upgraded(tmp_path, _two("max_agents", stored, 4))
+    assert values["max_agents"] == total
+
+
+@pytest.mark.parametrize(
+    ("name", "stored", "kept"),
+    [
+        # (0 was no limit: `if limit and used > limit`; a negative one stopped every turn.)
+        ("turn_token_limit", 0, None),
+        ("turn_token_limit", -5, 1),
+        ("turn_token_limit", 0.5, 1),
+        ("turn_token_limit", 2500.7, 2500),
+        ("turn_token_limit", math.inf, 2**53),
+        ("turn_token_limit", -math.inf, 1),
+        # (0 stopped a discussion at once, opened no sub-agent, let none work at once.)
+        ("discussion_budget", -1, 1),
+        ("discussion_budget", 99.9, 99),
+        ("spawn_max_parallel", 0, 1),
+        ("spawn_max_parallel", 2.5, 2),
+        ("spawn_max_depth", 1.5, 1),
+        ("spawn_max_agents", 3.9, 3),
+        ("max_agents", 0, None),
+        ("max_agents", -3, 1),
+    ],
+)
+def test_a_limit_below_the_range_is_its_least_and_a_fraction_is_floored(
+    tmp_path, name, stored, kept
+):
+    """What the old readers held back is held back at least as much: below the API's range, its
+    low end; a fraction, floored; only a 0 that held nothing back is no limit."""
+    values, _merged = _upgraded(tmp_path, lambda conn: _project(conn, "a", **{name: stored}))
+    assert values[name] == (DEFAULTS[name] if kept is None else kept)
 
 
 def test_the_agent_sum_is_clamped_to_1000(tmp_path):
