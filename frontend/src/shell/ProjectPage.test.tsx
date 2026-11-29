@@ -21,7 +21,6 @@ const project: Project = {
   turn_token_limit: null,
   max_agents: null,
   continue_steps: 25,
-  longest_command: 10,
   monthly_budget: null,
   measure_command: null,
   after_change: 'check',
@@ -34,28 +33,15 @@ const project: Project = {
   tests_found: {},
   tests_look: null,
   test_commands: {},
-  full_auto_check: 'ask',
-  full_auto_judge: true,
-  judge_words: false,
-  judge_risky: 'refuse',
-  disposable_deletes: false,
   memory_links: [],
   git_commit: false,
   finish_way: null,
   auto_notes: false,
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  hide_secrets: true,
-  canary: true,
-  lead_work: 'delegates',
-  when_away: 'waits',
-  away_minutes: 10,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -182,7 +168,7 @@ test('a secret variable is passed by name, sent with where commands run, and the
   expect(passed).toHaveValue('')
   expect(passed).toHaveAccessibleDescription(/Any other variable named like a secret is held back from commands\./)
   expect(passed).toHaveAccessibleDescription(/Held back from commands: GITHUB_TOKEN, OPENAI_API_KEY/)
-  // (Hide secret files from commands stays in Settings › This project › When you’re asked.)
+  // (Hide secret files from commands is in Settings › The app › When you’re asked since 0.1.11.)
   expect(screen.queryByLabelText(/^Hide secret files from commands/)).toBeNull()
   await userEvent.type(passed, ' OPENAI_API_KEY ')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -347,6 +333,24 @@ test('the test command KOLONİ found is shown with where it came from, and can b
   unmount()
   render(<ProjectPage {...base} onSave={vi.fn()} />)
   expect(screen.queryByTestId('tests-found')).toBeNull()
+})
+
+test('a test command the Orchestrator named is listed as its, its word that there are none too, with Forget it', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const named = {
+    ...project,
+    tests_found: {
+      '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
+      web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
+    },
+  }
+  render(<ProjectPage {...base} project={named} onSave={onSave} />)
+  const shown = screen.getByTestId('tests-found')
+  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
+  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ forget_tests_found: true })
 })
 
 test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {

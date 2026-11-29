@@ -217,9 +217,9 @@ def judge_on(*answers, kind="claude_cli", model="haiku", then=None, **more):
 
 
 def at_its_defaults(client):
-    with client.app.state.session_factory() as session:
-        (project,) = session.scalars(select(Project)).all()
-        return (project.full_auto_judge, project.judge_words, project.full_auto_check)
+    """The app's judge settings (every project's since 0.1.11)."""
+    own = client.get("/api/settings").json()
+    return (own["full_auto_judge"], own["judge_words"], own["full_auto_check"])
 
 
 @pytest.mark.no_po

@@ -4,11 +4,15 @@ in a row or 20 in all - and where an "Always run" rule lets a line by unjudged: 
 broad one, nor one that runs a program an agent wrote. 0.1.11 (nod a): what you write while it reads
 is read before its "fine" runs anything."""
 
+import json
+
 import pytest
 
 from app.agent.risk_judge_mixin import NO_MODEL, NOT_ASKED_LINE, WORDS_MOVED_RISK
-from app.db.models import AllowedCommand
+from app.checked import proof
+from app.db.models import AllowedCommand, Project
 from app.judge import risk_judge
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -21,9 +25,12 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     go,
     koloni_lines,
     said,
+    settled,
+    waiting,
 )
 from tests.test_judge_measured import written_meanwhile
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_proof_end_scenarios import PASS
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -309,3 +316,230 @@ def test_a_refusal_is_not_asked_again_however_the_words_moved(judging, wait_run,
     _, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert len(judge.calls) == 1 and executor.started == [], (len(judge.calls), snap["commands"])
+
+
+# --- slice 3a: KOLONİ's own test line, where it is not yours, is judged as an agent's own is ----
+
+MAILS_LOGS = "It mails the logs off this machine."
+DECLINED = proof.NOT_RUN.format(why="declined on its card")
+
+
+def names(line, id="k1"):
+    """A run_checks call naming `line` as the project's test command."""
+    tests = json.dumps({"tests": [{"command": line}]})
+    return StepResult("", [ToolCallRequest(id, "run_checks", tests)], 1, 1)
+
+
+def named_here(client, project_dir, line, **more):
+    """`go`'s chat in the project of `project_dir`, where the Orchestrator named `line` before."""
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        found = {".": {"command": line, "from": "orchestrator", "at": "x"}}
+        session.get_one(Project, pid).tests_found = found
+        session.commit()
+    return go(client, project_dir, **more)
+
+
+def checked_tests(client, cid):
+    """The tests' rows of the chat's Checked section, (text, state)."""
+    snap = client.get(f"/api/conversations/{cid}").json()
+    (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
+    return [(row["text"], row["state"]) for row in rows if row["kind"] == "tests"]
+
+
+def makefile(project_dir):
+    (project_dir / "Makefile").write_text("test:\n\techo ok\n", encoding="utf-8")
+
+
+def test_a_harmless_named_test_line_runs_without_the_judge(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    _, cid, run_id = named_here(client, project_dir, "python -m pytest -q")
+    wait_run(client, cid, run_id)
+    assert judge.calls == [] and executor.started[0][0] == "python -m pytest -q"
+    assert [state for _text, state in checked_tests(client, cid)] == ["passed"]
+
+
+def test_a_named_line_the_judge_finds_fine_runs(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging(
+        [write("a.py", "x = 1\n"), text("done")], [said("fine")], [PASS]
+    )
+    makefile(project_dir)
+    _, cid, run_id = named_here(client, project_dir, "make test")
+    snap = wait_run(client, cid, run_id)
+    (ran,) = [one for one in snap["commands"] if one["command"] == "make test"]
+    assert ran["status"] == "exited" and ran["judged"]["verdict"] == "fine", ran
+    # (the same judge, the same prompt as an agent's own command's)
+    assert len(judge.calls) == 1 and '"command": "make test"' in judge.calls[0][0]["content"]
+    assert judge.calls[0][0]["content"].startswith("You decide one thing for KOLONİ")
+
+
+@pytest.mark.parametrize("risky", ["refuse", "ask"])
+def test_a_named_line_the_judge_finds_risky_does_what_a_risky_command_does(
+    judging, wait_run, project_dir, risky
+):
+    # (as an agent's own line: refused - the agent told a general reason, never the judge's
+    # sentence, which read the user's chat -, or, the project set to ask, its card: never a run)
+    client, _lead, judge, executor = judging(
+        [write("a.py", "x = 1\n"), names("make test"), text("done")],
+        [said("risky", MAILS_LOGS)] * 3,
+        [],
+    )
+    makefile(project_dir)
+    _, cid, run_id = go(client, project_dir, risky=risky)
+    if risky == "ask":
+        asked = card(client, cid)
+        assert asked["danger"] == f"KOLONİ's judge: {MAILS_LOGS}", asked
+        snap = settled(client, cid, run_id)
+    else:
+        snap = wait_run(client, cid, run_id)
+    assert executor.started == [] and judge.calls, snap["commands"]
+    (answer,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    rows = checked_tests(client, cid)
+    assert MAILS_LOGS not in answer and MAILS_LOGS not in str(rows), (answer, rows)
+    if risky == "ask":
+        assert (DECLINED, "not_run") in rows, rows
+        return
+    assert (proof.NOT_RUN.format(why=risk_judge.REFUSED), "not_run") in rows, rows
+    assert {one["status"] for one in snap["commands"] if one["command"] == "make test"} == {
+        "refused"
+    }
+
+
+@pytest.mark.parametrize("how", ["no_model", "unread", "raises"])
+def test_a_judge_that_cannot_answer_does_not_run_it(
+    make_client, judging, wait_run, project_dir, monkeypatch, how
+):
+    # (fails closed, as for an agent's own line: no model, an answer that cannot be read, a judge
+    # that broke - its card, never a run)
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+
+    steps = [write("a.py", "x = 1\n"), text("done")]
+    if how == "no_model":
+        executor = ScriptedExecutor([])
+        client, _lead = make_client(steps, executor=executor)
+    else:
+        client, _lead, _judge, executor = judging(steps, [text("I cannot tell.")], [])
+    if how == "raises":
+
+        async def broken(*_args, **_more):
+            raise RuntimeError("the judge broke")
+
+        monkeypatch.setattr(RiskJudgeMixin, "_risk_judging", broken)
+    makefile(project_dir)
+    _, cid, run_id = named_here(client, project_dir, "make test")
+    asked = card(client, cid)
+    assert asked["command"] == "make test" and asked["danger"].startswith("KOLONİ's judge: ")
+    settled(client, cid, run_id)
+    assert executor.started == [] and checked_tests(client, cid) == [(DECLINED, "not_run")]
+
+
+def test_the_same_line_is_judged_once_a_turn(judging, wait_run, project_dir):
+    line = "python run_tests.py"
+    (project_dir / "run_tests.py").write_text("print('4 passed')\n", encoding="utf-8")
+    client, _lead, judge, executor = judging(
+        [
+            write("a.py", "x = 1\n"),
+            names(line, "k1"),
+            write("a.py", "x = 2\n", "w2"),
+            StepResult("", [ToolCallRequest("k2", "run_checks", "{}")], 1, 1),
+            text("done"),
+        ],
+        [said("fine")],
+        [PASS] * 3,
+    )
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert len(judge.calls) == 1, len(judge.calls)
+    assert [one for one, _cwd in executor.started].count(line) == 2, executor.started
+
+
+def test_the_users_own_test_line_is_not_judged(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    makefile(project_dir)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    mine = client.patch(f"/api/projects/{pid}", json={"check_command": "make test"}, headers=OWN)
+    assert mine.status_code == 200, mine.text
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert judge.calls == [] and executor.started[0][0] == "make test"
+
+
+def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
+    makefile(project_dir)
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+    _, cid, run_id = named_here(client, project_dir, "make test")
+    wait_run(client, cid, run_id)
+    assert judge.calls == [] and executor.started[0][0] == "make test"
+
+
+def test_a_guessed_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
+    judging, wait_run, project_dir
+):
+    # (the twin of test_full_auto_judge's W7 test: the agent's own line "fine", KOLONİ's guessed
+    # `npm test` - its package.json an agent's - "risky": not run, said in general words only)
+    client, _lead, judge, executor = judging(
+        [
+            write("package.json", '{"scripts": {"test": "node x.js"}}'),
+            cmd("npm.cmd run build"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1),
+            text("done"),
+        ],
+        [said("fine"), *[said("risky", MAILS_LOGS)] * 2],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [one for one, _cwd in executor.started] == ["npm.cmd run build"], executor.started
+    (answer,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    rows = checked_tests(client, cid)
+    assert (proof.NOT_RUN.format(why=risk_judge.REFUSED), "not_run") in rows, rows
+    assert MAILS_LOGS not in answer and MAILS_LOGS not in str(rows), (answer, rows)
+    assert risk_judge.REFUSED in answer and len(judge.calls) >= 2, judge.calls
+
+
+def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run, project_dir):
+    # (review: Always there made a line the judge found risky the user's own on the map - unjudged
+    # from then on, and at night)
+    client, _lead, _judge, executor = judging(
+        [write("a.py", "x = 1\n"), text("done")], [said("risky", MAILS_LOGS)], [PASS]
+    )
+    makefile(project_dir)
+    pid, cid, run_id = named_here(client, project_dir, "make test", risky="ask")
+    asked = waiting(client, cid)
+    path = f"/api/commands/{asked['id']}/approve"
+    refused = client.post(path, json={"remember": True}, headers=OWN)
+    assert refused.status_code == 409, refused.text
+    assert client.post(path, json={"remember": False}, headers=OWN).status_code == 200
+    wait_run(client, cid, run_id)
+    assert executor.started[0][0] == "make test"
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        assert project.test_commands == {} and project.tests_found["."]["command"] == "make test"
+
+
+def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(client, monkeypatch):
+    # (review: with coverage on, a Run on the judge's card kept the line with S9's flags while the
+    # bare one was looked up - one line for the verdict, its cache and a Run on its card now; an
+    # ordinary line stays ordinary, the flags being KOLONİ's own)
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from app.checked.proof import TestRun
+
+    runner, seen = client.app.state.runner, []
+
+    async def judged(_self, _ctx, command, *_args, **_more):
+        seen.append(command)
+        return "", None
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
+    monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
+    ctx, flags = SimpleNamespace(cid="c", run_id="r"), " --cov=. --cov-report=json:out"
+    for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
+        run = TestRun(line, ".", False, saved=True)
+        client.portal.call(runner._tests_judged, ctx, run, line + flags, Path("."))
+    assert seen == ["python -m pytest -q", f"python -m pytest -q -p no:cacheprovider{flags}"]

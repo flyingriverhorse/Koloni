@@ -14,6 +14,7 @@ import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
 import type { Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
+import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoReader } from '../voice/useAutoRead'
 import { LANGUAGE_TAG, cannotRead, useVoice } from '../voice/voice'
@@ -578,6 +579,8 @@ export function ChatPanel() {
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
   const project = useApp(s => s.projects.find(p => p.id === s.projectId))
+  // (0.1.11: Full auto's judge is the app's, every project's)
+  const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
   const { chosen, first } = chosenOf(providers, conv)
   const waits = conv ? waitingCards(conv) : 0
@@ -636,14 +639,10 @@ export function ChatPanel() {
         onPermissionMode={mode => void useApp.getState().setPermissionMode(mode)}
         planFirst={conv?.conversation.plan_first}
         onPlanFirst={on => void useApp.getState().setPlanFirst(on)}
-        judge={project?.full_auto_judge}
-        judgeWords={judgeWordsOf(project)}
-        judgeRisky={project?.judge_risky}
-        onJudge={
-          conv?.conversation.project_id
-            ? on => void useApp.getState().saveProjectSettings({ full_auto_judge: on })
-            : undefined
-        }
+        judge={appSettings?.full_auto_judge}
+        judgeWords={judgeWordsOf(appSettings)}
+        judgeRisky={appSettings?.judge_risky}
+        onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         checks={
           conv && project
             ? {

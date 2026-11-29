@@ -9,6 +9,8 @@ import importlib.util
 
 import pytest
 
+from tests.conftest import set_settings
+
 if importlib.util.find_spec("app.api.board") is None:  # skipped until the code exists
     pytest.skip("slice 26 is not built yet", allow_module_level=True)
 
@@ -25,8 +27,7 @@ def project(make_client, project_dir, lead_steps, **settings):
     client, model = make_client({"Lead": lead_steps})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if settings:
-        assert client.patch(f"/api/projects/{pid}", json=settings).status_code == 200
+    set_settings(client, pid, **settings)
     return client, model, pid
 
 

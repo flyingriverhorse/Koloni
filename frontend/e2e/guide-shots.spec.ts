@@ -203,12 +203,10 @@ test('the Models, Settings › This project and Knowledge pages', async ({ page 
   await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
-  const settings = page.getByRole('form', { name: 'Project settings' })
   await withFastJudge(page, async () => {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    // (At When you’re asked: its sentence, Full auto's judge (0.1.9) and its box for your words (§8), when you're
-    // away; disposable deletes under More.)
-    await settings.getByRole('button', { name: /^When you’re asked/ }).click()
+    // (At When you’re asked - The app’s since 0.1.11: its sentence, Full auto's judge (0.1.9) and its box for your
+    // words (§8), when you're away; disposable deletes under More.)
+    const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
@@ -1023,7 +1021,7 @@ test.describe('proven finish (0.1.6)', () => {
     test.setTimeout(180_000)
     const conversation = await openFreshConversation(page)
     const id = await e2eProject(page)
-    const { spawn_approval: spawns } = await (await page.request.get(`/api/projects/${id}`)).json()
+    const { spawn_approval: spawns } = await (await page.request.get('/api/settings')).json()
     const RECIPE = 'Write it (guide)'
     const graph = {
       version: 1,

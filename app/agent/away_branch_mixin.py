@@ -29,6 +29,7 @@ from app.agent.words import SECRET_IN_COPY
 from app.checked import checks_now
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
+from app.db.settings_models import app_settings
 from app.judge.masking import masked
 from app.llm import raw
 from app.nights import away, away_branch, parked
@@ -143,7 +144,7 @@ NAMED_IN_RULES = (
     "a preference or a project rule of yours names a push or a pull request: that is yours to "
     "settle"
 )
-JUDGE_OFF = "KOLONİ's judge does not read your words in this project (Full auto's judge is off)"
+JUDGE_OFF = "KOLONİ's judge does not read your words (Full auto's judge is off)"
 # Where no judge model may read them for the night's question (`_judge_model`: its measured
 # models, `judge.NIGHT_MEASURED`)...
 JUDGE_NONE = (
@@ -550,7 +551,7 @@ class AwayBranchMixin:
             project = session.get_one(Project, task.project_id)
             # (0.1.11: the night's own question - no box of the project's; its model measured for
             # it, `_judge_model`'s `night`)
-            on = project.full_auto_judge
+            on = app_settings(session).full_auto_judge
             conversation = session.get_one(Conversation, ctx.cid)
             asks = (
                 self._judge_model(session, ctx, conversation, project, night=True) if on else None

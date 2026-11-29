@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import re
+from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -27,6 +28,7 @@ from app.db.models import (
     ToolCall,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import push_judge, risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -525,6 +527,28 @@ class _Seen(NamedTuple):
 
 
 class RiskJudgeMixin:
+    async def _tests_judged(
+        self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
+    ) -> tuple[str, dict | None, Callable[[str], Awaitable[str]] | None]:
+        """Slice 3a (spec §4.5): KOLONİ's own test line where it is not the user's - one the
+        Orchestrator named, one KOLONİ saved or guessed - as an agent's own `run_command` is
+        (`_command_call`): Full auto's judge on it in `run.cwd` of `root` (`_risk_judged`: its
+        switch, places, prompt and cache; whatever fails, its card), its reason - a card, at
+        every level (`_run_in_copy`'s `why`) -, its record, and how its card is parked while the
+        night runs (`_parker`). The line judged: `run.command` where that is ordinary work (S9's
+        coverage flags are KOLONİ's own, no other work); else `line`, as it will run - so its
+        verdict, cache and a Run on its card are of one line.
+        The user's own line and an approved CI line are not judged when KOLONİ runs them - as
+        before this slice; an agent's `run_command` of the user's own line is, where it runs a
+        program an agent wrote (`_risk_judging`)."""
+        if run.yours or run.ci:
+            return "", None, None
+        judged = run.command if risk_judge.ordinary(run.command, npm_run=True) else line
+        reason, record = await self._risk_judged(
+            ctx, judged, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
+        )
+        return reason, record, self._parker(ctx, None)
+
     async def _risk_judged(
         self: "AgentRunner",
         ctx: Ctx,
@@ -755,7 +779,7 @@ class RiskJudgeMixin:
             project = project_of(session, conversation)
             if (
                 project is None
-                or not project.full_auto_judge
+                or not app_settings(session).full_auto_judge
                 or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
@@ -870,7 +894,7 @@ class RiskJudgeMixin:
         self: "AgentRunner", ctx: Ctx, why: str, record: dict | None
     ) -> tuple[str, dict | None]:
         """The judge's own "risky" (its model looked at the line: `looked`), where the project
-        refuses such a one (`Project.judge_risky`, read at each command): no card, its record's
+        refuses such a one (`AppSettings.judge_risky`, read at each command): no card, its record's
         verdict "refuse" - the command is not run and its agent is told so. Any other card stays
         one - KOLONİ's own before it was asked, or one the model gave no verdict for (fails
         closed: the user decides) -, and so does each once the turn's refusals, by all its agents,
@@ -882,8 +906,7 @@ class RiskJudgeMixin:
         if not (record and record["looked"] and record["verdict"] == "risky"):
             return why, record
         with self._factory() as session:
-            project = project_of(session, session.get_one(Conversation, ctx.cid))
-            if project is None or project.judge_risky != "refuse":
+            if app_settings(session).judge_risky != "refuse":
                 return why, record
             turn = session.execute(
                 select(Command.judged, Command.started_at)

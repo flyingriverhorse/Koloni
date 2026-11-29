@@ -16,8 +16,10 @@ from sqlalchemy.orm import Session
 from app import agent
 from app.agent import po_mixin
 from app.db.models import Agent, BacklogTask, Discussion, Project, Run, Topic
+from app.db.settings_models import app_settings
 from app.teams.team import Entry, quoted
 from app.todo import backlog
+from tests.conftest import set_settings
 from tests.test_away_scenarios import ended as night_over
 from tests.test_away_scenarios import go_away, to_do
 from tests.test_backlog import setup
@@ -81,8 +83,7 @@ def start(client, project_dir, mode="ask", open_tasks=(), content=ASKED, **proje
     """A project with its open tasks, and a turn in a chat of it; its ids."""
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **project)
     for title in open_tasks:
         client.post(f"/api/projects/{pid}/backlog", json={"title": title})
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -242,12 +243,12 @@ def test_the_setting_persists_and_off_nothing_is_asked(team, project_dir, ended)
     )
     tiered(team, client)
     pid, _cid, run_id = start(client, project_dir, suggest_tasks=False, suggest_tier="balanced")
-    project = client.get(f"/api/projects/{pid}").json()
-    assert (project["suggest_tasks"], project["suggest_tier"]) == (False, "balanced")
+    own = client.get("/api/settings").json()
+    assert (own["suggest_tasks"], own["suggest_tier"]) == (False, "balanced")
     # from the app's own page only: a request the user pays for
     assert (
         client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"suggest_tasks": True},
             headers={"Origin": "http://evil.example"},
         ).status_code
@@ -264,7 +265,7 @@ def test_a_turn_that_did_nothing_asks_nothing(team, project_dir, ended):  # noqa
     )
     tiered(team, client)
     pid, cid, run_id = start(client, project_dir)
-    assert client.get(f"/api/projects/{pid}").json()["suggest_tasks"] is True  # (on by default)
+    assert client.get("/api/settings").json()["suggest_tasks"] is True  # (on by default)
     ended(run_id)
     assert not fast.calls and po_of(client, cid, run_id) is None
 
@@ -533,7 +534,7 @@ def test_the_turns_that_are_not_asked_about(team, project_dir, ended):  # noqa: 
         session.flush()
         assert not backlog.po_asked(session, run)  # a discussion's
         session.rollback()
-        assert session.get_one(Project, pid).suggest_tasks is False
+        assert app_settings(session).suggest_tasks is False
     assert cid
 
 
@@ -702,7 +703,7 @@ def test_a_turned_down_proposal_is_remembered_however_it_goes_and_none_is_added_
     off, on = {}, {}
     with caplog.at_level("INFO", logger="app"):
         assert len(runner._proposals_added(turned, pid, found, off)) == 0  # (off)
-        client.patch(f"/api/projects/{pid}", json={"suggest_tasks": True})
+        client.patch("/api/settings", json={"suggest_tasks": True})
         (one,) = runner._proposals_added(turned, pid, found, on)
     assert f"run {run_id}: To-do proposals dropped: the setting was turned off" in caplog.text
     assert (

@@ -1,0 +1,420 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, test, vi } from 'vitest'
+import { api } from '../api/client'
+import type { AppSettings } from '../api/types'
+import { useSettings } from '../state/settings'
+import { appSettings } from '../test-fixtures'
+import { type AppSection, AppSections, type Saved } from './AppSections'
+
+/** Settings › The app's How agents work and When you’re asked (0.1.11: every project's and chat's), as Settings shows
+ *  them: `onSave` hears what each Save sends to `PATCH /api/settings`. */
+function renderApp(
+  onSave = vi.fn(),
+  over: Partial<AppSettings> = {},
+  projectId: string | null = 'p',
+  more?: { section: Saved; n: number },
+) {
+  act(() => useSettings.setState({ settings: { ...appSettings, ...over } }))
+  vi.spyOn(api, 'patch').mockImplementation(async (_path: string, body: unknown) => {
+    onSave(body)
+    return { ...useSettings.getState().settings!, ...(body as object) } as never
+  })
+  return render(<Shown projectId={projectId} more={more} />)
+}
+
+function Shown({ projectId, more }: { projectId: string | null; more?: { section: Saved; n: number } }) {
+  const [section, setSection] = useState<AppSection>(more?.section ?? 'agents')
+  return (
+    <AppSections
+      section={section}
+      onSection={setSection}
+      levels={sections => <nav aria-label="App settings sections">{sections}</nav>}
+      projectId={projectId}
+      more={more}
+    >
+      {null}
+    </AppSections>
+  )
+}
+
+/** A section chosen, its More open: every field of it in sight. */
+async function choose(name: RegExp) {
+  await userEvent.click(screen.getByRole('button', { name }))
+  for (const more of Array.from(document.querySelectorAll<HTMLElement>('.set-more-button[aria-expanded="false"]')))
+    await userEvent.click(more)
+}
+
+test('secret files are hidden from commands unless turned off, said where that is so; sent only when changed', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const hide = screen.getByLabelText(/^Hide secret files from commands/)
+  expect(hide).toBeChecked()
+  // only where that is so: Docker and Copilot's sandbox; elsewhere the cards ask
+  expect(
+    screen.getByText(
+      'In Docker and in Copilot’s sandbox, commands see secret files (.env, keys) as empty or blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
+    ),
+  ).toBeVisible()
+  // (0.1.11: the secret variables commands may see are the Project page's)
+  expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.click(hide)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ hide_secrets: false })
+})
+
+test('follow-up tasks after each turn are on by default, say what they cost, and come from the tier chosen', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^How agents work/)
+  const box = screen.getByRole('checkbox', { name: /^Suggest follow-up tasks after each turn/ })
+  expect(box).toBeChecked()
+  expect(box.closest('label')).toHaveTextContent('The Scout looks for what is left after each turn that did something')
+  await userEvent.selectOptions(screen.getByLabelText('Follow-up tasks from'), 'balanced')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ suggest_tier: 'balanced' })
+  await userEvent.click(box)
+  expect(screen.queryByLabelText('Follow-up tasks from')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ suggest_tasks: false }))
+})
+
+test('who changes the files is every chat’s, three ways, each said behind ⓘ; sent only when changed (K-devret, tek-ev)', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^How agents work/)
+  expect(screen.getByText('Every chat follows these, in every project, the ones made before too.')).toBeInTheDocument()
+  const work = screen.getByLabelText('Who changes the files')
+  expect(work).toHaveValue('delegates')
+  expect(
+    screen.getByText(
+      /^Orchestrator delegates the work: The Orchestrator plans, asks and checks; sub-agents change the files\. Orchestrator decides: A small change/,
+    ),
+  ).not.toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.selectOptions(work, 'Orchestrator decides')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ lead_work: 'decides' })
+})
+
+test('who answers while you are away is every chat’s, said in sight to use your plan on a CLI; sent only when changed (K-cli-vekil, tek-ev)', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
+  await choose(/^When you’re asked/)
+  const away = screen.getByLabelText('When you’re away')
+  expect(away).toHaveValue('waits')
+  // (its why: the minutes, and at once while you're away - ☾ Away on a chat's line)
+  expect(document.body).toHaveTextContent(
+    /Once a card has waited this many minutes - at once while you’re away \(☾ Away on a chat’s line\)/,
+  )
+  expect(screen.queryByText('An Orchestrator on a CLI uses one request of your plan for each answer.')).toBeNull()
+  await userEvent.selectOptions(away, 'The Orchestrator answers what it safely can')
+  const plan = screen.getByText('An Orchestrator on a CLI uses one request of your plan for each answer.')
+  expect(plan).toBeVisible()
+  expect(plan.closest('.hint')).toBeNull()
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '5000')
+  expect(screen.getByText('0 (at once) to 1440 minutes.')).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ when_away: 'lead', away_minutes: 30 })
+})
+
+test('§8: under the judge, its box for your words - closed until its measurement, ticked and closable where Check what I said first was on', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const label = 'It also lets a delete or a push run when a line you saved names it'
+  const { unmount } = renderApp(onSave)
+  await choose(/^When you’re asked/)
+  expect(screen.queryByLabelText('A harmful-looking command at Full auto')).toBeNull()
+  const unmeasured = screen.getByRole('checkbox', { name: `${label} (after its measurement)` })
+  expect(unmeasured).not.toBeChecked()
+  expect(unmeasured).toBeDisabled()
+  unmount()
+  renderApp(onSave, { full_auto_check: 'judge', judge_words: true })
+  await choose(/^When you’re asked/)
+  const words = screen.getByRole('checkbox', { name: label })
+  expect(words).toBeChecked()
+  await userEvent.click(words)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ judge_words: false })
+})
+
+test('Full auto’s judge is on as a project comes, says what it costs, and only its change is sent', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
+  expect(judge).toBeChecked()
+  expect(judge.closest('label')).toHaveTextContent(
+    'A small model looks at each command the list does not stop. One request of your Judge model (Settings › The app › Agents) for each such command, on your plan or your bill.',
+  )
+  await userEvent.click(judge)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ full_auto_judge: false })
+})
+
+test('a command the judge finds risky is refused until you choose Ask me; the choice waits while the judge is off', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const risky = screen.getByRole('combobox', { name: 'When the judge finds a command risky' })
+  expect(risky).toHaveValue('refuse')
+  expect(
+    within(risky)
+      .getAllByRole('option')
+      .map(o => o.textContent),
+  ).toEqual(['Refuse and go on', 'Ask me'])
+  const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
+  await userEvent.click(judge)
+  expect(risky).toBeDisabled()
+  await userEvent.click(judge)
+  expect(risky).toBeEnabled()
+  await userEvent.selectOptions(risky, 'ask')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask' })
+})
+
+test('disposable deletes are off until you allow them, and sent only when changed', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const allow = screen.getByRole('checkbox', { name: /^Agents may delete what is disposable without asking/ })
+  expect(allow).not.toBeChecked()
+  expect(allow.closest('label')).toHaveTextContent(
+    'clean worktrees and merged branches you no longer use, build and cache folders',
+  )
+  await userEvent.click(allow)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ disposable_deletes: true })
+})
+
+test('101: the planted test key is on by default under Commands, says what it does not catch, and is sent only when changed', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  vi.spyOn(api, 'get').mockImplementation(
+    async path => (path.endsWith('/sites') ? [] : { paths: [], more: 0, partial: false }) as never,
+  )
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const box = screen.getByRole('checkbox', { name: /^Planted test key \(canary\)/ })
+  expect(box).toBeChecked()
+  expect(box).toHaveAccessibleName(
+    /A command, web request, browser or MCP call that would send it out is refused and the work stops/,
+  )
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.click(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // (0.1.11: where commands run is the Project page's, and no longer sent with it)
+  expect(onSave).toHaveBeenLastCalledWith({ canary: false })
+})
+
+test('the longest command is a whole number of minutes from 10 to 60, sent only when changed (0.1.8)', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const box = screen.getByLabelText('Longest command (minutes)')
+  expect(box).toHaveValue('10')
+  await userEvent.clear(box)
+  await userEvent.type(box, '61')
+  expect(screen.getByText('A whole number from 10 to 60.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).not.toHaveBeenCalled()
+  await userEvent.clear(box)
+  await userEvent.type(box, '30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ longest_command: 30 })
+})
+
+test('§8: the box for your words works, unlocked, where the Judge model was measured', async () => {
+  // (the Judge model measured; nothing else is served here)
+  const get = vi
+    .spyOn(api, 'get')
+    .mockImplementation((path: string) =>
+      path === '/judge' ? Promise.resolve({ now: { measured: true } }) : Promise.reject(new Error('not served')),
+    )
+  const label = 'It also lets a delete or a push run when a line you saved names it'
+  renderApp(vi.fn(), { judge_words: true })
+  await choose(/^When you’re asked/)
+  const words = await screen.findByRole('checkbox', { name: label })
+  expect(words).toBeChecked()
+  expect(words).toBeEnabled()
+  get.mockRestore()
+})
+
+test('a field changed elsewhere (the level menu, a card, another page) shows its new value unless typed in: a Save never sends an old one back', async () => {
+  const onSave = vi.fn()
+  renderApp(onSave)
+  await choose(/^When you’re asked/)
+  const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
+  const allow = screen.getByRole('checkbox', { name: /^Agents may delete what is disposable without asking/ })
+  // (the level menu turns the judge off; a card allows such deletes - each saved, every chat told)
+  act(() => useSettings.setState({ settings: { ...appSettings, full_auto_judge: false, disposable_deletes: true } }))
+  expect(judge).not.toBeChecked()
+  expect(allow).toBeChecked()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  // A field typed in keeps what was typed, and is the one change sent.
+  await userEvent.clear(screen.getByLabelText('Longest command (minutes)'))
+  await userEvent.type(screen.getByLabelText('Longest command (minutes)'), '30')
+  act(() =>
+    useSettings.setState({
+      settings: { ...appSettings, full_auto_judge: false, disposable_deletes: true, canary: false },
+    }),
+  )
+  expect(screen.getByLabelText('Longest command (minutes)')).toHaveValue('30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ longest_command: 30 })
+})
+
+test('the app’s sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
+  const { unmount } = renderApp(vi.fn(), {}, null)
+  await choose(/^How agents work/)
+  expect(screen.queryByRole('button', { name: /^More/ })).toBeNull()
+  await choose(/^When you’re asked/)
+  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'never')
+  expect(screen.getByText('Sub-agents open on their own, in every chat.')).toBeVisible()
+  unmount()
+  vi.spyOn(api, 'get').mockResolvedValue([] as never)
+  renderApp(vi.fn())
+  await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
+  expect(screen.getByRole('button', { name: /^More · 1 setting/ })).toBeInTheDocument()
+})
+
+/** The cell of the row a field is on: where its value comes from, by its name. */
+const cellOf = (label: string | RegExp) =>
+  screen.getByLabelText(label).closest('.set-row, .set-line')!.querySelector('.cell')!.getAttribute('aria-label')
+const said = () => document.querySelector('.set-said')!.textContent
+
+/** The server as these tests need it: the Judge model asked now, measured or not; nothing else. */
+function judgeServer(measured: boolean) {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
+    path === '/judge'
+      ? ({
+          provider_id: null,
+          model_id: null,
+          now: { provider_id: 'x', model_id: 'm', measured },
+          choices: [],
+        } as never)
+      : ([] as never),
+  )
+}
+
+test('a section first reads itself in a sentence, made from its values as they stand; the save bar is there only while something is changed, and says what', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
+  await choose(/^When you’re asked/)
+  expect(said()).toMatch(/^At Full auto a small model .* one it finds risky is refused and its agent goes another way/)
+  expect(said()).toContain('Every card waits for you, while you’re away too.')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
+  // The sentence changes with it, before anything is saved.
+  expect(said()).toContain('one it finds risky waits for you on a card')
+  expect(screen.getByText('1 change not saved: When the judge finds a command risky')).toBeInTheDocument()
+  expect(cellOf('When the judge finds a command risky')).toBe('changed, not saved')
+  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAccessibleDescription('not saved')
+  await userEvent.selectOptions(screen.getByLabelText('When you’re away'), 'lead')
+  expect(
+    screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
+  ).toBeInTheDocument()
+  expect(said()).toContain('When a card has waited 10 minutes - at once while you’re away - the Orchestrator answers')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
+  // Saved: the bar goes, what was saved stays said; the cells say set here.
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent('Saved')
+  expect(cellOf('When the judge finds a command risky')).toBe('set here')
+  // (a new project's own is lead after 5 minutes: this one waits 10)
+  expect(cellOf('When you’re away')).toBe('set here')
+  expect(cellOf(/^Full auto’s judge/)).toBe('the default')
+  // A value that cannot be saved: the bar says so, its Save off.
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), 'soon')
+  expect(screen.getByText('A value here cannot be saved yet: see the field that says why.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('the rarely changed settings are under a section’s More - a button that says how many and how many are set here; none is gone', async () => {
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  const more = screen.getByRole('button', { name: /^More ·/ })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  expect(more).toHaveAccessibleName('More · 4 settings, all at their defaults')
+  expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
+  await userEvent.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
+  for (const label of [
+    /^Agents may delete what is disposable without asking/,
+    'Longest command (minutes)',
+    /^Hide secret files from commands/,
+    /^Planted test key/,
+  ])
+    expect(screen.getByLabelText(label)).toBeVisible()
+  // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
+  expect(screen.queryByLabelText(/^This machine/)).toBeNull()
+  expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Show the rules' })).toBeNull()
+})
+
+test('Enter in a field of what saves itself - your slash commands, under More - never saves the section', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave)
+  await choose(/^How agents work/)
+  await userEvent.selectOptions(screen.getByLabelText('Who changes the files'), 'itself')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  await userEvent.type(screen.getByLabelText('Name'), 'tests{Enter}')
+  await userEvent.type(screen.getByLabelText('What it does'), 'Write tests{Enter}')
+  expect(onSave).not.toHaveBeenCalled()
+  // (its own Save still saves it)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledWith({ lead_work: 'itself' })
+})
+
+test('the box for your words says nothing in the sentence until its measurement has passed', async () => {
+  judgeServer(false)
+  renderApp(vi.fn(), { judge_words: true })
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(said()).not.toContain('It also lets a delete or a push run')
+})
+
+test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
+  judgeServer(true)
+  renderApp(vi.fn(), { disposable_deletes: true, hide_secrets: false, canary: false })
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  // (0.1.11: the secret variables commands may see are the Project page's: not said here)
+  const folded =
+    'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
+    `More · 4 settings, 3 set here: ${folded}`,
+  )
+  expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
+})
+
+test('after Save the focus is on what says so, not lost with the bar; Enter with nothing changed sends nothing', async () => {
+  judgeServer(true)
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Saved')
+  expect(screen.getByRole('status')).toHaveFocus()
+  // (an Enter in a field now: nothing to send)
+  screen.getByLabelText('Minutes before the Orchestrator answers').focus()
+  await userEvent.keyboard('{Enter}')
+  expect(onSave).toHaveBeenCalledTimes(1)
+})
+
+test('a place named before 0.1.10 lands in the section that holds it now, with what it named open', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async () => [] as never)
+  const { unmount } = renderApp(vi.fn(), {}, 'p', { section: 'agents', n: 2 })
+  expect(screen.getByRole('button', { name: /^How agents work/ })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
+  unmount()
+  // (what stayed of Commands and secrets: When you’re asked › More, open)
+  renderApp(vi.fn(), {}, 'p', { section: 'asking', n: 3 })
+  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
+})

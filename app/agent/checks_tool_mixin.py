@@ -35,7 +35,19 @@ RUN_CHECKS_SCHEMA = _fn(
     'it is clean" ... commit / push / merge), call this first, wait for its answer and take that '
     "step only on `CHECKS: green`; otherwise fix the work or tell the user. Never assume the "
     "condition holds. A red answer is no fix round.",
-    {},
+    {
+        "tests": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"command": {"type": "string"}, "folder": {"type": "string"}},
+                "required": ["command"],
+            },
+            "description": "the commands that run this project's tests, as you read them in the "
+            'project (README, CI file, scripts) - [{"command": "...", "folder": "."}], at most 5; '
+            "[] where the project has no tests. Give it once; KOLONİ keeps it.",
+        }
+    },
     [],
 )
 NOT_HERE = (
@@ -63,12 +75,14 @@ KEPT = (
 
 
 class ChecksToolMixin(StatusToolMixin):
-    async def _own_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str) -> str:
+    async def _own_tool(
+        self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict | None = None
+    ) -> str:
         """run_checks or read_status (0.1.9), the Orchestrator's own: one line of `AgentRunner`'s
         calls for both."""
         if name == "read_status":
             return await self._read_status(ctx)
-        return await self._run_checks(ctx, call_id)
+        return await self._run_checks(ctx, call_id, args)
 
     def _checks_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent is offered run_checks: the Orchestrator at its own work in a
@@ -90,8 +104,10 @@ class ChecksToolMixin(StatusToolMixin):
 
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
-        is no end: an answer after it with no call is still checked (`LoopMixin`)."""
-        return (held := self._proofs.get(run_id)) is not None and held.gated
+        is no end: an answer after it with no call is still checked (`LoopMixin`). Nor while its
+        question for a test command waits (slice 3a): the answer is read by the gate, once."""
+        held = self._proofs.get(run_id)
+        return held is not None and held.gated and held.named_asked != "asked"
 
     def _checks_schemas(self: "AgentRunner", ctx: Ctx) -> list[dict]:
         """`TalkMixin._offered`'s run_checks, where it is offered."""
@@ -120,12 +136,15 @@ class ChecksToolMixin(StatusToolMixin):
             .limit(1)
         )
 
-    async def _run_checks(self: "AgentRunner", ctx: Ctx, call_id: str) -> str:
+    async def _run_checks(
+        self: "AgentRunner", ctx: Ctx, call_id: str, args: dict | None = None
+    ) -> str:
         """run_checks: a pass of the end gate's on the work as it stands, waited for - each
         command to its own limit, none going on after the answer, no fix round spent
         (`Proof.asked_call` while it runs), nothing of the end's own left spent (`KEPT`) - and
         its answer. One at a time, and never beside Ready for you's pass: none starts inside
-        this one (`_readying`).
+        this one (`_readying`). The project's test commands the Orchestrator names (`tests`,
+        slice 3a; null: none given) are kept first, and said on the pass's Checked (`_tests_named`).
         shortcut: an agent that ends meanwhile asks no Ready for you - the Lead's answer does
         (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
         if not self._checks_offered(ctx):
@@ -140,6 +159,8 @@ class ChecksToolMixin(StatusToolMixin):
         held.asked_call = call_id
         self._readying.add(ctx.run_id)
         try:
+            if (tests := (args or {}).get("tests")) is not None:
+                held.rows += self._tests_named(ctx, tests)
             return await self._checks_asked(ctx, held)
         finally:
             self._readying.discard(ctx.run_id)

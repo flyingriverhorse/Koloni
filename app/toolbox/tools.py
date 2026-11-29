@@ -1492,13 +1492,13 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         raise ToolError(f"file system error: {exc.strerror or exc}") from None
 
 
-# MAX_TIMEOUT: the longest command where the project says no more (0.1.8: `longest_command`).
+# MAX_TIMEOUT: the longest command where nothing says more (0.1.8: `longest_command`).
 DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
 
 
 def capped(schema: dict, cap: int) -> dict:
-    """run_command's schema with this project's longest command, in seconds, as its timeout's
-    most - the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
+    """run_command's schema with the app's longest command, in seconds, as its timeout's most -
+    the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
     if cap == MAX_TIMEOUT:
         return schema
     told = json.loads(json.dumps(schema))
@@ -1522,7 +1522,7 @@ class PlannedCommand:
 
 def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCommand:
     """Check a run_command call's arguments without running anything. `cap`: its longest, in
-    seconds - the project's (`app.shell.command_runner.longest_seconds`)."""
+    seconds - the app's (`app.shell.command_runner.longest_seconds`)."""
     command = _str(args, "command").strip()
     if not command:
         raise ToolError("command is empty")
@@ -1533,9 +1533,9 @@ def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCo
         raise ToolError("argument timeout_seconds must be an integer")
     if not 1 <= timeout <= cap:
         raise ToolError(
-            f"timeout_seconds must be between 1 and {cap}, this project's longest command"
+            f"timeout_seconds must be between 1 and {cap}, the longest a command may take"
             + (
-                f": the user can raise it in its settings, up to {most}"
+                f": the user can raise it in Settings › The app, up to {most}"
                 if cap < (most := LONGEST_COMMAND[1] * 60)
                 else ""
             )

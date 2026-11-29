@@ -49,12 +49,12 @@ interface Props {
   planFirst: boolean
   /** Turn Plan first on or off; without it there is no conversation to set it on. */
   onPlanFirst?: (on: boolean) => void
-  /** 0.1.9: Full auto's judge, the project's - and its setter, none in a plain chat. */
+  /** 0.1.9: Full auto's judge, the app's (0.1.11: every project's) - and its setter, none in a plain chat. */
   judge?: boolean
   onJudge?: (on: boolean) => void
   /** §8: what the judge does with your words - its box off, on, or on but not until its measurement. */
   judgeWords?: JudgeWords
-  /** What it does with a command it finds risky, the project's (Settings › This project › When you’re asked). */
+  /** What it does with a command it finds risky, the app's (Settings › The app › When you’re asked). */
   judgeRisky?: JudgeRisky
   /** S10: Check after a change for this chat; without it (a plain chat, nothing to check) no switch. */
   checks?: Checks
@@ -137,8 +137,8 @@ function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode; che
   )
 }
 
-/** Under the levels, the project's own switch at Full auto: its judge (0.1.9; Check what I said first is its question
- *  since §8) - none without its setter (a plain chat). */
+/** Under the levels, the switch at Full auto: the judge (0.1.9; Check what I said first is its question since §8) -
+ *  the app's since 0.1.11, so it says it changes every project; none without its setter (a plain chat). */
 function ProjectSwitches(p: {
   id: string
   judge: boolean
@@ -153,7 +153,7 @@ function ProjectSwitches(p: {
     <SwitchRow
       id={`${p.id}-judge`}
       name="Full auto’s judge"
-      says={judgeSays(measured ? 'on' : p.words, p.risky)}
+      says={`${judgeSays(measured ? 'on' : p.words, p.risky)} On or off, in every project.`}
       on={p.judge}
       onChange={p.onJudge}
     />

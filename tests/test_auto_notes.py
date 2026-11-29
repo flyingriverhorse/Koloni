@@ -16,6 +16,7 @@ from app import memory as kept
 from app.db.models import Memory, OwnRequest, Project
 from app.llm.model_client import ModelUnavailable
 from app.memory import earlier
+from tests.conftest import set_settings
 from tests.test_chat_flow import text
 from tests.test_earlier import a_turn, db  # noqa: F401  (a fixture)
 from tests.test_recall_scenarios import NOTES, memory, project, turn
@@ -407,10 +408,7 @@ def test_a_note_made_with_nobody_watching_says_so(noting):
 def on(team, client, project_dir, **settings):  # noqa: F811
     tiered(team, client)
     pid = project(client, project_dir)
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"auto_notes": True, **settings}).status_code
-        == 200
-    )
+    set_settings(client, pid, auto_notes=True, **settings)
     return pid
 
 

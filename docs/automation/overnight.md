@@ -72,9 +72,9 @@ Each starts in a new chat named after it, its first message the task and what ma
 works in a copy of the project of its own.
 
 - **Level and model:** the job's chat has the model and the permission level of the chat you went away
-  from (the Away panel says which). Its other settings are the project's, as in any chat:
-  who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
-  **Check what I said first** works in the project (Full auto's judge's box for your words), the
+  from (the Away panel says which). Its other settings are the app's, as in any chat
+  (Settings › The app): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
+  **Check what I said first** works (Full auto's judge's box for your words, the app's), the
   Orchestrator may run, by your own written words, a command the night would otherwise wait for you on.
   A job's push of its own branch is read by a question of its own ([below](#in-a-git-repository-each-job-on-its-own-branch)),
   with no box.
@@ -145,11 +145,11 @@ every job:
   as your **Judge model** (Settings › The app › Agents)
   or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
   never reads them. No box needs ticking: **Check what I said first** is the day's question, and
-  still waits for its own measurement (a project where you had it on before 0.1.9 reads your words
-  for the night too, as it did). Where no such model may read them, nothing is asked and the push
+  still waits for its own measurement (the old choice "judge", taken before 0.1.9, counts only where every project had it; there it reads
+  your words for the night too, as it did). Where no such model may read them, nothing is asked and the push
   waits; the job's chat says "no judge model may read your words for this: that needs a model that
   passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
-  words in this project (Full auto's judge is off)". With no judge model that may be asked just then
+  words (Full auto's judge is off)". With no judge model that may be asked just then
   (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
   nothing else reads your words for it. What changes while it reads (its request may take up to 90
   seconds on a CLI) - a task you edit, a rule or a preference you save, the turn you went away on
@@ -253,7 +253,8 @@ its jobs started, with a link back to their report.
   command the list does not stop is first looked at by a small model, reading the chat you went away
   from: one it finds risky is parked for you with its sentence, "KOLONİ's judge: …", and the job goes
   on. (In a chat you watch it is refused unless you chose **Ask me**; while you're away it is always
-  parked.)
+  parked.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator
+  named, one KOLONİ saved or guessed (since 0.1.11).
 
 ## Questions and approvals
 
@@ -282,11 +283,17 @@ agents or are secret, the web, secrets, folders, another model that may cost mon
 skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
-card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are never
-parked. While you're away the project's tests - your own command, one KOLONİ saved or one it
-guessed - run with no card of your level, as at Full auto, while the night runs (after it, a
-job's test run asks as in a turn you watch); a line that asks at every level, and below Full auto
-one whose program an agent wrote, still waits for you ([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
+card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are not
+parked - but its test line that is not your own (one the Orchestrator named, one KOLONİ saved or
+guessed) is, since 0.1.11, as an agent's command: where it asks at every level (it deletes, sends
+something off the machine, hands a command to a shell), at Full auto where the judge finds it
+risky, and - for a line the Orchestrator named that is no ordinary work (anything but `python -m
+pytest -q`, `npm test` and the like) - below Full auto as well. While you're away the project's
+tests - your own command, one KOLONİ saved or one it guessed, and a named line that is ordinary
+work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
+test run asks as in a turn you watch); your own command's line that asks at every level, and below
+Full auto one whose program an agent wrote, still waits for you
+([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
 you**.
 
 ## Step limits while away

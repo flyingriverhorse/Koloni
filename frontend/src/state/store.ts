@@ -106,6 +106,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
+import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -452,7 +453,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   decidePlan(runId: string, decision: 'approve' | 'reject', text?: string, overBudget?: boolean): Promise<void>
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
-  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in the project (a disposable one),
+  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in every project (a disposable one),
    *  run once and not ask about the line again here (Full auto's judge's card) or reject a waiting command. */
   decideCommand(commandId: string, decision: 'once' | 'always' | 'disposable' | 'line' | 'reject'): Promise<void>
   removeRule(ruleId: string): Promise<void>
@@ -689,6 +690,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
   /** CL-316: what KOLONİ saved of a project (its test command) shows in Settings at once - the project is read again. */
   function readProjectOn(type: string, payload: unknown) {
+    if (type === 'settings.changed') settingsTold(payload) // (0.1.11: the app's, every chat is told)
     if (type !== 'project.changed') return
     const id = (payload as { project_id: string }).project_id
     void api.get<Project>(`/projects/${id}`).then(
@@ -1915,12 +1917,8 @@ export const useApp = create<AppStore>()((set, get) => {
           disposable: decision === 'disposable',
           ...(decision === 'line' && { remember_line: true }),
         })
-      // (Its project allows such deletes now: no later card offers it again.)
-      if (decision === 'disposable')
-        void api.get<Project[]>('/projects').then(
-          projects => set({ projects }),
-          () => {},
-        )
+      // (The app allows such deletes now, in every project: no later card offers it again.)
+      if (decision === 'disposable') void loadSettings().catch(() => {})
     },
 
     async removeRule(ruleId) {

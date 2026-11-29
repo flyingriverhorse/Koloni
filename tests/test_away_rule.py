@@ -56,7 +56,7 @@ def test_a_to_do_tasks_question_is_decided_after_the_projects_minutes(make_clien
     pid, _ = setup(client, project_dir, "sort the list")
     assert (
         client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"when_away": "lead", "away_minutes": 10, "spawn_approval": "never"},
         ).status_code
         == 200

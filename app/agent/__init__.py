@@ -335,11 +335,11 @@ from app.db.models import (
     Run,
     Team,
     ToolCall,
-    lead_work_of,
     now,
     project_of,
     settings_of,
 )
+from app.db.settings_models import app_settings
 from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
@@ -378,7 +378,6 @@ from app.shell.commands import (
     copy_reason,
     hide_keys,
     installs,
-    is_allowed,
     plain,
     rules_here,
     sends_canary,
@@ -483,6 +482,7 @@ NEW_CONVERSATION = "New conversation"
 LEAD_FOR_USER = "The Orchestrator, for the user {how},"
 # The tools that send something out, where 101's key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
+CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
 # K-fikir-okunmamis: an agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
@@ -1155,7 +1155,7 @@ class AgentRunner(
         session_factory,
         bus,
         providers: Providers,
-        executors: Callable[[str, Project], Executor] | None = None,
+        executors: Callable[[str, Project, bool], Executor] | None = None,
     ):
         self.settings = settings
         project_view.RUNTIME = settings.runtime_root  # (not walked for standing files)
@@ -1215,7 +1215,7 @@ class AgentRunner(
         self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
         # run id -> {name: value} given on those cards: in memory only, until the turn ends.
         self._secrets_given: dict[str, dict[str, str]] = {}
-        # run id -> its planted test key (101), where its project has one: as a given secret is.
+        # run id -> its planted test key (101), where the app plants one: as a given secret is.
         self._canaries: dict[str, str] = {}
         # agent id -> {folder: "read" or "write"} given on an ask_folder card "This time":
         # that agent's only, never the chat's, until its turn ends (slice 86b).
@@ -1683,7 +1683,7 @@ class AgentRunner(
             session_factory,
             bus,
             executors
-            or (lambda location, project: executor_for(location, project, settings.runtime_root)),
+            or (lambda at, project, hide: executor_for(at, project, settings.runtime_root, hide)),
             self._update_run,
         )
         # B-357: a yes in a turn taken on a message waited for that turn's own lock - "approved",
@@ -1912,7 +1912,7 @@ class AgentRunner(
                 session.refresh(conversation)
                 gone_out = conversation_out(conversation)
             cid = t.cid = conversation.id
-            if project is not None and project.canary:
+            if project is not None and app_settings(session).canary:
                 # 101: made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
                 raw.read_again()
@@ -2018,8 +2018,7 @@ class AgentRunner(
             delegates = (
                 project is not None
                 and "spawn_agent" in lead_tools
-                and lead_work_of(session, session.get_one(Conversation, run.conversation_id))
-                == "delegates"
+                and app_settings(session).lead_work == "delegates"
             )
             lead_tools = [tool for tool in lead_tools if tool in PLAN_TOOLS]
             plan = f"{PLAN_TURN} {PLAN_DELEGATES}" if delegates else PLAN_TURN
@@ -4346,7 +4345,7 @@ class AgentRunner(
         """Run the test on a Take in card: the user's click is the command's leave - it runs, and
         they are asked again with what it said. (Not without their word on what clashes.)"""
         if check and not unchosen(list(files.values()), choices):
-            # (what it runs now: the copy as it is - the click is the leave)
+            # (what it runs now: the copy as it is - the click is the leave, not the judge's card)
             owns, _check = await self._own_check(ctx, copy)
             await self._check(ctx, copy, files, check, choices, merge_id, owns, leave=True)
 
@@ -4380,7 +4379,7 @@ class AgentRunner(
             root = Path(project.root_path)
 
         def kept(folder: str, one: dict) -> proof.TestRun:
-            mine = bool(one.get("always")) or is_allowed(one["command"], rules)
+            mine = test_found.saved_yours(one, rules)  # (slice 3a: a named one is not)
             return proof.TestRun(one["command"], folder, mine, saved=True)
 
         runs = [
@@ -4394,7 +4393,7 @@ class AgentRunner(
         if listed is None:
             listed = [path for path, _kind, _state in copy.changes(base, names)]
         paths = [path for path in listed if (copy.root / path).is_file()]
-        return proof_related.own_tests(runs, paths, copy.root, root)
+        return proof_related.own_tests([one for one in runs if one.command], paths, copy.root, root)
 
     async def _own_check(
         self, ctx: Ctx, copy: copies.Copy, listed: list[str] | None = None
@@ -4654,13 +4653,15 @@ class AgentRunner(
         code, output, said, empty = 0, "", "", []
         for one in owns:
             run = one.run
+            judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
             ran, out, said, _ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                gated="run" if leave else "ask",
+                gated="run" if leave and not judged[0] else "ask",  # (the judge's card holds)
                 cwd=run.cwd,
+                judged=judged,
             )
             output += out
             if _nothing_ran(run.command, ran, out):
@@ -4814,6 +4815,7 @@ class AgentRunner(
         env: Mapping[str, str] | None = None,
         over: Callable[[], bool] | None = None,
         keep_running: bool = False,
+        judged: tuple[str, dict | None, Callable[[str], Awaitable[str]] | None] = ("", None, None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, with the check's time limit
@@ -4828,23 +4830,23 @@ class AgentRunner(
         (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit (None: the
-        project's longest); `where`: as `commands.run`'s, given the run's arguments, which it
+        app's longest); `where`: as `commands.run`'s, given the run's arguments, which it
         may change (its time limit) - awaited once it may start; `env`: what its environment gets
         besides (S6: KOLONİ's test runs, their processes). `over` (S6, KOLONİ's test runs):
         whether its turn is over for it by its end (it went on after the answer) - what it wrote
         of standing files is then taken back with no card, the finished turn untouched; and,
         given at all, what recorded changes wrote there since it started stands
-        (`_written_since`): never theirs to take back. Its exit
-        code (None but where it ran to its end), what it wrote, what the run said of it, and how
-        its record ended (None: no record - it never started). A ToolError, or Stop, reaches the
-        caller."""
+        (`_written_since`): never theirs to take back. `judged`: `_tests_judged`'s reason (a
+        card at every level), record and park. Its exit code (None but where it ran to its end),
+        what it wrote, what the run said of it, and how its record ended (None: no record - it
+        never started). A ToolError, or Stop, reaches the caller."""
         if kept := self._keeps_out(ctx, command=command, what=f"run {command}"):
             raise _GateRefused(kept)
         in_copy = ws.root != Path(ctx.folder).resolve()
         why = (
             (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, cwd) if in_copy else "")
             or self._branch_asks(ctx, command, in_copy)
-            or (self._night_asks(ctx, command, None, str(ws.root)))
+            or (self._night_asks(ctx, command, None, str(ws.root)) or judged[0])
         )
         asks = bool(why) and (ask or gated == "ask")
         if why and not asks and gated != "run":
@@ -4883,6 +4885,8 @@ class AgentRunner(
                 once=once,
                 where=(lambda: where(args)) if where else None,
                 env=env,
+                judgement=judged[1],
+                park=judged[2],
             )
             ran = True
         finally:
@@ -5408,7 +5412,7 @@ class AgentRunner(
         return self._leads.get(ctx.agent_id, tuple(ctx.tools))
 
     def _lead_work(self, ctx: Ctx) -> str:
-        """Who changes the files (`lead_work_of`), for a Lead that can hand work on:
+        """Who changes the files (the app's `lead_work`), for a Lead that can hand work on:
         it may open sub-agents. Any other agent: "itself". Read each time: what the user switches
         applies at the next step. (Never a side of a comparison's: it opens no sub-agent, and
         the model compared does the work itself - `NOT_IN_A_SIDE`.)"""
@@ -5416,8 +5420,7 @@ class AgentRunner(
         if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
             return "itself"
         with self._factory() as session:
-            conversation = session.get(Conversation, ctx.cid)
-            return lead_work_of(session, conversation) if conversation else "itself"
+            return app_settings(session).lead_work
 
     def _hands_code(self, ctx: Ctx) -> bool:
         """Whether this is a Lead that hands every change to files to a sub-agent (slice 48)."""
@@ -5729,7 +5732,7 @@ class AgentRunner(
         """Coordination §4: what of a delete is disposable (`disposable.what`) - run in `cwd` of
         `root` (the project, or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's
         own command's by default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and
-        whether it goes without a card (`allowed`): the project allows such deletes, the chat is
+        whether it goes without a card (`allowed`): the app's settings allow them, the chat is
         at Auto-edit or Full auto, and the user watches the turn - not a side of a comparison, a
         To-do task's, a job while they are away. None for no such delete, or where it runs is not
         known (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
@@ -5760,10 +5763,11 @@ class AgentRunner(
             return None
         with self._factory() as session:
             project = self._project(session, ctx.cid)
+            on = app_settings(session).disposable_deletes
             mode = session.get_one(Conversation, ctx.cid).permission_mode
         allowed = (
             project is not None
-            and project.disposable_deletes
+            and on
             and mode in ("auto_edit", "full_auto")
             and not {ctx.run_id} & ({*self._sides} | {*self._away_jobs})
         )
@@ -6063,7 +6067,7 @@ class AgentRunner(
         if request.name == "recall_output":
             status, output = "succeeded", self._recall_output(ctx, args)
         elif request.name in ("run_checks", "read_status"):  # (0.1.9: the Orchestrator's own)
-            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name)
+            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name, args)
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
         elif request.name in AT_WORK_TOOLS:  # (0.1.11: beside the turn's agents)
@@ -6104,13 +6108,12 @@ class AgentRunner(
         args = parse_arguments(request.arguments)
         self._review_refuses(ctx, request.name)  # (S3: KOLONİ's Reviewer only reads)
         # 101: before anything is asked or run. (Its output is not looked at: reading the
-        # environment is no sending out, and the key is hidden there as any secret is.)
+        # environment is no sending out, and the key is hidden there as any secret is.) Slice 3a:
+        # the test lines run_checks is told are commands KOLONİ will run - read as one.
         if (
             (canary := self._canaries.get(run_id))
-            and (request.name in CANARY_WATCHED or "__" in request.name)
-            and sends_canary(
-                request.arguments, canary, request.name in ("run_command", "run_skill_script")
-            )
+            and (request.name in CANARY_WATCHED | CANARY_COMMANDS or "__" in request.name)
+            and sends_canary(request.arguments, canary, request.name in CANARY_COMMANDS)
         ):
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)

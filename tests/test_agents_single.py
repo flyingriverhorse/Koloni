@@ -60,11 +60,11 @@ def test_a_plain_turn_has_one_lead_agent_that_owns_its_records(make_client, wait
     assert snap["commands"][0]["agent_id"] == agent["id"]
     assert snap["file_changes"][0]["agent_id"] == agent["id"]
     assert snap["channel_messages"] == []
-    conversation = snap["conversation"]
+    project = client.get("/api/projects").json()[0]
     assert (
-        conversation["spawn_approval"],
-        conversation["spawn_max_depth"],
-        conversation["spawn_max_agents"],
+        client.get("/api/settings").json()["spawn_approval"],
+        project["spawn_max_depth"],
+        project["spawn_max_agents"],
     ) == ("auto", 2, 6)
 
 
@@ -187,8 +187,9 @@ def test_slice_2_data_is_carried_onto_lead_agents(tmp_path):
             conn.execute(f"SELECT agent_id FROM {table}").fetchone()[0]
             for table in ("tool_calls", "commands", "file_changes")
         ]
+        # (0.1.11: when a sub-agent asks is the app's - 0200 took the chat's own copy)
         spawn = conn.execute(
-            "SELECT spawn_approval, spawn_max_depth, spawn_max_agents FROM conversations"
+            "SELECT spawn_max_depth, spawn_max_agents FROM conversations"
         ).fetchone()
     assert set(agents) == {"r1", "r2"}  # a turn that never started has no agent
     lead = agents["r1"]
@@ -196,7 +197,7 @@ def test_slice_2_data_is_carried_onto_lead_agents(tmp_path):
     assert agents["r2"][3] == "failed"
     assert owner == {"ur1": None, "ur2": None, "ur3": None, "a1": lead[0]}
     assert others == [lead[0]] * 3
-    assert spawn == ("auto", 2, 6)
+    assert spawn == (2, 6)
     # an old turn's agent had the six tools of its day, not the ones added since
     assert lead_tools == [
         "list_dir",

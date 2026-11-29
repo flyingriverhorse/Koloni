@@ -155,7 +155,7 @@ def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, w
     statuses = command_statuses(client)
     pid, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert client.get(f"/api/projects/{pid}").json()["judge_risky"] == "refuse"
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and refused["ended_at"] and not refused["danger"]
@@ -351,8 +351,7 @@ def test_with_the_switch_off_the_judge_is_never_asked(judging, wait_run, project
     client, _lead, judge, executor = judging(
         [cmd("python gen.py"), text("done")], [said("risky")], [Script([])]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -369,9 +368,7 @@ def test_the_switch_is_read_at_each_command(judging, wait_run, project_dir, gate
     )
     pid, cid, run_id = go(client, project_dir)
     gate.wait_partial()
-    assert client.patch(
-        f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN
-    ).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
@@ -656,7 +653,7 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
         [cmd("python gen.py"), text("task done")], [said("risky", "Not asked for.")], []
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    ask_me = client.patch(f"/api/projects/{pid}", json={"judge_risky": "ask"}, headers=OWN)
+    ask_me = client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN)
     assert ask_me.is_success
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(
@@ -694,7 +691,7 @@ def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
     pid, cid, run_id = go(client, project_dir, "do one and two while I sleep")
     # (the Orchestrator answers what it may for the user while they are away - never a command's
     # card: the judge's waits for them)
-    assert client.get(f"/api/projects/{pid}").json()["when_away"] == "lead"
+    assert client.get("/api/settings").json()["when_away"] == "lead"
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
@@ -783,13 +780,19 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
     # W7: what `npm test` and `npm run x` run is package.json's
     steps = [write("package.json", '{"scripts": {"test": "node x.js"}}')] if wrote else []
     client, _lead, judge, _executor = judging(
-        [*steps, cmd(line), text("done")], [said("fine")], [Script([])]
+        [*steps, cmd(line), text("done")], [said("fine")] * 2, [Script([])] * 2
     )
     _, cid, run_id = go(client, project_dir)
-    # (KOLONİ's own check after the change runs too: its command is not the agent's)
-    (ran,) = [one for one in wait_run(client, cid, run_id)["commands"] if one["command"] == line]
-    asked_of = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    assert ran["status"] == "exited" and len(asked_of) == int(wrote)
+    # (KOLONİ's own check after the change runs too - slice 3a: its guessed `npm test`, over a
+    # package.json an agent wrote, is judged after the agent's line; once a turn for one line)
+    snap = wait_run(client, cid, run_id)
+    (ran,) = [one for one in snap["commands"] if one["command"] == line]
+    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+    mine = [one for one in asked if f'"command": "{line}"' in one]
+    assert ran["status"] == "exited" and len(mine) == int(wrote) and asked[: len(mine)] == mine
+    assert len(asked) == int(wrote) * (1 if line == "npm test" else 2), asked
+    said_ = [m for m in snap["messages"] if m["role"] == "checked"]
+    assert snap["runs"][0]["status"] == "completed" and (said_ or not wrote), snap["runs"]
 
 
 def test_a_secret_in_the_command_or_the_agents_program_is_masked_before_the_judge(

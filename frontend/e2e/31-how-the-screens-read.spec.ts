@@ -567,14 +567,8 @@ for (const theme of ['light', 'dark'] as const)
       const settings = page.getByRole('form', { name: 'Project settings' })
       await check(settings.locator('.agents-list'), 11)
       let pieces = 0
-      for (const section of [
-        'How agents work',
-        'When you’re asked',
-        'When the work is done',
-        'Limits and money',
-        'Memory and web',
-        'Notifications',
-      ]) {
+      // (0.1.11: How agents work and When you’re asked are The app’s, read below with its other sections)
+      for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
         pieces += (await check(settings.locator('.role-editor'), 1)).length
       }

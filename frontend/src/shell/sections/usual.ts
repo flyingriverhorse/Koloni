@@ -1,8 +1,9 @@
-import type { Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * Each setting of This project as a new project has it: app/db/models.py `Project`'s column defaults
+ * Each setting as a new project (or, How agents work's and When you're asked's, a new KOLONİ: 0.1.11) has it:
+ * app/db/models.py `Project`'s and app/db/settings_models.py `AppSettings`' column defaults
  * (tests/test_settings_usual.py keeps them the same). A cell says "the default" where a value is this.
  */
 export const USUAL = {
@@ -48,10 +49,10 @@ export const USUAL = {
   search_agy: false,
   notify_desktop: false,
   day_note_at: null,
-} as const satisfies Partial<Record<keyof Project, unknown>>
+} as const satisfies Partial<Record<keyof Project | keyof AppSettings, unknown>>
 
 /** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */
-const NAMES: Record<keyof ProjectSettingsValues, string> = {
+const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string> = {
   lead_work: 'Who changes the files',
   suggest_tasks: 'Suggest follow-up tasks after each turn',
   suggest_tier: 'Follow-up tasks from',
@@ -102,10 +103,10 @@ const NAMES: Record<keyof ProjectSettingsValues, string> = {
  * What a section's Save would change, by name, each once: what its patch sends that is not what is saved. (Where
  * commands run is sent whole with the rest of its section: only a value that moved is a change.)
  */
-export function changes(project: Project, patch: ProjectSettingsValues): string[] {
-  const kept = project as unknown as Record<string, unknown>
+export function changes(saved: Project | AppSettings, patch: ProjectSettingsValues | AppSettingsPatch): string[] {
+  const kept = saved as unknown as Record<string, unknown>
   const moved = Object.entries(patch).filter(
     ([key, value]) => JSON.stringify(value ?? null) !== JSON.stringify(kept[key] ?? null),
   )
-  return [...new Set(moved.map(([key]) => NAMES[key as keyof ProjectSettingsValues] ?? key))]
+  return [...new Set(moved.map(([key]) => NAMES[key as keyof typeof NAMES] ?? key))]
 }

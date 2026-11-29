@@ -21,7 +21,8 @@ def test_chats_and_questions_from_before_wait_for_the_user(tmp_path):
             (AT, AT),
         )
 
-    command.upgrade(cfg, "head")
+    # (to 0199, not the head: 0200 takes these columns, the app's settings since 0.1.11)
+    command.upgrade(cfg, "0199")
 
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT when_away, away_minutes FROM conversations").fetchall() == [

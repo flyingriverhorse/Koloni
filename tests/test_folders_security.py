@@ -866,6 +866,18 @@ def test_full_auto_s_judge_never_looks_up_a_far_file_a_line_runs(
     assert len(judge.calls) == 1 and executor.started == [], judge.calls
 
 
+def test_a_far_folder_the_orchestrator_names_for_its_tests_is_refused_by_its_name(
+    tmp_path, monkeypatch
+):
+    # (slice 3a: `run_checks`' `tests`, or its answer to the app's question - never kept, never
+    # looked at)
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    for far in (FAR_HERE, FAR_HERE.replace("\\", "/")):
+        taken, left = test_found.named([{"command": "pytest", "folder": far}], tmp_path)
+        assert (taken, left) == ([], [('"pytest"', test_found.NOT_INSIDE)])
+    assert looked == [], looked
+
+
 def test_migration_0060_goes_up_and_down(tmp_path):
     db = tmp_path / "m.db"
     cfg = _config(db)

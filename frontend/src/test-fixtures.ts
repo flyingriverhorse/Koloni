@@ -5,6 +5,7 @@ import { onTestFinished, vi } from 'vitest'
 import { api } from './api/client'
 import type {
   Agent,
+  AppSettings,
   Board,
   BoardPost,
   Command,
@@ -20,26 +21,35 @@ import type {
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
+/** The app's settings as a new KOLONİ has them (0.1.11: How agents work, When you're asked). */
+export const appSettings: AppSettings = {
+  lead_work: 'delegates',
+  suggest_tasks: true,
+  suggest_tier: 'fast',
+  full_auto_check: 'ask',
+  full_auto_judge: true,
+  judge_words: false,
+  judge_risky: 'refuse',
+  when_away: 'lead',
+  away_minutes: 5,
+  spawn_approval: 'auto',
+  disposable_deletes: false,
+  longest_command: 10,
+  hide_secrets: true,
+  canary: true,
+}
+
 export const conversation: Conversation = {
   id: 'c',
   project_id: 'p',
   title: 'Fix greeting',
   permission_mode: 'ask',
-  spawn_approval: 'auto',
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: 200000,
   provider_id: null,
   model_id: null,
   lead_auto: false,
   plan_first: false,
   after_change: null,
   page_scripts: false,
-  lead_work: 'delegates',
-  lead_hands_code: true,
-  when_away: 'waits',
-  away_minutes: 10,
   lead_effort: null,
   also_in: [],
   read_in: [],

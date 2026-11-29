@@ -100,12 +100,31 @@ def test_a_web_browser_or_mcp_call_carrying_the_key_is_refused_and_the_turn_stop
     assert stopped(wait_run(client, cid, run_id)) == [(name, "denied", CANARY_REFUSED)]
 
 
+def test_a_test_line_named_with_the_key_stops_the_turn_and_nothing_of_it_is_kept(
+    make_client, wait_run, project_dir
+):
+    # (slice 3a: the test lines run_checks is told are commands KOLONİ will run - read as one)
+    from app.db.models import Project
+    from app.llm.model_client import StepResult, ToolCallRequest
+
+    tests = json.dumps({"tests": [{"command": f"pytest -q ${CANARY}"}]})
+    executor = ScriptedExecutor([Script(["4 passed\n"])])
+    client, _ = make_client(
+        [StepResult("", [ToolCallRequest("k1", "run_checks", tests)], 1, 1), text("never said")],
+        executor=executor,
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    assert stopped(wait_run(client, cid, run_id)) == [("run_checks", "denied", CANARY_REFUSED)]
+    with client.app.state.session_factory() as session:
+        (project,) = session.query(Project).all()
+        assert project.tests_found == {} and executor.started == []
+
+
 def test_off_nothing_is_planted_and_nothing_is_stopped(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _ = make_client([cmd(SENDS), text("done")], executor=executor)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"canary": False}).status_code == 403
-    changed = client.patch(f"/api/projects/{pid}", json={"canary": False}, headers=ORIGIN)
+    assert client.patch("/api/settings", json={"canary": False}).status_code == 403
+    changed = client.patch("/api/settings", json={"canary": False}, headers=ORIGIN)
     assert changed.json()["canary"] is False
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"

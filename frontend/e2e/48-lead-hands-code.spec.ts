@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, openFreshConversation, projectSettings, saveSettings } from './helpers'
+import { level, openFreshConversation, projectSettings, saveSettings, appSettings } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const tidy = () => rmSync(path.join(PROJECT_DIR, 'farewell.py'), { force: true })
@@ -16,8 +16,8 @@ test('in a new conversation the Lead hands code to a Coder; switched to doing it
   // Files are written without asking: neither the Coder nor its change waits for a decision.
   await level(page, 'auto_edit')
 
-  // (Every chat of the project follows it: Settings › This project › Agents - tek-ev.)
-  const settings = await projectSettings(page, /^How agents work/)
+  // (Every chat follows it: Settings › The app › How agents work - 0.1.11.)
+  const settings = await appSettings(page, 'How agents work')
   await expect(settings.getByLabel('Who changes the files')).toHaveValue('delegates')
   await page.getByRole('button', { name: 'Close settings' }).click()
 
@@ -34,11 +34,11 @@ test('in a new conversation the Lead hands code to a Coder; switched to doing it
     ['farewell.py', coder.id],
   ])
 
-  await projectSettings(page, /^How agents work/)
+  await appSettings(page, 'How agents work')
   await settings.getByLabel('Who changes the files').selectOption('itself')
-  await saveSettings(page)
-  await expect.poll(async () => (await (await request.get(url)).json()).conversation.lead_hands_code).toBe(false)
+  await saveSettings(page, 'How agents work')
+  await expect.poll(async () => (await (await request.get('/api/settings')).json()).lead_work).toBe('itself')
   // opened again, it starts from what is saved
-  await projectSettings(page, /^How agents work/)
+  await appSettings(page, 'How agents work')
   await expect(settings.getByLabel('Who changes the files')).toHaveValue('itself')
 })

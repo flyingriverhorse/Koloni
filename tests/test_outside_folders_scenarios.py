@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.shapes.schemas import ProjectOut
+from tests.conftest import set_settings
 
 if "also_in" not in ProjectOut.model_fields:  # written before the code: skipped until it exists
     pytest.skip("slice 41 is not built yet", allow_module_level=True)
@@ -51,9 +52,7 @@ def read(path, id="r"):
 
 def project(client, project_dir, **patch):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if patch:
-        patched = client.patch(f"/api/projects/{pid}", json=patch, headers={"Origin": ORIGIN})
-        assert patched.status_code == 200, patched.text
+    set_settings(client, pid, **patch)
     return pid
 
 

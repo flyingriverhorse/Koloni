@@ -109,7 +109,7 @@ it asked when the Orchestrator runs on a CLI and the project does not let it ans
 It never adds a suggestion whose words look like orders. Suggestions from jobs while you're away always
 wait for you.
 
-Turn it off, or choose the tier, in [Settings › This project › How agents work](../settings.md#how-agents-work).
+Turn it off, or choose the tier, in [Settings › The app › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
 
 ## Stories { #goals-and-stories }
 
