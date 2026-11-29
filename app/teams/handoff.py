@@ -1,12 +1,10 @@
-"""What one agent's work hands on to the next (K-devir).
-
+"""What one agent's work hands on to the next.
 Nothing here is made by a model: it is read off what KOLONİ already keeps of an agent
 that ended - its report (under the three headings it is asked to end with), its file
 changes, its last command, how it ended - and put, as that agent's words of that moment,
 before the next agent that comes to the same files, the same part or the same subject.
-The chain of an agent that goes on from itself (`topics.chain`) is another thing and is
-left as it is.
-"""
+The chain of an agent that goes on from itself (`app.todo.topics.chain`) is another thing and is
+left as it is."""
 
 import re
 from dataclasses import dataclass
@@ -116,10 +114,10 @@ _ANY_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 
 
 def parse(report: str | None, failed: bool = False) -> Handoff:
-    """The three sections of a report. With no `## Done` heading, what was done is the
-    report's first line that says anything - but not of an agent that `failed` (R118: its
-    error read as work done) - and the other two only what their own headings hold -
-    nothing is made up."""
+    """The three sections of a report.
+    With no `## Done` heading, what was done is the report's first line that says anything - but
+    not of an agent that `failed`, whose error would read as work done. The other two sections
+    are only what their own headings hold: nothing is made up."""
     sections: dict[str, list[str]] = {}
     current = None
     for line in (report or "").splitlines():
@@ -197,7 +195,8 @@ def _same_file(named: str, path: str) -> bool:
 
 
 def _speaks_to(wanted: set[str], said: set[str]) -> bool:
-    """Whether a task's words name the same subject as another's: `memory.search`'s rule."""
+    """Whether a task's words name the same subject as another's.
+    It follows the rule of `app.memory.search`."""
     hit = wanted & said
     if not hit - kept._ENDINGS:
         return False
@@ -214,12 +213,13 @@ def found(
     paths: list[str],
     cid: str | None = None,
 ) -> list[Agent]:
-    """The project's last ended sub-agents (completed or failed; not rejected; not older
-    than DAYS) whose work bears on a task, newest first and at most MOST: those that changed
-    a file the task names, else those that worked in the same part of the project - in a
+    """The project's last ended sub-agents whose work bears on a task: newest first, at most MOST.
+    They are completed or failed, not rejected, not older than DAYS. Those that changed a file
+    the task names; if none did, those that worked in the same part of the project - in a
     project without parts, in the same conversation (`cid`): other chats' work does not
-    leak in - else those whose task is about the same words. With no task (a new
-    conversation's lead): the last MOST, whatever they did.
+    leak in; if none again, those whose task is about the same words. Only the first of these
+    groups that has any is returned. With no task (a new conversation's lead): the last MOST,
+    whatever they did.
     shortcut: of the project's ended sub-agents only the last LOOKED_AT are looked at."""
     rows = session.execute(
         select(Agent, Conversation.part, Conversation.id)
@@ -312,6 +312,7 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
 
 
 def _ended(agent: Agent) -> str:
+    """How an agent ended, in words: "completed", or what stopped or failed it."""
     if agent.status == "completed":
         return "completed"
     why = kept.one_line(agent.error or "")
@@ -346,6 +347,7 @@ def diffs(changes) -> str:
 
 
 def _cut(said: str, most: int = SAID) -> str:
+    """`said` cut to `most` characters, with an ellipsis where it was longer."""
     return said if len(said) <= most else said[:most].rstrip() + "…"
 
 
@@ -357,15 +359,16 @@ def _first_error(output: str | None) -> str:
 
 
 def did_not_work(session: Session, agents: list[Agent]) -> dict[str, list[str]]:
-    """K-basarisiz-yontem: of ended agents, why the work of each that did not work did not -
-    one reason a line, KOLONİ's words with the record's in quotes: its run failed (not for its
-    model or CLI failing to answer, `limits.classify`, nor at a stop of KOLONİ's own), the user
-    turned its changes down or they were discarded (`record.TURNED_DOWN`, as K-model-puan
-    counts it: a Stop or an unwatched turn too), its check failed. By agent id; one whose work
+    """Why the work of each ended agent that did not work did not, one reason a line.
+    The lines are KOLONİ's words with the record's in quotes. A reason is: its run failed (not
+    for its model or CLI failing to answer, `app.llm.limits.classify`, nor at a stop of KOLONİ's
+    own), the user turned its changes down or they were discarded (`record.TURNED_DOWN`: a Stop or
+    an unwatched turn too), or its check failed. The result is by agent id; an agent whose work
     went in is not there.
     shortcut: a check is read as it last stood on the agent's last copy - "failed twice" is
     not counted apart; and the user's words at a card are not linked to an agent (they reach
-    the next one as a fact, `memory.briefing`): link them if a next agent is seen to miss them."""
+    the next one as a fact, `app.memory.briefing`): link them if a next agent is seen to miss
+    them."""
     last: dict[str, Merge] = {}
     for merge in session.scalars(
         select(Merge)
@@ -485,9 +488,10 @@ def earlier_on(
 
 
 def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
-    """K-devir-4: the last MOST changes KOLONİ has on record of one file of the project, newest
-    first - who, when, what it did and whether that is in the project (`_STATUS`); None
-    where there is none. shortcut: the path as the agent wrote it, exactly - on Windows
+    """The last `MOST` changes KOLONİ has on record of one file of the project, newest first.
+    Each is who made it, when, what it did and whether that is in the project (`_STATUS`); None
+    where there is none.
+    shortcut: the path as the agent wrote it, exactly - on Windows
     `Hello.py` and `hello.py` are two files here; fold the case if a user misses one.
     shortcut: reads are not listed - a read is a tool call whose path sits in its JSON
     arguments, found only by scanning them; record reads by path first."""
@@ -522,9 +526,9 @@ LAST_ON_MOST = 500
 
 
 def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, dict]:
-    """0.1.11, Source Control: for each of these files of the project, the last agent whose
-    change of it KOLONİ has on record as in the project (taken in) - its name, when, its chat.
-    Not who wrote what is in the file now: the user, or a command, may have changed it since.
+    """For each of these files of the project, the last agent whose change of it was taken in.
+    It gives that agent's name, when, and its chat, as KOLONİ has them on record. This is not who
+    wrote what is in the file now: the user, or a command, may have changed it since.
     shortcut: the first `LAST_ON_MOST` paths alone; and the path as the agent wrote it, exactly
     (`on_file`)."""
     asked = [path for path in paths[:LAST_ON_MOST] if not in_scratch(path)]
@@ -549,9 +553,9 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
 
 
 def commits(root: str) -> str:
-    """K-devir-3: the project's last commits (`git.recent`) as a new conversation's lead is
-    told them, each subject in quotes (the repository's words, cut at SUBJECT); "" where the
-    project shows no git or has no commit."""
+    """The project's last commits (`git.recent`) as a new conversation's lead is told them.
+    Each subject is in quotes (the repository's words, cut at `SUBJECT`). "" where the project
+    shows no git or has no commit."""
     rows = git.recent(Path(root))
     if not rows:
         return ""

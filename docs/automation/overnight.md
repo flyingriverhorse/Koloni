@@ -429,7 +429,7 @@ of all), on the summary and on the report.
   it): "Push koloni/fix-login-3f2a to origin
   (github.com/…) — one commit by KOLONİ, 5 files · checks ✓ at 3c4d5e6", and "· opens a pull request
   into main" where the project's **How a team's finished branch reaches yours** is **Open a pull
-  request** ([Settings](../settings.md)). **Run** pushes the
+  request** ([the Project page](../use/project-page.md#tests-and-git)). **Run** pushes the
   branch's work as ONE commit by KOLONİ onto where it left `main` - never the agents' own steps, never
   what you had not committed when it began - and opens the pull request; **Reject** leaves the branch as
   it is. It waits for the task's other rows and its going-on turn ("Waits for this task's other

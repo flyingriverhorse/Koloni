@@ -8,7 +8,7 @@ import { ProjectSites } from '../../commands/Sites'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { OPENING, WHEN_AWAY } from './Agents'
-import { useCommands, type Where } from './Commands'
+import { useCommands } from './Commands'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, within } from './part'
 import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
@@ -34,28 +34,28 @@ const JUDGE_RISKY: [value: Project['judge_risky'], label: string][] = [
 const RISKY_WHY =
   'Refuse and go on: the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, each risky one waits for you on a card for the rest of the turn. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read, no room to ask) waits at either.'
 
-/** What a link or Ctrl+K asked of the section, each time with a new count: the rules shown, or More open. */
-export type AskedFor = { what: 'rules' | 'more'; n: number }
+/** What a link or Ctrl+K asked of the section, each time with a new count: More open. */
+export type AskedFor = { what: 'more'; n: number }
 
 /**
- * This project › When you’re asked (0.1.10: Asking and away, Runs without asking, and Commands and secrets): Full auto’s
- * judge and what runs without asking; who answers while you are away and when a sub-agent asks; under More, the
- * deletes KOLONİ checks, where commands run and what of your secrets they see. Its Save sends what changed - and,
- * where anything of the commands changed, where they run, whole, as the Commands section’s Save did.
+ * This project › When you’re asked (0.1.10: Asking and away, and Commands and secrets): Full auto’s judge; who answers
+ * while you are away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command may take and
+ * what of your secret files commands see. Its Save sends what changed. (0.1.11: what runs without asking, where
+ * commands run and the secret variables they may see are the Project page's.)
  */
-export function useAsking(project: Project, where: Where, chat?: { id: string; title: string }, asked?: AskedFor) {
+export function useAsking(project: Project, more?: number) {
   const judge = useFullAutoJudge(project)
   const noJudge = useNoJudge()
   const away = useAway(project)
   const opening = useOpening(project)
   const disposable = useDisposableDeletes(project)
-  const commands = useCommands(project, where)
+  const commands = useCommands(project)
   const patch = {
     ...judge.patch,
     ...away.patch,
     ...opening.patch,
     ...disposable.patch,
-    ...(commands.changed && commands.patch),
+    ...commands.patch,
   }
   return part(
     patch,
@@ -72,22 +72,15 @@ export function useAsking(project: Project, where: Where, chat?: { id: string; t
       </Said>
       <h3>Commands</h3>
       {judge.row}
-      <Rules projectId={project.id} chat={chat} asked={asked?.what === 'rules' ? asked.n : undefined} />
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
-      <More
-        count={6}
-        set={askedMore(saved(project))}
-        bad={!commands.valid}
-        asked={asked?.what === 'more' ? asked.n : undefined}
-      >
+      <More count={4} set={askedMore(saved(project))} bad={!commands.valid} asked={more}>
         {disposable.row}
         {commands.view}
       </More>
       <Legend />
     </>,
-    { take: commands.take },
   )
 }
 
@@ -302,12 +295,12 @@ function useDisposableDeletes(project: Project) {
 }
 
 /**
- * Runs without asking, as a row (0.1.10): what it is, and the project's sites and each chat's commands and requests a
- * click away, read once shown (a host half typed there goes when they are hidden, as it went with another section
- * chosen). Each is removed there at once, not by Save.
+ * Runs without asking, as a row (0.1.10; on the Project page since 0.1.11): what it is, and the project's sites and
+ * each chat's commands and requests a click away, read once shown (a host half typed there goes when they are hidden).
+ * Each is removed there at once, not by Save.
  * `asked`: shown (a chat's "run without asking" link), each time with a new count.
  */
-function Rules({
+export function Rules({
   projectId,
   chat,
   asked,
@@ -363,11 +356,8 @@ function Rules({
 /** What of More a project has saved, its fields' defaults where an older server leaves one out. */
 const saved = (project: Project) => ({
   disposable_deletes: project.disposable_deletes,
-  exec_location: project.exec_location,
-  docker_network: project.docker_network,
   longest_command: project.longest_command ?? USUAL.longest_command,
   hide_secrets: project.hide_secrets ?? USUAL.hide_secrets,
-  pass_env: project.pass_env ?? null,
   canary: project.canary ?? USUAL.canary,
 })
 

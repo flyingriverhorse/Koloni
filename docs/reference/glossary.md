@@ -104,7 +104,7 @@ KOLONİ's own words, as they appear on screen.
   **Servers**. Each tool asks before it runs unless you say otherwise.
 
 **Measure command**
-: A command, set under Settings › This project › When the work is done, whose last line of output is a score from 0 to
+: A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
   100. It scores candidates.
 
 **Memory**
@@ -158,6 +158,11 @@ KOLONİ's own words, as they appear on screen.
 : The lines you keep from the **Add to Project notes?** card at the end of a turn: part of
   [Memory](../memory.md#project-notes), under the project's rules, given to the Orchestrator every turn
   as notes.
+
+**Project page**
+: A project's own page, opened in Settings' frame from the folder button's panel, Ctrl+K's **Project** or the foot
+  of Settings' list: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+  chat in it starts with, and Delete project. See [The Project page](../use/project-page.md).
 
 **Provider**
 : Where a model runs: an OpenAI-compatible server, the Anthropic API, or a CLI you are signed in to

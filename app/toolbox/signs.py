@@ -1,5 +1,4 @@
 """Signs of being stuck, counted from an agent's own tool calls in its turn - no model.
-
 Two things are counted, each for one call (the tool and its arguments, in a fixed order):
 the call failing the same way (a failed call, or a command that exited other than 0), and
 a reading call returning the same. What differs every time in an error does not tell two
@@ -8,12 +7,11 @@ does - another test, another count, another exit code is another failure. A chan
 turn that went on record, a command of the agent's that succeeded, a sub-agent opened or a
 message sent starts every count again: something moved, and trying again is a new try.
 What is counted is a fact, said as one; nothing here judges, and only in a turn nobody
-watches does a count end anybody's work (`STOP_AT`) - or (B-413) stop the Orchestrator, which
+watches does a count end anybody's work (`STOP_AT`) - or stop the Orchestrator, which
 counts no steps: the same failure STOP_AT times, or IDLE_STOP calls in a row that each repeat a
 call with the result it had since something last moved. For that count less moves (`moved`): a
 change of the turn on record, an agent opened, a message to one it had not written to of late -
-not a command that succeeded, which is judged by what it said like any call.
-"""
+not a command that succeeded, which is judged by what it said like any call."""
 
 import json
 import os
@@ -47,6 +45,7 @@ _NOISE = re.compile(r"(?<!\d)(?:\d+:\d+(?::\d+)?(?:\.\d+)?|\d+(?:\.\d+)?\s*m?s\b
 
 
 def _canonical(arguments: str) -> str:
+    """A call's arguments as one comparable text: JSON with sorted keys, or the text as it is."""
     try:
         return json.dumps(json.loads(arguments), sort_keys=True, ensure_ascii=False)
     except ValueError:
@@ -59,6 +58,7 @@ def same_error(error: str) -> str:
 
 
 def sign(kind: str, tool: str, count: int) -> dict:
+    """The sign of a count that reached `SIGN_AT`: its kind, how often, and what is said of it."""
     said = (FAILED if kind == "same_failure" else SAME).format(count=count)
     return {
         "kind": kind,
@@ -78,7 +78,7 @@ CIRCLING = "stopped going round in circles: "
 
 
 def circling(text: str) -> str:
-    """B-413: why the work of the Orchestrator, which counts no steps, ended."""
+    """Why the work of the Orchestrator, which counts no steps, ended."""
     return f"{CIRCLING}{text}"
 
 
@@ -130,7 +130,7 @@ class Counts:
         self._heard.add(key)
 
     def moved(self) -> None:
-        """B-413: something moved - every call is new again."""
+        """Something moved: every call is new again."""
         self._heard.clear()
         self.idle = 0
 
@@ -166,12 +166,15 @@ class Counts:
         return {**stood, "text": EARLIER + stood["text"]} if stood else None
 
     def failed(self, tool: str, arguments: str, error: str) -> dict | None:
+        """Count a failed call (`error` as `same_error` has it); the sign it reaches, or None."""
         return self._count("same_failure", tool, arguments, same_error(error))
 
     def read(self, tool: str, arguments: str, result: str) -> dict | None:
+        """Count a reading call and its `result`; the sign it reaches, or None."""
         return self._count("same_result", tool, arguments, result)
 
     def _count(self, kind: str, tool: str, arguments: str, said: str) -> dict | None:
+        """Count one more of `kind` for a call; the sign once it reaches `SIGN_AT`, else None."""
         key = (kind, tool, _canonical(arguments))
         last, count = self._seen.get(key, (None, 0))
         count = count + 1 if last == said else 1

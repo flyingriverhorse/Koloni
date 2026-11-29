@@ -1,6 +1,7 @@
-"""A skill uploaded from the app's page (slice 45b, design 10): a chosen folder's files or a
-.zip, base64 in the request. Read in memory with a folder's rules (`app.skills.made`) and
-GitHub's path check; nothing is kept before the user adds what the card showed."""
+"""A skill uploaded from the app's page, as a chosen folder's files or a .zip.
+The files arrive base64-encoded in the request and are read in memory, under the rules of a
+folder on disk (`app.extensions.skills.made`) and the path check used for GitHub skills
+(`safe_path`). Nothing is kept until the user adds what the card showed."""
 
 import base64
 import binascii
@@ -25,6 +26,7 @@ from app.shapes.schemas import SkillUpload
 
 
 def _bytes(text: str) -> bytes:
+    """Decode base64 text; SkillError when it is not valid base64."""
     try:
         return base64.b64decode(text, validate=True)  # (else junk is dropped unsaid)
     except binascii.Error:
@@ -32,14 +34,17 @@ def _bytes(text: str) -> bytes:
 
 
 def _size(payload: str) -> int:
-    """A file's size, from its base64 before it is decoded."""
+    """A file's size in bytes, worked out from its base64 text before it is decoded."""
     return len(payload) * 3 // 4 - payload[-2:].count("=")
 
 
 def _chosen[T](entries: list[tuple[str, T | None]]) -> tuple[str | None, dict[str, T], list[str]]:
-    """Which of an upload's files are kept (by their path in the skill) and what is left out
-    (a payload of None: a link); its top folder, the chosen folder's name first in every path,
-    is not part of the skill. SkillError for a path no file here may have."""
+    """Split an upload's entries into the files kept and the paths left out.
+    Each entry is a path and its payload; a payload of None is a link, which is left out. Returns
+    the top folder (the chosen folder's name, first in every path and not part of the skill; None
+    when the paths do not share one), the kept files by their path in the skill, and the left-out
+    paths. SkillError for a path no file of this machine may have, for two paths that differ only
+    in case, or for a top folder whose files are never copied."""
     rels = [rel for rel, _payload in entries]
     for rel in rels:
         if not safe_path(rel):
@@ -65,8 +70,11 @@ def _chosen[T](entries: list[tuple[str, T | None]]) -> tuple[str | None, dict[st
 
 
 def _unzipped(data: str) -> tuple[str | None, dict[str, bytes], list[str]]:
-    """A .zip's skill: only its kept files are read, each only as far as its header says, and
-    refused when it holds another size than that (a zip bomb)."""
+    """The kept files of a .zip, as (top folder, contents by path, left-out paths).
+    Only the kept files are read, each only as far as its header says, and a file is refused when
+    it holds another size than its header says (a zip bomb). Links are left out and macOS's
+    `__MACOSX/` entries are ignored; the header sizes are checked against the skill's limits
+    first. SkillError when the .zip cannot be read."""
     try:
         with zipfile.ZipFile(io.BytesIO(_bytes(data))) as archive:
             # (__MACOSX/: what macOS's Finder puts beside the folder it zipped, not the skill)
@@ -107,7 +115,9 @@ def _unzipped(data: str) -> tuple[str | None, dict[str, bytes], list[str]]:
 
 
 def listing(upload: SkillUpload) -> Found:
-    """A skill from an upload; SkillError says why it is none."""
+    """The skill an upload holds, as a `Found` listing; SkillError says why it is none.
+    It reads the .zip when there is one, else the chosen files, whose sizes are checked against
+    the limits before anything is decoded."""
     if upload.zip is not None:
         top, contents, skipped = _unzipped(upload.zip)
     else:

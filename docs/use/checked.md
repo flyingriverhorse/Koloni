@@ -213,7 +213,7 @@ failed), KOLONİ saves it as this project's test command for that folder, with n
 section says "Saved as this project's test command - change it in Settings". A guess that ran no
 test, or no test tool, is never saved, and a command of yours is never replaced.
 
-Settings › This project › When the work is done shows each saved command under **Found by KOLONİ** as
+The [Project page](project-page.md#tests-and-git) shows each saved command under **Found by KOLONİ** as
 soon as it is saved, where it came from and when. **Forget it** clears them; they are found again
 at the next change. A saved command runs as the project's for this check only, and below **Full
 auto** on a card until you say **Always** on it - while you're away, with no card of your level (see
@@ -1147,7 +1147,7 @@ the Orchestrator's window, whose record holds the runs.
 | – `…` - the project changed while they ran | The project changed under the run. Its result stands for no state of the work, and a pass is not shown as passed. |
 | – Tests not run on the last change: `why` | A file changed after the last run, and the turn ended before KOLONİ could run the tests again. The lines above it are of the earlier run. Kept work Fix it went on in, taken in at the turn's end, is no change after the run. |
 | – Still failing as last checked - this turn changed nothing | The turn changed no file, right after a turn whose checks still failed: the failing lines below are that turn's, said again, and **Fix it** is offered under them. |
-| – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's (Settings › This project › This folder). |
+| – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's, on the [Project page](project-page.md#tests-and-git). |
 | – Were failing before this turn: `files` (from CI: `command`) | A lint, format or type check failed only on files the turn did not change, and each of its findings is there on the old code too. Not sent back. |
 | – Sent back to fix: round 3 (until it passes, 3 failing → 1) | Until it passes: the rounds sent back, and how many failed at the first and fail now. |
 | ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or the project's monthly budget. ("Still on hold after round 4: …" where a review's hold stood.) |

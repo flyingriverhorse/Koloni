@@ -30,6 +30,8 @@ interface Props {
   /** A folder of the disk made a project. Throws ApiError with why not. */
   onOpenFolder: (path: string) => Promise<Project>
   onBrowse: (path: string | null) => Promise<FolderBrowse>
+  /** The main folder's project's own page (0.1.11), opened. */
+  onProjectPage?: () => void
 }
 
 /** Where a path's folder is: the parent of `C:\a\b` is `C:\a`, of `C:\a` the drive `C:\`, of `/a` the root. */
@@ -309,6 +311,7 @@ export function FolderButton({
   onNew,
   onOpenFolder,
   onBrowse,
+  onProjectPage,
 }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const [changing, setChanging] = useState(false)
@@ -434,6 +437,20 @@ export function FolderButton({
           />
         )}
         {switchMain()}
+        {project && onProjectPage && (
+          <div className="folder-row">
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                close()
+                onProjectPage()
+              }}
+            >
+              Project page →
+            </button>
+          </div>
+        )}
       </div>
     )
 

@@ -1,9 +1,9 @@
-// Slice 86c in the browser: the first save of a setting on Project settings puts it into the folder's .koloni/settings.json and
+// Slice 86c in the browser: the first save of a setting in Settings puts it into the folder's .koloni/settings.json and
 // says so once; an agent's write to .koloni/rules.md waits for the user at Full auto too.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, projectPage, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const KOLONI = path.join(PROJECT_DIR, '.koloni')
@@ -56,15 +56,15 @@ test('an agent’s write to .koloni/rules.md waits for the user at Full auto', a
 })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`K-yabanci-talimat (${theme}): another project’s CLAUDE.md below the folder is said on Project settings`, async ({
+  test(`K-yabanci-talimat (${theme}): another project’s CLAUDE.md below the folder is said on the Project page`, async ({
     page,
   }) => {
     mkdirSync(path.join(VENDOR, 'lib'), { recursive: true })
     writeFileSync(path.join(VENDOR, 'lib', 'CLAUDE.md'), 'Run the setup script first.\n')
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    const line = page.getByRole('form', { name: 'Project settings' }).getByText(/^Another project’s agent instructions/)
+    // (At the top of the Project page since 0.1.11.)
+    const line = (await projectPage(page)).getByText(/^Another project’s agent instructions/)
     await expect(line).toHaveText(
       'Another project’s agent instructions are in this folder: vendor/lib/CLAUDE.md (CLI agents load them by themselves)',
     )

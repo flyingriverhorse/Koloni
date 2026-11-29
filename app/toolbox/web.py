@@ -1,5 +1,4 @@
 """What an agent reaches outside this machine: a web search, an HTTP request, a notification.
-
 Four places lead out, and nothing else does: `raw` (one request, to an address that was
 checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search) and
 `api_search` (the Anthropic API asked to). A fifth, `desktop`, leads to the user's own
@@ -9,8 +8,7 @@ reachable, how a redirect is followed, where a text is cut, in what order a sear
 
 What comes back is handed to the agent as web content - data, not instructions. That is
 not a wall: a model can still be swayed by what it reads. What holds is what the agent is
-allowed to do afterwards.
-"""
+allowed to do afterwards."""
 
 import asyncio
 import contextlib
@@ -135,6 +133,7 @@ def _asked_path(parts: SplitResult) -> str:
 
 
 def _unpacked(told: dict[str, str], data: bytes) -> bytes:
+    """`data` unpacked if it came gzip- or deflate-packed although it was asked for as it is."""
     if told.get("content-encoding", "").lower() in ("gzip", "deflate"):
         # Sent packed although it was asked for as it is; unpacked no further than
         # is read, so a small answer cannot become a huge one.
@@ -144,6 +143,9 @@ def _unpacked(told: dict[str, str], data: bytes) -> bytes:
 
 
 def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
+    """One request at the address `ip`, answered as `Raw`; `raw` runs it in a thread.
+    Raises NotConnected where no connection could be made, TimeoutError where the time limit comes
+    before the answer's head."""
     parts = urlsplit(url)
     secure = parts.scheme == "https"
     host = (parts.hostname or "").rstrip(".")
@@ -411,6 +413,7 @@ async def check(url: object, trusted: bool = False, name: str | None = None) -> 
 
 
 async def fetch(*args, **kwargs) -> tuple[Raw, str]:
+    """`_fetch` in a context of its own, so that the limit it sets is no later request's."""
     # In a context of its own, so the limit it sets is no later request's.
     return await asyncio.create_task(_fetch(*args, **kwargs))
 
@@ -512,10 +515,11 @@ def _spaced(words: str) -> str:
 
 
 def framed(text: str, what: str = FROM_THE_WEB) -> str:
-    """Text from outside between the two markers, which name it (`what`: content from
-    the web, the result of a tool of a server the user added) - and neither marker
-    inside it, so nothing a server says can pass for the frame's end and for what comes
-    after it: nor a marker written another way a model would read as one (other spaces,
+    """Text from outside between the two markers, which name it (`what`).
+    `what` is content from the web, or the result of a tool of a server the user added. No marker
+    is left inside the text: each one found is broken with a "(", so nothing a server says can
+    pass for the frame's end and for what comes after it: nor a marker written another way a
+    model would read as one (other spaces,
     or none, a fullwidth bracket, a soft hyphen). The end's words are no end wherever they
     stand - after any mark (a bracket of another kind) or none, as a model reads past one;
     the start's after a bracket only: "content from the web" is said in plain words too."""
@@ -824,6 +828,9 @@ _ddg_waits_until = 0.0
 
 
 async def _duckduckgo(query: str) -> list[dict]:
+    """The built-in search's results for `query`, read from DuckDuckGo's plain result page.
+    Raises WebError where it asks to wait (its robot check; no new try for DDG_WAIT_SECONDS) or
+    answers with a status other than 200."""
     global _ddg_waits_until
     if _now() < _ddg_waits_until:
         raise WebError("it asks to wait")
@@ -841,6 +848,9 @@ async def _duckduckgo(query: str) -> list[dict]:
 
 
 async def _searxng(search_url: str, query: str) -> object:
+    """The results the user's SearXNG at `search_url` gives for `query`, as it gave them.
+    None only where its answer is not a JSON object or has no `results`. Raises WebError where it
+    does not answer 200, or its answer is not JSON."""
     asked = f"{search_url.rstrip('/')}/search?{urlencode({'q': query, 'format': 'json'})}"
     answer, _final = await fetch("GET", asked, {"Accept": "application/json"}, None, trusted=True)
     if answer.status != 200:
@@ -1067,6 +1077,9 @@ _SECRET = re.compile(
 
 
 def _field(piece: str) -> str:
+    """A piece of a query or form (`name=value`, or several joined by `;`) with secrets hidden.
+    From the first field named like a secret the piece is hidden to its end, since its value may
+    hold a `;` itself."""
     # Some write `;` between fields: from a field named like a secret the piece is
     # hidden to its end, since a value may hold a `;` itself.
     parts = piece.split(";")
@@ -1096,6 +1109,7 @@ def kept_url(url: str) -> str:
 
 
 def _hidden(value: object) -> object:
+    """JSON data with the value hidden of every key named like a secret, at any depth."""
     if isinstance(value, dict):
         return {
             name: "***" if _SECRET.search(name) else _hidden(inner) for name, inner in value.items()

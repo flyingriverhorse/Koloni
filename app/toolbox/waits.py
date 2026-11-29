@@ -1,8 +1,9 @@
-"""explain_wait: what an agent at work waits for, as agents_at_work says it (Codex's proposal, the
-user's part 1, 28 Nov) - read only from records KOLONİ keeps: its card (a command, a change, one of
-KOLONİ's), its question, its command running, the agent that holds a file it wants, a place at its
-provider or among the turn's agents, the agents it opened. None where they say nothing: never a
-reason made up. The page reads the same records (`frontend/src/chat/atWork.ts`, `waitsFor`)."""
+"""explain_wait: what an agent at work waits for, as agents_at_work says it.
+It is read only from records KOLONİ keeps: the agent's card (a command, a change, one of
+KOLONİ's), its question, its command running, the agent that holds a file it wants, a place at
+its provider or among the turn's agents, the agents it opened. None where they say nothing:
+never a reason made up. The page reads the same records (`frontend/src/chat/atWork.ts`,
+`waitsFor`)."""
 
 from datetime import UTC
 

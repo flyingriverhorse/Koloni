@@ -4,8 +4,8 @@ import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Legend, Marked, More, part, Row, Said } from './part'
-import { memorySaid, times } from './said'
+import { fromOf, Legend, Marked, part, Row, Said } from './part'
+import { memorySaid } from './said'
 import { USUAL } from './usual'
 
 /** What noting by itself costs, holds up and does not do, in sight under its box; how it is made, behind ⓘ. */
@@ -14,20 +14,16 @@ const NOTES_SHOWN =
 const NOTES_REST =
   'It is the first model you gave the fast tier in the team guide, with no tools. It is given your message, the Orchestrator’s answer, the agents’ reports and the names of the changed files. Its notes go into the journal, signed as that model’s; they never replace an agent’s note or a fact on the same subject. The Memory page shows how the last one went.'
 
-/** This project › Memory and web: what is noted by itself, and how agents search; under More, where recall also looks. */
+/** This project › Memory and web: what is noted by itself, and how agents search. (Where recall also looks is the
+ *  Project page's since 0.1.11: `useMemoryLinks`.) */
 export function useMemoryWeb(project: Project) {
   const [autoNotes, setAutoNotes] = useState(project.auto_notes)
-  // 22c: the other projects whose memory recall also looks in. (A server older than the page has no such field yet.)
-  const savedLinks = project.memory_links ?? []
-  const [links, setLinks] = useState(savedLinks)
-  const linksChanged = links.length !== savedLinks.length || links.some(id => !savedLinks.includes(id))
   const web = useWeb(project)
   const patch = {
     ...(autoNotes !== project.auto_notes && { auto_notes: autoNotes }),
-    ...(linksChanged && { memory_links: links }),
     ...web.patch,
   }
-  const now = { auto_notes: autoNotes, memory_links: links, ...web.now }
+  const now = { auto_notes: autoNotes, ...web.now }
   return part(
     patch,
     true,
@@ -51,15 +47,23 @@ export function useMemoryWeb(project: Project) {
         </label>
       </Marked>
       {web.view}
-      <More
-        count={1}
-        set={savedLinks.length ? [`recall also looks in ${times(savedLinks.length, 'other project')}`] : []}
-      >
-        <OtherMemories project={project} links={links} setLinks={setLinks} changed={linksChanged} />
-      </More>
       <Legend />
     </>,
     { take: web.take },
+  )
+}
+
+/** The Project page › Memory (22c; Settings › This project › Memory and web › More before 0.1.11): the other projects
+ *  whose memory an agent's recall also looks in - the whole list sent, only when changed. */
+export function useMemoryLinks(project: Project) {
+  // (A server older than the page has no such field yet.)
+  const savedLinks = project.memory_links ?? []
+  const [links, setLinks] = useState(savedLinks)
+  const changed = links.length !== savedLinks.length || links.some(id => !savedLinks.includes(id))
+  return part(
+    changed ? { memory_links: links } : {},
+    true,
+    <OtherMemories project={project} links={links} setLinks={setLinks} changed={changed} />,
   )
 }
 
@@ -78,7 +82,7 @@ function OtherMemories({
   return (
     <>
       <Marked from={changed ? 'dirty' : links.length ? 'here' : 'usual'}>
-        <h3>Also look in the memory of</h3>
+        <h4>Also look in the memory of</h4>
       </Marked>
       <span className="choice-note">
         An agent’s recall also finds their notes, facts and earlier messages, each tagged with the project and not
@@ -119,6 +123,7 @@ function useWeb(project: Project) {
   return {
     patch,
     now: { search_url: searchUrl, search_order: searchOrder },
+    // (The Project page's "Use them" may set it: Settings shows it, so its Save does not send the old one back.)
     take: (now: Project) => setSearchOrder(now.search_order),
     view: (
       <>

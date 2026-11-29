@@ -1,7 +1,8 @@
-"""Skills for roles (slice 45): a folder in the shape Claude Code reads - a SKILL.md with
-`name` and `description` up top and the instructions below, and files beside it - read
-from a folder of this machine or listed from GitHub (`app.skill_github`), then kept whole in
-KOLONİ's own store, which no agent writes (`app.workspace.never`)."""
+"""Skills for roles: a folder in the shape Claude Code reads.
+A skill is a SKILL.md with `name` and `description` up top and the instructions below, and files
+beside it. It is read from a folder of this machine or listed from GitHub
+(`app.extensions.skill_github`), then kept whole in KOLONİ's own store, which no agent writes
+(`app.workspace.never`)."""
 
 import hashlib
 import os
@@ -147,28 +148,35 @@ class SkillError(ValueError):
 
 
 def left_out_dir(name: str) -> bool:
+    """Whether a folder name is never copied into a skill.
+    That is a folder in `SKIP_DIRS` or one that holds secrets (`SECRET_DIRS`, in any case)."""
     return name in SKIP_DIRS or name.casefold() in SECRET_DIRS
 
 
 def left_out_file(name: str) -> bool:
+    """Whether a file name looks like a secret (`SECRET_FILES`) and so is never copied."""
     return bool(SECRET_FILES.fullmatch(name))
 
 
 def one_case(rel: str) -> str:
-    """A path as NTFS compares it, or wider: upper case first ("ı" and "i" are both "I")."""
+    """A path as NTFS compares it, or wider: upper-cased first, then case-folded.
+    So "ı" and "i" (both "I" in upper case) come out alike, and names that could be one file on
+    NTFS give the same result."""
     return rel.upper().casefold()
 
 
 def blob_id(data: bytes) -> str:
-    """A file's id as git has it: what GitHub lists, and what is checked on download."""
+    """A file's id as git has it: what GitHub lists, and what is checked on download.
+    It is the SHA-1 of the content behind a `blob <size>` header."""
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 @dataclass(frozen=True)
 class Found:
-    """A skill as it was listed: every file it keeps with its git id and size, and the bytes
-    read so far - all of them from a folder; from GitHub its SKILL.md, licence and scripts,
-    the rest on the user's yes (`whole`)."""
+    """A skill as it was listed.
+    It holds every file it keeps with its git id and size, and the bytes read so far: all of them
+    from a folder; from GitHub its SKILL.md, licence and scripts, the rest on the user's yes
+    (`whole`)."""
 
     name: str
     description: str
@@ -183,21 +191,27 @@ class Found:
 
     @property
     def files(self) -> list[str]:
+        """The paths of the files it keeps."""
         return list(self.listed)
 
     @property
     def size(self) -> int:
+        """The size in bytes of all the files it keeps, from the listing."""
         return sum(size for _id, size in self.listed.values())
 
     @property
     def scripts(self) -> list[str]:
+        """The kept files whose ending has a runner (`RUNNERS`)."""
         return [rel for rel in self.listed if Path(rel).suffix.lower() in RUNNERS]
 
     @property
     def programs(self) -> list[str]:
-        """Files besides its scripts that run as programs. shortcut: from GitHub only its
-        SKILL.md, licence and scripts are read before the yes, so a #! line in another file
-        is not seen there (`read_whole`); look again once the rest is downloaded if needed."""
+        """Files besides its scripts that run as programs.
+        They are known by their ending (`PROGRAMS`) or their start (`HEADERS`: a #! line, a
+        Windows or ELF program's header).
+        shortcut: from GitHub only its SKILL.md, licence and scripts are read before the yes, so
+        a #! line in another file is not seen there (`read_whole`); look again once the rest is
+        downloaded if needed."""
         return [
             rel
             for rel in self.listed
@@ -210,7 +224,7 @@ class Found:
 
     @property
     def digest(self) -> str:
-        """One sum over what is kept: what was shown is what is added."""
+        """One sha256 over the kept files' paths and git ids: what was shown is what is added."""
         return hashlib.sha256(
             "".join(
                 f"{rel}\0{blob}\n" for rel, (blob, _size) in sorted(self.listed.items())
@@ -218,6 +232,12 @@ class Found:
         ).hexdigest()
 
     def shown(self) -> dict:
+        """The skill as the card shows it, as a dict for the page.
+        It holds its name, description, licence, SKILL.md text, files, size, source and digest;
+        its scripts, each text cut at `MAX_SHOWN`; the paths left out; a scan of its scripts; the
+        phrases of its SKILL.md that read like orders to keep from the user; the tools it says it
+        may use; the files that run as programs; whether every file was read; up to 20 lines that
+        run as the skill loads; and the number of shell blocks in its SKILL.md."""
         from app.extensions.mcp_client import visible  # (it builds on what imports this module)
 
         texts = {}
@@ -255,8 +275,9 @@ class Found:
 
 
 def front(text: str) -> tuple[dict[str, str], str]:
-    """A SKILL.md's frontmatter as plain `key: value` lines, and the body below it. A value
-    folded over the lines after it (`>`, `|`) is joined into one line."""
+    """A SKILL.md's frontmatter as plain `key: value` lines, and the body below it.
+    A value folded over the lines after it (`>`, `|`) is joined into one line. With no
+    frontmatter, or one that is never closed, the result is an empty dict and the whole text."""
     lines = text.removeprefix(chr(0xFEFF)).splitlines()  # (a byte order mark first)
     if not lines or lines[0].strip() != "---":
         return {}, text
@@ -278,11 +299,11 @@ def front(text: str) -> tuple[dict[str, str], str]:
 
 
 def declared(text: str) -> list[str]:
-    """The tools a SKILL.md's frontmatter says it may use (`allowed-tools`), as written: a
-    line of them (`Read, Grep`, `[Read, Grep]`, or the Agent Skills form `Read Grep`) or a list
-    below it (`- Read`); a rule in brackets stays with its tool (`Bash(git add:*)`). KOLONİ
-    gives a skill no tool: Claude Code is given one without the line
-    (`model_native.claude_plugin`)."""
+    """The tools a SKILL.md's frontmatter says it may use (`allowed-tools`), as written.
+    They are on one line (`Read, Grep`, `[Read, Grep]`, or the Agent Skills form `Read Grep`) or
+    in a list below it (`- Read`); a rule in brackets stays with its tool (`Bash(git add:*)`).
+    The list is empty when there is no such line. KOLONİ gives a skill no tool: Claude Code is
+    given one without the line (`app.llm.model_native.claude_plugin`)."""
     lines = text.removeprefix(chr(0xFEFF)).splitlines()
     if not lines or lines[0].strip() != "---":
         return []
@@ -302,9 +323,10 @@ def declared(text: str) -> list[str]:
 
 
 def needs(text: str) -> dict[str, list[str]]:
-    """What a skill's `allowed-tools` asks of a role, by rule and never by guess: KOLONİ's
-    groups of tools (`GROUPS`), MCP servers by name, and the names it does not know - which
-    keep it from no role. Nothing at all for a skill with no such line."""
+    """What a skill's `allowed-tools` asks of a role, by rule and never by guess.
+    The result has three lists: `groups` (KOLONİ's groups of tools, `GROUPS`), `mcp` (MCP servers
+    by name) and `unknown` (the names it does not know, which keep it from no role). All three
+    are empty for a skill with no such line."""
     found: dict[str, list[str]] = {"groups": [], "mcp": [], "unknown": []}
     for written in declared(text):
         name = written.split("(", 1)[0]
@@ -322,7 +344,9 @@ def needs(text: str) -> dict[str, list[str]]:
 
 
 def lacking(found: dict[str, list[str]], tools: set[str], mcp: set[str]) -> list[str]:
-    """What of `needs` an agent with these tools and MCP servers does not have."""
+    """What of `needs` an agent with these tools and MCP servers does not have.
+    It lists each group of which the agent has no tool, and each MCP server it has not, as "MCP
+    server <name>"."""
     return [group for group in found["groups"] if not tools & set(GROUPS[group])] + [
         f"MCP server {server}" for server in found["mcp"] if server not in mcp
     ]
@@ -331,9 +355,10 @@ def lacking(found: dict[str, list[str]], tools: set[str], mcp: set[str]) -> list
 def split(
     kept: list[Skill], tools: set[str], mcp: set[str], no_tool_calls: bool
 ) -> tuple[list[Skill], dict[str, str]]:
-    """A role's skills, those its agent is given and why each other one is left out: off on
-    the Tools page, a model that makes no tool calls (the catalogue says so), or a group of
-    tools it needs that the agent has not."""
+    """Split a role's skills into those its agent is given and those left out.
+    Returns the given skills and, for each other one, the reason by name: it is off on the Tools
+    page, its model makes no tool calls (the catalogue says so), or it needs a group of tools or
+    an MCP server that the agent has not."""
     given, left = [], {}
     for skill in kept:
         if not skill.enabled:
@@ -348,12 +373,14 @@ def split(
 
 
 def first_line(data: bytes | None) -> str | None:
+    """The first line of some bytes read as UTF-8, stripped; None for none or an empty text."""
     lines = (data or b"").decode("utf-8", "replace").strip().splitlines()
     return lines[0].strip() if lines else None
 
 
 def capped(listed: dict[str, tuple[str, int]]) -> None:
-    """SkillError when a listing is more than a skill may hold."""
+    """Refuse a listing that is more than a skill may hold.
+    SkillError for more than `MAX_FILES` files or more than `MAX_BYTES` in all."""
     if len(listed) > MAX_FILES:
         raise SkillError(f"a skill has at most {MAX_FILES} files")
     if sum(size for _id, size in listed.values()) > MAX_BYTES:
@@ -368,9 +395,12 @@ def made(
     licence: str | None = None,
     repo: tuple | None = None,
 ) -> Found:
-    """A skill from its listing and what is read of it (its SKILL.md, licence and scripts at
-    least); SkillError says why it is none. `licence`: the first line of one from elsewhere
-    (the repository's root), for a skill with none of its own."""
+    """A skill from its listing and what is read of it (its SKILL.md, licence and scripts at least).
+    SkillError says why it is none. `licence` is the first line of one from elsewhere (the
+    repository's root), for a skill with none of its own. It is refused when it is over the
+    limits, when two files differ only in case, when a file has the name of a folder, when a
+    script's path holds anything a shell reads, and when its SKILL.md is missing, larger than
+    `MAX_SKILL_MD`, not UTF-8 or without a valid `name`."""
     capped(listed)
     if len({one_case(rel) for rel in listed}) != len(listed):
         raise SkillError("two of its files have the same name but for its case")
@@ -415,8 +445,11 @@ def made(
 
 
 def _bytes(root: Path, path: Path, left: int) -> bytes | None:
-    """A file's bytes, read on its own handle and judged there; None for one that is a link
-    of any kind (a link, or a file with another name, may lead to a secret anywhere)."""
+    """A file's bytes, read on its own handle and judged there.
+    None for one that is a link of any kind (a link, or a file with another name, may lead to a
+    secret anywhere), for one whose real path is outside `root`, and for one that, once opened,
+    is not a regular file (a device) or has other names. A FIFO is not caught: `open` waits on
+    it. SkillError when it holds more than `left` bytes, also if it grew while it was read."""
     attributes = getattr(path.lstat(), "st_file_attributes", 0)
     if attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0) or path.is_symlink():
         return None
@@ -435,7 +468,10 @@ def _bytes(root: Path, path: Path, left: int) -> bytes | None:
 
 
 def read(folder: Path) -> Found:
-    """Read a skill's folder whole - SkillError says why it is not one. Nothing is kept."""
+    """Read a skill's folder whole; SkillError says why it is not one. Nothing is kept.
+    Links of any kind, secret files and folders, and the folders in `SKIP_DIRS` are left out and
+    listed as skipped, and so is a file that, once opened, is not a regular file. SkillError too
+    for more than `MAX_FILES` files or `MAX_BYTES`."""
     if not folder.is_dir():
         raise SkillError(NOT_A_SKILL)
     root = folder.resolve()
@@ -464,8 +500,10 @@ def read(folder: Path) -> Found:
 
 
 def local(raw: str) -> Path:
-    """A folder named for a skill, as it really is: absolute, on this machine, and in no
-    place KOLONİ never opens - for the user as for an agent (design 9)."""
+    """The folder a path names for a skill, as it really is.
+    It must be a full path, on this machine, and in no place KOLONİ never opens: for the user as
+    for an agent. SkillError for a path that is not absolute or that `app.workspace.opened`
+    refuses."""
     if not Path(raw).is_absolute():
         raise SkillError(f"{raw!r} is not a full path to a folder")
     try:
@@ -475,7 +513,8 @@ def local(raw: str) -> Path:
 
 
 def take(folder: str | None, github: str | None) -> Found:
-    """A skill's listing from a folder or a GitHub address - exactly one of them."""
+    """A skill's listing from a folder or a GitHub address; exactly one of them is given.
+    SkillError for both or neither, and for a folder that cannot be read."""
     if (folder is None) == (github is None):
         raise SkillError("name either a folder or a GitHub address")
     if github is not None:
@@ -498,11 +537,12 @@ def whole(found: Found) -> Found:
 
 
 def named(session: Session, name: str) -> Skill | None:
+    """The kept skill with this name, compared in lower case; None when there is none."""
     return session.scalar(select(Skill).where(func.lower(Skill.name) == name.lower()))
 
 
 def keep(found: Found, folder: Path) -> dict[str, str]:
-    """Write a skill's files into its new place in the store; each file's sha256."""
+    """Write a skill's files into its new place in the store; each file's sha256, by path."""
     for rel, data in found.contents.items():
         target = folder / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -512,14 +552,14 @@ def keep(found: Found, folder: Path) -> dict[str, str]:
 
 
 def script_line(folder: str, script: str) -> str:
-    """The command that runs a script of a kept skill: by its full path, in quotes. (Its
-    name is safe in a shell: `made`.)"""
+    """The command that runs a script of a kept skill: its runner and its full path, in quotes.
+    Its name is safe in a shell: `made` checks it."""
     path = Path(folder, script)
     return f'{RUNNERS[path.suffix.lower()]} "{path}"'
 
 
 def unchanged(folder: str, hashes: dict[str, str]) -> bool:
-    """Whether every file of a kept skill is still what was copied."""
+    """Whether every file of a kept skill is still what was copied; False if one cannot be read."""
     try:
         return all(
             hashlib.sha256(Path(folder, rel).read_bytes()).hexdigest() == sha
@@ -532,8 +572,10 @@ def unchanged(folder: str, hashes: dict[str, str]) -> bool:
 def add(
     session: Session, runtime_root: Path, found: Found, unasked: bool, enabled: bool = True
 ) -> Skill:
-    """Keep a skill whole (`whole`), in the store under `runtime_root`; SkillError when
-    there is one of its name already (a role names its skills by name)."""
+    """Keep a skill whole (`whole`) in the store under `runtime_root`, and return it.
+    `unasked` becomes the skill's `scripts_run_unasked` and `enabled` its on or off. SkillError
+    when there is one of its name already (a role names its skills by name), or when it could not
+    be written; no half-written skill is left behind."""
     taken = named(session, found.name)
     if taken is not None:
         raise SkillError(f"there is already a skill named {taken.name}")

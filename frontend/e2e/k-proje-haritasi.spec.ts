@@ -4,7 +4,7 @@
 import { rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { type APIRequestContext, expect, test } from './fixtures'
-import { contrasts, OWN, openFreshConversation } from './helpers'
+import { contrasts, OWN, openFreshConversation, projectPage } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -33,12 +33,12 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: the parts are listed and a test command is saved in place`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    const settings = page.getByRole('form', { name: 'Project settings' })
-    await settings.getByRole('button', { name: /^This folder/ }).click()
+    // (The Project page's since 0.1.11: Tests and git.)
+    const settings = await projectPage(page)
+    const said = settings.getByRole('status').first()
     // (Made fresh: an earlier spec's look at the folder may be kept.)
     await settings.getByRole('button', { name: 'Refresh' }).click()
-    await expect(settings.getByRole('status')).toHaveText('Refreshed')
+    await expect(said).toHaveText('Refreshed')
     const table = settings.getByRole('table', { name: 'Parts of this folder' })
     const core = table.getByRole('row').filter({ hasText: 'map-core/' })
     await expect(core).toContainText('Python')
@@ -47,10 +47,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect(web).toHaveValue('')
     await web.fill('npm run check')
     await web.press('Enter')
-    await expect(settings.getByRole('status')).toHaveText('Saved')
+    await expect(said).toHaveText('Saved')
     await settings.getByRole('button', { name: 'Refresh' }).click()
-    await expect(settings.getByRole('status')).toHaveText('Refreshed')
+    await expect(said).toHaveText('Refreshed')
     await expect(web).toHaveValue('npm run check')
-    const pieces = await settings.locator('.role-editor').evaluate(contrasts)
+    const pieces = await settings.evaluate(contrasts)
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
   })

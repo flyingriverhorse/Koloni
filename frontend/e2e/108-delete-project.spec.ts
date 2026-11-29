@@ -1,10 +1,10 @@
-// A project deleted from KOLONİ (Settings › This project › This folder): the dialog counts what goes, offers an export, and
+// A project deleted from KOLONİ (the Project page, 0.1.11): the dialog counts what goes, offers an export, and
 // deletes only once the name is typed; then another chat opens, the project's tab is gone, nothing the page asks for is
 // missing, and its folder on disk - .koloni/ too - is as it was. A folder of its own: the e2e's project is every spec's.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { LINK, OWN, openFreshConversation, shot } from './helpers'
+import { LINK, OWN, openFreshConversation, projectPage, shot } from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 test('Delete project: counted, exported first if wished, deleted once its name is typed; another chat opens and the folder stays', async ({
@@ -35,15 +35,9 @@ test('Delete project: counted, exported first if wished, deleted once its name i
     expect(tries).toBeLessThan(3)
   }
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const level = page.getByRole('navigation', { name: 'Settings levels' }).getByRole('button', { name: 'This project' })
-  await expect(level).toHaveAttribute('aria-current', 'true')
-  await expect(level).toHaveAccessibleDescription(`${name} · every chat of it`)
-  // (Under This folder, with its map and rules.)
-  await page
-    .getByRole('form', { name: 'Project settings' })
-    .getByRole('button', { name: /^This folder/ })
-    .click()
+  // (At the foot of the open chat's Project page, below its form.)
+  await projectPage(page)
+  await expect(page.getByRole('region', { name: `Project · ${name}` })).toBeVisible()
   const strip = page.getByRole('region', { name: 'Delete project' })
   await expect(strip).toContainText('Its folder on disk is not touched')
   await strip.getByRole('button', { name: 'Delete project…' }).click()
@@ -61,7 +55,9 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   const missing: string[] = []
   page.on('response', r => void (r.status() === 404 && missing.push(r.url())))
   await remove.click()
-  // (Another chat opens, maybe of another project: this one is no level now.)
+  // (Another chat opens, maybe of another project: Settings shows it, and this one is no level, nor a page, now.)
+  await expect(page.getByRole('region', { name: `Project · ${name}` })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Settings levels' })).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Settings levels' }).getByText(`${name} · every chat of it`),
   ).toHaveCount(0)

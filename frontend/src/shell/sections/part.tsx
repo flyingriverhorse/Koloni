@@ -6,17 +6,15 @@ import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * One section of Settings › This project, as its hook keeps it: what its Save sends, whether that can be sent, whether
- * anything of it is not saved yet, and its fields. Every section's hook is called each time, so what is typed in one
- * stays while another is shown.
+ * One section of Settings › This project (or a group of the Project page), as its hook keeps it: what its Save sends,
+ * whether that can be sent, whether anything of it is not saved yet, and its fields. Every section's hook is called each
+ * time, so what is typed in one stays while another is shown.
  */
 export interface Part {
   patch: ProjectSettingsValues
   valid: boolean
   changed: boolean
   view: ReactNode
-  /** Saved row by row in the section: no Save of its own. */
-  own?: boolean
   /** The project as "Use them" saved it: its fields show that. */
   take?: (now: Project) => void
 }
@@ -40,9 +38,6 @@ export const part = (
 export const noSubmit = (event: KeyboardEvent) => {
   if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
 }
-
-/** A section saved row by row. */
-export const own = (view: ReactNode): Part => ({ patch: {}, valid: true, changed: false, view, own: true })
 
 export type Setter<T> = (value: T) => void
 

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Project, TeamsMode } from '../../api/types'
 import { useApp } from '../../state/store'
 import { type FolderRow, GIVEN, listsOf, rowsOf } from '../Folders'
-import { fromOf, Row } from './part'
+import { fromOf, part, Row } from './part'
 import { USUAL } from './usual'
 
 const MODES: [mode: TeamsMode, label: string][] = [
@@ -16,31 +16,26 @@ const same = (a: FolderRow[], b: FolderRow[]) =>
   a.length === b.length && a.every((row, at) => row.path === b[at].path && row.access === b[at].access)
 
 /**
- * This project › How agents work (New chats start with, before 0.1.10): the teams and the other folders a new chat of
- * it starts with - its teams in sight, its folders under More. A chat sets its own teams and folders; "Use for new
- * chats" and "Keep for this project" there put them here too.
+ * The Project page › New chats here start with (0.1.11; Settings › This project › How agents work before): the teams
+ * and the other folders a new chat of it starts with. A chat sets its own teams and folders; "Use for new chats" and
+ * "Keep for this project" there put them here too - while the page is open: what is shown follows them where it was
+ * not changed here, so that the page's one Save does not send the lists it had before back.
  */
 export function useNewChats(project: Project) {
-  const [mode, setMode] = useState<TeamsMode>(project.teams_mode)
   const kept = rowsOf(project.also_in, project.read_in)
-  const [folders, setFolders] = useState(kept)
+  const [mode, setMode] = useFollowed<TeamsMode>(project.teams_mode, (a, b) => a === b)
+  const [folders, setFolders] = useFollowed(kept, same)
   const patch = {
     // (As a chat's "Use for new chats" sends it: the teams kept only with Manual.)
     ...(mode !== project.teams_mode && { teams_mode: mode, teams: mode === 'manual' ? project.teams : [] }),
     ...(!same(folders, kept) && listsOf(folders)),
   }
-  return {
+  return part(
     patch,
-    mode,
-    folders: folders.length,
-    teams: (
-      <>
-        <h3>New chats start with</h3>
-        <p className="choice-note">A new chat of this project starts with these; each chat then sets its own.</p>
-        <NewTeams mode={mode} setMode={setMode} project={project} />
-      </>
-    ),
-    others: (
+    true,
+    <>
+      <p className="choice-note">A new chat of this project starts with these; each chat then sets its own.</p>
+      <NewTeams mode={mode} setMode={setMode} project={project} />
       <Row label="Other folders" from={fromOf(folders, kept, [])}>
         {folders.length === 0 && <span className="muted">None.</span>}
         <ul className="folder-rows" aria-label="New chats’ other folders">
@@ -63,8 +58,20 @@ export function useNewChats(project: Project) {
           A folder is added from a chat’s folder button: “Keep for this project”. {GIVEN}
         </span>
       </Row>
-    ),
+    </>,
+  )
+}
+
+/** A value typed over what is saved: while it is not changed here it follows what is saved, changed elsewhere (a chat's
+ *  "Keep for this project"); changed here, it stays as typed - marked, as any change not saved. */
+function useFollowed<T>(saved: T, equal: (a: T, b: T) => boolean) {
+  const [value, setValue] = useState(saved)
+  const [seen, setSeen] = useState(saved)
+  if (!equal(seen, saved)) {
+    setSeen(saved)
+    if (equal(value, seen)) setValue(saved)
   }
+  return [value, setValue] as const
 }
 
 /** Who picks a new chat's teams; with Manual, the teams a chat kept for it. */

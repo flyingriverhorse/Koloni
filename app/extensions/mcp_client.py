@@ -1,14 +1,12 @@
 """MCP servers the user connects: KOLONİ as their client.
+A server is a program on this machine that speaks MCP over stdio: JSON-RPC, one message a line.
+KOLONİ asks it three things - `initialize`, `tools/list`, `tools/call` - one at a time, and gives
+it nothing: whatever it asks of KOLONİ (a model's answer, the folders, a question to the user) is
+refused, and what it announces is passed over. It runs with the user's own rights, outside every
+rule KOLONİ holds its own tools to; what it says is data.
 
-A server is a program on this machine that speaks MCP over stdio: JSON-RPC, one message a
-line. KOLONİ asks it three things - `initialize`, `tools/list`, `tools/call` - one at a
-time, and gives it nothing: whatever it asks of KOLONİ (a model's answer, the folders, a
-question to the user) is refused, and what it announces is passed over. It runs with the
-user's own rights, outside every rule KOLONİ holds its own tools to; what it says is data.
-
-Its tools are read once and kept as the user saw them (`kept`); agents are offered the
-kept list (`usable`, `schema`), whatever the server lists later.
-"""
+Its tools are read once and kept as the user saw them (`kept`); agents are offered the kept list
+(`usable`, `schema`), whatever the server lists later."""
 
 import asyncio
 import contextlib
@@ -166,28 +164,30 @@ class _Refused(Exception):
 
 
 def found(program: str) -> str | None:
-    """A program's full path as it is found from here: on PATH, or where its own full
-    path says. None for one that is not found - and for one found only by a path that is
-    not full: on Windows a bare name is looked for first in the folder KOLONİ itself
-    stands in, and what lies there is not what the user named. (And made whole: a path
-    that names no drive can count as full there.)"""
+    """A program's full path as it is found from here, on PATH or where its own full path says.
+    None for one that is not found, and for one found only by a path that is not full: on Windows
+    a bare name is looked for first in the folder KOLONİ itself stands in, and what lies there is
+    not what the user named. The path returned is made whole, since a path that names no drive
+    can count as full there."""
     at = shutil.which(program)
     return os.path.abspath(at) if at and os.path.isabs(at) else None
 
 
 def _launcher(program: str) -> bool:
-    """Whether a program is one the Windows command interpreter runs: a .cmd or .bat
-    file, on Windows - elsewhere a file so named is a program like any other."""
+    """Whether a program is one the Windows command interpreter runs: a .cmd or .bat file.
+    That is so on Windows only: elsewhere a file so named is a program like any other."""
     return sys.platform == "win32" and program.lower().endswith(LAUNCHERS)
 
 
 def not_startable(argv: list[str]) -> str | None:
-    """Why a command cannot be started as it is, its program given by its full path; None:
-    it can. On Windows an argument from a drive's own folder (`D:proj\\server.js`, or a
-    NAME=value's value): the server would run the file on that drive's root, which
-    `in_project` does not pin. And a program that is a .cmd or .bat file: the Windows
-    command interpreter runs it, reads the whole line itself first, and would act on
-    some characters - in the program's own path as in an argument."""
+    """Why a command cannot be started as it is (its program is a full path); None when it can.
+    On Windows an argument from a drive's own folder (`D:proj\\server.js`, or a NAME=value's
+    value) is refused: the server would run the file on that drive's root, which `in_project`
+    does not pin. On Windows a program that is a .cmd or .bat file is refused when a character
+    the Windows command interpreter would act on (`CMD_ACTS_ON`: % ! ^ & | < > and line breaks)
+    is in its path or in an argument, or when its command line is too long for one on Windows
+    (`MAX_SHIM_LINE`): the interpreter runs it, reads the whole line itself first, and would act
+    on some characters."""
     if sys.platform == "win32" and any(
         DRIVE_RELATIVE.match(part)
         or (named := NAMED.fullmatch(part))
@@ -214,15 +214,18 @@ def not_startable(argv: list[str]) -> str | None:
 
 
 def _is_value(value: str) -> bool:
+    """Whether a value is a real one: not empty, not MASK, not a placeholder like $VAR."""
     return value not in ("", MASK) and not PLACEHOLDER.fullmatch(value)
 
 
 def _secret_name(name: str) -> bool:
+    """Whether a name reads like a secret's: `web._SECRET` matches it, or it is `k`."""
     return name == "k" or bool(web._SECRET.search(name))
 
 
 def _part_shown(command: list[str], at: int) -> tuple[str, list[str]]:
-    """An argument (not the program) as it may be shown, and the values put away from it."""
+    """An argument (not the program) as it may be shown, and the values put away from it.
+    The values put away are replaced by MASK in the text shown."""
     part, away = command[at], []
 
     def put_away(value: str) -> str:
@@ -255,11 +258,11 @@ def _part_shown(command: list[str], at: int) -> tuple[str, list[str]]:
 
 
 def command_shown(command: list[str]) -> list[str]:
-    """A command as it may be shown: a key in an argument is MASK - a value named like a
-    secret (`web._SECRET`: after such a flag, spaced or with =, or as a variable's NAME=),
-    after "Authorization:", the user and password or a secret field of an address, or one
-    that is KEY_LIKE. The program itself is never a key; a value left to the reader
-    (<YOUR_TOKEN>, $VAR) is not one."""
+    """A command as it may be shown: each key in an argument is MASK.
+    A key is a value named like a secret (`web._SECRET`): after such a flag, spaced or with =, or
+    as a variable's NAME=; after "Authorization:"; the user and password or a secret field of an
+    address; or one that is KEY_LIKE. The program itself is never a key; a value left to the
+    reader (<YOUR_TOKEN>, $VAR) is not one."""
     return command[:1] + [_part_shown(command, at)[0] for at in range(1, len(command))]
 
 
@@ -269,8 +272,9 @@ def keys_in(command: list[str]) -> list[str]:
 
 
 def visible(text: str) -> str:
-    """Text as the user is shown it where they give leave: a character that does not show
-    is written out as its escape, so that what is seen is what is sent."""
+    """Text as the user is shown it where they give leave.
+    A character that does not show is written out as its escape, so that what is seen is what is
+    sent."""
     return "".join(
         ch
         if unicodedata.category(ch) not in UNSEEN
@@ -282,11 +286,11 @@ def visible(text: str) -> str:
 
 
 def agents_folders(session: Session) -> list[Path]:
-    """Every folder agents write in without asking (97): each project, and each folder a
-    project or a conversation also works in.
-    shortcut: not a folder lent on an ask_folder card, a path outside allowed on a card, or
-    one a command at Full auto writes in (any folder of the user's); add those if a server
-    is seen to be started from one."""
+    """Every folder agents write in without asking.
+    That is each project, and each folder a project or a conversation also works in.
+    shortcut: not a folder lent on an ask_folder card, a path outside allowed on a card, or one a
+    command at Full auto writes in (any folder of the user's); add those if a server is seen to
+    be started from one."""
     rows = session.execute(select(Project.root_path, Project.also_in)).all()
     listed = [folder for root, also in rows for folder in (root, *also)]
     listed += [folder for also in session.scalars(select(Conversation.also_in)) for folder in also]
@@ -294,15 +298,17 @@ def agents_folders(session: Session) -> list[Path]:
 
 
 def _linked(path: Path) -> bool:
+    """Whether a path is a symlink or a junction."""
     return path.is_symlink() or path.is_junction()
 
 
 def _editable(pth: Path, roots: list[Path]) -> list[Path]:
-    """The folders in `roots` a site-packages .pth file adds to Python's path: an editable
-    install (`uv sync`, `pip install -e`) runs the project's own source from there. Each
-    line as `site` reads it: joined onto the .pth file's folder (a relative one, and `/x`
-    on that folder's drive, which 3.13's isabs no longer calls whole on Windows) - but a
-    comment and an `import` line, which `site` runs instead. Read as UTF-8, else in the
+    """The folders in `roots` that a site-packages .pth file adds to Python's path.
+    An editable install (`uv sync`, `pip install -e`) runs the project's own source from there.
+    Each line is read as `site` reads it: joined onto the .pth file's folder (a relative one, and
+    `/x` on that folder's drive, which 3.13's isabs no longer calls whole on Windows), but not a
+    comment or an `import` line, which `site` runs instead. Only a folder that exists and whose
+    real path is one of `roots` or inside one is returned. The file is read as UTF-8, else in the
     locale's encoding, as 3.13's `site` does (setuptools writes it so)."""
     held = pth.read_bytes()
     try:
@@ -322,17 +328,17 @@ def _editable(pth: Path, roots: list[Path]) -> list[Path]:
 
 
 def _held(entry: Path, roots: list[Path]) -> str | None:
-    """One sha256 of what decides what an entry of a command runs (97): the files below
-    its folder - a script's own folder, as it imports its neighbours (tools.py, ./lib) - but
-    in SKIPPED folders, and of a link where it leads, not what is behind it; for a
-    project's own python (.venv/Scripts) its pyvenv.cfg and site-packages' .pth files too,
-    and the folders in `roots` those add (an editable install's source). None past
-    MAX_TREE_FILES or MAX_TREE_BYTES, or for what could not all be read: asked about every
-    time.
+    """One sha256 of what decides what an entry of a command runs; None when it cannot be had.
+    It covers the files below the entry's folder (a script's own folder, as it imports its
+    neighbours: tools.py, ./lib) but none in SKIPPED folders, and of a link where it leads, not
+    what is behind it. For a project's own python (.venv/Scripts) it covers its pyvenv.cfg and
+    site-packages' .pth files too, and the folders in `roots` those add (an editable install's
+    source). None past MAX_TREE_FILES or MAX_TREE_BYTES, or for what could not all be read: it is
+    then asked about every time.
     shortcut: not the packages a project's python or a node_modules/.bin shim then loads
-    (SKIPPED), nor what a script imports from above its folder (require('../shared')), nor
-    a PYTHONPATH or NODE_OPTIONS in the server's variables; hash them too if such a server
-    is seen to be changed by an agent."""
+    (SKIPPED), nor what a script imports from above its folder (require('../shared')), nor a
+    PYTHONPATH or NODE_OPTIONS in the server's variables; hash them too if such a server is seen
+    to be changed by an agent."""
     folder = entry if entry.is_dir() else entry.parent
     parts = [folder]
     venv = folder.parent / "pyvenv.cfg"
@@ -365,17 +371,18 @@ def _held(entry: Path, roots: list[Path]) -> str | None:
 
 
 def in_project(command: list[str], folders: list[Path]) -> dict[str, str | None]:
-    """What a command runs from one of `folders`, which agents can change (97), each by
-    its full path with `_held`'s hash: its program as it is found, each argument (or a
-    NAME=value's value) that is a full path to a file, and one to a folder where it is
-    code - after a flag that says where a runner runs from (uv --directory), or the first
-    argument of an interpreter (node ./mcp). In a folder by the path as given or by where a
-    link makes it lead: either is enough. Another folder is the server's data; a relative
-    path is read from the server's own folder, never a project's; a network or device path
-    is never looked at; and what is KOLONİ's own (its .venv), as given or where it leads,
-    is not the project's: no file tool writes there. (`D:proj` is refused: `not_startable`.)
-    shortcut: `/x` is read on KOLONİ's own drive, the server reads it on `mcp_home`'s; read
-    it there if the two are ever seen to differ."""
+    """What a command runs from one of `folders`, which agents can change.
+    The result maps each such path in full to `_held`'s hash. The entries looked at are its
+    program as it is found, each argument (or a NAME=value's value) that is a full path to a
+    file, and one to a folder where it is code: after a flag that says where a runner runs from
+    (uv --directory), or the first argument of an interpreter (node ./mcp). A path is in a folder
+    by the path as given or by where a link makes it lead: either is enough. Another folder is
+    the server's data; a relative path is read from the server's own folder, never a project's; a
+    network or device path is never looked at; and what is KOLONİ's own (its .venv), as given or
+    where it leads, is not the project's: no file tool writes there. (`D:proj` is refused:
+    `not_startable`.)
+    shortcut: `/x` is read on KOLONİ's own drive, the server reads it on `mcp_home`'s; read it
+    there if the two are ever seen to differ."""
     roots = [*folders, *(folder.resolve() for folder in folders)]
     program = found(command[0]) or command[0]
     interpreter = Path(program).stem.lower().rstrip("0123456789.") in INTERPRETERS
@@ -409,15 +416,17 @@ def in_project(command: list[str], folders: list[Path]) -> dict[str, str | None]
 
 
 def trusted(kept: dict[str, str], files: dict[str, str | None]) -> bool:
-    """Whether the user said to start each of these as it is now (one too big to hash is
-    asked about every time)."""
+    """Whether the user said to start each of these as it is now.
+    `kept` holds the hash the user said yes to, by path. One too big to hash (None) is never
+    trusted: it is asked about every time."""
     return all(digest is not None and kept.get(path) == digest for path, digest in files.items())
 
 
 def runs(files: dict[str, str | None], shown: int = 3) -> str:
-    """What a server runs from a project, as a card says it: the first few, written out
-    as they are seen (`visible`), and why it is asked every time where it is - well within
-    a question's characters (`tools.MAX_QUESTION_CHARS`)."""
+    """What a server runs from a project, as a card says it.
+    The first `shown` are written out as they are seen (`visible`), within a question's
+    characters (`app.toolbox.tools.MAX_QUESTION_CHARS`), and the text says why it is asked every
+    time where it is."""
     named = ", ".join(map(visible, list(files)[:shown]))
     if len(named) > 1200:
         named = f"{named[:1200]}…"
@@ -433,10 +442,10 @@ def runs(files: dict[str, str | None], shown: int = 3) -> str:
 
 
 def _message(line: bytes) -> object:
-    """A line a server wrote, as JSON. Half of a character's pair - which JSON can spell,
-    and nothing can store or send - reads as "?", as in a model's arguments
-    (`tools.parse_arguments`). ValueError for what is not JSON; RecursionError for JSON
-    nested deeper than can be read."""
+    """A line a server wrote, as JSON.
+    Half of a character's pair, which JSON can spell and nothing can store or send, reads as "?",
+    as in a model's arguments (`app.toolbox.tools.parse_arguments`). ValueError for what is not
+    JSON; RecursionError for JSON nested deeper than can be read."""
     text = line.decode("utf-8", errors="replace")
     if web.too_deep(text):  # (json.loads alone reads deeper on some Pythons than others)
         raise RecursionError("nested deeper than is read")
@@ -447,13 +456,13 @@ def _message(line: bytes) -> object:
 
 
 def _last(words: str) -> str:
-    """A server's last words, as they are added to why it failed - in quotes: its own."""
+    """A server's last words in the form added to why it failed: in quotes, as its own words."""
     return f"; its last words: {json.dumps(words, ensure_ascii=False)}" if words else ""
 
 
 def said(result: dict) -> tuple[bool, str]:
-    """Whether a tool's result says it failed, and its text: the text parts, and for each
-    part that is not text a line that names it."""
+    """Whether a tool's result says it failed, and its text.
+    The text is its text parts, and for each part that is not text a line that names it."""
     parts = []
     content = result.get("content")
     for part in content if isinstance(content, list) else []:
@@ -467,11 +476,12 @@ def said(result: dict) -> tuple[bool, str]:
 
 
 class _Starter(CliStepClient):
-    """How a server is started: as a CLI is, with this machine's SYSTEM_VARIABLES only."""
+    """How a server is started: as a CLI is, with this machine's `SYSTEM_VARIABLES` only."""
 
     label = "this server"
 
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
+        """The inherited variables: only `SYSTEM_VARIABLES` (any case) and those starting `LC_`."""
         return {
             name: value
             for name, value in os.environ.items()
@@ -480,8 +490,9 @@ class _Starter(CliStepClient):
 
 
 class Client:
-    """A server that was started and said hello, asked one thing at a time (an agent's
-    calls run in order). Whatever goes wrong between a request and its answer ends it."""
+    """A server that was started and said hello.
+    It is asked one thing at a time (an agent's calls run in order). Whatever goes wrong between
+    a request and its answer ends it."""
 
     # The command and variables it was started with, as the server's record had them.
     started_as: tuple[list[str], dict[str, str]] | None = None
@@ -503,17 +514,16 @@ class Client:
     async def start(
         cls, command: list[str], env: dict[str, str], home: Path, git: dict[str, str] | None = None
     ) -> "Client":
-        """Start the program and say hello: in an empty folder made for it in `home`
-        (`Settings.mcp_home`: no folder above it can be a project), which is gone when it
-        is ended - never in the project, a working copy or the system's temp folder, whose
-        files could then decide what is run (a launcher looks a bare name up in the folder
-        it stands in; npx and `python -m` take what they find there, npm and uv in the
-        folders above it too - 97). With its own variables and SYSTEM_VARIABLES only - and
-        `git`, what git is given for an agent in a working copy (`copies.git_env`: no secret,
-        not hidden in what it says). McpError says why it could not be.
-        shortcut: a server that reads ./config.json or keeps its state in its own folder
-        finds an empty one at each start, as before 97; give it a folder that is kept if a
-        server is seen to need one."""
+        """Start the program and say hello; McpError says why it could not be.
+        It runs in an empty folder made for it in `home` (`Settings.mcp_home`: no folder above it
+        can be a project), which is gone when it is ended: never in the project, a working copy
+        or the system's temp folder, whose files could then decide what is run (a launcher looks
+        a bare name up in the folder it stands in; npx and `python -m` take what they find there,
+        npm and uv in the folders above it too). It gets its own variables and `SYSTEM_VARIABLES`
+        only, and `git`: what git is given for an agent in a working copy
+        (`app.workspace.copy_git.git_env`: no secret, not hidden in what it says).
+        shortcut: a server that reads ./config.json or keeps its state in its own folder finds an
+        empty one at each start; give it a folder that is kept if a server is seen to need one."""
         started_as = (list(command), dict(env))
         hidden = raw.spellings([*env.values(), *keys_in(command)])
         at = found(command[0])
@@ -573,24 +583,30 @@ class Client:
 
     @property
     def alive(self) -> bool:
+        """Whether the server's process is still running."""
         return self._process.returncode is None
 
     def _write(self, message: dict) -> asyncio.StreamWriter:
+        """Write one JSON-RPC message to the server as a line, and return its input stream."""
         stdin = self._process.stdin
         assert stdin is not None  # piped
         stdin.write((json.dumps({"jsonrpc": "2.0", **message}) + "\n").encode())
         return stdin
 
     async def _say(self, message: dict) -> None:
+        """Send a message to the server; McpError when it is gone."""
         try:
             await self._write(message).drain()
         except (BrokenPipeError, ConnectionResetError):
             raise McpError("ended without an answer") from None
 
     async def _ask(self, method: str, params: dict) -> dict:
-        """One request and the server's answer to it. What it writes in between is not
-        an answer: a request of its own is refused, and a notification, a line that is
-        not JSON and an answer to something else are passed over."""
+        """One request and the server's answer to it.
+        What it writes in between is not an answer: a request of its own is refused (`ping` is
+        answered, as the protocol has it), and a notification, a line that is not JSON and an
+        answer to something else are passed over. McpError when it ends, sends a line too long to
+        read or answers what cannot be read; `_Refused` with its own words when it answers with
+        an error."""
         stdout = self._process.stdout
         assert stdout is not None  # piped
         self._asked += 1
@@ -639,13 +655,13 @@ class Client:
             raise McpError(f"answered {method} with what cannot be read")
 
     async def _within(self, seconds: float, method: str, params: dict) -> dict:
-        """The answer to a request, within `seconds`. If it does not come - the time is
-        up, the server is gone, it wrote what cannot be read, the turn is stopped - the
-        server is ended here, told first that a call of a tool is given up; McpError
-        says why, with its last words. Whatever a server does ends its call and no more:
-        only a stop of the turn passes through. An error it answers with fails a call of
-        a tool and leaves the server running; a server that refuses anything else is of
-        no use, and is ended too."""
+        """The answer to a request, within `seconds`.
+        If it does not come (the time is up, the server is gone, it wrote what cannot be read,
+        the turn is stopped) the server is ended here, told first that a call of a tool is given
+        up; McpError says why, with its last words. Whatever a server does ends its call and no
+        more: only a stop of the turn passes through. An error it answers with fails a call of a
+        tool and leaves the server running; a server that refuses anything else is of no use, and
+        is ended too."""
         try:
             async with asyncio.timeout(seconds):
                 return await self._ask(method, params)
@@ -681,8 +697,9 @@ class Client:
             raise McpError(why + _last(last)) from None
 
     async def tools(self) -> list:
-        """What the server lists as its tools now: every page, up to MAX_TOOLS of them,
-        all of them within START_SECONDS."""
+        """What the server lists as its tools now: every page, up to MAX_TOOLS of them.
+        All of them must come within START_SECONDS, else the server is ended and McpError says
+        so."""
         listed: list = []
         cursor = None
         try:
@@ -704,9 +721,9 @@ class Client:
         return listed[:MAX_TOOLS]
 
     async def call(self, tool: str, arguments: dict) -> tuple[bool, str]:
-        """Call one tool: whether it failed, and what it said - its secrets hidden.
-        McpError when no answer came: the server is ended, and the next call needs
-        another."""
+        """Call one tool: whether it failed, and what it said, its secrets hidden.
+        An error the server answers with comes back as a failure with its words. McpError when no
+        answer came: the server is ended, and the next call needs another."""
         try:
             result = await self._within(
                 CALL_SECONDS, "tools/call", {"name": tool, "arguments": arguments}
@@ -717,9 +734,9 @@ class Client:
         return failed, raw.hide(text, self._secrets)
 
     async def end(self) -> str:
-        """End the server and everything it started, and take its folder away; safe to do
-        again. Returns the last line of its error output, its secrets hidden: why it
-        failed, where it did."""
+        """End the server and everything it started, and take its folder away; safe to do again.
+        Returns the last line of its error output, its secrets hidden: why it failed, where it
+        did."""
         if self._ended is not None:
             return self._ended
         self._ended = ""  # (another end while this one works is no second one)
@@ -743,8 +760,8 @@ class Client:
 
 
 async def read_tools(command: list[str], env: dict[str, str], home: Path) -> list:
-    """A server's tools as it lists them now: it is started, asked, and ended. McpError
-    says why they could not be read - that it did not start, where it did not."""
+    """A server's tools as it lists them now: it is started, asked, and ended.
+    McpError says why they could not be read - that it did not start, where it did not."""
     client = await Client.start(command, env, home)
     try:
         return await client.tools()
@@ -753,15 +770,17 @@ async def read_tools(command: list[str], env: dict[str, str], home: Path) -> lis
 
 
 def sweep(home: Path) -> None:
-    """Take away the start folders a KOLONİ that did not end well left in `home`: at the
-    start, before any server of this one's runs (the folder is this runtime's alone)."""
+    """Take away the start folders that a KOLONİ which did not end well left in `home`.
+    It runs at the start, before any server of this one's runs (the folder is this runtime's
+    alone)."""
     for left in home.glob("koloni-mcp-*"):
         shutil.rmtree(left, ignore_errors=True)
 
 
 def _depth(value: object) -> int:
-    """How deep a JSON value is nested - found level by level, not by going as deep, and
-    no further than the first level past MAX_SCHEMA_DEPTH."""
+    """How deep a JSON value is nested.
+    It is found level by level, not by going as deep as the value does, and no further than the
+    first level past MAX_SCHEMA_DEPTH."""
     deep, level = 0, [value]
     while level and deep <= MAX_SCHEMA_DEPTH:
         deep += 1
@@ -775,9 +794,9 @@ def _depth(value: object) -> int:
 
 
 def _as_read(server: str, listed: object) -> dict | None:
-    """One tool as it is kept from a reading: its name, the server's description of it
-    and its input schema, and why it cannot be offered to an agent (`unusable`; None: it
-    can). None for what has no name to keep it under."""
+    """One tool as it is kept from a reading; None for what has no name to keep it under.
+    The dict holds its name, the server's description of it, its input schema, and `unusable`:
+    why it cannot be offered to an agent (None: it can)."""
     if not isinstance(listed, dict) or not isinstance(listed.get("name"), str):
         return None
     name, described, schema = listed["name"], listed.get("description"), listed.get("inputSchema")
@@ -828,10 +847,10 @@ def _as_read(server: str, listed: object) -> dict | None:
 
 
 def kept(server: str, before: list[dict], listed: list) -> tuple[list[dict], dict[str, list[str]]]:
-    """The tools of a new reading with the user's marks carried over by name, and what is
-    new, changed and gone since the reading before. A new tool is asked about; one whose
-    description or inputs changed is no longer one that runs without asking - the user
-    said that of another tool - and one switched off stays off."""
+    """The tools of a new reading with the user's marks carried over by name.
+    Returns them and what is new, changed and gone since the reading before. A new tool is asked
+    about (marked "ask"). A tool whose description or inputs changed is no longer one that runs
+    without asking: the user said that of another tool. A tool the user switched off stays off."""
     marks = {tool["name"]: tool for tool in before}
     tools: list[dict] = []
     new, changed = [], []
@@ -853,8 +872,9 @@ def kept(server: str, before: list[dict], listed: list) -> tuple[list[dict], dic
 
 
 def schema(server: str, tool: dict) -> dict:
-    """A kept tool as a model is offered it: under the server's name, and its description
-    and its inputs said to be the server's."""
+    """A kept tool as a model is offered it.
+    It is under the server's name, and its description and its inputs are said to be the
+    server's."""
     told = SAID_BY.format(server=server)
     return {
         "type": "function",
@@ -867,8 +887,8 @@ def schema(server: str, tool: dict) -> dict:
 
 
 def watched(server, tool: dict, room: int) -> str:
-    """What the question of a call of a server not yet trusted adds (slice 92), in `room`
-    characters: why it asks, the server's tools, and the server's own words for this one -
+    """What a card adds to the question of a call of a server not yet trusted, in `room` characters.
+    It says why it asks, lists the server's tools, and gives the server's own words for this one,
     last and on one line, so that they cannot pass for KOLONİ's.
     shortcut: the other tools are named only, their descriptions are on the Tools page (a
     question holds 2000 characters); give the card a list of its own if that is not enough."""
@@ -899,9 +919,9 @@ def watched(server, tool: dict, room: int) -> str:
 
 
 def usable(servers: Iterable) -> dict[str, tuple]:
-    """The tools of these servers (`McpServer` rows) that can be offered now, each with
-    its server, by the name it goes under: not one switched off, and not one that cannot
-    be offered."""
+    """The tools of these servers (`McpServer` rows) that can be offered now.
+    The result maps the name each goes under to its server and tool. A tool switched off, and one
+    that cannot be offered, are left out."""
     return {
         f"{server.name}__{tool['name']}": (server, tool)
         for server in servers

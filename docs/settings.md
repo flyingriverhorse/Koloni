@@ -1,6 +1,8 @@
 # Settings
 
-The Settings page holds everything you set for one chat, for one project and for KOLONİ as a whole.
+The Settings page holds everything you set for one chat, for one project and for KOLONİ as a whole. What truly
+belongs to one project - where its commands run, its map, tests and git, what a new chat in it starts with - is on
+its own [Project page](use/project-page.md) (0.1.11), which opens in the same frame.
 
 ## Opening Settings
 
@@ -9,7 +11,11 @@ The Settings page holds everything you set for one chat, for one project and for
 - Or press Ctrl+K and choose **Settings**. Ctrl+K also lists each section by name (the app's with
   "(the app)" after it), and opens Settings right at it. A section's name before 0.1.10 finds it too: "Asking and
   away" finds **When you're asked**; one folded into another is listed by its old name after the one it is in now -
-  **How agents work › Slash commands** - and opens it there, its **More** or rules shown.
+  **How agents work › Slash commands** - and opens it there, its **More** shown. **Project** opens the
+  [Project page](use/project-page.md), and so do the old names of what moved there (**Project › Runs without
+  asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder"). "Commands and
+  secrets" finds both its parts: **When you're asked › Commands and secrets** opens its **More** here, where how long a
+  command may take and what secret files it sees stayed.
 - Under the message box, **Chat settings** (**Settings** in a narrow chat) opens this chat's short sheet; its
   **All settings** opens Settings at **This chat**.
 
@@ -29,6 +35,9 @@ The levels are listed on the left, always in this order, each with its sections 
 A chat takes what it does not set from its project, and the project from the app. Each setting is set
 at one level only: This chat shows what it takes from the project, read only, with a link up.
 What you type at one level is kept while you look at another.
+
+Under the levels, while the open chat has a folder, "*name* has its own page: **Project page →**" opens the
+[Project page](use/project-page.md) in place of Settings.
 
 ## How a section reads
 
@@ -59,8 +68,8 @@ you're away" - or that a value cannot be saved yet, with **Save** off until it i
 "Saved" stays in that line, and the focus goes to it. Enter in a field saves only where something changed.
 
 A section with changes you have not saved shows a **not saved** tag next to its name in the list.
-You can move between sections without losing those changes. Some rows save on their own, with no Save: **Runs without
-asking**'s rules, **Slash commands** and **This folder**'s map. This chat's settings take effect as you change them.
+You can move between sections without losing those changes. **Slash commands** save on their own, with no Save.
+This chat's settings take effect as you change them.
 
 ## This chat
 
@@ -71,33 +80,38 @@ The same rows as the sheet **Chat settings** opens under the message box:
 | **Teams** | Who picks this chat's teams, and the ones picked. Set with the Teams button over the canvas. |
 | **Folders** | Where this chat's agents work, and its other folders. Set with the folder button. |
 | **Page scripts** | **Ask each time** or **Always run in this chat**, for a page an agent shows in the Workspace. Also offered over the page's preview. |
-| **Runs without asking** | A project's chat: how many rules it has, and a link to This project › When you're asked, its rules shown. A chat with no folder keeps its own list here. |
+| **Runs without asking** | A project's chat: how many rules it has, and a link to the [Project page](use/project-page.md#runs-without-asking), its rules shown. A chat with no folder keeps its own list here. |
 
 Its permission level, **Plan first** and its model stay under the message box. Under them, **From**
 *the project* lists what the chat takes from its project (who changes the files, opening a sub-agent,
-when you're away, the agents' limits, money, where commands run) with **Change in This project**, and
+when you're away, the agents' limits, money) with **Change in This project**, and
 **Change in The app** leads to the app's. A chat with no folder says that its sub-agents use KOLONİ's
 defaults: ask when it matters, 2 at the same time, 2 levels, 6 per request.
 
 ## This project
 
 The sections are listed on the left, in this order, each by its job (0.1.10: eleven became seven, and no setting is
-gone - what few change is under **More**):
+gone - what few change is under **More**; 0.1.11: This folder became the [Project page](use/project-page.md)):
 
 | Section | Holds (its name before 0.1.10) |
 |---|---|
-| **How agents work** | Agents · New chats start with · Slash commands, under More |
-| **When you're asked** | Asking and away · Runs without asking · Commands and secrets, under More |
+| **How agents work** | Agents · Slash commands, under More |
+| **When you're asked** | Asking and away · Commands and secrets, under More (in part) |
 | **When the work is done** | Checks and git |
 | **Limits and money** | Limits and money |
 | **Memory and web** | Memory and web |
 | **Notifications** | Notifications |
-| **This folder** | This folder |
+
+Moved to the Project page in 0.1.11, with the same values: **New chats start with** (New chats' teams, Other folders),
+**Runs without asking**, **Run commands on** (This machine / Docker container, Image, Allow network access),
+**Secret variables commands may see**, **Found by KOLONİ**, **Measure command**, **How a team's finished branch
+reaches yours**, **Also look in the memory of**, and all of This folder (the project map, the folder's rules,
+Delete project, and what the folder's settings ask).
 
 ### How agents work
 
-"Every chat of this project follows these, the ones made before too." Its sentence: who changes the files, the
-Scout's follow-up tasks, and what a new chat starts with.
+"Every chat of this project follows these, the ones made before too." Its sentence: who changes the files and the
+Scout's follow-up tasks. What a new chat starts with is on the [Project page](use/project-page.md#new-chats-here-start-with).
 
 #### Agents
 
@@ -105,16 +119,6 @@ Scout's follow-up tasks, and what a new chat starts with.
 |---|---|
 | **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Suggest follow-up tasks after each turn** | On by default. After a turn that did something, the Scout - the role that looks for what is left - proposes at most three [follow-up tasks](automation/todo.md#follow-up-tasks) for the To-do list; they wait for your **Add to To-do**, **Edit** or **Not wanted**. One small model request per such turn, made once the turn is over, and at Full auto in a turn you started one more for the Orchestrator's decision. **Follow-up tasks from** picks the tier: **Fast tier** (the default), **Balanced tier** or **Strongest tier**. |
-
-#### New chats start with
-
-"A new chat of this project starts with these; each chat then sets its own." Its teams are in sight; its other folders
-are under **More**.
-
-| Setting | What it does |
-|---|---|
-| **New chats' teams** | **Orchestrator decides**, **Manual** or **No teams**. With Manual, the teams a chat kept with **Use for new chats in this project**. |
-| **Other folders** | The folders a new chat starts with, besides the project. Remove one here; add one from a chat's folder button with **Keep for this project**. |
 
 #### Slash commands
 
@@ -126,30 +130,20 @@ everywhere. **Add command** saves a new one; **Edit** and **Delete** change the 
 
 Its sentence says what Full auto's judge does now, who answers a card that waits, and when a sub-agent asks - and,
 "Under More: …", what is set under its **More**. Its parts are **Commands**, **While you're away** and **More**.
+What runs without asking is on the [Project page](use/project-page.md#runs-without-asking).
 
 #### Commands { #asking-and-away }
 
-![Settings, This project: the sections on the left, and When you're asked on the right - its sentence, then under Commands Full auto's judge with When the judge finds a command risky and its box for your words under it (after its measurement), Runs without asking with Show the rules, and under While you're away When you're away and Opening a sub-agent](images/settings-project.png)
+![Settings, This project: the sections on the left, and When you're asked on the right - its sentence, then under Commands Full auto's judge with When the judge finds a command risky and its box for your words under it (after its measurement), Runs without asking with Show the rules (taken before 0.1.11: that row is on the Project page now), and under While you're away When you're away and Opening a sub-agent](images/settings-project.png)
 
-*Settings › This project, at **When you're asked**.*
+*Settings › This project, at **When you're asked** - before 0.1.11: **Runs without asking**, under Commands here,
+is on the [Project page](use/project-page.md#runs-without-asking) now.*
 
 | Setting | What it does |
 |---|---|
 | **Full auto's judge** | On by default, in new projects and in the ones you had. At **Full auto** - in a chat you watch, a To-do task done in a chat, and a job while you're away - a command the list does not stop is first sent to a small model, your **Judge model** (The app › Agents) - since 0.1.10, in a chat you watch, a delete in the project, git work thrown away and a stop by name too, written as a plain line, which the list asked of before ([which](use/permissions.md#what-the-judge-decides-in-place-of-the-list)), and since 0.1.11 a plain push of your feature branch to its origin ([which](use/permissions.md#a-push-of-your-feature-branch); one it finds risky waits on its card, never refused): one it finds risky is refused and the agent goes on, or waits for you on a card - as **When the judge finds a command risky** below says -, and a job while you're away parks it for you and goes on. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about; it never lets a command run that asks - one it gave no answer for, or may not ask about now (no room on its model's provider, the turn past its token limit - said once in the chat), waits for you on a card at either choice, and so does each where there is no model to ask, said once in the chat. Its card's **Don't ask about this line again here** keeps the line in this project, offered only where the judge itself looked at it and KOLONİ knows all the line runs: a project file it runs in a plain form (`python x.py`, `make`, `npm run x`, `docker build .`), or one plain `curl`, `wget` or file command (`cp`, `mv`, `rm`, `mkdir`…); any other line - `git` too - is asked about each time. One request of your Judge model for each such command. The same switch is in the level menu, under the levels. Off: Full auto as before. Since 0.1.11 the judge reads new words, "D2". See [Full auto's judge](use/permissions.md#full-autos-judge). |
 | **When the judge finds a command risky** | Under **Full auto's judge**, and only while it is on: **Refuse and go on** (the default, in new projects and in the ones you had) or **Ask me**. Refuse and go on works as Claude Code's auto mode: the command does not run and no card opens - its agent is told a general reason ("KOLONİ's judge refused this as risky (it may send data off this machine, …). Do it another way, or ask the user.") - never the judge's sentence, which may quote your messages - and goes on; you see the sentence: the command's row says **refused** with **KOLONİ's judge refused: …** under it, and Decided for you lists it until you press OK. After 3 refusals in a row (a command that runs ends a row) or 20 in a turn, by any of its agents, each risky one waits on its card for the rest of the turn (said once in the chat). Ask me puts it on a card, "KOLONİ's judge: …", as before 0.1.9's change. Only the judge's own "risky" is refused: a card the list opens (a push, a secret, a delete out of the project…), and one the judge gave no verdict for (no answer in time, none it could read, no room to ask, a command too long or with orders in it), stays a card either way - and a job while you're away always parks it for you. The **Don't ask about this line again here** box is on Ask me's card only. See [Full auto's judge](use/permissions.md#full-autos-judge). |
 | **It also lets a delete or a push run when a line you saved names it** | Under **Full auto's judge**: [Check what I said first](use/permissions.md#check-what-i-said-first), a question of the judge's since 0.1.9 - it replaces the row **A harmful-looking command at Full auto**. It works only once your Judge model's measurement has passed - none has yet (Claude Code's **haiku**, measured on 25 Nov 2026, did not): the box says **(after its measurement)** and cannot be ticked - or in a project where you had turned Check what I said first on: its box comes ticked there, and you may untick it. With the box unticked, a push or a send waits for you on a card at Full auto - one that quotes you, one click, where this turn's messages (the one that started it, or one you sent into it with **Send now**) asked for a push, a pull request or a merge ([how](use/permissions.md#a-push-a-pull-request-or-a-merge-you-asked-for)) -, except a plain push of your feature branch, which goes to Full auto's judge ([which](use/permissions.md#a-push-of-your-feature-branch)); a delete in the project goes to the judge too (with the judge off, its card). A force push or a branch deleted on the remote waits on a card at every level, whatever you said. Where it works, your **Judge model** (The app › Agents) first reads your preferences, this project's rules as saved on the Memory page and your own messages in this chat (while you're away, in the chat you went away from) - not the folder's `.koloni/rules.md`, nor anything an agent wrote - and the command runs without a card only when a whole line of yours names it and what it touches ("You may delete build/ and dist/.") - one that forbids nothing and sets no condition. A line of your preferences never runs a command, it can only stop one; and of your messages, only this turn's run a push, a pull request or a merge, never an earlier turn's (this project's rules still can). A command a whole sentence of yours forbids ("Never push to main.") is not run and opens no card: the agent is told your sentence (of a message of yours in the chat, only that one of yours forbids it - the sentence itself stays with you), and not to run it again or anything that does the same, and carries on with the rest of its task. A sentence that sets a condition or asks to be asked ("unless", "ask me before") keeps the card, and so does a line that forbids the same delete beside one that allows it ("Never delete ./x." and "You may delete ./x."). Either way the command says which sentence it rested on, and waits under "Decided for you" until you press OK. After 3 such refusals in a row, or 10 in one turn, KOLONİ says so in the chat, and the rest of that turn asks you on a card. Secret files, `.koloni`, files that steer later turns, paths outside the folder, a delete or a send of the whole folder, a force push, and a CLI's command whose folder is not known are always asked, and anything that goes wrong - no model to ask, over the budget, a slow or unreadable answer - opens the card as before. Each such command is one request of your Judge model (on a CLI, of your plan). |
-
-#### Runs without asking
-
-The last row under **Commands**, saying how many rules there are ("2 rules"), with **Show the rules**: each is
-removed there at once, not by Save.
-
-- **Sites agents open**: the agents' own browsers open these in every chat of this project without
-  asking, unless marked **Ask first**. Add one with **Allow site**.
-- **Commands and requests, by chat**: the rules made with **Always run** on a card, grouped by
-  chat. Remove one with its ✕. You can also allow plain GET requests to a host for a chat.
-
-See [Permission levels](use/permissions.md) for what a rule can and cannot cover.
 
 #### While you're away
 
@@ -160,30 +154,29 @@ See [Permission levels](use/permissions.md) for what a rule can and cannot cover
 
 #### More { #commands-and-secrets }
 
-Under **More**, closed until you open it: disposable deletes first, then, under the heading "Run commands on",
-where commands run and what they may see (until 0.1.10 the section Commands and secrets).
+Under **More**, closed until you open it: disposable deletes, how long a command may take, and what of your secret
+files commands see (until 0.1.10 the section Commands and secrets). Where commands run and the secret variables they
+may see are on the [Project page](use/project-page.md#commands).
 
 | Setting | What it does |
 |---|---|
 | **Agents may delete what is disposable without asking** | Off by default. At **Auto-edit files** and **Full auto**, in a chat you started, a delete KOLONİ checks is disposable runs without a card: a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `coverage`, `.next`, `.turbo`, `target`) below where the command runs, spelt as it is on disk, that git ignores, holding no file git tracks or does not ignore, no link and no repository of its own; a worktree of yours that git lists, not locked and not one of KOLONİ's, holding nothing its commits do not, no link, no secret file and nothing else git ignores; a local branch that neither the project, the turn nor any worktree stands on (with `-D`, only one whose commits the default branch has). Only such a delete alone on its line, in its shell's own form (in PowerShell, KOLONİ's own commands on Windows: `Remove-Item -Recurse dist` or `rm -r build`, never `rm -rf`; in sh, on Linux, macOS, Docker and Claude Code's Bash tool: `rm -rf build`; git's `git worktree remove ../wt/x` and `git branch -d old` in any), never a forced worktree remove; a folder's delete by Codex or agy, whose shell is not said, keeps its card; worktrees and branches only by the Orchestrator in the project. Its row says "Ran without asking · disposable: …", or, where it then failed, "… and failed: exit 1". At **Ask before changes** it still asks. The card of such a delete offers **Allow such deletes in this project**, which turns this on. See [Disposable deletes](use/permissions.md#disposable-deletes). |
-| **This machine** | Commands use the project's own tools as they are. They are not isolated. The page also says which shell commands run in. |
-| **Docker container** | A fresh container for each command, with this folder mounted. Only the folder is kept. Needs Docker running. Then: **Image** (for example `python:3.12`, never pulled for you) and **Allow network access**. On Linux and macOS a command runs as your user, not as root, so the files it makes are yours, except under rootless Docker. |
 | **Longest command (minutes)** | 10 by default, at most 60: the most an agent's command may ask for (one still stops after 2 minutes unless it asks for more), and how long KOLONİ's own test runs are given (the whole suite after a change, a job's tests while you're away). Raise it for a test suite or build that takes longer. A command that keeps running (a dev server) has no limit. A CLI working with its own tools (**Native**) runs its own commands under its own limits, and Codex run Native still ends its turn when one of its own commands runs past 11 minutes. |
 | **Hide secret files from commands** | On by default. Covers commands in Docker and in Copilot's sandbox. |
-| **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 | **Planted test key (canary)** | On by default. Each message's commands get a made-up key that no agent is told of. A command, web request, browser or MCP call that would send it out is refused and the work stops: something the agent read may have told it to. |
 
 ### When the work is done
 
-Its sentence says what runs after a change, how far failing work goes back, and how the work reaches git.
-**Check by kind of work**, **Found by KOLONİ** and **Measure command** are under **More**; what runs before a
-sub-agent's work is added is said in sight.
+Its sentence says what runs after a change, how far failing work goes back, and whether the work is offered as a
+git commit. **Check by kind of work** is under **More**; what runs before a sub-agent's work is added is said in
+sight. **Found by KOLONİ**, **Measure command** and **How a team's finished branch reaches yours** are on the
+[Project page](use/project-page.md#tests-and-git).
 
 #### After a turn that changed code { #checks-and-git }
 
 ![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model](images/settings-checks.png)
 
-**Check by kind of work** and **Found by KOLONİ** are its rows under **More**.
+**Check by kind of work** is its row under **More**.
 
 | Setting | What it does |
 |---|---|
@@ -191,7 +184,6 @@ sub-agent's work is added is said in sight.
 | **Fix rounds** | **Until it passes** (the default), or 1 to 10: how often a turn's failing tests, a sure problem in what it wrote, and the Reviewer's blocking findings go back to the Orchestrator - one count for all of them. Until it passes goes on while each round makes progress, and stops where a round changed nothing, at the turn's token limit or the monthly budget, or after 20 rounds - saying why. Then you decide (**Fix it**), or a stronger model tries (below). A project still on the old default, 2, moved to Until it passes; a number you chose is kept. A recipe's Checks step may set its own ([The Checks step](agents/recipes.md#the-checks-step)). See [When the tests fail](use/checked.md#when-the-tests-fail). |
 | **Then a stronger model** | On unless you turn it off. The rounds spent with a test still failing, the next stronger tier on the Models page tries the fix - it says what is wrong first, and its model's use is said; failing work is never taken in, at any level: you decide (**Take in anyway** or **Fix it**). Off, the work waits after the first model's rounds. A Reviewer's hold is not handed on: you decide. See [A stronger model](use/checked.md#a-stronger-model). |
 | **Check by kind of work** | **Documents** · **Slides** · **Diagrams** · **Data** · **Pages** · **Config** · **Scripts** · **Code style and types** · **A test for the change**; all on but **Pages** and **A test for the change**, which are off unless you tick them (since 0.1.10). Under **Test and review**, after a turn that wrote such files, KOLONİ checks them without a model - links and headings, whether a diagram parses and is connected, CSV rows and notebook cells, empty slides, JSON, YAML and TOML files that parse (a `package.json`, `pyproject.toml`, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project's own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); with **Pages**, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px, for console errors, sideways scrolling and accessibility - and a sure problem goes back as a fix round. **A test for the change** asks the Orchestrator once for a test where code changed and no test did, under **Tests only** too. Untick a kind to leave it unchecked; the answer then says "Not checked: slides switched off for this project". See [Checked](use/checked.md#documents-diagrams-data-and-slides), [Pages](use/checked.md#pages) and [A test for the change](use/checked.md#a-test-for-the-change). |
-| **Found by KOLONİ** | Shown only where KOLONİ saved a test command itself: each, by folder, with where it came from (the project's files, an agent's run, or its look at the code) and when. **Forget it** clears them, found again at the next change. Yours (a part's test command) always wins. See [Checked](use/checked.md#saved-by-koloni). |
 
 #### When a sub-agent's work is added
 
@@ -202,13 +194,6 @@ Before a sub-agent's work is added, the tests it wrote or changed run in its wor
 | Setting | What it does |
 |---|---|
 | **Save each sub-agent's work as a git commit** | One commit per piece of work, offered on the card once the changes are in, and only where this folder is the top of a git repository. It is always your click, never made by itself, and nothing is pushed. |
-| **How a team's finished branch reaches yours** | **Merge here** or **Open a pull request**. If you have not chosen, the first finished branch on a GitHub project asks. |
-
-Under **More**, with **Check by kind of work** and **Found by KOLONİ**:
-
-| Setting | What it does |
-|---|---|
-| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates. |
 
 ### Limits and money
 
@@ -230,13 +215,12 @@ until it is fixed. A provider's own limits are on its **Limits** tab (Models), a
 
 ### Memory and web
 
-Its sentence says what is noted by itself and where a web search asks. **Also look in the memory of** is under
-**More**.
+Its sentence says what is noted by itself and where a web search asks. **Also look in the memory of** is on the
+[Project page](use/project-page.md#memory).
 
 | Setting | What it does |
 |---|---|
 | **Note what the work found, by itself** | After each message's work, a fast model writes at most three notes of what it found. One more model request after every message. Off by default. See [Memory](memory.md). |
-| **Also look in the memory of** | Tick other projects. Agents' look-ups and your deep search find their memory too. |
 | **Search address (SearXNG)** | Your own SearXNG server, for example `http://localhost:8888`. An agent's web search asks it first; turn on its JSON format. When it does not answer, the search goes on as below and says so. |
 | **Otherwise search with** | **The built-in search first, then a CLI** or **A CLI first, then the built-in search**. |
 | **Let agy search too** | Lets agy search the web. While it searches, agy is not held to its search tool: it may read files on this machine or open pages unasked. Shown with **Show experimental features** on (The app › Agents), or where it is already ticked. |
@@ -250,35 +234,23 @@ Its sentence says whether a desktop notification shows and when the day's summar
 | **Show a desktop notification** | On Windows; on macOS (terminal-notifier where it is installed, else the system's own); on a Linux desktop with `notify-send`. Greyed out where none is there. Where an agent's notifications go, and what KOLONİ tells you while you are away; off, agents have no notify tool. At most 6 a minute for one chat. |
 | **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary: Usage's Today numbers for the project as text, counted from the record; no model is asked. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
 
+## The Project page
+
+Since 0.1.11 these are on the [Project page](use/project-page.md), with the same values:
+
 ### This folder
 
-Its sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
+Its sentence, the project map and the folder's rules: the Project page's
+[Tests and git](use/project-page.md#tests-and-git) and [This folder's rules](use/project-page.md#this-folders-rules).
 
-**Project map** is a table of the project's parts: Folder, Language, Files, AGENTS.md and
-Test command. You can change a part's test command and save that row; **Use guess** puts back
-the one KOLONİ found. A command you write there runs in its part's folder without a card, at
-every level; saved empty, the part has no test. Where no project file makes the root a part, the
-first row is `./`, **the whole project**: a test command there runs from the project's root,
-beside the other parts' commands ([Which tests](use/checked.md#which-tests)) - the place for the
-command you had in **Test before adding** (gone in 0.1.7).
+### New chats start with
 
-**This folder's rules** are shown when the folder has `.koloni/rules.md`. Read-only here; you change
-the rules on the Memory page.
+New chats' teams and Other folders: the Project page's
+[New chats here start with](use/project-page.md#new-chats-here-start-with).
 
-#### Delete project
+### Delete project
 
-Under This folder, **Delete project…** removes the project from KOLONİ: its chats with
-their messages, agents' work and usage, its memory, knowledge, To-do tasks and work while you're away. The
-dialog counts what goes, offers **Export first** (the same .zip as **Export everything**, without API
-keys), and deletes only once you type the project's name. It cannot be undone.
-
-The folder on disk is not touched: its files, its git and its `.koloni/` stay. Opening the folder again
-makes it a new, empty project. What KOLONİ kept of its chats under `runtime/` goes, as a chat's delete
-takes it: their attachments and their CLI sessions.
-
-While anything of the project is at work (a turn, a sub-agent, the To-do's turn,
-jobs while you're away), while a command it started still runs (such as a dev server), while finished work waits for
-**Take in** or **Discard**, or while its knowledge is learning, the delete is refused and says why.
+At the foot of the Project page: [Delete project](use/project-page.md#delete-project).
 
 ## The app
 
@@ -354,4 +326,5 @@ network access, and the web search order. The first time, the page says
 folders stay in KOLONİ only. Everything under The app stays in KOLONİ too.
 
 When a folder's settings differ from KOLONİ's (for example, after a `git pull` from another
-machine), the top of This project asks whether to use them, with **Use them** and **Not now**.
+machine), the top of the [Project page](use/project-page.md#when-the-folders-settings-differ) asks whether to use
+them, with **Use them** and **Not now**.

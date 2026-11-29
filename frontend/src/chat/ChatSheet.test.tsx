@@ -69,6 +69,8 @@ test('the sheet holds this chat’s own settings - teams, folders, page scripts,
     'The Orchestrator answers what it safely can, after 10 min',
   )
   expect(within(from).getByText('Money').nextSibling).toHaveTextContent('no token limit per message · 40 a month')
+  // (Where commands run is the Project page's since 0.1.11: not under the link to This project.)
+  expect(within(from).queryByText('Commands run on')).toBeNull()
   // Each link asks Settings for its place: what runs without asking, the project's, the app's, all of them.
   for (const [name, place] of [
     ['1 run without asking →', 'rules'],
