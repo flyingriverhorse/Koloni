@@ -25,6 +25,7 @@ from app.agent.away_branch_mixin import (
 )
 from app.checked import test_found
 from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
+from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -45,6 +46,7 @@ from tests.test_away_push import (
     git_calls,
     judge_asked,
     judged_by,
+    kept_as_a_provider_key,
     koloni_said,
     on_origin,
     project_is,
@@ -241,6 +243,38 @@ def test_a_measured_judge_reads_the_users_words_in_an_ordinary_project(
     assert (row["decision"], row["by"]) == ("run", "koloni"), row
     assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
     assert on_origin(origin, job["branch"]["name"])
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("kept", "given"),
+    [("abc12345", "xyzabc12345"), ("xyzabc12", "abc12345")],
+    ids=["one_inside_the_other", "sharing_a_middle"],
+)
+def test_the_quote_of_your_words_hides_a_kept_key_and_a_secret_of_the_job_whole(
+    make_client, wait_run, repo, nothing_elsewhere, monkeypatch, kept, given
+):
+    """A key KOLONİ keeps and a secret the job's process has (its environment's) that overlap in
+    your words: the sentence the judge rested on shows one `***` for both, nothing of either."""
+    monkeypatch.setenv("KOLONI_TEST_API_TOKEN", given)
+    said = "Change the greeting. Then push it, my key token xyzabc12345 end."
+
+    def keep(client):
+        kept_as_a_provider_key(client, kept)
+        raw.read_again()
+
+    client, done, _job, _origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task={"title": "greet", "detail": said},
+        known=judge_on(answer("yes", "Then push it"), then=keep),
+    )
+    row = row_now(client, done)
+    assert (row["decision"], row["by"]) == ("run", "koloni"), row
+    quote = "Then push it, my key token *** end."
+    assert row["result"].endswith(JUDGE_READ.format(quote=quote)), row["result"]
 
 
 @pytest.mark.no_po

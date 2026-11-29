@@ -31,7 +31,10 @@ Each model has an **Agents may use** switch. On, agents may pick the model by th
 example by its tier. Off, only you pick it: in a chat's model picker, or as a role's own model.
 
 A provider with no list of models has one switch for the whole provider: **Agents may use this
-provider**. **Never run a model that is not on this list** keeps agents to the listed models.
+provider**. **Never run a model that is not on this list** keeps agents to the listed models. A web
+search follows it too: a Codex, Claude Code or agy provider, or an Anthropic key, searches only on its
+default model, so where that model is not listed, or the provider has no default model, the search
+goes the next way.
 
 **What it is good for** (for a provider) and **Its note for agents** (for a model) are short notes that
 agents read when they choose.

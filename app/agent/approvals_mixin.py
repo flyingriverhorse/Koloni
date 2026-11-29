@@ -48,6 +48,7 @@ from app.workspace import (
     Workspace,
     WorkspaceError,
     copies,
+    far_or_device,
     has_other_names,
     home_of,
     judged_in,
@@ -151,6 +152,8 @@ class ApprovalsMixin:
             return False
         root, copy, cwd = watch.view.root.resolve(), watch.copy, given.get("cwd")
         judged_in(copy.root if copy is not None else None)  # (K-koloni-alan: its own tree)
+        if isinstance(cwd, str) and far_or_device(cwd):
+            return False  # (a share would be dialled: never looked at, asked about as a command)
         folder = root / cwd if isinstance(cwd, str) and cwd else root  # (a whole path stays one)
         try:
             where = folder.resolve().relative_to(root).as_posix()
@@ -287,7 +290,9 @@ class ApprovalsMixin:
             project (`Workspace.koloni_s`): judged as outside, it is never opened."""
             named = home_of(named)
             target = Path(named) if Path(named).is_absolute() else root / named
-            if "\x00" in named:  # (3.13+ resolve() no longer raises on one)
+            # (3.13+ resolve() no longer raises on a NUL; a share would be dialled: `opened`
+            # refuses either by its name, never looked up)
+            if "\x00" in named or far_or_device(named):
                 return target, None
             try:
                 real = target.resolve()

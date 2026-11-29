@@ -132,6 +132,11 @@ Tests marked `live` are left out of `verify`:
 
 The first needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`. The second needs a Docker daemon and the `alpine` image.
 
+So are tests marked `rehearsal`: `pytest tests/test_upgrade_rehearsal.py -m rehearsal` starts two apps and e2e's
+stand-in model (`node`) to rehearse an upgrade of this checkout to itself. Before a release PR,
+`.venv/Scripts/python.exe scripts/upgrade_rehearsal.py` rehearses the upgrade from the last release (`--from <tag>`
+from another; `--keep` keeps its logs and data).
+
 ## CI
 
 Each push and pull request to `main` runs the same checks once, on Ubuntu with Python 3.12
@@ -139,7 +144,7 @@ Each push and pull request to `main` runs the same checks once, on Ubuntu with P
 frontend's lint, typecheck, complexity, unit tests and build, and the guide's checks. A change to the guide or the
 plans alone runs only the guide's checks, or nothing.
 
-End-to-end tests and the backend on Windows and on Python 3.13 and 3.14 run in `heavy.yml`, on each
+End-to-end tests, the backend on Windows and on Python 3.13 and 3.14, and the upgrade rehearsal run in `heavy.yml`, on each
 pull request to `main` beside PR Check, by hand from the Actions tab, or weekly once the repository
 variable `HEAVY_WEEKLY` is `true`; the Docker image only by hand. `full.yml` runs both on a branch with
 no pull request (`gh workflow run full.yml --ref <branch>`). The repository is public, so GitHub's

@@ -250,9 +250,6 @@ def judge_only_where_marked(request, monkeypatch):
 # run for the map's guesses).
 END_CHECK_OFF: set[str] = set()
 NOTHING_AFTER = {"test_copy_part"}
-# S1b: with no test command found, the end check asks the Fast tier's model once a project where
-# its tests are (`FoundMixin._look_for_tests`) - in a test, a step of the scripted model more in
-# every turn that changes code. On only where it is tested.
 # Slice 3a: with no test command known, the end check asks the Orchestrator once which command
 # runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
 # in every turn that changes code and has none, which no script has left. Off everywhere; on in a

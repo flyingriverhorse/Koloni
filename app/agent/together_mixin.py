@@ -281,12 +281,7 @@ class TogetherMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            off = proof.root_off(project)
-            saved = {
-                test_found.folder_key(folder): one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
+            saved = test_found.saved(project.tests_found, proof.root_off(project))
             yours = proof.test_runs(project, found)
         ran = {test_found.folder_key(run.cwd) for run in yours}
         return yours + [
@@ -298,10 +293,9 @@ class TogetherMixin:
 
 def _has_tests(project: Project) -> bool:
     """Whether the project has a test command of its own on record: one the user set on its map,
-    or one the Orchestrator named - not where the user said the whole project has none, nor its
-    "no tests" (slice 3a)."""
-    off = proof.root_off(project)
+    or one the Orchestrator named (`test_found.saved`) - not where the user said the whole
+    project has none, nor its "no tests" (slice 3a)."""
+    saved = test_found.saved(project.tests_found, proof.root_off(project))
     return any((project.test_commands or {}).values()) or any(
-        one.get("command") and not (off and test_found.folder_key(folder) == ".")
-        for folder, one in (project.tests_found or {}).items()
+        one.get("command") for one in saved.values()
     )

@@ -118,18 +118,31 @@ def known() -> list[str]:
 
 
 def hide(text: str, secrets: Iterable[str]) -> str:
-    """`text` with each of `secrets` replaced by `***`, in the order given; callers pass the longest
-    first (`spellings`)."""
+    """`text` with each place one of `secrets` is in replaced by `***`, whatever their order. Places
+    that overlap - one inside another, or two sharing a middle - are one `***`: nothing of a secret
+    is left in sight. An empty one is passed over."""
+    found = []
     for secret in secrets:
-        text = text.replace(secret, HIDDEN)
-    return text
+        at = text.find(secret) if secret else -1
+        while at >= 0:
+            found.append((at, at + len(secret)))
+            at = text.find(secret, at + 1)
+    parts, at = [], 0  # at: where the text is in sight from
+    for start, end in sorted(found):
+        if start < at:  # (in the place hidden before it: that one reaches to its end)
+            at = max(at, end)
+        else:
+            parts += [text[at:start], HIDDEN]
+            at = end
+    return "".join(parts) + text[at:]
 
 
-def hidden(text: str) -> str:
-    """Text with every secret KOLONİ knows now masked.
+def hidden(text: str, also: Iterable[str] = ()) -> str:
+    """Text with every secret KOLONİ knows now masked, and `also` (as they are looked for) in the
+    same pass: one of them that overlaps a known one leaves nothing of either in sight.
     It is used for what is sent out of the raw stream too (a task's changes as the Scout is given
     them: `app.teams.handoff.diffs`)."""
-    return hide(text, _known())
+    return hide(text, [*also, *_known()])
 
 
 @contextlib.contextmanager

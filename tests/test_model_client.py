@@ -1,8 +1,12 @@
 import json
+import os
+import subprocess
+import sys
 
 import httpx2
 import pytest
 
+from app.config import REPO_ROOT
 from app.llm.model_client import (
     REACH_CONNECT,
     ModelUnavailable,
@@ -10,6 +14,7 @@ from app.llm.model_client import (
     redact_urls,
     safe_url,
 )
+from tests.conftest import scaled
 from tests.fakes import sse_body
 
 pytestmark = pytest.mark.anyio
@@ -240,6 +245,87 @@ def test_safe_url_keeps_the_place_and_drops_what_can_be_a_secret():
         redact_urls("for url 'http://a:b@h/v1?key=c' and http://h2/x#y here")
         == "for url 'http://h/v1' and http://h2/x here"
     )
+
+
+# What `redact_urls` hides of an address: its user name and password, whatever they hold.
+HIDDEN = [
+    *[
+        (f"failed: https://user:{odd}@host/v1?key=k end", "failed: https://host/v1 end")
+        for odd in ('pa"ss', "pa ss", "pa'ss", "pa/ss:x", "p@ss", "1234", "/pass", "pa?ss")
+    ],
+    ("failed: https://:pass@host/v1 end", "failed: https://host/v1 end"),
+    ("at https://tok/en@host/v1", "at https://host/v1"),  # (a token with a slash, alone)
+    ("https://a:b c@h1/x then https://d:e@h2/y", "https://h1/x then https://h2/y"),
+    ("https://user:p@ss@host:8443/v1?key=k", "https://host:8443/v1"),
+    ("https://user@host:8080/v1 for a@b.c", "https://host:8080/v1 for a@b.c"),
+    (
+        "https://user:pw@host/v1 failed, write admin@example.com",
+        "https://host/v1 failed, write admin@example.com",
+    ),
+    ("https://h/x?to=a@b.c", "https://h/x"),
+    ("refused: https://u:pw@host:8080/v1?key=k, retry", "refused: https://host:8080/v1, retry"),
+]
+# And what it keeps: the host as it is, a port, an e-mail address after it, the next line - and
+# the mark that ends a sentence after a port.
+KEPT = [
+    "http://127.0.0.1:11434: refused (a@b.c)",
+    "(http://localhost:11434) for a@b.c",
+    "http://localhost:11434, ask a@b.c",
+    "http://localhost:11434. Mail a@b.c",
+    "http://localhost:11434; a@b.c",
+    "http://localhost:11434: refused",
+    "(http://localhost:11434)",
+    "write to admin@example.com",
+    "at https://h1/x, write to admin@example.com",
+    "at https://h1/x\nwrite to admin@example.com",
+    "https://localhost:8080/v1 failed for a@b.c",
+    "https://h1:8080/v1 mail admin@example.com",
+    "http://127.0.0.1:11434/api",
+    "http://127.0.0.1:11434/api: refused (a@b.c)",
+    "https://h/@scope/pkg",
+    "http://[::1]:8080/v1",
+    "http://[::1]:8080/v1 failed, ask a@b.c",
+    "https://host/v1: refused, ask admin@corp.com",
+    "'https://h1/x'a@b.c",
+]
+
+
+@pytest.mark.parametrize(("said", "shown"), [*HIDDEN, *((one, one) for one in KEPT)])
+def test_an_address_in_an_error_loses_its_user_name_and_password_whole_and_nothing_else(
+    said, shown
+):
+    assert redact_urls(said) == shown
+
+
+def test_an_address_shown_by_itself_loses_a_token_with_a_slash_too():
+    assert safe_url("https://tok/en@host/v1") == "https://host/v1"
+    assert safe_url("https://user:pa'ss@host:8443/v1?key=k") == "https://host:8443/v1"
+
+
+def test_reading_a_long_error_for_urls_takes_no_time(tmp_path):
+    """16 KB that could make a pattern try every way (one start, many blanks and quotes; many
+    starts), each read in a child process with a time limit: a pattern that never ends is cut."""
+    script = tmp_path / "read.py"
+    script.write_text(
+        "import sys, time\n"
+        "from app.llm.model_client import redact_urls\n"
+        "for text in ('https://a:' + '\" ' * 8000, 'https://a:\"\" ' * 1100):\n"
+        "    started = time.perf_counter()\n"
+        "    redact_urls(text)\n"
+        "    print(time.perf_counter() - started)\n",
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+    )
+    assert done.returncode == 0, done.stderr
+    took = [float(line) for line in done.stdout.split()]
+    assert len(took) == 2 and max(took) < (4 if os.environ.get("CI") else 1), took
 
 
 async def test_a_call_id_named_as_kolonis_own_gets_one_of_its_own():

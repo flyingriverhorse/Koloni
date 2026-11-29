@@ -74,11 +74,7 @@ class FoundMixin:
                 return []
             runs = proof.test_runs(project, found)  # (the user's own)
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            named = {
-                test_found.folder_key(folder): one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
+            named = test_found.saved(project.tests_found, off)
             root, yours = project.root_path, set(project.test_commands or {})
 
         if ci := await self._ci_runs(ctx, held, root):  # (S8: the project's CI, approved once)
