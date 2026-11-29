@@ -1,9 +1,10 @@
 """S1b (kanıtlı bitiş, plan decisions 9 and 11): which test command(s) the end check runs where
 the user named none, and saving the one that really ran tests - `FoundMixin`. In this order: the
-user's own (`proof.test_runs`), what KOLONİ saved before (`Project.tests_found`), the project's
-marker files by part (`finish_tests.command_of`), a test line an agent ran in its own work that
-really ran tests, and - with none of those - one read-only look by the project's Fast-tier model,
-once a project. A guess that really ran tests (some passed or failed) is saved, never over the
+user's own (`proof.test_runs`), what the Orchestrator named or KOLONİ saved before
+(`Project.tests_found`), the project's marker files by part (`finish_tests.command_of`), a test
+line an agent ran in its own work that really ran tests, the Orchestrator asked once a turn (slice
+3a), and - with none of those - one read-only look by the project's Fast-tier model, once a
+project. A guess that really ran tests (some passed or failed) is saved, never over the
 user's own; one that ran none, or was no test run, never is."""
 
 import asyncio
@@ -375,7 +376,8 @@ class FoundMixin:
         is kept as theirs, in the project: a guess's as it is saved (`held.always`), a saved
         one's now (`always` on its entry) - any chat's end check, and an Away job's, run it
         unasked. A wider rule of a chat's (`python -m pytest`) lets it run unasked in that chat
-        alone (`_runs_found`), and keeps nothing."""
+        alone (`_runs_found`), and keeps nothing. Slice 3a: one the Orchestrator named becomes
+        the user's own command on the map instead (`_named_yours`)."""
         key = test_found.folder_key(run.cwd)
         with self._factory() as session:
             ran = session.scalar(
@@ -395,22 +397,72 @@ class FoundMixin:
             if project is None:
                 return
             pid = project.id
+            saved = {
+                test_found.folder_key(at): one for at, one in (project.tests_found or {}).items()
+            }
             _keys_normalized(session, project)
-            kept = session.execute(
+            if (saved.get(key) or {}).get("from") == "orchestrator":
+                kept = self._named_yours(session, project, run, place)
+            else:
+                kept = (
+                    session.execute(
+                        update(Project)
+                        .where(
+                            Project.id == pid,
+                            func.json_extract(Project.tests_found, f"{place}.command")
+                            == run.command,
+                        )
+                        .values(
+                            tests_found=func.json_set(
+                                Project.tests_found, f"{place}.always", func.json("true")
+                            )
+                        )
+                    ).rowcount
+                    == 1
+                )
+            session.commit()
+        if kept:
+            self._project_changed(ctx, pid)
+
+    @staticmethod
+    def _named_yours(session, project: Project, run: TestRun, place: str) -> bool:
+        """Slice 3a: Always on the own card of a command the Orchestrator named - it becomes the
+        user's own on the project map (`Project.test_commands`, by the part's path as the map has
+        it: `set_part_test`'s key), and KOLONİ keeps it no more: no card from then on, its exit
+        code enough. Only while the entry still names that very line. Not committed.
+        shortcut: a folder the map has no part for is not moved (the map would not run it) - the
+        chat's Always rule alone covers it, as for any other line; add the part if that is met.
+        And the map is read on the loop (`project_map.scan`: cached, a light walk of its markers'
+        times) - once an Always; off it if a big project is seen to stall there."""
+        key = test_found.folder_key(run.cwd)
+        part = (
+            project_map.ROOT
+            if key == "."
+            else next(
+                (
+                    one["path"]
+                    for one in project_map.scan(project.root_path)["parts"]
+                    if test_found.folder_key(one["path"].removeprefix("./").rstrip("/") or ".")
+                    == key
+                ),
+                None,
+            )
+        )
+        moved = (
+            session.execute(
                 update(Project)
                 .where(
-                    Project.id == pid,
+                    Project.id == project.id,
                     func.json_extract(Project.tests_found, f"{place}.command") == run.command,
                 )
-                .values(
-                    tests_found=func.json_set(
-                        Project.tests_found, f"{place}.always", func.json("true")
-                    )
-                )
-            )
-            session.commit()
-        if kept.rowcount == 1:
-            self._project_changed(ctx, pid)
+                .values(tests_found=func.json_remove(Project.tests_found, place))
+            ).rowcount
+            if part is not None
+            else 0
+        )
+        if moved == 1:
+            project.test_commands = {**(project.test_commands or {}), str(part): run.command}
+        return moved == 1
 
     async def _look_for_tests(
         self: "AgentRunner", ctx: Ctx, held: "Proof", root: str, found: dict | None

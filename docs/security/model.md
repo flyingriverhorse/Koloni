@@ -56,6 +56,15 @@ run** covers only a plain command. A rule never covers:
   runner's `--with` or `--package`, `bash -c`): the line is asked as if no rule matched
   ([the full list](../use/permissions.md#what-a-rule-never-covers)).
 
+KOLONİ's own test line is a command too. The one you wrote on the project map is yours, and runs with
+no card. One the Orchestrator named (since 0.1.11), one KOLONİ saved or guessed is not: it is read as
+data (one plain line, a folder inside the project), it waits on its card below **Full auto**, it goes
+to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does, and in a
+job while you're away a card of it is parked. Be clear about what that is worth: a test run executes
+the project's test code, and an agent may have written that code this turn - a `conftest.py`, a test
+file, a script the line calls. The judge reads the line and what the agent did, not every file the
+run loads; it is a model, not a wall ([Checked › Asking](../use/checked.md#asking)).
+
 [Disposable deletes](../use/permissions.md#disposable-deletes), off until you allow them, are no rule:
 KOLONİ checks each one as it is asked, and fails closed - git that does not answer, a link, a folder
 it cannot read is a card. Never disposable: a forced `git worktree remove`, KOLONİ's `koloni/…`

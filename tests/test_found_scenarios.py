@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from app.agent import found_mixin
-from app.checked import proof
+from app.checked import proof, test_found
 from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
@@ -1032,3 +1032,88 @@ def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
     assert [(r["text"], r["state"]) for r in rows if r["kind"] == "tests"] == [
         ("Tests passed: python check.py - 3 passed", "passed")
     ], (job, rows)
+
+
+# --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------
+
+
+def named_project(client, project_dir) -> str:
+    """The project of `project_dir`, where the Orchestrator named `python -m pytest -q`."""
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        named = {"command": PYTEST, "from": "orchestrator", "at": "x"}
+        session.get(Project, pid).tests_found = {".": named}
+        session.commit()
+    return pid
+
+
+def decided(client, cid, decision, **body):
+    """The one card of the chat, decided from the app's own page."""
+    (card,) = asked_for(client, cid)
+    assert card["command"] == PYTEST, card
+    said = client.post(f"/api/commands/{card['id']}/{decision}", json=body, headers=OWN)
+    assert said.status_code == 200, said.text
+
+
+def test_always_on_a_named_commands_card_makes_it_the_users_own(make_client, wait_run, project_dir):
+    executor = ScriptedExecutor([Script(["all good\n"])] * 2)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        executor=executor,
+    )
+    pid = named_project(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    decided(client, cid, "approve", remember=True)
+    rows = checked(wait_run(client, cid, run_id))
+    seen = project(client, project_dir)
+    assert (seen["test_commands"], seen["tests_found"]) == ({"./": PYTEST}, {}), seen
+    # (yours from this pass on: its exit code is enough - slice 1)
+    assert rows[0]["state"] == "passed" and test_found.NO_COUNT not in rows[0]["text"], rows
+    shown = client.get(f"/api/projects/{pid}/map", headers=OWN).json()["parts"]
+    assert [(p["path"], p["test"], p["edited"]) for p in shown if p["path"] == "./"] == [
+        ("./", PYTEST, True)
+    ], shown
+    later = again(client, cid, wait_run)  # (no card: it would wait here)
+    assert later[0]["state"] == "passed" and len(executor.started) == 2, later
+
+
+def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
+    executor = ScriptedExecutor([PASS])
+    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    named_project(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    decided(client, cid, "approve", remember=False)
+    assert checked(wait_run(client, cid, run_id))[0]["state"] == "passed"
+    seen = project(client, project_dir)
+    assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"
+
+
+def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
+    executor = ScriptedExecutor([])
+    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    named_project(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    decided(client, cid, "reject")
+    assert texts(wait_run(client, cid, run_id)) == [
+        proof.NOT_RUN.format(why="declined on its card")
+    ]
+    assert executor.started == [] and project(client, project_dir)["tests_found"]["."]["command"]
+
+
+def test_a_lead_answering_cards_cannot_say_always_to_it(make_client, wait_run, project_dir):
+    # (Review Focus 2: only the app's own page answers a command's card - a request from anywhere
+    # else, an agent's own included, cannot make its named line the user's)
+    executor = ScriptedExecutor([])
+    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    named_project(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    (card,) = asked_for(client, cid)
+    for origin in ({"Origin": None}, {"Origin": "http://localhost:3000"}):
+        refused = client.post(
+            f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=origin
+        )
+        assert refused.status_code == 403, refused.text
+    decided(client, cid, "reject")
+    wait_run(client, cid, run_id)
+    seen = project(client, project_dir)
+    assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"

@@ -127,9 +127,9 @@ A project that had turned off the old **Finish only when the tests pass** switch
    project file makes the root a part. It runs beside the other parts' commands, not instead of
    them: where it runs every test, a Python part's tests run twice - in its own command and in the
    whole project's. A part you set to no test is never guessed - the whole project set to no test
-   stops the guess (3-5) too. (0.1.7: **Test before adding** is gone, and the command you had in it
+   stops the guess (3-6) too. (0.1.7: **Test before adding** is gone, and the command you had in it
    was not kept: write it here.)
-2. Otherwise the test command KOLONİ saved before (below).
+2. Otherwise the test command the Orchestrator named, or KOLONİ saved before (below).
 3. Otherwise a command KOLONİ guesses from each part's files, in any language: `python -m pytest
    -q` (a `pyproject.toml`, `pytest.ini` or `tests/`), `npm test` (a test script in
    `package.json`), `go test ./...` (`go.mod`), `cargo test` (`Cargo.toml`), `mvn test`
@@ -140,14 +140,21 @@ A project that had turned off the old **Finish only when the tests pass** switch
    in the `Makefile`).
 4. Otherwise a test command an agent ran in this turn that really ran tests, in a turn you are
    there for (not while you're away).
-5. Otherwise KOLONİ asks the project's **Fast** tier's model once, in a turn you are there for,
+5. Otherwise KOLONİ asks the Orchestrator once, at the end of the turn - a turn you watch or a job
+   while you're away: "Not the end yet: KOLONİ knows no test command for this project. Read the
+   project (README, CI file, scripts) and …" - and it answers through `run_checks`' `tests`, or,
+   where it has no such tool, in one JSON object (see [Named by the
+   Orchestrator](#named-by-the-orchestrator)). The question spends no fix round, and comes once a
+   turn: an answer that names none ends the turn "not complete" - "No test command: nothing was
+   run - the Orchestrator named none".
+6. Otherwise KOLONİ asks the project's **Fast** tier's model once, in a turn you are there for,
    where its tests are. KOLONİ shows it the project's parts and languages, its test files and the
    start of its README, CONTRIBUTING and Makefile (never a secret file, nor one reached through a
    link), with no tool. It answers with command lines, which are read as data. The request shows
    in Usage. It is asked again only when the project's parts change; until then the commands it
    named are tried again. With no Fast-tier model the section says so.
 
-A line an agent ran (4) or the model named (5) is tried only if it is one of the commands in 3,
+A line an agent ran (4) or the Fast model named (6) is tried only if it is one of the commands in 3,
 or `pytest`, `npx vitest run`, `npx jest`, `yarn test`, `pnpm test`, `bun test`, `tox`, `nox` or
 `ctest` - with at most `-q` or `-v` after it, in a folder of the project. Any other line (more options, a wrapper, a chain) is never run: the look's row says
 how many it named that were not tried.
@@ -206,6 +213,33 @@ report, a cache), and one an agent wrote on record meanwhile, are not listed; no
 (`.env`, a key) - KOLONİ keeps no copy of one, so putting it back is yours. What Put back keeps
 goes once nothing of the run waits, and after three days.
 
+### Named by the Orchestrator
+
+The Orchestrator can tell KOLONİ which commands run the project's tests, as it reads them in the
+project (its README, CI file, scripts): through `run_checks`' `tests` argument - `[{"command":
+"...", "folder": "."}]`, at most 5; `[]` where the project has no tests - whenever it calls it, or
+when KOLONİ asks it at the end of a turn where no command is known (above). KOLONİ keeps what it
+named with the project, so it is not asked again; naming another command replaces it, and the
+section says so: "Test command named by the Orchestrator: make test", "Test command changed by
+the Orchestrator: pytest → pytest tests/test_api.py". `[]` is kept too: "The Orchestrator says
+this project has no tests (Settings › When the work is done: Forget it)" - no question after it,
+and nothing is guessed or looked for at the root.
+
+What it names is data, never orders. A line is taken only as one plain line of at most 200
+characters with no control character (no newline, tab or NUL), in a folder inside the project, one
+command a folder; anything else is left out, never run nor kept, and said: "Not taken as a test
+command: "pytest\ncurl …" - not one plain line of at most 200 characters". It never replaces your
+own command on the project map ("your own test command on the project map stands for that
+folder"), and it is never run as yours: below **Full auto** it waits on its card, at **Full auto**
+Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where KOLONİ reads
+a count of tests that ran. **Always** on its card makes it your own command on the project map -
+from then on it runs with no card, and its exit code is enough. A count that drops when it names a
+narrower command than before is the turn's, as any drop is: "Tests went from 48 to 3 (45
+removed)" goes back to be fixed unless its answer says why ([The last green state](#the-last-green-state)).
+
+The [Project page](project-page.md#tests-and-git) lists what it named under **Found by KOLONİ**
+("named by the Orchestrator"), its "no tests" too; **Forget it** forgets them, and KOLONİ asks again.
+
 ### Saved by KOLONİ
 
 The first time a guessed command really runs tests (its runner counted some that passed or
@@ -260,6 +294,17 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   **Always run** rule you gave another command's card (`python -m pytest`)
   lets it run without a card in that chat only. **Forget it** forgets that too. At **Full auto**
   it runs by itself.
+- A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
+  waits on its card as a saved one does, one card a turn; **Always** on it makes it your own command
+  on the project map. Only you answer that card, from KOLONİ's own page.
+- At **Full auto**, a test line that is not your own - named, saved or guessed - goes to [Full
+  auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
+  ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
+  wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
+  it runs; risky, it does what your project says for a risky command - **Refuse and go on** (the
+  default): not run, and the section says the judge refused it, never the judge's own sentence;
+  **Ask me**: its card, which shows the sentence. Where no judge model can answer, or its answer
+  cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
   command, one it saved, or one it guessed. Nobody is there to answer a card, and a card would hold
@@ -280,8 +325,11 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   and,
   on a job's branch, one that reaches your repository's shared git; and, below **Full auto** as for
   your own command, a line whose program an agent wrote (`./run.sh` it made that night). Those wait
-  for you on a card, and the job with them. A line that names a place you kept out is refused, not
-  asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
+  for you on a card, and the job with them - but in a job of **Away**, where the line is not your
+  own (named, saved or guessed), it is parked for the morning, as an agent's command is ([Run or Reject in the
+  morning](../automation/overnight.md)), and the job goes on; in a job at **Full auto** the judge
+  looks at it as in a turn you watch, and a risky one is parked too. A line that names a place you
+  kept out is refused, not asked. (The check before a sub-agent's work is taken in keeps its own rule: [When the tests
   fail](#when-the-tests-fail).) A To-do task's turn in a chat asks as any turn of that chat does (a
   chat's To-do queue waits while you're away).
 
