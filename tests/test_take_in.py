@@ -1184,8 +1184,7 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     said = card(client, cid)
     assert of(said, OWN)["state"] == "conflict"
     assert said["check"]["state"] == "passed" and said["check"]["stale"] is True
-    # (slice 3b, no button: Take in on it runs it again first, on what the user now chooses - its
-    # result is of this state; what it says the card shows, and a Take in then takes it)
+    # (slice 3b, no button: Take in runs it again first, on what the user now chooses)
     chose = {"choices": {OWN: "project"}, "shown": seen(said)}
     client.post(f"/api/merges/{merge['id']}/approve", json=chose)
     snap = until(
@@ -1204,6 +1203,7 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     snap = wait_run(client, cid, run_id, timeout=LONG)  # nothing of it is left to take
     assert (project_dir / OWN).read_bytes() == b"THE USER'S OWN"
     assert snap["merges"][0]["status"] == "discarded"
+    assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
 
 
 @pytest.mark.parametrize("words, passes", [("one", True), ("nine", False)])

@@ -799,3 +799,33 @@ def test_of_the_ci_lines_only_a_test_tools_holds_a_check(factory, tmp_path):
         assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is False
         ran_one(s, "make check", 0, "")
         assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True
+
+
+@pytest.mark.parametrize(
+    ("mine", "kept"),
+    [
+        ({"web/": "npm test"}, {"api": {"command": "npm test", "from": "orchestrator"}}),
+        (  # (the other order: the named twin first, KOLONİ's own of before 0.1.11 after it)
+            {},
+            {
+                "api": {"command": "npm test", "from": "orchestrator"},
+                "lib": {"command": "npm test", "from": "guess"},
+            },
+        ),
+    ],
+)
+def test_a_line_that_is_the_projects_own_and_named_too_passes_on_its_exit_code(
+    factory, tmp_path, mine, kept
+):
+    # (review of slice 3b: the later entry won - the user's own `npm test` was held to a count
+    # by a named twin, and their run with no count read failed R3)
+    from app.db.models import Project
+
+    for folder in ("web", "api", "lib"):
+        (tmp_path / folder).mkdir()
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.test_commands, project.tests_found = mine, kept
+        assert ledger.test_lines(s, "r", project) == {"npm test": True}
+        ran_one(s, "npm test", 0, "")
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True

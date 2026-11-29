@@ -173,14 +173,18 @@ def test_the_brief_and_a_parts_agent_are_told_what_the_one_list_runs(client, tmp
         "core/", found
     )
     assert "(the user's own" in project_map.told("site/", found)
-    # (where the CI's lines stand, the turn's map has the user's own beside them: "own")
+    # (where the CI's lines stand, the turn's map has the user's own beside them: "own" - of the
+    # CI's, its test lines alone: a lint line is no part's test command)
     from app.checked import ci_commands
 
     (root / ".github" / "workflows").mkdir(parents=True)
     (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
     approved = {
         "hash": ci_commands.fingerprint(root),
-        "commands": [{"command": "pytest -q", "cwd": "core"}],
+        "commands": [
+            {"command": "ruff check .", "cwd": "."},
+            {"command": "pytest -q", "cwd": "core"},
+        ],
     }
     with client.app.state.session_factory() as session:
         session.get_one(Project, pid).ci_commands = {"approved": approved}

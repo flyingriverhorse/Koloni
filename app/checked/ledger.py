@@ -1082,20 +1082,26 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> dict[s
     one list's lines that are the project's own (`proof.test_runs`, "own": the user's map commands
     beside the CI's), each as one spaced line, with whether its exit code is enough: the user's own
     and KOLONİ's of before 0.1.11, yes; one the Orchestrator named, no - only what it counted (slice
-    3b, `_ran_tests`); a CI line only where it is a test tool's (a lint line is no test run). None
-    where there is no such line, or where the run changed only documents, data or slides
-    (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
+    3b, `_ran_tests`) - a line both, the user's (exit code enough); a CI line only where it is a
+    test tool's (`test_line`). None where there is no such line, or where the run changed only
+    documents, data or slides (`proof.needs_tests`): then what it ran is judged by
+    `_checks_nothing`."""
     from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
 
     if project is None:
         return None
-    changed = kept_paths(session, run_id)
-    lines = {
-        " ".join(run.command.split()): not run.named
-        for run in test_runs(project, None, changed, "own")
-        if not run.ci or _test_of(run.command) is not None
-    }
+    changed, lines = kept_paths(session, run_id), {}
+    for run in test_runs(project, None, changed, "own"):
+        if not run.ci or test_line(run.command):
+            key = " ".join(run.command.split())
+            lines[key] = lines.get(key, False) or not run.named
     return lines if lines and (not changed or needs_tests(changed)) else None
+
+
+def test_line(command: str) -> bool:
+    """Whether a line is a test tool's run (`_test_of`) - of the CI's lines, the ones that test:
+    never a lint, typecheck or build line (R3, Take in's check, what an agent is told)."""
+    return _test_of(command) is not None
 
 
 def declined(session: Session, agent_id: str) -> str | None:

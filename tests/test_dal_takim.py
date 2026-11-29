@@ -1086,7 +1086,7 @@ def test_stop_while_a_card_waits_on_a_secret_deletes_the_branch_and_says_so(
     assert not (repo / "token.txt").exists()
 
 
-def test_stop_while_the_check_of_a_card_blocked_by_a_secret_runs_deletes_the_branch(
+def test_stop_while_a_branchs_check_runs_before_its_card_deletes_a_branch_holding_a_secret(
     make_client, wait_run, repo, monkeypatch
 ):
     """Review M1: Stop in any wait of a branch's way in - here its check, before the card (slice

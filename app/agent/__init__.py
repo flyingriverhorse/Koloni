@@ -365,6 +365,7 @@ from app.shapes.serialize import (
     tool_call_out,
 )
 from app.shell import disposable
+from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import REJECTED as REJECTED
 from app.shell.command_runner import CommandRunner, port_of
@@ -894,11 +895,6 @@ KEPT_THE_PROJECTS = "the project's own file was kept: the user chose it"
 # on the card.
 CHECK_TAIL = 4000
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
-# Slice 3b: a sub-agent's own tests are its code - run by the rule every test line runs by: a line
-# not yours, below Full auto in a turn you watch, on its card; in a job while its night runs, not
-# run where it is no ordinary work (`ProofMixin._runs_unasked`).
-CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
-CHECK_HELD = "a test command the Orchestrator named that is no ordinary work, while you are away"
 # ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
 OWN_UNREAD = "its own tests not run: the working copy could not be read ({why})"
 # pytest's exit 5, vitest's or jest's "No test files found" with --passWithNoTests: nothing ran.
@@ -3572,12 +3568,10 @@ class AgentRunner(
             red = STORY_RED.format(command=quoted((check or {}).get("command") or ""))
             self._closed_red[ctx.run_id] = red
             return await self._branch_kept(ctx, copy, look, red)
-        # (away, a line not yours held by its rule: in as with no test, said - `_checked_first`)
-        unrun = bool(check and owns and check["state"] == "not_run") and self._away_now(ctx)
         # (Close the story below Full auto: unasked only where its check ran and passed - else
         # the card asks, as a chat's branch at that level does.)
         passed = closing and bool(check) and (check or {}).get("state") == "passed"
-        lets = mode == "full_auto" and (_check_lets(check) or unrun)
+        lets = mode == "full_auto" and _check_lets(check)
         decision = "approve" if lets or passed else ""
         merge_id, said, tried, failed = None, {}, False, None
         # (A pull request's branch pushed already, for a `gh pr create` that failed after it; and
@@ -4323,10 +4317,16 @@ class AgentRunner(
     ) -> bool:
         """Slice 3b: Take in on a check's result of an earlier state - or of none, sides chosen on
         a clash - runs it again first, each line by its rule (`_check`): whether what it says now
-        lets the work be taken; else the card shows it (`_merge`), and a Take in then takes it."""
+        lets the work be taken; else the card shows it (`_merge`), and a Take in then takes it.
+        A copy that cannot be read for it: not run, and why, as `_own_check` says it."""
         if not (check and owns and (check.get("checked") is None or _is_stale(check, files))):
             return True
-        await self._check(ctx, copy, files, check, choices, merge_id, owns)
+        try:
+            await self._check(ctx, copy, files, check, choices, merge_id, owns)
+        except OSError as exc:
+            why = OWN_UNREAD.format(why=exc.strerror or exc)
+            check.update(state="not_run", note=why, checked=as_shown(files))
+            self._record_merge(ctx, merge_id, "pending", files, check)
         return _check_lets(check)
 
     async def _turned_down(
@@ -4351,8 +4351,9 @@ class AgentRunner(
     ) -> tuple[list[proof_related.Own], list[str]]:
         """Take in's check (the user, 23 Nov): only the test files the agent wrote or changed in
         its copy (as `base` and `names` were when the caller looked: `Copy.changes`), each with
-        its part's runner narrowed to them - the project's one list (`proof.test_runs`, a
-        workflow the copy changed as the end gate's turn's) - and what is said instead
+        its part's runner narrowed to them - the project's one list, "own" (`proof.test_runs`:
+        the user's map commands beside the CI's, a workflow the copy changed as the end gate's
+        turn's), of the CI's only its test lines (`ledger.test_line`) - and what is said instead
         (`proof_related.own_tests`). The end gate runs every test once, at the turn's end.
         `listed`: the copy's changed paths as Take in's own look found them (`_copy_changes`) -
         not looked at a second time."""
@@ -4361,8 +4362,9 @@ class AgentRunner(
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            runs = proof.test_runs(project, project_map.scan(project.root_path), listed)
+            runs = proof.test_runs(project, project_map.scan(project.root_path), listed, "own")
             root = Path(project.root_path)
+        runs = [run for run in runs if not run.ci or ledger.test_line(run.command)]
         paths = [path for path in listed if (copy.root / path).is_file()]
         return proof_related.own_tests(runs, paths, copy.root, root)
 
@@ -4414,8 +4416,7 @@ class AgentRunner(
         """The project's check run by itself before anything of a copy is taken (`_merge`), each
         line by its rule (`_own_tests_run`). What the opener is told where the copy is kept on
         what it said - None: the merge goes on - and whether the check lets what is about to be
-        taken go in unasked (`_check_lets`: nothing ran - pytest's exit 5 - as no test would; and
-        away, a line held by its rule - its note says why - as no test would)."""
+        taken go in unasked (`_check_lets`: nothing ran - pytest's exit 5 - as no test would)."""
         command = check["command"]
         clash = unchosen(list(files.values()), {})
         if not clash:
@@ -4444,10 +4445,7 @@ class AgentRunner(
                 rounds=MAX_SENT_BACK,
                 output="\n".join((check["output"] or "").splitlines()[-TESTS_TAIL_LINES:]),
             ) + (self._one_tier_up(ctx, after_check=True) if last else ""), False
-        # (away, a line not the user's held by its rule - their own refused waits, as it did)
-        held = check["state"] == "not_run" and self._away_now(ctx)
-        held = held and not all(one.part.yours for one in owns)
-        return None, not clash and (_check_lets(check) and not partial or held)
+        return None, not clash and _check_lets(check) and not partial
 
     def _unread_kept(
         self,
@@ -4582,10 +4580,10 @@ class AgentRunner(
         parts where nothing ran (pytest's exit 5, "No test files found": a note, never a pass nor
         a failure). Code 0 where every run passed or ran nothing. Slice 3b: each by the one rule
         a test line runs by, judged by its part's line (`one.part`, as the project has it): the
-        user's and CI lines, and a line not theirs where `_runs_unasked` says, run; at Full auto
-        (a job's too) the judge's card or "refuse" holds one; below it a line not theirs asks on
-        its card in a turn the user watches; in a job while its night runs what would ask is not
-        run (`_GateRefused`, as one refused or parked: "not_run", why)."""
+        user's and CI lines, and a line not theirs where `_runs_unasked` says (the chat they went
+        away from: ordinary work), run; at Full auto the judge's card or "refuse" holds one; below
+        it a line not theirs asks on its card (`CHECK_ON_CARD`). Held so: `_GateRefused`
+        ("not_run", why). No job's Take in runs while its night does (`_into_project`)."""
         code, output, said, empty = 0, "", "", []
         with self._factory() as session:
             full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
@@ -4593,15 +4591,12 @@ class AgentRunner(
             run = one.run
             judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
             held = "" if leave or full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
-            held = CHECK_HELD if held and judged[2] else held  # (a job's night: nobody to ask)
             ran, out, said, ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                # (the judge's card holds; a job's night refuses what nobody can answer - never a
-                # park: the work goes in, said, before any morning)
-                gated="run" if leave and not judged[0] else "refuse" if judged[2] else "ask",
+                gated="run" if leave and not judged[0] else "ask",  # (the judge's card holds)
                 cwd=run.cwd,
                 judged=(judged[0] or held, judged[1], judged[2]),
             )

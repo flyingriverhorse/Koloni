@@ -30,7 +30,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
 }) => {
   // (the Coder stays at work a while after each of its two writes)
   test.setTimeout(60_000)
-  await openFreshConversation(page)
+  const cid = await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
   // What runs before a sub-agent's work is added is said where the project's checks are: its own tests, no field (0.1.7).
@@ -92,6 +92,9 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   // Take in: its own test runs in the copy first, on the two sides together (it asks for both lines), and passes.
   await chat.getByRole('button', { name: 'Take in', exact: true }).click()
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+  // Its own test ran on what you chose before it was taken in, and passed (slice 3b: Take in runs it first).
+  const { merges } = await (await page.request.get(`/api/conversations/${cid}`)).json()
+  expect(merges.map((one: { check: { state: string } | null }) => one.check?.state)).toEqual(['passed'])
   // The Coder's line where they clashed; the user's own change elsewhere is kept - and the Coder's test is in.
   expect(readFileSync(LINES, 'utf8')).toBe(
     text(NUMBERS.map(line => ({ two: 'TWO-agent', six: 'SIX-user' })[line] ?? line)),
