@@ -45,6 +45,9 @@ DECIDE = "k-karar-notu: where should the cart keep its items?"
 DECIDED = "Use SQLite for the cart"
 STORY, TASK = "Rehearsal story", "Rehearsal task"
 PROBLEM = re.compile(r"Traceback|ImportError|ModuleNotFoundError")
+# What app/main.py prints once it listens (`show_link`: "KOLONİ is open at http://..."); the "İ" is
+# left out of the match, as a log's encoding may differ.
+STARTED = re.compile(r"is open at http")
 # Run in a tree, as its app is started there: the `app` it imports, and its migrations' head (in the
 # tree, not here: a migration imports `app`, which here is the editable install's).
 PROBE = (
@@ -398,6 +401,8 @@ def seed(app: App, root: Path, seconds: float, notes: list[str]) -> dict:
             raise Stop("SEED", f"turn {n} ended {run.get('status')}: {run.get('error')}")
     told = story_and_task(app, pid, notes)
     snapshot = core(app, "record", "GET", f"/api/conversations/{cid}")
+    if (count := len(snapshot["messages"])) < 4:  # (else C1 could compare nothing with nothing)
+        raise Stop("SEED", f"the chat has {count} messages after two turns, 4 or more expected")
     return told | {
         "pid": pid,
         "cid": cid,
@@ -542,11 +547,18 @@ def db_checks(root: Path, old: str, head: str) -> tuple[str, str, str]:
     except sqlite3.Error as error:
         return "FAIL", "C5 the database", f"it cannot be read: {error}"
     wrong = [f"schema {at}, {head} expected"] if at != head else []
+    backups = sorted((db.parent / "backups").glob(f"koloni-{old}-*.db"))
+    if backups:  # (a copy that is not the old schema is no way back)
+        try:
+            saved = schema(backups[-1])[0]
+        except sqlite3.Error as error:
+            saved = f"unreadable ({error})"
+        if saved != old:
+            wrong.append(f"backup {backups[-1].name} is at schema {saved}, {old} expected")
     if whole != [("ok",)]:
         wrong.append(f"integrity_check {whole[:3]}")
     if keys:
         wrong.append(f"foreign_key_check: {len(keys)} rows, the first {keys[0]}")
-    backups = sorted((db.parent / "backups").glob(f"koloni-{old}-*.db"))
     if old != head and not backups:
         wrong.append(f"no backup koloni-{old}-*.db")
     backup = f"backup {backups[-1].name}" if backups else "no backup (no migration)"
@@ -556,6 +568,15 @@ def db_checks(root: Path, old: str, head: str) -> tuple[str, str, str]:
 
 def problems(text: str) -> list[str]:
     return [line for line in text.splitlines() if PROBLEM.search(line)]
+
+
+def log_check(text: str) -> tuple[str, str, str]:
+    """C6 on the new app's log (and koloni.log's new lines): the start line is there, no problem."""
+    if not STARTED.search(text):
+        return "FAIL", "C6 the logs", "the new app's log has no start line"
+    if found := problems(text):
+        return "FAIL", "C6 the logs", f"{len(found)} lines such as {found[0].strip()[:200]!r}"
+    return "PASS", "C6 the logs", "start line, no Traceback, ImportError or ModuleNotFoundError"
 
 
 def tail(path: Path, lines: int = 25) -> str:
@@ -632,12 +653,7 @@ def run_new(here: str, head: str, root: Path, data: dict, model: int, args, runn
     text = (root / "new-app.log").read_text("utf-8", "replace")
     with contextlib.suppress(OSError):
         text += koloni_log.read_bytes()[offset:].decode("utf-8", "replace")
-    found = problems(text)
-    results.append(
-        ("FAIL", "C6 the logs", f"{len(found)} lines such as {found[0].strip()[:200]!r}")
-        if found
-        else ("PASS", "C6 the logs", "no Traceback, ImportError or ModuleNotFoundError")
-    )
+    results.append(log_check(text))
     return results
 
 
@@ -678,6 +694,25 @@ def remove(root: Path) -> str:
     return ""
 
 
+def attempt(args, root: Path, running: list) -> list:
+    """The rehearsal's results; none, its cause said, where it could not be made."""
+    try:
+        return rehearse(args, root, running)
+    except Stop as stopped:
+        say(f"  {stopped.kind}: {stopped}")
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        say(f"  SETUP: {error} {str(error.stderr or '').strip()[:300]}")
+    except sqlite3.Error as error:
+        say(f"  SETUP: the database cannot be read: {error}")
+    except httpx.HTTPError as error:  # (the old app, seeded: it stopped answering)
+        say(f"  SEED: {type(error).__name__} {error}")
+    except KeyboardInterrupt:
+        say("  Interrupted.")
+    except Exception as error:  # (anything else: still stopped, removed, and a result line)
+        say(f"  ERROR: {type(error).__name__} {error}")
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Rehearse the upgrade from the last release.")
     parser.add_argument("--from", dest="source", help="tag or commit (default: the last release)")
@@ -697,28 +732,19 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(tempfile.mkdtemp(prefix="koloni-upgrade-")).resolve()
     running: list[tuple[subprocess.Popen, int]] = []
     results: list = []
+    kept, failed = "", True
     try:
-        results = rehearse(args, root, running)
-    except Stop as stopped:
-        say(f"  {stopped.kind}: {stopped}")
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-        say(f"  SETUP: {error} {str(error.stderr or '').strip()[:300]}")
-    except sqlite3.Error as error:
-        say(f"  SETUP: the database cannot be read: {error}")
-    except httpx.HTTPError as error:  # (the old app, seeded: it stopped answering)
-        say(f"  SEED: {type(error).__name__} {error}")
-    except KeyboardInterrupt:
-        say("  Interrupted.")
+        results = attempt(args, root, running)
     finally:
         for proc, _port in running:
             stop(proc, gently=False)
-    if left := [port for _proc, port in running if not port_free(port)]:
-        say(f"  FAIL a process still holds port {left}")
-    failed = not results or bool(left) or any(status == "FAIL" for status, *_ in results)
-    for log in sorted(root.glob("*-app.log")) if failed else ():
-        say(f"--- the last lines of {log.name}\n{tail(log)}")
+        if left := [port for _proc, port in running if not port_free(port)]:
+            say(f"  FAIL a process still holds port {left}")
+        failed = not results or bool(left) or any(status == "FAIL" for status, *_ in results)
+        for log in sorted(root.glob("*-app.log")) if failed else ():
+            say(f"--- the last lines of {log.name}\n{tail(log)}")
+        kept = f" Kept: {root} (--keep)" if args.keep else remove(root)
     passed = sum(status == "PASS" for status, *_ in results)
-    kept = f" Kept: {root} (--keep)" if args.keep else remove(root)
     took = time.monotonic() - began
     verdict = "FAIL" if failed else "PASS"
     say(f"Result: {verdict} ({passed} of {len(results)} passed) in {took:.0f} s.{kept}")
