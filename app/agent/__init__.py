@@ -203,7 +203,7 @@ from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
 from app.agent.po_mixin import PoMixin, PoTurn
 from app.agent.proof_later_mixin import Check, ProofLaterMixin, Slots
-from app.agent.proof_mixin import Proof, ProofMixin
+from app.agent.proof_mixin import NOT_RAN, Proof, ProofMixin
 from app.agent.questions_mixin import DELEGABLE as DELEGABLE
 from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
@@ -4447,7 +4447,9 @@ class AgentRunner(
                 rounds=MAX_SENT_BACK,
                 output="\n".join((check["output"] or "").splitlines()[-TESTS_TAIL_LINES:]),
             ) + (self._one_tier_up(ctx, after_check=True) if last else ""), False
+        # (away, a line not the user's held by its rule - their own refused waits, as it did)
         held = check["state"] == "not_run" and self._away_now(ctx)
+        held = held and not all(one.part.yours for one in owns)
         return None, not clash and (_check_lets(check) and not partial or held)
 
     def _unread_kept(
@@ -4584,8 +4586,9 @@ class AgentRunner(
         a failure). Code 0 where every run passed or ran nothing. Slice 3b: each by the one rule
         a test line runs by, judged by its part's line (`one.part`, as the project has it): the
         user's and CI lines, and a line not theirs where `_runs_unasked` says, run; at Full auto
-        (a job's too) the judge's card or park holds one; below it a line not theirs asks on its
-        card in a turn the user watches, and in a job while its night runs is not run."""
+        (a job's too) the judge's card or "refuse" holds one; below it a line not theirs asks on
+        its card in a turn the user watches; in a job while its night runs what would ask is not
+        run (`_GateRefused`, as one refused or parked: "not_run", why)."""
         code, output, said, empty = 0, "", "", []
         with self._factory() as session:
             full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
@@ -4594,20 +4597,19 @@ class AgentRunner(
             judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
             held = "" if leave or full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
             held = CHECK_HELD if held and judged[2] else held  # (a job's night: nobody to ask)
-            ran, out, said, _ended = await self._run_in_copy(
+            ran, out, said, ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                # (the judge's card holds; a job's night refuses what nobody can answer)
-                gated="run"
-                if leave and not judged[0]
-                else "refuse"
-                if held == CHECK_HELD
-                else "ask",
+                # (the judge's card holds; a job's night refuses what nobody can answer - never a
+                # park: the work goes in, said, before any morning)
+                gated="run" if leave and not judged[0] else "refuse" if judged[2] else "ask",
                 cwd=run.cwd,
                 judged=(judged[0] or held, judged[1], judged[2]),
             )
+            if ended in NOT_RAN:  # (the judge's "refuse": not run - never a failure)
+                raise _GateRefused(said.partition("\n")[0].removeprefix("error: ") or ended)
             output += out
             if _nothing_ran(run.command, ran, out):
                 empty.append(NOTHING_RAN.format(part=run.cwd))

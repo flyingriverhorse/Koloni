@@ -173,8 +173,24 @@ def test_the_brief_and_a_parts_agent_are_told_what_the_one_list_runs(client, tmp
         "core/", found
     )
     assert "(the user's own" in project_map.told("site/", found)
-    found["runs"] = [TestRun("pytest -q", "core", True, ci=True)]
-    assert "(the user's own" not in project_map.told("core/", found)
+    # (where the CI's lines stand, the turn's map has the user's own beside them: "own")
+    from app.checked import ci_commands
+
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    approved = {
+        "hash": ci_commands.fingerprint(root),
+        "commands": [{"command": "pytest -q", "cwd": "core"}],
+    }
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+    found = client.portal.call(client.app.state.runner._map_made, ctx, str(root), True)
+    ci = TestRun("pytest -q", "core", True, ci=True)
+    assert found["runs"] == [TestRun("npm test", "site", True), ci]
+    assert "(the user's own" in project_map.told("site/", found)
+    assert "(the user's own" not in project_map.told("core/", found)  # (a CI line: not `own_test`)
+    found["runs"] = [ci]
     assert "its test command is none known" in project_map.told("site/", found)
 
 

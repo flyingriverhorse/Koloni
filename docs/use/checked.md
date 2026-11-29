@@ -171,9 +171,9 @@ CI's lines, its test line), `try_changes_together`, KOLONİ's Reviewer (only you
 a recipe's check of what its checker ran, what the Lead and an agent in a part are told of each
 part's test command, and the Project page's **After a change**. So where your CI's lines run, they
 are what KOLONİ runs - not the command on your map. Approving them takes nothing of yours away:
-what is your own - the lines the Reviewer may run, and those a recipe's checker on code passes with
-on their exit code - is your map's commands and your CI's test lines beside them (a CI lint line is
-no test run). Your map's commands are read without the project map: a turn whose map could not be
+what is your own - the lines the Reviewer may run, those a recipe's checker on code passes with
+on their exit code, what the Lead and an agent in a part are told is a part's - is your map's
+commands and your CI's lines beside them (for a checker, a CI lint line is no test run). Your map's commands are read without the project map: a turn whose map could not be
 made runs them too, and a part whose folder is gone runs none. And where the only line known is one
 the Orchestrator named, a recipe's checker on code must run tests that counted ("12 passed"): that
 line passing by its exit code, or a line that only checks something (`npm run build`), is not
@@ -393,7 +393,7 @@ auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask be
 runs on its card"), and while you are away only where it is ordinary work - one that is not, below
 Full auto, is not run in a job ("not run: a test command the Orchestrator named that is no ordinary
 work, while you are away - not run unasked") and the work is taken as without a test. Declined on
-its card, or parked, it is not run: the work's card says so ("not run: declined on its card - …"),
+its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its card - …"),
 and in a turn you watch nothing of it is then taken unasked. There is no **Run the test** button (since 0.1.11): where the
 result is of an earlier state - a file changed since it ran, or sides you chose where files clashed
 (it does not run before you choose) - **Take in** runs it again first, by the same rule, and where

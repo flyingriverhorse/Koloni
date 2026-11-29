@@ -650,8 +650,9 @@ class LoopMixin:
         self: "AgentRunner", ctx: Ctx, root: str, told: bool = False
     ) -> dict | None:
         """The map with the user's test commands (`project_map.edited`) - `told`: and the one
-        list (`proof.test_runs`, as "runs"), which the Lead's brief and a part's agent are told
-        (`project_map.brief`, `told`); None for none."""
+        list (`proof.test_runs`, "own": the user's map commands beside the CI's), as "runs",
+        which the Lead's brief and a part's agent are told (`project_map.brief`, `told`); None
+        for none."""
         try:
             with self._factory() as session:
                 tests = (
@@ -664,7 +665,7 @@ class LoopMixin:
                 )
             found = project_map.edited(await asyncio.to_thread(project_map.scan, root), tests)
             if told:
-                found["runs"] = await asyncio.to_thread(self._test_runs, ctx, found)
+                found["runs"] = await asyncio.to_thread(self._test_runs, ctx, found, None, "own")
             return found
         except Exception as exc:  # (the map only helps: no turn fails for it)
             log.warning("run %s: no project map: %r", ctx.run_id, exc)

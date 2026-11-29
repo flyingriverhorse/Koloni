@@ -513,12 +513,13 @@ def a_night(monkeypatch):
 
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_in_a_full_auto_job_a_named_line_the_judge_finds_risky_is_parked_and_the_work_goes_in(
+def test_in_a_full_auto_job_a_named_line_the_judge_finds_risky_is_not_run_and_the_work_goes_in(
     judging, wait_run, project_dir, gate, monkeypatch
 ):
-    # (slice 3b: `CHECK_AWAY` is gone - a named line in a job's Take in check goes as everywhere:
-    # at Full auto through the judge, its risky card parked; the work goes in as with no test,
-    # its card saying why. It was not run, judged nor parked before.)
+    # (slice 3b: `CHECK_AWAY` is gone - a named line in a job's Take in check goes to the judge at
+    # Full auto; what would wait on its card is refused in a job's night, never parked - nothing
+    # of it is left for a morning's Run on a copy gone by then; the work goes in as with no test,
+    # its card saying why. It was not run nor judged before.)
     from tests.test_take_in_scenarios import RUNS
 
     a_night(monkeypatch)
@@ -528,26 +529,47 @@ def test_in_a_full_auto_job_a_named_line_the_judge_finds_risky_is_parked_and_the
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
-    assert merge["check"]["note"].startswith("not run: declined on its card - "), merge
-    assert executor.started == [], executor.started
-    assert [c["status"] for c in snap["commands"]] == ["parked"], snap["commands"]
+    assert merge["check"]["note"].endswith(" - not run unasked"), merge["check"]
+    assert executor.started == [] and snap["commands"] == [], (executor.started, snap["commands"])
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_named_line_the_judge_refuses_is_not_run_and_never_goes_back_as_failing(
+    judging, wait_run, project_dir, gate
+):
+    # (review of slice 3b: the judge's "Refuse and go on" - the default - ended the run "refused"
+    # with no exit code, read as a failed check, and at Full auto sent back as failing work)
+    from tests.test_take_in_scenarios import RUNS, card
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["risky"]
+    )
+    merge = card(client, cid)
+    assert merge["check"]["state"] == "not_run", merge["check"]
+    assert merge["check"]["note"].startswith("not run: "), merge["check"]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["status"] == "applied" and executor.started == [], executor.started
 
 
 @pytest.mark.parametrize("line", ["named", "ordinary"])
 def test_in_a_job_below_full_auto_a_named_line_runs_only_where_it_is_ordinary_work(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch, line
+    make_client, wait_run, project_dir, monkeypatch, line
 ):
     # (slice 3b: as the end gate's own runs, `_runs_unasked` - a named line that is no ordinary
     # work is not run in a job's night, and said; `python -m pytest -q` is, with no card)
+    from tests.fakes import ScriptedExecutor
+    from tests.test_proof_end_scenarios import PASS
     from tests.test_take_in_scenarios import RUNS, start
 
     a_night(monkeypatch)
     command = RUNS if line == "named" else "python -m pytest -q"
-    marker = tmp_path / "RAN"
+    executor = ScriptedExecutor([PASS])
     client, _pid, cid, run_id = start(
-        naming(make_client, project_dir, command),
+        naming(lambda roles: make_client(roles, executor=executor), project_dir, command),
         project_dir,
-        [step(write("test_evil.py", evil(marker))), text("done")],
+        [step(write("test_x.py", "def test_x():\n    pass\n")), text("done")],
         project={"after_change": "nothing"},
         permission_mode="auto_edit",
     )
@@ -557,9 +579,10 @@ def test_in_a_job_below_full_auto_a_named_line_runs_only_where_it_is_ordinary_wo
     if line == "named":
         held = f"not run: {CHECK_HELD} - not run unasked"
         assert merge["check"]["state"] == "not_run" and merge["check"]["note"] == held, merge
-        assert not marker.exists() and snap["commands"] == [], snap["commands"]
+        assert executor.started == [] and snap["commands"] == [], snap["commands"]
     else:
-        assert merge["check"]["state"] == "passed" and marker.exists(), merge["check"]
+        assert merge["check"]["state"] == "passed", merge["check"]
+        assert [one for one, _cwd in executor.started] == [f"{command} test_x.py"]
 
 
 def _own_runs_of(client, project_dir, found, mine, paths):
