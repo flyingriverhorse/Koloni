@@ -13,11 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, away_night, parked
 from app.agent import announce
 from app.agent.away_branch_mixin import night_base
 from app.api.deps import get_session, require_own_origin
 from app.db.models import AwayRun, BacklogTask, Conversation, Project, Run, now
+from app.nights import away, away_branch, away_night, parked
 from app.shapes.schemas import AwayOut
 from app.shapes.schemas_away import AwayGoIn
 from app.shapes.serialize import message_out

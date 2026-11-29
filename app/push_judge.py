@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from app import git
-from app.away_branch import config_digest
+from app.nights.away_branch import config_digest
 from app.risk_judge import _PLAIN
 from app.shell.read_edges import chained
 

@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import away_branch, git
+from app import git
 from app.api.usage import money, month_spend, over_budget, spend
 from app.db.away_models import Parked
 from app.db.models import (
@@ -41,6 +41,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.nights import away_branch
 from app.shapes.serialize import message_out
 from app.shell.commands import _words
 from app.teams.handoff import ENDED
@@ -800,7 +801,7 @@ def after_the_night(session: Session, run: Run) -> Message | None:
         )
     ):
         return None
-    # (Not by Change and redo's turn, `app.redo`: a word of the user's after the night, not of it.)
+    # (Not by Change and redo's turn, `redo`: a word of the user's after the night, not of it.)
     if (
         session.scalar(
             select(Parked.id).where(Parked.went_on == run.id, Parked.kind == "redo").limit(1)

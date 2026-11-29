@@ -54,7 +54,7 @@ MAX_ASSESSMENT = 1500
 LISTED, CRITERIA_SHOWN = 60, 300
 # What an agent may propose a task's status to be: doing and review are the Work flow's.
 PROPOSED_STATUSES = ("todo", "blocked", "done")
-# What a job of a night's run is told under its task (slice 106, `app.away`) - and the line it
+# What a job of a night's run is told under its task (slice 106, `away`) - and the line it
 # ends with where the job is not one for its copy (`away.turn_ended`).
 NEEDS_PROJECT = "Needs the project itself:"
 AWAY_JOB = (

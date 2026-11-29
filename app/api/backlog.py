@@ -9,13 +9,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app import decisions
 from app.agent import announce
 from app.api.deps import get_session, require_own_origin
 from app.api.recipes import Asked, ask_in_turn, askers, chat_of
 from app.api.usage import over_budget, over_month
 from app.db.models import BacklogTask, Conversation, Project, Story, new_chat, now
 from app.memory import earlier
+from app.nights import decisions
 from app.shapes.schemas import (
     BacklogDecideIn,
     BacklogDoIn,

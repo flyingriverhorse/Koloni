@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import away, injection
+from app import injection
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.projects import checked_folders
@@ -49,6 +49,7 @@ from app.db.models import (
 )
 from app.llm.model_native import forget_session
 from app.memory import project_notes
+from app.nights import away
 from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,

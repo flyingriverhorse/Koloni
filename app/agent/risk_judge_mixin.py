@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import away, push_judge, risk_judge
+from app import push_judge, risk_judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof, proof_style
@@ -30,6 +30,7 @@ from app.db.models import (
 )
 from app.llm import raw
 from app.llm.providers import ask_once
+from app.nights import away
 from app.shell import commands, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (

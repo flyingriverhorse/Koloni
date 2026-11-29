@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, git
+from app import git
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -54,6 +54,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.nights import away
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run

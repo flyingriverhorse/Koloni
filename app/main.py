@@ -88,8 +88,6 @@ from app.api import (
 )
 from app.api import git as source_control
 from app.api.deps import carries_key, require_own_origin
-from app.away import send as send_night
-from app.clock import Clock
 from app.config import Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider, now
 from app.db.session import (
@@ -109,6 +107,8 @@ from app.llm.model_client import ModelClient
 from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.llm.providers import Providers, search_apis, search_clients, seed_providers
 from app.memory import earlier
+from app.nights.away import send as send_night
+from app.nights.clock import Clock
 from app.shell import secret_set
 from app.teams.roles import seed_builtin_roles
 from app.toolbox import web

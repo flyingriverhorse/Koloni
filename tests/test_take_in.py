@@ -1250,8 +1250,8 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
 ):
     # (The review of B-160: a night job tried again is a turn on "KOLONİ: the last try of this job
     # failed (...)", written as the user's - the commit is named by the chat's title, a backlog task's.)
-    from app import away
     from app.db.models import Conversation
+    from app.nights import away
 
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)

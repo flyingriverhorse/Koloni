@@ -13,8 +13,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import away, injection
-from app.away_branch import PUSH_WHY, PUSHED_WHY
+from app import injection
 from app.db.away_models import Parked
 from app.db.models import (
     AwayRun,
@@ -27,6 +26,8 @@ from app.db.models import (
     Run,
     now,
 )
+from app.nights import away
+from app.nights.away_branch import PUSH_WHY, PUSHED_WHY
 from app.shell.cards import REASONS
 from app.shell.commands import _BLOCKS, _parts, _program
 from app.teams.team import quoted
@@ -353,10 +354,10 @@ def _why(row: Parked) -> str:
 def waiting(session: Session, night: AwayRun) -> list[dict]:
     """Waiting for you (`WaitingOut`): what an Away parked, its jobs in the card's order, each
     job's in the order parked - not a task's whose chat was deleted."""
-    from app import decisions  # (here: `app.decisions` reaches this module through `app.agent`)
+    from app.nights import decisions  # (here: `decisions` reaches this module through `app.agent`)
 
     order = {job["task_id"]: at for at, job in enumerate(night.jobs) if job.get("task_id")}
-    # (Not a Change and redo's record, `app.redo`: the user's own word, no row of theirs to decide.)
+    # (Not a Change and redo's record, `redo`: the user's own word, no row of theirs to decide.)
     rows = list(
         session.scalars(select(Parked).where(Parked.away_run_id == night.id, Parked.kind != "redo"))
     )

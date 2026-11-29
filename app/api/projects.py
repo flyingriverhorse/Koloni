@@ -14,7 +14,6 @@ from app import git
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
-from app.clock import local_day
 from app.db.models import (
     FOLLOWED,
     SPAWN,
@@ -34,6 +33,7 @@ from app.db.models import (
     now,
 )
 from app.memory import knowledge, knows
+from app.nights.clock import local_day
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,

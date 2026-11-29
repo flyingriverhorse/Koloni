@@ -365,7 +365,7 @@ def test_the_users_language_is_told_by_their_own_words_not_kolonis_written_as_th
 ):
     # (The review of R81: a night job tried again is a turn on KOLONİ's "the last try of this job
     # failed (...)" as the user's: the user's own last message before it says their language.)
-    from app import away
+    from app.nights import away
 
     client, model = make_client(
         [text("Tamam."), CODER, ask(), says("by date"), text("ok"), text("done")]

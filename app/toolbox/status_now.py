@@ -12,7 +12,7 @@ lines at MOST_CHARS, with a line that says so."""
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import away, injection
+from app import injection
 from app.api.usage import month_spend
 from app.db.away_models import Parked
 from app.db.models import (
@@ -29,6 +29,7 @@ from app.db.models import (
     WebRequest,
 )
 from app.git import BRANCH_PREFIX
+from app.nights import away
 from app.teams.team import quoted
 
 MOST_CHARS = 3000  # the whole answer, cut by lines
@@ -60,7 +61,9 @@ def _shown(said: str | None) -> str:
 
 def _data(text: str | None) -> str:
     """Raw words of an agent's, a model's or the user's, as this answer gives them (`_shown`)."""
-    from app.decisions import said  # (here: app.decisions reads app.agent, which reads this)
+    from app.nights.decisions import (
+        said,  # (here: app.nights.decisions reads app.agent, which reads this)
+    )
 
     return _shown(said(text))
 
@@ -105,7 +108,7 @@ def _parked(session: Session, project_id: str) -> list[str]:
         select(Parked.kind, Parked.what, BacklogTask.title)
         .join(AwayRun, AwayRun.id == Parked.away_run_id)
         .join(BacklogTask, BacklogTask.id == Parked.task_id)
-        # (not a Change and redo's record, `app.redo`: the user's own word, nothing to decide)
+        # (not a Change and redo's record, `redo`: the user's own word, nothing to decide)
         .where(AwayRun.project_id == project_id, Parked.decision.is_(None), Parked.kind != "redo")
         .order_by(Parked.created_at)
     )
@@ -182,7 +185,7 @@ def _spent(session: Session, project: Project) -> list[str]:
 
 def _decisions(session: Session, project_id: str) -> list[str]:
     """The newest DECISIONS taken for the user (`decisions.of`: its words masked and marked)."""
-    from app.decisions import of  # (as `_data`)
+    from app.nights.decisions import of  # (as `_data`)
 
     found = []
     for row in of(session, project_id).rows[:DECISIONS]:

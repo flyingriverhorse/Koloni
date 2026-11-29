@@ -11,7 +11,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app import parked
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -36,6 +35,7 @@ from app.llm.model_native import (
     INSIDE,
 )
 from app.llm.model_session import PREFIX
+from app.nights import parked
 from app.shapes.serialize import command_event, file_change_out
 from app.shell import disposable
 from app.shell.cards import CLI_ASKED

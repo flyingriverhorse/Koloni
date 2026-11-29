@@ -97,7 +97,7 @@ def add(session: Session, away: AwayRun, jobs: list[dict], tasks: dict[str, Back
     """Each started job of `away`'s report (`jobs`, as `away.report` made them) with its times, the
     night's decisions in its chat and what was not checked - where the night ended (one at work is
     not drawn: nothing of it is over). A decision of no job's chat is on no job."""
-    from app import decisions  # (here: `app.decisions` reaches `app.away` through `app.agent`)
+    from app.nights import decisions  # (here: `decisions` reaches `away` through `app.agent`)
 
     ended = away.ended_at
     if away.status != "ended" or away.started_at is None or ended is None:

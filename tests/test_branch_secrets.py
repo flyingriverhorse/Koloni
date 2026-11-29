@@ -11,9 +11,9 @@ import pytest
 
 from app import masking
 from app.agent import PR_NAMED_SECRET, merge
-from app.away_branch import team_pr_body, titled
 from app.db.models import McpServer
 from app.llm import raw
+from app.nights.away_branch import team_pr_body, titled
 from app.shell import secret_set
 from app.shell.commands import OutputMask
 from tests.conftest import Gate

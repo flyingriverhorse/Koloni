@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import away, away_branch, decisions, git, parked
+from app import git
 from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
@@ -38,7 +38,6 @@ from app.agent.away_branch_mixin import (
     WEB_OFF,
 )
 from app.agent.git_tool_mixin import IN_A_COPY
-from app.away_branch import HOOKS_MOVED, PUSHED_WHY
 from app.db.models import (
     Agent,
     AwayRun,
@@ -53,6 +52,8 @@ from app.db.models import (
 from app.db.turn_models import Flag
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
+from app.nights import away, away_branch, decisions, parked
+from app.nights.away_branch import HOOKS_MOVED, PUSHED_WHY
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write

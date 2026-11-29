@@ -44,7 +44,7 @@ class Decision(BaseModel):
     link: DecisionLink
     # "change": today's Change still works (an answer while its agent works; a To-do choice).
     # "change_and_redo": an answer whose agent has finished, its work still there to go on with -
-    # the user's answer in its place and a new turn of its chat (`app.redo`).
+    # the user's answer in its place and a new turn of its chat (`app.nights.redo`).
     undo: Literal["change", "change_and_redo", "none"]
     undo_reason: str | None  # (where it is "none": why, in plain words)
     # What Change and redo would add to, where it says more than "a new turn": the branch of a job

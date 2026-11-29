@@ -11,7 +11,7 @@ from app.agent import questions_mixin as questions
 from app.agent.questions_mixin import LEAD_ANSWERED, ORCHESTRATOR_AWAY, PARK_TOO
 from app.db.away_models import Parked
 from app.db.models import Question
-from app.parked import COULD_NOT_ANSWER, PARKED_ASKED
+from app.nights.parked import COULD_NOT_ANSWER, PARKED_ASKED
 from app.teams.team import quoted
 from tests.test_away_scenarios import ORIGIN, ended, evening, go_away, night
 from tests.test_backlog_auto import until
@@ -181,7 +181,7 @@ def test_parking_starts_no_second_job_and_tells_no_wait(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (what the job's waiting would do: put it "waits" at work, and the next job may start)
-    from app import away
+    from app.nights import away
 
     moved: list = []
     real = away.waits

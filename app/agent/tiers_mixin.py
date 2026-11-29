@@ -50,7 +50,7 @@ OUTSIDE_A_COPY = (
     "working copy: it cannot work in a side of a comparison"
 )
 
-# A job of a night's run while the user is away (slice 106, `app.away`): its one copy.
+# A job of a night's run while the user is away (slice 106, `app.nights.away`): its one copy.
 OUTSIDE_A_JOB = (
     "{provider} works with tools of its own that could change the project from outside a "
     "working copy: it cannot work on a job while you're away"

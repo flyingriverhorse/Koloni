@@ -57,7 +57,7 @@ from typing import Any, cast
 from sqlalchemy import and_, func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, git, injection
+from app import git, injection
 from app import memory as kept
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
@@ -349,6 +349,7 @@ from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
 from app.memory import knowledge, knows
+from app.nights import away, away_branch
 from app.shapes.schemas import (
     RecipeGraph,
     RecipeStep,

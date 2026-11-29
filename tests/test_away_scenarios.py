@@ -12,10 +12,10 @@ import pytest
 from sqlalchemy import select
 
 import app.toolbox.web
-from app import away
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, Run, now
 from app.llm.model_client import ModelUnavailable
+from app.nights import away
 from tests.test_agent_writes import edit
 from tests.test_backlog_auto import tasks, until
 from tests.test_chat_flow import text

@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import away, injection
+from app import injection
 from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
@@ -44,6 +44,7 @@ from app.db.models import (
     now,
 )
 from app.llm.model_client import ToolCallRequest
+from app.nights import away
 from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
 from app.teams import recipe_run

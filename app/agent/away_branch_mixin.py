@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, git, judge, parked
+from app import git, judge
 from app.agent.context_mixin import git_prompt
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import NO_LEAVE, said_in_turn
@@ -31,6 +31,7 @@ from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
 from app.llm import raw
 from app.masking import masked
+from app.nights import away, away_branch, parked
 from app.shell import secret_set
 from app.shell.commands import web_off_reason
 from app.todo import backlog

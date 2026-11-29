@@ -5,9 +5,10 @@ commands and its To-do choices - project by project, in the period asked, masked
 import json
 from datetime import UTC, datetime, timedelta
 
-from app import decisions, injection
+from app import injection
 from app.db.models import Agent, BacklogTask, Command, Message, Question, Run, ToolCall
 from app.llm import raw
+from app.nights import decisions
 from tests.test_team import SECRET
 
 ORIGIN = "http://127.0.0.1:8790"

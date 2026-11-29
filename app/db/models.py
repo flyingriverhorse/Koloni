@@ -1771,7 +1771,7 @@ class AwayRun(Base):
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
     # What tried a place kept out, refused: [{"task_id", "what"}].
     tried: Mapped[list] = mapped_column(JSON, default=list)
-    # What its chat had spent at Go away: not counted to its money (`app.away.spent`).
+    # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

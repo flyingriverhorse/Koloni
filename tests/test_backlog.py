@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app import away
 from app.agent import recover_interrupted
 from app.db import models
 from app.db.models import BacklogTask, Run
+from app.nights import away
 from app.teams import handoff
 from app.todo import backlog
 from tests.test_chat_flow import text

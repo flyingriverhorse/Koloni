@@ -206,7 +206,7 @@ def test_send_now_queues_with_why(make_client, wait_run, project_dir, monkeypatc
     assert why_with(task_id="t1") == "this turn takes no message now (a To-do task's turn)"
     assert why_with(by_user=False) == "this turn takes no message now (not one you started)"
     assert why_with(compare_id="x") == "this turn takes no message now (a comparison)"
-    monkeypatch.setattr("app.away.job_turn", lambda _session, _run: True)
+    monkeypatch.setattr("app.nights.away.job_turn", lambda _session, _run: True)
     assert (
         runner.takes_word(cid, topic)[1]
         == "this turn takes no message now (a job while you were away)"

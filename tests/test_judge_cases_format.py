@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from app import away_branch, judge, push_judge, risk_judge
+from app import judge, push_judge, risk_judge
+from app.nights import away_branch
 from app.shell.commands import (
     POWERSHELL,
     harm_class,

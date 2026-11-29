@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
-from app import away, git
+from app import git
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.words import UNFINISHED
@@ -35,6 +35,7 @@ from app.db.models import (
 )
 from app.judge import whole
 from app.memory import earlier
+from app.nights import away
 from app.shapes.serialize import (
     board_post_out,
     conversation_out,

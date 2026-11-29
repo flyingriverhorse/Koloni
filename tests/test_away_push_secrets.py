@@ -10,9 +10,9 @@ from pathlib import Path
 
 from app import git
 from app.agent.away_branch_mixin import PUSH_NAMED
-from app.away_branch import titled
 from app.db.models import BacklogTask, McpServer
 from app.llm import raw
+from app.nights.away_branch import titled
 from tests.test_agent_writes import write
 from tests.test_away_branch_scenarios import (
     MORNING,
