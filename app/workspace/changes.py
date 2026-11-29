@@ -141,9 +141,9 @@ def in_copy(session: Session, agent_ids: list[str]) -> list[dict]:
     """What these agents' working copy holds that the project does not, as its record has it.
     Each file is listed once, from what it held when the copy took it to what its last change
     made it, as {path, kind, diff, additions, deletions}, in path order. A file changed back to
-    what it was is not listed, and neither is an agent's scratch file. shortcut: from the record,
-    not the copy's files - a CLI's own writes are on it from its next look; read the copy itself
-    (`copies.Copy.changes`) if that is seen to lag."""
+    what it was is not listed, and neither is an agent's scratch file.
+    shortcut: from the record, not the copy's files - a CLI's own writes are on it from its next
+    look; read the copy itself (`copies.Copy.changes`) if that is seen to lag."""
     first: dict[str, FileChange] = {}
     last: dict[str, FileChange] = {}
     for row in session.scalars(

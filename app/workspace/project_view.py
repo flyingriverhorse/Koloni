@@ -161,13 +161,13 @@ def standing(root: str | Path) -> dict[str, bytes]:
     `NOT_WRITTEN_UNATTENDED` in it (of git's folder only its hooks and its config), the folder
     `core.hooksPath` names in the project, and an environment's `.pth` files (`PTH_GLOBS`). A
     link or a junction at such a path is held as `LINK` and where it leads, and not gone into. No
-    size or text limit and no mtime shortcut: the set is small (not `UNLOOKED`). shortcut: a file
-    KOLONİ cannot read is not in it, nor what is written through a link that was there before (a
-    linked worktree's git folder, a `.venv` linked in); read those too if an agent is seen to
-    write there. The scratch `.koloni/tmp/` is not walked (`_scratch`). shortcut: so a standing
-    name inside it (`.koloni/tmp/.claude/settings.json`) is not put back here - a command or file
-    tool that writes one by name is still asked (`standing_names` judges the path's other parts);
-    walk it if a CLI is seen to read one."""
+    size or text limit and no mtime shortcut: the set is small (not `UNLOOKED`).
+    shortcut: a file KOLONİ cannot read is not in it, nor what is written through a link that was
+    there before (a linked worktree's git folder, a `.venv` linked in); read those too if an
+    agent is seen to write there. The scratch `.koloni/tmp/` is not walked (`_scratch`).
+    shortcut: so a standing name inside it (`.koloni/tmp/.claude/settings.json`) is not put back
+    here - a command or file tool that writes one by name is still asked (`standing_names` judges
+    the path's other parts); walk it if a CLI is seen to read one."""
     root = Path(root)
     found: dict[str, bytes] = {}
     # KOLONİ's own runtime inside the project (KOLONİ on its own repository): the copies it

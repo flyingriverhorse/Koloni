@@ -3,9 +3,9 @@ KOLONİ's own page writes it, when the user saves one of them - never on opening
 for an agent (`NOT_WRITTEN_UNATTENDED`). The exception is the agents' scratch: once
 `.koloni/tmp/` is there (an agent's write or command made it, or KOLONİ needs it), `scratch`
 writes `.koloni/.gitignore` so git ignores it. What it holds is read as the Files window reads a
-file: no link followed, no other name of a file elsewhere. shortcut: `ProjectOut.koloni` reads
-two files per project each time projects are listed - slow on a network drive; keep what was read
-by the files' times if that is met.
+file: no link followed, no other name of a file elsewhere.
+shortcut: `ProjectOut.koloni` reads two files per project each time projects are listed - slow on
+a network drive; keep what was read by the files' times if that is met.
 
 Plain functions: they read and write files."""
 
@@ -191,10 +191,11 @@ def instructions(root: str, part: str = "") -> str:
     """The folder's own instructions for agents, as the lead is given them.
     They are its AGENTS.md, else its CLAUDE.md, as one quoted string, which no heading in it can
     step out of; "" when it has neither. `part` names a part of the folder ("core/") whose
-    instructions are used instead. shortcut: at most MAX_RULES (1500) characters, as the user's
-    rules; raise it when real AGENTS.md files are cut. shortcut: a command writes AGENTS.md or
-    CLAUDE.md unasked at Full auto when it does not name it (`NOT_WRITTEN_UNATTENDED`'s shortcut)
-    - and the next lead reads what it wrote."""
+    instructions are used instead.
+    shortcut: at most MAX_RULES (1500) characters, as the user's rules; raise it when real
+    AGENTS.md files are cut.
+    shortcut: a command writes AGENTS.md or CLAUDE.md unasked at Full auto when it does not name
+    it (`NOT_WRITTEN_UNATTENDED`'s shortcut) - and the next lead reads what it wrote."""
     for name in INSTRUCTIONS:
         text = (_text(root, part + name)[0] or "").strip()
         if text:

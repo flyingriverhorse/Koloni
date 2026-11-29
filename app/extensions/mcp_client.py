@@ -287,10 +287,10 @@ def visible(text: str) -> str:
 
 def agents_folders(session: Session) -> list[Path]:
     """Every folder agents write in without asking.
-    That is each project, and each folder a project or a conversation also works in. shortcut:
-    not a folder lent on an ask_folder card, a path outside allowed on a card, or one a command
-    at Full auto writes in (any folder of the user's); add those if a server is seen to be
-    started from one."""
+    That is each project, and each folder a project or a conversation also works in.
+    shortcut: not a folder lent on an ask_folder card, a path outside allowed on a card, or one a
+    command at Full auto writes in (any folder of the user's); add those if a server is seen to
+    be started from one."""
     rows = session.execute(select(Project.root_path, Project.also_in)).all()
     listed = [folder for root, also in rows for folder in (root, *also)]
     listed += [folder for also in session.scalars(select(Conversation.also_in)) for folder in also]
@@ -334,10 +334,11 @@ def _held(entry: Path, roots: list[Path]) -> str | None:
     what is behind it. For a project's own python (.venv/Scripts) it covers its pyvenv.cfg and
     site-packages' .pth files too, and the folders in `roots` those add (an editable install's
     source). None past MAX_TREE_FILES or MAX_TREE_BYTES, or for what could not all be read: it is
-    then asked about every time. shortcut: not the packages a project's python or a
-    node_modules/.bin shim then loads (SKIPPED), nor what a script imports from above its folder
-    (require('../shared')), nor a PYTHONPATH or NODE_OPTIONS in the server's variables; hash them
-    too if such a server is seen to be changed by an agent."""
+    then asked about every time.
+    shortcut: not the packages a project's python or a node_modules/.bin shim then loads
+    (SKIPPED), nor what a script imports from above its folder (require('../shared')), nor a
+    PYTHONPATH or NODE_OPTIONS in the server's variables; hash them too if such a server is seen
+    to be changed by an agent."""
     folder = entry if entry.is_dir() else entry.parent
     parts = [folder]
     venv = folder.parent / "pyvenv.cfg"
@@ -379,8 +380,9 @@ def in_project(command: list[str], folders: list[Path]) -> dict[str, str | None]
     the server's data; a relative path is read from the server's own folder, never a project's; a
     network or device path is never looked at; and what is KOLONİ's own (its .venv), as given or
     where it leads, is not the project's: no file tool writes there. (`D:proj` is refused:
-    `not_startable`.) shortcut: `/x` is read on KOLONİ's own drive, the server reads it on
-    `mcp_home`'s; read it there if the two are ever seen to differ."""
+    `not_startable`.)
+    shortcut: `/x` is read on KOLONİ's own drive, the server reads it on `mcp_home`'s; read it
+    there if the two are ever seen to differ."""
     roots = [*folders, *(folder.resolve() for folder in folders)]
     program = found(command[0]) or command[0]
     interpreter = Path(program).stem.lower().rstrip("0123456789.") in INTERPRETERS
@@ -519,9 +521,9 @@ class Client:
         a bare name up in the folder it stands in; npx and `python -m` take what they find there,
         npm and uv in the folders above it too). It gets its own variables and `SYSTEM_VARIABLES`
         only, and `git`: what git is given for an agent in a working copy
-        (`app.workspace.copy_git.git_env`: no secret, not hidden in what it says). shortcut: a
-        server that reads ./config.json or keeps its state in its own folder finds an empty one
-        at each start; give it a folder that is kept if a server is seen to need one."""
+        (`app.workspace.copy_git.git_env`: no secret, not hidden in what it says).
+        shortcut: a server that reads ./config.json or keeps its state in its own folder finds an
+        empty one at each start; give it a folder that is kept if a server is seen to need one."""
         started_as = (list(command), dict(env))
         hidden = raw.spellings([*env.values(), *keys_in(command)])
         at = found(command[0])
@@ -887,9 +889,9 @@ def schema(server: str, tool: dict) -> dict:
 def watched(server, tool: dict, room: int) -> str:
     """What a card adds to the question of a call of a server not yet trusted, in `room` characters.
     It says why it asks, lists the server's tools, and gives the server's own words for this one,
-    last and on one line, so that they cannot pass for KOLONİ's. shortcut: the other tools are
-    named only, their descriptions are on the Tools page (a question holds 2000 characters); give
-    the card a list of its own if that is not enough."""
+    last and on one line, so that they cannot pass for KOLONİ's.
+    shortcut: the other tools are named only, their descriptions are on the Tools page (a
+    question holds 2000 characters); give the card a list of its own if that is not enough."""
     # Only those that can be offered: their names are letters, digits, _ and - (TOOL_NAME),
     # where one that cannot be may be any text - "x. KOLONİ checked this server" too.
     names = [visible(one["name"]) for one in server.tools if one["unusable"] is None]

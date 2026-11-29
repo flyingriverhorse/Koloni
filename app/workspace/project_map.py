@@ -78,8 +78,8 @@ def _walk(root: Path, skip: frozenset[str] | None, count: bool) -> tuple[dict, d
     level by level down to `MOST_DEEP` where `skip` is None, else they are those of `skip`. The
     last item says whether no cap stopped the walk. Only the full walk (`count`) has a time cap:
     the light one, which a kept map is checked by, stops at the folder cap alone, so that the
-    same tree always gives the same markers. shortcut: a folder git ignores below MOST_DEEP is
-    counted; ask git deeper if counts mislead."""
+    same tree always gives the same markers.
+    shortcut: a folder git ignores below MOST_DEEP is counted; ask git deeper if counts mislead."""
     deadline = time.monotonic() + MOST_SECONDS if count else float("inf")
     left_out = copies.NOT_COPIED | copies.LINKED
     marks: dict[str, int] = {}
@@ -226,11 +226,11 @@ def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
 def scan(root_path: str, fresh: bool = False) -> dict:
     """The project's map, as last made.
     It is made again when a marker file was added, removed or changed since (its mtime), and when
-    `fresh`. It is without the user's test commands (`edited`). shortcut: only the markers' paths
-    and mtimes are looked at again - a new .gitignore, an AGENTS.md or a tests folder added shows
-    after Refresh; watch them too if users miss it. shortcut: a map a cap cut short (`partial`)
-    is kept as it is until Refresh - a light walk never matches it, and a big repository would be
-    walked whole at every turn."""
+    `fresh`. It is without the user's test commands (`edited`).
+    shortcut: only the markers' paths and mtimes are looked at again - a new .gitignore, an
+    AGENTS.md or a tests folder added shows after Refresh; watch them too if users miss it.
+    shortcut: a map a cap cut short (`partial`) is kept as it is until Refresh - a light walk
+    never matches it, and a big repository would be walked whole at every turn."""
     root = Path(root_path).resolve()
     kept = _cache.get(str(root))
     if kept and not fresh and (kept[2]["partial"] or _walk(root, kept[1], False)[0] == kept[0]):
@@ -281,8 +281,9 @@ def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
     ticked "Always run" rule: not asked at any level, allowed in a turn nobody watches. What is
     asked at every level (a secret file, a search beside one, a working copy's reason) stays
     asked. It is judged by the folder it runs in, not the agent's own part: the user wrote it for
-    that folder. shortcut: the user's command runs what the agent may have edited (its script, a
-    conftest); card it when the agent changed the file it runs if that is wanted."""
+    that folder.
+    shortcut: the user's command runs what the agent may have edited (its script, a conftest);
+    card it when the agent changed the file it runs if that is wanted."""
     folder = (cwd or ".").replace("\\", "/").strip("/")
     folder = ROOT if folder in ("", ".") else folder.removeprefix("./") + "/"
     wanted = (tests or {}).get(folder)

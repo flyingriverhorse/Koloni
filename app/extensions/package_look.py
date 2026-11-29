@@ -295,9 +295,9 @@ def package_of(command: list[str]) -> tuple[str, str, str | None] | None:
     latest. The result is None for any other command, and for one with an option before the
     package that may change which one runs (--registry, --index-url, --with, -p, --python ...);
     only -y, --yes, -q and --quiet may stand before it. A PyPI name is given as PyPI knows it
-    (PEP 503). shortcut: a registry named in the server's variables (npm_config_registry,
-    UV_INDEX_URL) or in the user's .npmrc / uv settings is not seen: what is read is the public
-    one's."""
+    (PEP 503).
+    shortcut: a registry named in the server's variables (npm_config_registry, UV_INDEX_URL) or
+    in the user's .npmrc / uv settings is not seen: what is read is the public one's."""
     if len(command) > 2 and _program(command[0]) == "cmd" and command[1].lower() == "/c":
         command = command[2:]
     launcher = _program(command[0]) if command else ""
@@ -724,8 +724,9 @@ _checked: dict[tuple[str, str, str | None], tuple[float, list[str]]] = {}
 def malware(registry: str, name: str, version: str | None) -> list[str]:
     """The ids of osv.dev's known-malware records (MAL-...) of the package.
     Only its name, its registry and its version are sent. An answer is kept an hour; LookError
-    when osv.dev cannot be asked. shortcut: osv.dev's first page of answers only; follow
-    `next_page_token` if a package is seen with more records than one page holds."""
+    when osv.dev cannot be asked.
+    shortcut: osv.dev's first page of answers only; follow `next_page_token` if a package is seen
+    with more records than one page holds."""
     key = (registry, name, version)
     kept = _checked.get(key)
     if kept is not None and time.monotonic() - kept[0] < CACHE_SECONDS:

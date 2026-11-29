@@ -1,7 +1,4 @@
-"""File access confined to one project folder, and to the folders outside it the user opens.
-It also holds KOLONİ's rules of what is never opened or written unasked: places, secrets, and the
-files that stand over later turns. `python -m app.workspace` is the process a search runs in
-(`Workspace.search`)."""
+"""File access confined to one project folder, and to the folders outside it the user opens."""
 
 import codecs
 import contextlib
@@ -219,7 +216,6 @@ def _cli_home(path: Path) -> tuple[str, tuple[str, ...]] | None:
 
 
 def _cli_never(cli: str, parts: tuple[str, ...]) -> bool:
-    """Whether a part below a CLI's folder names its login or a past conversation (`CLI_NEVER`)."""
     return any(_name(part) in CLI_NEVER[cli] or CLI_LOGIN.fullmatch(_name(part)) for part in parts)
 
 
@@ -232,7 +228,6 @@ WSL_DRIVES = Path("/mnt")
 
 @functools.cache
 def _interop() -> bool:
-    """Whether Windows' programs run from this Linux (the WSLInterop entry is there)."""
     return os.path.exists("/proc/sys/fs/binfmt_misc/WSLInterop")
 
 
@@ -255,7 +250,6 @@ def _on_drive(path: PurePath) -> bool:
 
 
 def _drive_root(path: Path) -> bool:
-    """Whether a path is a drive's root, or under WSL a mount of one (/mnt/c)."""
     return (
         path == Path(path.anchor)
         or _wsl()
@@ -266,7 +260,6 @@ def _drive_root(path: Path) -> bool:
 def _home() -> Path:
     # The user's own, from the environment: not what a test (or a library) made of
     # Path.home() - a secret is where it really is.
-    """The user's own home folder, from the environment."""
     return Path(os.path.expanduser("~"))
 
 
@@ -281,7 +274,6 @@ def home_of(named: str) -> str:
 
 
 def _never_places() -> tuple[tuple[Path, str], ...]:
-    """Every place KOLONİ never opens, as (path, why) pairs, for the environment now (`_places`)."""
     names = (
         "APPDATA",
         "LOCALAPPDATA",
@@ -458,13 +450,12 @@ DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?", re.IGNORECAS
 
 
 def not_written_as_named(rel: str) -> str | None:
-    """Why Windows would write a path somewhere else than a file of that name.
-    None for a plain one, and anywhere but on Windows. A part of it is a device (`CON`,
-    `com1.txt`), or names a file's stream (`a.txt:evil` - one can strip a download's mark), or
-    ends in a dot or a space, which Windows drops. `pyproject.toml.` is written as
-    `pyproject.toml`, and would be on record as another file than the one on disk: it is refused,
-    as the others are, rather than recorded as Windows names it, since every check that reads a
-    record by its name would have to agree."""
+    """Why Windows would write a path somewhere else than a file of that name; None for a plain one.
+    Always None but on Windows. A part of it is a device (`CON`, `com1.txt`), names a file's
+    stream (`a.txt:evil` - one can strip a download's mark), or ends in a dot or a space, which
+    Windows drops: `pyproject.toml.` is written as `pyproject.toml`, and would be on record as
+    another file than the one on disk. It is refused, as the others are, rather than recorded as
+    Windows names it: every check that reads a record by its name would have to agree."""
     if sys.platform != "win32":
         return None
     path = PureWindowsPath(rel)
@@ -502,11 +493,9 @@ def opened(raw: str) -> Path:
 
 def _kept_out(path: Path) -> str | None:
     """Why a folder is on no list of folders to work in, and a path in a listed one is not opened.
-    This is for `listed_folder` and `Workspace._in_listed`. The reasons are a network path, a
-    place KOLONİ never opens or a path in one, the home folder or a folder that holds it, a
-    drive's root, and a folder that holds the user's or the system's places. One that holds only
-    KOLONİ's own places may be listed (the Desktop holding KOLONİ): every path a tool names there
-    is judged by itself, and a walk passes those places by (`_walk`)."""
+    A network path, a place KOLONİ never opens or a path in one, the home folder or one holding
+    it, a drive's root, one holding the user's or the system's places. One holding only KOLONİ's
+    own places may be listed: a path a tool names there is judged alone; a walk passes them by."""
     if str(path).startswith(NETWORK) or _drive_root(path):
         return never(path)
     cased = _cased(path)
@@ -530,8 +519,9 @@ def far_or_device(raw: str) -> bool:
 def not_a_project(path: Path) -> str | None:
     """Why a folder is not opened as a project, the one every agent of its chats works in.
     It is as `_kept_out` says: the home folder, a drive's root, KOLONİ's own code and record or a
-    folder in them, a place never opened. shortcut: but the one folder KOLONİ's e2e works in
-    (frontend/e2e/paths.mjs); take this out once the e2e keeps its project outside the checkout."""
+    folder in them, a place never opened.
+    shortcut: but the one folder KOLONİ's e2e works in (frontend/e2e/paths.mjs); take this out
+    once the e2e keeps its project outside the checkout."""
     from app.config import REPO_ROOT  # (app.config imports nothing of ours)
 
     why = _kept_out(path)
@@ -622,12 +612,7 @@ def _as_written(rel: str) -> None:
 
 
 class Workspace:
-    """File access confined to one folder (`root`), with the few ways out of it that are allowed.
-    `links` is for a working copy: the folders in it that are links to the project's own, where
-    each stands and where it leads; what they lead to may be read through them. `also` is the
-    folders outside the project it also works in, and `granted` the one file in a CLI's own
-    folder the user said yes to, for one call (`CliHome`). Every other way out of the folder
-    stays closed: a path is judged where it really leads, through `..`, links and junctions."""
+    """File access confined to a folder (`root`) and the few folders it may leave it for."""
 
     def __init__(
         self,
@@ -739,9 +724,8 @@ class Workspace:
     @functools.cached_property
     def _koloni_inside(self) -> list[tuple[PurePath, str, str]]:
         """KOLONİ's own places the project holds, as (compared path, why, path in the project).
-        `_kept_out` lets a project hold them: the Desktop holding KOLONİ. A place the project is
-        in itself (its e2e project, a working copy) is not listed. Each is compared as `_cased`,
-        with its path in the project in its own case: on macOS a search told to leave it out
+        Not one the project is in itself (its e2e project, a working copy). Each is compared as
+        `_cased`, its path in the project in its own case: on macOS a search told to leave it out
         (`rg -g '!name'`) matches case by case. (By parts, not letters: casefold makes "İ" two.)
         shortcut: "its own case" is the case KOLONİ's own path was given in (REPO_ROOT, the
         runtime root), not always the disk's; read the name off the disk if one is seen started
@@ -775,8 +759,7 @@ class Workspace:
         return list(dict.fromkeys(rel for _place, _why, rel in self._koloni_inside))
 
     def rel(self, path: Path) -> str:
-        """A path as the project names it: relative to the root, or by the link it is through.
-        A path outside the project is given as it is."""
+        """A path as the project names it; one outside the project as it is."""
         if not self.is_own(path):
             for at, target in self.links.items():
                 if path == target or path.is_relative_to(target):
@@ -785,10 +768,7 @@ class Workspace:
         return path.relative_to(self.root).as_posix()
 
     def list_dir(self, rel: str = ".") -> list[tuple[str, str, int | None]]:
-        """The entries of a folder as (name, "dir" or "file", size), folders first.
-        A folder's size is None. Not shown: the folders in `SKIP_DIRS`, KOLONİ's own places, and,
-        outside the project, a place KOLONİ never opens or a secret. WorkspaceError for a path
-        that is not a folder or may not be opened."""
+        """A folder's entries as (name, "dir" or "file", size); WorkspaceError if not a folder."""
         target = self.resolve(rel)
         if not target.is_dir():
             raise WorkspaceError(f"{rel!r} is not a folder")
@@ -810,8 +790,6 @@ class Workspace:
         return sorted(entries, key=lambda e: (e[1] != "dir", e[0].lower()))
 
     def _file(self, rel: str) -> Path:
-        """The path of an existing file that may be read; WorkspaceError otherwise.
-        That includes a file outside the project that is a hard link."""
         target = self.resolve(rel)
         if not target.exists():
             raise WorkspaceError(f"{rel!r} does not exist")
@@ -828,9 +806,7 @@ class Workspace:
         return not self.is_own(path) and has_other_names(path)
 
     def read_text(self, rel: str) -> str:
-        """A file's text, UTF-8, with its line ends as found (no newline translation).
-        WorkspaceError if it may not be opened, is missing, is not a file, is not UTF-8, or
-        cannot be read."""
+        """A file's UTF-8 text, line ends as found; WorkspaceError if it cannot be read as that."""
         target = self._file(rel)
         try:
             # Bytes in, bytes out: no newline translation, so edits keep CRLF/LF as found.
@@ -872,9 +848,8 @@ class Workspace:
             yield head, length
 
     def endings(self, rel: str) -> tuple[int, int, bool]:
-        """A file's CRLF and lone LF line ends, counted a piece at a time.
-        Returns (CRLF count, lone LF count, whether the last byte ends a line): what read_file
-        says of its form."""
+        """A file's CRLF and lone LF line ends, counted a piece at a time, and whether its
+        last byte ends a line: what read_file says of its form."""
         crlf = lf = 0
         last = b""
         try:
@@ -968,9 +943,6 @@ class Workspace:
     def _search_here(
         self, pattern: str, rel: str = ".", glob: str | None = None
     ) -> tuple[list[tuple[str, int, str]], bool, int, list[str]]:
-        """The search itself, run in the search's own process; `search` says what it returns.
-        It gives the matches (at most `MAX_MATCHES`), whether it hit that cap, how many secret
-        files it did not look into, and the text files over MAX_READ_BYTES it did not read."""
         try:
             regex = re.compile(pattern)
         except re.error as exc:
@@ -1037,10 +1009,7 @@ class Workspace:
         return self.resolve(rel)
 
     def write_text(self, rel: str, content: str) -> None:
-        """Write a file's text, UTF-8: at most 1 MiB (`MAX_WRITE_BYTES`), never over a folder.
-        It is read back to check it. A write that fails or does not read back is undone: the file
-        is as it was, or the error says it may be partly written. WorkspaceError says why it was
-        not written."""
+        """Write a file's text (1 MiB at most), read back; WorkspaceError if that fails."""
         target = self.to_write(rel)
         data = content.encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
@@ -1075,14 +1044,12 @@ class Workspace:
         )
 
     def _write_bytes(self, target: Path, data: bytes) -> None:
-        """Write bytes into a file, making its folder first (`write_bytes`)."""
         target.parent.mkdir(parents=True, exist_ok=True)
         write_bytes(target, data)
 
     def write_new(self, rel: str, data: bytes) -> None:
-        """Write a new file (the user's attached one) - never over one that is there.
-        That is so for one made between a look and this write too (O_EXCL). WorkspaceError says
-        why not."""
+        """A new file (a user's attached one): never written over one that is there -
+        made between a look and this write too (O_EXCL)."""
         target = self.to_write(rel)
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
         try:
@@ -1095,8 +1062,7 @@ class Workspace:
             raise WorkspaceError(f"could not write {rel}: {exc.strerror or exc}") from None
 
     def delete(self, rel: str) -> None:
-        """Delete a file; one that is not there is no error.
-        WorkspaceError for a path that may not be written (`to_write`) or cannot be deleted."""
+        """Delete a file; none there is no error."""
         try:
             self.to_write(rel).unlink(missing_ok=True)  # (a stream: a mark)
         except OSError as exc:
@@ -1174,10 +1140,9 @@ SECRET_PAIRS = ([".git", "config"], [".kube", "config"], [".docker", "config.jso
 
 
 def is_secret(rel: str) -> bool:
-    """Whether any part of a path is named like a secret (`.env`, a key file).
-    The name is read as Windows would open it (`_name`: `.env.` and `.env::$DATA` are `.env`). A
-    repository's `.git/config` counts too, whose remotes can hold `https://user:token@...`. A
-    short name (`ENV~1`) is not seen here: ask with the path resolved too."""
+    """Whether any part of a path is named like a secret (`.env`, a key file), read as Windows does.
+    `.env.` and `.env::$DATA` are `.env`; so is a repo's `.git/config`, whose remotes can hold
+    `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved too."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
@@ -1211,9 +1176,9 @@ INSTALLED = frozenset({".venv", "venv", "node_modules", "site-packages"})
 
 def secret_in_project(rel: str) -> bool:
     """Whether a path in the project (relative to it) is a secret.
-    It is one by the file's own name, a secret folder (.ssh) or a pair (.git/config), but not an
-    example of one (.env.example), a source or text file named credentials, api_keys or token,
-    nor anything installed (`INSTALLED`). (Out of the project `is_secret` judges every part.)"""
+    By the file's own name, a secret folder (.ssh) or a pair (.git/config); not an example of one
+    (.env.example), a source or text file named credentials, api_keys or token, nor anything
+    installed (`INSTALLED`). Out of the project `is_secret` judges every part."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     if INSTALLED.intersection(parts[:-1]):
         return False
@@ -1226,9 +1191,8 @@ def secret_in_project(rel: str) -> bool:
 
 def secret_in_branch(rel: str) -> bool:
     """Whether a file of the project stays out of what KOLONİ commits on a branch.
-    That is a snapshot's, or a job's while you're away (`BRANCH_SECRET_NAMES`): such a file is
-    never an object in the user's .git that a branch of KOLONİ's reaches, nor one pushed. It is
-    never deleted for it."""
+    That is a snapshot's, or a job's while you're away (`BRANCH_SECRET_NAMES`): never an object
+    in the user's .git that a branch of KOLONİ's reaches, nor one pushed. Never deleted for it."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     if INSTALLED.intersection(parts[:-1]):
         return False
@@ -1331,9 +1295,8 @@ def judged_in(root: object) -> None:
 @functools.lru_cache(maxsize=32)
 def _spelt(tree: str) -> re.Pattern:
     """A tree's full path as a command may spell it, as a pattern.
-    It takes either slash, Git Bash's `/c/...` for a drive, as given and as it really is. It does
-    not match a longer name it begins, nor one with a `..` later in its word
-    (`<own>/x/../../base.json` keeps `.koloni`'s card, and `copy_reason`'s)."""
+    Either slash, Git Bash's `/c/...` for a drive, as given and as it really is; not a longer
+    name it begins, nor one with `..` later (`<own>/x/../../base.json` keeps `.koloni`'s card)."""
     forms = []
     for one in dict.fromkeys((os.path.abspath(tree), os.path.realpath(tree))):
         drive, rest = os.path.splitdrive(one)
@@ -1346,8 +1309,7 @@ def _spelt(tree: str) -> re.Pattern:
 
 def as_own(command: str) -> str:
     """`command` with the full path of the tree it is judged in (`OWN_TREE`) written as `.`.
-    A line that climbs with `..` anywhere (`cd <own>; echo x > ../base.json`) is judged as it is
-    spelt: nothing is changed in it."""
+    A line that climbs with `..` anywhere (`cd <own>; echo x > ../base.json`) is judged as spelt."""
     tree = OWN_TREE.get()
     climbs = ".." in re.sub(r"[`^'\"]", "", command)
     return command if tree is None or climbs else _spelt(tree).sub(".", command)
@@ -1369,9 +1331,8 @@ def in_scratch(rel: str) -> bool:
 
 def is_kept_code(parts: Sequence[str]) -> bool:
     """Whether a folder of the project, by its parts, is a repository's code a knowledge keeps.
-    The knowledge keeps it as text (`knowledge.KEPT`: `.koloni/knowledge/<topic>/code`). It is
-    another project's files, thousands of them: no look of this project's goes in (its changes,
-    its standing files, a working copy, its git status, a search of it or its map)."""
+    Kept as text (`knowledge.KEPT`): another project's files, thousands of them, which no look of
+    this project's goes into (changes, standing files, a copy, git status, a search, its map)."""
     return (
         len(parts) == 4
         and _name(parts[0]) == ".koloni"
@@ -1386,11 +1347,9 @@ KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge
 
 
 def stray_in_koloni(rel: str) -> bool:
-    """Whether a path in the project is in `.koloni/` and none of KOLONİ's own there.
-    The own ones are `KOLONI_KEPT`. Such a path is no change of the project's to list: a Chrome
-    profile a CLI left in `.koloni/browser-smoke/` once filled Workspace → Changes. A
-    repository's code a knowledge keeps (`is_kept_code`) counts too, whatever its folder's
-    .gitignore says."""
+    """Whether a path in the project is in `.koloni/` and none of KOLONİ's own (`KOLONI_KEPT`).
+    No change of the project's to list: a Chrome profile a CLI left in `.koloni/browser-smoke/`
+    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) counts too."""
     path = rel.replace("\\", "/").removeprefix("./")
     if not path.casefold().startswith(".koloni/"):
         return False
@@ -1404,9 +1363,8 @@ def stray_in_koloni(rel: str) -> bool:
 
 def standing_names(parts: Sequence[str]) -> list[str]:
     """The names of `NOT_WRITTEN_UNATTENDED` among a path's parts (as `_name` gives them), in order.
-    Not `.koloni` where `tmp` follows it: `.koloni/tmp/` is the agents' scratch in the project,
-    no standing name; what is under it is judged as any path. (KOLONİ's worktrees and copies
-    there are `.koloni`'s to a write from outside: `TREES`.)"""
+    Not `.koloni` where `tmp` follows it: the agents' scratch, no standing name; what is under it
+    is judged as any path. (Worktrees and copies there are `.koloni`'s to a write: `TREES`.)"""
     return [
         _name(part)
         for at, part in enumerate(parts)
@@ -1445,10 +1403,9 @@ def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:
 
 
 def standing_asks(standing: str | None, level: str) -> bool:
-    """Whether a write of a file that `stands_over_later_turns` is asked at `level`.
-    `standing` is its name. Every one is asked, at every level, but an instruction file alone at
-    Full auto (`INSTRUCTION_FILES`): later agents read it as the user's words, it runs nothing by
-    itself."""
+    """Whether a write of a file that `stands_over_later_turns` (`standing`) is asked at `level`.
+    Every one at every level, but an instruction file alone at Full auto (`INSTRUCTION_FILES`):
+    later agents read it as the user's words, it runs nothing by itself."""
     return bool(standing) and (level != "full_auto" or standing not in INSTRUCTION_FILES)
 
 

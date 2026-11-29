@@ -213,7 +213,6 @@ def _key(path: str) -> str:
 
 
 def _is_link(path: Path) -> bool:
-    """Whether a path is a symlink or a junction."""
     return path.is_symlink() or path.is_junction()
 
 
@@ -433,7 +432,6 @@ def _scan(
 
 
 def _link(link: Path, target: Path) -> None:
-    """Make `link` a junction (Windows) or a symlink (elsewhere) to the folder `target`."""
     link.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         import _winapi
@@ -631,10 +629,10 @@ class Copy:
     def _from_git(self, path: str) -> bytes | None:
         """A branch copy's file as the commit it was made from holds it.
         That is the snapshot, or the start, as git checked it out (`git.blob_at`), by the path as
-        git spells it (`names`). None for a copy, or where git does not say. shortcut: a branch
-        opened again was checked out at its tip, which is not on its record: its files are not
-        merged line by line (no digest matches); record the tip it was opened at if that is
-        missed."""
+        git spells it (`names`). None for a copy, or where git does not say.
+        shortcut: a branch opened again was checked out at its tip, which is not on its record:
+        its files are not merged line by line (no digest matches); record the tip it was opened
+        at if that is missed."""
         commit = self.snapshot_sha or (self.start[1] if self.start else None)
         if not self.branch or commit is None:
             return None
@@ -792,9 +790,10 @@ class Copy:
         (`refresh`). A new file the project's git ignores (`ignored`: a generated data/clean.csv
         two teams each made) is "left_out": not offered, never a conflict, not kept with the
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
-        other, with its cards - a conflict where the copy did not hold it (`git`). shortcut: git
-        is asked once a new file (`ignores`), on whatever thread looks - on the event loop too,
-        for a file not seen before; a .gitignore changed meanwhile is not seen for it."""
+        other, with its cards - a conflict where the copy did not hold it (`git`).
+        shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
+        event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
+        for it."""
         base = self.base if base is None else base
         names = self.names if names is None else names
         files, _links, _size = _scan(self.root)
@@ -1157,15 +1156,15 @@ def make_branch(
     (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
     (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
     are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
-    branch); TooBig over a copy's caps - nothing left behind. shortcut: the worktree is checked
-    out whole before the caps are counted; count `git ls-files` first if a project that big is
-    ever put on a branch. With `short` a branch of KOLONİ's own (`koloni/x`), that branch is used
-    as it is, opened again for an agent that goes on (`git.reopen_worktree`, held to the `start`
-    and `tip` on its record; `snapshot`, the one it began from, as its record has it) - and never
-    deleted here, which would take its work. The worktree is in the project's
-    `.koloni/worktrees/` (a link there: where copies are made), told to `.git/info/exclude` first
-    (`EXCLUDED`): no `git status` or snapshot sees it. Its own `.git` answers a git in it; the
-    instruction files above it are the project's (read twice)."""
+    branch); TooBig over a copy's caps - nothing left behind.
+    shortcut: the worktree is checked out whole before the caps are counted; count `git ls-files`
+    first if a project that big is ever put on a branch. With `short` a branch of KOLONİ's own
+    (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
+    (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`, the one it
+    began from, as its record has it) - and never deleted here, which would take its work. The
+    worktree is in the project's `.koloni/worktrees/` (a link there: where copies are made), told
+    to `.git/info/exclude` first (`EXCLUDED`): no `git status` or snapshot sees it. Its own
+    `.git` answers a git in it; the instruction files above it are the project's (read twice)."""
     from app import git  # (here: git's executors import commands, which imports this)
 
     held = in_project(project, runtime_root, WORKTREES)
@@ -1430,7 +1429,6 @@ def remove(runtime_root: Path, name: str) -> None:
 
 
 def _remove(copy: Path) -> None:
-    """Delete a copy's folder, its links first, as links; ValueError if its parent is a link."""
     held = copy.parent
     if _is_link(held):
         raise ValueError(f"{held} is a link: nothing is deleted through it")
