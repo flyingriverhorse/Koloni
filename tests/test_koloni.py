@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -283,11 +284,14 @@ def test_a_file_of_the_folder_that_leads_elsewhere_is_neither_read_nor_written(
     assert client.get(f"/api/projects/{pid}/memory").json()["rules"] is None
 
 
-@pytest.mark.parametrize("left", ["nothing", "hard link", "symlink"])
+@pytest.mark.parametrize("left", ["nothing", "hard link", "symlink", "folder link"])
 def test_what_is_left_at_the_temp_name_is_not_written_through(project_dir, tmp_path, left):
     """A security read of 0.1.11: a hard link `.koloni/rules.md.koloni-tmp` to a file outside
-    the project took the rules' text when the page saved them."""
-    outside = tmp_path / "outside.txt"
+    the project took the rules' text when the page saved them. A link to a folder (a junction
+    on Windows) there is taken away as a link, the folder untouched."""
+    away = tmp_path / "away"
+    outside = away / "outside.txt"
+    away.mkdir()
     outside.write_bytes(b"THEIRS\n")
     (project_dir / ".koloni").mkdir()
     temp = project_dir / ".koloni" / "rules.md.koloni-tmp"
@@ -298,11 +302,28 @@ def test_what_is_left_at_the_temp_name_is_not_written_through(project_dir, tmp_p
             os.symlink(outside, temp)
         except OSError:
             pytest.skip("this account may not make a link to a file")
+    elif left == "folder link" and sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(away), str(temp))
+    elif left == "folder link":
+        os.symlink(away, temp, target_is_directory=True)
     koloni.write(str(project_dir), "rules.md", "RULES TEXT")
-    assert outside.read_bytes() == b"THEIRS\n"
+    assert outside.read_bytes() == b"THEIRS\n" and os.listdir(away) == ["outside.txt"]
     assert (project_dir / ".koloni" / "rules.md").read_bytes() == b"RULES TEXT\n"
     assert not os.path.islink(project_dir / ".koloni" / "rules.md")
     assert not os.path.lexists(temp)
+
+
+def test_a_folder_at_the_temp_name_is_refused_and_nothing_is_written(project_dir):
+    """The final review of the security read of 0.1.11: a real folder at the temp name cannot be
+    taken away as a link - the write fails closed, with its refusal."""
+    temp = project_dir / ".koloni" / "rules.md.koloni-tmp"
+    (temp / "inside").mkdir(parents=True)
+    with pytest.raises(koloni.Refused, match="could not be written"):
+        koloni.write(str(project_dir), "rules.md", "RULES TEXT")
+    assert (temp / "inside").is_dir()
+    assert not os.path.lexists(project_dir / ".koloni" / "rules.md")
 
 
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(
