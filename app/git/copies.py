@@ -191,7 +191,7 @@ def _ours(path: str) -> bool:
     node_modules, .venv, build - a folder of that name too), not KOLONİ's own `.koloni/` - its
     settings file, written when a project's setting is saved, would make every branch one from a
     snapshot; its rules, recipes and notes are read in the project."""
-    from app import copies  # (here: copies imports git where it uses it)
+    from app.workspace import copies  # (here: copies imports git where it uses it)
 
     return not (
         path.endswith("/")

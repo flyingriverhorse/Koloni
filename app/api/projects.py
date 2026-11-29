@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import copy_git, git, koloni, project_files, project_map, shared, views
+from app import git
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
@@ -59,7 +59,19 @@ from app.shapes.schemas import (
 from app.shapes.serialize import allowed_command_out, allowed_web_out, tell_chats
 from app.teams import handoff
 from app.toolbox import diagram, git_issues, web
-from app.workspace import Workspace, WorkspaceError, far_or_device, listed_folder, not_a_project
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    copy_git,
+    far_or_device,
+    koloni,
+    listed_folder,
+    not_a_project,
+    project_files,
+    project_map,
+    shared,
+    views,
+)
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 

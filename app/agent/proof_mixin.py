@@ -53,8 +53,8 @@ from app.toolbox.tools import MAX_TIMEOUT, ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
 
 if TYPE_CHECKING:
-    from app import copies
     from app.agent import AgentRunner
+    from app.workspace import copies
 
 log = logging.getLogger(__name__)
 

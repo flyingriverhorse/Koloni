@@ -12,20 +12,22 @@ import time
 from collections import deque
 from pathlib import Path
 
-from app import copies, git, views
-from app.project_view import _is_link
-from app.views import Refused
+from app import git
 from app.workspace import (
     MAX_READ_BYTES,
     Workspace,
     _cased,
     _never_places,
+    copies,
     has_other_names,
     in_tree,
     is_kept_code,
     is_secret,
     unified_diff,
+    views,
 )
+from app.workspace.project_view import _is_link
+from app.workspace.views import Refused
 
 # shortcut: first 2000 entries of a folder; add a "more" row if a real project needs it.
 MOST_LISTED = 2000

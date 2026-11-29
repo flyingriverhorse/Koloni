@@ -9,10 +9,10 @@ import subprocess
 
 import pytest
 
-from app import koloni
 from app import memory as kept
 from app.db.models import Project
 from app.shell import commands
+from app.workspace import koloni
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
@@ -511,7 +511,7 @@ def test_200_files_an_agent_writes_in_the_scratch_run_unasked_and_no_reader_of_c
     git once an agent made it, no card at Full auto, and no change to any look of "what changed"
     (a browser profile is thousands of files rewritten each run)."""
     from app import git
-    from app.project_view import ProjectView, standing
+    from app.workspace.project_view import ProjectView, standing
     from tests.test_take_in_scenarios import repository
 
     repository(project_dir)

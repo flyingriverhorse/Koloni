@@ -16,10 +16,10 @@ import re
 import time
 from pathlib import Path
 
-from app import copies, git
-from app.project_files import _hidden
+from app import git
 from app.shell.commands import is_exactly
-from app.workspace import in_tree, is_kept_code
+from app.workspace import copies, in_tree, is_kept_code
+from app.workspace.project_files import _hidden
 
 # A part's language by its marker file; a folder with several has each, in this order.
 MARKERS = {

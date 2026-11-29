@@ -10,7 +10,6 @@ from collections.abc import Callable
 from sqlalchemy import and_, case, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import copies
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
@@ -39,6 +38,7 @@ from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted
 from app.todo import stories, topics
 from app.todo.likeness import alike as alike
+from app.workspace import copies
 
 log = logging.getLogger(__name__)
 PRIORITIES = stories.PRIORITIES

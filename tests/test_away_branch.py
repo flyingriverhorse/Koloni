@@ -8,9 +8,10 @@ import sys
 
 import pytest
 
-from app import copies, git
+from app import git
 from app.agent.away_branch_mixin import JUDGE_NONE, JUDGE_NOT_ASKED, NAMED_IN_RULES, NOT_JUDGED
 from app.away_branch import LFS, SUBMODULE, mode_of, moved, pushes
+from app.workspace import copies
 from tests.conftest import scaled
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository

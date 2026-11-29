@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from app import copies
 from app.agent import IN_THE_PROJECT
 from app.api.undo import BY_WHOM
 from app.config import load_settings
+from app.workspace import copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
@@ -216,7 +216,7 @@ def test_one_look_over_a_mid_size_project_after_a_command_costs_little(tmp_path)
     them is most of the test: Windows CI's disk is slow); the bound leaves CI its slow disks."""
     import time
 
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
 
     for n in range(20):
         folder = tmp_path / f"pkg{n}"
@@ -234,7 +234,7 @@ def test_a_watch_reads_whether_its_clis_commands_are_held_at_each_look(tmp_path)
     """C2's twin: Copilot says whether its session has a sandbox only once that session starts -
     after its watch was made - so the watch reads it at each look, never once at its start."""
     from app.agent.ctx import _Watch
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
 
     watch = _Watch(ProjectView(tmp_path))
     assert not watch.unheld  # (in the project: no look over it)

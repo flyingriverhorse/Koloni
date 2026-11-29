@@ -35,10 +35,10 @@ from urllib.parse import SplitResult, unquote, urlsplit
 import websockets
 
 from app.executors.host import SUSPENDED, ProcessCommand, _job_for, command_env
-from app.koloni import SCRATCH
 from app.shell.command_runner import port_of
 from app.toolbox import web
 from app.workspace import Workspace, WorkspaceError, is_secret
+from app.workspace.koloni import SCRATCH
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
 # shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes
@@ -237,7 +237,7 @@ def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
     held = ws.rel(target).casefold()
     if held.startswith(f"{SCRATCH}/browser/") and not held.startswith(f"{SCRATCH}/browser/shots/"):
         raise BrowserError(f"{url} is the browser's own profile: it is never opened")
-    if is_secret(ws.rel(target)):  # (as `app.views`: a secret is never put on a page)
+    if is_secret(ws.rel(target)):  # (as `app.workspace.views`: a secret is never put on a page)
         raise BrowserError(f"{url} is a secret file (keys, passwords): it is never opened")
     return target.as_uri()
 

@@ -14,9 +14,8 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
-from app import copies, koloni, project_files
-from app.views import Refused
-from app.workspace import NOT_WRITTEN_UNATTENDED, _name
+from app.workspace import NOT_WRITTEN_UNATTENDED, _name, copies, koloni, project_files
+from app.workspace.views import Refused
 
 FOLDER = "shared"  # in `.koloni/`
 PLACE = copies.SHARED

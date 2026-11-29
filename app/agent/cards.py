@@ -15,10 +15,8 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from app import copies
 from app.agent.ctx import Ctx
 from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
-from app.claims import place
 from app.db.models import Agent, Conversation, Message, Project, Provider
 from app.judge import whole
 from app.llm.model_client import ToolCallRequest
@@ -28,7 +26,8 @@ from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import only_in_project, reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
-from app.workspace import Workspace, WorkspaceError, never
+from app.workspace import Workspace, WorkspaceError, copies, never
+from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
 # commands, once; Copilot's own tools; Claude Code: a tool past its hook): its turn goes on,

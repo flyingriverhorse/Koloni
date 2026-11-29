@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import copies
 from app.agent import together
 from app.agent.merge import _as_branch
 from app.agent.proof_later_mixin import YOU_STOPPED
@@ -24,6 +23,7 @@ from app.db.models import Agent, Project
 from app.llm.model_client import StepResult, ToolCallRequest, provider_call_id
 from app.teams import handoff
 from app.toolbox.tools_at_work import NOT_OPEN
+from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_spawn import bg

@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import attachments, koloni
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce, announce_memory
@@ -71,7 +70,7 @@ from app.teams.team import asked_how_hard, guide, quoted, would_run
 from app.todo import backlog, stories, topics
 from app.toolbox import browser
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.workspace import WorkspaceError, in_scratch, never
+from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

@@ -140,7 +140,7 @@ class Project(Base):
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The user's test command for a part of the project, by the part's path in the project map
-    # (`app.project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
+    # (`project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # The local time of day ("HH:MM") the day's summary is sent by the notification path
     # above, and the local day it last went (sent once a day; slice 56). None: never.
@@ -496,10 +496,10 @@ class Attachment(Base):
     message_id: Mapped[str | None] = mapped_column(
         ForeignKey("messages.id"), default=None, index=True
     )
-    # A frame the page took of a video (`app.attachments.MAX_FRAMES` of each), and which.
+    # A frame the page took of a video (`app.workspace.attachments.MAX_FRAMES` of each), and which.
     frame_of: Mapped[str | None] = mapped_column(ForeignKey("attachments.id"), default=None)
     name: Mapped[str] = mapped_column(String(200))
-    # By its bytes, never its name (`app.attachments.KINDS`).
+    # By its bytes, never its name (`app.workspace.attachments.KINDS`).
     kind: Mapped[str] = mapped_column(String(12))
     mime: Mapped[str] = mapped_column(String(100))
     size: Mapped[int] = mapped_column(Integer)
@@ -763,12 +763,12 @@ class Agent(Base):
     continues_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # While its status is "blocked": the agent it waits for and the file that one holds
     # ({"agent_id", "agent_name", "path"}). None at every other time. Who holds what is
-    # kept in memory (`app.claims`); this is only what the waiting agent shows.
+    # kept in memory (`app.workspace.claims`); this is only what the waiting agent shows.
     waiting_for: Mapped[dict | None] = mapped_column(JSON, default=None)
     # While its status is "queued" because its provider is full ({"provider", "at_work",
     # "most"}); None at every other time (K-paralel-saglayici).
     queued_on: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Where it changes files, once it has changed one (`app.copies`): {"state": "own"} in
+    # Where it changes files, once it has changed one (`app.workspace.copies`): {"state": "own"} in
     # a working copy of its own, "parent" in the copy of the agent it works for; in the
     # project because that is too big to copy ("too_big") or could not be copied
     # ("failed"). None: in the project, like the lead.

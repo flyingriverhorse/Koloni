@@ -4,10 +4,10 @@ served. Plain functions: they read files, and run in the server's threads, off i
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app import views
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin
 from app.db.models import Conversation, Project
 from app.shapes.schemas import ViewOut
+from app.workspace import views
 
 router = APIRouter(prefix="/api/conversations", tags=["views"])
 

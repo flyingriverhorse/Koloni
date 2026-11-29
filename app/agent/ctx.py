@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import copies
 from app.db.models import Conversation, Message
 from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
-from app.project_view import ProjectView
 from app.shapes.serialize import message_out
 from app.toolbox.tools import ToolError
+from app.workspace import copies
+from app.workspace.project_view import ProjectView
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

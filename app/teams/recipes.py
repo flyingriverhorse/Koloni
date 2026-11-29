@@ -20,7 +20,6 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import koloni, project_files
 from app.db.models import Provider, Team
 from app.llm.providers import Providers, list_providers
 from app.shapes.schemas import (
@@ -33,7 +32,8 @@ from app.shapes.schemas import (
 )
 from app.teams.roles import LEAD, find_agent_role, shown_name
 from app.teams.team import Entry, choose, guide, not_listed, only_in_project, quoted
-from app.views import DEVICES, Refused
+from app.workspace import koloni, project_files
+from app.workspace.views import DEVICES, Refused
 
 FOLDER = f"{koloni.FOLDER}/recipes"
 # What a recipe's file in the folder is named (`file_name`): the page changes no other.

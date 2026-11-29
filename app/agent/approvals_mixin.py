@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app import copies, parked
+from app import parked
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -47,6 +47,7 @@ from app.workspace import (
     HARD_LINK,
     Workspace,
     WorkspaceError,
+    copies,
     has_other_names,
     home_of,
     judged_in,

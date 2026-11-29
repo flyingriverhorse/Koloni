@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import attachments, koloni, project_files, views
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.words import (
@@ -27,7 +26,15 @@ from app.db.models import AllowedWeb, BacklogTask, Conversation, ShownFile, WebR
 from app.shell.commands import web_rules_here
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
-from app.workspace import Workspace, WorkspaceError, is_secret
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    attachments,
+    is_secret,
+    koloni,
+    project_files,
+    views,
+)
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

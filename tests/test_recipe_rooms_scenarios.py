@@ -659,7 +659,7 @@ def test_an_agent_beside_a_recipe_is_kept_for_the_user_and_its_kept_copy_is_not_
 def test_a_project_that_cannot_be_copied_runs_no_recipe(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    from app import copies
+    from app.workspace import copies
 
     monkeypatch.setattr(copies, "MAX_FILES", 0)
     client, _model = make_client({"Lead": [spawn("Coder", "build"), text("could not")]})

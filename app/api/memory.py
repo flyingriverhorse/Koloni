@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import koloni, views
 from app import memory as kept
 from app.agent import announce_memory
 from app.api.deps import get_session, require_own_origin
@@ -28,6 +27,7 @@ from app.shapes.schemas import (
     RulesOut,
 )
 from app.shapes.serialize import message_out
+from app.workspace import koloni, views
 
 router = APIRouter(prefix="/api", tags=["memory"])
 

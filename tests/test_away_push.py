@@ -626,7 +626,7 @@ def test_what_goes_up_carries_no_trailer_and_github_reads_no_mention_of_the_agen
 
 
 def test_the_record_outlives_a_restart(make_client, wait_run, repo):
-    from app import copies
+    from app.workspace import copies
 
     client, done, job, row, origin = night_with_origin(make_client, wait_run, repo)
     copies._NO_PUSH.clear()  # (this process's trees forgotten)

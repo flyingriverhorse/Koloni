@@ -57,7 +57,7 @@ from typing import Any, cast
 from sqlalchemy import and_, func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, copies, git, injection, koloni, project_map, project_view, views
+from app import away, away_branch, git, injection
 from app import memory as kept
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
@@ -315,9 +315,7 @@ from app.agent.words import READY_FOR_YOU as READY_FOR_YOU
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
-from app.changes import DELETED_SHA, apply_change
 from app.checked import ledger, proof, proof_before, proof_related, test_found
-from app.claims import Claims, place
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -351,7 +349,6 @@ from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
 from app.memory import knowledge, knows
-from app.project_view import standing as standing_files
 from app.shapes.schemas import (
     RecipeGraph,
     RecipeStep,
@@ -429,16 +426,24 @@ from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
+    copies,
     home_of,
     is_kept_code,
     judged_in,
+    koloni,
     listed_folder,
+    project_map,
+    project_view,
     secret_in_push,
     secret_named,
     sha256_text,
     stands_over_later_turns,
     unified_diff,
+    views,
 )
+from app.workspace.changes import DELETED_SHA, apply_change
+from app.workspace.claims import Claims, place
+from app.workspace.project_view import standing as standing_files
 
 log = logging.getLogger(__name__)
 # (`_disposable`'s shell where the command is KOLONİ's own: `_own_shell` says which.)
@@ -768,7 +773,7 @@ SECRET_DENIED = (
     "would like instead."
 )
 
-# --- two agents do not change one file at a time (`app.claims`) ------------------------
+# --- two agents do not change one file at a time (`app.workspace.claims`) ------------------------
 # After a wait: the change is not made over what the agent waited for has left.
 READ_AGAIN = (
     "conflict: {name} has finished with {path}, and the file is not as you last read "
@@ -790,7 +795,7 @@ NEVER_ENDS = (
     "change is still to be made when you are done, say so in your report."
 )
 
-# --- each sub-agent changes files in a copy of its own (`app.copies`) -------------------
+# --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
 IN_A_COPY = (
     "From here on you work in {whose}: your file tools and commands run there, agents "
@@ -1377,7 +1382,7 @@ class AgentRunner(
         # turn has ended)
         self._over: dict[str, str | int] = {}
         # Who holds which file, for every project: an agent about to change a file takes
-        # it and keeps it until its work is over; another waits for it (`app.claims`).
+        # it and keeps it until its work is over; another waits for it (`app.workspace.claims`).
         self.claims = Claims()
         # agent id -> the files it has seen (read, or written itself), each as a digest
         # of what it held then: what a whole write, and any change made after a wait, is
@@ -1391,7 +1396,7 @@ class AgentRunner(
         # ...and who waited for which of them then
         self._waits_told: dict[str, list[tuple[str, str]]] = {}
         # agent id -> the working copy that agent, and the agents it opens, change
-        # files in (`app.copies`); None for a project too big to copy. There from the
+        # files in (`app.workspace.copies`); None for a project too big to copy. There from the
         # first change one of them makes until the copy is taken into the project.
         self._copies: dict[str, copies.Copy | None] = {}
         # B-322: owner -> the copy kept for the user when its agent stopped unfinished, given
@@ -9563,7 +9568,7 @@ class AgentRunner(
         # waits here, before any change is put on record.
         waited = await self._claim(ctx, planned.path)
         # A sub-agent changes files in a working copy, made at the first change of its
-        # line (`app.copies`): there no change is asked about - the user is asked once,
+        # line (`app.workspace.copies`): there no change is asked about - the user is asked once,
         # for all of it, when the copy is taken into the project. (So does a recipe's Lead.)
         owner = self._works_in(ctx)
         copy = await self._working_copy(ctx, owner) if owner and not outside else None

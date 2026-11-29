@@ -29,7 +29,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, distinct, func, or_, select
 
-from app import copies
 from app.agent import together
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.merge import _as_branch, _kept_as, _kept_branch
@@ -41,6 +40,7 @@ from app.db.models import Agent, Conversation, Merge, Project
 from app.shell.commands import is_allowed, rules_here
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

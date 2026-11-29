@@ -490,8 +490,8 @@ def how_hard_facts(
     by words - "Facts: none found." where nothing is known.
     shortcut: a file named by its whole path from the root only ("etl.py" for "core/etl.py" is
     not found); look it up by its end too if the facts are seen to miss files."""
-    from app import project_map  # (imported where used: they pull in the team's)
     from app.teams import handoff  # (imported where used: they pull in the team's)
+    from app.workspace import project_map  # (imported where used: they pull in the team's)
 
     files = []
     if root is not None:

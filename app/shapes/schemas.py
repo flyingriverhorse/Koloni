@@ -13,7 +13,6 @@ from pydantic import (
     model_validator,
 )
 
-from app import copies
 from app.extensions.skills import GROUPS as SKILL_GROUPS
 from app.extensions.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
 from app.extensions.skills import front as skill_front
@@ -24,6 +23,7 @@ from app.shapes.schemas_away import AwayJobOut, AwayTried
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
 from app.teams.roles import CORE
+from app.workspace import copies
 
 
 class Out(BaseModel):
@@ -300,7 +300,9 @@ class ProjectOut(Out):
     @property
     def koloni(self) -> KoloniOut:
         """What the folder's `.koloni/` holds, read now."""
-        from app import koloni  # here: app.koloni checks its settings with ProjectPatch
+        from app.workspace import (
+            koloni,  # here: app.workspace.koloni checks its settings with ProjectPatch
+        )
 
         return KoloniOut.model_validate(koloni.state(self))
 

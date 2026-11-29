@@ -446,7 +446,7 @@ async def test_skills_behind_a_link_are_switched_off_by_each_of_their_paths_and_
     the refusal for a line too long. A skill reached through a link is named by the path
     through the link and by where it really is - which of the two Codex goes by is not
     known."""
-    from app import copies
+    from app.workspace import copies
 
     skills = tmp_path / "codex-home" / "skills"
     elsewhere = tmp_path / "dotfiles" / "skills"

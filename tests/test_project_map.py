@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app import copies, project_map
+from app.workspace import copies, project_map
 from tests.test_chat_flow import text
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")

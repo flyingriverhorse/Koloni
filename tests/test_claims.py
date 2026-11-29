@@ -12,10 +12,10 @@ import os
 import pytest
 
 from app.agent import AgentRunner, recover_interrupted
-from app.claims import Claims, place
 from app.db.models import Agent, Conversation, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
+from app.workspace.claims import Claims, place
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, two, waits, write

@@ -98,7 +98,7 @@ def no_secret_variable_of_this_machine(request, monkeypatch):
 def user_data_of_the_test(tmp_path, monkeypatch):
     """Where working copies go when the runtime root is inside a repository: a folder of
     the test's, never this machine's per-user data folder."""
-    from app import copies
+    from app.workspace import copies
 
     monkeypatch.setattr(copies, "_user_data", lambda: tmp_path / "user-data")
 

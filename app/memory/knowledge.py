@@ -53,16 +53,16 @@ from urllib.robotparser import RobotFileParser
 
 from sqlalchemy.orm import Session
 
-from app import attachments, git, koloni, project_files, views, workspace
+from app import git, workspace
 from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
-from app.project_view import UNREAD_FOLDERS
 from app.teams.recipes import file_name
 from app.toolbox import web
-from app.views import Refused
-from app.workspace import SKIP_DIRS
+from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
+from app.workspace.project_view import UNREAD_FOLDERS
+from app.workspace.views import Refused
 
 FOLDER = "knowledge"  # in `.koloni/`
 GUIDE, LEARNED, PAGES = "guide.md", "learned.json", "pages"

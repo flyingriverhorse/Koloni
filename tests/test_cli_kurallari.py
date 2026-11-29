@@ -7,7 +7,6 @@ import pytest
 from app import risk_judge
 from app.agent import _command_names
 from app.checked.proof import may_write
-from app.project_view import standing
 from app.shell import commands
 from app.shell.commands import (
     _looks_only,
@@ -17,6 +16,7 @@ from app.shell.commands import (
     web_off_reason,
 )
 from app.shell.read_edges import globs_an_option
+from app.workspace.project_view import standing
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd

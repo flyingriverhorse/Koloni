@@ -12,10 +12,10 @@ import sys
 from collections.abc import AsyncIterator, Mapping
 from pathlib import Path
 
-from app import copies
 from app.executors.base import StartError
 from app.executors.winjob import Job, resume
 from app.shell.commands import held_back
+from app.workspace import copies
 
 CHUNK = 4096
 # denetim-010 #5: on Windows a process is started suspended and runs only once it is in its

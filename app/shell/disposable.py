@@ -18,7 +18,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app import git
-from app.copies import LINKED
 from app.shell import git_looks
 from app.shell.commands import (
     POSIX,
@@ -27,6 +26,7 @@ from app.shell.commands import (
     secret_files,
 )
 from app.workspace import Workspace, _held
+from app.workspace.copies import LINKED
 
 # Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in the
 # project (`Project.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read

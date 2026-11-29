@@ -1,9 +1,9 @@
 import pytest
 
-from app.changes import ChangeConflict, apply_change, revert_change
 from app.db.models import Agent, Conversation, FileChange, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.workspace import Workspace, WorkspaceError, sha256_text
+from app.workspace.changes import ChangeConflict, apply_change, revert_change
 
 
 @pytest.fixture

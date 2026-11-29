@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
-from app import copies, koloni
 from app.agent.cards import (
     _asked_about,
     _changes_nothing,
@@ -56,12 +55,12 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.project_view import ProjectView
-from app.project_view import standing as standing_files
 from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import Outside, Workspace, WorkspaceError, opened
+from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
+from app.workspace.project_view import ProjectView
+from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

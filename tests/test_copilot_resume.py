@@ -506,7 +506,7 @@ def test_two_sessions_on_one_client_each_tell_their_own_watch(copilot, tmp_path)
 
     from app.agent.ctx import _Watch
     from app.agent.observe_mixin import ObserveMixin
-    from app.project_view import ProjectView
+    from app.workspace.project_view import ProjectView
 
     cli, watches = copilot(), []
     # A's project hides no secrets: its session has no sandbox. B's does: it has one, and starts last.

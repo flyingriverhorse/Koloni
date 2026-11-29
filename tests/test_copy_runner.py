@@ -14,15 +14,15 @@ import time
 import pytest
 from sqlalchemy import func, select
 
-from app import copies
 from app.agent import AgentRunner
-from app.claims import Claims
 from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.executors.host import copy_python_path
 from app.main import create_app
 from app.shell.command_runner import CommandRunner
+from app.workspace import copies
+from app.workspace.claims import Claims
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.orm import object_session
 
-from app import away, copies, git, koloni, project_view
+from app import away, git
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -54,9 +54,6 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.project_view import LINK as STANDING_LINK
-from app.project_view import _is_link, hooks_folder
-from app.project_view import standing as standing_files
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
@@ -67,14 +64,20 @@ from app.workspace import (
     Workspace,
     WorkspaceError,
     _name,
+    copies,
     for_change,
     in_scratch,
+    koloni,
+    project_view,
     secret_in_project,
     sha256_text,
     standing_asks,
     stands_over_later_turns,
     unified_diff,
 )
+from app.workspace.project_view import LINK as STANDING_LINK
+from app.workspace.project_view import _is_link, hooks_folder
+from app.workspace.project_view import standing as standing_files
 
 # Measured 29 Oct (R115): `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from

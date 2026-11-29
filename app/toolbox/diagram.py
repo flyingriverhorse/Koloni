@@ -8,16 +8,16 @@ import base64
 import json
 from pathlib import Path, PurePosixPath
 
-from app import project_files
 from app.toolbox import browser
-from app.views import DIAGRAMS, Refused
 from app.workspace import (
     Workspace,
     WorkspaceError,
+    project_files,
     secret_in_project,
     stands_over_later_turns,
     write_bytes,
 )
+from app.workspace.views import DIAGRAMS, Refused
 
 VIEWER = Path(__file__).resolve().parent.parent.parent / "frontend" / "public" / "drawio"
 # What `draw` evaluates, in this order: KOLONİ's file keeps the viewer from every address first.

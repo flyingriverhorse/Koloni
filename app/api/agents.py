@@ -18,7 +18,6 @@ from app.agent import (
 )
 from app.agent.limits_mixin import STEPS_FLAG, app_steps
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.changes import in_copy
 from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
@@ -42,6 +41,7 @@ from app.shapes.schemas import (
 )
 from app.shapes.schemas_at_work import TellIn
 from app.shapes.serialize import agent_out, tool_call_out
+from app.workspace.changes import in_copy
 
 router = APIRouter(prefix="/api", tags=["agents"], dependencies=[Depends(require_origin)])
 

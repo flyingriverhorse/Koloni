@@ -32,7 +32,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import project_files, views
 from app.db.models import (
     Agent,
     Conversation,
@@ -46,7 +45,7 @@ from app.db.models import (
 )
 from app.teams.roles import ALL_TOOLS, shown_name
 from app.teams.team import quoted
-from app.workspace import Workspace, WorkspaceError
+from app.workspace import Workspace, WorkspaceError, project_files, views
 
 MAX_TEXT = 500
 MAX_ABOUT = 80

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, or_, select
 
-from app import away, injection, project_map
+from app import away, injection
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -58,7 +58,7 @@ from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
-from app.workspace import in_scratch
+from app.workspace import in_scratch, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

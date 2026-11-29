@@ -1133,7 +1133,7 @@ LOOKUP_SCHEMA = _fn(
     ["question"],
 )
 
-# Offered to every agent at its own work, whatever its role: it only reads (`app.views`).
+# Offered to every agent at its own work, whatever its role: it only reads (`app.workspace.views`).
 SHOW_SCHEMA = _fn(
     "show",
     "Put a file of the project before the user, in the view beside the chat: a page (.html), "

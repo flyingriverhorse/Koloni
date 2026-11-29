@@ -11,10 +11,10 @@ import time
 from pathlib import Path
 
 from app.agent import COLLABORATION_TOOLS
-from app.attachments import image_size
 from app.llm.model_client import ModelUnavailable
 from app.toolbox import browser
 from app.toolbox.tools import READ_TOOLS
+from app.workspace.attachments import image_size
 from tests.conftest import scaled
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start

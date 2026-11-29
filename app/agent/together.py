@@ -10,7 +10,7 @@ import hashlib
 from pathlib import Path
 from typing import NamedTuple
 
-from app import copies, git, injection
+from app import git, injection
 from app.agent.merge import (
     NEW_ON_BOTH,
     NO_BASE,
@@ -22,7 +22,7 @@ from app.agent.merge import (
 )
 from app.checked.checks_now import DATA, _one_line
 from app.checked.proof import ICONS, Row
-from app.workspace import MAX_WRITE_BYTES, write_bytes
+from app.workspace import MAX_WRITE_BYTES, copies, write_bytes
 
 CONFLICT = "conflict"
 WHERE = (

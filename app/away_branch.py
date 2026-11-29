@@ -24,11 +24,12 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import copies, git, judge
+from app import git, judge
 from app.db.models import Agent, Run
 from app.llm import raw
 from app.shell import secret_set
 from app.shell.commands import _TOKENS, _commands_in, _git_sub, _program
+from app.workspace import copies
 
 # The job's first message ends with this where it works on its branch (`backlog.first_message`).
 AWAY_BRANCH_JOB = (

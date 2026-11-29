@@ -16,11 +16,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import attachments, injection, views
+from app import injection
 from app.agent.cards import _who
 from app.agent.ctx import Ctx
 from app.agent.summary import _without
-from app.changes import apply_change
 from app.db.models import (
     Agent,
     Attachment,
@@ -43,7 +42,8 @@ from app.teams.team import quoted
 from app.todo import stories, topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError
-from app.workspace import Workspace, WorkspaceError, stands_over_later_turns
+from app.workspace import Workspace, WorkspaceError, attachments, stands_over_later_turns, views
+from app.workspace.changes import apply_change
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

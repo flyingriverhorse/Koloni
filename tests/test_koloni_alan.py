@@ -16,17 +16,21 @@ from pathlib import Path
 
 import pytest
 
-from app import copies, copy_git, git, koloni, project_files
-from app.project_view import ProjectView, standing
+from app import git
 from app.shell import commands, scratch_delete
 from app.workspace import (
     OWN_TREE,
     Workspace,
+    copies,
+    copy_git,
     in_scratch,
     judged_in,
+    koloni,
+    project_files,
     standing_names,
     stands_over_later_turns,
 )
+from app.workspace.project_view import ProjectView, standing
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write

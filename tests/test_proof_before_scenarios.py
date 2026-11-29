@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import copies
 from app.agent import before_mixin
 from app.checked import proof, proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
+from app.workspace import copies
 from tests import test_proof_ci_scenarios as ci_scenarios
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write

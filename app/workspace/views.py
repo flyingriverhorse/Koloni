@@ -20,10 +20,16 @@ from pathlib import Path, PurePath, PurePosixPath
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import attachments
 from app.db.models import FileChange, Run, ShownFile
-from app.project_view import UNREAD_FOLDERS, _is_link
-from app.workspace import DEVICES, Workspace, WorkspaceError, has_other_names, is_secret
+from app.workspace import (
+    DEVICES,
+    Workspace,
+    WorkspaceError,
+    attachments,
+    has_other_names,
+    is_secret,
+)
+from app.workspace.project_view import UNREAD_FOLDERS, _is_link
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_NOTE_CHARS = 200

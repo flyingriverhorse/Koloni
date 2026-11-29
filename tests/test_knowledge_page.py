@@ -869,8 +869,8 @@ def test_orders_in_a_part_put_in_the_brief_are_said_to_be_data(make_client, wait
 
 
 def test_a_knowledges_pages_are_read_once_until_it_learns_again(monkeypatch, project_dir):
-    from app import koloni
     from app.memory import knowledge
+    from app.workspace import koloni
 
     _pages(
         project_dir,

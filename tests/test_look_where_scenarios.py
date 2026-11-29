@@ -370,10 +370,10 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     import asyncio
     import contextlib
 
-    from app import copies
     from app.agent.ctx import Ctx
     from app.agent.proof_mixin import ProofMixin
     from app.agent.review_mixin import ReviewMixin
+    from app.workspace import copies
 
     project, runtime = tmp_path / "proj", tmp_path / "rt"
     project.mkdir()
@@ -435,11 +435,11 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     # The window is taken once the run has the machine.)
     import asyncio
 
-    from app import copies
     from app.agent.ctx import Ctx
     from app.agent.proof_later_mixin import Check, Slots
     from app.agent.proof_mixin import Proof
     from app.checked.proof import TestRun
+    from app.workspace import copies
 
     client, _model = make_client([])
     runner = client.app.state.runner
@@ -504,9 +504,9 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
     # let go by the lock its key found then, which a junction's path could make another one)
     import asyncio
 
-    from app import copies
     from app.agent.proof_mixin import SLOT_BUSY, ProofMixin
     from app.toolbox.tools import ToolError
+    from app.workspace import copies
 
     project, runtime = tmp_path / "proj", tmp_path / "rt"
     project.mkdir()
@@ -550,10 +550,10 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
     # said busy, never an error out of the gate; held, it is let go after the block)
     import asyncio
 
-    from app import copies
     from app.agent.kinds_mixin import KindsMixin
     from app.agent.proof_mixin import ProofMixin
     from app.agent.review_mixin import COPY_BUSY
+    from app.workspace import copies
 
     project, runtime = tmp_path / "proj", tmp_path / "rt"
     project.mkdir()

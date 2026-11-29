@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import app.agent as agent_module
-from app import copies, git
+from app import git
 from app.agent import ALONGSIDE, AgentRunner, recover_copies
 from app.db.models import Agent
 from app.shell.commands import (
@@ -36,6 +36,7 @@ from app.shell.commands import (
 from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
+from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd

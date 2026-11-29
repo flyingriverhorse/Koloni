@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app import decisions
 from app.agent import AGENT_TERMINAL, _line_on_record
 from app.api.deps import get_session
-from app.changes import in_copy
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -25,6 +24,7 @@ from app.db.models import (
 )
 from app.shapes.schemas import BoardOut
 from app.todo import backlog
+from app.workspace.changes import in_copy
 
 router = APIRouter(prefix="/api", tags=["board"])
 

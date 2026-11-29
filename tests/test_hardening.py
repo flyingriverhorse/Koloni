@@ -7,9 +7,8 @@ import re
 
 import pytest
 
-from app import copies
 from app.toolbox.tools import _search
-from app.workspace import Workspace, WorkspaceError, has_other_names
+from app.workspace import Workspace, WorkspaceError, copies, has_other_names
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401 (a fixture)

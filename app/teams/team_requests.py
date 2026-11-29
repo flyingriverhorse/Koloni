@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app import injection, shared
+from app import injection
 from app.db.models import (
     Agent,
     FileChange,
@@ -37,8 +37,8 @@ from app.llm.model_client import ToolCallRequest
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, _fn
-from app.views import Refused
-from app.workspace import in_scratch
+from app.workspace import in_scratch, shared
+from app.workspace.views import Refused
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, Ctx

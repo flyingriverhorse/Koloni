@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app import project_map
 from app.shell import commands
+from app.workspace import project_map
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

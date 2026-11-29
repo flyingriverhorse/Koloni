@@ -28,7 +28,6 @@ from pathlib import Path
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 
-from app import attachments, copies
 from app.api.providers import SESSION_KEY
 from app.api.voice import KEY as VOICE_KEY
 from app.config import REPO_ROOT
@@ -36,6 +35,7 @@ from app.db.models import now
 from app.extensions.mcp_client import command_shown, keys_in
 from app.extensions.skill_github import safe_path
 from app.todo.backlog import HOLD
+from app.workspace import attachments, copies
 
 log = logging.getLogger(__name__)
 

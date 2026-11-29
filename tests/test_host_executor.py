@@ -244,7 +244,7 @@ async def test_a_missing_folder_is_a_start_error(tmp_path):
 
 
 async def test_a_copy_whose_empty_hooks_folder_cannot_be_made_is_a_start_error(tmp_path):
-    from app import copies
+    from app.workspace import copies
 
     tree = tmp_path / "agent1" / copies.TREE
     tree.mkdir(parents=True)

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.exc import IntegrityError
 
-from app import project_map, push_judge, risk_judge
+from app import push_judge, risk_judge
 from app.checked import ledger, proof, proof_style
 from app.db.models import (
     Agent,
@@ -55,7 +55,7 @@ from app.shell.commands import (
 )
 from app.shell.commands import ANSI as _ANSI
 from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
-from app.workspace import Workspace
+from app.workspace import Workspace, project_map
 
 FLUSH_SECONDS = 0.5
 # How long output may keep arriving after the process itself has exited.

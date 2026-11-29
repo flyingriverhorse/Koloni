@@ -8,8 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app import project_files, views
-from app.workspace import Workspace, is_secret
+from app.workspace import Workspace, is_secret, project_files, views
 
 
 def _project(client, project_dir):

@@ -71,8 +71,8 @@ def card(session, rid, reason="delete", command="rm -rf build", status="exited",
 
 
 def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
-    from app import copies
     from app.shell import commands
+    from app.workspace import copies
     from tests.test_command_gate import GATE, tokens
 
     found = tokens(tmp_path)

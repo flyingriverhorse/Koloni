@@ -623,7 +623,7 @@ class Workspace:
         granted: Path | None = None,
     ):
         self.root = Path(root).resolve()
-        # For a working copy (`app.copies`): the folders in it that are links to the
+        # For a working copy (`app.workspace.copies`): the folders in it that are links to the
         # project's own - where each stands, and where it leads. What they lead to may
         # be read through them; every other way out of the folder stays closed.
         self.links = links or {}
@@ -894,7 +894,7 @@ class Workspace:
             # Started from KOLONİ's own folder: nothing of the project's can be imported.
             process = subprocess.Popen(
                 [sys.executable, "-m", "app.workspace"],
-                cwd=Path(__file__).parent.parent,
+                cwd=Path(__file__).parent.parent.parent,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,

@@ -36,7 +36,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backup as backups
-from app import copies
 from app.agent import (
     AgentRunner,
     recover_copies,
@@ -113,7 +112,8 @@ from app.memory import earlier
 from app.shell import secret_set
 from app.teams.roles import seed_builtin_roles
 from app.toolbox import web
-from app.views import VIEWER_HEADERS
+from app.workspace import copies
+from app.workspace.views import VIEWER_HEADERS
 
 
 class NoPageKeys(logging.Filter):

@@ -118,7 +118,7 @@ def test_a_cli_that_waited_its_turn_is_held_to_what_the_one_before_it_reported(
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    from app import copies
+    from app.workspace import copies
     from tests.test_native_agent import _roles_on
     from tests.test_native_agent import start as start_native
 

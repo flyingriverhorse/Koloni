@@ -128,7 +128,8 @@ def drop_project(project: Path, runtime_root: Path) -> None:
     (`copies.unread_worktree`) - and git's records of those worktrees; their
     folders too where nothing else is left in them, and it is no longer looked in (`folders`).
     What cannot be deleted stays. The branches stay: they are the repository's."""
-    from app import copies, git  # (here: copies imports this; git's executors import commands)
+    from app import git  # (here: copies imports this; git's executors import commands)
+    from app.workspace import copies  # (here: copies imports this; git's executors import commands)
 
     for area in (copies.WORKTREES, copies.FOLDER):
         held = copies.in_project(project, runtime_root, area)

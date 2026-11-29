@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import copies, memory
+from app import memory
 from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import steers_tests
 from app.checked import ci_commands, ledger, proof, proof_before, test_found
@@ -39,6 +39,7 @@ from app.db.models import (
     now,
 )
 from app.shell.commands import only_reads
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

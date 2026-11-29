@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import copies
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
@@ -50,6 +49,7 @@ from app.workspace import (
     Outside,
     Workspace,
     WorkspaceError,
+    copies,
     has_other_names,
     home_of,
     secret_named,

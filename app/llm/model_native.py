@@ -74,8 +74,8 @@ from app.llm.model_session import (
 )
 from app.llm.raw import feed
 from app.shell.commands import _CLIMBS, only_looks
-from app.views import DEVICES
 from app.workspace import SCRATCH
+from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
 
@@ -762,7 +762,7 @@ class CodexNativeClient(CliStepClient):
     # Whether it is given KOLONİ's tools to work with other agents and the user.
     collaborates = True
     # Whether a sub-agent run by it is started in a working copy of the project
-    # (`app.copies`). Measured for Codex and Claude Code (9 Oct 2026); native agy too, not
+    # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026); native agy too, not
     # measured (`app.llm.model_agy`).
     own_copy = True
     rules = NATIVE_RULES

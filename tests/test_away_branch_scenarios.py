@@ -404,7 +404,7 @@ def test_a_jobs_script_push_fails_by_h1_through_run_command(make_client, wait_ru
 def test_a_morning_line_in_a_jobs_worktree_pushes_nothing_after_a_restart_too(
     make_client, wait_run, repo
 ):
-    from app import copies
+    from app.workspace import copies
 
     # (git's config is the shared repository's: parked at every level, so at Full auto too)
     line = "git config --get url.koloni-no-push://.pushinsteadof"
@@ -426,7 +426,7 @@ FAILS = "print('===== 1 failed in 0.01s ====='); raise SystemExit(1)\n"
 def test_fix_it_on_a_jobs_kept_branch_never_merges_and_pushes_nothing_after_a_restart(
     make_client, wait_run, repo, monkeypatch
 ):
-    from app import copies
+    from app.workspace import copies
 
     (repo / "check.py").write_text(FAILS)
     git_run(repo, "add", "check.py")

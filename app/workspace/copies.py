@@ -28,14 +28,6 @@ from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 
-from app.copy_git import _NO_PUSH as _NO_PUSH
-from app.copy_git import NO_HOOKS as NO_HOOKS
-from app.copy_git import NO_PUSH as NO_PUSH
-from app.copy_git import _tree_key as _tree_key
-from app.copy_git import ceiling as ceiling
-from app.copy_git import exclude
-from app.copy_git import git_env as git_env
-from app.copy_git import no_push as no_push
 from app.workspace import (
     SCRATCH,
     TREES,
@@ -45,6 +37,14 @@ from app.workspace import (
     sha256_text,
     write_bytes,
 )
+from app.workspace.copy_git import _NO_PUSH as _NO_PUSH
+from app.workspace.copy_git import NO_HOOKS as NO_HOOKS
+from app.workspace.copy_git import NO_PUSH as NO_PUSH
+from app.workspace.copy_git import _tree_key as _tree_key
+from app.workspace.copy_git import ceiling as ceiling
+from app.workspace.copy_git import exclude
+from app.workspace.copy_git import git_env as git_env
+from app.workspace.copy_git import no_push as no_push
 
 # More than this is not copied: the agent works in the project, as before.
 MAX_FILES = 20_000
@@ -65,7 +65,7 @@ NOT_COPIED = frozenset(
 )
 # Not copied but linked to the project's own, at any depth: installed dependencies.
 LINKED = frozenset({"node_modules", ".venv", "venv"})
-# The teams' shared folder (`app.shared`): left out by its path, not its name - the project's
+# The teams' shared folder (`shared`): left out by its path, not its name - the project's
 # own `shared/` folders are copied as any other. It is written and read in the project alone.
 SHARED = ".koloni/shared"
 # The agents' scratch (`workspace.SCRATCH`, K-koloni-klasor) is left out the same way, so what

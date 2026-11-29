@@ -691,7 +691,7 @@ def test_a_new_file_git_ignores_is_a_row_not_offered_and_its_copy_is_not_kept(
     make_client, wait_run, project_dir, tmp_path
 ):
     # B-189 (live): a generated data/clean.csv in .gitignore was taken in, and two teams' clashed.
-    from app import copies
+    from app.workspace import copies
     from tests.test_copy_scenarios import one
 
     (project_dir / ".gitignore").write_text("*.log" + chr(10), encoding="utf-8")

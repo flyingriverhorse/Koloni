@@ -14,12 +14,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import koloni
 from app.agent import KEEP_CARDS, _command_names, _git_parts, _put_back, _restore, _Watch
 from app.agent import merge as agent_merge
-from app.project_view import LINK as STANDING_LINK
-from app.project_view import ProjectView, standing
 from app.shell.commands import writes_git_config
+from app.workspace import koloni
+from app.workspace.project_view import LINK as STANDING_LINK
+from app.workspace.project_view import ProjectView, standing
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
@@ -83,7 +83,7 @@ def test_the_set_is_the_standing_names_gits_hooks_and_config_and_pth_files(tmp_p
 
 def test_kolonis_own_runtime_inside_the_project_is_not_walked(tmp_path, monkeypatch):
     # KOLONİ on its own repository: a copy in its runtime carries the project's standing files.
-    monkeypatch.setattr("app.project_view.RUNTIME", tmp_path / "Runtime")
+    monkeypatch.setattr("app.workspace.project_view.RUNTIME", tmp_path / "Runtime")
     for rel in [
         "runtime/copies/a1/tree/.koloni/.gitignore",
         "runtime/copies/a1/tree/.github/ci.yml",

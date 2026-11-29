@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import copies, git, injection, project_map
+from app import git, injection
 from app import memory as kept
 from app.agent.cards import (
     _asked_about,
@@ -134,6 +134,7 @@ from app.teams.team import (
 from app.teams.team import find as find_entry
 from app.todo import topics
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
+from app.workspace import copies, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

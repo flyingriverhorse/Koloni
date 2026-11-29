@@ -19,11 +19,11 @@ from pathlib import Path
 
 import pytest
 
-from app import copies, git, project_files, project_view
+from app import git
 from app.agent import _kept_framed
 from app.memory import knowledge, knows
 from app.shapes import schemas
-from app.workspace import Workspace, stray_in_koloni
+from app.workspace import Workspace, copies, project_files, project_view, stray_in_koloni
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import asker
 from tests.test_knowledge_page import _pid

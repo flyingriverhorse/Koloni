@@ -13,7 +13,6 @@ from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import koloni
 from app import memory as kept
 from app.agent import announce, announce_memory
 from app.api.deps import get_session, require_own_origin
@@ -41,7 +40,8 @@ from app.shapes.schemas import (
 )
 from app.teams import roles
 from app.teams.team import would_run
-from app.views import Refused
+from app.workspace import koloni
+from app.workspace.views import Refused
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["knowledge"])

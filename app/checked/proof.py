@@ -18,7 +18,7 @@ from typing import Literal, NamedTuple, NotRequired, TypedDict
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import git, project_map
+from app import git
 from app.checked import finish_tests, ledger, test_found
 from app.db.models import (
     Agent,
@@ -35,7 +35,7 @@ from app.db.models import (
 from app.memory.code_map import PYTHON, SCRIPT, tested
 from app.shell.commands import only_reads, only_searches, plain
 from app.toolbox.tools import MAX_TIMEOUT
-from app.workspace import in_scratch, is_secret, secret_in_project, unified_diff
+from app.workspace import in_scratch, is_secret, project_map, secret_in_project, unified_diff
 
 # KOLONİ's own end-of-turn test run: its call's id starts so (`ProofMixin`).
 PROOF_CALL = "koloni_proof_"

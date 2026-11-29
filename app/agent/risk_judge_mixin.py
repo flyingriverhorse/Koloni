@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import away, project_map, push_judge, risk_judge
+from app import away, push_judge, risk_judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof, proof_style
@@ -54,7 +54,7 @@ from app.shell.commands import (
 )
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_chosen, judge_pick, would_run
-from app.workspace import in_scratch
+from app.workspace import in_scratch, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

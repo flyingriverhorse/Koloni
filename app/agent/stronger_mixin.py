@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import copies, injection
+from app import injection
 from app.agent.ctx import Ctx
 from app.api.usage import over_limit, over_month
 from app.checked import proof, proof_before
@@ -28,6 +28,7 @@ from app.shapes.serialize import merge_out
 from app.teams import recipe_run
 from app.teams.roles import effective_tools, find_role
 from app.teams.team import TIERS, tier_of, would_run
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

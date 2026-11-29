@@ -4,7 +4,7 @@ kept copy's still kept - for Take in or Discard."""
 
 import pytest
 
-from app import copies
+from app.workspace import copies
 from tests.test_branch_snapshot import (  # noqa: F401  (fixtures)
     line,
     needs_merge_base,

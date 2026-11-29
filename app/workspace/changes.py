@@ -6,12 +6,12 @@ from pathlib import Path, PurePath
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import attachments
 from app.db.models import FileChange, Run, now
 from app.workspace import (
     CliHome,
     Workspace,
     WorkspaceError,
+    attachments,
     in_scratch,
     sha256_text,
     unified_diff,

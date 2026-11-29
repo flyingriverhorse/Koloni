@@ -12,10 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from app import copies, git
+from app import git
 from app.db.models import Agent, BacklogTask
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
+from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.test_backlog import setup
 from tests.test_backlog_auto import run_todo, tasks, worked

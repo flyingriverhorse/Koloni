@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import TypedDict
 
 from app import git as core
-from app.project_view import _is_link
 from app.workspace import (
     DEVICES,
     _name,
@@ -31,6 +30,7 @@ from app.workspace import (
     stray_in_koloni,
     write_bytes,
 )
+from app.workspace.project_view import _is_link
 
 NOT_A_PATH = "not a path of the project"
 NO_IDENTITY = "git does not know who commits here: say a name and an e-mail for this repository"

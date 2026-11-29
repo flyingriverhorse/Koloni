@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import injection, koloni
+from app import injection
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_mixin import NO_CHANGE_SEEN, SLOT_BUSY
 from app.agent.review_mixin import COPY_BUSY
@@ -39,14 +39,14 @@ from app.executors.host import NO_COPY_PATH
 from app.llm.model_client import ToolCallRequest
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
-from app.workspace import Workspace
+from app.workspace import Workspace, koloni
 
 log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from app import copies
     from app.agent import AgentRunner
     from app.agent.proof_mixin import Proof
+    from app.workspace import copies
 
 # What Checked says where the kinds' last look does not stand for the work.
 NOT_REACHED = "Not checked: {kinds} - the turn ended before KOLONİ's check"

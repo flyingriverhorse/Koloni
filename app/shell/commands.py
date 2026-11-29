@@ -16,7 +16,6 @@ from urllib.parse import quote
 
 from sqlalchemy import or_, select
 
-from app.copies import LINKED, folders
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
 from app.shell import read_edges
@@ -43,6 +42,7 @@ from app.workspace import (
     secret_held,
     secret_in_project,
 )
+from app.workspace.copies import LINKED, folders
 
 MAX_STORED_OUTPUT = 1024 * 1024
 MODEL_HEAD, MODEL_TAIL = 2000, 6000

@@ -10,12 +10,12 @@ from importlib.util import find_spec
 
 import pytest
 
-pytest.importorskip("app.claims")  # written before the code: skipped until it exists
+pytest.importorskip("app.workspace.claims")  # written before the code: skipped until it exists
 
 # Since slice 19b a sub-agent changes files in a working copy of its own, and the project
 # gets them when its work is over: where a scenario looked into the project while the agent
 # was still at work, or after Stop, it looks at what holds since then.
-COPIES = find_spec("app.copies") is not None
+COPIES = find_spec("app.workspace.copies") is not None
 
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402

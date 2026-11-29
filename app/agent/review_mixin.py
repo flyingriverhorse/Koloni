@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, select
 
-from app import injection, project_map
+from app import injection
 from app.agent import merge
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx
@@ -42,6 +42,7 @@ from app.shell.commands import (
 )
 from app.teams.roles import BROWSER, READ, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
+from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

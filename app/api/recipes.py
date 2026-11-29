@@ -40,7 +40,7 @@ from app.shapes.schemas import (
 from app.teams import recipe_run, recipes
 from app.teams.roles import LEAD, find_role, list_roles
 from app.teams.team import askable, would_run
-from app.views import DEVICES, Refused
+from app.workspace.views import DEVICES, Refused
 
 router = APIRouter(tags=["recipes"])
 OWN = [Depends(require_own_origin)]

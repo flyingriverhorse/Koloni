@@ -19,8 +19,8 @@ import re
 import sys
 from pathlib import Path
 
-from app import copies
 from app.shell import commands
+from app.workspace import copies
 
 GATE = json.loads(Path(__file__).with_name("command_gate.json").read_text(encoding="utf-8"))
 RANK = {"": 0, "soft": 1, "always": 2}

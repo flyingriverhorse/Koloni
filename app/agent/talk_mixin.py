@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import copies, git, injection, views
+from app import git, injection
 from app.agent import message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
@@ -65,7 +65,7 @@ from app.toolbox.tools import (
     tool_schemas_for,
     who_line,
 )
-from app.workspace import Workspace, WorkspaceError
+from app.workspace import Workspace, WorkspaceError, copies, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

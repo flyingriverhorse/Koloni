@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import copies, git
+from app import git
 from app.agent import (
     BRANCH_OVER_YOURS,
     NOT_IN_BRANCH,
@@ -20,7 +20,7 @@ from app.agent import (
     PR_UNPUSHED,
     AgentRunner,
 )
-from app.workspace import secret_in_branch, secret_in_push
+from app.workspace import copies, secret_in_branch, secret_in_push
 from tests import test_dal_takim
 from tests.conftest import Gate, scaled
 from tests.test_branch_snapshot import has_object, needs_merge_base, porcelain
