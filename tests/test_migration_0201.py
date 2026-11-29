@@ -505,6 +505,29 @@ def test_merged_keeps_0200s_entries_and_adds_its_own(tmp_path):
     }
 
 
+def test_a_stale_entry_under_its_names_is_dropped_and_never_goes_back(tmp_path):
+    """An entry of `merged` under one of 0201's names before it ran (by hand, or a try that went
+    back): 0201 records nothing for it here, so it is dropped - going back gives project a no
+    budget and chat c1 the default, not what the stale entry said."""
+    db = tmp_path / "old.db"
+    earlier = {"lead_work": {"kept": "delegates", "why": "safer", "projects": {"a": "itself"}}}
+    stale = {
+        "monthly_budget": {"kept": None, "why": "added up", "projects": {"a": 5e9}},
+        "conversations.spawn_max_agents": {"kept": None, "why": "dropped", "chats": {"c1": 1}},
+    }
+
+    def fill(conn):
+        _project(conn, "a")
+        _chat(conn, "c1", "a", AT)
+
+    _values, merged = _upgraded(tmp_path, fill, merged_before=json.dumps({**earlier, **stale}))
+    assert merged == earlier
+    command.downgrade(_config(db), "0200")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT monthly_budget FROM projects").fetchall() == [(None,)]
+        assert conn.execute("SELECT spawn_max_agents FROM conversations").fetchall() == [(6,)]
+
+
 def test_merged_seen_at_is_gone(tmp_path):
     _upgraded(tmp_path, lambda conn: None)
     with sqlite3.connect(tmp_path / "old.db") as conn:

@@ -36,10 +36,11 @@ or all the same, that value. Where they differ:
   new sum.
 Each setting a project's value as read differs from what is kept in - and the two sums once any
 project had a value, so going back never doubles equal budgets - goes into `merged`: {"kept",
-"why", "projects": {id: its value before}}; 0200's entries stay. Nothing in the app shows it: it is
-for going back. A project whose own summary time was none while the app's is set forgets the day
-it last sent one (no late note of a day it was off). Everything is read and merged before the
-first change: a failure leaves 0200 as it was.
+"why", "projects": {id: its value before}}; 0200's entries stay, one under this migration's own
+keys is dropped (stale). Nothing in the app shows it: it is for going back. A project whose own
+summary time was none while the app's is set forgets the day it last sent one (no late note of a
+day it was off). Everything is read and merged before the first change: a failure leaves 0200 as
+it was.
 
 The 20 columns leave `projects`; a chat's own sub-agent limits and discussion tokens leave
 `conversations` (spawn_max_depth, spawn_max_agents, spawn_max_parallel, discussion_budget - only a
@@ -375,7 +376,13 @@ def _row(bind) -> tuple[dict, list[str]]:
         ).all()
     )
     values, merged, quiet = _merge(projects, used)
-    merged = {**(earlier if isinstance(earlier, dict) else {}), **merged, **_chats(bind)}
+    # (An entry under one of this migration's own keys before it ran is not this run's - stale: by
+    # hand, say. Dropped, or going back would give a project or a chat what it says.)
+    ours = {*NAMES, *(f"conversations.{name}" for name, *_rest in CHAT)}
+    earlier = (
+        {k: v for k, v in earlier.items() if k not in ours} if isinstance(earlier, dict) else {}
+    )
+    merged = {**earlier, **merged, **_chats(bind)}
     values["check_kinds"] = json.dumps(values["check_kinds"])
     return {**values, "merged": json.dumps(merged, allow_nan=False)}, quiet
 
