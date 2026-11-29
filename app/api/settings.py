@@ -58,9 +58,9 @@ async def patch_settings(
     _day_note(request, session, own, sent, was)
     out = _out(session)  # (before the commit: an answer that cannot be made saves nothing)
     session.commit()
+    if "max_agents" in sent:
+        request.app.state.runner.let_in()  # there may be room now for agents that wait
     if out != was:
-        if out["max_agents"] != was["max_agents"]:
-            request.app.state.runner.let_in()  # there may be room now for agents that wait
         _tell_chats(session, request.app.state.bus, out)
     return out
 

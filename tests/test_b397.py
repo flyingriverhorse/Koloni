@@ -357,7 +357,7 @@ def test_no_card_where_its_role_has_no_step_left(make_client, wait_run, project_
 def test_over_the_months_budget_the_orchestrator_does_not_answer_continue(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    monkeypatch.setattr("app.agent.questions_mixin.over_month", lambda session, project: "over")
+    monkeypatch.setattr("app.agent.questions_mixin.over_month", lambda session: "over")
     client, model = make_client(
         {
             "Lead": [spawn("Researcher"), text("done")],

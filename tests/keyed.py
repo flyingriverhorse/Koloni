@@ -12,6 +12,9 @@ PROJECT_WIDE = {"spawn_max_depth", "spawn_max_agents", "spawn_max_parallel", "di
 # What no chat sets itself (Settings in one place, slice 2): the app's (`PATCH /api/settings`).
 # An explicit list: slice 3 adds `after_change`, which a chat has a word of its own on too.
 APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"}
+# The app's settings a project's PATCH is sent where Settings sends them (`PATCH /api/settings`):
+# slice 3's, as their readers move to the app.
+FROM_PROJECT = {"monthly_budget", "max_agents"}
 # The app's settings, which a project's PATCH refuses (`AppSettingsPatch`'s names).
 APP_SETTINGS = {
     "lead_work",
@@ -75,6 +78,12 @@ class TestClient(testclient.TestClient):
         project = PROJECT.match(str(url))
         if project and isinstance(json, dict):
             assert not APP_SETTINGS & set(json), f"the app's settings go to /api/settings: {json}"
+            app = {key: json[key] for key in FROM_PROJECT & set(json)}
+            if app:
+                done = super().patch("/api/settings", json=app, headers=kwargs.get("headers"))
+                if done.status_code != 200:
+                    return done
+                json = {key: value for key, value in json.items() if key not in app}
         if project and isinstance(json, dict) and "check_command" in json:
             json = dict(json)
             command = (json.pop("check_command") or "").strip()

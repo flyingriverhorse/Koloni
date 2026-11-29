@@ -1,4 +1,4 @@
-"""Limits: the project's budget and a turn's tokens, a role's steps and tokens, how near a turn
+"""Limits: KOLONİ's budget and a turn's tokens, a role's steps and tokens, how near a turn
 is to a limit and how it is wrapped up - `LimitsMixin`.
 """
 
@@ -41,6 +41,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelClient, OwnStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
@@ -126,13 +127,13 @@ WRAP_UP = (
     "leave it where you can say how it stands, and write your report - what you did and "
     "what is left."
 )
-# Told once to an agent whose project has used most of its monthly budget (`_near_budget`,
+# Told once to an agent once KOLONİ has used most of its monthly budget (`_near_budget`,
 # 93-C6): what the user is warned of, so the agent spends no more than the job needs.
 BUDGET_NEAR = (
-    "KOLONİ: this project has used {least}{used}% of its monthly budget. Do what your task "
-    "needs and nothing more: no extra checks, no work beyond it."
+    "KOLONİ has used {least}{used}% of its monthly budget. Do what your task needs and nothing "
+    "more: no extra checks, no work beyond it."
 )
-# How often a project's month is added up for it (`_near_budget`), not at every step.
+# How often KOLONİ's month is added up (`_near_budget`), not at every step.
 # shortcut: an agent may be told up to this late; read it as tokens are counted if that is
 # seen to matter.
 BUDGET_EVERY = 60.0
@@ -340,20 +341,19 @@ class LimitsMixin:
         )
 
     def _near_budget(self: "AgentRunner", ctx: Ctx) -> str:
-        """What an agent is told once, at its first step after its project's month came to
-        the share of its budget the user is warned at (`month_spend`'s `warn`, 80%); "" for
-        one told already, and where no budget is set or what was spent cannot be added up
-        (prices in more than one currency: no share). Told once: not at every step. The
-        month is added up at most every BUDGET_EVERY seconds for a project."""
+        """What an agent is told once, at its first step after KOLONİ's month came to the share
+        of its budget the user is warned at (`month_spend`'s `warn`, 80%) - in a chat with no
+        folder too; "" for one told already, and where no budget is set or what was spent cannot
+        be added up (prices in more than one currency: no share). Told once: not at every step.
+        The month is added up at most every BUDGET_EVERY seconds."""
         if ctx.agent_id in self._budget_told:
             return ""
         with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None or project.monthly_budget is None:
+            if app_settings(session).monthly_budget is None:
                 return ""
-            at, said = self._budget_read.get(project.id, (None, ""))
+            at, said = self._budget_read.get("koloni", (None, ""))
             if at is None or time.monotonic() - at >= BUDGET_EVERY:
-                spend = month_spend(session, project)
+                spend = month_spend(session)
                 said = (
                     BUDGET_NEAR.format(
                         least="at least " if spend["at_least"] else "",
@@ -362,7 +362,7 @@ class LimitsMixin:
                     if spend["warn"]
                     else ""
                 )
-                self._budget_read[project.id] = (time.monotonic(), said)
+                self._budget_read["koloni"] = (time.monotonic(), said)
         if said:
             self._budget_told.add(ctx.agent_id)
         return said

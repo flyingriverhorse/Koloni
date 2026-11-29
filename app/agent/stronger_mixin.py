@@ -484,7 +484,7 @@ class StrongerMixin:
             role = find_role(session, role_name)
             conversation = session.get_one(Conversation, ctx.cid)
             project = self._project(session, ctx.cid)
-            if why := over_month(session, project) or (
+            if why := over_month(session) or (
                 TURN_LIMIT if self._review_over(session, project, ctx.run_id) else None
             ):
                 return [], [proof.row("stronger", "not_run", NONE_HANDED.format(why=why))]

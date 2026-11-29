@@ -493,9 +493,9 @@ async def draft_recipe(
     """A balanced model (else the Lead's) asked once, with no tools, to draw the user's
     sentence as a recipe: the draft is shown on the board, and saved only when the user saves
     it.
-    shortcut: not held back by a project's budget (the Agents page is no project's), only by
-    the provider's own limit; hold it there too if recipes are drafted often. What it spends is
-    on Usage as "KOLONİ itself", and counts toward that provider's limits (K-56)."""
+    shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
+    there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
+    counts toward that provider's limits and KOLONİ's budget (K-56)."""
     # The first balanced model: a recipe's graph is more than a line of words (B-69: it was
     # drawn by the strongest model) - the next where one does not answer, then the Lead's.
     can = askers(

@@ -75,7 +75,6 @@ from app.db.models import (
     Team,
     ToolCall,
     now,
-    project_of,
     settings_of,
 )
 from app.db.settings_models import app_settings
@@ -2855,7 +2854,7 @@ class SpawnMixin:
                         model=own.model_id,
                     )
                     is None
-                    or over_month(session, project_of(session, conversation))
+                    or over_month(session)
                 )
                 else "spawn"
             )

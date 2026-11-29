@@ -66,7 +66,7 @@ def test_a_key_that_is_a_plan_counts_no_money(make_client, wait_run, project_dir
     (row,) = usage(client, project_id=pid)["by_model"]
     assert row.get("cost") is None
     assert client.patch(f"/api/projects/{pid}", json={"monthly_budget": 5}).status_code == 200
-    seen = budget(client, pid)
+    seen = budget(client)
     assert seen["spent"] == 0 and seen["unpriced_runs"] == 1 and seen["over"] is False
 
 

@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
-from app.db.models import Agent, Conversation, Project, Provider
+from app.db.models import Agent, Provider
+from app.db.settings_models import app_settings
 from app.llm.providers import most_at_once
 
 if TYPE_CHECKING:
@@ -114,20 +115,14 @@ class SlotsMixin:
             self._slot_lent.discard(ctx.agent_id)
             await slots.acquire()
 
-    def _limits(
-        self: "AgentRunner", ctxs: list[Ctx]
-    ) -> tuple[dict[str, int | None], dict[str, int]]:
-        """How many agents the user lets work at once - in the project of each of these
-        agents' conversations (by conversation), and on each of their providers. None:
-        as many as come. A provider's is never None: unset, its kind's (`most_at_once`).
-        Read once for all of them."""
+    def _limits(self: "AgentRunner", ctxs: list[Ctx]) -> tuple[int | None, dict[str, int]]:
+        """How many agents the user lets work at once - in all of KOLONİ's chats together, with
+        a folder or none (Settings in one place, slice 3) - and on each of these agents'
+        providers. None: as many as come. A provider's is never None: unset, its kind's
+        (`most_at_once`). Read once for all of them."""
         providers = {ctx.provider_id for ctx in ctxs if ctx.provider_id}
         with self._factory() as session:
-            most = session.execute(
-                select(Conversation.id, Project.max_agents)
-                .join(Project, Conversation.project_id == Project.id)
-                .where(Conversation.id.in_({ctx.cid for ctx in ctxs}))
-            ).all()
+            most = app_settings(session).max_agents
             each = (
                 {
                     provider.id: most_at_once(provider)
@@ -138,14 +133,14 @@ class SlotsMixin:
                 if providers
                 else {}
             )
-        return {cid: limit for cid, limit in most}, each
+        return most, each
 
     def _queued_on(self: "AgentRunner", ctx: Ctx) -> dict | None:
         """What an agent let in by nobody waits for, where that is its provider: as many of
         its agents at work in the whole app as it lets work at once (its node: "queued ·
-        Codex full (2/2)"). None: its project is full, or the room is kept for one before it.
+        Codex full (2/2)"). None: KOLONİ is full, or the room is kept for one before it.
         shortcut: said once as it gets in line, not again while it waits - a limit changed
-        meanwhile, or its project becoming what holds it, leaves the line as it was; say it
+        meanwhile, or KOLONİ's limit becoming what holds it, leaves the line as it was; say it
         again in `let_in` if that is seen."""
         try:
             most = self._limits([ctx])[1].get(ctx.provider_id or "")
@@ -160,38 +155,33 @@ class SlotsMixin:
             return None
         return {"provider": ctx.provider, "at_work": at_work, "most": most}
 
-    def _fit(self: "AgentRunner", line: list[Ctx], most: dict, each: dict) -> list[bool]:
+    def _fit(self: "AgentRunner", line: list[Ctx], most: int | None, each: dict) -> list[bool]:
         """For each of these agents, in the order they came: whether there is room for
-        it now in its project and on its provider. Counted from who holds a place -
-        there is no second count - and from the room kept for those before it.
+        it now in KOLONİ and on its provider. Counted from who holds a place - there is
+        no second count - and from the room kept for those before it.
 
-        The rule, project first: an agent that has to stay in line keeps a place of its
-        project - unless that project's agents on its provider, at work or keeping a
-        place, already are as many as the provider lets work (when one of them leaves,
-        both come free at once) - and a place on its provider only once its project has
-        room for it. So nobody who came later takes what it waits for; those waiting
-        for one provider never keep more of a project than that provider can use; and
-        an agent whose project is full keeps nobody off its provider.
-
-        (Keeping nothing where the agent cannot work yet would be no rule at all: one
-        limit of an agent under two is always full while it waits. The one place that
-        stands idle is its project's, while another project's agent has its provider.)"""
+        The rule, KOLONİ first: an agent that has to stay in line keeps a place of KOLONİ's
+        limit - unless KOLONİ's agents on its provider, at work or keeping a place, already
+        are as many as the provider lets work (when one of them leaves, both come free at
+        once) - and a place on its provider only once KOLONİ has room for it. So nobody
+        who came later takes what it waits for; those waiting for one provider never keep
+        more of KOLONİ than that provider can use; and an agent KOLONİ has no room for keeps
+        nobody off its provider."""
         count: Counter = Counter()
         for agent in self._placed:
             if agent in self._ctxs:
                 at_work = self._ctxs[agent]
-                count["project", at_work.root] += 1
+                count["koloni"] += 1
                 count["provider", at_work.provider_id] += 1
-                count[at_work.root, at_work.provider_id] += 1
+                count["koloni", at_work.provider_id] += 1
         fits: list[bool] = []
         for ctx in line:
-            here, there = most.get(ctx.cid), each.get(ctx.provider_id)
-            project, provider = ("project", ctx.root), ("provider", ctx.provider_id)
-            room = not here or count[project] < here
+            there, provider = each.get(ctx.provider_id), ("provider", ctx.provider_id)
+            room = not most or count["koloni"] < most
             fits.append(room and (not there or count[provider] < there))
-            if fits[-1] or not there or count[ctx.root, ctx.provider_id] < there:
-                count[project] += 1
-                count[ctx.root, ctx.provider_id] += 1
+            if fits[-1] or not there or count["koloni", ctx.provider_id] < there:
+                count["koloni"] += 1
+                count["koloni", ctx.provider_id] += 1
             if fits[-1] or room:
                 count[provider] += 1
         return fits

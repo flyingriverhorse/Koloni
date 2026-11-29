@@ -224,8 +224,8 @@ async def day_words(
     model = fast[1] if fast else would.model_id or provider.default_model
     # A request that spends: held back over the budget, or over the limit of the provider
     # asked, as a message is (own origin above).
-    if (over := over_budget(session, project, spends=[provider])) and not body.over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+    if (over := over_budget(session, spends=[provider])) and not body.over_budget:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     refused = not_listed(provider, model)
     if refused:
         raise HTTPException(409, str(refused))
@@ -254,7 +254,7 @@ async def day_words(
     client = request.app.state.providers.client(provider, model)
     try:
         model = model or (await client.info()).model_id  # as the Lead learns its own
-        # (On Usage as "KOLONİ itself", in this project's budget: K-56.)
+        # (On Usage as "KOLONİ itself", in KOLONİ's budget: K-56.)
         said, answer = await ask_own(
             request.app.state.session_factory,
             (provider.name, mode_of(provider)),

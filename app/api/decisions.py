@@ -102,8 +102,8 @@ async def noted_change(
     project = project_of(session, session.get_one(Conversation, cid))
     if project is not None and away.running(session, project.id) is not None:
         raise HTTPException(409, away.AWAY_NOW)
-    if over := over_budget(session, project, session.get_one(Conversation, cid)):
-        raise HTTPException(409, f"The project is {over}.")
+    if over := over_budget(session, session.get_one(Conversation, cid)):
+        raise HTTPException(409, f"KOLONİ is {over}.")
     into, _why = request.app.state.runner.takes_word(cid, turn.topic_id)
     if into == turn.id:
         said = MessageIn(

@@ -191,9 +191,7 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         "search_agy": True,
         "notify_desktop": True,
         "turn_token_limit": 5000,
-        "max_agents": 3,
         "continue_steps": 4,
-        "monthly_budget": 12.5,
         "measure_command": " score ",
         "git_commit": True,
         "finish_way": "pull_request",
@@ -232,8 +230,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
             "pass_env": "",
             "search_url": "",
             "turn_token_limit": None,
-            "max_agents": None,
-            "monthly_budget": None,
         },
     )
     assert status == 200, out
@@ -244,10 +240,8 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
             "pass_env",
             "search_url",
             "turn_token_limit",
-            "max_agents",
-            "monthly_budget",
         )
-    ] == [None] * 6
+    ] == [None] * 4
 
 
 @pytest.mark.parametrize(
@@ -269,9 +263,7 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {"spawn_max_parallel": 1},
         {"turn_token_limit": None},
         {"discussion_budget": None},
-        {"max_agents": None},
         {"day_note_at": None},
-        {"monthly_budget": None},
         {"after_change": "nothing"},
         {"teams_mode": "none"},
         {"teams": []},

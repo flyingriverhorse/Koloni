@@ -24,7 +24,7 @@ def over(make_client, wait_run, project_dir, steps, **project):
     )
     run = turn(client, wait_run, cid)
     client.put("/api/prices", json=PRICE)
-    client.patch(f"/api/projects/{pid}", json={"monthly_budget": 10})
+    client.patch("/api/settings", json={"monthly_budget": 10})
     return client, pid, cid, run
 
 
@@ -57,7 +57,7 @@ def test_a_turn_of_last_month_is_not_counted(make_client, wait_run, project_dir)
         with client.app.state.session_factory() as session:
             session.get_one(Run, run["id"]).created_at = at
             session.commit()
-        return budget(client, pid)["spent"]
+        return budget(client)["spent"]
 
     start = month_start()
     assert started(start) == 10.5
@@ -79,23 +79,22 @@ def test_the_desktop_is_told_once_a_month_at_80_percent(
     shown = []
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
-    client, pid, cid, _run = over(
-        make_client, wait_run, project_dir, [text("b", 1, 1)], notify_desktop=True
-    )
-    client.patch(f"/api/projects/{pid}", json={"monthly_budget": 12})  # 87.5%
+    client, pid, cid, _run = over(make_client, wait_run, project_dir, [text("b", 1, 1)])
+    assert client.patch("/api/settings", json={"notify_desktop": True}).status_code == 200
+    client.patch("/api/settings", json={"monthly_budget": 12})  # 87.5%
     turn(client, wait_run, cid, "b")
     deadline = time.monotonic() + 5
     while not shown and time.monotonic() < deadline:
         time.sleep(0.02)
     asyncio.run(client.app.state.runner._tell_budget(cid))  # as the next turn's end would
-    assert shown == ["This project has used 87% of its monthly budget"]
+    assert shown == ["KOLONİ has used 87% of its monthly budget"]
 
 
 def test_80_percent_is_80_percent_however_the_division_falls(make_client, wait_run, project_dir):
     client, pid, _cid, _run = over(make_client, wait_run, project_dir, [])
     client.put("/api/prices", json={**PRICE, "input": 0.72, "output": 0})
-    client.patch(f"/api/projects/{pid}", json={"monthly_budget": 0.9})  # 0.72 / 0.9 in floats
-    seen = budget(client, pid)
+    client.patch("/api/settings", json={"monthly_budget": 0.9})  # 0.72 / 0.9 in floats
+    seen = budget(client)
     assert (seen["share"], seen["warn"], seen["over"]) == (0.8, True, False)
 
 
@@ -117,14 +116,14 @@ def test_costs_in_two_currencies_are_not_added_and_the_budget_holds_nothing_back
         )
         session.commit()
     client.put("/api/prices", json={**PRICE, "model_id": "other-model", "currency": "EUR"})
-    seen = budget(client, pid)
+    seen = budget(client)
     assert (seen["spent"], seen["currency"], seen["over"]) == (None, None, False)
     assert (
         client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).status_code == 201
     )
     # "usd" is USD: the same currency, added up - and over the budget again.
     client.put("/api/prices", json={**PRICE, "model_id": "other-model", "currency": "usd"})
-    seen = budget(client, pid)
+    seen = budget(client)
     assert (seen["currency"], seen["over"]) == ("USD", True) and seen["spent"] >= 13.5
 
 
@@ -194,7 +193,7 @@ def test_an_agent_is_told_once_its_project_has_used_most_of_its_budget(
     # no budget: nothing is said, as nothing is known of it
     turn(client, wait_run, cid, "b")
     assert said(model.calls) == [False, False]
-    client.patch(f"/api/projects/{pid}", json={"monthly_budget": 12})  # 87.5%
+    client.patch("/api/settings", json={"monthly_budget": 12})  # 87.5%
     turn(client, wait_run, cid, "c")
     # told at its first step, not again at its next
     assert said(model.calls[2:]) == [True, False]
@@ -223,7 +222,7 @@ def test_a_projects_month_is_not_added_up_for_it_at_every_step(
             text("done"),
         ],
     )
-    client.patch(f"/api/projects/{pid}", json={"monthly_budget": 1000})  # far under it
+    client.patch("/api/settings", json={"monthly_budget": 1000})  # far under it
     turn(client, wait_run, cid)
     assert len(added) == 1  # three steps, one reading
 
@@ -248,7 +247,7 @@ def test_a_knowledge_learning_is_held_over_the_budget_like_a_new_turn(
         held = client.post(learn, json={"project_id": pid})
         assert held.status_code == 409, held.text
         assert held.json()["detail"] == (
-            "this project is over this month's budget (10.50 of 10.00 USD): say to go on over it"
+            "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"
         )
     listed = client.get(f"/api/projects/{pid}/knowledge").json()
     assert not next(one for one in listed if one["id"] == row["id"])["state"]["learning"]

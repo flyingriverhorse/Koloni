@@ -86,8 +86,8 @@ def _drafter(
     as the Scout's view is written (`AgentRunner._assess`), then the Lead's
     (`askers`, as "Or write it" asks) - or why nobody is asked now. The page shows the first,
     the one the request asks first."""
-    if over := over_month(session, project):
-        return f"This project is {over}."
+    if over := over_month(session):
+        return f"KOLONİ is {over}."
     return askers(
         session,
         request.app.state.providers,
@@ -210,8 +210,8 @@ async def do_in_chat(
     if any(task is None for task in tasks):
         raise HTTPException(422, "a task you ticked is not on the To-do list any more")
     found = [task for task in tasks if task is not None]
-    if over := over_budget(session, project):
-        raise HTTPException(409, f"this project is {over}")
+    if over := over_budget(session):
+        raise HTTPException(409, f"KOLONİ is {over}")
     if body.conversation_id is not None:
         chat = session.get(Conversation, body.conversation_id)
         if chat is None:

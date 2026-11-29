@@ -4087,7 +4087,7 @@ class CompareOut(BaseModel):
 
 
 class BudgetOut(BaseModel):
-    """This calendar month's spend of a project at the user's prices, against its budget."""
+    """This calendar month's spend of all of KOLONİ at the user's prices, against its budget."""
 
     budget: float | None
     # The prices' currency; None with none, or with several (nothing is then added up).

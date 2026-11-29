@@ -504,7 +504,7 @@ class QuestionsMixin:
                 or mode_of(provider) is not None
                 and not lets
                 or (limit and self._turn_spent(session, ctx.run_id)[0] > limit)
-                or over_month(session, project)
+                or over_month(session)
                 or past_its_limit(session, provider)
             ):
                 return

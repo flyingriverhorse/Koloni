@@ -1316,7 +1316,7 @@ class AgentRunner(
         # B-381: the agents woken after their answer to read what came, told at their next step
         # to give that answer whole again (`ANSWER_AGAIN`)
         self._answer_again: set[str] = set()
-        # the agents told their project's budget is nearly spent (`_near_budget`)
+        # the agents told KOLONİ's budget is nearly spent (`_near_budget`)
         self._budget_told: set[str] = set()
         # project id -> when its month was last added up for that, and what it then said
         self._budget_read: dict[str, tuple[float, str]] = {}

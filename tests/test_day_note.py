@@ -411,7 +411,7 @@ def test_over_the_budget_the_words_wait_for_the_users_word(make_client, wait_run
     before = len(model.calls)
     refused = words(client, pid, cid)
     assert refused.status_code == 409
-    assert refused.json()["detail"].startswith("this project is over this month's budget")
+    assert refused.json()["detail"].startswith("KOLONİ is over this month's budget")
     assert len(model.calls) == before  # nothing was asked
     going = client.post(
         f"/api/projects/{pid}/day/words",

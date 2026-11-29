@@ -128,13 +128,12 @@ def until_at(clock: str, at: datetime | None = None, zone: tzinfo | None = None)
     return (when.replace(tzinfo=zone) if zone else when.astimezone()).astimezone(UTC)
 
 
-def most_money(session: Session, project: Project, asked: float | None = None) -> float | None:
-    """`asked`, or what the month's budget has left if that is less; None: no limit."""
-    if project.monthly_budget is not None:
-        spent = month_spend(session, project)["spent"]
-        if spent is not None:
-            left = max(0.0, round(project.monthly_budget - spent, 2))
-            return left if asked is None else min(asked, left)
+def most_money(session: Session, asked: float | None = None) -> float | None:
+    """`asked`, or what the month's budget (KOLONİ's) has left if that is less; None: no limit."""
+    found = month_spend(session)
+    if found["budget"] is not None and found["spent"] is not None:
+        left = max(0.0, round(found["budget"] - found["spent"], 2))
+        return left if asked is None else min(asked, left)
     return asked
 
 
@@ -282,7 +281,7 @@ def go(
         kept_out=kept,
         until=until,
         started_at=now(),
-        money=most_money(session, project, money),
+        money=most_money(session, money),
         spent_before=spend(session, alive)["spent"],
     )
     session.add(night)
@@ -599,8 +598,8 @@ def go_on(session: Session, project_id: str, runner, at: datetime | None = None)
             _looked_at(session, away)
             return False
         chat = session.get(Conversation, task.conversation_id or away.conversation_id)
-        if why := over_budget(session, session.get_one(Project, project_id), chat):
-            stop(session, away, f"Stopped: the project is {why}.", runner)
+        if why := over_budget(session, chat):
+            stop(session, away, f"Stopped: KOLONİ is {why}.", runner)
             return True
         if task.conversation_id is None:
             _start(session, away, task, runner)

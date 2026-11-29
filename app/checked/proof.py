@@ -943,7 +943,7 @@ class Checks(NamedTuple):
 
 
 # k-canli-016 (the user's): Until it passes - the work goes back while each round makes progress,
-# within the turn's token limit and the project's budget, and never more than this many times.
+# within the turn's token limit and KOLONİ's budget, and never more than this many times.
 UNTIL_CEILING = 20
 
 
@@ -1121,7 +1121,7 @@ STOPPED_AFTER = "Stopped after round {n}: {why} - you decide (Fix it)"
 NO_PROGRESS = "no progress in two rounds"
 AT_CEILING = "at most {most} rounds"
 TOKEN_LIMIT = "the turn's token limit"
-BUDGET = "the project's monthly budget"
+BUDGET = "KOLONİ's monthly budget"
 STILL_FAILING = "Still failing after {most} fix rounds: you decide (Fix it)"
 # R (CL-345): a whole suite's count against its last green run (`proof_before.green_said`) -
 # fewer tests, more skipped - the only failure left: said so, not as tests that fail.

@@ -183,6 +183,8 @@ _APPS = frozenset(
         "hide_secrets",
         "canary",
         "full_auto_check",
+        "monthly_budget",
+        "max_agents",
     }
 )
 NOT_OWN = {

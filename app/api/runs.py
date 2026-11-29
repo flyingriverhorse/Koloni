@@ -127,11 +127,8 @@ def stop(session: Session, request: Request, run: Run) -> None:
 def _over(session: Session, conversation: Conversation, go_on: bool) -> None:
     """Held back as a message's turn is over the budget (`post_message`), unless the user said
     to go on over it - already their word, from the app's own page."""
-    project = project_of(session, conversation)
-    if (over := over_budget(session, project, conversation)) and not go_on:
-        raise HTTPException(
-            409, f"this {'project' if project else 'chat'} is {over}: say to go on over it"
-        )
+    if (over := over_budget(session, conversation)) and not go_on:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
 
 
 # Sent on the user's word, from the app's own page: an agent's request starts no turn.
