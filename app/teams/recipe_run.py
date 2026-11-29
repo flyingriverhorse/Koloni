@@ -1083,7 +1083,7 @@ def advance(state: dict) -> str:
 
 
 def back_to(state: dict, anew: bool = True) -> str:
-    """Where Ask for changes sends a run back to: the name of that part (a step or a group).
+    """Where Ask for changes sends a run back to: the name of that part (a step, a group or a fork).
     It is the part its last loop goes back to, else its first - but past a first step with the id
     "reproduce" that is done (the ready Bugfix's: its failing test showed the bug and stays - the
     fix is what goes again), unless only its end is after it. Its loops have their rounds again

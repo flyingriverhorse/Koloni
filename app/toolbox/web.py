@@ -516,9 +516,10 @@ def _spaced(words: str) -> str:
 
 def framed(text: str, what: str = FROM_THE_WEB) -> str:
     """Text from outside between the two markers, which name it (`what`).
-    `what` is content from the web, or the result of a tool of a server the user added. Neither
-    marker may be inside the text, so nothing a server says can pass for the frame's end and for
-    what comes after it: nor a marker written another way a model would read as one (other spaces,
+    `what` is content from the web, or the result of a tool of a server the user added. No marker
+    is left inside the text: each one found is broken with a "(", so nothing a server says can
+    pass for the frame's end and for what comes after it: nor a marker written another way a
+    model would read as one (other spaces,
     or none, a fullwidth bracket, a soft hyphen). The end's words are no end wherever they
     stand - after any mark (a bracket of another kind) or none, as a model reads past one;
     the start's after a bracket only: "content from the web" is said in plain words too."""

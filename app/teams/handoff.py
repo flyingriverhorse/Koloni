@@ -214,11 +214,12 @@ def found(
     cid: str | None = None,
 ) -> list[Agent]:
     """The project's last ended sub-agents whose work bears on a task: newest first, at most MOST.
-    They are completed or failed, not rejected, not older than DAYS. First come those that changed
-    a file the task names, else those that worked in the same part of the project - in a
+    They are completed or failed, not rejected, not older than DAYS. Those that changed a file
+    the task names; if none did, those that worked in the same part of the project - in a
     project without parts, in the same conversation (`cid`): other chats' work does not
-    leak in - else those whose task is about the same words. With no task (a new
-    conversation's lead): the last MOST, whatever they did.
+    leak in; if none again, those whose task is about the same words. Only the first of these
+    groups that has any is returned. With no task (a new conversation's lead): the last MOST,
+    whatever they did.
     shortcut: of the project's ended sub-agents only the last LOOKED_AT are looked at."""
     rows = session.execute(
         select(Agent, Conversation.part, Conversation.id)
