@@ -145,13 +145,13 @@ export function AppAgents({ toLimits, moreAsked }: { toLimits?: () => void; more
   const language = useAnswerIn(setReadError)
   const compaction = useWhole('/compaction', 'compact_at', 50, 95, setReadError)
   const steps = useWhole('/steps', 'max_steps', 5, 200, setReadError)
-  // (app/away.py STUCK_RANGE, CEILING_RANGE: the source of truth)
+  // (app/nights/away.py STUCK_RANGE, CEILING_RANGE: the source of truth)
   const stuck = useWhole('/unattended', 'stuck_minutes', 5, 1440, setReadError)
   const ceiling = useWhole('/unattended', 'turn_hours', 1, 72, setReadError, true)
-  // (app/knowledge.py FILES_RANGE, MB_RANGE: the source of truth)
+  // (app/memory/knowledge.py FILES_RANGE, MB_RANGE: the source of truth)
   const treeFiles = useWhole('/knowledge-limits', 'max_files', 100, 1_000_000, setReadError)
   const treeMb = useWhole('/knowledge-limits', 'max_mb', 1, 10_240, setReadError)
-  // (app/proof.py TEST_RUNS_RANGE, TEST_WORKERS_RANGE: the source of truth)
+  // (app/checked/proof.py TEST_RUNS_RANGE, TEST_WORKERS_RANGE: the source of truth)
   const testRuns = useWhole('/test-load', 'runs_at_once', 1, 4, setReadError)
   const testWorkers = useWhole('/test-load', 'workers', 1, 16, setReadError)
   const [busy, setBusy] = useState(false)
@@ -160,8 +160,8 @@ export function AppAgents({ toLimits, moreAsked }: { toLimits?: () => void; more
   const wholes = [compaction, steps, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers]
   const valid = language.valid && wholes.every(one => !one.bad)
   const changed = language.changed || wholes.some(one => one.changed)
-  // (Under More limits, one not at its default: app/config.py max_steps, app/away.py STUCK_MINUTES and CEILING_HOURS,
-  // app/knowledge.py MAX_CLONE_FILES and MAX_CLONE_BYTES, app/proof.py TEST_RUNS and TEST_WORKERS.)
+  // (Under More limits, one not at its default: app/config.py max_steps, away.py STUCK_MINUTES and CEILING_HOURS,
+  // app/memory/knowledge.py MAX_CLONE_FILES and MAX_CLONE_BYTES, app/checked/proof.py TEST_RUNS and TEST_WORKERS.)
   const usual: [typeof steps, number, string][] = [
     [steps, 25, 'Steps an agent may take'],
     [stuck, 30, 'Stuck after (minutes)'],

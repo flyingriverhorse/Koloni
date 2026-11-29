@@ -13,7 +13,7 @@ const KEPT = 'KOLONİ keeps no sound and sends none anywhere.'
 const PRIVACY = `${HEARD} Reading aloud uses this computer’s voices; a voice marked online sends what it reads to its maker. ${KEPT}`
 const GEMINI_PRIVACY =
   'Text read with Gemini is sent to Google. On the free tier Google may use it to improve its products; on a paid key it does not.'
-// From Google's page (ai.google.dev/gemini-api/docs/speech-generation, 18 October 2026); the server checks the same names (app/speech.py).
+// From Google's page (ai.google.dev/gemini-api/docs/speech-generation, 18 October 2026); the server checks the same names (speech.py).
 const GEMINI_MODELS = [
   ['gemini-3.8-flash-tts', 'Flash TTS'],
   ['gemini-3.8-flash-lite-tts', 'Flash-Lite TTS'],

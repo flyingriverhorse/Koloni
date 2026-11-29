@@ -12,8 +12,8 @@ import zipfile
 import zlib
 from urllib.parse import quote
 
-from app import proof_kinds
-from app.proof_kinds import check_data, check_diagrams, check_docs, check_slides
+from app.checked import proof_kinds
+from app.checked.proof_kinds import check_data, check_diagrams, check_docs, check_slides
 
 
 def put(root, rel, content):

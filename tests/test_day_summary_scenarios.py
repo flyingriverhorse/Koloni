@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began, turn

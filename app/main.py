@@ -36,7 +36,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backup as backups
-from app import copies, earlier, mcp_client, models_dev, raw, secret_set, web
 from app.agent import (
     AgentRunner,
     recover_copies,
@@ -89,8 +88,6 @@ from app.api import (
 )
 from app.api import git as source_control
 from app.api.deps import carries_key, require_own_origin
-from app.away import send as send_night
-from app.clock import Clock
 from app.config import Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider, now
 from app.db.session import (
@@ -102,13 +99,21 @@ from app.db.session import (
 )
 from app.events import EventBus
 from app.executors.docker import kill_containers
-from app.local_server import LocalServer
-from app.model_agy import sweep_homes
-from app.model_client import ModelClient
-from app.model_native import sweep_codex_threads, sweep_copilot_homes
-from app.providers import Providers, search_apis, search_clients, seed_providers
-from app.roles import seed_builtin_roles
-from app.views import VIEWER_HEADERS
+from app.extensions import mcp_client
+from app.llm import models_dev, raw
+from app.llm.local_server import LocalServer
+from app.llm.model_agy import sweep_homes
+from app.llm.model_client import ModelClient
+from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
+from app.llm.providers import Providers, search_apis, search_clients, seed_providers
+from app.memory import earlier
+from app.nights.away import send as send_night
+from app.nights.clock import Clock
+from app.shell import secret_set
+from app.teams.roles import seed_builtin_roles
+from app.toolbox import web
+from app.workspace import copies
+from app.workspace.views import VIEWER_HEADERS
 
 
 class NoPageKeys(logging.Filter):
@@ -402,7 +407,7 @@ def create_app(
     tidy_db(settings.db_path)  # (after the migration's backup, before anything else opens it)
     factory = make_session_factory(make_engine(settings.db_path))
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
-    # and how each provider last looked (`app.providers.looked_down`), one for every session.
+    # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
     stale_containers = running_docker_commands(factory)
     # (A night a restart ended says so in its chat; its one notification goes once the loop runs.)

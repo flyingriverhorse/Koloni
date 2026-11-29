@@ -11,7 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import knowledge, web
+from app.memory import knowledge
+from app.toolbox import web
 from tests.test_chat_flow import text
 from tests.test_experts_deep_scenarios import FOLDER, PAGE, PRICE, deep, known, pages
 from tests.test_experts_scenarios import EXPERT, MD, OPEN, READS, SITE, Site, read
@@ -254,7 +255,7 @@ def test_a_model_that_answers_nothing_is_asked_three_times_not_forty(monkeypatch
 
 
 def test_a_folders_walk_vets_the_project_once_a_listing_not_once_a_file(monkeypatch, project_dir):
-    from app import project_files
+    from app.workspace import project_files
 
     docs = project_dir / "docs"
     docs.mkdir()

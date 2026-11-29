@@ -23,14 +23,14 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import away, failures, injection, ledger, proof, proof_before, proof_related, recipe_run
 from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
-from app.commands import web_off_reason
+from app.checked import failures, ledger, proof, proof_before, proof_related
+from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
     Command,
@@ -42,17 +42,20 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.model_client import ToolCallRequest
-from app.proof import Change, Row, TestRun
-from app.roles import title_of
-from app.serialize import message_out
-from app.team import quoted
-from app.tools import MAX_TIMEOUT, ToolError
+from app.judge import injection
+from app.llm.model_client import ToolCallRequest
+from app.nights import away
+from app.shapes.serialize import message_out
+from app.shell.commands import web_off_reason
+from app.teams import recipe_run
+from app.teams.roles import title_of
+from app.teams.team import quoted
+from app.toolbox.tools import MAX_TIMEOUT, ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
 
 if TYPE_CHECKING:
-    from app import copies
     from app.agent import AgentRunner
+    from app.workspace import copies
 
 log = logging.getLogger(__name__)
 

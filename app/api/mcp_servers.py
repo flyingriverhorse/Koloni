@@ -9,10 +9,10 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
-from app import mcp_client, package_look
 from app.api.deps import get_session, require_own_origin
 from app.db.models import McpServer, Role, now
-from app.schemas import (
+from app.extensions import mcp_client, package_look
+from app.shapes.schemas import (
     McpReadIn,
     McpReadOut,
     McpServerIn,

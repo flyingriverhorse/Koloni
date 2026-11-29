@@ -12,12 +12,12 @@ import threading
 import pytest
 from sqlalchemy import select
 
-from app import copies
 from app.agent import AgentRunner
 from app.config import load_settings
 from app.db.models import Agent, FileChange, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
+from app.workspace import copies
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write

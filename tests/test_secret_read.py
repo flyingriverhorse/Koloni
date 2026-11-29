@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from app.model_native import ClaudeNativeClient
+from app.llm.model_native import ClaudeNativeClient
 from app.workspace import SECRET_CARD, Workspace, is_secret, secret_in_project, secret_named
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start_in_mode, text

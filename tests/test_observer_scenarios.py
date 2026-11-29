@@ -12,12 +12,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.schemas import AgentOut
+from app.shapes.schemas import AgentOut
 
 if "sign" not in AgentOut.model_fields:  # written before the code
     pytest.skip("slice 33a is not built yet", allow_module_level=True)
 
-from app.model_client import ModelUnavailable, StepResult  # noqa: E402
+from app.llm.model_client import ModelUnavailable, StepResult  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import write  # noqa: E402

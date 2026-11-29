@@ -13,8 +13,7 @@ from app.agent import AgentRunner
 from app.agent.cards import _needs_its_tools, needs_full_auto, outside_a_copy
 from app.config import load_settings
 from app.db.models import Provider
-from app.main import create_app
-from app.model_native import (
+from app.llm.model_native import (
     ASK_WITH_KOLONI,
     ASKS_USER,
     DECLINED_WHY,
@@ -22,7 +21,8 @@ from app.model_native import (
     CodexNativeClient,
     CodexSessionClient,
 )
-from app.providers import mode_of, works_with_own_tools
+from app.llm.providers import mode_of, works_with_own_tools
+from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_native_agent import start

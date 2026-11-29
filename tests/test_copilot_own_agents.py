@@ -11,7 +11,7 @@ import json
 import pytest
 
 from app.agent.words import WORD_MAYBE_UNREAD
-from app.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
+from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
 from tests.test_agent_writes import wait_status
 from tests.test_codex_app_server_scenarios import card_for
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
@@ -544,7 +544,7 @@ def test_the_gate_passes_a_sub_agents_own_tool_on_with_its_role_named_to_approve
 
 
 def test_a_roles_tools_as_copilots_own_and_as_approve_is_asked_of_them():
-    from app.model_native import COPILOT_TOOLS
+    from app.llm.model_native import COPILOT_TOOLS
 
     names, held = copilot_tools(
         ["read_file", "write_file", "run_command", "web_search", "spawn_agent"]
@@ -671,8 +671,8 @@ def turn_counts(checkpoint, calls=(), spent=None):
     input tokens)) carried out (`OwnAgents.with_calls`), its kept session's `spent` taken off
     (`copilot_since`, in `_keep`), then its own sub-agents' spend (`with_own_calls`, in
     `_native_work`); and what its session keeps as spent."""
-    from app.copilot_own_agents import with_own_calls
-    from app.model_session import SessionResult, copilot_since
+    from app.llm.copilot_own_agents import with_own_calls
+    from app.llm.model_session import SessionResult, copilot_since
 
     own = OwnAgents(set(), call_tool=None)
     for agent, tokens in calls:
@@ -894,7 +894,7 @@ def test_a_kept_session_keeps_its_checkpoint_as_spent_and_counts_its_sub_agent_i
 ):
     # (The review's Q4, through `run_native`'s own `_keep`: its spend is kept from the checkpoint,
     # its sub-agent's counted only in its turn - `with_own_calls`, in `_native_work`.)
-    from app.copilot_own_agents import with_own_calls
+    from app.llm.copilot_own_agents import with_own_calls
     from tests.test_copilot_resume import FIRST, checkpoint
 
     inside = {"koloni-w": {"description": "d", "prompt": "p", "tools": ["view"]}}

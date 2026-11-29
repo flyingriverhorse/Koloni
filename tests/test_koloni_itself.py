@@ -8,7 +8,7 @@ from alembic import command
 from sqlalchemy import select
 
 from app.db.models import OwnRequest
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.test_budget_scenarios import PRICE, budget
 from tests.test_chat_flow import text
 from tests.test_day_note import MIDNIGHT
@@ -68,7 +68,7 @@ def test_one_not_heard_out_is_on_record_as_unknown(make_client, wait_run, projec
     async def down(*_args, **_kwargs):
         raise ModelUnavailable("model server sent nothing for 120 seconds")
 
-    monkeypatch.setattr("app.providers.ask_once", down)
+    monkeypatch.setattr("app.llm.providers.ask_once", down)
     assert words(client, pid, cid).status_code == 502
     mine = itself(usage(client))
     # nothing made up: what it spent is not known

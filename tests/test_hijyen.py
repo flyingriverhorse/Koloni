@@ -7,7 +7,7 @@ import sqlite3
 
 import pytest
 
-import app.copies
+import app.workspace.copies
 from app.config import load_settings
 from tests.test_copy_later_scenarios import again, interrupted
 
@@ -15,7 +15,10 @@ from tests.test_copy_later_scenarios import again, interrupted
 def _copy_folder(settings_env):
     runtime = load_settings(settings_env).runtime_root
     return [
-        path for held in app.copies.folders(runtime) if held.is_dir() for path in held.iterdir()
+        path
+        for held in app.workspace.copies.folders(runtime)
+        if held.is_dir()
+        for path in held.iterdir()
     ]
 
 
@@ -32,7 +35,9 @@ def test_a_decided_copy_left_on_disk_goes_at_the_next_start_its_junction_as_a_li
         (copy,) = _copy_folder(settings_env)
         # The folder cannot be deleted right now (a file held open): the card is decided all the same.
         with monkeypatch.context() as patched:
-            patched.setattr(app.copies, "remove", lambda *a: (_ for _ in ()).throw(OSError("held")))
+            patched.setattr(
+                app.workspace.copies, "remove", lambda *a: (_ for _ in ()).throw(OSError("held"))
+            )
             assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
     assert copy.is_dir()
     target = tmp_path / "venv-target"
@@ -151,7 +156,7 @@ def test_what_kolonis_data_takes_is_counted_following_no_link(
 
     (settings.runtime_root / "logs").mkdir(parents=True, exist_ok=True)
     (settings.runtime_root / "logs" / "koloni.log").write_bytes(b"x" * 2**20)
-    held = app.copies.folder(settings.runtime_root)
+    held = app.workspace.copies.folder(settings.runtime_root)
     (held / "c1").mkdir(parents=True)
     (held / "c1" / "f").write_bytes(b"x" * 3 * 2**20)
     big = tmp_path / "big"

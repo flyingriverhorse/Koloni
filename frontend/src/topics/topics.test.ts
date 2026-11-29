@@ -73,7 +73,7 @@ const state = (over: Parameters<typeof convState>[0] = {}) =>
     ...over,
   })
 
-// --- which topic the next message goes to (mirrors app/topics.py) -------------------------------
+// --- which topic the next message goes to (mirrors app/todo/topics.py) -------------------------------
 
 test('the topic the user was last in is that of the newest turn they started in a topic of their own', () => {
   expect(latestOfUser(state())?.id).toBe('tb')

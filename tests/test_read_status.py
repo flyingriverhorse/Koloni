@@ -2,11 +2,13 @@
 done - of its own project alone, every agent's word masked and quoted as data, the whole cut at
 3 KB with a line that says so; offered to the Orchestrator at its own work, never a sub-agent."""
 
-from app import injection, raw, status_now
 from app.agent.status_tool_mixin import NOT_HERE
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Command, Merge, Question, Run
-from app.model_client import StepResult, ToolCallRequest
+from app.judge import injection
+from app.llm import raw
+from app.llm.model_client import StepResult, ToolCallRequest
+from app.toolbox import status_now
 from tests.test_chat_flow import text
 from tests.test_compare_scenarios import compared, ready, two  # noqa: F401  (a fixture)
 from tests.test_decisions import ORDERS, chat

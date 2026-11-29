@@ -15,9 +15,9 @@ import websockets
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import browser, diagram, views
 from app.main import _serve_frontend
-from app.workspace import Workspace, WorkspaceError
+from app.toolbox import browser, diagram
+from app.workspace import Workspace, WorkspaceError, views
 from tests.test_browser import FAKE, _calls
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_spawn import begin, call, step

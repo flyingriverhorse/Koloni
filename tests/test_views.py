@@ -11,9 +11,8 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
-from app import views
 from app.main import NoFrame
-from app.workspace import sha256_text
+from app.workspace import sha256_text, views
 from tests.conftest import Gate
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status, write

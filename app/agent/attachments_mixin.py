@@ -16,23 +16,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import (
-    attachments,
-    board,
-    catalog,
-    evolve,
-    injection,
-    models_dev,
-    stories,
-    topics,
-    views,
-    web,
-)
 from app.agent.cards import _who
 from app.agent.ctx import Ctx
 from app.agent.summary import _without
-from app.changes import apply_change
-from app.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.db.models import (
     Agent,
     Attachment,
@@ -45,12 +31,19 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
-from app.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
-from app.serialize import attachment_out, file_change_out
-from app.team import quoted
-from app.tools import MAX_LINE_CHARS, ToolError
-from app.workspace import Workspace, WorkspaceError, stands_over_later_turns
+from app.judge import injection
+from app.llm import catalog, models_dev
+from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
+from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
+from app.shapes.serialize import attachment_out, file_change_out
+from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
+from app.teams import board, evolve
+from app.teams.team import quoted
+from app.todo import stories, topics
+from app.toolbox import web
+from app.toolbox.tools import MAX_LINE_CHARS, ToolError
+from app.workspace import Workspace, WorkspaceError, attachments, stands_over_later_turns, views
+from app.workspace.changes import apply_change
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

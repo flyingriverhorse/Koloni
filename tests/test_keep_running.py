@@ -10,12 +10,12 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.command_runner import CommandRunner, port_of, preview_url
 from app.config import load_settings
 from app.db.models import Command
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.main import create_app
-from app.model_client import StepResult, ToolCallRequest
-from app.tools import ToolError
+from app.shell.command_runner import CommandRunner, port_of, preview_url
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient

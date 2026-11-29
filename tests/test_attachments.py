@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from app import attachments
+from app.workspace import attachments
 from tests.test_usage_scenarios import began
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24

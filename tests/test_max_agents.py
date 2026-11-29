@@ -4,7 +4,7 @@ given back however its work ends or waits; a provider's own limit; who may set a
 import asyncio
 import threading
 
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text

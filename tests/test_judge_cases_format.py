@@ -12,8 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from app import away_branch, judge, push_judge, risk_judge
-from app.commands import (
+from app import judge
+from app.judge import push_judge, risk_judge
+from app.nights import away_branch
+from app.shell.commands import (
     POWERSHELL,
     harm_class,
     harms,
@@ -22,7 +24,7 @@ from app.commands import (
     standing_asked,
     with_cwd,
 )
-from app.scratch_delete import scratch_delete_only
+from app.shell.scratch_delete import scratch_delete_only
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]

@@ -8,9 +8,10 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app import handoff, ledger
 from app.agent import AgentRunner
+from app.checked import ledger
 from app.db.models import Agent, FileChange, Merge, Message, ToolCall
+from app.teams import handoff
 from tests.test_agent_writes import edit, read, wait_status, write
 from tests.test_chat_flow import start, text
 from tests.test_claim_scenarios import write as copy_write

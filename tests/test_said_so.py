@@ -13,7 +13,7 @@ from app import judge
 from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY_TESTS
 from app.api.conversations import new_turn
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import approve, cmd

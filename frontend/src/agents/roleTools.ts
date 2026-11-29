@@ -9,7 +9,7 @@ export const EXPERT_TOOLS = [
   'read_notes',
   'recall',
 ]
-/** What an expert may hold at most (app/roles.py EXPERT_MAY): a role with any other tool cannot use a knowledge in full. */
+/** What an expert may hold at most (roles.py EXPERT_MAY): a role with any other tool cannot use a knowledge in full. */
 export const EXPERT_MAY = [
   'list_dir',
   'read_file',

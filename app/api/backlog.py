@@ -9,13 +9,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app import backlog, decisions, earlier, stories, topics
 from app.agent import announce
 from app.api.deps import get_session, require_own_origin
 from app.api.recipes import Asked, ask_in_turn, askers, chat_of
 from app.api.usage import over_budget, over_month
 from app.db.models import BacklogTask, Conversation, Project, Story, new_chat, now
-from app.schemas import (
+from app.memory import earlier
+from app.nights import decisions
+from app.shapes.schemas import (
     BacklogDecideIn,
     BacklogDoIn,
     BacklogDoOut,
@@ -28,7 +29,8 @@ from app.schemas import (
     TodoTreeAdded,
     TodoTreeIn,
 )
-from app.serialize import conversation_out
+from app.shapes.serialize import conversation_out
+from app.todo import backlog, stories, topics
 
 router = APIRouter(prefix="/api", tags=["backlog"])
 OWN = [Depends(require_own_origin)]
@@ -306,7 +308,7 @@ async def change_task(
     if left != task.story_id:  # (an agent's story it was the last proposal of, now empty, goes)
         session.flush()
         backlog.tidy_story(session, left, task.project_id)
-    # A done task is found by `recall` as the user's words of its closing (app.earlier).
+    # A done task is found by `recall` as the user's words of its closing (app.memory.earlier).
     earlier.index_task(session, task, now())
     session.commit()
     _told(request, session, task.project_id)

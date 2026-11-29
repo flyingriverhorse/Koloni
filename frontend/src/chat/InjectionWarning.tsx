@@ -21,7 +21,7 @@ export function InjectionWarning({ warning, agent }: { warning: Found; agent?: s
     // (A card that only tells: nothing waits on it.)
     <div role="note" aria-label={told} className="cmd-approval card-tell injection-warning">
       <div className="kicker cmd-approval-kicker">
-        {/* (A webhook's is the one anybody on the internet could have sent: app.injection.SEVERITY.) */}
+        {/* (A webhook's is the one anybody on the internet could have sent: app.judge.injection.SEVERITY.) */}
         <Warning
           size={13}
           style={{ color: warning.source === 'webhook' ? 'var(--del)' : 'var(--warn)', flex: 'none' }}

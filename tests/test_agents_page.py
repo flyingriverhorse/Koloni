@@ -161,7 +161,7 @@ def test_a_role_the_lead_makes_in_a_chat_with_teams_stays_out_of_them(
 
 
 def test_names_said_takes_the_longest_name_first():
-    from app.roles import names_said
+    from app.teams.roles import names_said
 
     names = ["Reviewer", "Security reviewer", "Coder"]
     assert names_said(names, "ask the security reviewer to look") == {"security reviewer"}

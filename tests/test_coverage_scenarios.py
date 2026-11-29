@@ -77,7 +77,7 @@ def test_a_file_too_large_to_compare_is_said_never_counted(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # W4: its lines are compared in bounded time - one past it is left out of the share, said
-    from app import proof
+    from app.checked import proof
 
     real = proof.changed_lines
     monkeypatch.setattr(
@@ -158,7 +158,7 @@ def test_a_flagged_run_stands_for_its_command_when_nothing_changed_since(
     make_client, wait_run, project_dir
 ):
     # (S1's reuse knows KOLONİ's run with coverage flags as the command itself: not run again)
-    from app import proof
+    from app.checked import proof
     from tests.test_proof_end_scenarios import failing
 
     with_cov(project_dir)
@@ -223,7 +223,7 @@ def test_a_parts_run_under_a_folder_with_a_space_and_parentheses_is_known_by_its
     # is still known by its command, from what KOLONİ built it from, never read back from it)
     from sqlalchemy import select
 
-    from app import proof
+    from app.checked import proof
     from app.db.models import Command
 
     project_dir = tmp_path / "My Project (copy)"

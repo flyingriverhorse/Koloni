@@ -4,10 +4,10 @@ nothing by itself, at most 10 a turn; the user's OK and Change on it are theirs 
 
 from sqlalchemy import select
 
-from app import status_now
 from app.api.decisions import JOB_CHAT
 from app.db.models import AwayRun, BacklogTask, Conversation, Question, Run
-from app.tools_at_work import NOTED_FULL
+from app.toolbox import status_now
+from app.toolbox.tools_at_work import NOTED_FULL
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in, tool_result
 from tests.test_chat_flow import text

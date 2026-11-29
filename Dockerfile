@@ -24,7 +24,7 @@ RUN useradd --create-home --uid 1000 koloni \
  && chown koloni:koloni /data /projects
 
 # The source tree, as a checkout has it: KOLONİ reads alembic/, pyproject.toml, the built
-# page, generated.ts (the page's API hash) and the draw.io viewer (app.diagram) beside app/.
+# page, generated.ts (the page's API hash) and the draw.io viewer (app.toolbox.diagram) beside app/.
 # Owned by root: agents cannot change it.
 WORKDIR /app
 COPY pyproject.toml requirements-dev.lock README.md alembic.ini LICENSE NOTICE THIRD-PARTY-NOTICES.md ./

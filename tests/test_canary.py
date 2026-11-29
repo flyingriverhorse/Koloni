@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.agent import CANARY_REFUSED, CANARY_STOPPED
-from app.commands import CANARY, sends_canary
+from app.shell.commands import CANARY, sends_canary
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text

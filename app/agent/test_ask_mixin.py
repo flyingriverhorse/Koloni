@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import proof, proof_kinds
 from app.agent.ctx import Ctx
 from app.agent.words import TEST_ASKED
+from app.checked import proof, proof_kinds
+from app.checked.proof import Change, Row
 from app.db.models import Message
-from app.proof import Change, Row
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

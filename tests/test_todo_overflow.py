@@ -14,8 +14,8 @@ import json
 import pytest
 
 from app.config import load_settings
+from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from app.model_native import CodexNativeClient
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog_auto import until

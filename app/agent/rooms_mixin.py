@@ -13,7 +13,6 @@ from pydantic import ValidationError
 from sqlalchemy import literal_column, select, text
 from sqlalchemy.orm import Session
 
-from app import knowledge, knows, web
 from app import memory as kept
 from app.agent.ctx import Ctx
 from app.agent.words import LEADS_LATER
@@ -27,9 +26,16 @@ from app.db.models import (
     Role,
     Run,
 )
-from app.model_client import ModelUnavailable
-from app.providers import NotListed, allowed, ask_once, mode_of
-from app.roles import (
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import NotListed, allowed, ask_once, mode_of
+from app.memory import knowledge, knows
+from app.shapes.schemas import Knowledge
+from app.shapes.serialize import (
+    channel_message_out,
+    message_out,
+    role_out,
+)
+from app.teams.roles import (
     LEARN,
     LOOKUP,
     chat_teams,
@@ -40,13 +46,8 @@ from app.roles import (
     is_team_lead,
     landing_kind,
 )
-from app.schemas import Knowledge
-from app.serialize import (
-    channel_message_out,
-    message_out,
-    role_out,
-)
-from app.tools import ToolError
+from app.toolbox import web
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

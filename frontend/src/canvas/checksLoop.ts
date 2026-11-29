@@ -6,7 +6,7 @@ import { type ChecksData, KINDS, type Line, lineOf, linesOf, PROOF_CALL, stripOf
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 
 type Row = NonNullable<Message['checked']>[number]
-/** One pass of KOLONİ's checks as the backend wrote it with the Checked section (`app.proof.new_pass`). */
+/** One pass of KOLONİ's checks as the backend wrote it with the Checked section (`app.checked.proof.new_pass`). */
 type Pass = NonNullable<Message['passes']>[number]
 
 /** How a card or the box's line reads: held or failing, passed, at work, or neither. */

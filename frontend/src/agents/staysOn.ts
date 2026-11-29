@@ -15,7 +15,7 @@ export interface Stays {
 
 /**
  * What an agent of a role would run on if it were opened clean today, as the server works
- * it out (`app/providers.py`, `resolve`): the role's own choice, else the conversation's,
+ * it out (`app/llm/providers.py`, `resolve`): the role's own choice, else the conversation's,
  * else the first provider - a choice whose provider is gone counts as no choice, and a
  * choice with no model takes its provider's own. Null when the role is not known here, or
  * there is no provider to name.

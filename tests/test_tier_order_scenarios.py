@@ -213,9 +213,9 @@ def test_a_provider_that_looked_down_is_passed_over_until_it_is_seen_again(team,
 def test_only_a_list_nothing_answered_holds_a_tier_back_and_only_for_a_while(team, monkeypatch):  # noqa: F811
     import httpx2
 
-    from app import providers as kinds
     from app.api import providers as api
-    from app.model_client import OpenAICompatClient
+    from app.llm import providers as kinds
+    from app.llm.model_client import OpenAICompatClient
 
     client, _default, _fast = team([], [])
     local, _fast_id = both_strongest(team, client)

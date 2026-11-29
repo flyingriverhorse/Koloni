@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import earlier, handoff, injection, knows, koloni, project_map
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
@@ -26,11 +25,14 @@ from app.agent.words import (
     NO_STEPS_LEFT,
 )
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall, now
-from app.roles import LOOKUP, find_role
-from app.serialize import message_out
-from app.stories import YOU
-from app.tools import ToolError, parse_arguments
-from app.workspace import Workspace, WorkspaceError
+from app.judge import injection
+from app.memory import earlier, knows
+from app.shapes.serialize import message_out
+from app.teams import handoff
+from app.teams.roles import LOOKUP, find_role
+from app.todo.stories import YOU
+from app.toolbox.tools import ToolError, parse_arguments
+from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -461,7 +463,7 @@ class MemoryMixin:
             )
         if kind == "answer":
             self._answering[target.agent_id] = previous
-        # The sender goes nowhere until the turn is over (`app.claims`).
+        # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
         try:
             if gives == "once":  # (B-397: it runs on a fresh app's limit, `_loop`)

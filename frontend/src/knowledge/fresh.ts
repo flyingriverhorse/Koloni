@@ -4,7 +4,7 @@ import type { CellFill, CellTone } from '../shell/Cell'
 /**
  * 0.1.10: how a source stands, as its card's cell says it - learning honey; a learning that failed, or a guide that may
  * be old, red-orange; learned green; never learned empty. Its words are the cell's label: the colour never says it alone.
- * Green says only that it was learned and no change is known (app/knowledge.py `stale`), never that it is fresh: a
+ * Green says only that it was learned and no change is known (memory/knowledge.py `stale`), never that it is fresh: a
  * repository, a folder or the code scan is not looked at again between learnings, a site or a topic only weekly, if asked.
  */
 export function freshCell(state: KnowledgeState, code = false): { tone: CellTone; fill: CellFill; word: string } {

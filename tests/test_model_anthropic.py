@@ -5,9 +5,9 @@ import json
 import httpx2
 import pytest
 
-from app.model_anthropic import AnthropicClient, to_anthropic
-from app.model_client import ModelUnavailable
-from app.tools import TOOL_SCHEMAS
+from app.llm.model_anthropic import AnthropicClient, to_anthropic
+from app.llm.model_client import ModelUnavailable
+from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio
 
@@ -568,7 +568,7 @@ async def test_a_whole_call_before_the_limit_is_not_a_cut_one():
 
 
 def test_a_call_that_was_cut_is_not_run(make_client, wait_run, project_dir):
-    from app.model_client import StepResult, ToolCallRequest
+    from app.llm.model_client import StepResult, ToolCallRequest
     from tests.test_chat_flow import text
 
     cut = [
@@ -858,7 +858,7 @@ async def test_a_step_cut_before_its_end_has_said_what_it_sent_by_then():
 
 
 def test_the_anthropic_providers_with_a_key_are_the_ones_a_search_can_go_through(client):
-    from app.providers import search_apis
+    from app.llm.providers import search_apis
 
     client.headers["Origin"] = "http://127.0.0.1:8790"
     for name, key, more in (

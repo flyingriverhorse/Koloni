@@ -79,7 +79,7 @@ export function TierSlots({ tiers, down, onSave, onRefused }: Props) {
           {shown[tier].length > 0 ? (
             <ol className="tier-list">
               {(whole[tier] ? shown[tier] : shown[tier].slice(0, FIRST)).map((one, at) => {
-                // (A pick passes it over by the server's own last reading: `app.providers.looked_down`.)
+                // (A pick passes it over by the server's own last reading: `app.llm.providers.looked_down`.)
                 const off = down(one.provider_id)
                 const name = modelName(one.model)
                 // Passed over either way: its provider does not run now, or agents may not use it.

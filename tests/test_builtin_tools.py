@@ -3,7 +3,7 @@ whatever its role lists, and a call to one is refused; switched on again they ar
 alone, nothing changes."""
 
 from app.db.models import Flag
-from app.roles import SWITCHABLE, tools_off
+from app.teams.roles import SWITCHABLE, tools_off
 from tests.test_attachment_agents import send, step, told_of_files
 from tests.test_attachments import attach
 from tests.test_chat_flow import text

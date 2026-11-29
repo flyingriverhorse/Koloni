@@ -229,7 +229,7 @@ const KINDS = [
 ] as const
 type Kind = (typeof KINDS)[number]['key']
 const RESEARCH = /^research:/i
-// K-bilgi-repo: a repository is sent as "repo: <its address>", a folder on this machine as "folder: <its path>" (app/knowledge.py REPO, LOCAL).
+// K-bilgi-repo: a repository is sent as "repo: <its address>", a folder on this machine as "folder: <its path>" (knowledge.py REPO, LOCAL).
 const KEPT_CODE = /^(repo|folder):/i
 
 /** The sources as typed, a line each - in the add window (`kinds`), with the prefix its kind has put on: "research: <topic>", "repo: <address>". */
@@ -387,7 +387,7 @@ export function Sources({
   const listed = typedSources(sources, kinds, kind)
   const code = codeCap(listed, codeFiles, knowledge)
   const researches = listed.some(one => RESEARCH.test(one))
-  // K-bilgi 5: a site is checked weekly too (app/knowledge.py stale); a project's files say when they change.
+  // K-bilgi 5: a site is checked weekly too (app/memory/knowledge.py stale); a project's files say when they change.
   const weeklyOffered = researches || listed.some(one => /^https?:\/\//i.test(one))
   // Not said yet: an expert of a topic to research may search while answering.
   const [searchSet, setSearches] = useState<boolean | null>(start.searchSet)
@@ -472,7 +472,7 @@ export function Sources({
           <input id={`${id}-weekly`} type="checkbox" checked={weekly} onChange={e => setWeekly(e.target.checked)} />
           <span>
             Learn again weekly
-            {/* shortcut: checked only when an expert of it next works (app/knowledge.py brief); a Map-only one shows "old" - check it on a timer if that is missed. */}
+            {/* shortcut: checked only when an expert of it next works (knowledge.py brief); a Map-only one shows "old" - check it on a timer if that is missed. */}
             <span className="choice-note">
               Once its guide is a week old, it learns before its next answer or recipe step - only what changed is read
               and written again.
@@ -600,7 +600,7 @@ export function Pages({
   )
 }
 
-// Under the map, in guide.md: each section and the pages it is from (app/knowledge.py LISTED).
+// Under the map, in guide.md: each section and the pages it is from (app/memory/knowledge.py LISTED).
 const LISTED = '\n## Sections\n'
 const SECTION = /^- (guide\/[0-9a-f]{12}\.md): (.*)$/
 

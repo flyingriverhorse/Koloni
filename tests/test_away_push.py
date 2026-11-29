@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app import away, away_branch, decisions, git, parked, raw
+from app import git
 from app.agent import AgentRunner
 from app.agent.away_branch_mixin import (
     ASKED,
@@ -38,7 +38,6 @@ from app.agent.away_branch_mixin import (
     WEB_OFF,
 )
 from app.agent.git_tool_mixin import IN_A_COPY
-from app.away_branch import HOOKS_MOVED, PUSHED_WHY
 from app.db.models import (
     Agent,
     AwayRun,
@@ -51,7 +50,10 @@ from app.db.models import (
     now,
 )
 from app.db.turn_models import Flag
-from app.model_client import ModelUnavailable
+from app.llm import raw
+from app.llm.model_client import ModelUnavailable
+from app.nights import away, away_branch, decisions, parked
+from app.nights.away_branch import HOOKS_MOVED, PUSHED_WHY
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -625,7 +627,7 @@ def test_what_goes_up_carries_no_trailer_and_github_reads_no_mention_of_the_agen
 
 
 def test_the_record_outlives_a_restart(make_client, wait_run, repo):
-    from app import copies
+    from app.workspace import copies
 
     client, done, job, row, origin = night_with_origin(make_client, wait_run, repo)
     copies._NO_PUSH.clear()  # (this process's trees forgotten)

@@ -13,22 +13,27 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import (
-    away,
-    commands,
-    ledger,
-    project_map,
-    proof,
-    proof_style,
-    push_judge,
-    raw,
-    risk_judge,
-    secret_set,
-)
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
-from app.command_runner import _planted
-from app.commands import (
+from app.checked import ledger, proof, proof_style
+from app.db.judge_models import JudgeAllowed
+from app.db.models import (
+    Command,
+    Conversation,
+    FileChange,
+    Project,
+    Provider,
+    Run,
+    ToolCall,
+    project_of,
+)
+from app.judge import push_judge, risk_judge
+from app.llm import raw
+from app.llm.providers import ask_once
+from app.nights import away
+from app.shell import commands, secret_set
+from app.shell.command_runner import _planted
+from app.shell.commands import (
     _BLOCKS,
     _INTERPRETER,
     _SHELLS,
@@ -47,21 +52,9 @@ from app.commands import (
     standing_asked,
     with_cwd,
 )
-from app.db.judge_models import JudgeAllowed
-from app.db.models import (
-    Command,
-    Conversation,
-    FileChange,
-    Project,
-    Provider,
-    Run,
-    ToolCall,
-    project_of,
-)
-from app.providers import ask_once
-from app.roles import LEAD, find_role
-from app.team import judge_chosen, judge_pick, would_run
-from app.workspace import in_scratch
+from app.teams.roles import LEAD, find_role
+from app.teams.team import judge_chosen, judge_pick, would_run
+from app.workspace import in_scratch, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

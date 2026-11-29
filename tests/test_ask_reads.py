@@ -6,7 +6,7 @@ Written before the code."""
 
 import pytest
 
-from app import commands
+from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status

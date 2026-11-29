@@ -8,11 +8,11 @@ import subprocess
 
 import pytest
 
-from app import model_native
 from app.agent import MAX_WHAT, REPORT_SCHEMA, _handed_findings
-from app.delivery import UNKNOWN
-from app.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
-from app.model_native import ClaudeNativeClient, schema_errors
+from app.llm import model_native
+from app.llm.delivery import UNKNOWN
+from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
+from app.llm.model_native import ClaudeNativeClient, schema_errors
 from tests.test_agent_talk import message
 from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record

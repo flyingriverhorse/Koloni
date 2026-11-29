@@ -169,7 +169,7 @@ def _kolonis_links(project: Path, git: str, base: str, tip: str, onto: str) -> s
     a symlink, and a .gitignore's `.venv/` names a folder alone: an agent's own `git add -A` in
     its worktree commits it (on Windows it is a junction, a folder to git). Refused where git
     fails."""
-    from app import copies  # (here: copies imports git where it uses it)
+    from app.workspace import copies  # (here: copies imports git where it uses it)
 
     code, out, said = core._in(
         project,

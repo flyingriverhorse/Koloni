@@ -11,10 +11,10 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.agent import Ctx, recover_interrupted
-from app.board import MORE, PUSHED, PUSHED_CHARS
 from app.db.models import Agent, BoardPost, Conversation, Message, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.roles import ALL_TOOLS, BUILTIN_ROLES, check_tools
+from app.teams.board import MORE, PUSHED, PUSHED_CHARS
+from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, check_tools
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN

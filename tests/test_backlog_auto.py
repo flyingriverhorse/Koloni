@@ -6,8 +6,10 @@ import time
 
 from sqlalchemy import select
 
-from app import agent, backlog, earlier
+from app import agent
 from app.db.models import OwnRequest
+from app.memory import earlier
+from app.todo import backlog
 from tests.conftest import scaled
 from tests.test_agent_writes import edit, wait_status
 from tests.test_backlog import run_todo, setup

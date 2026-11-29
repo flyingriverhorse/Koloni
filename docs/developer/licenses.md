@@ -15,7 +15,7 @@ licences need a closer look.
 
 Other included works:
 
-- **The model catalogue** (`app/models_dev.json`), trimmed from models.dev, under the MIT licence
-  (`app/models_dev.LICENSE`).
+- **The model catalogue** (`app/llm/models_dev.json`), trimmed from models.dev, under the MIT licence
+  (`app/llm/models_dev.LICENSE`).
 - **The draw.io viewer** (`frontend/public/drawio/`), unchanged, under the Apache License 2.0. KOLONİ's
   own script beside it keeps the viewer from loading anything from outside.

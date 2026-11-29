@@ -13,7 +13,7 @@ import pytest
 if importlib.util.find_spec("app.api.usage") is None:  # skipped until the code exists
     pytest.skip("slice 21 is not built yet", allow_module_level=True)
 
-from app.model_client import StepResult  # noqa: E402
+from app.llm.model_client import StepResult  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 

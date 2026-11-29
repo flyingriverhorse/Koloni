@@ -20,7 +20,7 @@ import json
 import time
 from datetime import datetime
 
-from app import copies, shared
+from app.workspace import copies, shared
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, recipe

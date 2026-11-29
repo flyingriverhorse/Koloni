@@ -20,7 +20,7 @@ Contract:
 
 import pytest
 
-from app.schemas import ProviderOut
+from app.shapes.schemas import ProviderOut
 
 if "day_limit" not in ProviderOut.model_fields:
     pytest.skip("slice 81c is not built yet", allow_module_level=True)  # written before the code

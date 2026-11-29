@@ -8,11 +8,11 @@ import httpx2
 import pytest
 from alembic import command
 
-from app.catalog import models_for
 from app.config import load_settings
+from app.llm.catalog import models_for
+from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient
+from app.llm.providers import ON_HOST
 from app.main import create_app
-from app.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient
-from app.providers import ON_HOST
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -420,11 +420,11 @@ def test_migration_0005_and_back(tmp_path):
 
 def test_each_kind_of_provider_gets_its_own_client(settings):
     from app.db.models import Provider
-    from app.model_anthropic import AnthropicClient
-    from app.model_client import OpenAICompatClient
-    from app.model_native import CodexSessionClient
-    from app.model_session import ClaudeSessionClient
-    from app.providers import Providers
+    from app.llm.model_anthropic import AnthropicClient
+    from app.llm.model_client import OpenAICompatClient
+    from app.llm.model_native import CodexSessionClient
+    from app.llm.model_session import ClaudeSessionClient
+    from app.llm.providers import Providers
 
     providers = Providers(settings)
     # a CLI row that names no mode runs in its kind's default one
@@ -541,7 +541,7 @@ WORKSPACE = "wrkspc_01TESTworkspace"
 
 
 def test_an_anthropic_workspace_is_checked_like_any_setting():
-    from app.providers import check_options
+    from app.llm.providers import check_options
 
     assert check_options("anthropic", {"workspace_id": WORKSPACE}, True) == {
         "workspace_id": WORKSPACE
@@ -594,7 +594,7 @@ def test_an_anthropic_workspace_is_checked_like_any_setting():
 
 def test_an_anthropic_provider_keeps_its_workspace_and_hands_it_to_its_client(client, settings):
     from app.db.models import Provider
-    from app.providers import Providers
+    from app.llm.providers import Providers
 
     made = client.post(
         "/api/providers",
@@ -669,8 +669,8 @@ def test_an_anthropic_provider_keeps_its_workspace_and_hands_it_to_its_client(cl
 
 
 def test_agents_are_never_shown_a_providers_workspace(client):
-    from app.providers import list_providers
-    from app.team import describe, guide
+    from app.llm.providers import list_providers
+    from app.teams.team import describe, guide
 
     client.post(
         "/api/providers",
@@ -700,7 +700,7 @@ def anthropic_app(settings_env):
     """An app whose provider "Claude API" speaks to a stand-in for the Anthropic API."""
     import httpx2
 
-    from app.model_anthropic import AnthropicClient
+    from app.llm.model_anthropic import AnthropicClient
 
     opened = []
 
@@ -819,8 +819,8 @@ def test_without_a_key_an_anthropic_provider_asks_nobody_for_a_list(anthropic_ap
 
 def test_the_client_asked_for_the_list_is_built_from_the_provider_as_it_is_kept(settings):
     from app.db.models import Provider
-    from app.model_anthropic import AnthropicClient
-    from app.providers import Providers
+    from app.llm.model_anthropic import AnthropicClient
+    from app.llm.providers import Providers
 
     row = Provider(
         id="p",

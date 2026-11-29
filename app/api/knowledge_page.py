@@ -13,16 +13,16 @@ from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import code_map, knowledge, knows, koloni, project_notes, roles
 from app import memory as kept
 from app.agent import announce, announce_memory
 from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
 from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
-from app.model_client import ModelUnavailable
-from app.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
-from app.schemas import (
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
+from app.memory import code_map, knowledge, knows, project_notes
+from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
     KnowledgeOut,
@@ -38,8 +38,10 @@ from app.schemas import (
     TryIn,
     TryOut,
 )
-from app.team import would_run
-from app.views import Refused
+from app.teams import roles
+from app.teams.team import would_run
+from app.workspace import koloni
+from app.workspace.views import Refused
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["knowledge"])

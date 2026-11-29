@@ -4,7 +4,7 @@ for you and the decision log never show a secret it wrote."""
 
 import json
 
-from app import raw
+from app.llm import raw
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_lead_decides import CODER, ask, fire, held, lead_timers, says, until_answered

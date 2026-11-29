@@ -34,13 +34,13 @@ from pathlib import Path
 
 import pytest
 
-import app.limits
+import app.llm.limits
 from tests.keyed import TestClient
 
-if not hasattr(app.limits, "claude_turn"):  # written before the code: skipped until it exists
+if not hasattr(app.llm.limits, "claude_turn"):  # written before the code: skipped until it exists
     pytest.skip("slice 87 is not built yet", allow_module_level=True)
 
-from app.model_client import ModelUnavailable  # noqa: E402
+from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_limits_scenarios import ORIGIN, provider  # noqa: E402
 
@@ -68,7 +68,7 @@ def claude(make_client, monkeypatch):
                 raise given
             return given
 
-        monkeypatch.setattr(app.limits, "claude_turn", claude_turn)
+        monkeypatch.setattr(app.llm.limits, "claude_turn", claude_turn)
 
     made, _model = make_client([text("x")])
     # From this machine, as the status line script is; with the key its setup carries.

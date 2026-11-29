@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from app import copies
 from app.executors.host import HostExecutor
+from app.workspace import copies
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
 from tests.test_copy_later_scenarios import again, interrupted

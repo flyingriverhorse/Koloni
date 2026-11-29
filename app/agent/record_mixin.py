@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
-from app import away, backlog, board, earlier, git, recipe_run
+from app import git
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.words import UNFINISHED
@@ -34,8 +34,9 @@ from app.db.models import (
     now,
 )
 from app.judge import whole
-from app.roles import LEAD, shown_name
-from app.serialize import (
+from app.memory import earlier
+from app.nights import away
+from app.shapes.serialize import (
     board_post_out,
     conversation_out,
     discussion_out,
@@ -46,6 +47,9 @@ from app.serialize import (
     tool_call_out,
     web_request_out,
 )
+from app.teams import board, recipe_run
+from app.teams.roles import LEAD, shown_name
+from app.todo import backlog
 from app.workspace import in_scratch
 
 if TYPE_CHECKING:
@@ -452,7 +456,7 @@ class RecordMixin:
                 self.bus.emit(later.conversation_id, None, "message.completed", message_out(later))
             project_id = conversation.project_id
             side = run.compare_id is not None
-        # What was said in it is found from here on (`app.earlier`). If that cannot be
+        # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
         with contextlib.suppress(Exception), self._factory() as session:
             earlier.index_run(session, run_id)

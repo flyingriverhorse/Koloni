@@ -13,12 +13,12 @@ from dataclasses import replace
 
 import pytest
 
-pytest.importorskip("app.copies")  # written before the code: skipped until it exists
+pytest.importorskip("app.workspace.copies")  # written before the code: skipped until it exists
 
 import app.agent as agent_module  # noqa: E402
-from app import copies  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.db.models import Merge  # noqa: E402
+from app.workspace import copies  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import agent, calls, setup, two, waits, write  # noqa: E402
@@ -1070,9 +1070,9 @@ def test_a_linked_folder_is_the_projects_own_and_outlives_the_copy(
 def test_a_project_too_big_to_copy_is_worked_in_as_before(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    import app.copies
+    import app.workspace.copies
 
-    monkeypatch.setattr(app.copies, "MAX_FILES", 0)
+    monkeypatch.setattr(app.workspace.copies, "MAX_FILES", 0)
     first = Gate()
     client, model, cid, run_id = one(
         make_client,
@@ -1124,7 +1124,7 @@ def test_a_venv_an_agent_made_in_its_copy_is_said_to_stay_out_and_a_linked_one_i
 
 
 def test_the_folders_left_in_a_copy_are_named_three_at_most(tmp_path):
-    from app.copies import left_in
+    from app.workspace.copies import left_in
 
     for name in ("venv", "dist", "node_modules", "build", "__pycache__", "src"):
         (tmp_path / name).mkdir()

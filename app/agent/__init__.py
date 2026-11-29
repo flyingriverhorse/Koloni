@@ -57,36 +57,7 @@ from typing import Any, cast
 from sqlalchemy import and_, func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import (
-    away,
-    away_branch,
-    browser,
-    copies,
-    diagram,
-    disposable,
-    evolve,
-    git,
-    handoff,
-    injection,
-    knowledge,
-    knows,
-    koloni,
-    ledger,
-    mcp_client,
-    project_map,
-    project_view,
-    proof,
-    proof_before,
-    proof_related,
-    raw,
-    recipe_run,
-    signs,
-    team_requests,
-    test_found,
-    topics,
-    views,
-    web,
-)
+from app import git
 from app import memory as kept
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
@@ -344,26 +315,7 @@ from app.agent.words import READY_FOR_YOU as READY_FOR_YOU
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
-from app.changes import DELETED_SHA, apply_change
-from app.claims import Claims, place
-from app.command_runner import CARRY_ON as CARRY_ON
-from app.command_runner import REJECTED as REJECTED
-from app.command_runner import CommandRunner, port_of
-from app.commands import (
-    CANARY,
-    POSIX,
-    POWERSHELL,
-    OutputMask,
-    copy_reason,
-    hide_keys,
-    installs,
-    is_allowed,
-    plain,
-    rules_here,
-    sends_canary,
-    spellings_of,
-    web_off_reason,
-)
+from app.checked import ledger, proof, proof_before, proof_related, test_found
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -390,13 +342,52 @@ from app.db.models import (
 )
 from app.executors import executor_for
 from app.executors.base import Executor
-from app.limits import at_limit
-from app.model_client import ModelClient, ToolCallRequest
-from app.model_native import Steer
-from app.project_view import standing as standing_files
-from app.providers import Providers
-from app.recipes import problems
-from app.roles import (
+from app.extensions import mcp_client
+from app.judge import injection
+from app.llm import raw
+from app.llm.limits import at_limit
+from app.llm.model_client import ModelClient, ToolCallRequest
+from app.llm.model_native import Steer
+from app.llm.providers import Providers
+from app.memory import knowledge, knows
+from app.nights import away, away_branch
+from app.shapes.schemas import (
+    RecipeGraph,
+    RecipeStep,
+    WhoCandidates,
+    WhoExperts,
+    WhoRole,
+    WhoTeam,
+)
+from app.shapes.serialize import (
+    conversation_out,
+    file_change_out,
+    merge_out,
+    question_out,
+    tool_call_out,
+)
+from app.shell import disposable
+from app.shell.command_runner import CARRY_ON as CARRY_ON
+from app.shell.command_runner import REJECTED as REJECTED
+from app.shell.command_runner import CommandRunner, port_of
+from app.shell.commands import (
+    CANARY,
+    POSIX,
+    POWERSHELL,
+    OutputMask,
+    copy_reason,
+    hide_keys,
+    installs,
+    is_allowed,
+    plain,
+    rules_here,
+    sends_canary,
+    spellings_of,
+    web_off_reason,
+)
+from app.teams import evolve, handoff, recipe_run, team_requests
+from app.teams.recipes import problems
+from app.teams.roles import (
     ALL_TOOLS,
     LEAD,
     LEARN,
@@ -413,17 +404,10 @@ from app.roles import (
     title_of,
     tools_off,
 )
-from app.schemas import (
-    RecipeGraph,
-    RecipeStep,
-    WhoCandidates,
-    WhoExperts,
-    WhoRole,
-    WhoTeam,
-)
-from app.serialize import conversation_out, file_change_out, merge_out, question_out, tool_call_out
-from app.team import Entry, only_in_project, quoted, would_run
-from app.tools import (
+from app.teams.team import Entry, only_in_project, quoted, would_run
+from app.todo import topics
+from app.toolbox import browser, diagram, signs, web
+from app.toolbox.tools import (
     BACKLOG_TOOLS,
     BROWSER_TOOLS,
     MAX_WHY_CHARS,
@@ -439,21 +423,29 @@ from app.tools import (
     plan_write,
     run_read_tool,
 )
-from app.tools import who_line as who_line
-from app.tools_at_work import AT_WORK_TOOLS
+from app.toolbox.tools import who_line as who_line
+from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
+    copies,
     home_of,
     is_kept_code,
     judged_in,
+    koloni,
     listed_folder,
+    project_map,
+    project_view,
     secret_in_push,
     secret_named,
     sha256_text,
     stands_over_later_turns,
     unified_diff,
+    views,
 )
+from app.workspace.changes import DELETED_SHA, apply_change
+from app.workspace.claims import Claims, place
+from app.workspace.project_view import standing as standing_files
 
 log = logging.getLogger(__name__)
 # (`_disposable`'s shell where the command is KOLONİ's own: `_own_shell` says which.)
@@ -783,7 +775,7 @@ SECRET_DENIED = (
     "would like instead."
 )
 
-# --- two agents do not change one file at a time (`app.claims`) ------------------------
+# --- two agents do not change one file at a time (`app.workspace.claims`) ------------------------
 # After a wait: the change is not made over what the agent waited for has left.
 READ_AGAIN = (
     "conflict: {name} has finished with {path}, and the file is not as you last read "
@@ -805,7 +797,7 @@ NEVER_ENDS = (
     "change is still to be made when you are done, say so in your report."
 )
 
-# --- each sub-agent changes files in a copy of its own (`app.copies`) -------------------
+# --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
 IN_A_COPY = (
     "From here on you work in {whose}: your file tools and commands run there, agents "
@@ -1328,7 +1320,7 @@ class AgentRunner(
         self._budget_told: set[str] = set()
         # project id -> when its month was last added up for that, and what it then said
         self._budget_read: dict[str, tuple[float, str]] = {}
-        # agent id -> what was counted of its own tool calls in its turn (`app.signs`),
+        # agent id -> what was counted of its own tool calls in its turn (`app.toolbox.signs`),
         # and, in a turn nobody watches, why its work is to end once the calls of the
         # step it is at have run (a CLI's: at once)
         self._counts: dict[str, signs.Counts] = {}
@@ -1348,7 +1340,7 @@ class AgentRunner(
         self._refused_size: set[str] = set()
         # agent id -> when a CLI's text or own tool last put its time on record
         self._touched: dict[str, float] = {}
-        # run id -> the record its lead is given (`app.record`): made at its first step
+        # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
         # S2: whether a turn's agents are told what KOLONİ checks at its end (`_checks_told`).
         self._checks_said: dict[str, bool] = {}
@@ -1392,7 +1384,7 @@ class AgentRunner(
         # turn has ended)
         self._over: dict[str, str | int] = {}
         # Who holds which file, for every project: an agent about to change a file takes
-        # it and keeps it until its work is over; another waits for it (`app.claims`).
+        # it and keeps it until its work is over; another waits for it (`app.workspace.claims`).
         self.claims = Claims()
         # agent id -> the files it has seen (read, or written itself), each as a digest
         # of what it held then: what a whole write, and any change made after a wait, is
@@ -1406,7 +1398,7 @@ class AgentRunner(
         # ...and who waited for which of them then
         self._waits_told: dict[str, list[tuple[str, str]]] = {}
         # agent id -> the working copy that agent, and the agents it opens, change
-        # files in (`app.copies`); None for a project too big to copy. There from the
+        # files in (`app.workspace.copies`); None for a project too big to copy. There from the
         # first change one of them makes until the copy is taken into the project.
         self._copies: dict[str, copies.Copy | None] = {}
         # B-322: owner -> the copy kept for the user when its agent stopped unfinished, given
@@ -1620,7 +1612,7 @@ class AgentRunner(
         self._nudges: dict[str, list[tuple[str | None, str]]] = {}
         # agent id -> the agents `discuss` refused it to while it was at work (K-oda-takim).
         self._discuss_later: dict[str, set[str]] = {}
-        # 89d: an agent at work in its CLI's own turn -> its run's steer (C2: `app.delivery`); and
+        # 89d: an agent at work in its CLI's own turn -> its run's steer (C2: `delivery`); and
         # words for one in a CLI session, with its next KOLONİ tool result (`steer`).
         self._doors: dict[str, Steer] = {}
         self._heard_later: dict[str, list[str]] = {}
@@ -1654,7 +1646,7 @@ class AgentRunner(
         # ...and those of them KOLONİ opened, each with the call opening it (None: not yet
         # on record, or ended) and how that call ended (None: not yet).
         self._beside: dict[str, dict[str, tuple[str | None, str | None]]] = {}
-        # K-takimlar-arasi (`app.team_requests`): a turn -> its requests between teams being
+        # K-takimlar-arasi (`app.teams.team_requests`): a turn -> its requests between teams being
         # answered, (asking team, asked team); an agent -> those it asked and did not wait for,
         # and the answers of those it was handed to read in a step more; a turn -> those whose
         # asker ended first (the Lead's at its end).
@@ -9578,7 +9570,7 @@ class AgentRunner(
         # waits here, before any change is put on record.
         waited = await self._claim(ctx, planned.path)
         # A sub-agent changes files in a working copy, made at the first change of its
-        # line (`app.copies`): there no change is asked about - the user is asked once,
+        # line (`app.workspace.copies`): there no change is asked about - the user is asked once,
         # for all of it, when the copy is taken into the project. (So does a recipe's Lead.)
         owner = self._works_in(ctx)
         copy = await self._working_copy(ctx, owner) if owner and not outside else None
@@ -9734,7 +9726,7 @@ class AgentRunner(
             f"conflict: {path} changed on disk since it was read; read it again before editing",
         )
 
-    # --- a draw.io diagram as a picture (K-drawio, `app.diagram`) ------------------------
+    # --- a draw.io diagram as a picture (K-drawio, `app.toolbox.diagram`) ------------------------
 
     def _diagram_text(self, ws: Workspace, path: str) -> tuple[str, str]:
         """A draw.io file of the project an agent named, by its path there and what it holds."""

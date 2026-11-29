@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from app.commands import (
+from app.shell.commands import (
     copy_reason,
     danger,
     is_exactly,
@@ -411,7 +411,7 @@ def test_git_worktree_remove_deletes():
 def test_new_item_forced_makes_or_overwrites_and_is_no_delete(command):
     # R161 (live): such a card said "Deletes files or disks." - not by this, which only makes a
     # folder or (over)writes a file as `>` does; the line it was on went on past what was logged.
-    from app.commands import harms, only_reads
+    from app.shell.commands import harms, only_reads
 
     assert harms(command) == "" and not only_reads(command)
 

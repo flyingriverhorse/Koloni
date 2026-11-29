@@ -19,32 +19,26 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import (
-    away,
-    away_branch,
-    backlog,
-    checks_now,
-    copies,
-    git,
-    judge,
-    parked,
-    raw,
-    secret_set,
-    web,
-)
+from app import git, judge
 from app.agent.context_mixin import git_prompt
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import NO_LEAVE, said_in_turn
 from app.agent.merge import _as_branch, _few, _git_parts, _kept_as, _kept_branch, _secret_forms
 from app.agent.story_branch_mixin import branch_there
 from app.agent.words import SECRET_IN_COPY
-from app.commands import web_off_reason
+from app.checked import checks_now
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
-from app.masking import masked
-from app.project_view import standing as standing_files
-from app.tools import ToolError
-from app.workspace import secret_in_branch
+from app.judge.masking import masked
+from app.llm import raw
+from app.nights import away, away_branch, parked
+from app.shell import secret_set
+from app.shell.commands import web_off_reason
+from app.todo import backlog
+from app.toolbox import web
+from app.toolbox.tools import ToolError
+from app.workspace import copies, secret_in_branch
+from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, _LeadTurn

@@ -12,13 +12,13 @@ import pytest
 
 from app import agent as agent_module
 from app import memory as kept
-from app import models_dev
 from app.agent import STATE, SUMMARY_MOST, _sections
 from app.config import load_settings
 from app.db.models import Agent
+from app.llm import models_dev
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient
+from app.llm.providers import Providers
 from app.main import create_app
-from app.model_client import ModelUnavailable, OpenAICompatClient
-from app.providers import Providers
 from tests.conftest import Gate
 from tests.fakes import sse_body
 from tests.keyed import TestClient

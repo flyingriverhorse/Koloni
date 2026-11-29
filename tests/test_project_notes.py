@@ -6,8 +6,9 @@ ones become lines of the Project notes - Memory's, the second box of the project
 given every turn, each line quoted as data and noted where it reads like orders. Not now writes
 nothing; a turn nobody watches only adds to the offer, which the next watched turn shows."""
 
-from app import injection, knowledge, knows, project_notes
 from app.db.models import NotesOffer, Project, ProjectKnowledge
+from app.judge import injection
+from app.memory import knowledge, knows, project_notes
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
@@ -562,7 +563,7 @@ def test_a_project_notes_knowledge_of_0_1_9_is_no_role_s_and_not_listed(client, 
         )
         session.add(row)
         session.flush()
-        from app.roles import LEAD, find_role
+        from app.teams.roles import LEAD, find_role
 
         lead = find_role(session, LEAD)
         assert lead is not None

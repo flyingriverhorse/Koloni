@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import away, command_wait, injection, recipe_run, web
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
@@ -47,8 +46,7 @@ from app.agent.words import (
     WORD_MAYBE_UNREAD,
     YOU_STOPPED,
 )
-from app.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
-from app.commands import OutputMask
+from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Command,
@@ -63,13 +61,19 @@ from app.db.models import (
     now,
     settings_of,
 )
-from app.delivery import NOT_SENT, UNKNOWN, Delivery
-from app.model_client import OwnStop, ToolCallRequest
-from app.proof import PROOF_CALL
-from app.serialize import message_out, run_out
-from app.team import quoted
-from app.tools import ToolError, parse_arguments
-from app.tools_at_work import (
+from app.judge import injection
+from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
+from app.llm.model_client import OwnStop, ToolCallRequest
+from app.nights import away
+from app.shapes.serialize import message_out, run_out
+from app.shell import command_wait
+from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
+from app.shell.commands import OutputMask
+from app.teams import recipe_run
+from app.teams.team import quoted
+from app.toolbox import web
+from app.toolbox.tools import ToolError, parse_arguments
+from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
     AT_WORK_HEAD,
     AT_WORK_LINE,
@@ -82,7 +86,7 @@ from app.tools_at_work import (
     SPAWN_BACKGROUND_PROPERTY,
     STOP_AGENT_SCHEMA,
 )
-from app.waits import waits_for
+from app.toolbox.waits import waits_for
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

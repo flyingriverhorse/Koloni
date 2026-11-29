@@ -67,7 +67,7 @@ class Project(Base):
     rules: Mapped[str | None] = mapped_column(Text, default=None)
     # When the rules last changed; None when they never did, or did before this was kept.
     rules_changed_at: Mapped[datetime | None] = mapped_column(default=None)
-    # 0.1.10: the Project notes, the rules' second box (`app.project_notes`): not the user's rules.
+    # 0.1.10: the Project notes, the rules' second box (`project_notes`): not the user's rules.
     project_notes: Mapped[str | None] = mapped_column(Text, default=None)
     # The user's own SearXNG, asked first by `web_search`; and which is tried first after
     # it, the built-in search ("builtin") or a CLI ("cli").
@@ -76,7 +76,7 @@ class Project(Base):
         String(8), default="builtin", server_default="builtin"
     )
     # Whether a search may be handed to agy too: it cannot be held to its search tool
-    # (`app.model_agy.AgySearch`), so only where the user says so.
+    # (`app.llm.model_agy.AgySearch`), so only where the user says so.
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Whether `notify` shows on the user's own desktop (0.1.10: the only place it goes).
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -140,7 +140,7 @@ class Project(Base):
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The user's test command for a part of the project, by the part's path in the project map
-    # (`app.project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
+    # (`project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # The local time of day ("HH:MM") the day's summary is sent by the notification path
     # above, and the local day it last went (sent once a day; slice 56). None: never.
@@ -174,11 +174,11 @@ class Project(Base):
     # (0162), read only for `after_change_from_off`: `after_change` holds the setting now.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # Kanıtlı bitiş: after a turn that changed code, "check" (Test and review: the tests, and a
-    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`app.proof`).
+    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`proof`).
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
     # S3 (0165, plan decisions 14a and 19): how often the end check sends work back - failing
     # tests and a Reviewer's blocking findings, one count a turn - 1 to 10; None (0171, the
-    # default): until it passes, while each round makes progress (`app.proof.UNTIL_CEILING`).
+    # default): until it passes, while each round makes progress (`proof.UNTIL_CEILING`).
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
     # S11 (0169, decisions 18, 19): Then a stronger model - the fix rounds spent with a test
     # still failing (or a blocking finding left), the next stronger tier tries; off: the work
@@ -193,7 +193,7 @@ class Project(Base):
     # workflow file (its hash) asks again. None: none found yet.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
     # S5a (0167): which kinds of work KOLONİ checks after a turn wrote them - {kind: on} for
-    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`app.proof_kinds.KINDS`),
+    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`proof_kinds.KINDS`),
     # S5b's "ui"; a kind left out is on, with no migration - but `proof.OFF_UNLESS_TICKED` (0.1.10:
     # "ui", and "test", A test for the change), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
@@ -248,7 +248,7 @@ class Conversation(Base):
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
     # The lead's model is chosen each turn by how hard the message is: a fast model is
-    # asked first, and the lead runs on the model of the matching tier (`app.team.TIERS`).
+    # asked first, and the lead runs on the model of the matching tier (`app.teams.team.TIERS`).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Each new message of the user's starts a plan turn first (slice 49): the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
@@ -375,7 +375,7 @@ class Run(Base):
     unattended: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     trigger_id: Mapped[str | None] = mapped_column(String(32), default=None)
     trigger_name: Mapped[str | None] = mapped_column(String(80), default=None)
-    # The piece of work this turn goes on with (app.topics). None only for a turn that
+    # The piece of work this turn goes on with (app.todo.topics). None only for a turn that
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
@@ -496,10 +496,10 @@ class Attachment(Base):
     message_id: Mapped[str | None] = mapped_column(
         ForeignKey("messages.id"), default=None, index=True
     )
-    # A frame the page took of a video (`app.attachments.MAX_FRAMES` of each), and which.
+    # A frame the page took of a video (`app.workspace.attachments.MAX_FRAMES` of each), and which.
     frame_of: Mapped[str | None] = mapped_column(ForeignKey("attachments.id"), default=None)
     name: Mapped[str] = mapped_column(String(200))
-    # By its bytes, never its name (`app.attachments.KINDS`).
+    # By its bytes, never its name (`app.workspace.attachments.KINDS`).
     kind: Mapped[str] = mapped_column(String(12))
     mime: Mapped[str] = mapped_column(String(100))
     size: Mapped[int] = mapped_column(Integer)
@@ -607,7 +607,7 @@ class Command(Base):
     # DisposableOut`); None: nothing. Set by KOLONİ, never from a CLI's own words.
     disposable: Mapped[dict | None] = mapped_column(JSON, default=None)
     # 0173 (cards measured): the family of why its card was asked, as the gate saw it then
-    # (`app.cards.card_reason`); None: no card. Set by KOLONİ, never from an agent's words.
+    # (`app.shell.cards.card_reason`); None: no card. Set by KOLONİ, never from an agent's words.
     asked_reason: Mapped[str | None] = mapped_column(String(16), default=None)
     # When the user answered its card from the app's own page; None: no answer (none asked, or the
     # turn ended with it open).
@@ -726,7 +726,7 @@ class Agent(Base):
     # K-devam-butce: the steps it was given on top of its limits, told to go on with none
     # left (the user's Continue, the Lead's call), added up.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Why its model failed, from what the provider itself said (`app.limits.FAILURES`),
+    # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
     # and when the limit it ran into resets, where that was said. None for an agent that
     # did not fail there - stopped by KOLONİ's own rules, say - and from before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
@@ -763,24 +763,24 @@ class Agent(Base):
     continues_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # While its status is "blocked": the agent it waits for and the file that one holds
     # ({"agent_id", "agent_name", "path"}). None at every other time. Who holds what is
-    # kept in memory (`app.claims`); this is only what the waiting agent shows.
+    # kept in memory (`app.workspace.claims`); this is only what the waiting agent shows.
     waiting_for: Mapped[dict | None] = mapped_column(JSON, default=None)
     # While its status is "queued" because its provider is full ({"provider", "at_work",
     # "most"}); None at every other time (K-paralel-saglayici).
     queued_on: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Where it changes files, once it has changed one (`app.copies`): {"state": "own"} in
+    # Where it changes files, once it has changed one (`app.workspace.copies`): {"state": "own"} in
     # a working copy of its own, "parent" in the copy of the agent it works for; in the
     # project because that is too big to copy ("too_big") or could not be copied
     # ("failed"). None: in the project, like the lead.
     copy: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # The last of what was counted of its own tool calls (`app.signs`): {"kind", "count",
+    # The last of what was counted of its own tool calls (`app.toolbox.signs`): {"kind", "count",
     # "text"}. Kept once counted; None: nothing was.
     sign: Mapped[dict | None] = mapped_column(JSON, default=None)
     # When it last took a model step or a tool of its started or ended. None: neither yet.
     last_event_at: Mapped[datetime | None] = mapped_column(default=None)
     # It was stopped by a limit, a rule or a count of KOLONİ's own (a step or token limit,
     # a turn's budget, a trigger's permissions, the same failure 5 times unwatched): not
-    # a failure, in the track record (`app.record`). False for every agent before this.
+    # a failure, in the track record (`app.teams.record`). False for every agent before this.
     stopped_by_koloni: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The reasoning level its model steps were sent; None: none was (the model's own).
     effort: Mapped[str | None] = mapped_column(String(8), default=None)
@@ -807,16 +807,16 @@ class Agent(Base):
     # K-devir-0: for a sub-agent, how many reading or searching calls it made before its
     # first write (all of them, where it wrote nothing): KOLONİ's read_file / list_dir /
     # search / recall and a CLI's own reads as KOLONİ recorded them. None: not counted -
-    # a lead, or a CLI whose reads are not seen (`app.handoff.rediscovery`).
+    # a lead, or a CLI whose reads are not seen (`app.teams.handoff.rediscovery`).
     rediscovery: Mapped[int | None] = mapped_column(Integer, default=None)
     # L1: a sub-agent whose role writes finished with no file change on record
-    # (`app.ledger.changed_nothing`). None: not judged so - every other agent.
+    # (`app.checked.ledger.changed_nothing`). None: not judged so - every other agent.
     changed_nothing: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # K-devir-1: the ended agents of the project whose work its briefing carried ("Earlier
-    # on this", `app.handoff.earlier_on`): their ids. None: nothing was carried.
+    # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
     # K-skill-uyum: the skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`app.skills.split`). None: its role had none, or from before.
+    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # 27 / 93-C3: the CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
@@ -1237,7 +1237,7 @@ class Provider(Base):
     __tablename__ = "providers"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    kind: Mapped[str] = mapped_column(String(16))  # see app.providers.KINDS
+    kind: Mapped[str] = mapped_column(String(16))  # see app.llm.providers.KINDS
     base_url: Mapped[str | None] = mapped_column(Text, default=None)
     # Kept in plain text in the local database; never sent back to any client.
     api_key: Mapped[str | None] = mapped_column(Text, default=None)
@@ -1246,7 +1246,7 @@ class Provider(Base):
     # CLI kinds: "session" (one run per agent, tools over MCP) or "step" (one run per
     # model step). None for HTTP kinds.
     mode: Mapped[str | None] = mapped_column(String(8), default=None)
-    # What only this kind of provider has; see app.providers.check_options.
+    # What only this kind of provider has; see app.llm.providers.check_options.
     options: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The team guide. Agents may choose this provider for a sub-agent; what it is good
     # for, in the user's words; and the models the user counts as selectable on it,
@@ -1257,12 +1257,12 @@ class Provider(Base):
     # What KOLONİ learned sending a model an attachment (slice 85b): {model: {"image": true,
     # "video": false}} - taken, or refused. Not in `models`: the page saves those rows whole.
     tried_inputs: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Copilot on GitHub's plan: what its account offered when last asked (`app.copilot_offers`,
+    # Copilot on GitHub's plan: what its account offered when last asked (`app.llm.copilot_offers`,
     # `Limits._offered`) - {"models": [...], "tiers": [...]}. None: not asked yet.
     offers: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Never run with a model outside `models`, nor with none at all.
     only_listed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Switched off: nobody uses it (`app.providers.allowed`); its key and settings stay. A
+    # Switched off: nobody uses it (`app.llm.providers.allowed`); its key and settings stay. A
     # model of it is switched off by its row's "enabled".
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # The most agents at work on it at the same time, in the whole app. None: no limit.
@@ -1287,7 +1287,7 @@ class Category(Base):
     __tablename__ = "categories"
     key: Mapped[str] = mapped_column(String(40), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(40))
-    # One of `app.schemas.Colour`: each theme draws it its own way.
+    # One of `app.shapes.schemas.Colour`: each theme draws it its own way.
     colour: Mapped[str] = mapped_column(String(16))
     position: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -1309,7 +1309,7 @@ class Role(Base):
     # K-rol-model-sirasi: the models its agents are tried on first, in the user's order
     # ({"provider_id", "model_id"}); one not had now (past its limit, down, not to be picked)
     # is passed over for the next, and after them come the role's own model, then its tier
-    # (`app.team.would_run`). None or empty: none.
+    # (`app.teams.team.would_run`). None or empty: none.
     models: Mapped[list | None] = mapped_column(JSON, default=None)
     # Where the role has no model of its own: always the first model the user gave this tier
     # ("fast" | "balanced" | "strongest") among what may be picked for the role - the user's
@@ -1342,7 +1342,7 @@ class Role(Base):
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The skills (their names) its agents are given (`app.skills`).
+    # The skills (their names) its agents are given (`app.extensions.skills`).
     skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # K-bilgi: the knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
     # (its whole guide at each step); "map": where its guide is. Replaced whole, not changed in
@@ -1442,7 +1442,7 @@ class Team(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # Slice 63a. Its lead: a role of kind "lead" (`app.roles.LEAD_KIND`), made and deleted with
+    # Slice 63a. Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
     # it, in no list of roles; it is to run the team beside another one (84b), and runs nothing
     # yet. Off: the Lead always runs the team itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -1498,7 +1498,7 @@ class ConversationTeam(Base):
     # The Lead's reason for its pick; None for the user's.
     why: Mapped[str | None] = mapped_column(Text, default=None)
     position: Mapped[int] = mapped_column(Integer)
-    # Where its recipe's run is (slice 84b-2, `app.recipe_run`): its turn, its step, rounds
+    # Where its recipe's run is (slice 84b-2, `app.teams.recipe_run`): its turn, its step, rounds
     # back, the step's agents and how it stands. None: not run yet.
     state: Mapped[dict | None] = mapped_column(JSON, default=None)
 
@@ -1523,7 +1523,7 @@ class RoleTeam(Base):
     team_id: Mapped[str] = mapped_column(
         ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True
     )
-    # Its stage in that team; None only until `app.roles.place_in_stages` gives it one.
+    # Its stage in that team; None only until `app.teams.roles.place_in_stages` gives it one.
     stage_id: Mapped[str | None] = mapped_column(
         ForeignKey("team_stages.id", ondelete="SET NULL"), default=None
     )
@@ -1632,7 +1632,7 @@ class LimitReading(Base):
     Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
-    # `app.limits.account`, as JSON: the CLI's kind and its command, or a provider's id.
+    # `app.llm.limits.account`, as JSON: the CLI's kind and its command, or a provider's id.
     account: Mapped[str] = mapped_column(Text, primary_key=True)
     # The reading as it is shown, its times as ISO text; `read_at` apart.
     reading: Mapped[dict] = mapped_column(JSON)
@@ -1680,7 +1680,7 @@ class BacklogTask(Base):
     away_why: Mapped[str | None] = mapped_column(Text, default=None)
     # ☾ Away: the chat an agent proposed it in - ticked there in the Away panel. None: the user's.
     proposed_in: Mapped[str | None] = mapped_column(String(32), default=None)
-    # How it stands in its chat's queue (`app.backlog.go_on`): {"after": the ids of the tasks
+    # How it stands in its chat's queue (`app.todo.backlog.go_on`): {"after": the ids of the tasks
     # it waits for (the user's), "place": its place in the queue, "fix": why its fix round is
     # due, "fixed": it had it, "stuck": why it is blocked, "held": Stop everything cut its turn -
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON
@@ -1771,7 +1771,7 @@ class AwayRun(Base):
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
     # What tried a place kept out, refused: [{"task_id", "what"}].
     tried: Mapped[list] = mapped_column(JSON, default=list)
-    # What its chat had spent at Go away: not counted to its money (`app.away.spent`).
+    # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

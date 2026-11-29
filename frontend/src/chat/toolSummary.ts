@@ -2,7 +2,7 @@ import type { ToolCall } from '../api/types'
 import { ASIDE_CALL, PROOF_CALL } from '../canvas/checksNode'
 
 /**
- * How a web call was answered, from the first line of its result (app/web.py writes it):
+ * How a web call was answered, from the first line of its result (app/toolbox/web.py writes it):
  * which search answered - and that SearXNG did not, when the search fell back - or the
  * status and type a request came back with. Null for any other call, and for one that has
  * no answer: what is not known is not said.
@@ -42,7 +42,7 @@ type Named = Pick<ToolCall, 'name'> & { origin?: ToolCall['origin'] }
 
 /**
  * A call's tool as it is shown. A tool of an MCP server the user connected is on record as
- * `server__tool` (app/mcp_client.py) and shown as `server · tool`. A CLI's own tool (origin
+ * `server__tool` (app/extensions/mcp_client.py) and shown as `server · tool`. A CLI's own tool (origin
  * "cli") has a name of that CLI's making: it is left as it is here.
  */
 export function toolName(call: Named): string {
@@ -103,7 +103,7 @@ function argsOf(given: string): Args | null {
 /**
  * A question never put to the user, in words - why is its result: an ask_user KOLONİ refused (the user's message waits,
  * Take in's options, a team's lead in its recipe, nobody watching) or failed ("Ready for you", asked a third time), or
- * native Codex's own way to ask, declined (app/model_native.py `ASKS_USER`; what it holds is not measured, so not read).
+ * native Codex's own way to ask, declined (llm/model_native.py `ASKS_USER`; what it holds is not measured, so not read).
  * Null for any other call.
  */
 function notAsked(call: Summed, args: Args): string | null {

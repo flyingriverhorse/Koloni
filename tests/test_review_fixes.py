@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.agent import TRIMMED_TAIL, _trim_to_budget
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.main import asset_path
-from app.model_client import StepResult, ToolCallRequest
-from app.tools import ToolError, run_read_tool
+from app.toolbox.tools import ToolError, run_read_tool
 from app.workspace import Workspace
 from tests.test_chat_flow import start, start_in_mode, text
 

@@ -5,8 +5,8 @@ not in each line's result."""
 
 import pytest
 
-from app import parked
 from app.agent.risk_judge_mixin import MOST_PARTS, named_files
+from app.nights import parked
 from tests.test_agent_writes import write
 from tests.test_away_going_on import going_on_turn, morning
 from tests.test_away_park import run

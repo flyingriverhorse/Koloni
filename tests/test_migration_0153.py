@@ -8,7 +8,7 @@ from pathlib import Path
 
 from alembic import command
 
-from app.roles import LEAD_INSTRUCTIONS
+from app.teams.roles import LEAD_INSTRUCTIONS
 from tests.test_migration_0002 import _config
 from tests.test_migration_0106 import _role, _said
 

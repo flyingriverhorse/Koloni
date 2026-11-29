@@ -11,12 +11,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-import app.web
+import app.toolbox.web
 from app.agent.words import UNFINISHED
 from app.config import load_settings
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_session import ClaudeSessionClient
-from app.roles import BROWSER
+from app.teams.roles import BROWSER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
@@ -491,8 +491,8 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
         await asyncio.Event().wait()
 
     # (No test touches the network: the name and the request are stood in for.)
-    monkeypatch.setattr(app.web, "resolve", lambda host: ["93.184.216.34"])
-    monkeypatch.setattr(app.web, "raw", hangs)
+    monkeypatch.setattr(app.toolbox.web, "resolve", lambda host: ["93.184.216.34"])
+    monkeypatch.setattr(app.toolbox.web, "raw", hangs)
     client, provider, _ = session_app(
         [
             {"send": "http_request", "args": {"method": "GET", "url": "https://example.com/x"}},
@@ -684,10 +684,10 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
 def test_the_right_client_is_built_for_kind_and_mode(settings):
     from app.db.models import Provider
-    from app.model_cli import ClaudeCliClient
-    from app.model_native import CodexSessionClient
-    from app.model_session import ClaudeSessionClient as Session
-    from app.providers import Providers
+    from app.llm.model_cli import ClaudeCliClient
+    from app.llm.model_native import CodexSessionClient
+    from app.llm.model_session import ClaudeSessionClient as Session
+    from app.llm.providers import Providers
 
     providers = Providers(settings)
     cases = [

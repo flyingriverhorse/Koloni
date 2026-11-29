@@ -36,7 +36,7 @@ function tiersOf(role: Role, chat: Conversation | null): Tier[] {
  * it may open would run now (`/roles/models`, the server's `would_run`) - so the default counts only where a role
  * falls back to it -, the model a lead that follows the message asks, and each tier's first model a job may be given.
  * And each such role that could not run where it would (`cannot_run`), as the bar says it.
- * A role it may open: as app/roles.py `closed` says with no role named in the message - where the Orchestrator decides,
+ * A role it may open: as roles.py `closed` says with no role named in the message - where the Orchestrator decides,
  * any built-in role beside its picks; a team's lead as app/agent `_rows` opens one (beside another team, on).
  * shortcut: `closed`'s "Lead decides" rule against roles only in teams the Lead may not pick is not followed, nor a
  * recipe's step that holds the Orchestrator to its roles,

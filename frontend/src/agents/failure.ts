@@ -21,14 +21,14 @@ export function failureText(agent: Pick<Agent, 'failure' | 'failure_resets_at' |
   return why && `${agent.provider_name ?? 'Its provider'}: ${why}`
 }
 
-// A plan key's quota used up, as Alibaba's Token Plan words its 429 (as app/limits.py `_USED_UP` reads it); its plain
+// A plan key's quota used up, as Alibaba's Token Plan words its 429 (as llm/limits.py `_USED_UP` reads it); its plain
 // throttle is a 429 without them.
 const USED_UP = /insufficient_quota|token-plan quota has been exhausted/i
 // Where the user sees their plan's quota (24 Oct; the Token Plan is in Singapore alone, its docs say).
 // shortcut: the personal plan's page; a team plan's is not known - add it if one is used.
 export const ALIBABA_CONSOLE =
   'https://modelstudio.console.alibabacloud.com/ap-southeast-1/subscription/token-plan/personal'
-// Alibaba's own: a host of aliyuncs.com, as app/catalog.py `catalogue_of` knows its services.
+// Alibaba's own: a host of aliyuncs.com, as app/llm/catalog.py `catalogue_of` knows its services.
 const ALIBABA = /^https?:\/\/([^/?#@]*\.)?aliyuncs\.com([:/?#]|$)/i
 
 type Paid = Pick<Provider, 'plan' | 'base_url'>
@@ -62,7 +62,7 @@ export function nextStep(
     case 'empty_output':
       return 'Send the message again.'
   }
-  // shortcut: two errors known by their words (app/model_client.py, app/api/health.py); upgrade when the server says what kind an error is.
+  // shortcut: two errors known by their words (llm/model_client.py, app/api/health.py); upgrade when the server says what kind an error is.
   if (agent.error?.startsWith('model server unreachable'))
     return 'Check that the model server is running, or pick another model.'
   if (agent.error === 'no model provider is set up') return 'Add one on the Models page.'

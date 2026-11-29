@@ -22,7 +22,7 @@ from app.agent.away_branch_mixin import (
     WORDS_MOVED,
 )
 from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import (

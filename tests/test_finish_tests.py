@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from app import proof
-from app.finish_tests import command_of, did_not_start
+from app.checked import proof
+from app.checked.finish_tests import command_of, did_not_start
 
 
 def test_the_test_command_is_the_check_command_or_what_the_folder_shows(tmp_path):

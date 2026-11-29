@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-import app.model_native
-from app import cli_surface
-from app.model_agy import AgyClient
-from app.model_cli import CodexCliClient
-from app.model_native import ClaudeNativeClient, CodexNativeClient
-from app.model_session import ClaudeSessionClient
+import app.llm.model_native
+from app.llm import cli_surface
+from app.llm.model_agy import AgyClient
+from app.llm.model_cli import CodexCliClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, plan
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
@@ -157,7 +157,7 @@ def test_a_copilot_that_does_not_say_its_status_runs_the_old_way_and_its_card_sa
     monkeypatch,
     told,  # noqa: F811
 ):
-    monkeypatch.setattr(app.model_native, "VERSION_SECONDS", 1.0)  # (one that never says)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)  # (one that never says)
     client, provider = copilot_native([{"say": "done"}], **told)
     cid, run_id = start(client, project_dir, provider)
     run = wait_run(client, cid, run_id)["runs"][0]
@@ -194,7 +194,7 @@ def test_its_run_itself_asks_a_protocol_3_copilot_its_version_before_it_works_na
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell")
 def test_the_script_names_what_an_installed_cli_no_longer_has(tmp_path):
-    surface = json.loads((ROOT / "app" / "cli_surface.json").read_text("utf-8"))
+    surface = json.loads((ROOT / "app" / "llm" / "cli_surface.json").read_text("utf-8"))
     schema = tmp_path / "schema"
     schema.mkdir()
     (schema / "a.json").write_text(json.dumps(surface["codex"]["names"][1:]), encoding="utf-8")
@@ -236,7 +236,7 @@ def test_the_script_names_what_an_installed_cli_no_longer_has(tmp_path):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell and a .cmd stand-in")
 def test_the_script_asks_the_copilot_koloni_runs_and_searches_the_package_it_runs(tmp_path):
     # (No real CLI is run: each one is a stand-in, Copilot a .cmd that says 1.0.115.)
-    surface = json.loads((ROOT / "app" / "cli_surface.json").read_text("utf-8"))
+    surface = json.loads((ROOT / "app" / "llm" / "cli_surface.json").read_text("utf-8"))
     names = surface["copilot"]["names"]
     seen = tmp_path / "seen.txt"
     copilot = tmp_path / "copilot.cmd"
@@ -306,7 +306,7 @@ def test_its_run_refuses_a_protocol_3_copilot_that_does_not_say_its_version_in_t
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)
-    monkeypatch.setattr(app.model_native, "VERSION_SECONDS", 1.0)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)
     client, provider = copilot_native([{"say": "done"}], version="1.0.105", status_hang=True)
     cid, run_id = start(client, project_dir, provider)
     run = wait_run(client, cid, run_id)["runs"][0]

@@ -6,7 +6,6 @@ while anything of it is at work, and only from the app's own page."""
 from sqlalchemy import select
 from sqlalchemy import text as sql
 
-from app import attachments, knowledge, knows
 from app.db.models import (
     Agent,
     AwayRun,
@@ -19,6 +18,8 @@ from app.db.models import (
     Role,
     Run,
 )
+from app.memory import knowledge, knows
+from app.workspace import attachments
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, turn

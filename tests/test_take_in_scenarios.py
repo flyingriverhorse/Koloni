@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from app.commands import BASETEMP
+from app.shell.commands import BASETEMP
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402
@@ -446,7 +446,7 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again
 
 def guessed(monkeypatch, project_dir):
     """KOLONİ's guess of the project's test command (`RUNS`) - none of the user's on its map."""
-    from app import proof
+    from app.checked import proof
 
     monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: RUNS)
 
@@ -691,7 +691,7 @@ def test_a_new_file_git_ignores_is_a_row_not_offered_and_its_copy_is_not_kept(
     make_client, wait_run, project_dir, tmp_path
 ):
     # B-189 (live): a generated data/clean.csv in .gitignore was taken in, and two teams' clashed.
-    from app import copies
+    from app.workspace import copies
     from tests.test_copy_scenarios import one
 
     (project_dir / ".gitignore").write_text("*.log" + chr(10), encoding="utf-8")

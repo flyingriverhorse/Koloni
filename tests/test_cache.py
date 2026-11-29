@@ -16,7 +16,7 @@ from alembic import command
 
 from app.api.usage import _cost, _Sum
 from app.db.models import Price
-from app.model_cli import ClaudeCliClient, CodexCliClient
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient
 from tests.test_agy_agent import STREAMS, agy_app, translator  # noqa: F401  (a fixture)
 from tests.test_agy_agent import result as agy_result
 from tests.test_agy_agent import start as start_agy
@@ -220,7 +220,7 @@ def test_the_cache_columns_are_added_and_taken_away_again(tmp_path):
 
 @pytest.mark.anyio
 async def test_what_is_sent_with_one_step_only_is_never_marked_but_what_is_before_it():
-    from app.model_client import Transient
+    from app.llm.model_client import Transient
     from tests.test_cache_scenarios import MARK, marked, sent
     from tests.test_model_anthropic import HISTORY
 
@@ -245,8 +245,8 @@ async def test_what_is_sent_with_one_step_only_is_never_marked_but_what_is_befor
 
 
 def test_a_bool_is_never_counted_as_a_token():
-    from app.model_cli import _input_tokens
-    from app.model_native import ClaudeNativeClient
+    from app.llm.model_cli import _input_tokens
+    from app.llm.model_native import ClaudeNativeClient
 
     assert _input_tokens({"input_tokens": 5, "cache_read_input_tokens": True}) == 5
     assert _input_tokens({"input_tokens": True}) is None

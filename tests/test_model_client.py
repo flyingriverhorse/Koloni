@@ -3,7 +3,7 @@ import json
 import httpx2
 import pytest
 
-from app.model_client import (
+from app.llm.model_client import (
     REACH_CONNECT,
     ModelUnavailable,
     OpenAICompatClient,

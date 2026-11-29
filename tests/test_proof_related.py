@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from app import proof
-from app.proof_related import related
+from app.checked import proof
+from app.checked.proof_related import related
 
 
 def made(root, *files):

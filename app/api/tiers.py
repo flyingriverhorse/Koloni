@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Provider
-from app.providers import TIERS, list_providers
-from app.schemas import TiersIn, TiersOut
+from app.llm.providers import TIERS, list_providers
+from app.shapes.schemas import TiersIn, TiersOut
 
 router = APIRouter(prefix="/api/tiers", tags=["providers"])
 
@@ -29,7 +29,7 @@ def tiers(providers: list[Provider]) -> dict[str, list[dict]]:
                             "provider_id": provider.id,
                             "provider_name": provider.name,
                             "model": m["name"],
-                            # As the team guide has it (app.team.guide): passed over when off, or
+                            # As the team guide has it (team.guide): passed over when off, or
                             # when
                             # it, or its provider, is switched off.
                             "agents": provider.for_agents

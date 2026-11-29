@@ -15,9 +15,9 @@ import json
 from types import SimpleNamespace
 
 from app.agent import AgentRunner
-from app.board import FOR_TEAM, PUSHED, pushed
 from app.db.models import BoardPost
-from app.team import quoted
+from app.teams.board import FOR_TEAM, PUSHED, pushed
+from app.teams.team import quoted
 from tests.conftest import Gate
 from tests.test_board import calls_named, post, posted
 from tests.test_chat_flow import text

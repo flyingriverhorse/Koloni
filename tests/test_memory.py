@@ -16,7 +16,6 @@ from alembic import command
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app import handoff
 from app import memory as kept
 from app.agent import (
     ASK_NOT_REPORT,
@@ -31,12 +30,13 @@ from app.agent.context_mixin import ASKED_IN_WORDS
 from app.agent.words import NEAR_TESTS, PROOF_LEAD, RUN_CHECKS_LEAD
 from app.config import load_settings
 from app.db.models import Memory, Project
+from app.llm.model_native import CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_native import CodexNativeClient
-from app.model_session import ClaudeSessionClient
-from app.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
-from app.tools import OPENED_TOGETHER, SERVING_TOOLS
-from app.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
+from app.teams import handoff
+from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
+from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
+from app.toolbox.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -1649,13 +1649,13 @@ def test_migration_0016_and_back(tmp_path):
 
 def test_every_role_has_the_memory_tools_and_they_are_no_work():
     from app.agent import COLLABORATION_TOOLS, NOT_WORK
-    from app.roles import ALL_TOOLS, BUILTIN_ROLES
+    from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 
     assert ALL_TOOLS[-2:] == NEW_TOOLS and COLLABORATION_TOOLS[-2:] == NEW_TOOLS
     assert set(NEW_TOOLS) <= NOT_WORK
     for name, spec in BUILTIN_ROLES.items():
         assert spec.tools[-2:] == NEW_TOOLS, name
-    from app.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
+    from app.toolbox.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
 
     assert list(REMEMBER_SCHEMA["function"]["parameters"]["properties"]) == [
         "text",

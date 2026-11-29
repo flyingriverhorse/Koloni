@@ -5,8 +5,8 @@ A fake model and a scripted executor (none of its runs may start)."""
 
 import pytest
 
-from app import proof
 from app.agent import review_mixin, stronger_mixin
+from app.checked import proof
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import former, teams_of

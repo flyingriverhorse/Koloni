@@ -387,7 +387,7 @@ export function Report({ state, agent, short = false }: { state: ConvState; agen
   )
 }
 
-/** L1: a role that writes, done with no file changed on KOLONİ's record (app/ledger.py `changed_nothing`) - said over its report. */
+/** L1: a role that writes, done with no file changed on KOLONİ's record (ledger.py `changed_nothing`) - said over its report. */
 function NoChange() {
   return (
     <p>

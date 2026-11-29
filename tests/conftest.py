@@ -12,8 +12,8 @@ import pytest
 import app.main
 from app.config import Settings, load_settings
 from app.db.session import upgrade_db
+from app.llm.model_client import ModelUnavailable
 from app.main import create_app
-from app.model_client import ModelUnavailable
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 
@@ -86,7 +86,7 @@ def no_secret_variable_of_this_machine(request, monkeypatch):
     """This machine's secret variables (a CLI's own session token, say) are not a test's: a
     command's result names those held back from it (slice 103). A test that needs one sets
     it. Not in a live test: the real CLIs sign in by theirs."""
-    from app.commands import held_back
+    from app.shell.commands import held_back
 
     if request.node.get_closest_marker("live"):
         return
@@ -98,7 +98,7 @@ def no_secret_variable_of_this_machine(request, monkeypatch):
 def user_data_of_the_test(tmp_path, monkeypatch):
     """Where working copies go when the runtime root is inside a repository: a folder of
     the test's, never this machine's per-user data folder."""
-    from app import copies
+    from app.workspace import copies
 
     monkeypatch.setattr(copies, "_user_data", lambda: tmp_path / "user-data")
 
@@ -107,7 +107,7 @@ def user_data_of_the_test(tmp_path, monkeypatch):
 def no_search_is_waited_for(monkeypatch):
     """A built-in search that was told to wait in one test is not left alone in the next:
     that wait is kept for the whole process (`app.web`)."""
-    from app import web
+    from app.toolbox import web
 
     monkeypatch.setattr(web, "_ddg_waits_until", 0.0)
 
@@ -360,7 +360,7 @@ def end_check_where_it_fits(request, monkeypatch):
     # 0.1.10: Pages and A test for the change are off unless ticked - where they are tested, on as
     # before (their own tests tick nothing: `test_checked_defaults` says what a project has).
     if kept := [kind for kind, on in (("ui", PAGES_ON), ("test", ASK_ON)) if module in on]:
-        from app import proof
+        from app.checked import proof
 
         unticked = tuple(kind for kind in proof.OFF_UNLESS_TICKED if kind not in kept)
         monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", unticked)
@@ -382,7 +382,7 @@ def end_check_where_it_fits(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def no_catalogue_of_the_users(monkeypatch, tmp_path):
     """A catalog.local.json the user keeps in the checkout is not a test's."""
-    from app import catalog
+    from app.llm import catalog
 
     monkeypatch.setattr(catalog, "LOCAL", tmp_path / "no-catalog.local.json")
 
@@ -393,7 +393,7 @@ def google_is_never_reached(monkeypatch):
     no sound; a test that needs another answer puts in its own."""
     import httpx2
 
-    from app import speech
+    from app.toolbox import speech
 
     answer = httpx2.MockTransport(lambda request: httpx2.Response(200, json={"models": []}))
     monkeypatch.setattr(speech, "_transport", answer)
@@ -406,7 +406,7 @@ def models_dev_is_never_reached(monkeypatch):
     own."""
     import httpx2
 
-    from app import models_dev
+    from app.llm import models_dev
 
     def refused(request):
         raise httpx2.ConnectError("a test reached models.dev without standing it in")
@@ -418,7 +418,7 @@ def models_dev_is_never_reached(monkeypatch):
 def registries_and_osv_are_never_reached(monkeypatch):
     """npm, PyPI and osv.dev (slice 92) are refused here, never asked, and osv.dev's answers
     are not kept from one test to the next; a test that needs an answer puts in its own."""
-    from app import package_look
+    from app.extensions import package_look
 
     def refused(url, limit, body=None):
         raise AssertionError(f"a test reached {url} without standing it in")
@@ -431,21 +431,21 @@ def registries_and_osv_are_never_reached(monkeypatch):
 def claude_is_never_run_to_read_its_limits(monkeypatch):
     """Read now's short Claude Code turn would start the real claude: a test that wants it
     stands it in. Not a ModelUnavailable, which a Read now would take for a failed reading."""
-    import app.limits
+    import app.llm.limits
 
     async def refused(executable, timeout, home=None):
-        raise AssertionError("a test reached app.limits.claude_turn without standing it in")
+        raise AssertionError("a test reached app.llm.limits.claude_turn without standing it in")
 
-    monkeypatch.setattr(app.limits, "claude_turn", refused)
+    monkeypatch.setattr(app.llm.limits, "claude_turn", refused)
 
     # Nor the real agy or Copilot, which a look at their limits reads in the background, nor
     # Copilot asked whether it is signed in (a provider's check): not known, as unstarted.
     async def unread(*args):
         raise ModelUnavailable("a test reached agy's or Copilot's quota without standing it in")
 
-    monkeypatch.setattr(app.limits, "agy_quota", unread)
-    monkeypatch.setattr(app.limits, "copilot_quota", unread)
-    monkeypatch.setattr(app.limits, "copilot_signed_in", unread)
+    monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
+    monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)
+    monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)
 
 
 @pytest.fixture

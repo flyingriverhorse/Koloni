@@ -12,8 +12,8 @@ from app.agent import AgentRunner, message_modes, talk_mixin
 from app.agent.message_modes import AS_REPLY, LEFT_AT_WORK, LEFT_NOW, NOT_TAKEN_UP
 from app.agent.talk_mixin import MESSAGE_WENT, SENT_WHILE_IT_WORKS
 from app.db.models import ChannelMessage
-from app.delivery import TAKEN, UNKNOWN
-from app.tools import ToolError
+from app.llm.delivery import TAKEN, UNKNOWN
+from app.toolbox.tools import ToolError
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in, tool_result
 from tests.test_chat_flow import text

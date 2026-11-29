@@ -2,7 +2,7 @@
  * Topics: going on with the same piece of work. A topic is the turns of a conversation
  * that go on with one thing; inside it an agent of an earlier turn can be gone on with.
  *
- * The rules here are the server's (`app/topics.py`), read off the same records: which
+ * The rules here are the server's (`app/todo/topics.py`), read off the same records: which
  * topic a message goes on with, which turn of its topic a turn is, and which agents an
  * agent goes on from. Everything is a pure function of the conversation's state.
  */

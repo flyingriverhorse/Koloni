@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.test_chat_flow import start, start_in_mode, text
 
@@ -393,7 +393,7 @@ def test_a_deletion_or_a_typo_not_found_is_no_edit_already_made(make_client, wai
 
 
 def test_a_loose_match_over_a_long_run_of_spaces_is_quick(tmp_path):
-    from app.tools import ToolError, plan_write
+    from app.toolbox.tools import ToolError, plan_write
     from app.workspace import Workspace
 
     (tmp_path / "wide.txt").write_bytes(b" " * 50_000 + b"y\n")
@@ -408,7 +408,7 @@ def test_a_loose_match_over_a_long_run_of_spaces_is_quick(tmp_path):
 
 
 def test_a_file_larger_than_a_write_is_not_edited(tmp_path):
-    from app.tools import ToolError, plan_write
+    from app.toolbox.tools import ToolError, plan_write
     from app.workspace import Workspace
 
     (tmp_path / "big.txt").write_bytes(b"a" * (2**20 + 1))
@@ -424,7 +424,7 @@ def test_a_file_larger_than_a_write_is_not_edited(tmp_path):
 
 
 def test_new_lines_end_as_the_line_they_are_on_and_a_whole_write_as_most_lines_did(tmp_path):
-    from app.tools import plan_write
+    from app.toolbox.tools import plan_write
     from app.workspace import Workspace
 
     ws = Workspace(tmp_path)
@@ -540,7 +540,7 @@ def test_the_whole_diff_of_too_large_a_file_is_refused(make_client, project_dir)
 
 
 def test_misses_on_one_file_are_counted_by_any_spelling_of_it():
-    from app.signs import Counts
+    from app.toolbox.signs import Counts
 
     counts = Counts()
     said = [

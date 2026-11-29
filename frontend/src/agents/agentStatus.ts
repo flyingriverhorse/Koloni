@@ -1,6 +1,6 @@
 import type { Agent, Team } from '../api/types'
 
-/** K-isimler: what the screen calls the chat's top agent; its role and record stay "Lead" (app/roles.py `title_of`). */
+/** K-isimler: what the screen calls the chat's top agent; its role and record stay "Lead" (roles.py `title_of`). */
 export const ORCHESTRATOR = 'Orchestrator'
 
 /**

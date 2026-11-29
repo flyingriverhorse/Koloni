@@ -16,12 +16,14 @@ import pytest
 from alembic import command as alembic
 from sqlalchemy import select
 
-from app import command_runner, copies, git
+from app import git
 from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines
 from app.config import load_settings
 from app.db.models import FileChange, Merge, ToolCall
 from app.main import create_app
-from app.schemas import MergeCommitOut
+from app.shapes.schemas import MergeCommitOut
+from app.shell import command_runner
+from app.workspace import copies
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
@@ -789,8 +791,7 @@ def test_a_file_one_side_deleted_is_asked_about_whole(
         if there:
             assert lines(project_dir) == with_(two="TWO-agent")
     else:
-        # the project's is kept - also where that is no file: nothing is taken, and the
-        # copy is done with, not kept
+        # the project's stays (even as no file): nothing is taken; the copy is done with, not kept
         assert there is (deleted_by == "the agent")
         assert merge["status"] == "discarded" and merge["kept_in"] is None
         assert of(merge)["state"] == "refused" and "user chose" in of(merge)["note"]
@@ -1106,8 +1107,7 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
         timeout=LONG,
     )
     assert snap["merges"][0]["check"]["state"] == "running"
-    # while it runs nothing waits for a decision: Apply is refused, not queued - Discard
-    # too - and each is told what it is that they wait for
+    # while it runs Apply and Discard are refused, not queued: each is told what they wait for
     for decision in ("approve", "reject"):
         refused = client.post(f"/api/merges/{merge['id']}/{decision}")
         assert refused.status_code == 409
@@ -1250,8 +1250,8 @@ def test_a_commit_is_not_named_by_koloni_s_words_written_as_the_users(
 ):
     # (The review of B-160: a night job tried again is a turn on "KOLONİ: the last try of this job
     # failed (...)", written as the user's - the commit is named by the chat's title, a backlog task's.)
-    from app import away
     from app.db.models import Conversation
+    from app.nights import away
 
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)

@@ -6,12 +6,12 @@ import json
 
 import pytest
 
-from app import catalog
 from app.config import load_settings
 from app.db.models import Provider
-from app.model_native import CopilotNativeClient
-from app.model_session import CopilotSessionClient
-from app.providers import Providers
+from app.llm import catalog
+from app.llm.model_native import CopilotNativeClient
+from app.llm.model_session import CopilotSessionClient
+from app.llm.providers import Providers
 from tests.test_copilot_agent import FAKE, HEADLESS
 from tests.test_copilot_signin import plan, run_once
 

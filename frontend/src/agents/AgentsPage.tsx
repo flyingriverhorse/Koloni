@@ -344,7 +344,7 @@ export function AgentsPage({
       {
         ...EMPTY,
         name,
-        // (The server knows these words: app/knows.py EXPERT_DESCRIPTION, kept in step.)
+        // (The server knows these words: app/memory/knows.py EXPERT_DESCRIPTION, kept in step.)
         description: `Knows ${knowledge.topic}: answers from its sources, advises and reads only.`,
         tools: EXPERT_TOOLS,
         // (An expert advises: a category of planning where there is one.)

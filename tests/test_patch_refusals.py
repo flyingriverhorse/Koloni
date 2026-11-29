@@ -5,7 +5,7 @@ handlers were split by groups of fields (C901), to hold the split to what they d
 import pytest
 
 import app.git
-import app.web
+import app.toolbox.web
 from app.db.models import SPAWN, Conversation
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
@@ -199,7 +199,7 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
 
 
 def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch):
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     monkeypatch.setattr(app.git, "pr_ready", lambda root: ("owner/repo", None))
     (tmp_path / "other").mkdir()
     sent = {
@@ -331,7 +331,7 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing, monkeypatch):
     folder, not_there = missing
-    monkeypatch.setattr(app.web, "has_desktop", lambda: False)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: False)
     monkeypatch.setattr(app.git, "pr_ready", lambda root: (None, "gh is not here"))
     url = f"/api/projects/{pid}"
     docker, teams = (
@@ -360,14 +360,14 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
     assert answer(client, url, {"read_in": [folder], **pull}) == not_there
     assert answer(client, url, pull) == NO_PR
     assert answer(client, url, {**pull, **desktop}) == NO_PR
-    assert answer(client, url, desktop) == (422, app.web.NO_DESKTOP)
-    assert answer(client, url, {**desktop, **links}) == (422, app.web.NO_DESKTOP)
+    assert answer(client, url, desktop) == (422, app.toolbox.web.NO_DESKTOP)
+    assert answer(client, url, {**desktop, **links}) == (422, app.toolbox.web.NO_DESKTOP)
     assert answer(client, url, links) == LINKS
     assert answer(client, url, {"memory_links": ["nope"], **search}) == LINKS
     assert answer(client, url, {**search, **day}) == address("search_url")
     assert answer(client, url, day) == DAY_NOTE
     # (As the project is after the change: with somewhere to send it, the time is kept.)
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     status, out = answer(client, url, {**day, **desktop})
     assert (status, out["day_note_at"]) == (200, "09:00")
     assert answer(client, url, {"notify_desktop": False}) == DAY_NOTE

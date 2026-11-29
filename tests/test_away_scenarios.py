@@ -11,11 +11,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-import app.web
-from app import away
+import app.toolbox.web
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, Run, now
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
+from app.nights import away
 from tests.test_agent_writes import edit
 from tests.test_backlog_auto import tasks, until
 from tests.test_chat_flow import text
@@ -378,8 +378,8 @@ def test_one_notification_once_every_task_was_looked_at_and_none_at_im_back(
     make_client, wait_run, project_dir, monkeypatch
 ):
     shown = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append(said))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
     client, _model, pid, cid, run_id = evening(
         make_client, project_dir, [text("one done"), text("two done")], notify_desktop=True
     )
@@ -1047,7 +1047,7 @@ def test_the_spend_limit_counts_only_what_was_spent_after_go_away_and_cuts_the_c
 ):
     import json
 
-    from app.model_client import StepResult, ToolCallRequest
+    from app.llm.model_client import StepResult, ToolCallRequest
     from tests.conftest import Gate
 
     def big(id):

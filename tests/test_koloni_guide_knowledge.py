@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from app import knowledge
+from app.memory import knowledge
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import learn as learned_by

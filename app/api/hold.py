@@ -15,12 +15,13 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import away, backlog
 from app.agent import TERMINAL, announce
 from app.api.deps import get_session, require_own_origin
 from app.api.runs import stop
 from app.db.models import AwayRun, BacklogTask, Conversation, Flag, Project, Run, now
-from app.schemas import HoldOut
+from app.nights import away
+from app.shapes.schemas import HoldOut
+from app.todo import backlog
 
 router = APIRouter(prefix="/api", tags=["hold"])
 OWN = [Depends(require_own_origin)]

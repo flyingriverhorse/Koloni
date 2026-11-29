@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from app import web
+from app.toolbox import web
 from tests.test_web import DDG, PUBLIC, Net, hops, run
 
 # --- a page cannot hold a thread, nor end the run -----------------------------------------
@@ -366,7 +366,7 @@ def test_the_anthropic_api_is_the_last_way_and_is_not_said_where_there_is_none(m
 
 
 def test_the_api_way_asks_each_anthropic_provider_and_says_why_none_answered(monkeypatch):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     class Client:
         def __init__(self, found):

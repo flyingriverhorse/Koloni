@@ -6,11 +6,11 @@ import { money } from '../usage/cost'
 import { titleOf } from './agentStatus'
 import type { RoleChange } from './RolePanel'
 
-/** A row of the record says how its models did only from this many jobs (app/record.py SCORED_FROM). */
+/** A row of the record says how its models did only from this many jobs (app/teams/record.py SCORED_FROM). */
 export const ENOUGH_JOBS = 5
 
 /**
- * What a role lacks of what a skill's `allowed-tools` asks (app/skills.py `lacking`): a group none of whose tools it
+ * What a role lacks of what a skill's `allowed-tools` asks (skills.py `lacking`): a group none of whose tools it
  * has on - one switched off on the Tools page is not had - and an MCP server it is not given, or one switched off
  * (`serversOff`, as skills_mixin `_skill_split` has it).
  */
@@ -30,7 +30,7 @@ export function lacking(
 }
 
 /**
- * Why a skill is not given to a role's agents, in the words the server keeps on the agent (app/skills.py `split`);
+ * Why a skill is not given to a role's agents, in the words the server keeps on the agent (skills.py `split`);
  * null: it can be.
  * shortcut: a model that makes no tool calls is said on the spawn card only (the role's model is known when its agent
  * starts); say it here too if a role is seen with such a model of its own.

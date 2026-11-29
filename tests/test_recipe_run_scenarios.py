@@ -33,7 +33,7 @@ import pytest
 from app.agent import recover_interrupted
 from app.db.models import ConversationTeam, Team
 from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write

@@ -15,9 +15,9 @@ import time
 
 import pytest
 
-import app.web
-from app import browser
+import app.toolbox.web
 from app.db.models import AllowedWeb
+from app.toolbox import browser
 from app.workspace import Workspace
 from tests.test_browser import FAKE, REAL, _calls, chrome_waits, closed_server  # noqa: F401
 from tests.test_chat_flow import text
@@ -57,7 +57,7 @@ PUBLIC, INSIDE_IP = "93.184.216.34", "192.168.1.1"
 @pytest.fixture(autouse=True)
 def names(monkeypatch):
     monkeypatch.setattr(
-        app.web, "resolve", lambda host: [INSIDE_IP if host.startswith("lan.") else PUBLIC]
+        app.toolbox.web, "resolve", lambda host: [INSIDE_IP if host.startswith("lan.") else PUBLIC]
     )
 
 

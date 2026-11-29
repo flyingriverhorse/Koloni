@@ -26,9 +26,9 @@ from typing import TYPE_CHECKING
 
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Message
-from app.delivery import TAKEN, UNKNOWN
-from app.team import quoted
-from app.tools import ToolError
+from app.llm.delivery import TAKEN, UNKNOWN
+from app.teams.team import quoted
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

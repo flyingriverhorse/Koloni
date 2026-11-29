@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 
 import pytest
 
-if importlib.util.find_spec("app.views") is None:
+if importlib.util.find_spec("app.workspace.views") is None:
     pytest.skip("slice 39 is not built yet", allow_module_level=True)  # written before the code
 
 from tests.test_agent_writes import wait_status, write  # noqa: E402

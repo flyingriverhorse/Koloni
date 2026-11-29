@@ -9,7 +9,7 @@ from alembic import command
 from sqlalchemy.orm import Session
 
 from app.db.session import make_engine
-from app.roles import find_agent_role, list_roles
+from app.teams.roles import find_agent_role, list_roles
 from tests.test_migration_0002 import _config
 
 AT = "2026-10-25 10:00:00"

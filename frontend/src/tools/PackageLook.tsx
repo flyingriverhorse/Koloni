@@ -15,7 +15,7 @@ const listed = (items: string[]) =>
   items.length > 0 ? <span className="mono">{items.join(', ')}</span> : <span className="muted">none seen</span>
 
 /**
- * What code says outright, read as text and never run (slice 92, app/package_look.py scan): what it may
+ * What code says outright, read as text and never run (slice 92, app/extensions/package_look.py scan): what it may
  * reach, the programs, addresses and variables it names, and where it hides what it does. Never that it is
  * safe: what was seen, and what could not be.
  */

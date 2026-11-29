@@ -34,10 +34,10 @@ import json
 
 import pytest
 
-if importlib.util.find_spec("app.models_dev") is None:
+if importlib.util.find_spec("app.llm.models_dev") is None:
     pytest.skip("slice 59c is not built yet", allow_module_level=True)  # written before the code
 
-from app import models_dev  # noqa: E402
+from app.llm import models_dev  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -159,7 +159,7 @@ def test_a_server_on_this_machine_is_in_no_services_catalogue(snapshot, quiet, c
     local = add(client, kind="openai_compat", base_url="http://127.0.0.1:8080/v1")
     # (Its own server is not asked here - a llama-server of the user's may be on 8080: what
     # llama-server says is pinned below.)
-    from app.model_client import ModelInfo, OpenAICompatClient
+    from app.llm.model_client import ModelInfo, OpenAICompatClient
 
     async def unknown(self):
         return ModelInfo("acme-chat", True)
@@ -337,7 +337,7 @@ def test_a_bad_answer_changes_nothing(snapshot, client, monkeypatch):
 async def test_llama_server_that_takes_levels_offers_them_and_off():
     import httpx2
 
-    from app.model_client import OpenAICompatClient
+    from app.llm.model_client import OpenAICompatClient
 
     sent = []
 

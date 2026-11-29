@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import select, update
 
-from app import injection
 from app.db.models import Event, now
+from app.judge import injection
 from tests.test_chat_flow import text
 from tests.test_mcp_scenarios import LONG, give, server
 from tests.test_spawn import begin, call, spawn, step

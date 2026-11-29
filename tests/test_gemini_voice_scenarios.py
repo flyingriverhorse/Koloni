@@ -19,10 +19,10 @@ import importlib.util
 
 import pytest
 
-if importlib.util.find_spec("app.speech") is None:
+if importlib.util.find_spec("app.toolbox.speech") is None:
     pytest.skip("slice 32e is not built yet", allow_module_level=True)  # written before the code
 
-import app.speech as speech  # noqa: E402
+import app.toolbox.speech as speech  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 KEY = "AIza-test-key-0123456789"

@@ -16,19 +16,19 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 
-from app.attachments import MAX_BYTES
 from app.db.models import Attachment, FileChange, Provider
-from app.model_anthropic import to_anthropic
-from app.model_cli import ClaudeCliClient, CodexCliClient
-from app.model_client import (
+from app.llm.model_anthropic import to_anthropic
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient
+from app.llm.model_client import (
     ModelUnavailable,
     OpenAICompatClient,
     StepResult,
     ToolCallRequest,
     with_files,
 )
-from app.model_native import ClaudeNativeClient, CodexNativeClient
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.workspace.attachments import MAX_BYTES
 from tests.test_attachments import EXE, MP4, PNG, attach
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began
@@ -149,7 +149,7 @@ def test_a_size_refusal_goes_again_as_words_and_is_learned_as_nothing(
         [ModelUnavailable("model server returned 400: image exceeds 5 MB maximum"), text("ok")],
     )
     provider = seeing(client, cid)
-    from app import attachments
+    from app.workspace import attachments
 
     monkeypatch.setattr(attachments, "MAX_SENT", 20)
     shot = attach(client, cid, "shot.png", PNG[:12]).json()
@@ -425,8 +425,8 @@ def test_a_cli_lead_is_shown_the_picture_and_its_card_says_whose_model_saw_it(
     and its prompt names no file of KOLONİ's store. A CLI with no way to take one (Copilot) is
     told so, never "your model is not known to see". Each card says what became of it."""
     from app.config import load_settings
+    from app.llm.model_cli import build_step_prompt
     from app.main import create_app
-    from app.model_cli import build_step_prompt
     from tests.fakes import ScriptedModel
     from tests.keyed import TestClient
 
@@ -691,7 +691,7 @@ def test_claude_code_is_sent_no_picture_whose_base64_would_pass_anthropic_s_limi
 ):
     """It has no retry without its pictures in a session or natively: one that would be
     refused for its size is not sent at all."""
-    from app import attachments
+    from app.workspace import attachments
     from tests.fakes import ScriptedModel
 
     monkeypatch.setattr(attachments, "MAX_SENT", 40)  # PNG is 32 B: under it, its base64 not

@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from sqlalchemy import select
 
-import app.web
+import app.toolbox.web
 from app.api.usage import money
 from app.db.models import Agent, Run
 from tests.test_chat_flow import text
@@ -34,7 +34,7 @@ def test_the_tokens_of_a_search_the_api_made_are_the_searching_agents(
     client, model, pid, cid = began(
         make_client, project_dir, [step(search(), i=5, o=2), text("done", 9, 3)]
     )
-    monkeypatch.setattr(app.web, "apis", lambda: [api])  # after the app, which sets its own
+    monkeypatch.setattr(app.toolbox.web, "apis", lambda: [api])  # after the app, which sets its own
     run = turn(client, wait_run, cid)
     assert run["status"] == "completed"
     (row,) = usage(client, project_id=pid)["by_model"]
@@ -56,7 +56,7 @@ def test_a_search_that_found_nothing_was_paid_for_all_the_same(
     client, model, pid, cid = began(
         make_client, project_dir, [step(search(), i=5, o=2), text("done", 9, 3)]
     )
-    monkeypatch.setattr(app.web, "apis", lambda: [api])
+    monkeypatch.setattr(app.toolbox.web, "apis", lambda: [api])
     turn(client, wait_run, cid)
     (row,) = usage(client, project_id=pid)["by_model"]
     assert (row["input_tokens"], row["output_tokens"]) == (64, 9)
@@ -118,7 +118,7 @@ def test_a_cli_that_waited_its_turn_is_held_to_what_the_one_before_it_reported(
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    from app import copies
+    from app.workspace import copies
     from tests.test_native_agent import _roles_on
     from tests.test_native_agent import start as start_native
 

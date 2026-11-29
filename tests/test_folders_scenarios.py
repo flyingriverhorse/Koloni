@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from app.schemas import ProjectOut
+from app.shapes.schemas import ProjectOut
 
 if "read_in" not in ProjectOut.model_fields:
     pytest.skip("slice 75 is not built yet", allow_module_level=True)  # written before the code

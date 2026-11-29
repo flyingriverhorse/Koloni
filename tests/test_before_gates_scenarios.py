@@ -5,8 +5,8 @@ of the turn's own still keeps the look off: test_proof_review_scenarios
 
 import pytest
 
-from app import proof
 from app.agent import before_mixin
+from app.checked import proof
 from tests.conftest import TERMINAL
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text

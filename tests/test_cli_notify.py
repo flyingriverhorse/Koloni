@@ -2,7 +2,7 @@
 KOLONİ's bridge, held to the same rules as an API model's: only where the project has somewhere to
 send it, at its limit."""
 
-import app.web
+import app.toolbox.web
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 
@@ -46,8 +46,8 @@ def test_codex_notifies_the_desktop(
     monkeypatch,
 ):
     shown = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said: shown.append(said))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
     client, provider, _ = native_app(
         [
             *[{"koloni": "notify", "args": {"message": f"step {n}"}} for n in range(7)],
@@ -55,7 +55,7 @@ def test_codex_notifies_the_desktop(
         ]
     )
     # (6 an hour here, not a minute: a slow runner's seven calls stay in one window)
-    client.app.state.runner._toasts = app.web.Rate(6, 3600.0)
+    client.app.state.runner._toasts = app.toolbox.web.Rate(6, 3600.0)
     _pid, cid, run_id = start(client, project_dir, provider, {"notify_desktop": True})
     snap = wait_run(client, cid, run_id, 60.0)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

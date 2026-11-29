@@ -117,7 +117,7 @@ test('the chat’s model panel shows Copilot’s routing and saves it on its Mod
   expect(screen.queryByLabelText('Routing')).not.toBeInTheDocument()
 })
 
-// As Copilot 1.0.114's models.list said the user's account on 24 Nov 2026 (app/copilot_offers.py keeps it so).
+// As Copilot 1.0.114's models.list said the user's account on 24 Nov 2026 (app/llm/copilot_offers.py keeps it so).
 const NOT_ON_PLAN = "This tier is not available for the user's Copilot plan."
 const offers: NonNullable<Provider['offers']> = {
   models: [],

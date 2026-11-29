@@ -12,7 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import knowledge, web
+from app.memory import knowledge
+from app.toolbox import web
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
     EXPERT,

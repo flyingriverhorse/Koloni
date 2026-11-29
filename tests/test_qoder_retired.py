@@ -9,8 +9,8 @@ from alembic import command
 
 from app.config import load_settings
 from app.db.models import Provider
+from app.llm.providers import RETIRED, SwitchedOff, allowed, is_on
 from app.main import create_app
-from app.providers import RETIRED, SwitchedOff, allowed, is_on
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text

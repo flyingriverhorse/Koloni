@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from app.schemas import MessageOut
+from app.shapes.schemas import MessageOut
 
 if "spoken" not in MessageOut.model_fields:  # written before the code
     pytest.skip("slice 32a is not built yet", allow_module_level=True)

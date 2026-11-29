@@ -19,12 +19,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import git, handoff
+from app import git
 from app.agent import branch_held
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.git_models import GitDiscard
 from app.db.models import Project
-from app.schemas_git import (
+from app.shapes.schemas_git import (
     GitCommitIn,
     GitCommitOut,
     GitCommitRowOut,
@@ -42,6 +42,7 @@ from app.schemas_git import (
     GitStateOut,
     GitSyncOut,
 )
+from app.teams import handoff
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
 

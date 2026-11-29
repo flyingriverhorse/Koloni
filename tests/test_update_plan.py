@@ -4,7 +4,7 @@ offered to the Orchestrator of an API model only, never to its agents."""
 
 import time
 
-from app.tools_at_work import PLAN_SHOWN
+from app.toolbox.tools_at_work import PLAN_SHOWN
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

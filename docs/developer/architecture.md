@@ -13,31 +13,37 @@ SQLite, and runs agents as asyncio tasks.
   database, tidies it, marks work that was cut off as interrupted, seeds the built-in roles and the first
   providers, and sets the page key. It serves the built page from `frontend/dist` on the same origin.
   FastAPI's own docs pages are switched off.
+- **`config.py`** holds the settings, **`events.py`** the event bus behind the page's live updates, and
+  **`backup.py`** the whole of KOLONİ in one `.zip` and back. These four stay at the root of `app/`.
 - **`api/`**: the HTTP routes, all under `/api`.
 - **`agent/`**: the agent runner. `AgentRunner` runs one turn per asyncio task. It is split into mixins
   (spawning sub-agents, cards and approvals, memory, limits, discussions, work while you're away and more); the
   package docstring lists them.
-- **Model clients**: `model_client.py` (OpenAI-compatible), `model_anthropic.py` (the Anthropic Messages
-  API), `model_cli.py` (a CLI as one step per model step), `model_session.py` (a CLI session whose only
-  tools are KOLONİ's, over MCP), `model_native.py` (a CLI with its own tools), `model_agy.py` (agy).
-  `providers.py` chooses which one runs a role.
 - **`db/`** and **`alembic/`**: SQLAlchemy models and migrations. The database is backed up before a
   migration.
-- **`workspace.py`**: file access confined to the project folder and the folders the user opens.
-- **`copies.py`**: each sub-agent works in its own copy, outside the project; its changes come back by a
-  three-way merge.
 - **`git/`**: running git - a file merged line by line, your commits, and a team's branch and
   worktree, made from a snapshot of your folder.
-- **`commands.py`**, **`command_runner.py`**, **`executors/`**: which commands ask, and running them on
-  this machine or in Docker. **`judge.py`**: Full auto's check of your words (Check what I said first);
-  **`disposable.py`**: whether a delete is disposable.
-- **`backlog.py`**: To-do's tasks and a chat's queue of them (Do in chat), their fix rounds and the
-  Scout's follow-up tasks. **`stories.py`**: stories (and the goals over them, hidden since 0.1.10), a story's topic and its notebook.
-- **`away.py`**: ☾ Away, the To-do tasks worked through while you are away.
-- **`cli_surface.py`**: the version and protocol of each CLI KOLONİ runs, and whether it was measured.
-- **`clock.py`**: the app's clock: it looks at each night while you are away, and sends the day's summary.
-- **`mcp_client.py`**: the client for the user's MCP servers. **`mcp_bridge.py`**: the small program a CLI
-  starts as its MCP server, which relays to KOLONİ's own tools.
+- **`executors/`**: running a command on this machine or in Docker.
+
+The rest of `app/` is in twelve packages, by what the code is for. A module keeps its own name in its
+package: `app/shell/commands.py` is imported as `from app.shell import commands`. In `judge/`, `memory/` and
+`workspace/` the module the package is named after is the package's own `__init__.py`, so
+`from app import judge` reads the judge as before.
+
+| Package | What it is for | Main modules |
+|---|---|---|
+| `llm/` | Talking to models and CLIs. The API clients, the CLI drivers, which provider runs a role, the catalogue of models and what a plan has left. | `model_client.py` (OpenAI-compatible), `model_anthropic.py` (the Anthropic Messages API), `model_cli.py` (a CLI as one step per model step), `model_session.py` (a CLI session whose only tools are KOLONİ's, over MCP), `model_native.py` (a CLI with its own tools), `model_agy.py` (agy), `providers.py` (which one runs a role), `cli_surface.py` (the version and protocol of each CLI KOLONİ runs, and whether it was measured), `mcp_bridge.py` (the small program a CLI starts as its MCP server, which relays to KOLONİ's own tools), `limits.py` |
+| `shell/` | Shell commands: which ones ask, why a card is asked, running one, and the checks on deletes and secrets. | `commands.py`, `command_runner.py`, `cards.py`, `disposable.py` (whether a delete is disposable) |
+| `judge/` | Full auto's judges and what goes on record of your words. The package itself is the check of your words (Check what I said first). | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
+| `checked/` | The checked finish: the changed files' kinds, the tests, code style, CI and coverage, and the agents' `run_checks` and `wait_for_ci`. | `proof.py`, `proof_kinds.py`, `ledger.py`, `ci_commands.py`, `ci_checks.py` |
+| `nights/` | ☾ Away: the To-do tasks worked through while you are away, a job's own branch, parked cards, and the app's clock, which looks at each night and sends the day's summary. | `away.py`, `away_branch.py`, `clock.py`, `parked.py`, `decisions.py` |
+| `todo/` | To-do: the tasks and a chat's queue of them (Do in chat), their fix rounds and the Scout's follow-up tasks; stories, a story's topic and its notebook. | `backlog.py`, `stories.py`, `topics.py` |
+| `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier turns. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
+| `teams/` | Roles, teams and recipes, and the work between agents: hand-offs, the shared board, discussions and each role's record. | `roles.py`, `team.py`, `recipes.py`, `recipe_run.py`, `handoff.py` |
+| `extensions/` | What you add to the agents: your MCP servers, with KOLONİ as their client, and skills. | `mcp_client.py`, `skills.py`, `package_look.py` |
+| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works in its own copy outside the project, and its changes come back by a three-way merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
+| `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams, and what an agent waits on. | `tools.py`, `browser.py`, `web.py`, `diagram.py` |
+| `shapes/` | The API's request and answer shapes (pydantic), and `serialize`, which turns a row into JSON. | `schemas.py`, `serialize.py` |
 
 ## Frontend (`frontend/`)
 

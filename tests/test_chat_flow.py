@@ -3,7 +3,7 @@ import json
 from sqlalchemy import select
 
 from app.db.models import Agent
-from app.model_client import ModelUnavailable, StepResult
+from app.llm.model_client import ModelUnavailable, StepResult
 
 
 def text(content, i=5, o=3):
@@ -143,8 +143,8 @@ def test_a_short_failure_of_a_real_client_is_asked_again_through_the_agent(
 ):
     import httpx2
 
-    from app.model_anthropic import AnthropicClient
-    from app.model_client import OpenAICompatClient
+    from app.llm.model_anthropic import AnthropicClient
+    from app.llm.model_client import OpenAICompatClient
     from tests.test_model_anthropic import events
 
     answered = 'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n'
@@ -225,7 +225,7 @@ def test_which_failures_are_short():
 
     import httpx2
 
-    from app.model_client import OpenAICompatClient
+    from app.llm.model_client import OpenAICompatClient
 
     def failing(response):
         async def step():

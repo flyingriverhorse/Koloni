@@ -10,11 +10,12 @@ from datetime import datetime
 import httpx2
 from alembic import command
 
-from app import injection, model_client, providers
 from app.db.models import FileChange, Provider
-from app.model_client import OpenAICompatClient
-from app.providers import most_at_once
-from app.schemas import ProviderOut
+from app.judge import injection
+from app.llm import model_client, providers
+from app.llm.model_client import OpenAICompatClient
+from app.llm.providers import most_at_once
+from app.shapes.schemas import ProviderOut
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -1008,7 +1009,7 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
     # Tester, whose report nobody was waiting for: the turn ended and cut it. Here the Lead's
     # wait for its Coder is lost on the way (as nothing waited for that Tester).
     from app.agent.words import TURN_ANSWERED
-    from app.tools import ToolError
+    from app.toolbox.tools import ToolError
 
     a = Gate()
     answer = tmp_path / "answer"

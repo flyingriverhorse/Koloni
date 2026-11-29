@@ -11,10 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.limits
+import app.llm.limits
 from app.agent.tiers_mixin import TiersMixin
 from app.api.providers import ADD_FIRST, NONE_LISTED
-from app.copilot_offers import (
+from app.db.models import Provider
+from app.llm.copilot_offers import (
     LISTED_REFUSED,
     NO_PREMIUM,
     NOT_LISTED,
@@ -24,11 +25,10 @@ from app.copilot_offers import (
     premium_none,
     switched,
 )
-from app.db.models import Provider
-from app.limits import CHAT, PREMIUM, Limits, account, at_limit, copilot_quota, of_copilot
-from app.model_client import ModelUnavailable
-from app.model_session import CopilotSessionClient
-from app.providers import list_providers
+from app.llm.limits import CHAT, PREMIUM, Limits, account, at_limit, copilot_quota, of_copilot
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_session import CopilotSessionClient
+from app.llm.providers import list_providers
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 FAKE_COPILOT = [sys.executable, str(Path(__file__).with_name("fake_copilot_headless.py"))]
@@ -241,7 +241,7 @@ async def test_one_headless_start_says_the_quota_and_what_the_account_offers(tmp
 @pytest.mark.parametrize("refusal", [{"models_error": "no"}, {"models_hang": True}])
 async def test_a_list_it_will_not_give_leaves_the_quota_read(tmp_path, monkeypatch, refusal):
     plan(tmp_path, monkeypatch, quota=MEASURED_QUOTA, **refusal)
-    monkeypatch.setattr(app.limits, "ALSO_SECONDS", 1.0)  # (one that never answers)
+    monkeypatch.setattr(app.llm.limits, "ALSO_SECONDS", 1.0)  # (one that never answers)
     told = await copilot_quota(None, None, 20, launcher=FAKE_COPILOT)
     assert told["listed"] is None and told["quotaSnapshots"]["chat"]["entitlementRequests"] == 200
 
@@ -260,7 +260,7 @@ def stand_in(monkeypatch, answers: list) -> list:
             raise told
         return told
 
-    monkeypatch.setattr(app.limits, "copilot_quota", answer)
+    monkeypatch.setattr(app.llm.limits, "copilot_quota", answer)
     return asked
 
 
@@ -323,8 +323,8 @@ def test_the_account_is_asked_at_most_once_in_ten_minutes_and_its_rows_follow_it
     # changed (a window open on it shows its rows anew).
     limits = client.app.state.providers.limits
     of = account(Provider(kind="copilot_cli"))
-    limits._tried[of] -= app.limits.AUTO_EVERY + 1
-    limits._listed[of] -= app.limits.AUTO_EVERY + 1
+    limits._tried[of] -= app.llm.limits.AUTO_EVERY + 1
+    limits._listed[of] -= app.llm.limits.AUTO_EVERY + 1
     again = offers_of_api(client, made["id"])
     assert len(asked) == 2 and again["offers"]["models"] == ["gpt-6-luna"]
     assert again["models"][0] == {**shown["models"][0], "enabled": None, "off_why": None}
@@ -461,8 +461,8 @@ async def test_native_turns_telling_the_quota_do_not_keep_the_list_from_being_re
     await limits.refresh(provider)
     provider.offers = OFFERS
     of = account(provider)
-    limits._listed[of] -= app.limits.AUTO_EVERY + 60  # (its list read 11 minutes ago)
-    limits._tried[of] -= app.limits.AUTO_EVERY + 60
+    limits._listed[of] -= app.llm.limits.AUTO_EVERY + 60  # (its list read 11 minutes ago)
+    limits._tried[of] -= app.llm.limits.AUTO_EVERY + 60
     limits.copilot_said(of, MEASURED_QUOTA)  # a native turn's quota, just now
     reading = limits.refresh(provider)
     assert reading is not None
@@ -497,7 +497,7 @@ def test_opening_the_model_panel_or_the_models_page_asks_no_account(client, monk
         signed.append(args)
         return True
 
-    monkeypatch.setattr(app.limits, "copilot_signed_in", signed_in)
+    monkeypatch.setattr(app.llm.limits, "copilot_signed_in", signed_in)
     rows = [{"name": "gpt-6-luna"}, {"name": "auto", "routing": "fast"}]
     made = client.post(
         "/api/providers",

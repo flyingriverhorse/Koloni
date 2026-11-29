@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-import app.web
+import app.toolbox.web
 from app.events import EventBus
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
@@ -53,8 +53,8 @@ def test_a_page_says_whether_it_looks_at_its_chat_only_from_kolonis_own_page(mak
 @pytest.fixture
 def shown(monkeypatch):
     said: list = []
-    monkeypatch.setattr(app.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.web, "desktop", lambda title, said_: said.append(said_))
+    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
+    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said_: said.append(said_))
     return said
 
 

@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-import app.limits
-import app.model_native
+import app.llm.limits
+import app.llm.model_native
 from app.db.models import Provider
-from app.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
-from app.model_client import ModelUnavailable  # conftest stands both in once a test starts)
+from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
+from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.anyio
@@ -103,7 +103,7 @@ def plan(tmp_path, monkeypatch, variable, **more) -> Path:
 
 
 def test_agys_groups_are_its_windows_each_a_week():
-    shown = app.limits.of_agy(AGY_QUOTA, NOW)
+    shown = app.llm.limits.of_agy(AGY_QUOTA, NOW)
     assert shown["read_at"] == NOW and shown["credits"] is None and shown["plan"] is None
     assert shown["windows"] == [
         {
@@ -121,11 +121,11 @@ def test_agys_groups_are_its_windows_each_a_week():
             "stale": False,
         },
     ]
-    assert "unknown" in app.limits.of_agy({"status": "SUCCESS"}, NOW)
+    assert "unknown" in app.llm.limits.of_agy({"status": "SUCCESS"}, NOW)
 
 
 def test_copilots_premium_requests_are_a_window_and_the_unlimited_are_passed_over():
-    shown = app.limits.of_copilot(COPILOT_QUOTA, NOW)
+    shown = app.llm.limits.of_copilot(COPILOT_QUOTA, NOW)
     # (Its chat requests were unlimited then: no window. A limited one is: test_copilot_offers.)
     assert shown["windows"] == [
         {
@@ -144,7 +144,7 @@ def test_copilots_premium_requests_are_a_window_and_the_unlimited_are_passed_ove
             "premium_interactions": {"isUnlimitedEntitlement": True, "remainingPercentage": 100}
         }
     }
-    assert "unknown" in app.limits.of_copilot(unlimited, NOW)
+    assert "unknown" in app.llm.limits.of_copilot(unlimited, NOW)
 
 
 @pytest.mark.parametrize("given", [NOW, NOW + timedelta(minutes=2), NOW - timedelta(days=1)])
@@ -154,7 +154,7 @@ def test_a_copilot_reset_at_the_time_of_reading_or_before_is_not_known(given):
     told["quotaSnapshots"]["premium_interactions"]["resetDate"] = given.isoformat(
         timespec="milliseconds"
     ).replace("+00:00", "Z")
-    (window,) = app.limits.of_copilot(told, NOW)["windows"]
+    (window,) = app.llm.limits.of_copilot(told, NOW)["windows"]
     assert window["resets_at"] is None and window["used_percent"] == 90.2
     assert not window["stale"]
 
@@ -170,7 +170,7 @@ async def test_agy_is_asked_its_quota_in_a_home_of_koloni_s_without_the_users_se
     monkeypatch.setenv("ANTIGRAVITY_HOME", "not for agy")
     homes = tmp_path / "agy-home"
     told = await agy_quota(None, homes, 20, launcher=FAKE_AGY)
-    assert app.limits.of_agy(told, NOW)["windows"][0]["used_percent"] == 7.84
+    assert app.llm.limits.of_agy(told, NOW)["windows"][0]["used_percent"] == 7.84
     seen = json.loads(record.read_text("utf-8"))
     # A list argv: "/quota" as it was written, never a path a shell made of it.
     assert seen["argv"] == ["-p", "/quota", "--output-format", "json"]
@@ -196,7 +196,7 @@ async def test_copilot_is_asked_its_quota_after_a_ping_and_no_session_is_made(
     record = plan(tmp_path, monkeypatch, "FAKE_CLI_PLAN", quota=COPILOT_QUOTA)
     monkeypatch.setenv("COPILOT_GITHUB_TOKEN", "the user's own")
     told = await copilot_quota(None, "gho_provider", 20, launcher=FAKE_COPILOT)
-    assert app.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
+    assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
     # Whose account it is never leaves the reader.
     assert "someone" not in json.dumps(told)
     seen = json.loads(record.read_text("utf-8"))
@@ -223,7 +223,7 @@ async def test_a_copilot_without_a_token_reads_its_quota_by_the_users_own_sign_i
     monkeypatch.setenv("COPILOT_GITHUB_TOKEN", "the user's own")
     monkeypatch.setenv("GH_TOKEN", "ghp_the_users_own")
     told = await copilot_quota(None, None, 20, launcher=FAKE_COPILOT)
-    assert app.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
+    assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
     seen = json.loads(record.read_text("utf-8"))
     # KOLONİ's empty home and no token: Copilot signs in by gh's login itself.
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["github_tokens"] == []
@@ -248,8 +248,8 @@ def stand_ins(monkeypatch, given: list) -> list:
             told = AGY_QUOTA if kind == "agy" else COPILOT_QUOTA
         return told
 
-    monkeypatch.setattr(app.limits, "agy_quota", lambda *a: answer("agy", *a))
-    monkeypatch.setattr(app.limits, "copilot_quota", lambda *a: answer("copilot", *a))
+    monkeypatch.setattr(app.llm.limits, "agy_quota", lambda *a: answer("agy", *a))
+    monkeypatch.setattr(app.llm.limits, "copilot_quota", lambda *a: answer("copilot", *a))
     return asked
 
 
@@ -281,18 +281,18 @@ async def test_looking_reads_in_the_background_at_most_once_in_ten_minutes(monke
     held = asyncio.Event()
     asked = stand_ins(monkeypatch, [held, ModelUnavailable("offline"), AGY_QUOTA])
     limits = Limits()
-    assert limits.last(AGY) == {"unknown": app.limits.NOT_READ}
+    assert limits.last(AGY) == {"unknown": app.llm.limits.NOT_READ}
     limits.refresh(AGY)
     limits.refresh(AGY)  # one is being read: no second
     await asyncio.sleep(0)
-    assert asked == ["agy"] and limits.last(AGY) == {"unknown": app.limits.NOT_READ}
+    assert asked == ["agy"] and limits.last(AGY) == {"unknown": app.llm.limits.NOT_READ}
     held.set()
     await asyncio.sleep(0.05)
     assert limits.last(AGY)["windows"][0]["used_percent"] == 7.84
     limits.refresh(AGY)
     assert asked == ["agy"]  # read just now
     # Ten minutes on, it is read again; a failure is not tried again on every look.
-    limits._tried[account(AGY)] -= app.limits.AUTO_EVERY + 1
+    limits._tried[account(AGY)] -= app.llm.limits.AUTO_EVERY + 1
     limits.refresh(AGY)
     await asyncio.sleep(0.05)
     assert limits.last(AGY)["failed"] == "offline" and asked == ["agy", "agy"]
@@ -305,7 +305,7 @@ async def test_a_reading_restored_from_before_a_restart_is_not_read_again_within
 ):
     asked = stand_ins(monkeypatch, [AGY_QUOTA])
     limits = Limits()
-    fresh = app.limits.of_agy(AGY_QUOTA, datetime.now(UTC) - timedelta(minutes=3))
+    fresh = app.llm.limits.of_agy(AGY_QUOTA, datetime.now(UTC) - timedelta(minutes=3))
     limits._keep(account(AGY), fresh)
     limits.refresh(AGY)
     assert asked == []
@@ -327,8 +327,8 @@ async def test_only_agy_and_a_signed_in_copilot_are_read_in_the_background(monke
     on_server = Provider(
         id="s", name="Copilot local", kind="copilot_cli", base_url="http://127.0.0.1:8080/v1"
     )
-    assert limits.last(on_server) == {"unknown": app.limits.NO_PLAN}
-    assert await limits.read(on_server) == {"unknown": app.limits.NO_PLAN}
+    assert limits.last(on_server) == {"unknown": app.llm.limits.NO_PLAN}
+    assert await limits.read(on_server) == {"unknown": app.llm.limits.NO_PLAN}
 
 
 def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, monkeypatch):
@@ -343,7 +343,7 @@ def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, mon
         "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", "api_key": "gho_provider"}
     ).json()["id"]
     first = client.get(f"/api/providers/{agy}/limits").json()
-    assert first["unknown"] == app.limits.NOT_READ
+    assert first["unknown"] == app.llm.limits.NOT_READ
     deadline = time.monotonic() + 5
     while not (shown := client.get(f"/api/providers/{agy}/limits").json())["windows"]:
         assert time.monotonic() < deadline
@@ -407,17 +407,17 @@ def test_a_native_copilot_says_its_quota_and_no_other_copilot_is_started(
 def test_a_native_copilot_that_will_not_say_its_quota_runs_all_the_same(
     copilot_native, wait_run, project_dir, monkeypatch, refusal
 ):  # noqa: F811
-    monkeypatch.setattr(app.model_native, "QUOTA_SECONDS", 0.5)  # (one that never answers)
+    monkeypatch.setattr(app.llm.model_native, "QUOTA_SECONDS", 0.5)  # (one that never answers)
     client, provider, limits = wired(copilot_native, **refusal)
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert "quota_asked" in copilot_native.record()
-    assert limits.last(ON_GITHUB) == {"unknown": app.limits.NOT_READ}
+    assert limits.last(ON_GITHUB) == {"unknown": app.llm.limits.NOT_READ}
 
 
 def test_only_a_native_copilot_on_githubs_plan_keeps_what_its_client_says(settings):
-    from app.providers import Providers
+    from app.llm.providers import Providers
 
     providers = Providers(settings)
     native = providers._build(Provider(id="p1", name="x", kind="copilot_cli", mode="native"), None)
@@ -436,6 +436,6 @@ async def test_a_reading_a_native_run_kept_while_copilot_was_asked_is_not_marked
         limits.copilot_said(account(COPILOT), COPILOT_QUOTA)  # a native run's, as it is asked
         raise ModelUnavailable("Copilot ended without saying what is left of its plan")
 
-    monkeypatch.setattr(app.limits, "copilot_quota", meanwhile)
+    monkeypatch.setattr(app.llm.limits, "copilot_quota", meanwhile)
     shown = await limits.read(COPILOT)
     assert "failed" not in shown and shown["windows"][0]["used_percent"] == 90.2

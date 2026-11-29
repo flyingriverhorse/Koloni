@@ -7,8 +7,8 @@ import sqlite3
 
 from alembic import command
 
-from app import roles
 from app.db.session import make_engine, make_session_factory
+from app.teams import roles
 from tests.test_chat_teams_scenarios import FORMER
 from tests.test_migration_0002 import _config
 from tests.test_migration_0109 import _role

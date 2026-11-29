@@ -12,15 +12,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import catalog, models_dev
 from app.agent import STARTED_AGAIN, AgentRunner, _LeadTurn, _sends_again, _summary_after
 from app.agent.loop_mixin import FULL_AGAIN, FULL_AGAIN_DO, NOTHING_LEFT, refused_for_size
 from app.config import load_settings
+from app.llm import catalog, models_dev
+from app.llm.model_cli import RESULT_TEXT, CliStepClient
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import ClaudeNativeClient
+from app.llm.providers import ask_once
 from app.main import create_app
-from app.model_cli import RESULT_TEXT, CliStepClient
-from app.model_client import ModelUnavailable
-from app.model_native import ClaudeNativeClient
-from app.providers import ask_once
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
