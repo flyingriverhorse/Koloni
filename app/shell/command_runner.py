@@ -54,6 +54,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.commands import ANSI as _ANSI
+from app.shell.disposable import allow_such_deletes
 from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
 from app.workspace import Workspace, project_map
 
@@ -1365,7 +1366,7 @@ class CommandRunner:
                 self._add_rule(cid, rule)
                 self._always.add(command_id)
             elif word == "disposable":
-                self._allow_disposable(cid, command_id)
+                allow_such_deletes(self._factory, cid, command_id)
             # A yes is on record the moment it is given - "approved", not the user's to decide a
             # second time - whether or not anything is waited for before the command runs: a place
             # for its agent, or its start (a container, a working copy). And where its agent has to
@@ -1406,17 +1407,6 @@ class CommandRunner:
             except IntegrityError:  # the rule is already there
                 session.rollback()
         self.emit_rules(cid)
-
-    def _allow_disposable(self, cid: str, command_id: str) -> None:
-        """ "Allow such deletes in this project" on a disposable delete's card: the project's own
-        switch on (`Project.disposable_deletes`), from now on - only from a row KOLONİ found
-        disposable (the API takes the word on no other)."""
-        with self._factory() as session:
-            if session.get_one(Command, command_id).disposable is None:
-                return
-            project_id = session.get_one(Conversation, cid).project_id
-            session.get_one(Project, project_id).disposable_deletes = True
-            session.commit()
 
     def emit_rules(self, cid: str) -> None:
         with self._factory() as session:
