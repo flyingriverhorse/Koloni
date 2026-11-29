@@ -134,17 +134,22 @@ def root_off(project: Project) -> bool:
 
 
 def test_runs(
-    project: Project, found: dict | None = None, changed: Iterable[str] = (), empty: bool = False
+    project: Project, found: dict | None = None, changed: Iterable[str] = (), also: str = ""
 ) -> list[TestRun]:
     """Slice 3b: the project's test runs - the one list every check that runs them reads. The CI
     lines the user approved, alone, where the workflows stand (their hash) and none changed in this
-    turn (`changed`, its paths); else the user's command for each part of the map (`test_commands`;
-    a part whose folder is gone, none) and, for each other folder, the one kept with the project
-    (`test_found.saved`: the map part's spelling where `found`, the map, has one). A root set to
-    "no test" and a kept "no tests" yield none (`empty`: those as runs of "", for the end gate's
-    question). Blocking: reads the workflow files."""
+    turn (`changed`, its paths) - `also` "own" (R3, the Reviewer: the user's own lines), their map
+    commands beside -; else the user's command for each part of the map (`test_commands`; a part
+    whose folder is gone, none) and, for each other folder, the one kept with the project
+    (`test_found.saved`: the map part's spelling where `found` has one). A root set to "no test" and
+    a kept "no tests" yield none (`also` "empty": runs of "", the end gate's question). Blocking."""
     root = Path(project.root_path)
     approved = (project.ci_commands or {}).get("approved") or {}
+    runs = [
+        TestRun(line, folder, True)
+        for part, line in (project.test_commands or {}).items()
+        if line and test_found.inside(root, folder := part.removeprefix("./").rstrip("/") or ".")
+    ]
     workflows = (one.replace("\\", "/").startswith(f"{ci_commands.WORKFLOWS}/") for one in changed)
     ci = [
         TestRun(one["command"], one["cwd"], True, ci=True)
@@ -153,17 +158,12 @@ def test_runs(
     ]
     mark = ci and not any(workflows) and ci_commands.fingerprint(root)
     if mark and mark != ci_commands.NONE and approved.get("hash") == mark:  # (as `_ci_runs`)
-        return ci
-    runs = [
-        TestRun(line, folder, True)
-        for part, line in (project.test_commands or {}).items()
-        if line and test_found.inside(root, folder := part.removeprefix("./").rstrip("/") or ".")
-    ]
+        return (runs if also == "own" else []) + ci
     ran = {test_found.folder_key(run.cwd) for run in runs}
     return runs + [
         TestRun(one.get("command") or "", at, False, named=one.get("from") == "orchestrator")
         for at, one in test_found.saved(project.tests_found, root_off(project), found).items()
-        if test_found.folder_key(at) not in ran and (one.get("command") or empty)
+        if test_found.folder_key(at) not in ran and (one.get("command") or also == "empty")
     ]
 
 

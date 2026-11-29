@@ -84,7 +84,7 @@ class FoundMixin:
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
             root, yours = project.root_path, set(project.test_commands or {})
         paths = [one.path for one in held.changes]
-        runs = await asyncio.to_thread(self._test_runs, ctx, found, paths, True)
+        runs = await asyncio.to_thread(self._test_runs, ctx, found, paths, "empty")
         await self._ci_runs(ctx, held, root)  # (S8: what of the project's CI is said)
         if any(run.ci for run in runs):
             return runs
@@ -262,17 +262,17 @@ class FoundMixin:
         ctx: Ctx,
         found: dict | None = None,
         changed: list[str] | None = None,
-        empty: bool = False,
+        also: str = "",
     ) -> list[TestRun]:
         """`proof.test_runs` of the chat's project, as this turn has it (`changed`: its paths;
-        None, its changes on record). Blocking: called in a thread."""
+        None, its changes on record; `also` as its own). Blocking: called in a thread."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
             if changed is None:
                 changed = ledger.kept_paths(session, ctx.run_id)
-            return proof.test_runs(project, found, changed, empty)
+            return proof.test_runs(project, found, changed, also)
 
     def _ci_offered(self: "AgentRunner", ctx: Ctx, offered: dict) -> None:
         """The project's offer, now: what Run these may approve - only by its own name."""

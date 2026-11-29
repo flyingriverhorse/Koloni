@@ -165,11 +165,30 @@ def test_the_one_list_of_test_runs(tmp_path, shape, tests, kept, ci, changed, fo
     assert [tuple(one) for one in got] == runs, shape
 
 
+def test_where_the_ci_lines_stand_your_own_command_is_still_your_own(tmp_path):
+    # (the coordinator, slice 3b: what runs is the CI's lines alone - but approving them takes no
+    # leave away: R3 and the Reviewer read the user's map command beside them, "own")
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    approved = {"approved": {"hash": proof.ci_commands.fingerprint(tmp_path), "commands": CI}}
+    project = _project(tmp_path, {"./": "make check"}, {"api": NAMED}, approved)
+    yours, lint, test = (
+        proof.TestRun("make check", ".", True),
+        proof.TestRun("ruff check .", ".", True, ci=True),
+        proof.TestRun("pytest -q", ".", True, ci=True),
+    )
+    assert proof.test_runs(project) == [lint, test]
+    assert proof.test_runs(project, also="own") == [yours, lint, test]
+    project.ci_commands = None  # (no CI standing: "own" is the list itself)
+    named = proof.TestRun("make test", "api", False, named=True)
+    assert proof.test_runs(project) == proof.test_runs(project, also="own") == [yours, named]
+
+
 def test_the_end_gates_list_holds_a_kept_no_tests_as_a_run_of_nothing(tmp_path):
     # (its question reads those: the root's "no tests" stops it; a part's covers that part)
     project = _project(tmp_path, {"web/": "npm test"}, {".": NONE, "web": NONE, "api": NONE})
     (tmp_path / "web").mkdir()
-    assert proof.test_runs(project, None, (), empty=True) == [
+    assert proof.test_runs(project, None, (), also="empty") == [
         proof.TestRun("npm test", "web", True),
         proof.TestRun("", ".", False, named=True),
         proof.TestRun("", "api", False, named=True),

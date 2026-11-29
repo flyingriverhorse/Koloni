@@ -979,9 +979,9 @@ def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_
 
 def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, project_dir):
     """Decision 6's sources, each in its folder - the one list's that are the user's own (slice
-    3b, `proof.test_runs`): the CI lines approved while their workflows stand (not one not
-    plain), alone - else a part's own test -, never a line the Orchestrator named (slice 3a); and
-    a line that is not plain is never named for the Reviewer to run."""
+    3b, `proof.test_runs`, "own"): a part's own test, a CI line approved while its workflows stand
+    (not one not plain) - never a line the Orchestrator named (slice 3a) - and a line that is not
+    plain is never named for the Reviewer to run."""
     from types import SimpleNamespace
 
     from app.checked import ci_commands
@@ -1008,7 +1008,10 @@ def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, proj
         }
         session.commit()
     runner, ctx = client.app.state.runner, SimpleNamespace(cid=cid, run_id="none")
-    assert client.portal.call(runner._approved_tests, ctx) == [("ruff check .", ".")]
+    assert client.portal.call(runner._approved_tests, ctx) == [
+        ("npm test", "web"),
+        ("ruff check .", "."),
+    ]
 
     def runs(line, cwd="."):
         planned = plan_command(Workspace(project_dir), {"command": line, "cwd": cwd})
@@ -1017,11 +1020,11 @@ def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, proj
         except ToolError as refused:
             return str(refused)
 
+    assert runs("npm test", "web") is True
     assert runs("ruff check .") is True and runs("git diff") is True
-    # (the CI's lines stand alone, as at the end check: the part's own test is none now - said)
-    refused = runs("npm test", "web")
+    refused = runs("npm test")  # (not in its part's folder)
     assert refused.startswith("npm test is not available"), refused
-    assert '"ruff check ." in .' in refused and "pytest -q" not in refused
+    assert '"npm test" in web' in refused and "pytest -q" not in refused
     assert "npm ci" not in refused  # (not plain: it would be refused again)
     assert runs("pytest -q", "api").startswith("pytest -q is not available")
     # (a read `CommandRunner.run` asks at every level - in a standing or a secret folder: refused)
@@ -1032,9 +1035,6 @@ def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, proj
         session.get(Project, pid).ci_commands = {"approved": {"hash": "x", "commands": [lint]}}
         session.commit()
     assert runs("ruff check .").startswith("ruff check . is not available")
-    assert runs("npm test", "web") is True  # (...and the part's own test is the user's again)
-    refused = runs("npm test")  # (not in its part's folder)
-    assert refused.startswith("npm test is not available") and '"npm test" in web' in refused
 
 
 def test_the_reviewers_own_test_run_beneath_the_suite_is_no_change_of_the_project(

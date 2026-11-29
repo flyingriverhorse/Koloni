@@ -1079,11 +1079,12 @@ def kept_paths(session: Session, run_id: str) -> list[str]:
 
 def test_lines(session: Session, run_id: str, project: Project | None) -> dict[str, bool] | None:
     """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
-    one list's (`proof.test_runs`), each as one spaced line, with whether its exit code is enough:
-    the user's own and KOLONİ's of before 0.1.11, yes; one the Orchestrator named, no - only what it
-    counted (slice 3b, `_ran_tests`); a CI line only where it is a test tool's (a lint line is no
-    test run). None where there is no such line, or where the run changed only documents, data or
-    slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
+    one list's lines that are the project's own (`proof.test_runs`, "own": the user's map commands
+    beside the CI's), each as one spaced line, with whether its exit code is enough: the user's own
+    and KOLONİ's of before 0.1.11, yes; one the Orchestrator named, no - only what it counted (slice
+    3b, `_ran_tests`); a CI line only where it is a test tool's (a lint line is no test run). None
+    where there is no such line, or where the run changed only documents, data or slides
+    (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
     from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
 
     if project is None:
@@ -1091,7 +1092,7 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> dict[s
     changed = kept_paths(session, run_id)
     lines = {
         " ".join(run.command.split()): not run.named
-        for run in test_runs(project, None, changed)
+        for run in test_runs(project, None, changed, "own")
         if not run.ci or _test_of(run.command) is not None
     }
     return lines if lines and (not changed or needs_tests(changed)) else None

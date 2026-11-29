@@ -935,9 +935,9 @@ class ReviewMixin:
 
     async def _approved_tests(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """The project's approved test commands, (line, folder): of its one list
-        (`proof.test_runs`), the user's own - their part tests on the map, or the CI lines they
-        approved - never one the Orchestrator named (slice 3a)."""
-        runs = await asyncio.to_thread(self._test_runs, ctx)
+        (`proof.test_runs`, "own"), the user's own - their part tests on the map, and the CI lines
+        they approved beside them - never one the Orchestrator named (slice 3a)."""
+        runs = await asyncio.to_thread(self._test_runs, ctx, None, None, "own")
         return [(run.command, run.cwd) for run in runs if run.yours]
 
     def _recipe_reviewer(self: "AgentRunner", ctx: Ctx, child: Ctx, role: str) -> None:

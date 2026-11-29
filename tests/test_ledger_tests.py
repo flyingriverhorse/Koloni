@@ -793,6 +793,9 @@ def test_of_the_ci_lines_only_a_test_tools_holds_a_check(factory, tmp_path):
         project.test_commands = {"./": "make check"}
         hash_now = ci_commands.fingerprint(tmp_path)
         project.ci_commands = {"approved": {"hash": hash_now, "commands": lines}}
-        assert ledger.test_lines(s, "r", project) == {"pytest -q": True}
+        # (the user's own command stays their own beside them - the coordinator's call)
+        assert ledger.test_lines(s, "r", project) == {"make check": True, "pytest -q": True}
         ran_one(s, "ruff check .", 0, "All checks passed!")
         assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is False
+        ran_one(s, "make check", 0, "")
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True

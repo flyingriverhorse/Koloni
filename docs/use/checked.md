@@ -167,14 +167,17 @@ whatever it is, as it did; **Always** on its card makes it yours on the map.
 
 Every check that runs the project's tests reads this one list: the check at the turn's end, the
 check before a sub-agent's work is added (each line narrowed to that sub-agent's own tests - of your
-CI's lines, its test line), `try_changes_together`, KOLONİ's Reviewer (only your own lines of it:
-your map's, or your CI's), a recipe's check of what its checker ran, what the Lead and an agent in
-a part are told of each part's test command, and the Project page's **After a change**. So where
-your CI's lines run, they are what each of these runs - not the command on your map. Your map's
-commands are read without the project map: a turn whose map could not be made runs them too, and a
-part whose folder is gone runs none. And where the only line known is one the Orchestrator named, a
-recipe's checker on code must run tests that counted ("12 passed"): that line passing by its exit
-code, a line that only checks something (`npm run build`) or a lint line of your CI is not enough.
+CI's lines, its test line), `try_changes_together`, KOLONİ's Reviewer (only your own lines of it),
+a recipe's check of what its checker ran, what the Lead and an agent in a part are told of each
+part's test command, and the Project page's **After a change**. So where your CI's lines run, they
+are what KOLONİ runs - not the command on your map. Approving them takes nothing of yours away:
+what is your own - the lines the Reviewer may run, and those a recipe's checker on code passes with
+on their exit code - is your map's commands and your CI's test lines beside them (a CI lint line is
+no test run). Your map's commands are read without the project map: a turn whose map could not be
+made runs them too, and a part whose folder is gone runs none. And where the only line known is one
+the Orchestrator named, a recipe's checker on code must run tests that counted ("12 passed"): that
+line passing by its exit code, or a line that only checks something (`npm run build`), is not
+enough.
 
 ### From your CI
 
