@@ -286,7 +286,7 @@ def read(data: bytes, name: str) -> tuple[str, str, str, str | None]:
     The text is None where none goes to a model: for a program or script, for a text, Word or PDF
     file with a secret's name (`secret_name`: its text is never sent unasked), for an image, a
     video, a photo or file KOLONİ cannot read, and for a text that could not be read (the summary
-    says so). An image or video is judged by its bytes, not its name."""
+    says so). An image or video is judged by its bytes, not by a secret's name."""
     kind, mime = kind_of(data, name)
     if kind == "executable":
         return kind, mime, "a program or script: only its name and size are kept", None

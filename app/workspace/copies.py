@@ -526,12 +526,12 @@ class Copy:
     def left_out(self, target: Path) -> bool:
         """Whether a place in the project, as it really leads, is one this copy left out.
         False for a copy that is neither of what git tracks (`git`) nor of one part (`part`), and
-        for any place in git's own folder or under a name a copy leaves out or links. In a copy
-        of what git tracks such a place is not in the copy and is ignored by the project's git:
-        what its agents may read there (`AgentRunner._reads_left_out`). A top folder the copy
-        holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to list and
-        search there. In a copy of one part (`part`) so is a place it does not hold: another
-        part, read in the project. For a thread: git may be asked."""
+        for any place in git's own folder or under a name a copy leaves out or links (`NOT_COPIED`,
+        `LINKED`). In a copy of what git tracks such a place is not in the copy and is ignored by
+        the project's git: what its agents may read there (`AgentRunner._reads_left_out`). A top
+        folder the copy holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to
+        list and search there. In a copy of one part (`part`) so is a place it does not hold:
+        another part, read in the project. For a thread: git may be asked."""
         if not (self.git or self.part):
             return False
         try:
