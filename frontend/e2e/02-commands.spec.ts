@@ -53,14 +53,14 @@ test('"Always run" adds a rule, the next run does not ask, and the rule can be r
   await openTurns(page)
   await expect(turns.last()).toHaveAttribute('aria-current', 'true')
 
-  // Removed in Settings › This project › When you’re asked › Runs without asking, under the chat's title (tek-ev); ⚙ Chat links there.
+  // Removed on the Project page › Runs without asking, under the chat's title (0.1.11); ⚙ Chat links there.
   await (await chatSheet(page)).getByRole('button', { name: '1 run without asking →' }).click()
   const rules = page
-    .getByRole('form', { name: 'Project settings' })
+    .getByRole('form', { name: 'Project page' })
     .getByRole('region', { name: 'Commands and requests by chat' })
   await rules.getByRole('button', { name: 'Remove rule python check.py' }).click()
   await expect(rules.getByRole('button', { name: 'Remove rule python check.py' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.getByRole('button', { name: 'Close the project page' }).click()
 
   await ask(page, 'run the tests once more')
   await expect(chat.getByText('Run this command?')).toBeVisible()

@@ -43,16 +43,22 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(settings.getByText(/with KOLONİ’s guess the card waits for your Run the test/)).toBeVisible()
   await expect(settings.getByLabel('Test before adding')).toHaveCount(0)
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).not.toBeChecked()
-  // The whole project's test command, on the project map: what the check narrows to the tests the Coder writes.
-  await settings.getByRole('button', { name: /^This folder/ }).click()
-  const command = settings.getByRole('table', { name: 'Parts of this folder' }).getByLabel('Test command for ./')
+  // The whole project's test command, on the project map - the Project page's, from the foot of Settings' list (0.1.11):
+  // what the check narrows to the tests the Coder writes.
+  await page
+    .getByRole('navigation', { name: 'Settings levels' })
+    .getByRole('button', { name: 'Project page →' })
+    .click()
+  const map = page.getByRole('form', { name: 'Project page' })
+  const command = map.getByRole('table', { name: 'Parts of this folder' }).getByLabel('Test command for ./')
   await command.fill(`${PYTHON} -m pytest -q`)
   await command.press('Enter')
-  await expect(settings.getByRole('status')).toHaveText('Saved')
-  await shot(settings, '30-settings')
+  // (the map's own status line, above the page's)
+  await expect(map.getByRole('status').first()).toHaveText('Saved')
+  await shot(map, '30-settings')
   // (⚙ closes it.)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await expect(settings).toHaveCount(0)
+  await expect(map).toHaveCount(0)
 
   await level(page, 'ask')
   await page.getByLabel('Message', { exact: true }).fill('a clash in lines.txt')

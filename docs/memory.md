@@ -39,7 +39,7 @@ From the top:
 - At the left, **Facts** (the core) and **Notes** (the journal), and under them **History**, folded.
 - At the right, **Your words**: your preferences, this project's rules and its Project notes, set apart
   from what agents wrote. Only you write them. Under them, which other projects' memory **Search deeper**
-  and **Recall** also look in, with **Change** (Settings › This project › Memory and web).
+  and **Recall** also look in, with **Change** ([the Project page](use/project-page.md#memory)).
 
 ### The cells
 
@@ -239,7 +239,7 @@ closed To-do tasks. Tool output is not searched.
 
 You can also start a deep search from Ctrl+K with **Search in messages**.
 
-**Memory of other projects.** Under Settings › This project › Memory and web › **Also look in the memory of**,
+**Memory of other projects.** On [the Project page](use/project-page.md#memory), under **Also look in the memory of**,
 tick other projects. Their records are found by **Search deeper** and **Recall**, but never given
 to an agent at its start.
 

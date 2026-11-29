@@ -583,6 +583,7 @@ export function App() {
           onNew={useApp.getState().newConversation}
           onOpenFolder={useApp.getState().openFolder}
           onBrowse={useApp.getState().browseFolders}
+          onProjectPage={() => useApp.getState().askSettings('project')}
         />
       }
       git={project && <GitStatus projectId={project.id} />}
@@ -928,7 +929,7 @@ export function App() {
         sourcesPart={knowledgePart(project)}
         old={knowledge ? knowledge.filter(item => mayBeOld(item.state)).length : null}
         linked={projects.filter(one => project.memory_links?.includes(one.id)).map(one => one.name)}
-        onLinked={() => useApp.getState().askSettings('memory')}
+        onLinked={() => useApp.getState().askSettings('memory-links')}
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
         memory={memory}
         error={memoryError}
@@ -1175,7 +1176,12 @@ export function App() {
       ...PAGES.map(([page, name]) => ({ kind: 'Page', name, go: () => show(page) })),
       { kind: 'Page', name: 'Work › Ready for you', go: openReady },
       { kind: 'Page', name: 'Work › To-do', go: () => openTodo() },
-      { kind: 'Page', name: 'Settings', go: () => setSettingsOpen(true) },
+      {
+        kind: 'Page',
+        name: 'Settings',
+        // (Asked for at its first section, as ⚙ opens it: over the Project page too, and never a place asked before.)
+        go: () => useApp.getState().askSettings(project ? 'agents' : 'app-agents'),
+      },
       ...conversations.map(c => ({
         kind: 'Conversation',
         name: c.title,

@@ -17,19 +17,12 @@ const LEAD: Record<Project['lead_work'], string> = {
   decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
   itself: 'The Orchestrator changes the files itself.',
 }
-const TEAMS: Record<Project['teams_mode'], string> = {
-  lead: 'the Orchestrator choosing their teams',
-  manual: 'the teams a chat kept for them',
-  none: 'no teams',
-}
-
-/** This project › How agents work. */
-export function agentsSaid(now: Now<'lead_work' | 'suggest_tasks' | 'suggest_tier' | 'teams_mode'>, folders: number) {
+/** This project › How agents work. (What a new chat starts with is the Project page's since 0.1.11.) */
+export function agentsSaid(now: Now<'lead_work' | 'suggest_tasks' | 'suggest_tier'>) {
   const scout = now.suggest_tasks
     ? `After each turn the Scout suggests follow-up tasks, from the ${now.suggest_tier} tier.`
     : 'No follow-up tasks are suggested.'
-  const others = folders ? ` and ${times(folders, 'other folder')}` : ''
-  return `${LEAD[now.lead_work] ?? ''} ${scout} New chats start with ${TEAMS[now.teams_mode] ?? 'no teams'}${others}.`
+  return `${LEAD[now.lead_work] ?? ''} ${scout}`
 }
 
 const SPAWN: Record<Project['spawn_approval'], string> = {
@@ -39,20 +32,15 @@ const SPAWN: Record<Project['spawn_approval'], string> = {
 }
 
 /** What When you’re asked folds under More, as it stands. */
-export type Folded = Pick<
-  Project,
-  'disposable_deletes' | 'exec_location' | 'docker_network' | 'longest_command' | 'hide_secrets' | 'canary'
-> & { pass_env: string | null }
+export type Folded = Pick<Project, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'>
 
 /** What of When you’re asked's More is not its default, in words: its sentence says it, and More's button - so a
  *  folded value that lets more run, or shows more, is never unsaid. */
 export function askedMore(now: Folded): string[] {
   return [
     now.disposable_deletes && 'agents delete what is disposable without asking',
-    now.exec_location === 'docker' && `commands run in Docker${now.docker_network ? ', with network access' : ''}`,
     now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes`,
     !now.hide_secrets && 'secret files are not hidden from commands',
-    !!now.pass_env?.trim() && `commands see ${now.pass_env?.trim()}`,
     !now.canary && 'no planted test key',
   ].filter((one): one is string => typeof one === 'string')
 }
@@ -93,22 +81,14 @@ const AFTER: Record<Project['after_change'], string> = {
   nothing: 'Nothing is tested or reviewed after a change.',
 }
 
-/** This project › When the work is done. */
-export function doneSaid(
-  now: Now<'after_change' | 'stronger_model' | 'git_commit' | 'finish_way'> & { fix_rounds: number | null },
-) {
+/** This project › When the work is done. (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
+export function doneSaid(now: Now<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null }) {
   const back =
     now.after_change === 'nothing'
       ? ''
       : `; failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}${now.stronger_model ? ', then to a stronger model' : ''}.`
   const commit = now.git_commit ? ' Each sub-agent’s work is offered as a git commit.' : ''
-  const branch =
-    now.finish_way === 'merge'
-      ? ' A team’s finished branch is merged here.'
-      : now.finish_way === 'pull_request'
-        ? ' A team’s finished branch becomes a pull request.'
-        : ''
-  return `${AFTER[now.after_change] ?? ''}${back}${commit}${branch}`
+  return `${AFTER[now.after_change] ?? ''}${back}${commit}`
 }
 
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
@@ -134,17 +114,14 @@ export function moneySaid(
   return `${month}${spent} ${job}`
 }
 
-/** This project › Memory and web. */
-export function memorySaid(now: Now<'auto_notes' | 'search_url' | 'search_order' | 'memory_links'>) {
+/** This project › Memory and web. (Where recall also looks is the Project page's since 0.1.11.) */
+export function memorySaid(now: Now<'auto_notes' | 'search_url' | 'search_order'>) {
   const notes = now.auto_notes
     ? 'After each message’s work a fast model notes what it found.'
     : 'Nothing is noted by itself.'
   const then = now.search_order === 'cli' ? 'a CLI, then the built-in search' : 'the built-in search, then a CLI'
   const search = now.search_url?.trim() ? `your SearXNG first, then ${then}` : then
-  const links = now.memory_links.length
-    ? ` Recall also looks in ${times(now.memory_links.length, 'other project')}.`
-    : ''
-  return `${notes} A web search asks ${search}.${links}`
+  return `${notes} A web search asks ${search}.`
 }
 
 /** This project › Notifications. */
@@ -165,7 +142,7 @@ const dayOf = (at: string | null, shows: boolean) =>
       ? ` The day’s summary comes at ${at}.`
       : ` The day’s summary at ${at} is sent only with a desktop notification on.`
 
-/** This project › This folder: what of the project the folder’s .koloni/ keeps. */
+/** The Project page (This folder before 0.1.11): what of the project the folder’s .koloni/ keeps. */
 export function folderSaid(koloni: Project['koloni'] | undefined) {
   if (!koloni) return 'This folder’s .koloni/ is not read by this server.'
   const settings = koloni.settings_kept

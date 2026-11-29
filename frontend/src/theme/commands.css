@@ -508,8 +508,9 @@ button.folder-row:hover,
   column-gap: 6px;
 }
 
-/* "Saved", beside the Save of the section that was. */
-.project-settings .role-actions {
+/* "Saved", beside the Save of the section that was (and of the Project page, and the project map's Refresh). */
+.project-settings .role-actions,
+.project-page-form .role-actions {
   align-items: center;
 }
 
@@ -5991,6 +5992,11 @@ fieldset.choice > label .choice-note,
   min-height: 0;
 }
 
+/* (Settings and the Project page are kept side by side, one of them hidden.) */
+.settings-page[hidden] {
+  display: none;
+}
+
 .settings-head {
   display: flex;
   align-items: center;
@@ -6298,4 +6304,42 @@ fieldset.choice > label .choice-note,
 
 .delete-project-box .input {
   max-width: 320px;
+}
+
+/* The Project page (0.1.11): in Settings' frame, one column that scrolls, Delete project at its foot. */
+.project-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px;
+}
+
+.project-page .settings-order {
+  overflow-wrap: anywhere;
+}
+
+.project-page-form h3 {
+  margin: 14px 0 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.project-page-form h4 {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.project-page .delete-project {
+  max-width: var(--form-w);
+  margin-top: 20px;
+  padding: 12px 0 0;
+}
+
+/* Below Settings' levels: the open chat's project's own page. */
+.settings-page-link {
+  margin: 0;
+  padding: 14px 10px 0;
+  font-size: var(--text-note);
 }

@@ -3,9 +3,9 @@ import { type ComponentProps, Fragment, type ReactNode, useEffect, useState } fr
 import { api, errorText } from '../api/client'
 import type { Folders, Project, Storage } from '../api/types'
 import { Backup } from './Backup'
-import { DeleteProject } from './DeleteProject'
 import { FoldersSection } from './Folders'
 import { KeptCopies } from './KeptCopies'
+import { isPagePlace, PAGE_PLACES, type PagePlace, ProjectPage } from './ProjectPage'
 import { MOVED_PLACES, OLD_NAMES, ProjectSettings, type ProjectPlace, SECTIONS } from './ProjectSettings'
 import { AppAgents } from './sections/AppAgents'
 import { Said } from './sections/part'
@@ -24,12 +24,13 @@ export const APP_SECTIONS: [AppSection, string][] = [
   ['data', 'Your data'],
 ]
 
-/** Where Settings may be asked to open (Ctrl+K, a link): This chat, a place of This project's, or a section of the app's. */
-export type SettingsPlace = 'chat' | ProjectPlace | AppSection
+/** Where Settings may be asked to open (Ctrl+K, a link): This chat, a place of This project's, a section of the app's,
+ *  or a place of the Project page (0.1.11), which opens in Settings' frame. */
+export type SettingsPlace = 'chat' | ProjectPlace | AppSection | PagePlace
 
 /** Ctrl+K's settings: each section by its name - the app's with "(the app)" after it - found by the name it had
- *  before 0.1.10 too; and each section folded into another then, by its old name after the one it is in now, opening
- *  it where it is (its More, or the rules). */
+ *  before 0.1.10 too; each section folded into another then, by its old name after the one it is in now, opening
+ *  it where it is (its More); and the Project page, with what moved onto it. */
 export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: string; also?: string[] }[] => {
   const moved = new Set(MOVED_PLACES.map(([, , name]) => name))
   const named = (section: string) => SECTIONS.find(([key]) => key === section)?.[1]
@@ -42,6 +43,7 @@ export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: 
             also: OLD_NAMES[place]?.filter(old => !moved.has(old)),
           })),
           ...MOVED_PLACES.map(([place, section, old]) => ({ place, name: `${named(section)} › ${old}` })),
+          ...PAGE_PLACES,
         ]
       : []),
     ...APP_SECTIONS.map(([place, name]) => ({ place, name: `${name} (the app)` })),
@@ -50,18 +52,21 @@ export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: 
 
 const isApp = (place: SettingsPlace): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
 
-type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' | 'levels' | 'toApp' | 'children'> & {
-  /** The open chat's folder; none for a plain chat: then only The app. */
-  project: Project | null
-  /** A place asked for, each time with a new count: Settings shows it. */
-  picked?: { section: SettingsPlace; n: number }
-  onClose: () => void
-}
+type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' | 'levels' | 'toApp'> &
+  Omit<ComponentProps<typeof ProjectPage>, 'project' | 'asked' | 'onClose'> & {
+    /** The open chat's folder; none for a plain chat: then only The app, and no Project page. */
+    project: Project | null
+    /** A place asked for, each time with a new count: Settings shows it. */
+    picked?: { section: SettingsPlace; n: number }
+    onClose: () => void
+  }
 
 /**
  * Settings (sample A): one place, its levels in a fixed order - This chat › This project › The app - listed on the
  * left with their sections. Each setting is set at one level; a chat shows what it takes from above, read only. Every
  * level is kept while another is shown: what was typed in one is still there.
+ * The Project page (0.1.11) opens in the same frame, in place of the levels, and is kept as they are: hidden while
+ * Settings is shown (`usePage`).
  */
 export function Settings({ project, onClose, picked, ...rest }: Props) {
   const [level, setLevel] = useState<Level>(project ? 'project' : 'app')
@@ -70,8 +75,11 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
   const [projectAsk, setProjectAsk] = useState<{ section: ProjectPlace; n: number } | undefined>(undefined)
   // The app's More limits, asked open by the link from Continue's steps: each time with a new count.
   const [appMore, setAppMore] = useState<number | undefined>(undefined)
+  const page = usePage(project)
   const go = (place: SettingsPlace) => {
-    if (place === 'chat') setLevel('chat')
+    page.show(isPagePlace(place))
+    if (isPagePlace(place)) page.ask(place)
+    else if (place === 'chat') setLevel('chat')
     else if (isApp(place)) {
       setLevel('app')
       setAppSection(place)
@@ -86,91 +94,133 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
     go(picked.section)
   }
   const levels = useLevels(project)
-  // (A level that is not there - no chat open, no folder - is not shown: the project's, else the app's.)
-  const shown = levels.some(([one]) => one === level) ? level : project ? 'project' : 'app'
+  const shown = shownOf(levels, level, project)
   useEffect(() => {
     // Shown from a button or link of another level's panel, now hidden: the focus goes to this level's own button,
     // where it would be lost with that panel.
     const at = document.activeElement
     if (at && at !== document.body && !at.closest('[hidden]')) return
     document.getElementById(`${shown}-level-button-${shown}`)?.focus()
-  }, [shown])
+  }, [shown, page.shown])
   const list = (at: Level, sections: ReactNode) => (
-    <Levels at={at} levels={levels} onLevel={setLevel}>
+    <Levels at={at} levels={levels} onLevel={setLevel} project={project?.name} onPage={() => go('project')}>
       {sections}
     </Levels>
   )
 
   return (
-    <section className="settings-page" aria-label="Settings">
-      <div className="settings-head">
-        <h2>Settings</h2>
-        <span className="muted settings-order">
-          A chat takes what it does not set from its project, and the project from the app.
-        </span>
-        <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
-          <X size={14} />
-        </button>
-      </div>
-      {levels[0][0] === 'chat' && (
-        <div className="settings-panel" hidden={shown !== 'chat'}>
+    <>
+      {page.of && (
+        <ProjectPage
+          key={page.of.id}
+          project={page.of}
+          hidden={!page.shown}
+          asked={page.asked}
+          onTaken={page.take}
+          onClose={onClose}
+          {...rest}
+        />
+      )}
+      <section className="settings-page" aria-label="Settings" hidden={page.shown}>
+        <div className="settings-head">
+          <h2>Settings</h2>
+          <span className="muted settings-order">
+            A chat takes what it does not set from its project, and the project from the app.
+          </span>
+          <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
+            <X size={14} />
+          </button>
+        </div>
+        {levels[0][0] === 'chat' && (
+          <div className="settings-panel" hidden={shown !== 'chat'}>
+            <div className="agents-page">
+              {list('chat', null)}
+              <div className="role-editor">
+                <h2>This chat</h2>
+                <ChatSheet />
+              </div>
+            </div>
+          </div>
+        )}
+        {project && (
+          <div className="settings-panel settings-project" hidden={shown !== 'project'}>
+            <ProjectSettings
+              key={project.id}
+              project={project}
+              picked={projectAsk}
+              taken={page.taken}
+              levels={sections => list('project', sections)}
+              toApp={() => {
+                setAppMore(n => (n ?? 0) + 1)
+                go('app-agents')
+              }}
+              {...rest}
+            />
+          </div>
+        )}
+        <div className="settings-panel" hidden={shown !== 'app'}>
           <div className="agents-page">
-            {list('chat', null)}
+            {list(
+              'app',
+              APP_SECTIONS.map(([key, name]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="conv-row agents-row"
+                  aria-current={appSection === key ? 'true' : undefined}
+                  onClick={() => setAppSection(key)}
+                >
+                  <span className="conv-row-title">{name}</span>
+                </button>
+              )),
+            )}
             <div className="role-editor">
-              <h2>This chat</h2>
-              <ChatSheet />
+              <div hidden={appSection !== 'app-agents'}>
+                <AppAgents toLimits={project ? () => go('more-limits') : undefined} moreAsked={appMore} />
+              </div>
+              {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
+              {appSection === 'voice' && <VoiceSettings />}
+              <div hidden={appSection !== 'data'}>
+                <YourData shown={shown === 'app' && appSection === 'data'} />
+              </div>
             </div>
           </div>
         </div>
-      )}
-      {project && (
-        <div className="settings-panel settings-project" hidden={shown !== 'project'}>
-          <ProjectSettings
-            key={project.id}
-            project={project}
-            picked={projectAsk}
-            levels={sections => list('project', sections)}
-            toApp={() => {
-              setAppMore(n => (n ?? 0) + 1)
-              go('app-agents')
-            }}
-            {...rest}
-          >
-            <DeleteProject key={`delete-${project.id}`} project={project} />
-          </ProjectSettings>
-        </div>
-      )}
-      <div className="settings-panel" hidden={shown !== 'app'}>
-        <div className="agents-page">
-          {list(
-            'app',
-            APP_SECTIONS.map(([key, name]) => (
-              <button
-                key={key}
-                type="button"
-                className="conv-row agents-row"
-                aria-current={appSection === key ? 'true' : undefined}
-                onClick={() => setAppSection(key)}
-              >
-                <span className="conv-row-title">{name}</span>
-              </button>
-            )),
-          )}
-          <div className="role-editor">
-            <div hidden={appSection !== 'app-agents'}>
-              <AppAgents toLimits={project ? () => go('more-limits') : undefined} moreAsked={appMore} />
-            </div>
-            {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
-            {appSection === 'voice' && <VoiceSettings />}
-            <div hidden={appSection !== 'data'}>
-              <YourData shown={shown === 'app' && appSection === 'data'} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      </section>
+    </>
   )
 }
+
+/**
+ * The Project page in Settings' frame (0.1.11): made the first time it is asked for, then kept as the levels are -
+ * hidden while Settings is shown, so what is typed on either stays. The open chat's project's: another's is not kept.
+ * What its "Use them" took is handed on (each time with a new count): Settings' fields it set show it.
+ */
+function usePage(project: Project | null) {
+  const [ofId, setOfId] = useState<string | null>(null)
+  const [shown, setShown] = useState(false)
+  const [asked, setAsked] = useState<{ place: PagePlace; n: number } | undefined>(undefined)
+  const [taken, setTaken] = useState<{ now: Project; n: number } | undefined>(undefined)
+  const of = project && ofId === project.id ? project : null
+  // (Its project gone - another chat's open, or it was deleted: Settings, and so it stays when that project is back.)
+  if (shown && !of) setShown(false)
+  return {
+    of,
+    shown: !!of && shown,
+    asked,
+    taken,
+    show: setShown,
+    ask: (place: PagePlace) => {
+      setOfId(project?.id ?? null)
+      setAsked(was => ({ place, n: (was?.n ?? 0) + 1 }))
+    },
+    take: (now: Project) => setTaken(was => ({ now, n: (was?.n ?? 0) + 1 })),
+  }
+}
+
+/** The level shown: the one chosen - where it is not there (no chat open, no folder), the project's, else the app's. */
+const shownOf = (levels: [Level, string, string][], level: Level, project: Project | null): Level =>
+  levels.some(([one]) => one === level) ? level : project ? 'project' : 'app'
 
 /** The levels there are, in their order, each with its name and what it covers. */
 function useLevels(project: Project | null): [Level, string, string][] {
@@ -182,16 +232,22 @@ function useLevels(project: Project | null): [Level, string, string][] {
   ]
 }
 
-/** The levels, in their order, with the sections of the one shown under it. */
+/** The levels, in their order, with the sections of the one shown under it - and, below them where the open chat has a
+ *  folder, the way to its project's own page. */
 function Levels({
   at,
   levels,
   onLevel,
+  project,
+  onPage,
   children,
 }: {
   at: Level
   levels: [Level, string, string][]
   onLevel: (level: Level) => void
+  /** The open chat's project's name; none for a plain chat. */
+  project?: string
+  onPage: () => void
   children: ReactNode
 }) {
   return (
@@ -214,6 +270,14 @@ function Levels({
           {level === at && children}
         </Fragment>
       ))}
+      {project && (
+        <p className="muted settings-page-link">
+          {project} has its own page:{' '}
+          <button type="button" className="link-btn" onClick={onPage}>
+            Project page →
+          </button>
+        </p>
+      )}
     </nav>
   )
 }

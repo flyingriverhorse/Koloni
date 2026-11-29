@@ -77,7 +77,7 @@ Only these, and each only when you set it up or an agent is allowed to:
   and kept sessions with it.
 - **Memory** is never deleted from the page: removing a fact hides it from agents and keeps it in
   History.
-- **A project** is deleted in Settings › This project › This folder, once you type its name: its chats, memory,
+- **A project** is deleted on its [Project page](../use/project-page.md#delete-project), once you type its name: its chats, memory,
   knowledge, To-do tasks and usage go, with the files KOLONİ kept of its chats under `runtime/`
   (attachments, CLI sessions), as a chat's delete takes them. Its folder, its git and its `.koloni/` stay.
 - **Old live updates** go by themselves: at each start, KOLONİ deletes the events older than 30 days that

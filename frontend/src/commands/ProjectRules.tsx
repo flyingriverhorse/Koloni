@@ -5,9 +5,9 @@ import type { ChatRules } from '../api/types'
 import { webRule } from './AllowList'
 
 /**
- * Settings › This project › When you’re asked › Runs without asking (tek-ev; its own section before 0.1.10): each chat's "Always run" commands and web rules, by the chat's
+ * The Project page › Runs without asking (0.1.11; Settings › This project › When you’re asked before, tek-ev): each chat's "Always run" commands and web rules, by the chat's
  * title, each removed here as it was in the chat. The open chat is listed even with none, so a host can be allowed for it.
- * No <form>: it sits in Project settings' own form, so Enter and the button add the host and never send the settings.
+ * No <form>: it sits in the Project page's own form, so Enter and the button add the host and never send the settings.
  */
 export function ProjectRules({
   projectId,

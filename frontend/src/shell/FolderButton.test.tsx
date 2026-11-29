@@ -401,3 +401,18 @@ test('a folder whose map has no part besides its root offers no part', async () 
   await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/projects/a/map'))
   expect(within(panel()).queryByRole('combobox')).toBeNull()
 })
+
+test('0.1.11: the panel opens the main folder’s Project page, and closes', async () => {
+  const onProjectPage = vi.fn()
+  button({ onProjectPage })
+  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Project page →' }))
+  expect(onProjectPage).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('dialog', { name: 'This chat’s folders' })).toBeNull()
+})
+
+test('a plain chat’s folder panel has no Project page', async () => {
+  button({ project: null, onProjectPage: vi.fn() })
+  await userEvent.click(screen.getByRole('button', { name: 'Folder: No folder' }))
+  expect(within(panel()).queryByRole('button', { name: 'Project page →' })).toBeNull()
+})

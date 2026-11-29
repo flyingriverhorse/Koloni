@@ -10,7 +10,8 @@ It finds:
 - **Conversations**, by title.
 - **Roles** and **Models**.
 - **Tool servers**.
-- **Settings**: each section of the project's settings, while a chat with a folder is open.
+- **Settings**: each section of the project's settings, while a chat with a folder is open, and **Project**, the
+  [Project page](project-page.md) (also by its old name, "This folder").
 - **Help**: **Show the first steps**.
 - **Search in messages**: searches the project's memory and earlier messages for what you typed (see
   [Memory](../memory.md)).

@@ -161,6 +161,16 @@ export async function projectSettings(page: Page, section?: RegExp) {
   return settings
 }
 
+/** The open chat's Project page (0.1.11), opened from the folder button's panel: its form. Its ✕ or ⚙ closes it. */
+export async function projectPage(page: Page) {
+  await page.getByRole('button', { name: /^Folder: / }).click()
+  await page
+    .getByRole('dialog', { name: 'This chat’s folders' })
+    .getByRole('button', { name: 'Project page →' })
+    .click()
+  return page.getByRole('form', { name: 'Project page' })
+}
+
 /** Settings › The app › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
 export async function voiceSettings(page: Page) {
   await appSettings(page, 'Voice')

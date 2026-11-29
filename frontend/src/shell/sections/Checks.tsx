@@ -3,7 +3,8 @@ import { api, errorText } from '../../api/client'
 import type { Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { useAfterChange } from './AfterChange'
+import { ProjectMap } from '../ProjectMap'
+import { useAfterChange, useForget } from './AfterChange'
 import { useCheckKinds } from './CheckKinds'
 import { fromOf, Legend, Marked, More, part, Row, Said } from './part'
 import { doneSaid } from './said'
@@ -17,34 +18,20 @@ const COMMIT_REST =
 
 /**
  * This project › When the work is done (Checks and git before 0.1.10): what KOLONİ checks after a turn that changed
- * code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full auto), and how the work
- * reaches git; under More, the checks by kind of work, the test command KOLONİ found, and the measure command.
+ * code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full auto), and whether the
+ * work is offered as a git commit; under More, the checks by kind of work. (0.1.11: the test command KOLONİ found, the
+ * measure command and how a team's finished branch reaches yours are the Project page's: `useTestsAndGit`.)
  */
-export function useChecks(project: Project, shown: boolean) {
-  const measure = useMeasure(project)
+export function useChecks(project: Project) {
   const [gitCommit, setGitCommit] = useState(project.git_commit)
-  // D2: how finished branches reach the user's - and, read when the section opens, why a pull request cannot be chosen.
-  const [finishWay, setFinishWay] = useState(project.finish_way ?? null)
-  const [prOff, setPrOff] = useState<string | null | undefined>(undefined)
   const after = useAfterChange(project)
   const kinds = useCheckKinds(project)
-  useEffect(() => {
-    if (!shown || prOff !== undefined) return
-    api.get<{ why_not: string | null }>(`/projects/${project.id}/pull-request`).then(
-      read => setPrOff(read.why_not),
-      err => setPrOff(errorText(err)),
-    )
-  }, [shown, prOff, project.id])
   const patch = {
     ...after.patch,
     ...kinds.patch,
-    ...measure.patch,
     ...(gitCommit !== project.git_commit && { git_commit: gitCommit }),
-    ...(finishWay && finishWay !== project.finish_way && { finish_way: finishWay }),
   }
-  const now = { ...after.now, git_commit: gitCommit, finish_way: finishWay }
-  // (What KOLONİ found is listed under More only once it found something.)
-  const found = Object.keys(project.tests_found ?? {}).length > 0
+  const now = { ...after.now, git_commit: gitCommit }
   return part(
     patch,
     true,
@@ -80,16 +67,42 @@ export function useChecks(project: Project, shown: boolean) {
           </span>
         </label>
       </Marked>
-      <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
-      <More
-        count={found ? 3 : 2}
-        set={[...(kinds.set ? ['Check by kind of work'] : []), ...(measure.set ? ['Measure command'] : [])]}
-      >
+      <More count={1} set={kinds.set ? ['Check by kind of work'] : []}>
         {kinds.view}
-        {after.found}
-        {measure.row}
       </More>
       <Legend />
+    </>,
+  )
+}
+
+/**
+ * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test
+ * commands (saved row by row), the test command KOLONİ found, the measure command, and how a team's finished branch
+ * reaches yours - with, read once, why a pull request cannot be chosen.
+ */
+export function useTestsAndGit(project: Project) {
+  const forget = useForget(project)
+  const measure = useMeasure(project)
+  const [finishWay, setFinishWay] = useState(project.finish_way ?? null)
+  const [prOff, setPrOff] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    api.get<{ why_not: string | null }>(`/projects/${project.id}/pull-request`).then(
+      read => setPrOff(read.why_not),
+      err => setPrOff(errorText(err)),
+    )
+  }, [project.id])
+  return part(
+    {
+      ...forget.patch,
+      ...measure.patch,
+      ...(finishWay && finishWay !== project.finish_way && { finish_way: finishWay }),
+    },
+    true,
+    <>
+      <ProjectMap project={project} />
+      {forget.row}
+      {measure.row}
+      <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
     </>,
   )
 }
@@ -101,13 +114,12 @@ function useMeasure(project: Project) {
   const changed = text.trim() !== kept
   return {
     patch: changed ? { measure_command: text.trim() } : {},
-    set: kept !== '',
     row: (
       <Row
         label="Measure command"
         htmlFor="measure-command"
         whyId="measure-command-more"
-        doc={GUIDE.settingsChecks}
+        doc={GUIDE.projectTests}
         from={changed ? 'dirty' : kept ? 'here' : 'usual'}
         why="The last line of its output is a number from 0 to 100: the score of a sub-agent’s work, measured in its working copy. Empty: nothing is measured."
       >

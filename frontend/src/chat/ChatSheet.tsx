@@ -15,7 +15,8 @@ const press = (id: string) => document.getElementById(id)?.click()
 const nameOf = <T extends string>(list: readonly (readonly [T, string, ...unknown[]])[], value: T) =>
   list.find(([key]) => key === value)?.[1] ?? value
 
-/** What a chat of the project takes from it, in short: one line each. */
+/** What a chat of the project takes from it, in short: one line each. (Where its commands run is the Project page's
+ *  since 0.1.11, not This project's that the link below opens: not listed here.) */
 function fromProject(project: Project): [string, string][] {
   const away =
     project.when_away === 'lead'
@@ -30,12 +31,6 @@ function fromProject(project: Project): [string, string][] {
       `${project.max_agents ? `at most ${project.max_agents} in the project` : 'no limit in the project'} · ${project.spawn_max_parallel} at once · ${project.spawn_max_depth} levels · ${project.spawn_max_agents} per request`,
     ],
     ['Money', money(project)],
-    [
-      'Commands run on',
-      project.exec_location === 'docker'
-        ? `a Docker container (${project.docker_image ?? 'no image'})`
-        : 'this machine',
-    ],
   ]
 }
 
@@ -202,7 +197,7 @@ function PageScripts({ on }: { on: boolean }) {
   )
 }
 
-/** What runs without asking: a project's chat's are kept in This project; a plain chat keeps its own here. */
+/** What runs without asking: a project's chat's are kept on the Project page; a plain chat keeps its own here. */
 function Runs({ inProject, onRules }: { inProject: boolean; onRules: () => void }) {
   const conv = useApp(s => s.conv)
   if (!conv) return null

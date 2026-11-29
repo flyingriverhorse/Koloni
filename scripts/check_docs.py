@@ -8,7 +8,8 @@ Fails (exit 1) on:
 - a link in README.md, SECURITY.md or CHANGELOG.md to a file that is not there;
 - a file a diagram (docs/diagrams/*.drawio) names in its "From:" line that is gone, or a diagram
   with no such line (one saved compressed has none: save it uncompressed);
-- a setting the guide's settings pages name that the app's Settings page does not show;
+- a setting the guide's settings pages name that the app's Settings page, or its Project page,
+  does not show;
 - a guide's Changelog page (docs/changelog.md) that is not CHANGELOG.md's: it is made from it,
   and written anew here before the build - commit it.
 
@@ -32,12 +33,13 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
-GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md")
+GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
 # The Settings page and the section files it shows (This chat's rows are the chat's sheet, The app's
-# Voice the voice controls').
+# Voice the voice controls'), and the Project page (0.1.11), which opens in its frame.
 APP_SETTINGS = (
     "frontend/src/shell/Settings.tsx",
     "frontend/src/shell/ProjectSettings.tsx",
+    "frontend/src/shell/ProjectPage.tsx",
     *sorted(
         str(p.relative_to(ROOT).as_posix())
         for p in (ROOT / "frontend/src/shell/sections").glob("*.tsx")

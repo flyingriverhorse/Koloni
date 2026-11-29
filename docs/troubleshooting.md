@@ -196,7 +196,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 ## Commands and Docker
 
 **"Docker is not running: a container cannot be chosen."**
-: Settings › This project › When you're asked. Start Docker, then open the page again.
+: The Project page › Commands ([Run commands on](use/project-page.md#commands)). Start Docker, then open the page again.
 
 **"the image {image} is not on this machine; run: docker pull {image}"**
 : KOLONİ never pulls an image for you. Run the command shown in your own terminal.

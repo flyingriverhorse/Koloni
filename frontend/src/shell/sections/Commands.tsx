@@ -20,27 +20,40 @@ export interface Where {
   shellNote?: string | null
 }
 
-/** This project › When you’re asked › More (0.1.10; Commands and secrets before): where its commands run, how long one
- *  may, and what of your secrets they may see. `now`: as typed, for the section's sentence. */
-export function useCommands(project: Project, where: Where) {
-  const runOn = useRunOn(project, where)
+/** This project › When you’re asked › More (0.1.10; Commands and secrets before): how long a command may take, and
+ *  what of your secret files commands see - each sent only when changed. `now`: as typed, for the section's sentence.
+ *  (Where commands run, and the secret variables they may see, are the Project page's since 0.1.11.) */
+export function useCommands(project: Project) {
   const longest = useLongest(project)
   const secrets = useSecrets(project)
-  const sentIfChanged = { ...longest.patch, ...secrets.patch }
-  // The three of where they run are sent together, always; the rest only when changed.
   return {
-    ...part({ ...runOn.patch, ...sentIfChanged }, runOn.valid && longest.valid, null),
-    changed: !runOn.valid || !longest.valid || runOn.moved || Object.keys(sentIfChanged).length > 0,
-    take: runOn.take,
-    now: { ...runOn.now, ...longest.now, ...secrets.now },
+    patch: { ...longest.patch, ...secrets.patch },
+    valid: longest.valid,
+    now: { ...longest.now, ...secrets.now },
     view: (
       <>
-        {runOn.view}
         {longest.view}
         {secrets.view}
       </>
     ),
   }
+}
+
+/** The Project page › Commands (0.1.11): where its commands run, and the secret variables they may see. The three of
+ *  where they run are sent together, whole, with any change of the two - as the Commands section's Save did. */
+export function useProjectCommands(project: Project, where: Where) {
+  const runOn = useRunOn(project, where)
+  const passEnv = usePassEnv(project)
+  const changed = runOn.moved || Object.keys(passEnv.patch).length > 0
+  return part(
+    { ...(changed && runOn.patch), ...passEnv.patch },
+    runOn.valid,
+    <>
+      {runOn.view}
+      {passEnv.view}
+    </>,
+    { take: runOn.take },
+  )
 }
 
 /** 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take here - 10 to 60 minutes. */
@@ -94,7 +107,6 @@ function useRunOn(project: Project, where: Where) {
   return {
     patch: { exec_location: location, docker_image: image.trim() || null, docker_network: network },
     valid: location === 'host' || image.trim() !== '',
-    now: { exec_location: location, docker_network: network },
     moved: location !== project.exec_location || image.trim() !== kept || network !== project.docker_network,
     take: (now: Project) => {
       setLocation(now.exec_location)
@@ -104,7 +116,7 @@ function useRunOn(project: Project, where: Where) {
     view: (
       <>
         <Marked from={fromOf(location, project.exec_location, USUAL.exec_location)}>
-          <h3>Run commands on</h3>
+          <h4>Run commands on</h4>
         </Marked>
         <label className="choice">
           <input type="radio" name="exec-location" checked={location === 'host'} onChange={() => setLocation('host')} />
@@ -135,7 +147,7 @@ function useRunOn(project: Project, where: Where) {
         {!where.dockerAvailable && where.dockerError && (
           <div className="alert docker-down">
             <span>Docker is not running: a container cannot be chosen.</span>
-            <Hint doc={GUIDE.settingsCommands}>{where.dockerError}</Hint>
+            <Hint doc={GUIDE.projectCommands}>{where.dockerError}</Hint>
           </div>
         )}
         {location === 'docker' && (
@@ -162,20 +174,17 @@ function useRunOn(project: Project, where: Where) {
   }
 }
 
-/** What of your secrets commands may see: each sent only when changed. */
+/** What of your secret files commands see, and the planted test key: each sent only when changed. */
 function useSecrets(project: Project) {
   // (A server older than the page has no such fields yet: their defaults, on, until it is restarted - K-ayar-cokme; 101.)
   const hidden = project.hide_secrets ?? true
-  const passed = project.pass_env ?? ''
   const planted = project.canary ?? true
   const [hideSecrets, setHideSecrets] = useState(hidden)
-  const [passEnv, setPassEnv] = useState(passed)
   const [canary, setCanary] = useState(planted)
   return {
-    now: { hide_secrets: hideSecrets, pass_env: passEnv, canary },
+    now: { hide_secrets: hideSecrets, canary },
     patch: {
       ...(hideSecrets !== hidden && { hide_secrets: hideSecrets }),
-      ...(passEnv.trim() !== passed && { pass_env: passEnv.trim() }),
       ...(canary !== planted && { canary }),
     },
     view: (
@@ -192,31 +201,6 @@ function useSecrets(project: Project) {
             </span>
           </label>
         </Marked>
-        <Row
-          label="Secret variables commands may see"
-          htmlFor="pass-env"
-          from={fromOf(passEnv.trim(), passed, '')}
-          whyId="pass-env-more"
-          doc={GUIDE.settingsCommands}
-          why="Names, comma-separated. Any other variable named like a secret is held back from commands."
-          warn={
-            project.held_env?.length > 0 && (
-              <span id="pass-env-note" className="choice-note">
-                Held back from commands: {project.held_env.join(', ')}
-              </span>
-            )
-          }
-        >
-          <input
-            id="pass-env"
-            className="input mono"
-            value={passEnv}
-            maxLength={2000}
-            placeholder="OPENAI_API_KEY, NPM_TOKEN"
-            aria-describedby="pass-env-note pass-env-more"
-            onChange={e => setPassEnv(e.target.value)}
-          />
-        </Row>
         <Marked from={fromOf(canary, planted, USUAL.canary)}>
           <label className="choice">
             <input type="checkbox" checked={canary} onChange={e => setCanary(e.target.checked)} />
@@ -237,6 +221,43 @@ function useSecrets(project: Project) {
           </label>
         </Marked>
       </>
+    ),
+  }
+}
+
+/** The secret variables commands may see, by name (the Project page's since 0.1.11): sent only when changed. */
+function usePassEnv(project: Project) {
+  // (A server older than the page has no such field yet - K-ayar-cokme.)
+  const passed = project.pass_env ?? ''
+  const [passEnv, setPassEnv] = useState(passed)
+  return {
+    patch: passEnv.trim() === passed ? {} : { pass_env: passEnv.trim() },
+    view: (
+      <Row
+        label="Secret variables commands may see"
+        htmlFor="pass-env"
+        from={fromOf(passEnv.trim(), passed, '')}
+        whyId="pass-env-more"
+        doc={GUIDE.projectCommands}
+        why="Names, comma-separated. Any other variable named like a secret is held back from commands."
+        warn={
+          project.held_env?.length > 0 && (
+            <span id="pass-env-note" className="choice-note">
+              Held back from commands: {project.held_env.join(', ')}
+            </span>
+          )
+        }
+      >
+        <input
+          id="pass-env"
+          className="input mono"
+          value={passEnv}
+          maxLength={2000}
+          placeholder="OPENAI_API_KEY, NPM_TOKEN"
+          aria-describedby="pass-env-note pass-env-more"
+          onChange={e => setPassEnv(e.target.value)}
+        />
+      </Row>
     ),
   }
 }

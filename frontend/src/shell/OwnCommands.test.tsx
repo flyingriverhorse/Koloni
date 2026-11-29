@@ -110,7 +110,7 @@ test('the project settings list it as a section of its own, with no Save of the 
     koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
   } as Project
   useApp.setState({ ownCommands: [command('a'), command('b')] })
-  render(<ProjectSettings project={project} dockerAvailable dockerError={null} desktopAvailable onSave={vi.fn()} />)
+  render(<ProjectSettings project={project} desktopAvailable onSave={vi.fn()} />)
   // (How agents work › More since 0.1.10)
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
   await userEvent.click(screen.getByRole('button', { name: /^More ·/ }))

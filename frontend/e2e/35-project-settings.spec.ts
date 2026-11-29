@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, projectPage, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -10,7 +10,6 @@ const SECTIONS = [
   'Limits and money',
   'Memory and web',
   'Notifications',
-  'This folder',
 ]
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
@@ -19,7 +18,7 @@ async function putBack({ request }: { request: APIRequestContext }) {
   if (project)
     await request.patch(`/api/projects/${project.id}`, {
       headers: OWN,
-      data: { auto_notes: false, turn_token_limit: null, hide_secrets: true },
+      data: { auto_notes: false, turn_token_limit: null, hide_secrets: true, measure_command: '' },
     })
 }
 test.beforeEach(putBack)
@@ -113,7 +112,7 @@ test('secret files are hidden from commands until the box is cleared, and cleare
   await settings.getByRole('button', { name: /^When you’re asked/ }).click()
   // (Set here now: More says so before it is opened.)
   await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 6 settings, 1 set here: secret files are not hidden from commands',
+    'More · 4 settings, 1 set here: secret files are not hidden from commands',
   )
   await settings.getByRole('button', { name: /^More ·/ }).click()
   await expect(hide).not.toBeChecked()
@@ -216,3 +215,42 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Work', exact: true })).toBeVisible()
   })
 }
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the Project page opens from the folder button and from Settings’ list, in Settings’ frame, and its one Save sends what changed (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page)
+    const form = await projectPage(page)
+    const region = page.getByRole('region', { name: /^Project · / })
+    await expect(form).toBeVisible()
+    await expect(page.getByLabel('Message', { exact: true })).toBeHidden()
+    await expect(page.getByRole('form', { name: 'Project settings' })).toHaveCount(0)
+    for (const group of ['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
+      await expect(form.getByRole('heading', { name: group, exact: true })).toBeVisible()
+    await expect(form.getByRole('table', { name: 'Parts of this folder' })).toBeVisible()
+    await expect(region.getByRole('region', { name: 'Delete project' })).toBeVisible()
+    // One Save, of what changed alone.
+    const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/projects\/[^/]+$/.test(r.url()))
+    await form.getByLabel('Measure command').fill('python measure.py')
+    await form.getByRole('button', { name: 'Save' }).click()
+    expect((await sent).postDataJSON()).toEqual({ measure_command: 'python measure.py' })
+    await expect(form.getByRole('status').last()).toHaveText('Saved')
+    await shot(page, `35-project-page-${theme}`)
+    if (theme === 'dark') expect((await region.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await region.getByRole('button', { name: 'Close the project page' }).click()
+    await expect(region).toHaveCount(0)
+    await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
+    // From the foot of Settings' list, in place of Settings.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
+    await page
+      .getByRole('navigation', { name: 'Settings levels' })
+      .getByRole('button', { name: 'Project page →' })
+      .click()
+    await expect(form.getByLabel('Measure command')).toHaveValue('python measure.py')
+    await expect(page.getByRole('navigation', { name: 'Settings levels' })).toHaveCount(0)
+    // ⚙ closes it.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
+    await expect(region).toHaveCount(0)
+  })

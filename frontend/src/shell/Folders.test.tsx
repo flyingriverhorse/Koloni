@@ -101,10 +101,8 @@ test('the places never opened are The app’s, shown with why (Your data); a new
   const data = within(never.closest('.settings-panel') as HTMLElement)
   expect(data.queryByText('In every project')).not.toBeInTheDocument()
   expect(data.queryByText('In this project')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'This project' }))
-  // (New chats start with: in How agents work since 0.1.10, its other folders under More)
-  await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  await userEvent.click(screen.getByRole('button', { name: /^More ·/ }))
+  // (New chats start with: on the Project page since 0.1.11, from the foot of Settings' list)
+  await userEvent.click(screen.getByRole('button', { name: 'Project page →' }))
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' })).getByRole('listitem'),
   ).toHaveTextContent('D:\\notes read only')

@@ -548,7 +548,7 @@ def save_diagram_picture(
         ) from None
 
 
-# K-yabanci-talimat: said on Settings › This project. In a thread: the walk may take its 2 s.
+# K-yabanci-talimat: said on the Project page. In a thread: the walk may take its 2 s.
 @router.get(
     "/{project_id}/others-instructions",
     response_model=OthersInstructionsOut,
@@ -669,7 +669,7 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
         project.git_commit = body.git_commit
     if body.finish_way is not None:
         # D2: a pull request is the user's consent to push its branches - only where gh can
-        # open one (greyed out with this why in Settings › This project).
+        # open one (greyed out with this why on the Project page).
         if body.finish_way == "pull_request" and (
             why := (await asyncio.to_thread(git.pr_ready, Path(project.root_path)))[1]
         ):

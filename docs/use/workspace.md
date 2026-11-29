@@ -142,8 +142,8 @@ card by card, and the temporary copy is removed every time. See
 ## Branches
 
 The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open
-pull request**, as you chose under Settings › This project › When the work is done › **How a team's finished branch reaches
-yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
+pull request**, as you chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch
+reaches yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
 push the branch; it never merges one. **Keep this branch after merging** keeps the branch.
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
