@@ -1,0 +1,143 @@
+"""The app's settings (Settings in one place, slice 2): How agents work and When you're asked,
+the same in every project and chat - `GET` / `PATCH /api/settings`, changed from the app's own
+page only, checked as a project's were; every open chat is told; what migration 0200 merged is
+said until the user's OK."""
+
+import pytest
+
+from app.db.settings_models import app_settings
+from tests.keyed import NO_ORIGIN, OWN
+
+ONE_EACH = {
+    "lead_work": "itself",
+    "suggest_tasks": False,
+    "suggest_tier": "balanced",
+    "full_auto_judge": False,
+    "judge_words": True,
+    "judge_risky": "ask",
+    "when_away": "waits",
+    "away_minutes": 30,
+    "spawn_approval": "always",
+    "disposable_deletes": True,
+    "longest_command": 45,
+    "hide_secrets": False,
+    "canary": False,
+}
+
+
+def test_a_new_app_has_a_projects_defaults_and_nothing_merged(client):
+    got = client.get("/api/settings").json()
+    assert got == {
+        "lead_work": "delegates",
+        "suggest_tasks": True,
+        "suggest_tier": "fast",
+        "full_auto_check": "ask",
+        "full_auto_judge": True,
+        "judge_words": False,
+        "judge_risky": "refuse",
+        "when_away": "lead",
+        "away_minutes": 5,
+        "spawn_approval": "auto",
+        "disposable_deletes": False,
+        "longest_command": 10,
+        "hide_secrets": True,
+        "canary": True,
+        "merged": {},
+        "merged_seen_at": None,
+    }
+
+
+@pytest.mark.parametrize(("name", "value"), ONE_EACH.items())
+def test_only_the_apps_own_page_changes_a_setting(client, name, value):
+    before = client.get("/api/settings").json()
+    for headers in (None, NO_ORIGIN, {"Origin": "http://evil.example"}):
+        refused = client.patch("/api/settings", json={name: value}, headers=headers)
+        assert refused.status_code == 403, (headers, refused.text)
+    assert client.get("/api/settings").json() == before
+    saved = client.patch("/api/settings", json={name: value}, headers=OWN)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()[name] == value
+    assert client.get("/api/settings").json() == {**before, name: value}
+
+
+def test_the_merged_note_is_seen_from_the_apps_own_page_only(client):
+    assert client.post("/api/settings/merged/seen").status_code == 403
+    assert client.post("/api/settings/merged/seen", headers=NO_ORIGIN).status_code == 403
+    assert client.get("/api/settings").json()["merged_seen_at"] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"lead_work": "x"},
+        {"suggest_tier": "x"},
+        {"judge_risky": "run"},
+        {"when_away": "never"},
+        {"spawn_approval": "sometimes"},
+        {"away_minutes": -1},
+        {"away_minutes": 1441},
+        {"away_minutes": True},
+        {"away_minutes": "10"},
+        {"longest_command": 9},
+        {"longest_command": 61},
+        {"longest_command": True},
+        {"longest_command": 30.5},
+        # (the old carrier is read only; a project's own setting is not one of these)
+        {"full_auto_check": "judge"},
+        {"pass_env": "X"},
+        {"merged": {}},
+        {"merged_seen_at": None},
+        {"spawn_max_agents": 3},
+    ],
+)
+def test_values_are_checked_as_a_projects_were(client, body):
+    before = client.get("/api/settings").json()
+    refused = client.patch("/api/settings", json={**body, "canary": False}, headers=OWN)
+    assert refused.status_code == 422, refused.text
+    assert client.get("/api/settings").json() == before
+
+
+def test_every_chat_is_told(client, project_dir, monkeypatch):
+    told = []
+    monkeypatch.setattr(
+        client.app.state.bus,
+        "emit_transient",
+        lambda cid, kind, payload: told.append((cid, kind, payload)),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    in_project = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    plain = client.post("/api/conversations", headers=OWN).json()["id"]
+    put_away = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert (
+        client.patch(
+            f"/api/conversations/{put_away}", json={"archived": True}, headers=OWN
+        ).status_code
+        == 200
+    )
+    # (refused, empty or the same as saved: nobody is told)
+    client.patch("/api/settings", json={"spawn_approval": "always"})
+    client.patch("/api/settings", json={"spawn_approval": "often"}, headers=OWN)
+    client.patch("/api/settings", json={}, headers=OWN)
+    client.patch("/api/settings", json={"spawn_approval": "auto"}, headers=OWN)
+    assert told == []
+    saved = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN)
+    assert sorted((cid, kind, payload["spawn_approval"]) for cid, kind, payload in told) == sorted(
+        [(in_project, "settings.changed", "always"), (plain, "settings.changed", "always")]
+    )
+    assert all(payload == saved.json() for _cid, _kind, payload in told)
+
+
+def test_the_merged_note_is_said_until_seen(client):
+    line = {"kept": True, "why": "safer", "projects": {"a1": True, "b2": False}}
+    with client.app.state.session_factory() as session:
+        app_settings(session).merged = {"full_auto_judge": line}
+        session.commit()
+    got = client.get("/api/settings").json()
+    assert (got["merged"], got["merged_seen_at"]) == ({"full_auto_judge": line}, None)
+    first = client.post("/api/settings/merged/seen", headers=OWN)
+    assert first.status_code == 200, first.text
+    seen = first.json()["merged_seen_at"]
+    assert seen is not None
+    # (a second OK keeps the first time; what was merged stays - going back needs it)
+    again = client.post("/api/settings/merged/seen", headers=OWN).json()
+    assert (again["merged_seen_at"], again["merged"]) == (seen, {"full_auto_judge": line})
