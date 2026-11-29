@@ -6,7 +6,9 @@ import { expect, test } from './fixtures'
 import { contrasts, level, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
-// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+// (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
+// what the spec before left; what it changed is put back for the specs after it.)
+test.beforeAll(async ({ request }) => putAppBack(request))
 test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 900 } })

@@ -90,12 +90,20 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
 
 /** The app's settings as every spec starts with them (0.1.11: the app's, not the e2e project's - so what one spec
  *  changes would reach the next: each fresh chat puts them back, and a spec that opens none after a change calls
- *  `putAppBack`). The sub-agent settings as a new project had them before 0158 (0147): each card waits. */
+ *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
+ *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
+  suggest_tasks: true,
+  suggest_tier: 'fast',
+  judge_words: false,
+  disposable_deletes: false,
+  longest_command: 10,
+  canary: true,
   spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
+  // (a new KOLONİ's are the Orchestrator after 5 minutes; the specs written before 0.1.11 wait for the user's word)
   when_away: 'waits',
   away_minutes: 10,
   discussion_budget: null,
