@@ -644,10 +644,14 @@ class LoopMixin:
         turn, made beside the turn - a scan may take its seconds (`project_map.scan`), and the
         turn never waits for it (`_map_told`)."""
         if ctx.root is not None and ctx.run_id not in self._map_tasks:
-            self._map_tasks[ctx.run_id] = asyncio.create_task(self._map_made(ctx, ctx.root))
+            self._map_tasks[ctx.run_id] = asyncio.create_task(self._map_made(ctx, ctx.root, True))
 
-    async def _map_made(self: "AgentRunner", ctx: Ctx, root: str) -> dict | None:
-        """The map with the user's test commands (`project_map.edited`); None for none."""
+    async def _map_made(
+        self: "AgentRunner", ctx: Ctx, root: str, told: bool = False
+    ) -> dict | None:
+        """The map with the user's test commands (`project_map.edited`) - `told`: and the one
+        list (`proof.test_runs`, as "runs"), which the Lead's brief and a part's agent are told
+        (`project_map.brief`, `told`); None for none."""
         try:
             with self._factory() as session:
                 tests = (
@@ -658,8 +662,10 @@ class LoopMixin:
                     )
                     or {}
                 )
-            found = await asyncio.to_thread(project_map.scan, root)
-            return project_map.edited(found, tests)
+            found = project_map.edited(await asyncio.to_thread(project_map.scan, root), tests)
+            if told:
+                found["runs"] = await asyncio.to_thread(self._test_runs, ctx, found)
+            return found
         except Exception as exc:  # (the map only helps: no turn fails for it)
             log.warning("run %s: no project map: %r", ctx.run_id, exc)
             return None

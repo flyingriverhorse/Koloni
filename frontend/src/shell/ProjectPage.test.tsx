@@ -32,6 +32,7 @@ const project: Project = {
   after_change_from_off: false,
   tests_found: {},
   test_commands: {},
+  test_runs: [],
   memory_links: [],
   git_commit: false,
   finish_way: null,

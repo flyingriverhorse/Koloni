@@ -32,6 +32,7 @@ const project: Project = {
   after_change_from_off: false,
   tests_found: {},
   test_commands: {},
+  test_runs: [],
   memory_links: [],
   git_commit: false,
   finish_way: null,
@@ -558,7 +559,15 @@ test('the first save that puts settings into the folder’s .koloni/ says so, on
 
 // --- 22c: another project's memory --------------------------------------------------------------
 
-test('After a change names the test command you set for a part, then what KOLONİ saved for another folder', async () => {
+const run = (command: string, cwd: string, whose: 'yours' | 'ci' | 'named' | 'kept') => ({
+  command,
+  cwd,
+  yours: whose === 'yours' || whose === 'ci',
+  ci: whose === 'ci',
+  named: whose === 'named',
+})
+
+test('After a change says what the server’s one list runs, and whose each is - never a list of its own', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
       (path === '/compaction'
@@ -569,17 +578,28 @@ test('After a change names the test command you set for a part, then what KOLON�
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const saved = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-22T16:00:00' })
-  // (the root part set to no test; web's named one is not run - yours is; a dot folder keeps its dot)
+  // (slice 3b: `test_runs` is `proof.test_runs` - a dot folder keeps its dot; kept commands the list leaves out unsaid)
   const parts = {
     ...project,
-    test_commands: { './': '', 'web/': 'npm test', '.tools/': 'make check' },
-    tests_found: { '.': saved('python -m pytest -q'), WEB: saved('npm run all') },
+    test_runs: [
+      run('npm test', 'web', 'yours'),
+      run('make check', '.tools', 'yours'),
+      run('make test', 'api', 'named'),
+      run('python -m pytest -q', '.', 'kept'),
+    ],
+    tests_found: { lib: { command: 'npm run all', from: 'orchestrator', at: '2026-11-22T16:00:00' } },
   }
-  render(<ProjectSettings {...base} project={parts} onSave={vi.fn()} />)
+  const { unmount } = render(<ProjectSettings {...base} project={parts} onSave={vi.fn()} />)
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(named by the Orchestrator\), related tests first/,
+    /^Runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), related tests first/,
+  )
+  unmount()
+  const ci = { ...project, test_runs: [run('ruff check .', '.', 'ci'), run('pytest -q', '.', 'ci')] }
+  render(<ProjectSettings {...base} project={ci} onSave={vi.fn()} />)
+  await choose(/^When the work is done/)
+  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
+    /^Runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), related tests first/,
   )
 })
 
@@ -595,9 +615,8 @@ test('After a change names a command the Orchestrator named as its, and its word
             : { paths: [], more: 0, partial: false }) as never,
   )
   const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const { unmount } = render(
-    <ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('make test') } }} onSave={vi.fn()} />,
-  )
+  const kept = { ...project, tests_found: { '.': named('make test') }, test_runs: [run('make test', '.', 'named')] }
+  const { unmount } = render(<ProjectSettings {...base} project={kept} onSave={vi.fn()} />)
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,

@@ -1,7 +1,7 @@
-"""Which test command(s) the end check runs - `FoundMixin`. Slice 3b: KOLONİ guesses none. In
-this order: the project's CI lines the user approved, alone; the user's own (`proof.test_runs`);
-for each other folder, the one kept with the project (`Project.tests_found`: the Orchestrator's,
-or KOLONİ's of before 0.1.11), never the user's own; where none is known, the Orchestrator asked."""
+"""Which test command(s) the end check runs - `FoundMixin`. Slice 3b: KOLONİ guesses none; the
+one list (`proof.test_runs`): the project's CI lines the user approved, alone; the user's own; for
+each other folder, the one kept with the project (`Project.tests_found`: the Orchestrator's, or
+KOLONİ's of before 0.1.11), never the user's own. Where none is known, the Orchestrator asked."""
 
 import asyncio
 import json
@@ -13,7 +13,7 @@ from sqlalchemy import func, literal_column, select, update
 
 from app.agent.ctx import Ctx
 from app.agent.words import CANARY_STOPPED
-from app.checked import ci_commands, proof, test_found
+from app.checked import ci_commands, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Message, Project, now
 from app.judge import risk_judge
@@ -81,16 +81,13 @@ class FoundMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            runs = proof.test_runs(project, found)  # (the user's own)
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            named = test_found.saved(project.tests_found, off, found)
             root, yours = project.root_path, set(project.test_commands or {})
-
-        if ci := await self._ci_runs(ctx, held, root):  # (S8: the project's CI, approved once)
-            return ci
-        ran = {test_found.folder_key(run.cwd) for run in runs}
-        # (a named one is never the user's own: Always on its card moves it to the map)
-        runs += [TestRun(one["command"], at, False) for at, one in named.items() if at not in ran]
+        paths = [one.path for one in held.changes]
+        runs = await asyncio.to_thread(self._test_runs, ctx, found, paths, True)
+        await self._ci_runs(ctx, held, root)  # (S8: what of the project's CI is said)
+        if any(run.ci for run in runs):
+            return runs
         ran = {test_found.folder_key(run.cwd) for run in runs}  # (a part's "no tests" too)
         # (the Orchestrator said the project has no tests: its root's empty command)
         none = any(not run.command and test_found.folder_key(run.cwd) == "." for run in runs)
@@ -202,23 +199,23 @@ class FoundMixin:
         ) or {}
         return one.get("from") == "orchestrator" and one.get("command") == run.command
 
-    async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> list[TestRun]:
-        """S8 (decision 3): the lint, typecheck and test lines of the project's CI workflows,
-        where the user approved exactly these once (Run these) and no workflow changed since -
-        nor in this turn; what of the CI is left out said beside (e2e steps, a line not plain, a
-        file not read). Where none is kept: nothing said. Else none, and the found lines offered
-        under the answer with the offer's own name (its card: not run until approved, at Full
-        auto and away too). The files are hashed first and read again only when they changed
-        (`ci_commands.found`, in a thread: repository text, bounded) - lines and hash of the
-        same bytes."""
+    async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> None:
+        """S8 (decision 3): what is said of the lint, typecheck and test lines of the project's CI
+        workflows - run where the user approved exactly these once (Run these) and no workflow
+        changed since, nor in this turn (`proof.test_runs`); what of the CI is left out said
+        beside (e2e steps, a line not plain, a file not read). Where none is kept: nothing said.
+        Else the found lines offered under the answer with the offer's own name (its card: not
+        run until approved, at Full auto and away too). The files are hashed first and read again
+        only when they changed (`ci_commands.found`, in a thread: repository text, bounded) -
+        lines and hash of the same bytes."""
         place = Path(root)
         mark = await asyncio.to_thread(ci_commands.fingerprint, place)
         if mark == ci_commands.NONE:
-            return []
+            return
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
-                return []
+                return
             known = dict(project.ci_commands or {})
         approved, offered = known.get("approved"), known.get("offered")
         if not (
@@ -239,13 +236,13 @@ class FoundMixin:
         if (approved or {}).get("hash") != mark:
             approved = None
         if not ((approved or offered or {}).get("commands")):
-            return []
+            return
         if any(
             one.path.replace("\\", "/").startswith(f"{ci_commands.WORKFLOWS}/")
             for one in held.changes
         ):
             self._ci_said(held, "ci", CI_CHANGED)
-            return []
+            return
         if approved is None:
             shown = offered or {}
             self._ci_said(
@@ -256,15 +253,26 @@ class FoundMixin:
             )
             for one in shown.get("said") or []:  # (what of the CI is left out, and why)
                 self._ci_said(held, "ci", one)
-            return []
+            return
         for one in approved.get("said") or []:
             self._ci_said(held, "ci", one)
-        # (an approval stored before a stricter reading is held to it: one plain command each)
-        return [
-            TestRun(one["command"], one["cwd"], True, ci=True)
-            for one in approved["commands"]
-            if ci_commands.kept(one["command"], place / one["cwd"])
-        ]
+
+    def _test_runs(
+        self: "AgentRunner",
+        ctx: Ctx,
+        found: dict | None = None,
+        changed: list[str] | None = None,
+        empty: bool = False,
+    ) -> list[TestRun]:
+        """`proof.test_runs` of the chat's project, as this turn has it (`changed`: its paths;
+        None, its changes on record). Blocking: called in a thread."""
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            if project is None:
+                return []
+            if changed is None:
+                changed = ledger.kept_paths(session, ctx.run_id)
+            return proof.test_runs(project, found, changed, empty)
 
     def _ci_offered(self: "AgentRunner", ctx: Ctx, offered: dict) -> None:
         """The project's offer, now: what Run these may approve - only by its own name."""

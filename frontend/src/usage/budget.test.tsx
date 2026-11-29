@@ -135,6 +135,7 @@ test('the monthly budget is set and taken away in Limits and money, an amount ab
       after_change_from_off: false,
       tests_found: {},
       test_commands: {},
+      test_runs: [],
       memory_links: [],
       git_commit: false,
       finish_way: null,

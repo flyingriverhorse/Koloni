@@ -315,7 +315,7 @@ from app.agent.words import READY_FOR_YOU as READY_FOR_YOU
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
-from app.checked import ledger, proof, proof_before, proof_related, test_found
+from app.checked import ledger, proof, proof_before, proof_related
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -4358,27 +4358,20 @@ class AgentRunner(
     ) -> tuple[list[proof_related.Own], list[str]]:
         """Take in's check (the user, 23 Nov): only the test files the agent wrote or changed in
         its copy (as `base` and `names` were when the caller looked: `Copy.changes`), each with
-        its part's runner narrowed to them - the project's by part: its map's test command, else
-        the one the Orchestrator named (never the user's own, as the end gate has it:
-        `FoundMixin._runs_found`) - and what is said instead (`proof_related.own_tests`). The
-        end gate runs every test
-        once, at the turn's end. `listed`: the copy's changed paths as Take in's own look found
-        them (`_copy_changes`) - not looked at a second time."""
+        its part's runner narrowed to them - the project's one list (`proof.test_runs`, a
+        workflow the copy changed as the end gate's turn's) - and what is said instead
+        (`proof_related.own_tests`). The end gate runs every test once, at the turn's end.
+        `listed`: the copy's changed paths as Take in's own look found them (`_copy_changes`) -
+        not looked at a second time."""
+        if listed is None:
+            listed = [path for path, _kind, _state in copy.changes(base, names)]
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            runs = proof.test_runs(project, found := project_map.scan(project.root_path))
-            # (the user's "no test" for the whole project, and a far folder: passed over)
-            saved = test_found.saved(project.tests_found, proof.root_off(project), found)
+            runs = proof.test_runs(project, project_map.scan(project.root_path), listed)
             root = Path(project.root_path)
-        ran = {test_found.folder_key(run.cwd) for run in runs}
-        runs += [
-            proof.TestRun(one["command"], at, False) for at, one in saved.items() if at not in ran
-        ]
-        if listed is None:
-            listed = [path for path, _kind, _state in copy.changes(base, names)]
         paths = [path for path in listed if (copy.root / path).is_file()]
-        return proof_related.own_tests([one for one in runs if one.command], paths, copy.root, root)
+        return proof_related.own_tests(runs, paths, copy.root, root)
 
     async def _own_check(
         self, ctx: Ctx, copy: copies.Copy, listed: list[str] | None = None

@@ -531,3 +531,29 @@ def test_take_ins_check_passes_over_a_root_set_to_no_test_and_a_far_folder(clien
         client, project_dir, {".": line, far: line}, {"./": ""}, ["test_a.py"]
     )
     assert (owns, said) == ([], [NO_PART.format(path="test_a.py")])
+
+
+def test_take_ins_check_narrows_the_ci_test_line_where_the_ci_lines_are_approved(
+    client, project_dir
+):
+    # (slice 3b: Take in's check knew no CI line - the end check runs those alone where approved;
+    # of a folder's CI lines the test line is the one narrowed, never its lint line first)
+    from app.checked import ci_commands
+    from app.db.models import Project
+
+    (project_dir / ".github" / "workflows").mkdir(parents=True)
+    (project_dir / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    lint, test = "ruff check .", "python -m pytest -q"
+    approved = {
+        "hash": ci_commands.fingerprint(project_dir),
+        "commands": [{"command": lint, "cwd": "."}, {"command": test, "cwd": "."}],
+    }
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+    owns, said = _own_runs_of(client, project_dir, {}, {"./": "make check"}, ["tests/test_a.py"])
+    assert [(one.part.command, one.part.ci) for one in owns] == [(test, True)], said
+    assert owns[0].run.command.endswith("tests/test_a.py") and said == [], owns

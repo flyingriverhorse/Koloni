@@ -10128,6 +10128,8 @@ export interface components {
             test_commands: {
                 [key: string]: string;
             };
+            /** Test Runs */
+            readonly test_runs: components["schemas"]["RunNow"][];
             /** Tests Found */
             tests_found: {
                 [key: string]: {
@@ -11231,6 +11233,24 @@ export interface components {
             command: string;
             /** Docs */
             docs: string;
+        };
+        /**
+         * RunNow
+         * @description One of the project's test runs (`proof.TestRun`): its command, its folder ("." the root),
+         *     and whose it is - the user's own (`yours`; `ci`: a CI line they approved), else kept with the
+         *     project: the Orchestrator's (`named`), or KOLONİ's of before 0.1.11.
+         */
+        RunNow: {
+            /** Ci */
+            ci: boolean;
+            /** Command */
+            command: string;
+            /** Cwd */
+            cwd: string;
+            /** Named */
+            named: boolean;
+            /** Yours */
+            yours: boolean;
         };
         /**
          * RunOn
