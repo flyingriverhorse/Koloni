@@ -316,7 +316,8 @@ class NativeMixin:
             level = session.get_one(Conversation, ctx.cid).permission_mode
             project = self._project(session, ctx.cid)
             pass_env = project.pass_env if project else None
-            hide = app_settings(session).hide_secrets
+            # (A chat with no folder hides them always, as before 0.1.11: Off is for a folder.)
+            hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # A CLI that cannot be handed KOLONİ's tools is offered none, and what it is
         # told does not speak of any.

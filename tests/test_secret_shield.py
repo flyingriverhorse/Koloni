@@ -10,13 +10,14 @@ Docker's mounts), and secret variables are not handed on at all.
 import asyncio
 import json
 import sqlite3
+import sys
 import tempfile
 
 import pytest
 from alembic import command
 
 from app import workspace
-from app.agent import sandbox_denied
+from app.agent import AgentRunner, sandbox_denied
 from app.config import load_settings
 from app.db.models import Project
 from app.executors import executor_for
@@ -450,3 +451,24 @@ def test_with_the_setting_off_copilot_is_not_sandboxed_or_asked(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     seen = copilot_native.record()
     assert "sandbox_asked" not in seen and "sandboxConfig" not in seen["create"]
+
+
+def test_a_chat_with_no_folder_hides_them_with_the_apps_setting_off(
+    copilot_native, wait_run, project_dir, monkeypatch
+):  # noqa: F811
+    """Where `_native_work` finds no project for the chat, the secret files stay hidden with the
+    app's setting off: its Off is for a folder (as before 0.1.11, a chat with no folder always
+    hid them)."""
+    real = AgentRunner._project
+
+    def no_folder(self, session, cid):
+        # (only `_native_work`'s own read: the rest of the turn is the project chat's)
+        here = sys._getframe(1).f_code.co_name == "_native_work"
+        return None if here else real(self, session, cid)
+
+    monkeypatch.setattr(AgentRunner, "_project", no_folder)
+    client, provider = copilot_native([{"say": "done"}])
+    setting(client, project_dir, hide_secrets=False)
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert copilot_native.record()["sandbox_asked"] is True
