@@ -16,8 +16,8 @@ def without_rooms(graph: object) -> object:
     so its arrows and loops still meet it) with a step of each role, named "<its name> · <role>",
     each keeping the step's other choices. One role, or none, is a plain step of that role (none:
     "", no role here, which the board says). A drawing of any other shape - a room of more than 10
-    roles or more than 60 steps, which a room never held, or steps, groups or ends that are not
-    lists - is returned as it is, for the schema to say why.
+    roles, or a recipe of more than 60 steps, which saving always refused, or steps, groups or
+    ends that are not lists - is returned as it is, for the schema to say why.
     shortcut: a room that ran only if a problem was found (`when`) becomes a group that always runs
     - a group runs on no condition; draw a review before it and the condition by hand if one is
     seen to cost too much."""

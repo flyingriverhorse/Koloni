@@ -1,5 +1,4 @@
 """Signs of being stuck, counted from an agent's own tool calls in its turn - no model.
-
 Two things are counted, each for one call (the tool and its arguments, in a fixed order):
 the call failing the same way (a failed call, or a command that exited other than 0), and
 a reading call returning the same. What differs every time in an error does not tell two

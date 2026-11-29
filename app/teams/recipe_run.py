@@ -692,8 +692,10 @@ def _free(state: dict, role: str) -> tuple[list[int], list[int]]:
 
 
 def _draws(graph: RecipeGraph, step_id: str, roles: list[str]) -> int:
-    """How many agents a slot draws: "the Lead picks" one; a role's step its `most`.
-    That is none if the role is off, and so a step of candidates; else one of each of its roles."""
+    """How many agents a slot draws.
+    "The Lead picks" draws one. A role's step and a step of candidates draw their `most` (1 if
+    unset) for each of `roles`, so none if the role is off. Any other slot draws one agent for
+    each of its roles."""
     who = next(s.who for s in graph.steps if s.id == step_id)
     return (
         1
@@ -776,9 +778,10 @@ def fills_review(state: dict, role: str) -> bool:
 
 
 def not_checked(state: dict, why: str | None) -> None:
-    """A check whose command the user declined checked nothing, and nothing a fixer could act on.
-    Given `why`, its run stops at Ready for you, the user's, as a check that failed does at Full
-    auto (`unchecked` keeps Full auto from taking it in)."""
+    """Stop the run at Ready for you where the user declined a check's command.
+    Such a check checked nothing, and nothing a fixer could act on. Given `why` while the run is
+    at work, it sets the status to ready, `unchecked` and `why`, as a check that failed does at
+    Full auto (`unchecked` keeps Full auto from taking it in)."""
     if why and state["status"] == RUNNING:
         state["status"], state["unchecked"], state["why"] = READY, True, why
 
@@ -1080,8 +1083,8 @@ def advance(state: dict) -> str:
 
 
 def back_to(state: dict, anew: bool = True) -> str:
-    """Where Ask for changes sends a run back to: the name of that step.
-    It is the step its last loop goes back to, else its first - but past a first step with the id
+    """Where Ask for changes sends a run back to: the name of that part (a step or a group).
+    It is the part its last loop goes back to, else its first - but past a first step with the id
     "reproduce" that is done (the ready Bugfix's: its failing test showed the bug and stays - the
     fix is what goes again), unless only its end is after it. Its loops have their rounds again
     (`anew`): the user's word is a new start - and a step of candidates' kept best goes either
@@ -1118,11 +1121,11 @@ def back_to(state: dict, anew: bool = True) -> str:
 
 
 def carried(old: dict | None, recipe: tuple[str, RecipeGraph] | None) -> dict:
-    """What a row's run of `recipe` (its name and drawing) begun anew keeps of its earlier
-    state `old`: the user's words at a card (Ask for changes) for a part a turn ended before it
-    ran again with them - {"carried": [the part, the words, its name]} - for that part when the
-    new run is there (`words`); none where the drawing has no such part by that name now (the
-    recipe changed since: an id may be another part's)."""
+    """What a row's run of `recipe` keeps of its earlier state `old`, when begun anew.
+    `recipe` is its name and drawing. What is kept is the user's words at a card (Ask for changes)
+    for a part a turn ended before it ran again with them - {"carried": [the part, the words, its
+    name]} - for that part when the new run is there (`words`); {} where the drawing has no such
+    part by that name now (the recipe changed since: an id may be another part's)."""
     if (
         not recipe
         or not old

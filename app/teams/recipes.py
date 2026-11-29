@@ -91,10 +91,11 @@ def model_refused(
 
 
 def problems(session: Session, graph: RecipeGraph, providers: Providers) -> list[dict]:
-    """What keeps the recipe from running, each at the part of the drawing it is about (`at`:
-    a node's id; None: the whole recipe), as a 422 lists them: a start and an end, every step
-    reached from the start, a round limit on every loop, every Who a role or a team here, every
-    candidate's model one it can run on (`providers`: whose clients say so, `model_refused`)."""
+    """What keeps the recipe from running, each at the part of the drawing it is about.
+    They are listed as a 422 lists them; `at` is a node's id, None for the whole recipe. The
+    checks are: a start and an end, every step reached from the start, a round limit on every
+    loop, every Who a role or a team here, every candidate's model one it can run on (`providers`:
+    whose clients say so, `model_refused`)."""
     steps = {step.id: step for step in graph.steps}
     groups = {group.id: group for group in graph.groups}
     ends = {end.id: end for end in graph.ends}

@@ -396,8 +396,8 @@ _UNMARK_JS = _tag("unmark") + (
 
 
 def _marks_js() -> str:
-    """Stamps a numbered label on each element `_find_js` looks through that is seen in the
-    viewport and not covered - what one acts on first (an icon's button has no words), then
+    """Stamps a numbered label on each element `_find_js` looks through that is seen, not covered.
+    Those seen in the viewport count: what one acts on first (an icon's button has no words), then
     what has words of its own outside them - at most MAX_MARKS; their kinds, words and centres,
     and where the page is (`_HERE`), as JSON. Nothing is scrolled: the picture is as it was.
     shortcut: the page's own document only - a frame's or a shadow root's elements are clicked

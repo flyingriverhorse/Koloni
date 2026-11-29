@@ -1,5 +1,4 @@
 """What an agent reaches outside this machine: a web search, an HTTP request, a notification.
-
 Four places lead out, and nothing else does: `raw` (one request, to an address that was
 checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search) and
 `api_search` (the Anthropic API asked to). A fifth, `desktop`, leads to the user's own
@@ -9,8 +8,7 @@ reachable, how a redirect is followed, where a text is cut, in what order a sear
 
 What comes back is handed to the agent as web content - data, not instructions. That is
 not a wall: a model can still be swayed by what it reads. What holds is what the agent is
-allowed to do afterwards.
-"""
+allowed to do afterwards."""
 
 import asyncio
 import contextlib
@@ -517,10 +515,10 @@ def _spaced(words: str) -> str:
 
 
 def framed(text: str, what: str = FROM_THE_WEB) -> str:
-    """Text from outside between the two markers, which name it (`what`: content from
-    the web, the result of a tool of a server the user added) - and neither marker
-    inside it, so nothing a server says can pass for the frame's end and for what comes
-    after it: nor a marker written another way a model would read as one (other spaces,
+    """Text from outside between the two markers, which name it (`what`).
+    `what` is content from the web, or the result of a tool of a server the user added. Neither
+    marker may be inside the text, so nothing a server says can pass for the frame's end and for
+    what comes after it: nor a marker written another way a model would read as one (other spaces,
     or none, a fullwidth bracket, a soft hyphen). The end's words are no end wherever they
     stand - after any mark (a bracket of another kind) or none, as a model reads past one;
     the start's after a bracket only: "content from the web" is said in plain words too."""
@@ -850,8 +848,8 @@ async def _duckduckgo(query: str) -> list[dict]:
 
 async def _searxng(search_url: str, query: str) -> object:
     """The results the user's SearXNG at `search_url` gives for `query`, as it gave them.
-    None where its answer holds no list of results. Raises WebError where it does not answer 200,
-    or its answer is not JSON."""
+    None only where its answer is not a JSON object or has no `results`. Raises WebError where it
+    does not answer 200, or its answer is not JSON."""
     asked = f"{search_url.rstrip('/')}/search?{urlencode({'q': query, 'format': 'json'})}"
     answer, _final = await fetch("GET", asked, {"Accept": "application/json"}, None, trusted=True)
     if answer.status != 200:

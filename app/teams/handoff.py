@@ -213,8 +213,8 @@ def found(
     paths: list[str],
     cid: str | None = None,
 ) -> list[Agent]:
-    """The project's last ended sub-agents (completed or failed; not rejected; not older
-    than DAYS) whose work bears on a task, newest first and at most MOST: those that changed
+    """The project's last ended sub-agents whose work bears on a task: newest first, at most MOST.
+    They are completed or failed, not rejected, not older than DAYS. First come those that changed
     a file the task names, else those that worked in the same part of the project - in a
     project without parts, in the same conversation (`cid`): other chats' work does not
     leak in - else those whose task is about the same words. With no task (a new

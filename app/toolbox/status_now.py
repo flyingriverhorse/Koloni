@@ -186,7 +186,7 @@ def _spent(session: Session, project: Project) -> list[str]:
 
 
 def _decisions(session: Session, project_id: str) -> list[str]:
-    """The newest DECISIONS taken for the user, its words masked and marked already.
+    """The newest DECISIONS taken for the user, their words masked and marked already.
     They are read with `app.nights.decisions.of`."""
     from app.nights.decisions import of  # (as `_data`)
 

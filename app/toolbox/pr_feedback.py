@@ -96,10 +96,11 @@ def _checks(rollup: object) -> list[str]:
 
 
 def text_of(number: int, repo: str, view: object, inline: object) -> tuple[str, str]:
-    """What the Orchestrator is given: the review decision, the checks, each review, comment and
-    line comment with who wrote it - their words masked, then quoted -, masked whole again, cut at
-    MOST, after KOLONİ's note where their words as written read like orders; and those words as
-    written, for the user's warning (`AgentRunner._orders`)."""
+    """What the Orchestrator is given of one pull request, and those words as written.
+    The text is the review decision, the checks, each review, comment and line comment with who
+    wrote it - their words masked, then quoted -, masked whole again, cut at MOST, after KOLONİ's
+    note where their words as written read like orders. The words as written are returned too,
+    for the user's warning (`AgentRunner._orders`)."""
     view = view if isinstance(view, dict) else {}
     raw: list[str] = []
     checks = _checks(view.get("statusCheckRollup"))

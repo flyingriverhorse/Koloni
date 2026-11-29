@@ -244,6 +244,7 @@ STOPPED_WAITING = "Your work was stopped while you waited: {why}"
 
 async def wait_for_team(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
     """The `wait_for_team` tool: wait, holding no place, until a team's work in this turn has ended.
+    The team is the one `args["team"]` names.
     It also returns when a message reaches the waiter, WAIT_SECONDS have gone by, or the waiter
     is stopped (`stop_team`). It does not wait where that team waits on the waiter's (`BOTH_WAIT`),
     nor past WAITS_MOST calls. Returns what the waiter is told."""
@@ -467,9 +468,9 @@ async def request_work(
     Opens that team's lead on `what`, and writes `contract`, if given, into contracts/ of the shared
     folder. Returns (status, the text the asker is told). The asker waits for the answer, or with
     `wait` false is told the work is requested and gets the answer as a note. Raises ToolError where
-    the agent is not at a team's own work, names its own team or a team with no coordinator, has
-    asked more than MOST times in the turn, or where that team waits for an answer of its own
-    team's."""
+    the agent is not at a team's own work, names its own team or a team with no coordinator,
+    where the turn already has more than MOST requests between teams (from any agent), or where
+    that team waits for an answer of the asker's team."""
     to = _text(args, "to", 80) or ""
     what = _text(args, "what", MAX_WHAT) or ""
     contract = _text(args, "contract", shared.MAX_CHARS, needed=False)

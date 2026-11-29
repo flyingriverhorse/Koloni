@@ -1,7 +1,5 @@
 """A discussion: several agents talking about one topic in a shared place, in rounds.
-
-The words and rules live here; the turns themselves are run by the agent runner.
-"""
+The words and rules live here; the turns themselves are run by the agent runner."""
 
 from app.toolbox.tools import ToolError
 
@@ -87,7 +85,8 @@ def transcript(posts: list[tuple[int, str, str, str]]) -> str:
 def speaking_prompt(topic: str, others: list[str], said: str, number: int, most: int) -> str:
     """The prompt one speaker is given for its turn: the topic, what was said so far, and its round.
     `others` are the other speakers' names, `said` is the transcript so far, `number` is this round
-    and `most` the most rounds. A speech over `MAX_POST_CHARS` characters is cut."""
+    and `most` the most rounds. The prompt tells the speaker that a speech over `MAX_POST_CHARS`
+    characters is cut (`fit` does the cutting)."""
     return (
         f"You are in a discussion with {', '.join(others)}. Everyone in it reads what the "
         f"others say. Topic:\n{topic}\n\n"

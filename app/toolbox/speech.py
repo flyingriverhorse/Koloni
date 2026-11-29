@@ -1,5 +1,4 @@
 """Reading aloud with Gemini's voices: the one place that reaches Google.
-
 From Google's page `ai.google.dev/gemini-api/docs/speech-generation` (read 18 October 2026):
 one request to the Interactions endpoint, the key in the `x-goog-api-key` header; the answer's
 sound is base64 WAV (24 kHz, mono, 16 bit) in `steps[type=model_output].content[type=audio]`,
