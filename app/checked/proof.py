@@ -1083,6 +1083,8 @@ class Row(TypedDict):
     # N: a failed "tests" row whose every failure was failing before this turn, or flaky (S7, a
     # lint's CL-336 M) - said, not sent back: no gate waits on it (`still_failing`).
     before: NotRequired[bool]
+    # Slice 1 (spec §4.6): `tests_row`'s run is the user's own (`yours or ci`); absent: not said.
+    own: NotRequired[bool]
 
 
 ICONS = {"passed": "✓ ", "failed": "✗ ", "running": "… "}
@@ -1273,16 +1275,17 @@ def tests_row(
     aside) or a failure its output counts; never passed without exit code 0. `ended`: its
     record's status (None: none - it never started); `seconds`: the wait it was given, and
     `longest` the project's longest command (0.1.8): given that long, it timed out; given less, it
-    was not waited for. Its output is read with its colours off (`commands.plain`: CL-316)."""
+    was not waited for. Its output is read with its colours off (`commands.plain`: CL-316). A
+    saved command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
+    a test that ran says so (`test_found.unread`): its checks are not complete."""
     output = plain(output)
     guessed = " (guessed)" if run.guessed else " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
+    own, counts = run.yours or run.ci, found._asdict() if found else None
+    unread = "" if own or not run.saved else test_found.unread(counts)
 
     def made(state: str, text: str) -> Row:
-        return {
-            **row("tests", state, text, run.command, run.guessed),
-            "counts": found._asdict() if found else None,
-        }
+        return {**row("tests", state, text, run.command, run.guessed), "counts": counts, "own": own}
 
     if (
         ended in (None, "failed_to_start")
@@ -1314,12 +1317,12 @@ def tests_row(
         )
     if (skipped := _skipped_only(output, found)) is not None:
         return made("not_run", SKIPPED_ONLY.format(command=run.command, summary=skipped))
-    return made(
-        "passed",
+    passed = (
         PASSED_ROW.format(command=run.command, guessed=guessed, summary=summary)
         if summary
-        else BY_CODE.format(command=run.command, guessed=guessed),
+        else BY_CODE.format(command=run.command, guessed=guessed)
     )
+    return made("passed", passed + unread)
 
 
 def checked_text(rows: list[Row]) -> str:

@@ -129,7 +129,11 @@ them (never a guess; a saved one no **Always** rule covers, or one that would ru
 wrote, on its card below Full auto - while you're away, a saved one with no card). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
 the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
-brought, a file that could not be read, a command not run). It never writes
+brought, a file that could not be read, a command not run, a command that is not
+[your own](../use/checked.md#saved-by-koloni) - the one you wrote on the project map, or a saved one
+an **Always** covers (an **Always run** rule of another command's card covers it in that chat
+only) - passing with no count of tests that ran that KOLONİ could read from its output, a test run
+that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
 command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your

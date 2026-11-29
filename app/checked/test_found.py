@@ -218,6 +218,34 @@ def counts(output: str, command: str = "") -> Counts | None:
     )
 
 
+def ran_some(counts: dict | None) -> bool:
+    """Whether a row's counts (`Counts._asdict()`, read from what its runner printed - not checked
+    against anything) say a test ran, one that passed or failed: a pass counted so needs nothing
+    more to be green; none read, or a count of none that ran ("OK (0 tests, 0 assertions)"), is no
+    count."""
+    return counts is not None and counts["passed"] + counts["failed"] > 0
+
+
+# Spec §4.6: an uncounted pass is green only for the user's own command - said where it is not.
+NO_COUNT = (
+    " - KOLONİ read no count from this runner, so the checks are not complete: make the command "
+    "yours on the project map and its exit code is enough"
+)
+# ...and one whose runner counted no test that ran ("OK (0 tests)"): a count was read - no advice.
+RAN_NONE_COUNTED = " - its runner counted no test that ran, so the checks are not complete"
+
+
+def unread(counts: dict | None) -> str:
+    """What a pass of a command that is not the user's own says where its counts show no test
+    that ran (`ran_some`): none read (`NO_COUNT`), a count of none (`RAN_NONE_COUNTED`); "" else."""
+    return "" if ran_some(counts) else NO_COUNT if counts is None else RAN_NONE_COUNTED
+
+
+def unread_of(text: str) -> str:
+    """Which of the two a row's text ends with ("" neither): kept where its line is said anew."""
+    return next((one for one in (NO_COUNT, RAN_NONE_COUNTED) if text.endswith(one)), "")
+
+
 MOST_LINE = 200  # characters of a command line tried
 # Plan decision 11 / review of S1b: the only lines of an agent's or the look's that are tried as the
 # project's test command - the forms KOLONİ's own guesses take, each with at most `-q` or `-v`.

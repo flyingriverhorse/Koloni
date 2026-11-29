@@ -7,6 +7,7 @@ reads: git's looks, running no program the repository names."""
 from pathlib import Path
 
 from app import git
+from app.checked import test_found
 from app.checked.proof import ICONS, Row
 from app.judge import injection
 
@@ -37,16 +38,26 @@ def verdict(
 ) -> str:
     """What a pass says. Red: it would send the work back (`said`), a row failed (one failing
     before this turn too), the Reviewer holds, a test was deleted or loosened. Green: none of
-    that, a test command of the user's or one KOLONİ saved passed (never a guess), and no row
-    is not run or still running, nor were the rounds halted. Anything else is not complete: only
-    documents changed, no test command, a guess, a run that did not end or could not start."""
+    that, a test command of the user's or one KOLONİ saved passed (never a guess), no row
+    `tests_row` made for a command not the user's own (`own` False) passed without a count of a
+    test that ran read from its output (`test_found.ran_some`: its exit code alone is not enough,
+    spec §4.6), and no row is not run, still running or timed out, nor were the rounds halted.
+    Anything else is not complete: only documents changed, no test command, a guess, such an
+    uncounted pass, a run that did not end or could not start."""
     states = {one["state"] for one in rows}
     if said is not None or "failed" in states or review == "HOLD" or gone_tests or loosened:
         return RED
-    passed = any(
-        one["kind"] == "tests" and one["state"] == "passed" and not one["guessed"] for one in rows
+    passed = [
+        one
+        for one in rows
+        if one["kind"] == "tests" and one["state"] == "passed" and not one["guessed"]
+    ]
+    # (only `tests_row`'s "not the user's own" bars: a row that says nothing of it reads as before)
+    uncounted = any(
+        one.get("own") is False and not test_found.ran_some(one.get("counts")) for one in passed
     )
-    if passed and not states & {"not_run", "running"} and halted is None:
+    ended = not states & {"not_run", "running", "timed_out"}
+    if passed and not uncounted and ended and halted is None:
         return GREEN
     return NOT_COMPLETE
 

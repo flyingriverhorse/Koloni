@@ -29,7 +29,7 @@ from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
-from app.checked import failures, ledger, proof, proof_before, proof_related
+from app.checked import failures, ledger, proof, proof_before, proof_related, test_found
 from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
@@ -794,10 +794,10 @@ class ProofMixin:
             if ran is None:
                 return None
             made = proof.tests_row(run, ran.exit_code, ran.output, ran.status, "")
-            if made["state"] == "passed":
-                made["text"] = proof.RUN_BY.format(
-                    command=run.command, who=self._who_ran(session, ran)
-                )
+            if made["state"] == "passed":  # (its "no count" sentence kept: the verdict reads it so)
+                unread = test_found.unread_of(made["text"])
+                who = self._who_ran(session, ran)
+                made["text"] = proof.RUN_BY.format(command=run.command, who=who) + unread
             return made, ran.output
 
     async def _tests_of(
@@ -1040,6 +1040,8 @@ class ProofMixin:
             ended_at=now(),
         )
         self._always_kept(ctx, held, run, call_id)  # (option A: Always on its own card)
+        # (a saved line said Always to on its card is the user's in this very pass too - slice 1)
+        run = run._replace(yours=run.yours or run.saved and (run.command, run.cwd) in held.always)
         if ended == "rejected" or False in taken:
             return proof.row(
                 "tests",
