@@ -1,8 +1,9 @@
 """Migration 0201 (0.1.11, slice 3b): no test command is guessed any more. The Fast model's look
 (`tests_look`) goes; a kept test command becomes what it now is - the root's that the user said
 Always to on its own card, their own on the map where they set none for the whole project; every
-other entry one the Orchestrator named, never the user's own (Review Focus 2). Going back gives the
-column back empty and leaves the entries as they are."""
+other entry stays as it was but for its `always` - where it came from kept ("guess", "agent",
+"look", "orchestrator", none) -, never the user's own (Review Focus 2). Going back gives the column
+back empty and leaves the entries as they are."""
 
 import json
 import sqlite3
@@ -49,6 +50,7 @@ def test_only_the_users_own_always_at_the_root_becomes_theirs_and_every_other_en
         _project(conn, "set", {".": always}, {"./": "make check"})
         _project(conn, "no_test", {".": always}, {"./": ""})
         _project(conn, "saved", {".": {"command": "pytest", "from": "agent", "at": "t2"}})
+        _project(conn, "bare", {"lib": {"command": "cargo test", "always": True}})
         _project(conn, "named", {"api": {"command": "go test ./...", "from": NAMED, "at": "t3"}})
         _project(conn, "none", {".": {"command": "", "from": NAMED, "at": "t4"}})
         # (an entry with no command in it: left out)
@@ -59,17 +61,18 @@ def test_only_the_users_own_always_at_the_root_becomes_theirs_and_every_other_en
         assert "tests_look" not in columns(conn, "projects")
         seen = _read(conn)
 
-    def named(line: str, at: object) -> dict:
-        return {"command": line, "at": at, "from": NAMED}
+    def kept(line: str, at: object, whence: str = "guess") -> dict:
+        return {"command": line, "from": whence, "at": at}
 
     assert seen == {
         "root": ({}, {"./": "python -m pytest -q"}),
-        "part": ({"web": named("npm test", "t1")}, {}),
-        "set": ({".": named("python -m pytest -q", "t1")}, {"./": "make check"}),
-        "no_test": ({".": named("python -m pytest -q", "t1")}, {"./": ""}),
-        "saved": ({".": named("pytest", "t2")}, {}),
-        "named": ({"api": named("go test ./...", "t3")}, {}),
-        "none": ({".": named("", "t4")}, {}),
+        "part": ({"web": kept("npm test", "t1", "look")}, {}),
+        "set": ({".": kept("python -m pytest -q", "t1")}, {"./": "make check"}),
+        "no_test": ({".": kept("python -m pytest -q", "t1")}, {"./": ""}),
+        "saved": ({".": kept("pytest", "t2", "agent")}, {}),
+        "bare": ({"lib": {"command": "cargo test"}}, {}),  # (no `from` added)
+        "named": ({"api": kept("go test ./...", "t3", NAMED)}, {}),
+        "none": ({".": kept("", "t4", NAMED)}, {}),
         "odd": ({}, {}),
     }, seen
 

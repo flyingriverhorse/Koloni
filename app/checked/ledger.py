@@ -1070,16 +1070,25 @@ def ran_check(session: Session, agent_id: str, tests: Collection[str] | None = N
 
 def test_lines(session: Session, run_id: str, project: Project | None) -> set[str] | None:
     """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
-    user's own, the parts' tests on its map; None where none is known, or the run changed only
-    documents, data or slides (`proof.needs_tests`): then what it ran is judged by
-    `_checks_nothing`. Not one the Orchestrator named (slice 3a): no own line, passed on its exit
-    code - its run counts as any test tool's does, by what it counted (`_ran_tests`)."""
+    user's own (the parts' tests on its map) and those KOLONİ kept before 0.1.11 (`tests_found`
+    entries of another `from`), each as one spaced line. None where there is no such line - a
+    project with none, or only the Orchestrator's (slice 3a: no own line, passed on its exit code -
+    its run counts as any test tool's does, by what it counted: `_ran_tests`) -, or where the run
+    changed only documents, data or slides (`proof.needs_tests`): then what it ran is judged by
+    `_checks_nothing`."""
     from app.checked.proof import needs_tests  # (here: proof imports this module)
 
     if project is None:
         return None
-    lines = {" ".join(str(line or "").split()) for line in (project.test_commands or {}).values()}
-    lines -= {""}
+    kept = [
+        one.get("command")
+        for one in (project.tests_found or {}).values()
+        if isinstance(one, dict) and one.get("from") != "orchestrator"
+    ]
+    lines = {
+        " ".join(str(line or "").split())
+        for line in (*(project.test_commands or {}).values(), *kept)
+    } - {""}
     changed = list(
         session.scalars(
             select(FileChange.path).where(FileChange.run_id == run_id, FileChange.status.in_(KEPT))

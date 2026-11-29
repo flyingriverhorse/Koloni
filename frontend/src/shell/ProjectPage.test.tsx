@@ -319,13 +319,16 @@ test('a test command the Orchestrator named is listed, its word that there are n
     tests_found: {
       '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
       web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
+      // (one KOLONİ kept itself before 0.1.11 - its origin kept by the migration)
+      api: { command: 'mvn test', from: 'guess', at: '2026-11-20T10:00:00' },
     },
   }
   const { unmount } = render(<ProjectPage {...base} project={named} onSave={onSave} />)
   const shown = screen.getByTestId('tests-found')
   expect(screen.getByText('Named by the Orchestrator')).toBeInTheDocument()
-  expect(shown).toHaveTextContent('No tests in ./, 2026-11-29.')
-  expect(shown).toHaveTextContent('npm test in web/, 2026-11-29.')
+  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
+  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
+  expect(shown).toHaveTextContent('mvn test in api/ - kept by KOLONİ before 0.1.11, 2026-11-20.')
   expect(shown).toHaveTextContent('Yours wins: set a part’s test command on the project map - the whole project’s too.')
   await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

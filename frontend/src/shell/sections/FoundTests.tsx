@@ -1,9 +1,14 @@
 import { Row } from './part'
 
+/** Whose a kept command is: the Orchestrator's, or one KOLONİ kept itself before 0.1.11 (from the project's files, an
+ *  agent's run, its look). */
+export const whose = (from: unknown) =>
+  from === 'orchestrator' ? 'named by the Orchestrator' : 'kept by KOLONİ before 0.1.11'
+
 /**
- * Slice 3b: the test command(s) the Orchestrator named, by folder, or its word that the project has no tests (an empty
- * command) - the end check runs them as the project's; a command of yours (a part's on the project map, the whole
- * project's too) always wins. Forget: the Orchestrator is asked again.
+ * Slice 3b: the test command(s) the Orchestrator named, by folder, or its word that a part (or the project) has no tests
+ * (an empty command), and those KOLONİ kept itself before 0.1.11 - the end check runs them as the project's; a command
+ * of yours (a part's on the project map, the whole project's too) always wins. Forget: the Orchestrator is asked again.
  */
 export function FoundTests({
   found,
@@ -22,7 +27,8 @@ export function FoundTests({
         {folders.map(folder => (
           <span key={folder} className="choice-note">
             {found[folder].command ? <code>{found[folder].command}</code> : 'No tests'} in{' '}
-            <code>{folder === '.' ? './' : `${folder}/`}</code>
+            <code>{folder === '.' ? './' : `${folder}/`}</code> -{' '}
+            {found[folder].command ? whose(found[folder].from) : 'the Orchestrator says so'}
             {found[folder].at && `, ${found[folder].at.slice(0, 10)}`}.
           </span>
         ))}
@@ -31,8 +37,9 @@ export function FoundTests({
           <span>
             Forget it
             <span className="choice-note">
-              The Orchestrator named it, or said the project has no tests. Yours wins: set a part’s test command on the
-              project map - the whole project’s too. Forgotten, the Orchestrator is asked again at the next change.
+              The Orchestrator named it, or said there are no tests - or KOLONİ kept it before 0.1.11. Yours wins: set a
+              part’s test command on the project map - the whole project’s too. Forgotten, the Orchestrator is asked
+              again at the next change.
             </span>
           </span>
         </label>

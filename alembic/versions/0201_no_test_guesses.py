@@ -6,8 +6,9 @@ approved, your own command on the project map, or the one the Orchestrator named
 - the root's (".") that you said Always to on its own card (`"always": true` - written only after
   that answer, `FoundMixin._always_kept`) becomes your own command on the project map
   (`test_commands["./"]`), where you set none there ("" - your "no test" - is one);
-- every other entry, a sub-folder's with Always too, becomes a command the Orchestrator named -
-  `{"command", "at", "from": "orchestrator"}`, never your own: no project folder is read here,
+- every other entry, a sub-folder's with Always too, stays as it was but for `always`: it keeps
+  its `from` ("guess", "agent", "look" - KOLONİ's own, which run unasked at night as before - or
+  "orchestrator"; none where it had none) and is never your own. No project folder is read here,
   and a key does not keep the spelling the map's part has. Saying Always on its card makes it
   yours on the map. An entry with no command in it is left out.
 
@@ -39,7 +40,7 @@ def _read(text: str | None) -> dict:
 
 
 def now_named(found: dict, yours: dict) -> tuple[dict, dict]:
-    """The entries as named ones, and the map with the root's Always entry moved onto it."""
+    """The entries with no `always`, and the map with the root's Always entry moved onto it."""
     named, yours = {}, dict(yours)
     for key, one in found.items():
         command = one.get("command") if isinstance(one, dict) else None
@@ -49,7 +50,7 @@ def now_named(found: dict, yours: dict) -> tuple[dict, dict]:
         if root and one.get("always") is True and command.strip() and "./" not in yours:
             yours["./"] = command
             continue
-        named[key] = {"command": command, "at": one.get("at"), "from": "orchestrator"}
+        named[key] = {name: value for name, value in one.items() if name != "always"}
     return named, yours
 
 

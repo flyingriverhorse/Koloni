@@ -684,10 +684,16 @@ def test_the_test_lines_a_check_of_code_is_held_to(factory):
     with factory() as s:
         project = s.get_one(Project, "p")
         assert ledger.test_lines(s, "r", project) is None  # (none known)
-        project.test_commands = {"./": "make  check", "web/": ""}
         # (slice 3a: a line the Orchestrator named is none of them - its run counts by its count)
         project.tests_found = {"api": {"command": "go test ./...", "from": "orchestrator"}}
-        assert ledger.test_lines(s, "r", project) == {"make check"}
+        assert ledger.test_lines(s, "r", project) is None
+        project.test_commands = {"./": "make  check", "web/": ""}
+        # (one KOLONİ kept before 0.1.11 is one of the project's own, as it was)
+        project.tests_found = {
+            "api": {"command": "go test ./...", "from": "orchestrator"},
+            "lib": {"command": "cargo  test", "from": "guess"},
+        }
+        assert ledger.test_lines(s, "r", project) == {"make check", "cargo test"}
         s.add(
             FileChange(
                 run_id="r",

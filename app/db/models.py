@@ -176,8 +176,8 @@ class Project(Base):
     # S5b's "ui"; a kind left out is on, with no migration - but `proof.OFF_UNLESS_TICKED` (0.1.10:
     # "ui", and "test", A test for the change), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # 0163, slice 3a: the test command the Orchestrator named, by folder ("." the root) - {folder:
-    # {"command", "from": "orchestrator", "at"}}, "" its "no tests"; never the user's own.
+    # 0163, slice 3a: the test command kept by folder ("." the root) - {folder: {"command", "from":
+    # "orchestrator" (or, of before 0.1.11, KOLONİ's own), "at"}}, "" no tests; never the user's.
     tests_found: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
 
     @property

@@ -202,3 +202,27 @@ def test_a_jobs_checks_green_on_a_named_command(
     assert job["branch"]["checks"] == "green", job
     _snap, (rows,) = job_rows(client, job)
     assert rows[0]["state"] == "passed", rows
+
+
+@pytest.mark.parametrize(("whence", "parked"), [("guess", False), ("orchestrator", True)])
+def test_a_line_koloni_kept_before_runs_unasked_at_night_and_a_named_one_is_parked(
+    make_client, project_dir, whence, parked
+):
+    # (review of slice 3b, finding 2: KOLONİ's own saves - `.venv\Scripts\python.exe -m pytest`
+    # and the like, no ordinary work - ran unasked at night until 0.1.11; the migration keeps where
+    # they came from, so they still do. A line the Orchestrator named is held to 3a's rule.)
+    from app.db.models import Project
+
+    def kept(client, pid):
+        with client.app.state.session_factory() as session:
+            line = {"command": "python check.py", "from": whence, "at": "x"}
+            session.get_one(Project, pid).tests_found = {".": line}
+            session.commit()
+
+    client, _pid, job = away_job(make_client, project_dir, "ask", ready=kept)
+    _snap, (rows,) = job_rows(client, job)
+    (row,) = [r for r in rows if r["kind"] == "tests"]
+    if parked:
+        assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
+    else:
+        assert (row["state"], job["asks"]) == ("passed", []), (job, rows)

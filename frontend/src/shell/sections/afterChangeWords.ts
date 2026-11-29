@@ -1,4 +1,5 @@
 import type { Project } from '../../api/types'
+import { whose } from './FoundTests'
 
 type Testing = Pick<Project, 'tests_found' | 'test_commands'>
 
@@ -30,7 +31,7 @@ export function testsRun(project: Testing, where = true): string {
     ...yours.map(([key, line]) => named(line.trim(), key)),
     ...found
       .filter(([, one]) => one.command)
-      .map(([folder, one]) => named(String(one.command), folder, ' (named by the Orchestrator)')),
+      .map(([folder, one]) => named(String(one.command), folder, ` (${whose(one.from)})`)),
   ]
   if (!runs.length && found.length) return NO_TESTS
   return runs.length ? runs.join(', ') : FINDS_ONE
