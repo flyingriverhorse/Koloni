@@ -575,6 +575,8 @@ def test_the_apps_answer_is_made_over_a_row_of_odd_values(tmp_path):
         _project(conn, "b", full_auto_judge=0, hide_secrets=0, away_minutes=5)
 
     _, merged = _upgraded(tmp_path, fill)
+    # (read at head: the model has the columns of the migrations after 0200 too)
+    command.upgrade(_config(tmp_path / "old.db"), "head")
     engine = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
     try:
         with Session(engine) as session:
