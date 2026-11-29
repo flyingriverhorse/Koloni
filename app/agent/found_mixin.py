@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,12 +19,13 @@ from sqlalchemy import func, literal_column, select, update
 
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.words import CANARY_STOPPED
 from app.checked import ci_commands, finish_tests, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, Message, Project, now
-from app.judge import injection
+from app.judge import injection, risk_judge
 from app.llm.providers import ask_once
-from app.shell.commands import rules_here
+from app.shell.commands import rules_here, sends_canary
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, would_run
 from app.workspace import project_map
@@ -56,6 +58,10 @@ NAMED_NONE = (
 )
 NAMED_LEFT_OUT = "Not taken as a test command: {what} - {why}"
 YOURS_HERE = "your own test command on the project map stands for that folder"
+NONE_KEPT = (
+    "a test command is kept for this project: Forget it first (Settings › When the work is done)"
+)
+NO_TIME = datetime.min.replace(tzinfo=UTC)  # (before any message: no question's time kept)
 # ...and where none is known, the end's question to it, once a turn (no fix round spent).
 NAME_TESTS = (
     "Not the end yet: KOLONİ knows no test command for this project. Read the project (README, "
@@ -86,7 +92,7 @@ class FoundMixin:
         next pass, before anything else."""
         if held.named_asked == "asked" and not held.asked_call:
             held.named_asked = "read"
-            held.rows += self._named_answer(ctx)
+            held.rows += self._named_answer(ctx, held)
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
@@ -127,6 +133,8 @@ class FoundMixin:
         if none or held.named_asked == "none":
             held.named_asked = "none" if none else None
         runs = [run for run in runs if run.command]
+        if none and runs:  # (its "no tests" said where a part's tests run: never green on those)
+            held.rows.append(proof.row("tests", "not_run", NAMED_NONE))
         if not runs and not off and not none and (adopted := self._agents_test(ctx, held)):
             runs = [adopted]
         if not runs and not off and not none:
@@ -139,22 +147,23 @@ class FoundMixin:
         """Slice 3a (spec §4.5): KOLONİ knows no test command - the Orchestrator is asked which
         runs the project's tests, once a turn: "asked", and the pass's word is the question
         (`_named_question`, `ProofMixin._proof_tests`) - a nudge that spends no fix round. Not in
-        run_checks' own pass: its `tests` is the way there."""
+        run_checks' own pass: its `tests` is the way there. When it was asked is kept: only an
+        answer after it is read (`_named_answer`)."""
         if held.named_asked is None and not held.asked_call:
-            held.named_asked = "asked"
+            held.named_asked, held.named_at = "asked", now()
 
     def _named_question(self: "AgentRunner", ctx: Ctx) -> str:
         """The question, as the Orchestrator can answer it: by run_checks where it has the tool,
         else in one JSON object (`_named_answer`)."""
         return NAME_TESTS.format(how=HOW_TOOL if self._checks_offered(ctx) else HOW_JSON)
 
-    def _named_answer(self: "AgentRunner", ctx: Ctx) -> list[Row]:
-        """The Orchestrator's answer to the question - its last words of the turn, whole -, read
-        as data (`test_found.named_in`, then as run_checks' `tests` is); nothing readable: no row
-        here (the tests' own says the Orchestrator named none). Where it named them by the tool
-        meanwhile, they are kept already.
-        shortcut: its last words with text, not those after the question - an answer of tool
-        calls alone reads the words before it; hold the question's time if that is seen."""
+    def _named_answer(self: "AgentRunner", ctx: Ctx, held: "Proof") -> list[Row]:
+        """The Orchestrator's answer to the question - its last words written after it was put
+        (`held.named_at`), whole -, read as data (`test_found.named_in`, then as run_checks'
+        `tests` is); nothing readable - no words after it, only tool calls -: no row here (the
+        tests' own says the Orchestrator named none). Where it named them by the tool meanwhile,
+        they are kept already. A line that names the turn's planted key stops the turn as a
+        command naming it does (101: `_named_canary`)."""
         with self._factory() as session:
             said = session.scalar(
                 select(Message.content)
@@ -163,12 +172,48 @@ class FoundMixin:
                     Message.agent_id == ctx.agent_id,
                     Message.role == "assistant",
                     Message.content != "",
+                    Message.created_at > (held.named_at or NO_TIME),
                 )
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
         tests = test_found.named_in(said or "")
-        return [] if tests is None else self._tests_named(ctx, tests)
+        if tests is None:
+            return []
+        self._named_canary(ctx, tests)
+        return self._tests_named(ctx, tests)
+
+    def _named_canary(self: "AgentRunner", ctx: Ctx, tests: object) -> None:
+        """101: a named line that holds the turn's planted key, or its variable's name, stops the
+        turn as such a command does (`sends_canary`, a command's reading) - before anything of it
+        is kept or run."""
+        canary = self._canaries.get(ctx.run_id)
+        lines = (
+            [one.get("command") for one in tests if isinstance(one, dict)]
+            if isinstance(tests, list)
+            else []
+        )
+        if canary and any(
+            isinstance(one, str) and sends_canary(one, canary, True) for one in lines
+        ):
+            self._over_budget(ctx.run_id, CANARY_STOPPED)
+            raise asyncio.CancelledError  # (here, as `_refuse_call` does: not at a later wait)
+
+    def _named_unplain(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
+        """Slice 3a: whether `run` is the very line the Orchestrator named for its folder (the
+        project's kept entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary`,
+        as `_risk_line` reads it): while the user is away such a line is asked as an agent's own
+        command is - parked in a job, held for them in the chat they went away from -, never run
+        unasked (`ProofMixin._runs_unasked`). The user's, CI's, KOLONİ's saves and guesses: no."""
+        if run.yours or run.ci or risk_judge.ordinary(run.command, npm_run=True):
+            return False
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            kept = (project.tests_found if project is not None else None) or {}
+        one = {test_found.folder_key(at): one for at, one in kept.items()}.get(
+            test_found.folder_key(run.cwd)
+        ) or {}
+        return one.get("from") == "orchestrator" and one.get("command") == run.command
 
     async def _ci_runs(self: "AgentRunner", ctx: Ctx, held: "Proof", root: str) -> list[TestRun]:
         """S8 (decision 3): the lint, typecheck and test lines of the project's CI workflows,
@@ -654,6 +699,12 @@ class FoundMixin:
             old = (was.get(key) or {}).get("command")
             if old == command:
                 return []
+            if old and not command:  # (a kept command is no "no tests" of a word's: Forget it)
+                return [
+                    proof.row(
+                        "found", "note", NAMED_LEFT_OUT.format(what="no tests", why=NONE_KEPT)
+                    )
+                ]
             green = dict(project.tests_green or {})
             carried = _green_of(green, old, key)
             pid = project.id
@@ -680,10 +731,13 @@ class FoundMixin:
 
 def _green_of(green: dict, old: str | None, key: str) -> tuple[str, dict] | None:
     """The last green run a command named for the folder `key` is held to (`BeforeMixin._green`
-    keeps each as "<folder> <command>"): the replaced command's there; where none was kept there,
-    or its "no tests" - a later name would go round the drop -, the folder's newest of any. With
-    its folder as written there; None: none.
+    keeps each as "<folder> <command>"): the replaced command's there; where it replaces the
+    Orchestrator's "no tests" - a later name would go round the drop -, the folder's newest of
+    any. Where nothing was kept there: none (Forget it took its runs too). With its folder as
+    written there; None: none.
     shortcut: a folder with a space in its name is found by the replaced command's only."""
+    if old is None:
+        return None
     found = []
     for at, run in green.items():
         cwd = at[: -len(old) - 1] if old and at.endswith(f" {old}") else None

@@ -193,8 +193,10 @@ class Proof:
     always: set[tuple[str, str]] = field(default_factory=set)
     looked_none: bool = False
     no_look: bool = False
-    # Slice 3a: the end's question for a test command "asked", its answer "read"; "none": no tests.
+    # Slice 3a: the end's question for a test command "asked" (when), its answer "read"; "none":
+    # the Orchestrator said there are no tests.
     named_asked: str | None = None
+    named_at: datetime | None = None
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.
@@ -882,11 +884,13 @@ class ProofMixin:
         auto (the user, 28 Nov). Not `_away_now`: a job still at work after I'm back, and its
         going-on turn after the morning's decisions, are the user's again. What asks at every
         level still asks - and, below Full auto, a line whose program an agent wrote (W2,
-        `commands.run`'s `planted`), as for the user's own command."""
+        `commands.run`'s `planted`), as for the user's own command. Slice 3a: not a line the
+        Orchestrator named that is no ordinary work (`_named_unplain`): asked as its own is."""
         if run.yours:
             return True
         with self._factory() as session:
-            return away.gone_from(session, ctx.cid) is not None
+            gone = away.gone_from(session, ctx.cid) is not None
+        return gone and not self._named_unplain(ctx, run)
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Lead's own run_command would be: "ask" - the user's own command, an Always run
@@ -1005,8 +1009,7 @@ class ProofMixin:
         copy = self._copies.get(self._works_in(ctx) or "")
         look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
         try:
-            # (slice 3a: judged as an agent's line - the one named, S9's own flags aside)
-            judged = await self._tests_judged(ctx, run, run.command, ws.root)
+            judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,

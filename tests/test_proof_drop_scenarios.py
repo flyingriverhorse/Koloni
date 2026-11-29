@@ -523,3 +523,65 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
         assert (kept[new]["ran"], kept[new]["carried"]) == (48, True), kept
     if case != "no_green":
         assert kept[old]["ran"] == 48  # (nothing else of the green runs changes)
+
+
+def narrow_turn(make_client, project_dir, found, green, folder="."):
+    """A turn whose Orchestrator names NARROW for `folder` (counting 3), in a project that kept
+    `found` and the green runs `green`: the client, the project's id and the turn, not started."""
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+
+    tests = json.dumps({"tests": [{"command": NARROW, "folder": folder}]})
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", tests)], 1, 1),
+            text("done"),
+            text("left it"),
+        ],
+        executor=ScriptedExecutor([passing(3)] * 4),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found, project.tests_green = found, green
+        session.commit()
+    return client, pid
+
+
+AT_48 = {"ran": 48, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+
+
+def test_after_forget_it_a_name_is_held_to_no_count_of_a_forgotten_command(
+    make_client, wait_run, project_dir
+):
+    # (review 10: Forget it left the forgotten command's green run - a later name in that folder
+    # was held to its 48, and an honest turn sent back)
+    from tests.test_proof_end_scenarios import OWN
+
+    found = {".": {"command": PYTEST, "from": "guess", "at": "x"}}
+    client, pid = narrow_turn(make_client, project_dir, found, {f". {PYTEST}": AT_48})
+    forgot = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
+    assert forgot.status_code == 200, forgot.text
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Project, pid).tests_green == {}
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
+
+
+@pytest.mark.skipif(
+    sys.platform not in ("win32", "darwin"),
+    reason="one folder in two cases only on a case-blind disk",
+)
+def test_a_carried_green_run_is_found_under_its_folder_in_another_case(
+    make_client, wait_run, project_dir
+):
+    # (review 10: the green run carried under `Web …` was looked up as `web …` - nothing compared)
+    (project_dir / "web").mkdir()
+    found = {"web": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+    client, pid = narrow_turn(make_client, project_dir, found, {f"Web {PYTEST}": AT_48}, "web")
+    cid, run_id = begin(client, project_dir)
+    rows = said(rows_of(wait_run(client, cid, run_id), run_id))
+    assert (FROM_48, "failed") in rows, rows

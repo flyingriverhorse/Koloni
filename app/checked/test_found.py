@@ -324,7 +324,7 @@ def said_runs(said: str, root: Path) -> tuple[list[tuple[str, str]], int]:
 # Slice 3a (spec §4.5): why a test command the Orchestrator named is not taken - said, never run.
 NOT_A_LIST = 'not a list of {"command", "folder"}'
 NOT_AN_ENTRY = 'not {"command", "folder"}'
-EMPTY = "an empty command"
+EMPTY = "no command in it"
 NOT_ONE_LINE = f"not one plain line of at most {MOST_LINE} characters"
 NOT_INSIDE = "its folder is not a folder inside the project"
 ONE_A_FOLDER = "one test command a folder"
@@ -363,7 +363,7 @@ def named(tests: object, root: Path) -> tuple[list[tuple[str, str]], list[tuple[
 
 
 def _why_not(line: str, place: str | None, taken: list[tuple[str, str]]) -> str | None:
-    if not line:
+    if not any(one.isalnum() for one in line):  # (blank, or the question's own `"..."` echoed)
         return EMPTY
     if len(line) > MOST_LINE or not line.isprintable():  # (a newline, a NUL, U+2028: no line)
         return NOT_ONE_LINE
@@ -417,6 +417,20 @@ def saved_yours(one: dict, rules: list[str]) -> bool:
     )
 
 
+def green_forgotten(green: dict, found: dict, yours: dict) -> dict:
+    """The project's last green runs (`Project.tests_green`, by "<folder> <command>") once KOLONİ
+    forgets the commands it kept (`found`: Settings' Forget it) - theirs go, so no later name is
+    held to a count that is no longer its folder's; never one of the user's own map commands
+    (`yours`: `Project.test_commands`). shortcut: a folder named with a space keeps its run."""
+
+    def at(folder: str, command: object) -> tuple[str, object]:
+        return folder_key(folder.removeprefix("./").rstrip("/") or "."), command
+
+    gone = {at(where, one.get("command")) for where, one in found.items() if isinstance(one, dict)}
+    gone -= {at(part, line) for part, line in yours.items()}
+    return {key: run for key, run in green.items() if at(*key.partition(" ")[::2]) not in gone}
+
+
 def folder_key(folder: str) -> str:
     """A folder of the project as the key a saved test command is kept under
     (`Project.tests_found`): POSIX, "." the root - in one case where the file system has one
@@ -432,7 +446,10 @@ def inside(root: Path, folder: str) -> str | None:
     if rel.is_absolute() or ".." in rel.parts or ":" in folder:
         return None
     place = root / rel
-    if not place.is_dir() or not _within(root, place):
+    try:  # (Python 3.12 off Windows re-raises a name too long, or one it may not read)
+        if not place.is_dir() or not _within(root, place):
+            return None
+    except OSError:
         return None
     return str(rel)
 

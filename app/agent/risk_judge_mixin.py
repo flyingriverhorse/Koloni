@@ -525,16 +525,20 @@ class RiskJudgeMixin:
     ) -> tuple[str, dict | None, Callable[[str], Awaitable[str]] | None]:
         """Slice 3a (spec §4.5): KOLONİ's own test line where it is not the user's - one the
         Orchestrator named, one KOLONİ saved or guessed - as an agent's own `run_command` is
-        (`_command_call`): Full auto's judge on `line` in `run.cwd` of `root` (`_risk_judged`: its
+        (`_command_call`): Full auto's judge on it in `run.cwd` of `root` (`_risk_judged`: its
         switch, places, prompt and cache; whatever fails, its card), its reason - a card, at
         every level (`_run_in_copy`'s `why`) -, its record, and how its card is parked while the
-        night runs (`_parker`). The user's own line and approved CI lines: none of it, as before
-        (`_risk_judging` leaves the user's own unjudged anyway but where it runs an agent's
-        program)."""
+        night runs (`_parker`). The line judged: `run.command` where that is ordinary work (S9's
+        coverage flags are KOLONİ's own, no other work); else `line`, as it will run - so its
+        verdict, cache and a Run on its card are of one line.
+        The user's own line and an approved CI line are not judged when KOLONİ runs them - as
+        before this slice; an agent's `run_command` of the user's own line is, where it runs a
+        program an agent wrote (`_risk_judging`)."""
         if run.yours or run.ci:
             return "", None, None
+        judged = run.command if risk_judge.ordinary(run.command, npm_run=True) else line
         reason, record = await self._risk_judged(
-            ctx, line, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
+            ctx, judged, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
         )
         return reason, record, self._parker(ctx, None)
 

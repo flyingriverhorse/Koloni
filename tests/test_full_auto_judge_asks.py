@@ -26,6 +26,7 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     koloni_lines,
     said,
     settled,
+    waiting,
 )
 from tests.test_judge_measured import written_meanwhile
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -498,3 +499,48 @@ def test_a_guessed_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
     assert (proof.NOT_RUN.format(why=risk_judge.REFUSED), "not_run") in rows, rows
     assert MAILS_LOGS not in answer and MAILS_LOGS not in str(rows), (answer, rows)
     assert risk_judge.REFUSED in answer and len(judge.calls) >= 2, judge.calls
+
+
+def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run, project_dir):
+    # (review: Always there made a line the judge found risky the user's own on the map - unjudged
+    # from then on, and at night)
+    client, _lead, _judge, executor = judging(
+        [write("a.py", "x = 1\n"), text("done")], [said("risky", MAILS_LOGS)], [PASS]
+    )
+    makefile(project_dir)
+    pid, cid, run_id = named_here(client, project_dir, "make test", risky="ask")
+    asked = waiting(client, cid)
+    path = f"/api/commands/{asked['id']}/approve"
+    refused = client.post(path, json={"remember": True}, headers=OWN)
+    assert refused.status_code == 409, refused.text
+    assert client.post(path, json={"remember": False}, headers=OWN).status_code == 200
+    wait_run(client, cid, run_id)
+    assert executor.started[0][0] == "make test"
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        assert project.test_commands == {} and project.tests_found["."]["command"] == "make test"
+
+
+def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(client, monkeypatch):
+    # (review: with coverage on, a Run on the judge's card kept the line with S9's flags while the
+    # bare one was looked up - one line for the verdict, its cache and a Run on its card now; an
+    # ordinary line stays ordinary, the flags being KOLONİ's own)
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from app.checked.proof import TestRun
+
+    runner, seen = client.app.state.runner, []
+
+    async def judged(_self, _ctx, command, *_args, **_more):
+        seen.append(command)
+        return "", None
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
+    monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
+    ctx, flags = SimpleNamespace(cid="c", run_id="r"), " --cov=. --cov-report=json:out"
+    for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
+        run = TestRun(line, ".", False, saved=True)
+        client.portal.call(runner._tests_judged, ctx, run, line + flags, Path("."))
+    assert seen == ["python -m pytest -q", f"python -m pytest -q -p no:cacheprovider{flags}"]

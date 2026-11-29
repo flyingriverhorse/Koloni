@@ -401,6 +401,8 @@ ONE = {"command": "python -m pytest -q", "folder": "."}
         ([{"command": "pytest\0", "folder": "."}], 0, test_found.NOT_ONE_LINE),
         ([{"command": "pytest\u2028rm -rf .", "folder": "."}], 0, test_found.NOT_ONE_LINE),
         ([{"command": "   ", "folder": "."}], 0, test_found.EMPTY),
+        ([{"command": "...", "folder": "."}], 0, test_found.EMPTY),  # (the question's own example)
+        ([{"command": " - ; ", "folder": "."}], 0, test_found.EMPTY),
         ([{"command": "pytest", "folder": "..\\.."}], 0, test_found.NOT_INSIDE),
         ([{"command": "pytest", "folder": "../outside"}], 0, test_found.NOT_INSIDE),
         ([{"command": "pytest", "folder": "/etc"}], 0, test_found.NOT_INSIDE),
@@ -497,3 +499,34 @@ def test_a_named_command_or_its_no_tests_is_never_the_users_own():
     assert not test_found.saved_yours({"command": "pytest", "from": "guess"}, [])
     assert not test_found.saved_yours({"command": "pytest", "from": "orchestrator"}, ["pytest"])
     assert not test_found.saved_yours({"command": "", "from": "guess", "always": True}, [])
+
+
+def test_a_folder_the_disk_will_not_say_is_left_out_not_raised(tmp_path, monkeypatch):
+    # (review: on Linux and macOS, Python 3.12's `Path.is_dir` re-raises a name too long, or one
+    # it may not read - the tool's call failed with it)
+    import errno
+    from pathlib import Path
+
+    def refused(_self):
+        raise OSError(errno.ENAMETOOLONG, "File name too long")
+
+    monkeypatch.setattr(Path, "is_dir", refused)
+    taken, left = test_found.named([{"command": "pytest", "folder": "x" * 300}], tmp_path)
+    assert (taken, left) == ([], [('"pytest"', test_found.NOT_INSIDE)])
+    assert test_found.inside(tmp_path, "web") is None
+
+
+def test_forget_it_takes_the_green_runs_of_what_koloni_kept_never_of_your_own():
+    green = {
+        ". python -m pytest -q": {"ran": 48},
+        "Web npm test": {"ran": 3},
+        ". make check": {"ran": 9},
+        "api go test ./...": {"ran": 2},
+    }
+    found = {".": {"command": "python -m pytest -q"}, "web": {"command": "npm test"}}
+    found["api"] = {"command": "go test ./..."}
+    kept = test_found.green_forgotten(green, found, {"./": "make check", "api/": "go test ./..."})
+    want = {". make check", "api go test ./..."} | (
+        set() if sys.platform in ("win32", "darwin") else {"Web npm test"}
+    )
+    assert set(kept) == want, kept

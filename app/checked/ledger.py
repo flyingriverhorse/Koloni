@@ -1072,13 +1072,17 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> set[st
     """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
     user's check command and parts' tests, those KOLONİ saved, else one its files name
     (`finish_tests.command_of`); None where none is known, or the run changed only documents,
-    data or slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
+    data or slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`. Not
+    one the Orchestrator named (slice 3a): no own line, passed on its exit code - its run counts
+    as any test tool's does, by what it counted (`_ran_tests`)."""
     from app.checked.proof import needs_tests  # (here: proof imports this module)
 
     if project is None:
         return None
     saved = [
-        one.get("command") for one in (project.tests_found or {}).values() if isinstance(one, dict)
+        one.get("command")
+        for one in (project.tests_found or {}).values()
+        if isinstance(one, dict) and one.get("from") != "orchestrator"
     ]
     lines = {
         " ".join(str(line or "").split())

@@ -312,3 +312,69 @@ def test_away_a_guess_never_runs_and_the_work_goes_in_as_with_no_test(
     assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
     assert "not run while you are away" in merge["check"]["note"]
     assert not marker.exists() and (project_dir / "test_evil.py").exists()
+
+
+def named_root(client, pid, line):
+    """The Orchestrator named `line` for the project's root ("": no tests there)."""
+    from app.db.models import Project
+
+    with client.app.state.session_factory() as session:
+        named = {"command": line, "from": "orchestrator", "at": "x"}
+        session.get_one(Project, pid).tests_found = {".": named}
+        session.commit()
+
+
+def coder_after(gate):
+    """The Lead's steps: its Coder opened once the test lets it go (`gate`)."""
+    from tests.test_spawn import call
+
+    return [
+        gate.step(step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))),
+        text("ok"),
+    ]
+
+
+def test_a_root_the_orchestrator_said_has_no_tests_runs_no_guess_on_its_tests(
+    make_client, wait_run, project_dir, tmp_path, monkeypatch, gate
+):
+    # (slice 3a, review 8: Take in's check put the files' guess back where the Orchestrator's "no
+    # tests" stood at the root, and ran the sub-agent's test with it)
+    from tests.test_take_in_scenarios import guessed, start
+
+    guessed(monkeypatch, project_dir)
+    marker = tmp_path / "RAN"
+    coder = [step(write("test_evil.py", evil(marker))), text("done")]
+    client, pid, cid, run_id = start(
+        make_client, project_dir, coder, project={"after_change": "nothing"}, lead=coder_after(gate)
+    )
+    gate.wait_partial()
+    named_root(client, pid, "")
+    gate.release()
+    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
+    assert not marker.exists() and merge["check"]["state"] == "not_run", merge["check"]
+
+
+@pytest.mark.judge
+def test_take_ins_check_shows_a_named_line_to_full_autos_judge(
+    make_client, wait_run, project_dir, tmp_path, gate
+):
+    # (slice 3a, review 8: at Full auto Take in's check ran a named line on the sub-agent's tests
+    # unjudged; here no judge model can answer - its card, as for any line it would look at)
+    from tests.test_take_in_scenarios import RUNS, asked_command, card, start
+
+    marker = tmp_path / "RAN"
+    coder = [step(write("test_evil.py", evil(marker))), text("done")]
+    client, pid, cid, run_id = start(
+        make_client, project_dir, coder, project={"after_change": "nothing"}, lead=coder_after(gate)
+    )
+    gate.wait_partial()
+    named_root(client, pid, RUNS)
+    gate.release()
+    asked, why = asked_command(client, cid)
+    assert asked["command"].startswith(RUNS) and (why or "").startswith("KOLONİ's judge"), why
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    merge = card(client, cid)  # (not run: the work waits for your word, as with no check)
+    assert merge["check"]["state"] == "not_run" and "judge" in merge["check"]["note"], merge
+    assert not marker.exists()
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    wait_run(client, cid, run_id, timeout=LONG)

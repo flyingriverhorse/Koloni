@@ -945,6 +945,51 @@ def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
     assert [row["text"] for row in later] == [found_mixin.NAMED_NONE] and executor.started == []
 
 
+def test_no_tests_does_not_put_aside_a_command_kept_for_the_root(
+    make_client, wait_run, project_dir
+):
+    # (review: `tests=[]` over a root command kept with Always, beside a part's - both stopped,
+    # and the turn ended green on nothing)
+    (project_dir / "web").mkdir()
+    executor = ScriptedExecutor([PASS] * 4)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), named([]), text("done")], executor=executor
+    )
+    kept = {
+        ".": {"command": PYTEST, "from": "guess", "at": "x", "always": True},
+        "web": {"command": "npm test", "from": "guess", "at": "x"},
+    }
+    saved(client, project_dir, kept)
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    (out,) = answers(snap)
+    said = found_mixin.NAMED_LEFT_OUT.format(what="no tests", why=found_mixin.NONE_KEPT)
+    assert said in out and found_of(client) == kept, out
+    assert {command for command, _cwd in executor.started} == {PYTEST, "npm test"}
+
+
+def test_a_part_that_passes_beside_a_root_said_to_have_no_tests_is_not_green(
+    make_client, wait_run, project_dir
+):
+    # (review: the Orchestrator's "no tests" at the root, a part's guess run and passed - green on
+    # the part alone. Now said, and not complete.)
+    (project_dir / "web").mkdir()
+    (project_dir / "web" / "package.json").write_text(
+        '{"scripts": {"test": "vitest run"}}', "utf-8"
+    )
+    client, _model = make_client(
+        [write("web/a.js", "x\n"), asked("k1"), text("done")],
+        executor=ScriptedExecutor([PASS] * 3),
+    )
+    saved(client, project_dir, {".": {"command": "", "from": "orchestrator", "at": "x"}})
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    (out,) = answers(snap)
+    assert out.startswith("CHECKS: not complete\n") and found_mixin.NAMED_NONE in out, out
+    rows = [(row["text"], row["state"]) for row in checked(snap) if row["kind"] == "tests"]
+    assert (found_mixin.NAMED_NONE, "not_run") in rows and len(rows) == 2, rows
+
+
 @pytest.mark.skipif(
     sys.platform not in ("win32", "darwin"),
     reason="one folder in two cases only on a case-blind disk",

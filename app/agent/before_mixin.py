@@ -95,6 +95,26 @@ def _named(command: str):
     return or_(Command.command == command, Command.command.contains("coverage-"))
 
 
+def _green_key(green: dict, run: TestRun) -> str:
+    """The key of `run`'s last green run (`Project.tests_green`, "<folder> <command>"): as its
+    folder is written now, else another spelling of that folder where the disk is one in any case
+    (`test_found.folder_key`); the first where none is kept."""
+    key, want = f"{run.cwd} {run.command}", test_found.folder_key(run.cwd)
+    return (
+        key
+        if key in green
+        else next(
+            (
+                at
+                for at in green
+                if at.endswith(f" {run.command}")
+                and test_found.folder_key(at[: -len(run.command) - 1]) == want
+            ),
+            key,
+        )
+    )
+
+
 class BeforeMixin:
     async def _proof_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", failed: list[tuple[TestRun, str]]
@@ -265,13 +285,15 @@ class BeforeMixin:
     ) -> list[str]:
         """Decision 14b: a whole suite that passed against the project's last green run of it -
         fewer tests, more skipped, and the Orchestrator's answer says no why: failed rows, what
-        goes back. Else this run is the green state from now on."""
-        key = f"{run.cwd} {run.command}"
+        goes back. Else this run is the green state from now on. Its key, "<folder> <command>",
+        as it is written there - its folder in any case where the disk has one (slice 3a: a run
+        carried there was named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
+            key = _green_key(project.tests_green or {}, run)
             was = (project.tests_green or {}).get(key)
             said = proof_before.green_said(was, ran, skipped)
             # (slice 3a: a green run carried from the command the Orchestrator renamed is no

@@ -4373,7 +4373,7 @@ class AgentRunner(
             saved = {
                 folder: one
                 for folder, one in (project.tests_found or {}).items()
-                if one.get("command") and not (off and test_found.folder_key(folder) == ".")
+                if not (off and test_found.folder_key(folder) == ".")
             }
             rules = [rule.prefix for rule in session.scalars(rules_here(conversation))]
             root = Path(project.root_path)
@@ -4393,7 +4393,7 @@ class AgentRunner(
         if listed is None:
             listed = [path for path, _kind, _state in copy.changes(base, names)]
         paths = [path for path in listed if (copy.root / path).is_file()]
-        return proof_related.own_tests(runs, paths, copy.root, root)
+        return proof_related.own_tests([one for one in runs if one.command], paths, copy.root, root)
 
     async def _own_check(
         self, ctx: Ctx, copy: copies.Copy, listed: list[str] | None = None
@@ -4660,6 +4660,7 @@ class AgentRunner(
                 call_id,
                 gated="run" if leave else "ask",
                 cwd=run.cwd,
+                judged=await self._tests_judged(ctx, run, run.command, copy.workspace().root),
             )
             output += out
             if _nothing_ran(run.command, ran, out):
@@ -6106,13 +6107,12 @@ class AgentRunner(
         args = parse_arguments(request.arguments)
         self._review_refuses(ctx, request.name)  # (S3: KOLONİ's Reviewer only reads)
         # 101: before anything is asked or run. (Its output is not looked at: reading the
-        # environment is no sending out, and the key is hidden there as any secret is.)
+        # environment is no sending out, and the key is hidden there as any secret is.) Slice 3a:
+        # the test lines run_checks is told are commands KOLONİ will run - read as one.
         if (
             (canary := self._canaries.get(run_id))
-            and (request.name in CANARY_WATCHED or "__" in request.name)
-            and sends_canary(
-                request.arguments, canary, request.name in ("run_command", "run_skill_script")
-            )
+            and (request.name in CANARY_WATCHED | {"run_checks"} or "__" in request.name)
+            and sends_canary(request.arguments, canary, request.name.startswith("run_"))
         ):
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)

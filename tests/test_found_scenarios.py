@@ -782,23 +782,23 @@ def test_a_looks_wide_line_is_not_run_at_ask_under_an_always_rule_for_its_tool(
 
 
 def test_a_named_command_goes_before_a_saved_guess(make_client, wait_run, project_dir, monkeypatch):
-    # (slice 3a: the project's files would guess `python -m pytest -q`; the Orchestrator named
-    # another line for the root - it runs, as no guess: nothing looked for, nothing adopted)
+    # (slice 3a: KOLONİ saved its guess `python -m pytest -q` for the root, which the project's
+    # files would guess again; the Orchestrator names another line for it - that one runs, as no
+    # guess and in the saved one's place: nothing guessed, looked for or adopted beside it)
     guess(monkeypatch, "python -m pytest -q")
     named = "python -m pytest -q tests"
-    executor = ScriptedExecutor([PASS])
-    client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:
-        session.get(Project, pid).tests_found = {
-            ".": {"command": named, "from": "orchestrator", "at": "x"}
-        }
-        session.commit()
+    executor = ScriptedExecutor([PASS, PASS])
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), names([{"command": named}]), text("done")], executor=executor
+    )
+    saved_project(client, project_dir)  # (`python -m pytest -q`, from a guess)
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert [command for command, _cwd in executor.started] == [named], executor.started
-    assert texts(snap) == [f"Tests passed: {named} - 4 passed in 0.1s"]
-    assert len(model.calls) == 2  # (no look)
+    assert {command for command, _cwd in executor.started} == {named}, executor.started
+    one = project(client, project_dir)["tests_found"]["."]
+    assert (one["command"], one["from"]) == (named, "orchestrator"), one
+    assert texts(snap)[-1] == proof.RUN_BY.format(command=named, who="KOLONİ"), texts(snap)
+    assert len(model.calls) == 3  # (no look)
 
 
 @pytest.mark.parametrize("line", ["bundle\nexec rspec", "yarn\ntest", "make\ttest"])
@@ -1017,7 +1017,7 @@ def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
         make_client,
         project_dir,
         [edit(), text("one done"), text(answer), text("good morning")],
-        mode="ask",  # (while away: KOLONİ's test run asks nobody - `_runs_unasked`)
+        mode="ask",
         plan=ONE_JOB,
         lead_work="itself",
     )
@@ -1029,9 +1029,11 @@ def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
     snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
     (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
     assert any(QUESTION in str(m) for one in model.calls for m in one if m["role"] == "user")
-    assert [(r["text"], r["state"]) for r in rows if r["kind"] == "tests"] == [
-        ("Tests passed: python check.py - 3 passed", "passed")
-    ], (job, rows)
+    # (review 1: below Full auto a named line that is no ordinary work is the agent's own command
+    # while away - parked for the morning, not run unasked as a saved or guessed one is)
+    (row,) = [r for r in rows if r["kind"] == "tests"]
+    assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
+    assert 'run "python check.py"' in row["text"], rows
 
 
 # --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------
@@ -1100,9 +1102,13 @@ def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
     assert executor.started == [] and project(client, project_dir)["tests_found"]["."]["command"]
 
 
-def test_a_lead_answering_cards_cannot_say_always_to_it(make_client, wait_run, project_dir):
-    # (Review Focus 2: only the app's own page answers a command's card - a request from anywhere
-    # else, an agent's own included, cannot make its named line the user's)
+def test_a_request_not_from_the_apps_own_page_cannot_say_always_to_a_named_commands_card(
+    make_client, wait_run, project_dir
+):
+    # (Review Focus 2: what this pins is the request's origin - only the app's own page answers a
+    # command's card, so a request from anywhere else, an agent's own command's included, cannot
+    # make its named line the user's. No Lead answers a command's card in KOLONİ at all: the card
+    # endpoint is the only way to one.)
     executor = ScriptedExecutor([])
     client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
     named_project(client, project_dir)
@@ -1117,3 +1123,37 @@ def test_a_lead_answering_cards_cannot_say_always_to_it(make_client, wait_run, p
     wait_run(client, cid, run_id)
     seen = project(client, project_dir)
     assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"
+
+
+def test_only_an_answer_after_the_question_is_read(make_client, wait_run, project_dir, asks):
+    # (review: the Lead's last words with text were read - words written before the question,
+    # where the answer to it was tool calls alone)
+    early = 'done ```json {"tests": [{"command": "python -m pytest -q"}]}```'
+    executor = ScriptedExecutor([])
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text(early), write("b.py", "y = 1\n", "w2"), text("")],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert texts(snap) == [found_mixin.NAMED_NOTHING], texts(snap)
+    assert executor.started == [] and project(client, project_dir)["tests_found"] == {}
+
+
+def test_an_answer_that_names_the_planted_key_stops_the_turn(
+    make_client, wait_run, project_dir, asks
+):
+    # (101: a named line read from the answer is a command KOLONİ would run - read as one)
+    from app.agent.words import CANARY_STOPPED
+    from app.shell.commands import CANARY
+
+    answer = json.dumps({"tests": [{"command": f"pytest -q ${CANARY}"}]})
+    executor = ScriptedExecutor([])
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text("done"), text(answer)], executor=executor
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", CANARY_STOPPED)
+    assert executor.started == [] and project(client, project_dir)["tests_found"] == {}

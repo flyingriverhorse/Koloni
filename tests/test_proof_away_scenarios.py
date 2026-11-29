@@ -142,6 +142,47 @@ def test_the_chat_you_went_away_from_runs_a_guess_with_no_card(
     ended(client, pid)
 
 
+@pytest.mark.parametrize(
+    ("line", "held"), [('python -c "print(1)"', True), ("python -m pytest -q", False)]
+)
+def test_the_chat_you_went_away_from_holds_a_named_line_that_is_no_ordinary_work(
+    make_client, wait_run, project_dir, gate, line, held
+):
+    # (slice 3a, review 1: a line the Orchestrator named runs there with no card only where it is
+    # ordinary work; any other waits for you on its card, as the agent's own command would)
+    executor = ScriptedExecutor([PASS])
+    client, _model, pid, cid, run_id = evening(
+        lambda steps, **_more: make_client(steps, executor=executor),
+        project_dir,
+        [gate.step(edit()), text("chat done"), text("one done")],
+        mode="auto_edit",
+        plan=ONE_JOB,
+        lead_work="itself",
+    )
+    wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        named = {"command": line, "from": "orchestrator", "at": "x"}
+        session.get_one(Project, pid).tests_found = {".": named}
+        session.commit()
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix the greeting"})
+    later = sent.json()["run"]["id"]
+    gate.wait_partial()
+    assert go_away(client, cid).status_code == 200
+    gate.release()
+    if held:
+        (card,) = until(
+            lambda: [c for c in chat(client, cid)["commands"] if c["status"] == "proposed"]
+        )
+        assert card["command"] == line and executor.started == [], card
+        no = client.post(f"/api/commands/{card['id']}/reject", headers=OWN)
+        assert no.status_code == 200, no.text
+    snap = wait_run(client, cid, later)
+    rows = [m["checked"] for m in snap["messages"] if m["role"] == "checked"][-1]
+    want = proof.NOT_RUN.format(why="declined on its card") if held else None
+    assert (rows[0]["text"] if held else rows[0]["state"]) == (want or "passed"), rows
+    ended(client, pid)
+
+
 def test_after_im_back_the_going_on_turns_guess_waits_on_its_card(
     make_client, wait_run, project_dir, monkeypatch
 ):

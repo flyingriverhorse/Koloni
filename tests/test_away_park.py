@@ -157,7 +157,8 @@ def test_nothing_is_parked_outside_a_job(make_client, wait_run, project_dir):
 def test_of_kolonis_own_runs_only_its_test_line_is_judged_and_parked():
     # (rewritten on purpose, slice 3a: KOLONİ's own test line that is not the user's goes to Full
     # auto's judge and is parked while the night runs, as an agent's command is - `_run_in_copy`
-    # hands on what `_tests_judged` gives; its other runs - style, a measure, a try - pass none.)
+    # hands on what `_tests_judged` gives - the end gate's run and Take in's check of a sub-agent's
+    # own tests; its other runs - style, a measure, a try - pass none.)
     # shortcut: read from the code; its behaviour: `test_a_risky_named_line_in_a_full_auto_...`.
     import ast
     from pathlib import Path
@@ -178,7 +179,7 @@ def test_of_kolonis_own_runs_only_its_test_line_is_judged_and_parked():
                     and one.func.attr == "_run_in_copy"
                     and any(word.arg == "judged" for word in one.keywords)
                 }
-    assert passing == {"_run_tests_now"}, passing
+    assert passing == {"_run_tests_now", "_own_tests_run"}, passing
 
 
 def named_night(make, project_dir, line, mode):
@@ -237,6 +238,32 @@ def test_a_named_line_on_the_nights_list_is_parked_below_full_auto(make_client, 
     (row,) = [c for c in commands_in(client, job["conversation_id"]) if c["command"] == line]
     assert (row["status"], row["exit_code"]) == ("parked", None), row
     assert (job["state"], job["why"]) == ("waits", "1 parked"), job
+
+
+@pytest.mark.parametrize(
+    ("line", "parks"),
+    [('python -c "print(1)"', True), ("pytest; python -c print(2)", True)]
+    + [("python -m pytest -q", False)],
+)
+def test_below_full_auto_a_named_line_runs_unasked_at_night_only_where_it_is_ordinary(
+    make_client, project_dir, line, parks
+):
+    # (slice 3a, review 1: a line the Orchestrator named that is no ordinary work is asked as an
+    # agent's own command is - parked, the night going on -; an ordinary one runs with no card,
+    # as KOLONİ's guesses and saves do while the user is away: `test_proof_away_scenarios`)
+    from tests.fakes import Script, ScriptedExecutor
+
+    executor = ScriptedExecutor([Script(["4 passed in 0.1s\n"])])
+    client, job = named_night(
+        lambda steps, **_more: make_client(steps, executor=executor), project_dir, line, "ask"
+    )
+    (row,) = [c for c in commands_in(client, job["conversation_id"]) if c["command"] == line]
+    if parks:
+        assert (row["status"], job["state"], job["why"]) == ("parked", "waits", "1 parked"), job
+        assert executor.started == [] and parked_rows(client)[0].what == line
+        return
+    assert (row["status"], row["exit_code"]) == ("exited", 0), row
+    assert job["state"] == "done" and parked_rows(client) == [], job
 
 
 def test_a_restart_leaves_a_job_waiting_only_for_parked_items_waiting(
