@@ -434,6 +434,21 @@ def test_a_letter_that_shows_as_nothing_is_written_out_where_leave_is_asked(blan
     assert mcp_client.visible(plain) == plain
 
 
+@pytest.mark.parametrize("code", [0xFE0F, 0x034F, 0xE0100, 0x180B])
+def test_a_mark_that_shows_as_nothing_is_written_out_where_leave_is_asked(code):
+    """The final review of the security read of 0.1.11: a variation selector after a letter is as
+    unseen as a Hangul filler. A mark on a letter that shows - a name as macOS writes it (NFD) -
+    and Turkish letters stay as they are."""
+    escape = f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}"
+    assert mcp_client.visible(f"a{chr(code)}b") == f"a{escape}b"
+    nfd = "c\N{COMBINING CEDILLA}a\N{COMBINING DIAERESIS}"
+    turkish = (
+        "\N{LATIN SMALL LETTER S WITH CEDILLA}ehir \N{LATIN CAPITAL LETTER I WITH DOT ABOVE}zmir"
+    )
+    for plain in (nfd, turkish, "a b"):
+        assert mcp_client.visible(plain) == plain
+
+
 def test_a_number_that_is_not_one_keeps_no_tool_and_fails_no_step(
     make_client, wait_run, project_dir, tmp_path
 ):

@@ -73,6 +73,14 @@ UNSEEN = ("Cc", "Cf", "Zl", "Zp")
 # categories, so taken out by name where the server's words go on a card (`watched`), and
 # written out as their escape where leave is asked (`visible`).
 BLANK_LETTERS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+# Marks that show as nothing, whatever they follow - the combining grapheme joiner, Khmer's two
+# inherent vowels, Mongolian's free variation selectors and the variation selectors (each a
+# Default_Ignorable_Code_Point of category Mn) -, written out as their escape where leave is asked
+# (`visible`). A list, not the category: a combining mark on a letter shows (macOS writes a file's
+# name NFD, "c" then U+0327), and unassigned code points change category between Pythons.
+IGNORED_MARKS = frozenset(
+    map(chr, (0x034F, 0x17B4, 0x17B5, *range(0x180B, 0x180E), 0x180F, *range(0xFE00, 0xFE10)))
+) | frozenset(map(chr, range(0xE0100, 0xE01F0)))
 LAUNCHERS = (".cmd", ".bat")
 # What a server is told on Windows besides its own variables (a variable of its own may
 # say otherwise): no launcher looks a bare name up in the folder it stands in.
@@ -275,10 +283,16 @@ def keys_in(command: list[str]) -> list[str]:
 def visible(text: str) -> str:
     """Text as the user is shown it where they give leave.
     A character that does not show is written out as its escape, so that what is seen is what is
-    sent."""
+    sent: a control or format character, a line or paragraph separator (`UNSEEN`), a letter that
+    shows as nothing (`BLANK_LETTERS`) and a mark that shows as nothing (`IGNORED_MARKS`).
+    shortcut: not other blanks (U+FFFC, U+1D159, U+16FE4), unassigned default-ignorables, private
+    use, nor any space but U+0020 (U+00A0, U+3000 and the like: a look-alike, not an invisible);
+    add them when a card must show those too."""
     return "".join(
         ch
-        if unicodedata.category(ch) not in UNSEEN and ch not in BLANK_LETTERS
+        if unicodedata.category(ch) not in UNSEEN
+        and ch not in BLANK_LETTERS
+        and ch not in IGNORED_MARKS
         else f"\\u{ord(ch):04x}"
         if ord(ch) < 0x10000
         else f"\\U{ord(ch):08x}"
