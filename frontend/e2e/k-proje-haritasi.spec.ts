@@ -1,5 +1,5 @@
 // K-buyuk-proje, first slice, in the browser: Project settings → Project map lists the folder's parts found by their
-// files, none with a test command of KOLONİ's guessing (slice 3b): the Orchestrator names it; a test command typed in
+// files, none with a test command of KOLONİ's guessing (slice 3b): the Orchestrator is asked for it; a test command typed in
 // place is saved with Enter and stays after Refresh.
 // Both themes read at 4.5. The parts are made for this spec and removed again, with the command it saved.
 import { rmSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(core.getByLabel('Test command for map-core/')).toHaveValue('')
     await expect(core.getByLabel('Test command for map-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator names it',
+      'the Orchestrator is asked at the turn’s end',
     )
     const web = core.page().getByLabel('Test command for map-web/')
     await expect(web).toHaveValue('')

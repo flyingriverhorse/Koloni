@@ -247,7 +247,7 @@ def judge_only_where_marked(request, monkeypatch):
 # "checked" message under the answer - on by default, in every module's tests too. Off only where a
 # module counts the messages, commands or model steps of such turns in an order the end check
 # changes (END_CHECK_OFF); in NOTHING_AFTER a project starts on Nothing (its fake executor has no
-# run for the map's guesses).
+# run for a test command a part's test files may have).
 END_CHECK_OFF: set[str] = set()
 NOTHING_AFTER = {"test_copy_part"}
 # Slice 3a: with no test command known, the end check asks the Orchestrator once which command

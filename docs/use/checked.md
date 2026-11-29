@@ -133,7 +133,8 @@ KOLONİ never guesses a project's test command (since 0.1.11). It runs, in this 
    none at the root, not even one the Orchestrator named. (0.1.7: **Test before adding** is gone, and the command you had in it was not
    kept: write it here.)
 3. Otherwise the test command the Orchestrator named for each other folder ([Named by the
-   Orchestrator](#named-by-the-orchestrator)). Where none is known, KOLONİ asks the Orchestrator
+   Orchestrator](#named-by-the-orchestrator)) - or one KOLONİ kept itself before 0.1.11 (below).
+   Where none is known, KOLONİ asks the Orchestrator
    once, at the end of the turn - a turn you watch or a job while you're away: "Not the end yet:
    KOLONİ knows no test command for this project. Read the project (README, CI file, scripts) and
    …" - and it answers through `run_checks`' `tests`, or, where it has no such tool, in one JSON
@@ -144,15 +145,25 @@ KOLONİ never guesses a project's test command (since 0.1.11). It runs, in this 
 
 Where none of these gives a command, the section says "No test command: nothing was run (set one on
 the project map, …)" and the checks are "not complete". Where others run, a part of the map that
-none of them is for - none of yours, none named - is said as a note, and the checks are not held
+none of them is for - none of yours, none kept - is said as a note, and the checks are not held
 back for it (a part may have no tests, or the whole project's command may run them): "No test
 command for api/: none of its own is run - the Orchestrator can name one (run_checks), or write it
-on the project map"; a part you set to no test is not. A project that, before 0.1.11, had only a
+on the project map". Such parts are asked about once a turn, at the end, all in one question: "Not
+the end yet: KOLONİ knows no test command for web/, api/. Read the project and … For a part with no
+tests of its own - none at all, or another command already runs them - name it with an empty
+command." A command it names runs in the same pass; an empty one keeps that part's "no tests of its
+own" - no run, no note, no question after it, until **Forget it**. An answer that cannot be read
+leaves the note, and the question comes again next turn. A part you set to no test is neither said
+nor asked about, and nothing is asked where your CI's lines run. A project that, before 0.1.11, had only a
 command KOLONİ guessed from its files (a `pyproject.toml`, a `package.json`, a `tests/` folder …)
 has none now until the Orchestrator names one or you write one on the map. A command KOLONİ had
-saved and you had said **Always** to on its own card became your own command on the map, for the
-whole project's row; a saved one of a part's folder (with Always or not), and any other it saved,
-became one the Orchestrator named - its card asks once more, and **Always** there makes it yours.
+saved and you had said **Always** to on its own card, at the project's root, became your own command
+on the map, the whole project's row - so an agent's run of that very line at the root runs with no
+card too, in every chat. Every other command it saved (a part's folder's with Always too) is kept as
+it was, said "kept by KOLONİ before 0.1.11": it runs as a named one does - on its card at **Ask
+before changes** and **Auto-edit files**, its pass green only with a count, shown to Full auto's
+judge at **Full auto** where it is no ordinary work - but while you're away it runs with no card
+whatever it is, as it did; **Always** on its card makes it yours on the map.
 
 ### From your CI
 
@@ -287,7 +298,8 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
-  command - and one the Orchestrator named only where it is ordinary work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
+  command, one KOLONİ kept itself before 0.1.11 whatever it is - and one the Orchestrator named
+  only where it is ordinary work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
   agent's own command would be: below **Full auto** it is parked in a job, and waits for you on its
   card in the chat you went away from. Nobody is there to answer a card, and a card would hold
   the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn

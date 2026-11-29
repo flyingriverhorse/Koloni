@@ -3483,7 +3483,7 @@ export interface paths {
         post?: never;
         /**
          * Reset Part Test
-         * @description The user's test command for a part is taken away: the Orchestrator names it again.
+         * @description The user's test command for a part is taken away: the Orchestrator is asked for it again.
          */
         delete: operations["reset_part_test_api_projects__project_id__map_test_delete"];
         options?: never;

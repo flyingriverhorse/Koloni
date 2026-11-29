@@ -285,7 +285,8 @@ an agent's command: where it asks at every level (it deletes, sends
 something off the machine, hands a command to a shell), at Full auto where the judge finds it
 risky, and - for a line the Orchestrator named that is no ordinary work (anything but `python -m
 pytest -q`, `npm test` and the like) - below Full auto as well. While you're away the project's
-tests - your own command, and a named line that is ordinary work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
+tests - your own command, one KOLONİ kept itself before 0.1.11, and a named line that is ordinary
+work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
 test run asks as in a turn you watch); your own command's line that asks at every level, and below
 Full auto one whose program an agent wrote, still waits for you
 ([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for

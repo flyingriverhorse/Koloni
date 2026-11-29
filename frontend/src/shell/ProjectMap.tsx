@@ -29,13 +29,19 @@ const reread = (id: string) =>
     () => {},
   )
 
-/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command the
- *  Orchestrator named for its folder (a part's "web/" is kept as "web", in one case), or that it names it. */
+/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command kept for its
+ *  folder (a part's "web/" is kept as "web", in one case) - the Orchestrator's ("named") or KOLONİ's of before 0.1.11
+ *  ("kept") -, or that the Orchestrator is asked at the turn's end. */
 const hintOf = (project: Project, part: MapOf['parts'][number]) => {
   const folder = part.path === './' ? '.' : part.path.replace(/\/$/, '').toLowerCase()
-  const kept = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]?.command
-  const named = !part.edited && typeof kept === 'string' && kept ? kept : null
-  return { placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator names it'), named }
+  const one = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]
+  const named = !part.edited && typeof one?.command === 'string' && one.command ? one.command : null
+  const label = one?.from === 'orchestrator' ? 'named' : 'kept'
+  return {
+    placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator is asked at the turn’s end'),
+    named,
+    label,
+  }
 }
 
 /** Beside Refresh: what was last done - or, before the map (or why it is not) is read, that it is looked for. */
@@ -101,8 +107,8 @@ export function ProjectMap({ project }: { project: Project }) {
       <span className="choice-note">
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s
-        folder; saved empty, the part has no test; removed, the Orchestrator names it. A command you write here runs in
-        its part without a card, at every level; one the Orchestrator named is asked as any command.
+        folder; saved empty, the part has no test; removed, the Orchestrator is asked for it. A command you write here
+        runs in its part without a card, at every level; one the Orchestrator named is asked as any command.
       </span>
       {map && mapLine(project.name, map, found.length)}
       {map && found.length === 0 && (
@@ -172,7 +178,7 @@ export function ProjectMap({ project }: { project: Project }) {
                           Remove
                         </button>
                       ) : (
-                        hint.named && <span className="muted">named</span>
+                        hint.named && <span className="muted">{hint.label}</span>
                       )}
                     </span>
                   </td>

@@ -55,12 +55,21 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'npx vitest run')
   expect(within(whole).getByLabelText('Test command for ./')).toHaveAttribute(
     'placeholder',
-    'the Orchestrator names it',
+    'the Orchestrator is asked at the turn’s end',
   )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
   // (what a command written here means: it runs without a card, a named one does not)
   expect(screen.getByText(/A command you write here runs in its part without a card/)).toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith('/projects/p/map')
+})
+
+test('a command KOLONİ kept itself before 0.1.11 is marked kept, not named', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(map as never)
+  const old = { ...project, tests_found: { frontend: { command: 'npm test', from: 'guess', at: 't' } } }
+  render(<ProjectMap project={old} />)
+  const box = await screen.findByLabelText('Test command for frontend/')
+  expect(box).toHaveAttribute('placeholder', 'npm test')
+  expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗kept$/)
 })
 
 test('a test command is saved with Enter, taken back with Escape, and Refresh scans again', async () => {
@@ -109,7 +118,7 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   await vi.waitFor(() =>
     expect(screen.getByLabelText('Test command for skyulf-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator names it',
+      'the Orchestrator is asked at the turn’s end',
     ),
   )
 })

@@ -613,7 +613,7 @@ def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(
     dependencies=[Depends(require_own_origin)],
 )
 def reset_part_test(project_id: str, path: str, session: Session = Depends(get_session)):
-    """The user's test command for a part is taken away: the Orchestrator names it again."""
+    """The user's test command for a part is taken away: the Orchestrator is asked for it again."""
     project = _project(session, project_id)
     project.test_commands = {
         key: value for key, value in project.test_commands.items() if key != path
