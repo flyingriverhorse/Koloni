@@ -1,8 +1,12 @@
 import json
+import os
+import subprocess
+import sys
 
 import httpx2
 import pytest
 
+from app.config import REPO_ROOT
 from app.llm.model_client import (
     REACH_CONNECT,
     ModelUnavailable,
@@ -10,6 +14,7 @@ from app.llm.model_client import (
     redact_urls,
     safe_url,
 )
+from tests.conftest import scaled
 from tests.fakes import sse_body
 
 pytestmark = pytest.mark.anyio
@@ -240,6 +245,51 @@ def test_safe_url_keeps_the_place_and_drops_what_can_be_a_secret():
         redact_urls("for url 'http://a:b@h/v1?key=c' and http://h2/x#y here")
         == "for url 'http://h/v1' and http://h2/x here"
     )
+
+
+def test_a_password_with_what_ends_or_parts_a_url_leaves_nothing_of_it_in_sight():
+    # (A quote, a blank or an apostrophe in it ended the URL there: its tail stayed in sight.)
+    for odd in ('pa"ss', "pa ss", "pa'ss", "pa/ss:x", "p@ss"):
+        said = redact_urls(f"failed: https://user:{odd}@host/v1?key=k end")
+        assert said == "failed: https://host/v1 end", odd
+    # A token with a slash in it, alone (so an @ after the first / is taken for one's end).
+    assert redact_urls("at https://tok/en@host/v1") == "at https://host/v1"
+    # No further than the URL: the next URL, a line's end, a word after a URL with no password.
+    assert (
+        redact_urls("https://a:b c@h1/x then https://d:e@h2/y") == "https://h1/x then https://h2/y"
+    )
+    for kept in (
+        "write to admin@example.com",
+        "at https://h1/x, write to admin@example.com",
+        "at https://h1/x\nwrite to admin@example.com",
+    ):
+        assert redact_urls(kept) == kept
+
+
+def test_reading_a_long_error_for_urls_takes_no_time(tmp_path):
+    """16 KB that could make a pattern try every way (one start, many blanks and quotes; many
+    starts), each read in a child process with a time limit: a pattern that never ends is cut."""
+    script = tmp_path / "read.py"
+    script.write_text(
+        "import sys, time\n"
+        "from app.llm.model_client import redact_urls\n"
+        "for text in ('https://a:' + '\" ' * 8000, 'https://a:\"\" ' * 1100):\n"
+        "    started = time.perf_counter()\n"
+        "    redact_urls(text)\n"
+        "    print(time.perf_counter() - started)\n",
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+    )
+    assert done.returncode == 0, done.stderr
+    took = [float(line) for line in done.stdout.split()]
+    assert len(took) == 2 and max(took) < (4 if os.environ.get("CI") else 1), took
 
 
 async def test_a_call_id_named_as_kolonis_own_gets_one_of_its_own():

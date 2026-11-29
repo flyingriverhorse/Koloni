@@ -737,10 +737,18 @@ def safe_url(url: str) -> str:
     return urlunsplit((parts.scheme, f"{netloc}:{port}" if port else netloc, parts.path, "", ""))
 
 
-_URL = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"<>]+", re.I)
+# A URL. Its user name and password run to the last @ on its line before the next URL: a password
+# may hold what ends a URL (a quote, a blank) or parts it (/, :) unencoded. A name alone holds no
+# blank and no colon, so a word after a URL that has neither is never taken for one.
+# shortcut: after a URL with a colon (a port), an @ later on its line is read as its password's
+# end - what lies between is hidden too; read the host apart if that hides a needed word.
+_URL = re.compile(
+    r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:[^\s:@]*(?::(?:(?!://)[^\r\n])*)?@)?(?P<rest>[^\s'\"<>]+)",
+    re.I,
+)
 
 
 def redact_urls(text: str) -> str:
     """An error's words with every URL in them made safe to show (httpx names the URL it
     asked, password and all)."""
-    return _URL.sub(lambda m: safe_url(m.group(0)), text)
+    return _URL.sub(lambda m: safe_url(m["scheme"] + m["rest"]), text)
