@@ -70,7 +70,8 @@ SAID_BY = (
 # text or have no width, and the separators of lines and paragraphs.
 UNSEEN = ("Cc", "Cf", "Zl", "Zp")
 # Letters that show as nothing (Hangul fillers, the blank Braille pattern): not in UNSEEN's
-# categories, so taken out by name where the server's words go on a card (`watched`).
+# categories, so taken out by name where the server's words go on a card (`watched`), and
+# written out as their escape where leave is asked (`visible`).
 BLANK_LETTERS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
 LAUNCHERS = (".cmd", ".bat")
 # What a server is told on Windows besides its own variables (a variable of its own may
@@ -277,7 +278,7 @@ def visible(text: str) -> str:
     sent."""
     return "".join(
         ch
-        if unicodedata.category(ch) not in UNSEEN
+        if unicodedata.category(ch) not in UNSEEN and ch not in BLANK_LETTERS
         else f"\\u{ord(ch):04x}"
         if ord(ch) < 0x10000
         else f"\\U{ord(ch):08x}"

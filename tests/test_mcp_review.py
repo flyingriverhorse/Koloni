@@ -425,6 +425,15 @@ def test_inputs_that_hold_what_does_not_show_are_not_kept_and_not_offered(make_c
     )
 
 
+@pytest.mark.parametrize("blank", sorted(mcp_client.BLANK_LETTERS))
+def test_a_letter_that_shows_as_nothing_is_written_out_where_leave_is_asked(blank):
+    """A security read of 0.1.11: a Hangul filler in a path showed as nothing on the start card
+    (`runs`) - what was seen was not what was sent."""
+    assert mcp_client.visible(f"a{blank}b") == f"a\\u{ord(blank):04x}b"
+    plain = "Koloni çalışır: ĞÜŞİÖÇ ğüşıöç, a b"
+    assert mcp_client.visible(plain) == plain
+
+
 def test_a_number_that_is_not_one_keeps_no_tool_and_fails_no_step(
     make_client, wait_run, project_dir, tmp_path
 ):
