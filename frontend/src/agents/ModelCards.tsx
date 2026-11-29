@@ -764,7 +764,7 @@ function foundText(known: boolean, found: CardsProps['savedFound']): string {
     : 'Found automatically: unknown.'
 }
 
-/** The app's "Summarise a long context at (%)" (Settings › The app), where the window card's bar marks it. */
+/** The app's "Summarise a long context at (%)" (Settings › How agents work), where the window card's bar marks it. */
 function useCompactAt(): number {
   // shortcut: 75 (app/agent/summary.py COMPACT_AT) until it is read, or where it can't be; pass it down if that shows.
   const [at, setAt] = useState(75)
@@ -819,7 +819,7 @@ function WindowCard({
       <WindowBar known={!!win} />
       <span className="choice-note">
         {win
-          ? 'Past the % in Settings › The app (“Summarise a long context at (%)”), KOLONİ summarizes the older part - unless its CLI keeps its own session and does that itself.'
+          ? 'Past the % in Settings › How agents work (“Summarise a long context at (%)”), KOLONİ summarizes the older part - unless its CLI keeps its own session and does that itself.'
           : 'No fullness meter, and KOLONİ doesn’t summarize it early.'}
       </span>
       <details className="more" open={byHand}>
@@ -955,7 +955,7 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
       </label>
       <span className="choice-note">
         Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show
-        experimental features in Settings › The app › Agents.
+        experimental features in Settings › How agents work, under More.
       </span>
       <div className="role-pros">
         <div>

@@ -67,7 +67,7 @@ CARD = risk_judge.CARD
 # auto mode does where its classifier cannot answer) or none with room -, or was asked and gave no
 # answer to go by: never a run.
 NO_MODEL = (
-    "no judge model answered - choose a Judge model in Settings › The app › Agents, or give a "
+    "no judge model answered - choose a Judge model in Settings › When you’re asked, or give a "
     "model the Fast tier"
 )
 NO_ROOM = "{name} has no room for it now"

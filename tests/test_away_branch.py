@@ -416,7 +416,7 @@ def test_why_a_job_s_push_waits_is_said_truly_of_each_case_it_is_said_in():
     assert "a push or a pull request" in NAMED_IN_RULES
     assert "could read and find in them" in NOT_JUDGED  # (a no, an unread answer, not yours)
     assert "just then" in JUDGE_NOT_ASKED and "did not answer" in JUDGE_NOT_ASKED
-    assert "Settings › The app › Agents" in JUDGE_NONE and "measurement" in JUDGE_NONE
+    assert "Settings › When you’re asked" in JUDGE_NONE and "measurement" in JUDGE_NONE
 
 
 @pytest.mark.parametrize(

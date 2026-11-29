@@ -19,7 +19,7 @@ SUMMARY_MOST, QUESTION_MOST, ANSWER_MOST = 4000, 1000, 2000  # characters
 STEPS_MOST = 12  # the Orchestrator's last calls it is sent
 STEP_MOST = 300  # characters of each
 API_SECONDS, CLI_SECONDS = 60.0, 120.0  # its time to answer: a CLI's start counts in it
-# The two Flag rows of the user's Advisor model (Settings › The app › Agents).
+# The two Flag rows of the user's Advisor model (Settings › How agents work).
 PROVIDER, MODEL = "advisor_provider", "advisor_model"
 
 ADVICE = (
@@ -31,8 +31,8 @@ ADVICE = (
 )
 NOT_NOW = "no advisor can be asked now: {why}"
 NO_MODEL = (
-    "no model answers with its tools off - choose an Advisor model in Settings › The app › "
-    "Agents, or give a model a tier"
+    "no model answers with its tools off - choose an Advisor model in Settings › How agents "
+    "work, or give a model a tier"
 )
 TOO_MANY = (
     f"ask_advisor was asked {ASKS_MOST} times in this turn already: decide with what you have"

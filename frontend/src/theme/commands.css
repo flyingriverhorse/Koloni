@@ -6223,7 +6223,7 @@ fieldset.choice > label .choice-note,
   }
 }
 
-/* Your data, in Settings › The app: its parts one under another, each button as wide as its words. */
+/* Settings › Your data: its parts one under another, each button as wide as its words. */
 .settings-app .backup {
   display: flex;
   flex-direction: column;

@@ -59,8 +59,8 @@ log = logging.getLogger(__name__)
 # B-413 (the user, 8 Nov: an honest job may take hours): a turn nobody watches - a night's
 # job, a To-do task's, a trigger's - ends where nothing real moved for STUCK_FLAG's minutes
 # (`AgentRunner._progress`), and, a last resort, a night's job or a To-do task's after
-# CEILING_FLAG's hours, its copy kept, as at the night's end. Settings › The app; a ceiling of
-# "" is none. (A trigger's own minutes hold its turns.)
+# CEILING_FLAG's hours, its copy kept, as at the night's end. Settings › Limits and money; a
+# ceiling of "" is none. (A trigger's own minutes hold its turns.)
 STUCK_FLAG, STUCK_RANGE, STUCK_MINUTES = "stuck_minutes", (5, 1440), 30
 CEILING_FLAG, CEILING_RANGE, CEILING_HOURS = "turn_hours", (1, 72), 8
 MAX_JOBS, MAX_KEPT_OUT = 10, 20
@@ -459,8 +459,9 @@ def over(session: Session, away: AwayRun, at: datetime | None = None) -> str | N
 
 def unattended(session: Session) -> tuple[int, int | None]:
     """B-413: the minutes with nothing moving that end a turn nobody watches, and the hours a
-    night's job or a To-do task's turn works at most (None: no ceiling) - as Settings › The app
-    has them; a row out of its range is held to it, one that is no whole number is the default."""
+    night's job or a To-do task's turn works at most (None: no ceiling) - as Settings › Limits and
+    money has them; a row out of its range is held to it, one that is no whole number is the
+    default."""
 
     def read(name: str, low_high: tuple[int, int], default: int | None) -> int | None:
         row = session.get(Flag, name)

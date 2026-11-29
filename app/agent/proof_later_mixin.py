@@ -9,8 +9,9 @@ work in a copy (a branch turn's: taken in or set aside under the run) wait for i
 Every one of KOLONİ's test runs at a turn's end is a task of its own (`Check`): the user may stop
 it ("Stop this check", `stop_check`), a newer run in the project takes the place of one going on
 after its turn, and Stop everything, putting the chat away and KOLONİ closing end it. Settings ›
-The app says how many go at once and how many test processes each may start (`proof.load_of`).
-And (N1) what a turn that changed nothing says of failing checks before it (`_still_failing`)."""
+When the work is done says how many go at once and how many test processes each may start
+(`proof.load_of`). And (N1) what a turn that changed nothing says of failing checks before it
+(`_still_failing`)."""
 
 import asyncio
 import logging

@@ -61,7 +61,7 @@ function fixRoundsRow(fix: number | null, setFix: (fix: number | null) => void, 
   )
 }
 
-/** Settings › The app › When the work is done (This project's before 0.1.11): After a change - its part of the
+/** Settings › When the work is done (This project's before 0.1.11): After a change - its part of the
  *  section's Save, and its rows. `project`: the open chat's, whose test commands its words name; none, a chat with no
  *  folder. */
 export function useAfterChange(settings: AppSettings, project: Project | null) {

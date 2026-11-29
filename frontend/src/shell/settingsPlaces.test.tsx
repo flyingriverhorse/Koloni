@@ -7,7 +7,7 @@ import type { Project } from '../api/types'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings, convState } from '../test-fixtures'
-import { APP_MOVED } from './AppSections'
+import { APP_MOVED, APP_OLD_NAMES } from './AppSections'
 import { PAGE_PLACES } from './ProjectPage'
 import { APP_SECTIONS, Settings } from './Settings'
 
@@ -244,4 +244,33 @@ test('each setting is set in one place, the one it moved to: walking every secti
   await userEvent.click(nav().getByRole('button', { name: 'Project page →' }))
   look('Project page')
   for (const [label, where] of WHERE) expect(seen.get(label), String(label)).toEqual([`${where} ×1`])
+})
+
+/** What a hint, a note or a comment names as "Settings › …" in the app's own words, read from the source. */
+const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../api/generated.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+test('every “Settings › …” the app’s words point to is a section there is, by its name - none a level (0.1.11), even where the words wrap', () => {
+  const names = APP_SECTIONS.map(([, name]) => name)
+  // (A path broken over two lines - in a note or a comment - is read as one.)
+  const named = Object.entries(sources).flatMap(([file, text]) =>
+    [...text.replace(/\s*\n\s*(?:\*|\/\/)?\s*/g, ' ').matchAll(/Settings › ([^'"`]{1,60})/g)].map(
+      m => [file, m[1]] as const,
+    ),
+  )
+  expect(named.length).toBeGreaterThan(20)
+  for (const [file, rest] of named)
+    expect(
+      names.some(name => rest.startsWith(name)),
+      `${file}: Settings › ${rest}`,
+    ).toBe(true)
+  // Nor by a level's name or an old section's in its other form.
+  const old = Object.values(APP_OLD_NAMES).flat()
+  for (const [file, text] of Object.entries(sources))
+    expect(text.replace(/\s+/g, ' '), file).not.toMatch(
+      new RegExp(`Settings › (This chat|This project|The app|${old.map(one => `${one}\b`).join('|')})`),
+    )
 })

@@ -1161,7 +1161,7 @@ test('S5c: the Checks step is drawn after the last step, never dragged nor remov
   fireEvent.click(part(/^Checks 🔒/))
   expect(within(panel()).getByRole('heading', { name: 'Checks - the end of this recipe' })).toBeVisible()
   expect(within(panel()).queryByRole('button', { name: /^Remove/ })).toBeNull()
-  expect(within(panel()).getByRole('radio', { name: /^Follow the project/ })).toBeChecked()
+  expect(within(panel()).getByRole('radio', { name: /^Follow Settings/ })).toBeChecked()
   fireEvent.click(within(panel()).getByRole('radio', { name: 'Set for this recipe' }))
   fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Tests/ }))
   fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Docs/ }))

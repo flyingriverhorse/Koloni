@@ -151,7 +151,7 @@ def test_the_budget_is_the_apps_setting_with_no_limit_by_default(make_client, pr
     made = client.post(f"/api/projects/{pid}/conversations").json()
     budget = lambda: client.get("/api/settings").json()["discussion_budget"]  # noqa: E731
     assert budget() is None  # (the user, 6 Nov: no limit by default)
-    # Settings › The app: every chat follows, one made before too (tek-ev; the app's since 0.1.11).
+    # Settings › Limits and money: every chat follows, one made before too (tek-ev; since 0.1.11).
     assert (
         client.patch("/api/settings", json={"discussion_budget": 7000}).json()["discussion_budget"]
         == 7000
