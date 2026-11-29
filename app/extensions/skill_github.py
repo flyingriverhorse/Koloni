@@ -1,7 +1,7 @@
-"""A skill from a public GitHub repository (slice 45, design 9). Its listing is read first:
-the files and their sizes, its SKILL.md, licence and scripts - the rest only on the user's
-yes, from the very commit that was listed, each file checked against the listing. No
-account, no token: GitHub answers 60 requests an hour to a machine without one."""
+"""A skill from a public GitHub repository.
+Its listing is read first: the files and their sizes, its SKILL.md, licence and scripts. The rest
+is read only on the user's yes, from the very commit that was listed, each file checked against
+the listing. No account, no token: GitHub answers 60 requests an hour to a machine without one."""
 
 import json
 import re
@@ -53,7 +53,9 @@ LINK, SUBMODULE = "120000", "160000"
 
 
 def refusal(status: int, headers) -> str:
-    """What GitHub's refusal means, in plain words."""
+    """A plain-words message for a GitHub answer that is not a 200.
+    It names the rate limit (a 429, or a 403 with no requests left), not found (a 404), or the
+    status."""
     if status == 429 or (status == 403 and headers.get("x-ratelimit-remaining") == "0"):
         return (
             "GitHub's limit for a machine without an account is reached (60 an hour): "
@@ -65,8 +67,10 @@ def refusal(status: int, headers) -> str:
 
 
 def fetch(url: str, limit: int) -> bytes:
-    """GET one address of GitHub's, at most `limit` bytes: the one place KOLONİ reaches
-    GitHub (a test puts its own in its place). No account, no redirect, a timeout."""
+    """GET one GitHub address and return its body, at most `limit` bytes.
+    This is the one place KOLONİ reaches GitHub (a test puts its own in its place). https only,
+    no account, no redirect and a timeout (`SECONDS`). SkillError for a host that is not
+    GitHub's, an answer other than 200, a body over `limit`, or a network failure."""
     parts = urlsplit(url)
     if parts.scheme != "https" or parts.hostname not in HOSTS:
         raise SkillError(f"only GitHub is asked for a skill, not {parts.hostname}")
@@ -94,6 +98,7 @@ def fetch(url: str, limit: int) -> bytes:
 
 
 def _json(url: str) -> dict:
+    """GitHub's JSON answer for an address; SkillError when it cannot be read."""
     try:
         return json.loads(fetch(url, MAX_LISTING))
     except ValueError:
@@ -101,7 +106,11 @@ def _json(url: str) -> dict:
 
 
 def safe_path(rel: str) -> bool:
-    """Whether a path of the repository is one a file of this machine may have."""
+    """Whether a path of the repository is one a file of this machine may have.
+    Refused: a character Windows does not allow or a control character, a leading `/`, an empty,
+    `.` or `..` part, a part ending in a space or a dot, a Windows device name (`con`, `nul`,
+    `com1`) even with an extension after it, a part that may be an 8.3 short name (`~1`), and a
+    part longer than NTFS's 255 UTF-16 units."""
     if any(char in '\\:<>"|?*' or ord(char) < 32 for char in rel) or rel.startswith("/"):
         return False
     return all(
@@ -115,6 +124,7 @@ def safe_path(rel: str) -> bool:
 
 
 def _blob(raw: str, rel: str, listed: tuple[str, int]) -> bytes:
+    """One file at the listed commit; SkillError when it is not the size and blob id listed."""
     data = fetch(raw + quote(rel), listed[1])
     if blob_id(data) != listed[0]:
         raise SkillError(f"{rel} is not what was listed: read it again")
@@ -122,8 +132,10 @@ def _blob(raw: str, rel: str, listed: tuple[str, int]) -> bytes:
 
 
 def _sorted_out(tree: dict, prefix: str) -> tuple[dict[str, tuple[str, int]], list[str], dict]:
-    """A commit's tree, for `listing`: the files under `prefix` that are taken, what is left
-    out, and the licences at the repository's top."""
+    """Sort a commit's tree into the files taken, the paths left out and the top licences.
+    `listing` calls it: the files taken are those under `prefix`, and the licences are the
+    licence files at the repository's top. SkillError for a path no file of this machine may
+    have."""
     listed: dict[str, tuple[str, int]] = {}
     skipped: list[str] = []
     roots = {}
@@ -150,9 +162,12 @@ def _sorted_out(tree: dict, prefix: str) -> tuple[dict[str, tuple[str, int]], li
 
 
 def listing(address: str) -> Found:
-    """A skill's listing on GitHub, from one commit - pinned by `@<commit>` at the end of
-    the address, else the branch's (or the default branch's) as it is now. What is read
-    before the user's yes: the listing, the SKILL.md, the licence and the scripts."""
+    """A skill's listing on GitHub, from one commit.
+    The commit is the one pinned by `@<commit>` at the end of the address; else the named
+    branch's, or the default branch's, as it is now. Before the user's yes it reads only the
+    listing, the SKILL.md, the licence and the scripts. A skill in a sub-folder with no licence
+    of its own gets the first line of the repository's top licence. SkillError for an address
+    that is not GitHub's, a repository too large to list, or an answer that cannot be read."""
     match = ADDRESS.fullmatch(address.strip())
     if match is None:
         raise SkillError(NOT_AN_ADDRESS)
@@ -192,8 +207,9 @@ def listing(address: str) -> Found:
 
 
 def rest(found: Found) -> Found:
-    """The files of a listed skill not read yet, downloaded from the listed commit and each
-    checked against the listing: what the card showed is what is kept."""
+    """Read the files of a listed skill that were not read yet.
+    They are downloaded from the listed commit and each is checked against the listing, so what
+    the card showed is what is kept."""
     assert found.repo is not None
     owner, repo, sha, prefix = found.repo
     base = f"https://raw.githubusercontent.com/{owner}/{repo}/{sha}/{prefix}"

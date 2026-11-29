@@ -1,9 +1,9 @@
-"""What an MCP server's package holds, seen without running it (slice 92, design A8), and
-whether osv.dev lists it as malware (A6). The package npx or uvx is given is downloaded only
-on the user's yes, from npm or PyPI as they list it, checked against their checksum, and
-read in memory as text: never extracted, run or imported. Only what its text says outright
-is told - what it may reach, the programs, addresses and variables it names, where it hides
-what it does - and never that it is safe. The same reading is a skill's scripts'."""
+"""What an MCP server's package holds, seen without running it.
+It also asks osv.dev whether the package is listed as malware. The package npx or uvx is given is
+downloaded only on the user's yes, from npm or PyPI as they list it, checked against their
+checksum, and read in memory as text: never extracted, run or imported. Only what its text says
+outright is told - what it may reach, the programs, addresses and variables it names, where it
+hides what it does - and never that it is safe. The same reading is applied to a skill's scripts."""
 
 import base64
 import hashlib
@@ -206,6 +206,7 @@ class LookError(ValueError):
 
 
 def size_text(size: int) -> str:
+    """A size in bytes as text: MB with one decimal from 1 MB up, else whole KB."""
     return f"{size / 2**20:.1f} MB" if size >= 2**20 else f"{size / 1024:.0f} KB"
 
 
@@ -215,17 +216,22 @@ def _dict(value: object) -> dict:
 
 
 def _too_large() -> str:
+    """The message for a package that unpacks to more than `MAX_UNPACKED`."""
     return f"it is larger than {size_text(MAX_UNPACKED)} unpacked: it is not read"
 
 
 def _registry(registry: str) -> str:
+    """A registry's name as shown to the user: `npm` or `PyPI`."""
     return "npm" if registry == "npm" else "PyPI"
 
 
 def fetch(url: str, limit: int, body: dict | None = None) -> bytes:
-    """GET (or POST `body` to) one address of npm's, PyPI's or osv.dev's, at most `limit`
-    bytes: the one place this module reaches out (a test puts its own in its place). No
-    account, no redirect, a timeout. An address a registry gave is checked here too."""
+    """GET (or POST `body` to) one address of npm's, PyPI's or osv.dev's; at most `limit` bytes.
+    This is the one place this module reaches out (a test puts its own in its place). https on
+    port 443 only, no user name or password in the address, no account, no redirect, a timeout
+    (`SECONDS`) and a limit on the whole download (`MAX_SECONDS`). An address a registry gave is
+    checked here too. LookError for another host, an answer other than 200, more than `limit`
+    bytes, a download that takes too long, or a server that cannot be reached."""
     parts = urlsplit(url)
     try:
         port = parts.port
@@ -267,6 +273,7 @@ def fetch(url: str, limit: int, body: dict | None = None) -> bytes:
 
 
 def _json(url: str) -> dict:
+    """The JSON object an address answers; LookError when the answer is not one."""
     data = fetch(url, MAX_META)
     try:
         doc = json.loads(data)
@@ -278,16 +285,19 @@ def _json(url: str) -> dict:
 
 
 def _program(part: str) -> str:
+    """The program a command word names: its last path part, lower-cased, without .cmd or .exe."""
     return re.sub(r"\.(cmd|exe)$", "", re.split(r"[\\/]", part)[-1].lower())
 
 
 def package_of(command: list[str]) -> tuple[str, str, str | None] | None:
-    """The package npx or uvx is given (behind cmd /c too), as paste.ts packageOf finds it:
-    its registry, name and version (None: the latest). None for any other command, and for
-    one with an option before the package that may change which one runs (--registry,
-    --index-url, --with, -p, --python …).
-    shortcut: a registry named in the server's variables (npm_config_registry, UV_INDEX_URL)
-    or in the user's .npmrc / uv settings is not seen: what is read is the public one's."""
+    """The package npx or uvx is given, as (registry, name, version), or None.
+    It sees through `cmd /c` too, as paste.ts packageOf finds it. The version is None for the
+    latest. The result is None for any other command, and for one with an option before the
+    package that may change which one runs (--registry, --index-url, --with, -p, --python ...);
+    only -y, --yes, -q and --quiet may stand before it. A PyPI name is given as PyPI knows it
+    (PEP 503). shortcut: a registry named in the server's variables (npm_config_registry,
+    UV_INDEX_URL) or in the user's .npmrc / uv settings is not seen: what is read is the public
+    one's."""
     if len(command) > 2 and _program(command[0]) == "cmd" and command[1].lower() == "/c":
         command = command[2:]
     launcher = _program(command[0]) if command else ""
@@ -312,8 +322,10 @@ def package_of(command: list[str]) -> tuple[str, str, str | None] | None:
 
 
 def _listed(registry: str, name: str, version: str | None) -> dict:
-    """What npm or PyPI lists of one version of the package (the latest without one): its
-    version, licence, size, file and checksum. Only its name and version are sent."""
+    """What npm or PyPI lists of one version of the package (the latest without one).
+    That is its version, licence, size, file and checksum. Only its name and version are sent.
+    For PyPI a wheel is preferred to an sdist, since a wheel installs without running anything of
+    it and an sdist's setup.py runs. LookError when no file and checksum is listed."""
     if registry == "npm":
         doc = _json(
             f"https://registry.npmjs.org/{quote(name, safe='@')}/"
@@ -372,7 +384,9 @@ def _listed(registry: str, name: str, version: str | None) -> dict:
 
 
 def about(command: list[str]) -> dict:
-    """The command's package as its registry lists it, before anything of it is downloaded."""
+    """The command's package as its registry lists it, before anything of it is downloaded.
+    It gives the registry, name, version, size, whether that size is unpacked, and licence.
+    LookError when the command names no package."""
     package = package_of(command)
     if package is None:
         raise LookError(NOT_A_PACKAGE)
@@ -383,8 +397,10 @@ def about(command: list[str]) -> dict:
 
 
 def look(command: list[str], version: str) -> dict:
-    """The command's package at the version the user was shown, downloaded, checked against
-    its registry's checksum and read in memory: what it was seen to do."""
+    """The command's package at the version the user was shown, as a dict of what it was seen to do.
+    It is downloaded, checked against its registry's checksum and read in memory. LookError when
+    the command names no package, `version` is not a version, the registry lists another version
+    now (look again), or what was downloaded is not what the registry lists."""
     package = package_of(command)
     if package is None:
         raise LookError(NOT_A_PACKAGE)
@@ -422,9 +438,10 @@ def look(command: list[str], version: str) -> dict:
 
 
 def members(data: bytes, filename: str) -> tuple[dict[str, bytes], list[str]]:
-    """The files of a package's archive (.tgz, .tar.gz, .whl, .zip) a reading needs, in
-    memory: each name only a label, no link followed, nothing written. What was not read,
-    in words."""
+    """The files of a package's archive that a reading needs, in memory, and what was not read.
+    The archive is a .tgz, .tar.gz, .whl or .zip. Each name is only a label, no link is followed
+    and nothing is written. Returns the files by name and, in words, what was not read. LookError
+    when the archive cannot be read or is more than may be read."""
     files: dict[str, bytes] = {}
     large: list[str] = []
     try:
@@ -486,7 +503,7 @@ def _zip_members(data: bytes, files: dict[str, bytes], large: list[str]) -> None
 
 
 def _tar_members(data: bytes, files: dict[str, bytes], large: list[str]) -> None:
-    """For `members`, a .tgz's or .tar.gz's: as `_zip_members`."""
+    """For `members`, a .tgz's or .tar.gz's: its files into `files`, the large into `large`."""
     held = 0  # the bytes read: never more than MAX_UNPACKED, whatever the headers say
     inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
     inflated = inflater.decompress(data, MAX_UNPACKED + 1)
@@ -515,7 +532,8 @@ def _tar_members(data: bytes, files: dict[str, bytes], large: list[str]) -> None
 
 
 def _wanted(name: str) -> bool:
-    """A file a reading reads: code, package.json, a wheel's or sdist's METADATA."""
+    """Whether a reading reads a file: code (no type declarations) or package.json.
+    A wheel's or sdist's METADATA and PKG-INFO are read too."""
     lower = name.lower()
     return (
         (lower.endswith(JS) and not lower.endswith(TYPES_ONLY))
@@ -525,13 +543,14 @@ def _wanted(name: str) -> bool:
 
 
 def _label(name: str) -> str:
-    """A name from inside a package, as it may be shown: printable, not too long."""
+    """A name from inside a package, as it may be shown: printable, at most 120 characters."""
     shown = "".join(c for c in name if c.isprintable())
     return shown if len(shown) <= 120 else "…" + shown[-119:]
 
 
 def _capped(items: list[str]) -> list[str]:
-    """What is shown of a list read from a package: each as _label has it, each once."""
+    """What is shown of a list read from a package: each as `_label` has it, once.
+    More than `MAX_LIST` are cut, with a line that says how many more."""
     items = list(dict.fromkeys(map(_label, items)))
     if len(items) <= MAX_LIST:
         return items
@@ -539,7 +558,7 @@ def _capped(items: list[str]) -> list[str]:
 
 
 def _module(name: str) -> str:
-    """A module as REACHES knows it: node:fs is fs, a package's own path is the package."""
+    """A module as `REACHES` knows it: node:fs is fs, a package's own path is the package."""
     name = name.removeprefix("node:")
     if name in ("fs/promises", "http.server"):
         return name
@@ -548,9 +567,11 @@ def _module(name: str) -> str:
 
 
 def scan(files: dict[str, bytes]) -> dict:
-    """What the code among `files` names outright (path to bytes; anything else is only
-    counted): what it may reach, the programs, addresses and variables it names, whether it
-    reads the whole environment, and where it hides what it does."""
+    """What the code among `files` names outright, as a dict.
+    `files` maps a path to its bytes; anything that is not code is only counted. The dict says
+    how many files were read, what the code may reach, the programs, addresses and variables it
+    names, whether it reads the whole environment, where it hides what it does, and what could
+    not be read."""
     reaches: dict[str, set[str]] = {}
     programs, addresses, env, hidden, shells, native = [], [], [], [], [], []
     whole_env, read = False, 0
@@ -619,7 +640,7 @@ def _not_scanned(native: list[str], shells: list[str]) -> list[str]:
 
 
 def _addresses(found: list[str]) -> list[str]:
-    """The addresses code may call, whole, first; documentation links only counted."""
+    """The addresses code may call, whole, local ones first; documentation links only counted."""
     local, calls, docs = [], [], 0
     for address in dict.fromkeys(found):
         try:
@@ -644,8 +665,9 @@ def _addresses(found: list[str]) -> list[str]:
 
 
 def _installs(registry: str, files: dict[str, bytes], sdist: bool) -> tuple[list[str], list[str]]:
-    """What runs when the package is installed, and the packages it brings with it, as its
-    package.json (npm) or METADATA (a wheel) says; for PyPI, whether it is built (`sdist`)."""
+    """What runs when the package is installed, and the packages it brings, as two lists.
+    It reads package.json (npm) or METADATA (a wheel). For PyPI, `sdist` says whether the package
+    is built when it is installed."""
     if registry == "npm":
         top = min(
             (path for path in files if PurePosixPath(path).name == "package.json"),
@@ -700,11 +722,10 @@ _checked: dict[tuple[str, str, str | None], tuple[float, list[str]]] = {}
 
 
 def malware(registry: str, name: str, version: str | None) -> list[str]:
-    """The ids of osv.dev's known-malware records (MAL-…) of the package: only its name, its
-    registry and its version are sent. An answer is kept an hour; LookError when osv.dev
-    cannot be asked.
-    shortcut: osv.dev's first page of answers only; follow `next_page_token` if a package
-    is seen with more records than one page holds."""
+    """The ids of osv.dev's known-malware records (MAL-...) of the package.
+    Only its name, its registry and its version are sent. An answer is kept an hour; LookError
+    when osv.dev cannot be asked. shortcut: osv.dev's first page of answers only; follow
+    `next_page_token` if a package is seen with more records than one page holds."""
     key = (registry, name, version)
     kept = _checked.get(key)
     if kept is not None and time.monotonic() - kept[0] < CACHE_SECONDS:
