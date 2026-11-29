@@ -20,14 +20,9 @@ Contract:
 
 import pytest
 
-from app.shapes.schemas import ProviderOut
-
-if "day_limit" not in ProviderOut.model_fields:
-    pytest.skip("slice 81c is not built yet", allow_module_level=True)  # written before the code
-
-from tests.test_budget_scenarios import PRICE, budget  # noqa: E402
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_usage_scenarios import ORIGIN, began, turn, usage  # noqa: E402
+from tests.test_budget_scenarios import PRICE, budget
+from tests.test_chat_flow import text
+from tests.test_usage_scenarios import ORIGIN, began, turn, usage
 
 
 def local(client):
