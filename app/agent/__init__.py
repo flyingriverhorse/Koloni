@@ -4814,6 +4814,7 @@ class AgentRunner(
         env: Mapping[str, str] | None = None,
         over: Callable[[], bool] | None = None,
         keep_running: bool = False,
+        judged: tuple[str, dict | None, Callable[[str], Awaitable[str]] | None] = ("", None, None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, with the check's time limit
@@ -4834,17 +4835,17 @@ class AgentRunner(
         whether its turn is over for it by its end (it went on after the answer) - what it wrote
         of standing files is then taken back with no card, the finished turn untouched; and,
         given at all, what recorded changes wrote there since it started stands
-        (`_written_since`): never theirs to take back. Its exit
-        code (None but where it ran to its end), what it wrote, what the run said of it, and how
-        its record ended (None: no record - it never started). A ToolError, or Stop, reaches the
-        caller."""
+        (`_written_since`): never theirs to take back. `judged`: `_tests_judged`'s reason (a
+        card at every level), record and park. Its exit code (None but where it ran to its end),
+        what it wrote, what the run said of it, and how its record ended (None: no record - it
+        never started). A ToolError, or Stop, reaches the caller."""
         if kept := self._keeps_out(ctx, command=command, what=f"run {command}"):
             raise _GateRefused(kept)
         in_copy = ws.root != Path(ctx.folder).resolve()
         why = (
             (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, cwd) if in_copy else "")
             or self._branch_asks(ctx, command, in_copy)
-            or (self._night_asks(ctx, command, None, str(ws.root)))
+            or (self._night_asks(ctx, command, None, str(ws.root)) or judged[0])
         )
         asks = bool(why) and (ask or gated == "ask")
         if why and not asks and gated != "run":
@@ -4883,6 +4884,8 @@ class AgentRunner(
                 once=once,
                 where=(lambda: where(args)) if where else None,
                 env=env,
+                judgement=judged[1],
+                park=judged[2],
             )
             ran = True
         finally:

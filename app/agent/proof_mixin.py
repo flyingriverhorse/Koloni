@@ -72,6 +72,9 @@ END_WAIT_SECONDS = 120
 # CL-329: how long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
 SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
+# A test run's record that never ran: its card turned down; Full auto's judge refused it, or its
+# card was parked for the morning (slice 3a, `_tests_judged`).
+NOT_RAN = ("rejected", "refused", "parked")
 # A pass that saw no change of the turn on record (Fix it's kept work is the held turn's): any
 # made after it is later - never "no pass made" (None).
 NO_CHANGE_SEEN = datetime.min.replace(tzinfo=UTC)
@@ -1003,6 +1006,7 @@ class ProofMixin:
         copy = self._copies.get(self._works_in(ctx) or "")
         look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
         try:
+            judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,
@@ -1015,6 +1019,7 @@ class ProofMixin:
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
                 over=lambda: check.later,
+                judged=judged,
             )
         except _GateRefused as exc:
             self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
@@ -1039,22 +1044,18 @@ class ProofMixin:
         self._set_call(
             ctx.cid,
             call_id,
-            status="denied" if ended == "rejected" else "failed" if code is None else "succeeded",
+            status="denied" if ended in NOT_RAN else "failed" if code is None else "succeeded",
             result=said,
             ended_at=now(),
         )
         self._always_kept(ctx, held, run, call_id)  # (option A: Always on its own card)
         # (a saved line said Always to on its card is the user's in this very pass too - slice 1)
         run = run._replace(yours=run.yours or run.saved and (run.command, run.cwd) in held.always)
-        if ended == "rejected" or False in taken:
+        if ended in NOT_RAN or False in taken:  # (refused, parked: what its agent is told)
+            why = said if ended in NOT_RAN[1:] else "declined on its card"
+            why = SLOT_BUSY if False in taken else why
             return proof.row(
-                "tests",
-                "not_run",
-                proof.NOT_RUN.format(
-                    why="declined on its card" if ended == "rejected" else SLOT_BUSY
-                ),
-                run.command,
-                run.guessed,
+                "tests", "not_run", proof.NOT_RUN.format(why=why), run.command, run.guessed
             ), ""
         longest = self._limit_of(ctx, call_id, given["seconds"])
         return proof.tests_row(
