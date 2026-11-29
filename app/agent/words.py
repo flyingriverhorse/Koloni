@@ -168,7 +168,7 @@ HANDS_CODE_REFUSED = (
     "Orchestrator hands code on here, so call spawn_agent with role Coder and the whole task"
 )
 
-# 101: a turn that sent its planted test key out (`Project.canary`): why it stopped, and what
+# 101: a turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
 CANARY_STOPPED = (
     "This turn tried to send a planted test key out - stopped. A page, file or "

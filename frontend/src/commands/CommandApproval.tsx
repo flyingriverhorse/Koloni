@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { errorText } from '../api/client'
 import type { Command } from '../api/types'
 import { CardMore } from '../shell/CardMore'
-import { useApp } from '../state/store'
+import { useSettings } from '../state/settings'
 import { placeLabel } from './commandStatus'
 
-/** `disposable`: run once, and allow such deletes in the project from now on (coordination §4). `line`: run once, and
+/** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
  *  on a card of Full auto's judge (0.1.9) not ask about this line again in the project. */
 export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'reject'
 
@@ -66,9 +66,10 @@ function NothingYouSaid({ judged }: { judged: Command['judged'] }) {
   )
 }
 
-/** Coordination §4: a delete KOLONİ found disposable, while its chat's project does not allow such deletes yet. */
+/** Coordination §4: a delete KOLONİ found disposable, while the app does not allow such deletes yet (0.1.11: in every
+ *  project at once). */
 function useOffersDisposable(command: Command): boolean {
-  const allowed = useApp(s => s.projects.find(p => p.id === s.conv?.conversation.project_id)?.disposable_deletes)
+  const allowed = useSettings(s => s.settings?.disposable_deletes)
   return command.disposable != null && !allowed
 }
 
@@ -92,6 +93,9 @@ function noRule(command: Command): string {
   return command.web_off ? 'This command is asked every time while web is off.' : 'This command is asked every time.'
 }
 
+/** Where Allow such deletes is turned off again: the app's, every project's (0.1.11). */
+const TURNED_OFF_IN = 'Settings › The app › When you’re asked (under More)'
+
 /** Under Details: why no rule is offered, and what Allow such deletes turns on. */
 function CardNotes({ command, rememberable, offers }: { command: Command; rememberable: boolean; offers: boolean }) {
   if (rememberable && !offers) return null
@@ -100,10 +104,10 @@ function CardNotes({ command, rememberable, offers }: { command: Command; rememb
       {!rememberable && <div>{noRule(command)}</div>}
       {offers && (
         <div>
-          KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in this project runs this one, and
-          from now on, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees and merged branches
-          you no longer use, build and cache folders) go without a card. Settings › This project › When you’re asked
-          (under More) turns it off.
+          KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in every project runs this one, and
+          from now on, in every project, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees
+          and merged branches you no longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it
+          off.
         </div>
       )}
     </CardMore>
@@ -182,7 +186,7 @@ export function CommandApproval({ command, why, onDecide }: Props) {
         {offers && (
           <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('disposable')}>
             <Checks size={13} />
-            Allow such deletes in this project
+            Allow such deletes in every project
           </button>
         )}
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>

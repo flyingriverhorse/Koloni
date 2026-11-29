@@ -1,8 +1,18 @@
 import { X } from '@phosphor-icons/react'
-import { type ComponentProps, Fragment, type ReactNode, useEffect, useState } from 'react'
+import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Folders, Project, Storage } from '../api/types'
+import {
+  APP_MOVED,
+  APP_OLD_NAMES,
+  APP_SECTIONS,
+  type AppPlace,
+  type AppSection,
+  AppSections,
+  type Saved,
+} from './AppSections'
 import { Backup } from './Backup'
+import { MergedBox } from './MergedNote'
 import { FoldersSection } from './Folders'
 import { KeptCopies } from './KeptCopies'
 import { isPagePlace, PAGE_PLACES, type PagePlace, ProjectPage } from './ProjectPage'
@@ -16,17 +26,11 @@ import { useApp } from '../state/store'
 
 type Level = 'chat' | 'project' | 'app'
 
-/** The app's sections, as This project's are listed. */
-export type AppSection = 'app-agents' | 'voice' | 'data'
-export const APP_SECTIONS: [AppSection, string][] = [
-  ['app-agents', 'Agents'],
-  ['voice', 'Voice'],
-  ['data', 'Your data'],
-]
+export { APP_SECTIONS }
 
-/** Where Settings may be asked to open (Ctrl+K, a link): This chat, a place of This project's, a section of the app's,
- *  or a place of the Project page (0.1.11), which opens in Settings' frame. */
-export type SettingsPlace = 'chat' | ProjectPlace | AppSection | PagePlace
+/** Where Settings may be asked to open (Ctrl+K, a link): This chat, a place of This project's, a section of the app's
+ *  or a place in one, or a place of the Project page (0.1.11), which opens in Settings' frame. */
+export type SettingsPlace = 'chat' | ProjectPlace | AppSection | AppPlace | PagePlace
 
 /** Ctrl+K's settings: each section by its name - the app's with "(the app)" after it - found by the name it had
  *  before 0.1.10 too; each section folded into another then, by its old name after the one it is in now, opening
@@ -43,17 +47,23 @@ export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: 
             also: OLD_NAMES[place]?.filter(old => !moved.has(old)),
           })),
           ...MOVED_PLACES.map(([place, section, old]) => ({ place, name: `${named(section)} › ${old}` })),
-          ...PAGE_PLACES,
         ]
       : []),
-    ...APP_SECTIONS.map(([place, name]) => ({ place, name: `${name} (the app)` })),
+    // (0.1.11: what of the old names is The app's now - listed before what moved onto the Project page)
+    ...Object.entries(APP_MOVED).map(([place, [section, old]]) => ({
+      place: place as AppPlace,
+      name: `${APP_SECTIONS.find(([key]) => key === section)?.[1]} › ${old} (the app)`,
+    })),
+    ...(project ? PAGE_PLACES : []),
+    ...APP_SECTIONS.map(([place, name]) => ({ place, name: `${name} (the app)`, also: APP_OLD_NAMES[place] })),
   ]
 }
 
 const isApp = (place: SettingsPlace): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
+const isAppPlace = (place: SettingsPlace): place is AppPlace => place in APP_MOVED
 
-type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' | 'levels' | 'toApp'> &
-  Omit<ComponentProps<typeof ProjectPage>, 'project' | 'asked' | 'onClose'> & {
+type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' | 'levels' | 'toApp' | 'taken'> &
+  Omit<ComponentProps<typeof ProjectPage>, 'project' | 'asked' | 'onClose' | 'onTaken' | 'hidden'> & {
     /** The open chat's folder; none for a plain chat: then only The app, and no Project page. */
     project: Project | null
     /** A place asked for, each time with a new count: Settings shows it. */
@@ -70,12 +80,17 @@ type Props = Omit<ComponentProps<typeof ProjectSettings>, 'project' | 'picked' |
  */
 export function Settings({ project, onClose, picked, ...rest }: Props) {
   const [level, setLevel] = useState<Level>(project ? 'project' : 'app')
-  const [appSection, setAppSection] = useState<AppSection>('app-agents')
+  // (The app opens on its first section, How agents work, as Ctrl+K's Settings and the say-once note's Show do)
+  const [appSection, setAppSection] = useState<AppSection>('agents')
+  // How agents work's or When you're asked's More, asked open (Ctrl+K's old names): each time with a new count.
+  const [appAsk, setAppAsk] = useState<{ section: Saved; n: number } | undefined>(undefined)
   // This project's place asked for, each time with a new count.
   const [projectAsk, setProjectAsk] = useState<{ section: ProjectPlace; n: number } | undefined>(undefined)
   // The app's More limits, asked open by the link from Continue's steps: each time with a new count.
   const [appMore, setAppMore] = useState<number | undefined>(undefined)
   const page = usePage(project)
+  // (Where the focus goes once the say-once box is put away with its OK.)
+  const heading = useRef<HTMLHeadingElement>(null)
   const go = (place: SettingsPlace) => {
     page.show(isPagePlace(place))
     if (isPagePlace(place)) page.ask(place)
@@ -83,6 +98,11 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
     else if (isApp(place)) {
       setLevel('app')
       setAppSection(place)
+    } else if (isAppPlace(place)) {
+      const section = APP_MOVED[place][0]
+      setLevel('app')
+      setAppSection(section)
+      setAppAsk(asked => ({ section, n: (asked?.n ?? 0) + 1 }))
     } else {
       setLevel('project')
       setProjectAsk(asked => ({ section: place, n: (asked?.n ?? 0) + 1 }))
@@ -123,14 +143,18 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
       )}
       <section className="settings-page" aria-label="Settings" hidden={page.shown}>
         <div className="settings-head">
-          <h2>Settings</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            Settings
+          </h2>
           <span className="muted settings-order">
-            A chat takes what it does not set from its project, and the project from the app.
+            A chat takes what it does not set from its project, and the project from the app. How agents work and When
+            you’re asked are the app’s: the same in every project and chat.
           </span>
           <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
             <X size={14} />
           </button>
         </div>
+        <MergedBox onSeen={() => heading.current?.focus()} />
         {levels[0][0] === 'chat' && (
           <div className="settings-panel" hidden={shown !== 'chat'}>
             <div className="agents-page">
@@ -159,32 +183,22 @@ export function Settings({ project, onClose, picked, ...rest }: Props) {
           </div>
         )}
         <div className="settings-panel" hidden={shown !== 'app'}>
-          <div className="agents-page">
-            {list(
-              'app',
-              APP_SECTIONS.map(([key, name]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className="conv-row agents-row"
-                  aria-current={appSection === key ? 'true' : undefined}
-                  onClick={() => setAppSection(key)}
-                >
-                  <span className="conv-row-title">{name}</span>
-                </button>
-              )),
-            )}
-            <div className="role-editor">
-              <div hidden={appSection !== 'app-agents'}>
-                <AppAgents toLimits={project ? () => go('more-limits') : undefined} moreAsked={appMore} />
-              </div>
-              {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
-              {appSection === 'voice' && <VoiceSettings />}
-              <div hidden={appSection !== 'data'}>
-                <YourData shown={shown === 'app' && appSection === 'data'} />
-              </div>
+          <AppSections
+            section={appSection}
+            onSection={setAppSection}
+            levels={sections => list('app', sections)}
+            projectId={project?.id ?? null}
+            more={appAsk}
+          >
+            <div hidden={appSection !== 'app-agents'}>
+              <AppAgents toLimits={project ? () => go('more-limits') : undefined} moreAsked={appMore} />
             </div>
-          </div>
+            {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
+            {appSection === 'voice' && <VoiceSettings />}
+            <div hidden={appSection !== 'data'}>
+              <YourData shown={shown === 'app' && appSection === 'data'} />
+            </div>
+          </AppSections>
         </div>
       </section>
     </>

@@ -75,7 +75,7 @@ function JudgedRisky({ command }: { command: Command }) {
   )
 }
 
-/** Coordination §4: a delete that ran with no card, as KOLONİ found it disposable where the project allows such deletes - and, where it then failed, that it did (nothing may have gone: PowerShell's error for `rm -rf`, B). */
+/** Coordination §4: a delete that ran with no card, as KOLONİ found it disposable where the app's settings allow such deletes - and, where it then failed, that it did (nothing may have gone: PowerShell's error for `rm -rf`, B). */
 function RanDisposable({ command }: { command: Command }) {
   const disposable = command.disposable
   if (!disposable?.unasked) return null

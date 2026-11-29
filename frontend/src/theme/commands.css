@@ -6010,6 +6010,31 @@ fieldset.choice > label .choice-note,
   font-weight: var(--weight-title);
 }
 
+/* 0.1.11: where the projects' settings had differed, said once (shell/MergedNote.tsx) - over Settings' levels, and a
+   note on the page until it is seen. */
+.settings-merged {
+  margin: 12px 32px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.settings-merged ul {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+}
+
+/* (Top right, under the top bar: clear of the rail's Settings gear at the bottom left and of the toasts at the bottom
+   right.) */
+.settings-merged-note {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  z-index: 40;
+  max-width: min(440px, calc(100vw - 32px));
+}
+
 /* What the levels' order means, in one line beside the title. */
 .settings-order {
   flex: 1;

@@ -27,6 +27,7 @@ from app.db.models import (
     ToolCall,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import push_judge, risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -749,7 +750,7 @@ class RiskJudgeMixin:
             project = project_of(session, conversation)
             if (
                 project is None
-                or not project.full_auto_judge
+                or not app_settings(session).full_auto_judge
                 or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
@@ -864,7 +865,7 @@ class RiskJudgeMixin:
         self: "AgentRunner", ctx: Ctx, why: str, record: dict | None
     ) -> tuple[str, dict | None]:
         """The judge's own "risky" (its model looked at the line: `looked`), where the project
-        refuses such a one (`Project.judge_risky`, read at each command): no card, its record's
+        refuses such a one (`AppSettings.judge_risky`, read at each command): no card, its record's
         verdict "refuse" - the command is not run and its agent is told so. Any other card stays
         one - KOLONİ's own before it was asked, or one the model gave no verdict for (fails
         closed: the user decides) -, and so does each once the turn's refusals, by all its agents,
@@ -876,8 +877,7 @@ class RiskJudgeMixin:
         if not (record and record["looked"] and record["verdict"] == "risky"):
             return why, record
         with self._factory() as session:
-            project = project_of(session, session.get_one(Conversation, ctx.cid))
-            if project is None or project.judge_risky != "refuse":
+            if app_settings(session).judge_risky != "refuse":
                 return why, record
             turn = session.execute(
                 select(Command.judged, Command.started_at)

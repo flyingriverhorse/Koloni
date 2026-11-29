@@ -7,6 +7,7 @@ import pytest
 
 from app.agent import review_mixin, stronger_mixin
 from app.checked import proof
+from tests.conftest import set_settings
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import former, teams_of
@@ -305,7 +306,7 @@ def begin_at(client, project_dir, project, chat, content="fix it"):
     from tests.test_recipes_scenarios import OWN
 
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json=project, headers=OWN).status_code == 200
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(f"/api/conversations/{cid}", json=chat, headers=OWN).status_code == 200
     posted = client.post(

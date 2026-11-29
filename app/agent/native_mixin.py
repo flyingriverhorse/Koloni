@@ -35,6 +35,7 @@ from app.agent.words import (
     STEERED,
 )
 from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now, settings_of
+from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.limits import CLI_HOMES
@@ -244,7 +245,8 @@ class NativeMixin:
         given: dict[str, dict] = {}
         with self._factory() as session:
             own = settings_of(session, session.get_one(Conversation, ctx.cid))
-            if own.spawn_approval == "always" or self._level(ctx) + 1 > own.spawn_max_depth:
+            always = app_settings(session).spawn_approval == "always"
+            if always or self._level(ctx) + 1 > own.spawn_max_depth:
                 return {}
             door, named = self._door(session, ctx), self._names_past(session, ctx)
             closed_here = self._closed_here(ctx)
@@ -291,7 +293,7 @@ class NativeMixin:
         its task comes, not as the turn began: a card at Ask for one that changes things."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            approval = settings_of(session, conversation).spawn_approval
+            approval = app_settings(session).spawn_approval
             return _asked_about(approval, conversation.permission_mode, tools)
 
     async def _native_work(
@@ -313,7 +315,9 @@ class NativeMixin:
         with self._factory() as session:
             level = session.get_one(Conversation, ctx.cid).permission_mode
             project = self._project(session, ctx.cid)
-            pass_env, hide = (project.pass_env, project.hide_secrets) if project else (None, True)
+            pass_env = project.pass_env if project else None
+            # (A chat with no folder hides them always, as before 0.1.11: Off is for a folder.)
+            hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # A CLI that cannot be handed KOLONİ's tools is offered none, and what it is
         # told does not speak of any.

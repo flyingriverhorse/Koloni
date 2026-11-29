@@ -24,8 +24,8 @@ MOST_REDIRECTS = 5
 class ApproveIn(BaseModel):
     # Also add this command's prefix to the conversation's allow list.
     remember: bool = False
-    # Coordination §4: also allow such deletes in the project from now on - only on a delete
-    # KOLONİ found disposable, and with no rule.
+    # Coordination §4: also allow such deletes in every project from now on (the app's, 0.1.11) -
+    # only on a delete KOLONİ found disposable, and with no rule.
     disposable: bool = False
     # Full auto's judge: also never ask about this line again in this project ("Don't ask about
     # this line again here") - only on the judge's own card, and with no rule.

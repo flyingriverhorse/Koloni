@@ -46,7 +46,7 @@ test('a night job works on its own branch, and its push waits for your Run', asy
   test.setTimeout(120_000)
   const made = await request.post('/api/projects', { data: { root_path: REPO }, headers: OWN })
   const pid: string = (await made.json()).id
-  expect((await request.patch(`/api/projects/${pid}`, { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(true)
+  expect((await request.patch('/api/settings', { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(true)
   const test_ = { path: './', command: `${PYTHON} check.py` }
   expect((await request.put(`/api/projects/${pid}/map/test`, { data: test_, headers: OWN })).ok()).toBe(true)
   const cid: string = (

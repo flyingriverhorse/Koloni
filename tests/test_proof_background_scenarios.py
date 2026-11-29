@@ -797,12 +797,11 @@ def test_a_to_do_turn_never_goes_on_in_the_background(make_client, wait_run, pro
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert (
         client.patch(
-            f"/api/projects/{pid}",
-            json={"check_command": "python check.py", "lead_work": "itself"},
-            headers=OWN,
+            f"/api/projects/{pid}", json={"check_command": "python check.py"}, headers=OWN
         ).status_code
         == 200
     )
+    assert client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN).is_success
     client.todo_mode = "full_auto"
     client.post(f"/api/projects/{pid}/backlog", json={"title": "greeting"}, headers=OWN)
     cid = run_todo(client, pid)["conversation_id"]

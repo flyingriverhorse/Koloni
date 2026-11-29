@@ -18,6 +18,7 @@ from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
+from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -159,7 +160,7 @@ class JudgeMixin:
     ) -> tuple[str, dict | None]:
         """K-yargıç: `reason`, why `command` (run in `cwd`, as `with_cwd` judges it) waits for
         the user, checked first against the user's own words where the project says so - since
-        0.1.9 a question of Full auto's judge's (§8: `Project.full_auto_judge`, and
+        0.1.9 a question of Full auto's judge's (§8: `AppSettings.full_auto_judge`, and
         `judge.words_on` for its model): ("", record) - a line of theirs names it, and it
         runs with no card, that line on its record; (reason, record) - the check found none,
         and its card says so, or (record "refuse") a sentence of theirs forbids it, and it is
@@ -258,7 +259,8 @@ class JudgeMixin:
             if (
                 project is None
                 # (the box first: `words_on` needs the model, which costs a look)
-                or not (project.full_auto_judge and project.judge_words)
+                or not (own := app_settings(session)).full_auto_judge
+                or not own.judge_words
                 or self._away_holds(session, ctx, line)
             ):
                 return reason, None
@@ -325,7 +327,7 @@ class JudgeMixin:
         fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
         measured = judge.measured(provider, fast[1]) and not fallback
         tonight = night and judge.measured(provider, fast[1], judge.NIGHT_MEASURED) and not fallback
-        if not (tonight or judge.words_on(project, measured)):
+        if not (tonight or judge.words_on(app_settings(session), measured)):
             return None
 
         def asking() -> tuple[Ctx, str | None] | None:

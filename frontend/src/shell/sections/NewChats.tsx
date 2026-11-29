@@ -16,7 +16,7 @@ const same = (a: FolderRow[], b: FolderRow[]) =>
   a.length === b.length && a.every((row, at) => row.path === b[at].path && row.access === b[at].access)
 
 /**
- * The Project page › New chats here start with (0.1.11; Settings › This project › How agents work before): the teams
+ * The Project page › New chats here start with (0.1.11; This project's How agents work before): the teams
  * and the other folders a new chat of it starts with. A chat sets its own teams and folders; "Use for new chats" and
  * "Keep for this project" there put them here too - while the page is open: what is shown follows them where it was
  * not changed here, so that the page's one Save does not send the lists it had before back.

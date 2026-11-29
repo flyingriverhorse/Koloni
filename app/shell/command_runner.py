@@ -26,6 +26,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
@@ -54,7 +55,8 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.commands import ANSI as _ANSI
-from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
+from app.shell.disposable import allow_such_deletes
+from app.toolbox.tools import ToolError, plan_command
 from app.workspace import Workspace, project_map
 
 FLUSH_SECONDS = 0.5
@@ -178,7 +180,7 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
 def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
     """Coordination §4: whether a delete found disposable goes without the level's own card -
     the caller found it so in a turn the user watches (`allowed`) and, read again as it is
-    decided, the project allows such deletes (`allows`) and the chat is at Auto-edit or Full
+    decided, the app allows such deletes (`allows`) and the chat is at Auto-edit or Full
     auto. What asks at every level is asked all the same."""
     return (
         ask
@@ -191,7 +193,7 @@ def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
 
 def _lapsed(disposable: dict | None, free: bool) -> bool:
     """Whether a delete its caller found free (`allowed`) is no longer so as it is decided - the
-    project's switch turned off, the chat's level changed meanwhile: its caller made no ask of
+    app's switch turned off, the chat's level changed meanwhile: its caller made no ask of
     its own for it (the harm ask of a watched turn), so it is asked here, as `_gate_open`'s."""
     return disposable is not None and disposable["allowed"] and not free
 
@@ -596,10 +598,10 @@ def preview_url(output: str, closed: set[int]) -> str | None:
     return None
 
 
-def longest_seconds(project: Project | None) -> int:
-    """The longest a command may take in `project` (0.1.8: its `longest_command`), in seconds -
-    an agent's, and KOLONİ's own test runs'; MAX_TIMEOUT where there is no project."""
-    return project.longest_command * 60 if project is not None else MAX_TIMEOUT
+def longest_seconds(session) -> int:
+    """The longest a command may take (0.1.8: the app's `longest_command`), in seconds - an
+    agent's, and KOLONİ's own test runs'."""
+    return app_settings(session).longest_command * 60
 
 
 def port_of(url: str | None) -> int | None:
@@ -615,7 +617,7 @@ class CommandRunner:
         self,
         session_factory,
         bus,
-        executors: Callable[[str, Project], Executor],
+        executors: Callable[[str, Project, bool], Executor],
         update_run: Callable[..., None],
     ):
         self._factory = session_factory
@@ -658,11 +660,9 @@ class CommandRunner:
         return True
 
     def longest(self, cid: str) -> int:
-        """The longest a command may take in conversation `cid`'s project, in seconds."""
+        """The longest a command may take in conversation `cid` (the app's), in seconds."""
         with self._factory() as session:
-            conversation = session.get(Conversation, cid)
-            project_id = conversation.project_id if conversation is not None else None
-            return longest_seconds(session.get(Project, project_id) if project_id else None)
+            return longest_seconds(session)
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
         return {k: text for k, (cid, text) in self._live.items() if cid == conversation_id}
@@ -701,7 +701,7 @@ class CommandRunner:
         it refused (`_refuses`) goes on record ended, "refused", and is neither asked nor run.
         `disposable`: what of it KOLONİ found disposable, {"what", "allowed"} (coordination §4):
         `allowed` lifts the level's own ask only (`_free`), and its card offers "Allow such
-        deletes in this project" where it is asked. `env`: what its environment gets besides
+        deletes in every project" where it is asked. `env`: what its environment gets besides
         (KOLONİ's own test runs: their processes, S6) - never an agent's command. `park` (☾ Away):
         one asked is parked, not waited on - what it returns, the model is told. `held_into` (☾
         Away's morning): the secrets held back go into it by name, not into the result (F411 P4)."""
@@ -718,7 +718,8 @@ class CommandRunner:
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
-            check, judge = project.full_auto_judge and project.judge_words, project.full_auto_judge
+            apps = app_settings(session)
+            check, judge = apps.full_auto_judge and apps.judge_words, apps.full_auto_judge
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
             # (K3's R2: a "fine" holds where what it names is where it was, a push's branch too)
@@ -758,7 +759,7 @@ class CommandRunner:
             # that holds (`_gate_open`).
             own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
             # (K-fullauto-sorma: at Full auto an instruction file alone is not asked.)
-            free = _free(ask, disposable, conversation.permission_mode, project.disposable_deletes)
+            free = _free(ask, disposable, conversation.permission_mode, apps.disposable_deletes)
             covered = (
                 is_allowed(planned.command, prefixes)
                 or reads
@@ -859,7 +860,7 @@ class CommandRunner:
             # shortcut: a command that keeps running (42b) keeps what it was given after the
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
-            running = await self._executors(location, project).start(
+            running = await self._executors(location, project, apps.hide_secrets).start(
                 command_id,
                 planned.command,
                 planned.cwd_path,
@@ -1216,14 +1217,11 @@ class CommandRunner:
             conversation = session.get_one(Conversation, cid)
             mode = conversation.permission_mode
             prefixes = [rule.prefix for rule in session.scalars(rules_here(conversation))]
-            tests, judge, words, allows = session.execute(
-                select(
-                    Project.test_commands,
-                    Project.full_auto_judge,
-                    Project.judge_words,
-                    Project.disposable_deletes,
-                ).where(Project.id == conversation.project_id)
-            ).one()
+            tests = session.execute(
+                select(Project.test_commands).where(Project.id == conversation.project_id)
+            ).scalar_one()
+            apps = app_settings(session)
+            judge, words, allows = apps.full_auto_judge, apps.judge_words, apps.disposable_deletes
             # (judged in its folder, as `run`'s: `> settings.json` in `.claude` - denetim-010 #18)
             judged = with_cwd(command, cwd)
             gate = _gate_open(mode, judge and words, judgement, judge and not moved, judged)
@@ -1365,7 +1363,7 @@ class CommandRunner:
                 self._add_rule(cid, rule)
                 self._always.add(command_id)
             elif word == "disposable":
-                self._allow_disposable(cid, command_id)
+                allow_such_deletes(self._factory, command_id)
             # A yes is on record the moment it is given - "approved", not the user's to decide a
             # second time - whether or not anything is waited for before the command runs: a place
             # for its agent, or its start (a container, a working copy). And where its agent has to
@@ -1406,17 +1404,6 @@ class CommandRunner:
             except IntegrityError:  # the rule is already there
                 session.rollback()
         self.emit_rules(cid)
-
-    def _allow_disposable(self, cid: str, command_id: str) -> None:
-        """ "Allow such deletes in this project" on a disposable delete's card: the project's own
-        switch on (`Project.disposable_deletes`), from now on - only from a row KOLONİ found
-        disposable (the API takes the word on no other)."""
-        with self._factory() as session:
-            if session.get_one(Command, command_id).disposable is None:
-                return
-            project_id = session.get_one(Conversation, cid).project_id
-            session.get_one(Project, project_id).disposable_deletes = True
-            session.commit()
 
     def emit_rules(self, cid: str) -> None:
         with self._factory() as session:

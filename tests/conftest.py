@@ -1,6 +1,8 @@
 import asyncio
+import contextlib
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -15,7 +17,7 @@ from app.db.session import upgrade_db
 from app.llm.model_client import ModelUnavailable
 from app.main import create_app
 from tests.fakes import ScriptedModel
-from tests.keyed import TestClient
+from tests.keyed import OWN, TestClient
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 
@@ -36,6 +38,9 @@ def scaled(seconds: float) -> float:
 # migrations); one migrated once per run is copied instead. A database that is already
 # there (a test of an older one) is still upgraded for real.
 _migrated: list[Path] = []
+# The app's settings a fixture gives each new database (`app_settings_of_the_test`): SQL run on it
+# once it is made - never on one that is there (an app started again keeps what the test set).
+_settled: list[str] = []
 
 
 def _upgrade_or_copy(db_path: Path) -> None:
@@ -48,6 +53,36 @@ def _upgrade_or_copy(db_path: Path) -> None:
         _migrated.append(once)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(_migrated[0], db_path)
+    if _settled:
+        with contextlib.closing(sqlite3.connect(db_path)) as conn:
+            for sql in _settled:
+                conn.execute(sql)
+            conn.commit()
+
+
+def set_settings(client, pid: str | None = None, **values) -> None:
+    """Settings as the page saves them (slice 2): the app's to `PATCH /api/settings`, the rest to
+    project `pid`'s PATCH - from the app's own page, each answered 200."""
+    from app.shapes.schemas_settings import AppSettingsPatch
+
+    app = {name: value for name, value in values.items() if name in AppSettingsPatch.model_fields}
+    rest = {name: value for name, value in values.items() if name not in app}
+    if app:
+        done = client.patch("/api/settings", json=app, headers=OWN)
+        assert done.status_code == 200, done.text
+    if rest:
+        assert pid is not None, f"no project for {rest}"
+        done = client.patch(f"/api/projects/{pid}", json=rest, headers=OWN)
+        assert done.status_code == 200, done.text
+
+
+@contextlib.contextmanager
+def _settled_with(sql: str):
+    _settled.append(sql)
+    try:
+        yield
+    finally:
+        _settled.remove(sql)
 
 
 app.main.upgrade_db = _upgrade_or_copy
@@ -115,7 +150,7 @@ def no_search_is_waited_for(monkeypatch):
 # Slice 48 has the Lead hand code to sub-agents in a new conversation. In these modules the
 # Lead's own writes are incidental to what is tested, and come through helpers that cannot
 # take the setting without changing what the tests read: there a new conversation starts
-# with it off, as all did before. (No event: it is set as the conversation is made.)
+# with it off, as all did before.
 LEAD_WRITES = {
     # through helpers of earlier acceptance sets, which are not edited
     "test_memory_scenarios",  # memory: a fact backed by what the Lead wrote
@@ -147,40 +182,22 @@ def lead_writes_before_slice_48(request):
     if request.module.__name__.rpartition(".")[2] not in LEAD_WRITES:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Conversation, Project
-
-    # (at construction: a column's default is cached in its compiled insert; a chat's is its
-    # folder's since tek-ev, a plain chat's its own)
-    def off(_target, _args, kwargs):
-        kwargs["lead_work"] = "itself"
-
-    for made in (Conversation, Project):
-        event.listen(made, "init", off)
-    yield
-    for made in (Conversation, Project):
-        event.remove(made, "init", off)
+    # (the app's, every chat's since slice 2: set in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET lead_work = 'itself'"):
+        yield
 
 
 # The Scout asks the fast tier after a turn that did something, on by default (6 Nov). A
 # test marked `no_po` counts the model calls or the clients made for something else, where the
-# Scout's own request - made where it may be - is one more: there a new project starts with it off.
+# Scout's own request - made where it may be - is one more: there the app starts with it off.
 @pytest.fixture(autouse=True)
 def no_po_where_calls_are_counted(request):
     if request.node.get_closest_marker("no_po") is None:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Project
-
-    def off(_target, _args, kwargs):
-        kwargs.setdefault("suggest_tasks", False)
-
-    event.listen(Project, "init", off)
-    yield
-    event.remove(Project, "init", off)
+    # (the app's since slice 2: off in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET suggest_tasks = 0"):
+        yield
 
 
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary

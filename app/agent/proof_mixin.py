@@ -67,7 +67,7 @@ PROOF_CALL = proof.PROOF_CALL
 # S1, until a run can go on in the background (S6): a turn the user watches waits at most this
 # long for the tests at its end - all its test commands, and another turn's run before them; past
 # it they are stopped and said not waited for. An Away job's and a To-do task's turn
-# wait to the commands' own limit (the project's longest command), each command.
+# wait to the commands' own limit (the app's longest command), each command.
 END_WAIT_SECONDS = 120
 # CL-329: how long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
@@ -427,7 +427,7 @@ class ProofMixin:
     ) -> None:
         """A run's window in its copy (`_copy_lock`): the copy as it is, for `_window_close`.
         Taken once the run has the machine - a run waiting for it holds up no look's command -
-        waiting `wait` seconds at most (its caller's: the project's longest command, where the run
+        waiting `wait` seconds at most (its caller's: the app's longest command, where the run
         has no wait of its own - MAX_TIMEOUT where none is given: never
         for ever while it holds the app-wide slot), then SLOT_BUSY (`taken` says so: the run's row
         is not run). The lock it took is kept in `look`: the one `_window_close` lets go, whatever
@@ -1217,7 +1217,7 @@ class ProofMixin:
     def _limit_of(self: "AgentRunner", ctx: Ctx, call_id: str, wait: int | None) -> int:
         """The longest a run of KOLONİ's tests could take (`proof.tests_row`'s `longest`): with no
         wait of its own, the limit it ran with, on its record - the setting may change while it
-        runs; else the project's longest command now."""
+        runs; else the app's longest command now."""
         longest = self.commands.longest(ctx.cid)
         if wait is not None:
             return longest

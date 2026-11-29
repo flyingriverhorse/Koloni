@@ -17,7 +17,10 @@ import sys
 import pytest
 
 from app.shell.commands import BASETEMP
-from tests.conftest import Gate  # noqa: E402
+from tests.conftest import (
+    Gate,  # noqa: E402
+    set_settings,
+)
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402
 from tests.test_copy_scenarios import seen  # noqa: E402
@@ -77,8 +80,7 @@ def start(make_client, project_dir, coder, project=None, content="go", lead=None
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **(project or {}))
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200

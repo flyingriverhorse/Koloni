@@ -7,7 +7,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { greeting } from './ready/nightText'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
-import { agent, command, conversation, question, run } from './test-fixtures'
+import { agent, appSettings, command, conversation, question, run } from './test-fixtures'
 
 const project = {
   id: 'p',
@@ -74,6 +74,7 @@ const BOARD = { limit: null, running: 0, conversations: [], conflicts: [], backl
 const answer = (url: string, over: Record<string, unknown> = {}) => {
   const said: Record<string, unknown> = {
     '/api/projects': [project],
+    '/api/settings': appSettings,
     '/api/health': health,
     '/api/conversations': [chat],
     '/api/conversations/c': snapshot,

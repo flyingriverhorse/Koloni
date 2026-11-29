@@ -16,7 +16,7 @@ from app.agent.proof_mixin import PROOF_CALL, TESTS_FAILED_LEAD
 from app.checked import proof
 from app.llm.model_anthropic import to_anthropic
 from app.llm.model_client import StepResult, ToolCallRequest
-from tests.conftest import scaled
+from tests.conftest import scaled, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status, write
 from tests.test_away_park import parked_rows
@@ -33,9 +33,8 @@ def begin(client, root, mode="full_auto", content="fix the greeting", parts=None
     """A chat in a project whose Lead writes itself, at `mode`, its first message sent; `parts`:
     the user's test commands by part. Fix rounds 2 unless `project` says: these scenarios pin a
     number of rounds - Until it passes, the default since k-canli-016, has tests of its own."""
-    project = {"fix_rounds": 2, **project}
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json=project, headers=OWN).status_code == 200
+    set_settings(client, pid, **{"fix_rounds": 2, **project})
     for path, command in (parts or {}).items():
         assert (
             client.put(
@@ -654,14 +653,7 @@ def test_a_to_do_task_waits_for_its_tests_to_the_commands_limit(make_client, wai
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}",
-            json={"check_command": "python check.py", "lead_work": "itself"},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
+    set_settings(client, pid, check_command="python check.py", lead_work="itself")
     client.todo_mode = "full_auto"
     client.post(f"/api/projects/{pid}/backlog", json={"title": "greeting"}, headers=OWN)
     cid = run_todo(client, pid)["conversation_id"]
@@ -1139,10 +1131,7 @@ def test_a_to_do_turn_with_nobody_away_runs_a_guess_as_any_turn(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}, headers=OWN).status_code
-        == 200
-    )
+    set_settings(client, lead_work="itself")
     client.todo_mode = "full_auto"
     client.post(f"/api/projects/{pid}/backlog", json={"title": "greeting"}, headers=OWN)
     cid = run_todo(client, pid)["conversation_id"]
@@ -1214,7 +1203,7 @@ def test_a_newer_failing_rerun_of_the_same_command_decides(make_client, wait_run
 def chat_at(client, root, chat, **project):
     """A chat whose own Check after a change is `chat` (None: the project's), its message sent."""
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json=project, headers=OWN).status_code == 200
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(

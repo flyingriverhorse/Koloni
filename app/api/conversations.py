@@ -15,8 +15,6 @@ from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
-    FOLLOWED,
-    SPAWN,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -92,8 +90,6 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
-# What a chat of a project does not set itself: its project's, in Settings › This project (tek-ev).
-PROJECT_WIDE = {*FOLLOWED, "lead_work", "lead_hands_code"}
 
 
 def _conversation(session: Session, conversation_id: str) -> Conversation:
@@ -684,21 +680,6 @@ def _remove(session: Session, table, where) -> None:
     session.execute(delete(table).where(where))
 
 
-def _change_spawn(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
-    if body.model_fields_set.intersection(SPAWN):
-        # Whether opening a sub-agent asks, and how far a turn may grow: a plain chat's own, the
-        # user's to say from the app's own page - not an agent's command against its address.
-        require_own_origin(request)
-    if body.spawn_approval is not None:
-        conversation.spawn_approval = body.spawn_approval
-    if body.spawn_max_depth is not None:
-        conversation.spawn_max_depth = body.spawn_max_depth
-    if body.spawn_max_agents is not None:
-        conversation.spawn_max_agents = body.spawn_max_agents
-    if body.spawn_max_parallel is not None:
-        conversation.spawn_max_parallel = body.spawn_max_parallel
-
-
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     if body.lead_auto is not None:
         conversation.lead_auto = body.lead_auto
@@ -719,27 +700,11 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
             # own page, not a framed page's or an agent's command against its address.
             require_own_origin(request)
         conversation.page_scripts = body.page_scripts
-    work = body.lead_work or (
-        None if body.lead_hands_code is None else "delegates" if body.lead_hands_code else "itself"
-    )
-    if work is not None:
-        if work != "delegates":
-            # Not delegating, the Lead writes files itself: the user's to allow from the app's
-            # own page, not a command's that an agent runs against the app's address.
-            require_own_origin(request)
-        conversation.lead_work = work
 
 
-def _change_away_and_teams(
+def _change_teams(
     session: Session, request: Request, conversation: Conversation, body: ConversationPatch
 ) -> None:
-    if body.when_away is not None or body.away_minutes is not None:
-        # Who answers for the user while they are away: theirs to say from the app's own page,
-        # not a command's that an agent runs against the app's address (K-vekil-karar).
-        require_own_origin(request)
-        conversation.when_away = body.when_away or conversation.when_away
-        if body.away_minutes is not None:
-            conversation.away_minutes = body.away_minutes
     if body.teams_mode is not None or body.teams is not None:
         # Which roles its agents may open: the user's to say, from the app's own page (62, 84b).
         require_own_origin(request)
@@ -755,19 +720,11 @@ def _change_away_and_teams(
             ]
 
 
-def _change_effort_and_limits(
-    request: Request, conversation: Conversation, body: ConversationPatch
-) -> None:
+def _change_effort(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     if "lead_effort" in body.model_fields_set:  # null: the Lead role's level
         # A higher level costs more: the user's to set from the app's own page.
         require_own_origin(request)
         conversation.lead_effort = body.lead_effort
-    if "discussion_budget" in body.model_fields_set:  # null takes the limit away
-        # As a project's limit on a turn's tokens: how much a discussion may spend is the
-        # user's to say from the app's own page, not a command's that an agent runs
-        # against the app's address.
-        require_own_origin(request)
-        conversation.discussion_budget = body.discussion_budget
 
 
 def _change_folders(
@@ -836,15 +793,6 @@ async def patch_conversation(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
-    moved = "project_id" in body.model_fields_set
-    if (body.project_id if moved else conversation.project_id) and (
-        PROJECT_WIDE & body.model_fields_set
-    ):
-        # tek-ev: every chat of a project follows its project's (`settings_of`) - one this very
-        # request moves into one too: its own would be read by nothing. A plain chat keeps its own.
-        raise HTTPException(
-            422, "set in Settings › This project: every chat of the project follows it"
-        )
     if body.title is not None:
         title = " ".join(body.title.split())
         if not title:
@@ -866,10 +814,9 @@ async def patch_conversation(
                 "about. Stop the turn before lowering the permission level.",
             )
         conversation.permission_mode = body.permission_mode
-    _change_spawn(request, conversation, body)
     _change_switches(request, conversation, body)
-    _change_away_and_teams(session, request, conversation, body)
-    _change_effort_and_limits(request, conversation, body)
+    _change_teams(session, request, conversation, body)
+    _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
     if body.archived is not None:

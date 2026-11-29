@@ -40,6 +40,7 @@ import { kept, tabOf } from './shell/openTabs'
 import { type Place, Palette } from './shell/Palette'
 import { PageGuard } from './shell/PageGuard'
 import { HoldStatus } from './shell/HoldStatus'
+import { MergedNote } from './shell/MergedNote'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
@@ -50,6 +51,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
+import { loadSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -259,6 +261,7 @@ export function App() {
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()
+    void loadSettings().catch(() => {}) // (0.1.11: the app's How agents work and When you're asked)
     void useApp
       .getState()
       .loadRoles()
@@ -1142,18 +1145,22 @@ export function App() {
 
   /** The toasts, with their bell in the top bar. */
   const toasts = () => (
-    <Toasts
-      board={everywhere}
-      bellIn={bellIn}
-      budget={budget}
-      near={near}
-      onUsage={() => show('usage')}
-      shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
-      onOpen={id => {
-        void useApp.getState().openConversation(id)
-        show('canvas')
-      }}
-    />
+    <>
+      {/* (0.1.11: where the projects' settings had differed, said once - Show opens Settings' box) */}
+      <MergedNote onShow={() => useApp.getState().askSettings('agents')} />
+      <Toasts
+        board={everywhere}
+        bellIn={bellIn}
+        budget={budget}
+        near={near}
+        onUsage={() => show('usage')}
+        shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
+        onOpen={id => {
+          void useApp.getState().openConversation(id)
+          show('canvas')
+        }}
+      />
+    </>
   )
 
   /** Ready for you's panel, over every page but its own. */
@@ -1179,8 +1186,9 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (Asked for at its first section, as ⚙ opens it: over the Project page too, and never a place asked before.)
-        go: () => useApp.getState().askSettings(project ? 'agents' : 'app-agents'),
+        // (At its first section, as ⚙ opens it - This project's, else The app's How agents work: over the Project page too,
+        // and never a place asked before.)
+        go: () => useApp.getState().askSettings(project ? 'checks' : 'agents'),
       },
       ...conversations.map(c => ({
         kind: 'Conversation',
