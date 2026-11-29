@@ -283,6 +283,28 @@ def test_a_file_of_the_folder_that_leads_elsewhere_is_neither_read_nor_written(
     assert client.get(f"/api/projects/{pid}/memory").json()["rules"] is None
 
 
+@pytest.mark.parametrize("left", ["nothing", "hard link", "symlink"])
+def test_what_is_left_at_the_temp_name_is_not_written_through(project_dir, tmp_path, left):
+    """A security read of 0.1.11: a hard link `.koloni/rules.md.koloni-tmp` to a file outside
+    the project took the rules' text when the page saved them."""
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"THEIRS\n")
+    (project_dir / ".koloni").mkdir()
+    temp = project_dir / ".koloni" / "rules.md.koloni-tmp"
+    if left == "hard link":
+        os.link(outside, temp)  # (no privilege needed)
+    elif left == "symlink":
+        try:
+            os.symlink(outside, temp)
+        except OSError:
+            pytest.skip("this account may not make a link to a file")
+    koloni.write(str(project_dir), "rules.md", "RULES TEXT")
+    assert outside.read_bytes() == b"THEIRS\n"
+    assert (project_dir / ".koloni" / "rules.md").read_bytes() == b"RULES TEXT\n"
+    assert not os.path.islink(project_dir / ".koloni" / "rules.md")
+    assert not os.path.lexists(temp)
+
+
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(
     make_client, wait_run, project_dir
 ):

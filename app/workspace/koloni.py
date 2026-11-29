@@ -128,6 +128,7 @@ def write(root: str, name: str, text: str | None) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             # Whole or not at all: a half-written file would be broken for git and for the page.
             temp = target.with_name(f"{target.name}.koloni-tmp")
+            temp.unlink(missing_ok=True)  # (never written through one a command left there)
             temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
             os.replace(temp, target)
     except (Refused, OSError) as exc:
