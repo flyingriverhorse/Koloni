@@ -27,7 +27,7 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
-| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own unused copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. |
+| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - the page never set them, but a chat with no folder could hold its own through KOLONİ's API, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
 
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
@@ -52,7 +52,9 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
 - **A chat with no folder follows the app.** Until now it always waited for you while you were away, and its
   sub-agents used KOLONİ's defaults. Now it follows The app's When you're away and Opening a sub-agent: with The
   Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
-  after 5 minutes too (a chat with no folder has no file or command tool).
+  after 5 minutes too (a chat with no folder has no file or command tool), and may open a sub-agent on its role's
+  own model in your place - a CLI's plan or a paid API alike. A chat with no folder is in no project's monthly
+  budget: nothing there stops it at a budget, only at a provider's own limit.
 - **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
   watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
   (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name

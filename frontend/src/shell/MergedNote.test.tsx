@@ -54,7 +54,7 @@ test('Settings’ box says them, and what a project with the judge off and a cha
     'In Demo, a night’s push may now go on your words without waiting for the morning, once your Judge model’s measurement has passed.',
   )
   expect(box).toHaveTextContent(
-    'A chat with no folder follows these too: the Orchestrator answers what it safely can there after 5 minutes - before, everything there waited for you.',
+    'A chat with no folder follows these too: the Orchestrator answers what it safely can there after 5 minutes, and may open a sub-agent on its role’s own model in your place (such a chat is in no monthly budget) - before, everything there waited for you.',
   )
   await userEvent.click(screen.getByRole('button', { name: 'OK' }))
   expect(post).toHaveBeenCalledTimes(1)

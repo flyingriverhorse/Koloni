@@ -87,7 +87,7 @@ function alsoSaid(settings: AppSettings, projects: Project[]): string[] {
       : []),
     ...(settings.when_away === 'lead'
       ? [
-          `A chat with no folder follows these too: the Orchestrator answers what it safely can there after ${settings.away_minutes} minutes - before, everything there waited for you.`,
+          `A chat with no folder follows these too: the Orchestrator answers what it safely can there after ${settings.away_minutes} minutes, and may open a sub-agent on its role’s own model in your place (such a chat is in no monthly budget) - before, everything there waited for you.`,
         ]
       : []),
   ]
