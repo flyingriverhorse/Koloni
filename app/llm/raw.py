@@ -108,9 +108,9 @@ def _known(fresh: bool = False) -> list[str]:
 
 def known() -> list[str]:
     """The secrets KOLONİ knows that a branch's commit, merge and push look for, and that a kept
-    reason is masked of, as they are looked for. They are not `use`'s `loose` ones: an MCP server's
-    value no secret's name holds, or a kept value that reads as a word (`WORDISH`), which would stop
-    ordinary text."""
+    reason is masked of, as they are looked for. They are not `use`'s `loose` ones: an MCP
+    server's value no secret's name holds, or a kept value that reads as a word (`WORDISH`),
+    which would stop ordinary text."""
     global _loose, _loose_at
     if time.monotonic() - _loose_at >= FRESH_SECONDS:
         _loose_at = time.monotonic()  # (also when the read fails, as `_known`)

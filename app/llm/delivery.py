@@ -1,15 +1,15 @@
 """A word written into a CLI's running turn comes to one of three outcomes, said once.
-The word is the user's Send now or Tell, or another agent's message. It is taken (its CLI showed
-it took it into that turn), not sent (refused before it was written, or its CLI said no), or
-unknown (written, and no sign by the turn's end that it was taken). Unknown is never sent again:
-it may have been read. A no is "not sent" only as measured (Codex's -32600); any other error of
-a CLI's is unknown.
+The word is the user's Send now or Tell, or another agent's message. It is taken (its CLI showed it
+took it into that turn), not sent (refused before it was written, or its CLI said no), or unknown
+(written, and no sign by the turn's end that it was taken). Unknown is never sent again: it may have
+been read. A no is "not sent" only as measured (Codex's -32600); any other error of a CLI's is
+unknown.
 
-What each CLI shows, measured 27 Nov 2026: Claude Code 2.1.332 echoes the line it takes before
-its turn's result (`--replay-user-messages`; its echo carries no id of KOLONİ's, so the words
-are matched, oldest first); Codex 0.172 answers `turn/steer` with its turn's id, or -32600 "no
-active turn to steer"; Copilot 1.0.114 answers `session.send` with a messageId, then says a
-`user.message` with that id before its idle where it took it into its work.
+What each CLI shows, measured 27 Nov 2026: Claude Code 2.1.332 echoes the line it takes before its
+turn's result (`--replay-user-messages`; its echo carries no id of KOLONİ's, so the words are
+matched, oldest first); Codex 0.172 answers `turn/steer` with its turn's id, or -32600 "no active
+turn to steer"; Copilot 1.0.114 answers `session.send` with a messageId, then says a `user.message`
+with that id before its idle where it took it into its work.
 """
 
 from __future__ import annotations
@@ -64,8 +64,8 @@ def _dict(value: object) -> dict:
 
 
 def _tell(do: Callable[[str], None], outcome: str) -> None:
-    # (Told from a CLI's read loop or its end: what is done with it never ends that run.)
     """Tell `do` an outcome; if `do` fails it is logged, and never ends the run."""
+    # (Told from a CLI's read loop or its end: what is done with it never ends that run.)
     try:
         do(outcome)
     except Exception:
@@ -102,9 +102,9 @@ class Deliveries:
 
     def took(self, key: object = None, text: object = None) -> None:
         """Record a sign from the CLI that it took a word into its turn.
-        The word is found by the `key` it was answered with, else by its `text`: the oldest open
-        one with those words. A key must be a non-empty string: what else a CLI's line holds is no
-        sign. A key shown before KOLONİ knows the word is remembered for it."""
+        The word is found by the `key` it was answered with, else by its `text`: the oldest open one
+        with those words. A key must be a non-empty string: what else a CLI's line holds is no sign.
+        A key shown before KOLONİ knows the word is remembered for it."""
         if (key is None and not isinstance(text, str)) or (key is not None and not _id(key)):
             return
         one = next(
@@ -170,12 +170,12 @@ async def steer_asked(
     named: str | None = None,
 ) -> Delivery:
     """Send `text` as request `number`, which its CLI answers (Codex's turn/steer, Copilot's
-    session.send), and return its delivery.
-    What came of it is the CLI's answer (`Deliveries.answered`), whenever it comes, or, where
-    `named` is the field of the answer that names it, the CLI's showing that name
-    (`Deliveries.took`). It returns once answered, or after `seconds`; with no answer by the
-    turn's end the delivery is unknown (`over`). Where the turn is over it is not sent and
-    nothing is written; where the write fails (its pipe) it is not sent either."""
+    session.send), and return its delivery. What came of it is the CLI's answer
+    (`Deliveries.answered`), whenever it comes, or, where `named` is the field of the answer that
+    names it, the CLI's showing that name (`Deliveries.took`). It returns once answered, or after
+    `seconds`; with no answer by the turn's end the delivery is unknown (`over`). Where the turn
+    is over it is not sent and nothing is written; where the write fails (its pipe) it is not
+    sent either."""
     one = deliveries.sent(text)
     if one.outcome is not None:
         asking.close()  # (never written)

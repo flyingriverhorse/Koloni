@@ -191,8 +191,7 @@ USED_UP = re.compile(r"insufficient_quota|token-plan quota has been exhausted")
 
 
 def brief(exc: httpx2.HTTPError) -> float | None:
-    """How long to wait before asking once more after a short failure, in seconds; None for any
-    other.
+    """Seconds to wait before asking once more after a short failure; None for any other.
     A short failure is a dropped or timed out connection, a SHORT_STATUS (both 1 second), or a 429
     whose Retry-After is SHORT_WAIT seconds at most (that many seconds) and that names no quota used
     up (USED_UP). Any other (a 401, a quota, a request refused for what it is) gets None.
@@ -370,11 +369,10 @@ class OpenAICompatClient:
 
     async def found_window(self) -> int | None:
         """How many tokens the server reads at most, as llama-server says it (`n_ctx` in `/props`,
-        beside
-        `/v1`). None where it does not say - another server, or none that answers - never a guess.
-        It is kept once a server said it, or said it has no `/props` (404); one that did not answer,
-        or not yet (a 503 while it loads), is asked again next time. Never fails. Its levels are
-        read there too (`_props_levels`).
+        beside `/v1`). None where it does not say - another server, or none that answers - never
+        a guess. It is kept once a server said it, or said it has no `/props` (404); one that did
+        not answer, or not yet (a 503 while it loads), is asked again next time. Never fails. Its
+        levels are read there too (`_props_levels`).
         shortcut: a server restarted with another `-c` is not asked again until the provider is
         saved, Find again is pressed on the Models page (a new client) or KOLONİ restarts; upgrade
         by asking at every agent's start if that is seen."""
@@ -463,8 +461,7 @@ class OpenAICompatClient:
             raise ModelUnavailable(f"model server sent an unreadable response: {exc}") from exc
 
     async def takes_image(self, model_id: str) -> bool | None:
-        """Whether the model takes an image, for the Check: one of a single pixel, and one word
-        asked back.
+        """Whether the model takes an image, for the Check: one pixel, one word asked back.
         True if it answers; False for a refusal that names images and is not about size; None for
         anything else (unknown)."""
         try:

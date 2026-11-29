@@ -82,8 +82,7 @@ SUB_KINDS = ("tool.execution_start", "tool.execution_complete", "permission.requ
 
 
 def copilot_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
-    """A role's tools as two lists: Copilot's own names, and the names `approve` is asked of them
-    under.
+    """A role's tools as two lists: Copilot's own names, and the names `approve` is asked under.
     They leave out what its Orchestrator's run is started without (read-only: `view` alone, as its
     Orchestrator's). Both are empty where its Orchestrator's model is closed to agents."""
     if "agents" in withheld:
@@ -150,8 +149,7 @@ class OwnAgents:
         self.refused: set[str] = set()
 
     def given(self, session: dict, inside: dict[str, dict] | None) -> dict:
-        """The session's create fields at protocol 4 (grouped), with the roles added as agents of
-        its own.
+        """The session's create fields at protocol 4 (grouped), with the roles as agents of its own.
         Where any role is given, the session gets its `task` tool and none of its built-in agents.
         Each role goes only by its name, description, prompt and tools: never one with no tools (it
         would have every tool of the session's: measured). Without a role the session is as it
@@ -195,8 +193,7 @@ class OwnAgents:
         return bool(agent) and kind not in SUB_KINDS
 
     def with_calls(self, result: SessionResult) -> SessionResult:
-        """Its run's result, its checkpoint's counts as they are, with its model calls' own usage
-        summed.
+        """Its run's result: its checkpoint's counts, with its model calls' own usage summed.
         The sum is added only where a sub-agent of its own spent (`own_calls`): `with_own_calls`
         counts the larger of each once its turn's are known. (A kept session's `spent` is kept from
         the checkpoint's counts: `copilot_since`.)"""
@@ -214,9 +211,8 @@ class OwnAgents:
         return params
 
     def _agent(self, data: dict) -> str:
-        """The sub-agent a permission request is of: its envelope's agentId, else its hook's
-        (`hooked`).
-        It is "" for its Orchestrator's."""
+        """The sub-agent a permission request is of: its envelope's agentId, else its hook's.
+        The hook's is found by `hooked`; it is "" for its Orchestrator's."""
         call = str(_dict(data.get("permissionRequest")).get("toolCallId") or "")
         return str(data.get("agentId") or self.hooks.get(call) or "")
 
@@ -279,8 +275,7 @@ class OwnAgents:
         ]
 
     def _task_ended(self, call: str, data: dict, said: list[dict]) -> list[dict]:
-        """Its Orchestrator's task call ended: where its sub-agent started, the end of that
-        sub-agent.
+        """Its Orchestrator's task call ended: the end of its sub-agent, where one started.
         Its report is what the call returned, else why it failed, else its last words; from now on
         it may use nothing (one still at work past its task call is followed by nobody). A call
         whose sub-agent never started is a call like any other."""

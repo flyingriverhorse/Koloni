@@ -62,8 +62,8 @@ def port_of(args: list[str]) -> int:
 
 
 def key_of(args: list[str]) -> str | None:
-    """The key it asks for (its `--api-key`), sent with the status's questions and hidden in what
-    it prints; None if there is none.
+    """The key it asks for (its `--api-key`), sent with the status's questions and hidden in what it
+    prints; None if there is none.
     shortcut: `--api-key-file` and `LLAMA_API_KEY` are not read; its model is then unknown."""
     return _last(args, "--api-key")
 
@@ -125,9 +125,9 @@ class LocalServer:
             return {"executable": str(self._default), "args": list(DEFAULT_ARGS)}
 
     def save(self, executable: str, args: list[str]) -> None:
-        # Whole or not at all: a half-written file would start the ready command instead.
         """Save the program and its arguments whole or not at all.
         A half-written file would start the ready command instead."""
+        # Whole or not at all: a half-written file would start the ready command instead.
         self._file.parent.mkdir(parents=True, exist_ok=True)
         part = self._file.with_suffix(".part")
         part.write_text(json.dumps({"executable": executable, "args": args}), "utf-8")
@@ -185,8 +185,8 @@ class LocalServer:
         self._reader = asyncio.create_task(self._read(command, key_of(args)), name="local-server")
 
     async def _read(self, command: ProcessCommand, key: str | None) -> None:
-        # Always read: a full pipe would stop the server.
         """Read its output to the end, masked, and record its exit code if it ended by itself."""
+        # Always read: a full pipe would stop the server.
         mask = OutputMask([*secret_values(os.environ), *([key] if key else [])])
         async for chunk in command:
             self._add(mask.feed(chunk))
@@ -216,8 +216,8 @@ class LocalServer:
                 await asyncio.wait_for(self._reader, 10)
 
     async def restart(self) -> None:
-        # One hold: no other Start comes between.
         """Stop and start again in one hold of the lock: no other Start comes between."""
+        # One hold: no other Start comes between.
         async with self._lock:
             await self._stop()
             await self._start()

@@ -1,11 +1,11 @@
 """A CLI updates itself, and the protocol names KOLONİ speaks to it can change with its version.
 A version KOLONİ's protocol use was not measured with is asked, once, the request its protocol
-starts with; one that does not answer it runs the older way (its talker: KOLONİ's own tools, its
-own off). This is never a reason not to run. Copilot says its version and protocol itself
+starts with; one that does not answer it runs the older way (its talker: KOLONİ's own tools, its own
+off). This is never a reason not to run. Copilot says its version and protocol itself
 (`status.get`): it is judged by those.
 
-`cli_surface.json` holds, per CLI, the versions measured and the names KOLONİ relies on
-(the second for `scripts/cli-surface.ps1`)."""
+`cli_surface.json` holds, per CLI, the versions measured and the names KOLONİ relies on (the second
+for `scripts/cli-surface.ps1`)."""
 
 import asyncio
 import contextlib
@@ -55,8 +55,8 @@ _said: dict[tuple[str, str], str] = {}  # (command, executable) -> what the Mode
 
 def measured(command: str, version: str) -> bool | None:
     """Whether KOLONİ's protocol use was measured with this version; None if no version is known.
-    shortcut: only its numbers count (a "-beta" falls away with a fake's "-fake"); count the
-    rest if a prerelease is ever seen to differ from its release."""
+    shortcut: only its numbers count (a "-beta" falls away with a fake's "-fake"); count the rest if
+    a prerelease is ever seen to differ from its release."""
     found = re.match(r"\d+(?:\.\d+)+", version)
     return None if not found else found[0] in SURFACE[command]["measured"]
 
@@ -120,10 +120,10 @@ async def checked(client):
 
 async def _copilot(client, whose: tuple[str, str]):
     """Copilot by what its own `status.get` says, as KOLONİ starts it: itself or its talker.
-    It runs natively on a protocol KOLONİ speaks (`PROTOCOLS`: 3 or 4) when the version was
-    measured with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Any
-    other, including one that does not say its version or protocol, runs the old way, and the
-    Models page says why."""
+    It runs natively on a protocol KOLONİ speaks (`PROTOCOLS`: 3 or 4) when the version was measured
+    with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Any other,
+    including one that does not say its version or protocol, runs the old way, and the Models page
+    says why."""
     told = await client._status()
     version, protocol = told.get("version"), told.get("protocolVersion")
     if not isinstance(version, str) or not version.strip() or type(protocol) is not int:

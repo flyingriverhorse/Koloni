@@ -143,8 +143,7 @@ COUNTED = (
 
 
 def copilot_since(result: SessionResult, spent: dict | None) -> tuple[SessionResult, dict]:
-    """A Copilot turn's own counts, and what its session has spent in all by its end: (result,
-    total).
+    """A Copilot turn's own counts and the session's total spent by its end: (result, total).
     The total is kept with the session for its next turn. Its checkpoint is the session's total
     (measured on 1.0.114, resumed in a new process: 1 -> 2 -> 3 premium requests), so a resumed turn
     is that less what the session had spent before it (`spent`; None: a new session, all of it this
@@ -876,10 +875,10 @@ class CopilotSessionClient(CliSessionClient):
         return super()._leveled(arguments, None if self.level_named else effort)
 
     def _command(self) -> tuple[list[str], bool]:
-        # On Windows `copilot` is usually a .bat or .cmd wrapper, and what follows it
-        # would be read by the command interpreter. The app alias is the program itself.
         """The command to start: on Windows the `copilot.exe` app alias, which is the program
         itself."""
+        # On Windows `copilot` is usually a .bat or .cmd wrapper, and what follows it
+        # would be read by the command interpreter. The app alias is the program itself.
         if not self._launcher and not self._executable and sys.platform == "win32":
             alias = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft/WindowsApps/copilot.exe"
             if alias.is_file():
@@ -887,12 +886,12 @@ class CopilotSessionClient(CliSessionClient):
         return super()._command()
 
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
+        """The environment the run inherits, less COPILOT_* variables, GH_TOKEN and GITHUB_TOKEN."""
         # Nothing of the user's own Copilot or GitHub set-up reaches the run: such a
         # variable can grant every tool, send another credential, or name another model -
         # nor does one the user passes (`pass_env`) for its commands.
         # shortcut: without a token it signs in by gh's stored login (measured); a gh login
         # held only in GH_TOKEN is stripped here - pass it on if a user signs in that way.
-        """The environment the run inherits, less COPILOT_* variables, GH_TOKEN and GITHUB_TOKEN."""
         return {
             name: value
             for name, value in super()._inherited(pass_env).items()
@@ -918,10 +917,10 @@ class CopilotSessionClient(CliSessionClient):
         }
 
     def _session_env(self, workdir: Path) -> dict[str, str]:
-        # A home of its own, empty, either way: none of the user's Copilot plugins,
-        # skills, hooks, MCP servers or settings, and none of its stored sign-in.
         """The environment of a Copilot session: an empty home of its own, and where its model comes
         from."""
+        # A home of its own, empty, either way: none of the user's Copilot plugins,
+        # skills, hooks, MCP servers or settings, and none of its stored sign-in.
         home = workdir / "home"
         home.mkdir(exist_ok=True)
         if not self._base_url:
@@ -955,11 +954,11 @@ class CopilotSessionClient(CliSessionClient):
         return env
 
     def _session_arguments(self, config: Path, allowed: list[str]) -> list[str]:
+        """Copilot's arguments for a session: its own tools off, only KOLONİ's allowed."""
         # shortcut: Copilot's own time limit on an MCP call is not measured and none is set (Claude
         # Code gets MCP_TOOL_TIMEOUT, Codex tool_timeout_sec: 24 h) - a run_command of up
         # to a project's Longest command (60 minutes, 0.1.8) may be given up on by it; measure it
         # and set one where it has one.
-        """Copilot's arguments for a session: its own tools off, only KOLONİ's allowed."""
         names = [COPILOT_PREFIX + name.removeprefix(PREFIX) for name in allowed]
         arguments = [
             "--output-format",

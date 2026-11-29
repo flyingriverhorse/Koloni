@@ -597,8 +597,7 @@ LIST_DOWN_SECONDS = 120.0
 
 
 def looked_down(session: Session) -> dict[str, tuple[str, float | None]]:
-    """Provider id -> how it looked when KOLONİ last read it, where that stands in its way, and
-    until when.
+    """Provider id -> how it looked when last read, where that stands in its way, and until when.
     How it looked is a reason such as "not answering". Until when is a `time.monotonic` time; None
     means until it is seen again. The app's sessions share one (`app.main`), for as long as it runs;
     any other session has one of its own.
@@ -802,14 +801,14 @@ class Providers:
         )
 
     def client(self, provider: Provider, model_id: str | None) -> ModelClient:
-        # The one place every path to a model goes through: lead, sub-agent, a
-        # discussion's new member, the Models page's test.
         """The client for `provider` running `model_id`.
         Every path to a model goes through here: the Orchestrator, a sub-agent, a discussion's new
         member, the Models page's test. Where the provider may not run that model (`allowed`) it is
         a `Refused` that raises `NotListed` when used. A stand-in (`named` for the provider's name,
         else `override`) comes before a real client. A client is kept while the provider's settings
         stay the same, so what it learned of a model is not asked again every turn."""
+        # The one place every path to a model goes through: lead, sub-agent, a
+        # discussion's new member, the Models page's test.
         try:
             allowed(provider, model_id)
         except NotListed as exc:

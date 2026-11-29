@@ -1,9 +1,9 @@
 """What KOLONİ knows of a provider's models before asking it, and whether a CLI is signed in.
-The facts are models.dev's (`app.llm.models_dev`) under the rules of `catalog.json`: tiers by
-family or name, the CLIs' own model names and levels, and hosts models.dev has no address for.
+The facts are models.dev's (`app.llm.models_dev`) under the rules of `catalog.json`: tiers by family
+or name, the CLIs' own model names and levels, and hosts models.dev has no address for.
 
-Each fact comes with where it came from ("models.dev", "catalog"); what neither says is None,
-never a guess.
+Each fact comes with where it came from ("models.dev", "catalog"); what neither says is None, never
+a guess.
 """
 
 import json
@@ -61,8 +61,8 @@ def catalogue_of(kind: str, base_url: str | None, copy: dict | None = None) -> s
     """The catalogue a provider's models are in: normally its kind, or None.
     For an OpenAI-compatible server it is the models.dev service whose address has the server's
     host; catalog.json's `hosts` are looked at first and win over models.dev's addresses. When
-    several services share the host, the one whose address the server's begins with, else the
-    first. None for a server on this machine, for one not known, and for Copilot (or a CLI in
+    several services share the host, the one whose address the server's begins with, else the first.
+    None for a server on this machine, for one not known, and for Copilot (or a CLI in
     `SERVER_CLIS`) on a model server of the user's: it has that server's models, not GitHub's, as
     Claude Code and Codex on one have."""
     if kind in ("copilot_cli", *SERVER_CLIS) and base_url:
@@ -111,8 +111,8 @@ def _service(key: str | None, copy: dict) -> tuple[str | None, dict]:
 
 def _entry(key: str | None, name: str, copy: dict) -> dict | None:
     """A model's models.dev entry, or None.
-    A CLI's own name for a family (Claude Code's `opus`) gives the newest model of that family
-    that is not being retired."""
+    A CLI's own name for a family (Claude Code's `opus`) gives the newest model of that family that
+    is not being retired."""
     _, models = _service(key, copy)
     if name in models:
         return models[name]
@@ -137,11 +137,11 @@ def _elsewhere(
     key: str | None, name: str, copy: dict, base_url: str | None
 ) -> tuple[str, dict, bool] | None:
     """Where a model its own service does not know is found: (service, entry, whether the model's
-    name starts with that service's name), or None.
-    It looks for the model's exact id in the other models.dev services, as for a plan that resells
-    others' models (Alibaba's has DeepSeek's and GLM). It tries first a service whose name the
-    model's name begins with (the vendor's own service), then one at the provider's own domain
-    (Alibaba China's for Alibaba's plan), then the first by id."""
+    name starts with that service's name), or None. It looks for the model's exact id in the
+    other models.dev services, as for a plan that resells others' models (Alibaba's has
+    DeepSeek's and GLM). It tries first a service whose name the model's name begins with (the
+    vendor's own service), then one at the provider's own domain (Alibaba China's for Alibaba's
+    plan), then the first by id."""
     own = _service(key, copy)[0]
     domain = _domain(base_url)
     named = sorted(
@@ -219,8 +219,8 @@ def _tier(rules: dict, name: str, entry: dict, priced: list[float]) -> tuple[str
     """A model's tier and where it came from: (tier, "catalog" or "models.dev").
     It is, in order, the tier of a rule of catalog.json that names a word of the model's family or
     name; else its output price ranked among `priced` (dearest third strongest, middle third
-    balanced, cheapest fast; one price, one tier); else None. A model whose name says it cannot
-    chat (`not_chat`) has no tier."""
+    balanced, cheapest fast; one price, one tier); else None. A model whose name says it cannot chat
+    (`not_chat`) has no tier."""
     if not _chats_by_name(name):
         return None, "catalog"
     words = set(re.split(r"[^a-z0-9]+", f"{entry.get('family') or ''} {name}".lower()))
@@ -270,8 +270,8 @@ def facts(
 ) -> tuple[dict, dict]:
     """What the catalogue says of a model, and where each fact came from: (told, said).
     What it does not say is None. Over that, when `provider` is given, the user's own catalogue
-    gives the model's tier (and for an OpenAI-compatible provider its levels), said to be "you"'s.
-    A CLI's levels are its own (catalog.json), whatever its model, but a model whose name fixes its
+    gives the model's tier (and for an OpenAI-compatible provider its levels), said to be "you"'s. A
+    CLI's levels are its own (catalog.json), whatever its model, but a model whose name fixes its
     level (`level_in_name`) takes none. A model on a CLI's plan has no price. A model an
     OpenAI-compatible service does not know is looked for in the others: what is found there is said
     to be that service's ("models.dev (deepseek)"). Its price too is that service's own: it is
@@ -465,13 +465,13 @@ def models_for(
     key: str | None, copy: dict | None = None, provider: str | None = None
 ) -> list[dict]:
     """The catalogued models of a catalogue, as rows with their tier, note, source and family.
-    They are a CLI's own names as catalog.json has them, or the service's models that take tools
-    and are not being retired, newest first. A service's models are then sorted strongest first,
-    a tier by a family rule before one by price. A CLI's own extra names (Copilot's auto) are kept
-    beside them. `family` is the service's family of a model, by which a fill keeps one. Last come
-    the user's own catalogue's rows (`local`) for the provider by its name, else for the
-    catalogue: a model of the same name is the user's. There are no catalogued models for a server
-    of the user's own."""
+    They are a CLI's own names as catalog.json has them, or the service's models that take tools and
+    are not being retired, newest first. A service's models are then sorted strongest first, a tier
+    by a family rule before one by price. A CLI's own extra names (Copilot's auto) are kept beside
+    them. `family` is the service's family of a model, by which a fill keeps one. Last come the
+    user's own catalogue's rows (`local`) for the provider by its name, else for the catalogue: a
+    model of the same name is the user's. There are no catalogued models for a server of the user's
+    own."""
     copy = _copy(copy)
     service, models = _service(key, copy)
     rules, priced = _rules(key), _priced(models)
@@ -636,8 +636,8 @@ async def status(
     kind: str, executable: str | None, home: Path | None = None
 ) -> tuple[bool | None, str | None]:
     """Ask the CLI's own status command whether it is signed in and what plan it names.
-    It is asked only once the CLI's free --help shows it has one: an older CLI could take the
-    words for a prompt and spend a model call on them. The answer is (signed in or not, per
+    It is asked only once the CLI's free --help shows it has one: an older CLI could take the words
+    for a prompt and spend a model call on them. The answer is (signed in or not, per
     `signed_in_from`; the plan it names, per `plan_from`), and (None, None) for any other CLI or
     when the command did not start or did not answer in time. `home` is the provider's own sign-in
     folder (`app.llm.limits.cli_home`); the command is asked there."""
@@ -669,10 +669,10 @@ def fill(
     """A team guide for the provider, with how many models were left out: (rows, left out).
     The user's own rows come first, each blank note or tier filled from the catalogue; then the
     catalogue's and the provider's own other models, strongest first, up to MAX_MODELS. Of a
-    service's family only its newest of each tier is proposed: agents read the guide at every
-    step. A provider that lists its models (`listed`) is offered only those; a model that cannot
-    chat is never offered (the user may still add it). The count of those left out includes the
-    models that cannot chat."""
+    service's family only its newest of each tier is proposed: agents read the guide at every step.
+    A provider that lists its models (`listed`) is offered only those; a model that cannot chat is
+    never offered (the user may still add it). The count of those left out includes the models that
+    cannot chat."""
     copy = _copy(copy)
     said = set(listed)
     known = {entry["name"]: entry for entry in models_for(kind, copy, provider)}
