@@ -1253,7 +1253,8 @@ def load(
     said = f"{held / BASE_FILE} does not say what the copy was made from"
     if at is not None and Path(str(at)) not in (held, held / TREE):
         raise ValueError(f"{held} is not where the copy is on record")
-    if _is_link(held / TREE) or _is_link(held / BASE_FILE) or not (held / TREE).is_dir():
+    linked = (held.parent, held, held / TREE, held / BASE_FILE)  # (a link or a junction)
+    if any(_is_link(one) for one in linked) or not (held / TREE).is_dir():
         raise ValueError(said)
     if (held / BASE_FILE).stat().st_size > MAX_BASE_BYTES:
         raise ValueError(said)
