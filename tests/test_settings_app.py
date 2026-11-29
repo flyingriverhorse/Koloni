@@ -1,7 +1,6 @@
 """The app's settings (Settings in one place, slice 2): How agents work and When you're asked,
 the same in every project and chat - `GET` / `PATCH /api/settings`, changed from the app's own
-page only, checked as a project's were; every open chat is told; what migration 0200 merged is
-said until the user's OK."""
+page only, checked as a project's were; every open chat is told."""
 
 import pytest
 from pydantic import ValidationError
@@ -26,7 +25,7 @@ ONE_EACH = {
 }
 
 
-def test_a_new_app_has_a_projects_defaults_and_nothing_merged(client):
+def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
         "lead_work": "delegates",
@@ -43,8 +42,6 @@ def test_a_new_app_has_a_projects_defaults_and_nothing_merged(client):
         "longest_command": 10,
         "hide_secrets": True,
         "canary": True,
-        "merged": {},
-        "merged_seen_at": None,
     }
 
 
@@ -59,12 +56,6 @@ def test_only_the_apps_own_page_changes_a_setting(client, name, value):
     assert saved.status_code == 200, saved.text
     assert saved.json()[name] == value
     assert client.get("/api/settings").json() == {**before, name: value}
-
-
-def test_the_merged_note_is_seen_from_the_apps_own_page_only(client):
-    assert client.post("/api/settings/merged/seen").status_code == 403
-    assert client.post("/api/settings/merged/seen", headers=NO_ORIGIN).status_code == 403
-    assert client.get("/api/settings").json()["merged_seen_at"] is None
 
 
 @pytest.mark.parametrize(
@@ -128,48 +119,16 @@ def test_every_chat_is_told(client, project_dir, monkeypatch):
     assert all(payload == saved.json() for _cid, _kind, payload in told)
 
 
-def test_the_merged_note_is_said_until_seen(client):
-    line = {"kept": True, "why": "safer", "projects": {"a1": True, "b2": False}}
+def test_an_answer_that_cannot_be_made_saves_nothing(client):
+    """The answer is made before the commit: where it cannot be (a value in the row the answer
+    does not take), the change is not kept - never saved and then a failure."""
     with client.app.state.session_factory() as session:
-        app_settings(session).merged = {"full_auto_judge": line}
-        session.commit()
-    got = client.get("/api/settings").json()
-    assert (got["merged"], got["merged_seen_at"]) == ({"full_auto_judge": line}, None)
-    first = client.post("/api/settings/merged/seen", headers=OWN)
-    assert first.status_code == 200, first.text
-    seen = first.json()["merged_seen_at"]
-    assert seen is not None
-    # (a second OK keeps the first time; what was merged stays - going back needs it)
-    again = client.post("/api/settings/merged/seen", headers=OWN).json()
-    assert (again["merged_seen_at"], again["merged"]) == (seen, {"full_auto_judge": line})
-
-
-def test_a_real_migration_0200_recorded_is_said(client):
-    """2.5 in a project's switch was recorded as read: the answer carries it, and a PATCH too."""
-    line = {"kept": True, "why": "safer", "projects": {"a1": 2.5, "b2": False}}
-    with client.app.state.session_factory() as session:
-        app_settings(session).merged = {"full_auto_judge": line}
-        session.commit()
-    assert client.get("/api/settings").json()["merged"] == {"full_auto_judge": line}
-    saved = client.patch("/api/settings", json={"canary": False}, headers=OWN)
-    assert (saved.status_code, saved.json()["merged"]) == (200, {"full_auto_judge": line})
-
-
-@pytest.mark.parametrize("call", ["patch", "seen"])
-def test_an_answer_that_cannot_be_made_saves_nothing(client, call):
-    """The answer is made before the commit: where it cannot be (a `merged` not as 0200 writes
-    it), the change is not kept - never saved and then a failure."""
-    with client.app.state.session_factory() as session:
-        app_settings(session).merged = {"lead_work": {"kept": "itself", "why": "?", "projects": {}}}
+        app_settings(session).judge_risky = "?"
         session.commit()
     with pytest.raises(ValidationError):
-        if call == "patch":
-            client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN)
-        else:
-            client.post("/api/settings/merged/seen", headers=OWN)
+        client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN)
     with client.app.state.session_factory() as session:
-        own = app_settings(session)
-        assert (own.lead_work, own.merged_seen_at) == ("delegates", None)
+        assert app_settings(session).lead_work == "delegates"
 
 
 @pytest.mark.parametrize(

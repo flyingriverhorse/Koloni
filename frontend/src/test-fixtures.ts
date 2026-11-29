@@ -37,8 +37,6 @@ export const appSettings: AppSettings = {
   longest_command: 10,
   hide_secrets: true,
   canary: true,
-  merged: {},
-  merged_seen_at: null,
 }
 
 export const conversation: Conversation = {

@@ -8,8 +8,8 @@ The judge on where one project had it off is not stricter there for every line: 
 auto turns put to the judge the lines the list carded (a delete in the project, git's throw-away, a
 stop by name, a plain push of the feature branch), whose "fine" runs them with no card -
 `tests/test_full_auto_judge_list.py::test_fine_runs_it_unasked` and
-`tests/test_push_judge.py::test_fine_pushes_the_feature_branch_unasked` pin that; the say-once
-box says so (`MergedNote.test.tsx`). On wins all the same: the user's decision."""
+`tests/test_push_judge.py::test_fine_pushes_the_feature_branch_unasked` pin that; the upgrade
+notes say so (`docs/reference/upgrade-notes.md`). On wins all the same: the user's decision."""
 
 import json
 import sqlite3
@@ -574,7 +574,7 @@ def test_the_apps_answer_is_made_over_a_row_of_odd_values(tmp_path):
         _project(conn, "a", full_auto_judge=2.5, hide_secrets="yes", away_minutes=10**18)
         _project(conn, "b", full_auto_judge=0, hide_secrets=0, away_minutes=5)
 
-    _upgraded(tmp_path, fill)
+    _, merged = _upgraded(tmp_path, fill)
     engine = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
     try:
         with Session(engine) as session:
@@ -582,6 +582,7 @@ def test_the_apps_answer_is_made_over_a_row_of_odd_values(tmp_path):
     finally:
         engine.dispose()
     assert (out["full_auto_judge"], out["hide_secrets"], out["away_minutes"]) == (True, True, 1440)
-    assert out["merged"]["full_auto_judge"]["projects"] == {"a": 2.5, "b": False}
-    assert out["merged"]["hide_secrets"]["projects"] == {"a": "yes", "b": False}
-    assert out["merged"]["away_minutes"]["projects"] == {"a": 10**18, "b": 5}
+    # (what 0200 recorded of them, as read: the column, for going back)
+    assert merged["full_auto_judge"]["projects"] == {"a": 2.5, "b": False}
+    assert merged["hide_secrets"]["projects"] == {"a": "yes", "b": False}
+    assert merged["away_minutes"]["projects"] == {"a": 10**18, "b": 5}

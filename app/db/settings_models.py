@@ -41,9 +41,9 @@ class AppSettings(Base):
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
-    # before}}} - said once in Settings, kept after (going back gives each project its own).
+    # before}}} - read by going back to 0199 only, which gives each project its own.
     merged: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # When the user said OK to what `merged` says; None: not yet.
+    # Nothing reads it any more (Settings no longer says what `merged` kept); left for a drop.
     merged_seen_at: Mapped[datetime | None] = mapped_column(default=None)
 
 

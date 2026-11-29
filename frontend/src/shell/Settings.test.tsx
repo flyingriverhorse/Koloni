@@ -145,19 +145,6 @@ test('Settings lists its levels in their order, This project › The app, each w
   expect(screen.getByRole('region', { name: 'Your data' })).toBeVisible()
 })
 
-test('OK on the say-once box puts it away and the focus on Settings’ heading - not lost with the box', async () => {
-  server()
-  const merged = { longest_command: { kept: 45, why: 'largest' as const, projects: { a1: 45, b2: 10 } } }
-  vi.spyOn(api, 'post').mockImplementation(async () => ({ ...appSettings, merged, merged_seen_at: 't' }) as never)
-  act(() => useSettings.setState({ settings: { ...appSettings, merged } }))
-  render(<Settings {...base} project={null} onSave={vi.fn()} />)
-  await userEvent.click(
-    within(screen.getByRole('region', { name: 'Settings merged' })).getByRole('button', { name: 'OK' }),
-  )
-  expect(screen.queryByRole('region', { name: 'Settings merged' })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'Settings', level: 2 })).toHaveFocus()
-})
-
 test('what is typed in The app’s two sections stays, still not saved, as another level is shown and The app again', async () => {
   server()
   const patch = vi.spyOn(api, 'patch')

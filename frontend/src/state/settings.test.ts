@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import { appSettings, conversation } from '../test-fixtures'
-import { loadSettings, mergedSeen, saveSettings, settingsTold, useSettings } from './settings'
+import { loadSettings, saveSettings, settingsTold, useSettings } from './settings'
 import { useApp } from './store'
 
 afterEach(() => {
@@ -9,20 +9,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the app’s settings are read, saved and seen through their own endpoints, and kept as the server says them', async () => {
+test('the app’s settings are read and saved through their own endpoint, and kept as the server says them', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(appSettings as never)
   const patch = vi
     .spyOn(api, 'patch')
     .mockImplementation(async (_path, body) => ({ ...appSettings, ...(body as object) }) as never)
-  const post = vi.spyOn(api, 'post').mockResolvedValue({ ...appSettings, merged_seen_at: 't' } as never)
   await loadSettings()
   expect(useSettings.getState().settings).toEqual(appSettings)
   await saveSettings({ full_auto_judge: false })
   expect(patch).toHaveBeenCalledWith('/settings', { full_auto_judge: false })
   expect(useSettings.getState().settings?.full_auto_judge).toBe(false)
-  await mergedSeen()
-  expect(post).toHaveBeenCalledWith('/settings/merged/seen')
-  expect(useSettings.getState().settings?.merged_seen_at).toBe('t')
   settingsTold({ ...appSettings, lead_work: 'itself' })
   expect(useSettings.getState().settings?.lead_work).toBe('itself')
 })
