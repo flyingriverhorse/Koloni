@@ -203,9 +203,8 @@ def _push_words(title: str, name: str, report: str | None) -> dict:
     past it - a trailer - goes into the commit or the PR), its agent's name and notes - no secret
     KOLONİ knows, nor a mention, in a commit's message or a PR's words (R2; S1, MEDIUM-2: the set
     a branch's merge and push look for)."""
-    known, notes = secret_set.checked(), (report or "").strip()
-    for one in known:
-        notes = notes.replace(one, "***")
+    known = secret_set.checked()
+    notes = raw.hide((report or "").strip(), known)  # (one pass: overlaps leave nothing)
     first = (title.strip().splitlines() or ["?"])[0]
     return {"title": away_branch.titled(first, known)[:72], "name": name, "notes": notes}
 
@@ -620,7 +619,9 @@ class AwayBranchMixin:
             own = "\n\n".join(one for one in (task.title, task.detail) if one)
             timed.append((task.created_at, own, True))
         newest = sorted(timed, key=lambda one: one[0], reverse=True)
-        ordered = [(raw.hidden(one), leave) for _at, one, leave in newest]
+        # (the job's own secrets in the same pass as KOLONİ's: a quote of these words is shown)
+        also = copy.every_secret() if (copy := self._copies.get(ctx.agent_id)) else ()
+        ordered = [(raw.hidden(one, also), leave) for _at, one, leave in newest]
         return [one for one, _ in ordered], texts, [one for one, leave in ordered if leave]
 
     async def _judge_reads(
@@ -702,7 +703,7 @@ class AwayBranchMixin:
             said += NO_REQUEST + (NO_REQUEST_ASKED if asked == "pull_request" else "")
         if not refused:  # (and the sentence of theirs it was let go on, cut as K5's quote is -
             # what nobody sees taken out first: bidi, zero-width and control characters)
-            quote = raw.hide(masked(word), copy.every_secret())
+            quote = masked(word, copy.every_secret())  # (one pass: overlaps leave nothing)
             cut = quote if len(quote) <= judge.QUOTE_CHARS else quote[: judge.QUOTE_CHARS - 1] + "…"
             said += JUDGE_READ.format(quote=cut)
         with self._factory() as session:
@@ -874,8 +875,7 @@ class AwayBranchMixin:
             checks=held.get("checks") or checks_now.NOT_COMPLETE,
             notes=_fenced(what["notes"][:4000] or "(none)"),
         )
-        for one in copy.every_secret():  # (MEDIUM-3: a file's name holding one, too)
-            body = body.replace(one, "***")
+        body = raw.hide(body, copy.every_secret())  # (MEDIUM-3: a file's name holding one, too)
         try:
             if repo is None:
                 raise git.Refused(off or "no repository on GitHub")

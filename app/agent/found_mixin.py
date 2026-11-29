@@ -27,7 +27,7 @@ from app.llm.providers import ask_once
 from app.shell.commands import rules_here, sends_canary
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, would_run
-from app.workspace import project_map
+from app.workspace import far_or_device, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -97,11 +97,7 @@ class FoundMixin:
                 return []
             runs = proof.test_runs(project, found)
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            saved = {
-                test_found.folder_key(folder): one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
+            saved = test_found.saved(project.tests_found, off)
             root = project.root_path
             rules = [
                 rule.prefix
@@ -335,6 +331,8 @@ class FoundMixin:
                 )
                 .order_by(Command.started_at.desc(), literal_column("commands.rowid").desc())
             ):
+                if one.cwd and far_or_device(one.cwd):  # (a share's: never kept, nor looked up)
+                    continue
                 if (
                     test_found.tryable(one.command.strip())
                     and (counted := test_found.counts(one.output, one.command))

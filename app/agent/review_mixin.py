@@ -948,7 +948,7 @@ class ReviewMixin:
                 for rule in session.scalars(rules_here(session.get_one(Conversation, ctx.cid)))
             ]
             parts = dict(project.test_commands or {})
-            saved = dict(project.tests_found or {})
+            saved = test_found.saved(project.tests_found, False)  # (a far folder: passed over)
             approved, root = (project.ci_commands or {}).get("approved"), project.root_path
         runs = [
             (line, part.removeprefix(project_map.ROOT).rstrip("/") or ".")

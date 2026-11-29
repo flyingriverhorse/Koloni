@@ -55,6 +55,13 @@ def test_each_kept_reason_comes_out_masked():
         assert one and not plain(one) and raw.HIDDEN in one, one
 
 
+@pytest.mark.parametrize(("kept", "given"), [("abc12345", "xyzabc12345"), ("xyzabc12", "abc12345")])
+def test_masked_hides_more_secrets_in_the_same_pass_as_kolonis_own(monkeypatch, kept, given):
+    # (one inside the other, or sharing a middle: nothing of either is left in sight)
+    monkeypatch.setattr(raw, "_known", lambda fresh=False: raw.spellings([kept]))
+    assert masked("my key token xyzabc12345 end", [given]) == "my key token *** end"
+
+
 def test_masked_before_the_cut():
     # (a secret at the edge of the cut is masked whole first - not half of it kept plain)
     edge = "w" * (risk_judge.WHY_CHARS - 10) + " " + SECRET

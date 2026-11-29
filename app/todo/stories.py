@@ -451,7 +451,7 @@ def masked(text: str, pass_env: str | None) -> str:
         for name in (pass_env or "").split(",")
         if len(os.environ.get(name.strip(), "")) >= raw.MIN_SECRET
     ]
-    return raw.hidden(OutputMask([*secret_values(os.environ), *passed]).hide(text))
+    return OutputMask([*secret_values(os.environ), *passed]).hide(text)  # (KOLONİ's too: one pass)
 
 
 def _said(text: object, pass_env: str | None) -> str | None:

@@ -8,6 +8,7 @@ shortcut: `decisions.said` keeps its own copy of the same reading (k-karar-b's f
 `masked` once both are in."""
 
 import unicodedata
+from collections.abc import Iterable
 
 from app.judge import whole
 from app.llm import raw
@@ -22,10 +23,10 @@ def _shows(ch: str) -> bool:
     return not (kind == "Cf" or kind == "Cc" and not ch.isspace() or ch in _UNSEEN)
 
 
-def _hide(text: str) -> str:
+def _hide(text: str, also: tuple[str, ...] = ()) -> str:
     """`commands.OutputMask.hide`'s look by shape, with the secrets KOLONİ checks (`raw.known`,
     HIGH-1) in place of every value it masks where text is shown: a kept reason keeps an MCP
-    server's `production` readable.
+    server's `production` readable. `also`: more secrets, hidden in the same pass.
     shortcut: the shapes are OutputMask's, listed again; give it the set to use if they part."""
     from app.shell.commands import (  # (as `masked`)
         _ADDRESS_PASSWORD,
@@ -35,16 +36,18 @@ def _hide(text: str) -> str:
         _TOKENS,
     )
 
-    text = _TOKENS.sub(raw.HIDDEN, raw.hide(text, raw.known()))
+    text = _TOKENS.sub(raw.HIDDEN, raw.hide(text, [*also, *raw.known()]))
     text = _BEARER.sub(rf"\g<1>{raw.HIDDEN}", text)
     text = _PEM.sub(rf"\g<1>\n{raw.HIDDEN}\n\g<2>", text)
     text = _ASSIGNED.sub(rf"\g<1>{raw.HIDDEN}", text)
     return _ADDRESS_PASSWORD.sub(rf"\g<1>{raw.HIDDEN}\g<2>", text)
 
 
-def masked(text: str) -> str:
+def masked(text: str, also: Iterable[str] = ()) -> str:
     """`text` as it may be kept: see the module. Masked again once on one line: a secret with a
-    space in it may have been written across a line break. (`app.commands` is read when called:
-    app.judge, read by app.db, calls this.)"""
-    seen = "".join(ch for ch in whole(text) if _shows(ch))
-    return _hide(" ".join(_hide(seen).split()))
+    space in it may have been written across a line break. `also`: more secrets to hide (a turn's,
+    as they are looked for), in the same pass as KOLONİ's own - one that overlaps a known one
+    leaves nothing of either in sight. (`app.commands` is read when called: app.judge, read by
+    app.db, calls this.)"""
+    seen, more = "".join(ch for ch in whole(text) if _shows(ch)), tuple(also)
+    return _hide(" ".join(_hide(seen, more).split()), more)

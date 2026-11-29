@@ -213,6 +213,26 @@ def test_a_secret_is_hidden_as_it_is_and_as_json_writes_it_and_a_short_one_is_no
     ]
 
 
+def test_no_secret_is_left_half_shown_whichever_order_they_come_in():
+    # (A shorter one inside a longer one, replaced first, left the rest of the longer one shown.)
+    for secrets in (["abc12345", "xyzabc12345"], ["xyzabc12345", "abc12345"]):
+        assert raw.hide("url=xyzabc12345", secrets) == "url=***", secrets
+    # Two that share a middle, neither inside the other, are hidden as one.
+    for secrets in (["xyzabc", "abc12345"], ["abc12345", "xyzabc"]):
+        assert raw.hide("[xyzabc12345]", secrets) == "[***]", secrets
+    # Each where it is, an empty one passed over, one next to another as before.
+    assert raw.hide("a=SECRET1 b=SECRET1", ["", "SECRET1"]) == "a=*** b=***"
+    assert raw.hide("SECRET1SECRET2", ["SECRET1", "SECRET2"]) == "******"
+    assert raw.hide("nothing here", []) == "nothing here"
+
+
+def test_a_runs_own_secret_inside_a_known_one_leaves_nothing_of_the_known_one(agent, knows):
+    knows.append(KEY)
+    with raw.of(agent):
+        raw.feed("stdout", f"key: {KEY}", (KEY[-16:],))  # (the run's own, given first)
+    assert texts(agent) == ["key: ***"]
+
+
 def test_a_secret_that_became_known_later_is_hidden_from_then_on_and_in_what_was_kept(agent, knows):
     with raw.of(agent):
         raw.feed("stdout", f"before: {KEY}")
