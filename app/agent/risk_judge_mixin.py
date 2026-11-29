@@ -54,7 +54,7 @@ from app.shell.commands import (
 )
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_chosen, judge_pick, would_run
-from app.workspace import in_scratch, project_map
+from app.workspace import far_or_device, in_scratch, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -355,7 +355,7 @@ def named_files(root: Path, command: str, cwd: str) -> list[Path] | None:
     part of a chain, a pipe, a group, a shell's or a wrapper's (`_commands_in`, cut as harm is),
     looked for in `cwd` and in each folder a `cd` of the line goes to. None - fails closed: a part
     not read (`commands.UNREAD`), one that runs code no word of it names (`_runs_unnamed`, L-1), a
-    `cd` not plainly to a folder, or past MOST_PARTS parts."""
+    `cd` not plainly to a folder, a far one (`far_or_device`), or past MOST_PARTS parts."""
     parts = [words for words in _commands_in(command, at=_BLOCKS) if any(words)]
     # (and as written, before a shell's or a wrapper's own words are read past: `cat x.sh | sh`)
     written = [words for words in _parts(command, _BLOCKS) if any(words)]
@@ -368,6 +368,8 @@ def named_files(root: Path, command: str, cwd: str) -> list[Path] | None:
         if len(words) != 2 or words[1] == "-" or re.search(r"[$%~`]", words[1]):
             return None
         places += [str(Path(places[-1], words[1])), str(Path(cwd, words[1]))]
+    if any(map(far_or_device, places)):  # (a share would be dialled: not looked in, not read)
+        return None
     found = []
     for words in (words for words in parts if _program(words[0]) not in _CDS):
         line = " ".join(f'"{word}"' if re.search(r"\s", word) else word for word in words)

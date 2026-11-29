@@ -17,15 +17,19 @@ from alembic import command
 from sqlalchemy import select
 
 from app import workspace
+from app.agent.risk_judge_mixin import named_files
 from app.checked import test_found
 from app.config import REPO_ROOT
 from app.db.models import Project
 from app.llm import model_native
+from app.nights import parked
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
+from tests.test_away_park import commands_in, parked_rows
+from tests.test_away_scenarios import ended, go_away, to_do
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
@@ -767,6 +771,44 @@ def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
     again(
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )
+    assert looked == [], looked
+
+
+def test_a_far_folder_a_night_jobs_card_is_parked_in_is_never_looked_up(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+):
+    """A night job's Codex says `node x.js` runs in a far folder: its card is parked, and the file
+    it runs is not looked for there - the morning's row says the line was not read whole."""
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    client, provider, _ = native_app(
+        [{"run": "node x.js", "cwd": FAR_HERE, "output": "hi\n"}, {"say": "done, node waits"}],
+        default_steps=[to_do({"jobs": [{"title": "one"}]}), text("on your To-do")],
+    )
+    client.headers.update(ORIGIN)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
+    first = client.post(f"/api/conversations/{cid}/messages", json={"content": "sleep"}).json()
+    wait_run(client, cid, first["run"]["id"])
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]})
+    assert go_away(client, cid, kept_out=[]).status_code == 200
+    one = ended(client, pid)["jobs"][0]
+    assert [row["status"] for row in commands_in(client, one["conversation_id"])] == ["parked"]
+    assert looked == [], looked
+    (row,) = parked_rows(client)
+    assert row.data["file"] == {"rel": parked.UNREAD_FILES, "agents": True}, row.data
+
+
+@pytest.mark.parametrize("line", ["cd {far} && node x.js", "pushd {far} & make"])
+def test_a_line_that_goes_to_a_far_folder_is_not_read_and_nothing_looks_there(
+    tmp_path, monkeypatch, line
+):
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    # (in the folder it runs in: the `cd` of its line goes to the far one)
+    assert named_files(tmp_path, line.format(far=FAR_HERE.replace("\\", "/")), ".") is None
     assert looked == [], looked
 
 
