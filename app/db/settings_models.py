@@ -1,7 +1,8 @@
-"""The settings every project and chat shares (Settings in one place, slices 2 and 3): one row,
+"""The settings every project and chat shares (Settings in one place, slices 2, 3 and 4): one row,
 id 1, beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
 `JudgeAllowed`). Migrations 0200 and 0202 made the row from the projects' own values: where they
-differed, `merged` says what was kept and each project's value before."""
+differed, `merged` says what was kept and each project's value before. 0203 added what a new chat
+starts with, at today's behaviour."""
 
 from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
@@ -89,6 +90,18 @@ class AppSettings(Base):
     # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
+    # A new chat starts with (slice 4, `app.db.models.new_chat`): its permission level ("ask",
+    # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan
+    # first (a plain chat plans once moved into a folder), its model (None: the Models page's
+    # first; one that cannot be used now is none) and "Orchestrator model: automatic". A chat then
+    # keeps its own.
+    new_chat_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
+    new_chat_plan_first: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
+    new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
     # project its own.
