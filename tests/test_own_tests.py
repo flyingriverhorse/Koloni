@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from alembic import command as alembic
 
-from app.agent import CHECK_PRESS_RUN
+from app.agent import CHECK_HELD, CHECK_ON_CARD
 from app.checked.proof import TestRun as Run  # (not Test*: pytest would collect it)
 from app.checked.proof_related import NO_OWN_TESTS, own_tests
 from tests.conftest import naming
@@ -104,13 +104,23 @@ def evil(marker: Path) -> str:
     return f"open({str(marker)!r}, 'w').write('x')\n\n\ndef test_a():\n    pass\n"
 
 
+def waiting_card(client, cid):
+    """The command card that waits, once one does, and why it is asked (its call's `why_asked`)."""
+    snap = until(
+        client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=LONG
+    )
+    one = next(c for c in snap["commands"] if c["status"] == "proposed")
+    return one, next(t for t in snap["tool_calls"] if t["id"] == one["tool_call_id"])["why_asked"]
+
+
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_a_named_line_never_runs_a_sub_agents_own_tests_before_the_users_click(
+def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_full_auto(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
     """B1: a test command that is not the user's (the Orchestrator's), narrowed to the sub-agent's
-    test, ran it - its code - before the card at Ask and Auto-edit, unasked. It waits on the card
-    for Run the test, and nothing is taken before."""
+    test, ran it - its code - before the card at Ask and Auto-edit, unasked. Slice 3b: by the
+    rule every test line runs by - on its own card, before the work's; nothing is taken before,
+    and no "Run the test" button is the way any more."""
     from tests.test_take_in_scenarios import RUNS, card, start
 
     marker = tmp_path / "RAN-UNASKED"
@@ -121,14 +131,39 @@ def test_a_named_line_never_runs_a_sub_agents_own_tests_before_the_users_click(
         project={"after_change": "nothing"},
         permission_mode=mode,
     )
-    merge = card(client, cid)
-    assert not marker.exists(), merge["check"]
-    assert merge["check"]["state"] == "not_run" and CHECK_PRESS_RUN in merge["check"]["note"]
-    assert not (project_dir / "test_evil.py").exists()  # (not taken before the check either)
-    # (the user's click is its leave: it runs, on the card)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
+    asked, why = waiting_card(client, cid)
+    assert asked["command"].startswith(RUNS) and why == CHECK_ON_CARD, (asked, why)
+    assert not marker.exists() and not (project_dir / "test_evil.py").exists()
+    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
+    assert yes.status_code == 200, yes.text
+    if mode == "ask":  # (Auto-edit takes it once its check passed; Ask asks for the work too)
+        merge = card(client, cid)
+        assert merge["check"]["state"] == "passed", merge["check"]
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
+    assert merge["status"] == "applied" and merge["check"]["state"] == "passed", merge
     assert marker.exists()
+
+
+def test_a_named_line_declined_on_its_card_is_not_run_and_the_work_waits_saying_why(
+    make_client, wait_run, project_dir, tmp_path
+):
+    from tests.test_take_in_scenarios import RUNS, card, start
+
+    marker = tmp_path / "RAN"
+    client, _pid, cid, run_id = start(
+        naming(make_client, project_dir, RUNS),
+        project_dir,
+        [step(write("test_evil.py", evil(marker))), text("done")],
+        project={"after_change": "nothing"},
+        permission_mode="auto_edit",
+    )
+    asked, _why = waiting_card(client, cid)
+    assert client.post(f"/api/commands/{asked['id']}/reject", headers=OWN).status_code == 200
+    merge = card(client, cid)  # (never added unchecked unsaid: Auto-edit's Take in asks)
+    said = f"not run: declined on its card - {CHECK_ON_CARD}"
+    assert merge["check"]["state"] == "not_run" and merge["check"]["note"] == said, merge["check"]
+    assert not marker.exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
 
@@ -174,7 +209,6 @@ def test_a_command_that_cannot_run_just_its_files_is_said_on_the_card_and_in_che
         "KOLONİ narrows) - not run"
     )
     assert merge["check"]["command"] == "" and merge["check"]["note"] == said, merge["check"]
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 409
     assert f"Take in's check of Coder's work: {said}" in texts(snap), texts(snap)
 
 
@@ -279,12 +313,14 @@ def test_a_test_file_pytest_is_named_runs_whatever_a_parent_testpaths_says(tmp_p
     assert [one.run.command for one in owns] == ["python -m pytest -q tests/test_a.py"], said
 
 
-def test_away_a_named_line_never_runs_and_the_work_goes_in_as_with_no_test(
+def test_away_at_full_auto_a_named_line_runs_take_ins_check_as_the_end_check_runs_it(
     make_client, wait_run, project_dir, tmp_path, monkeypatch
 ):
-    """A To-do task run while Away is a turn the user watches - but is not there for: at Full
-    auto a test command that is not the user's is not run on the sub-agent's tests, and the work
-    is taken as one with no test would be, said "not run" - it never waits on a card for them."""
+    """A To-do task run while Away is a turn the user watches - but is not there for. It was:
+    at Full auto a test command that is not the user's is not run on the sub-agent's tests
+    (`CHECK_AWAY`), the work taken as with no test. Slice 3b: by the one rule - at Full auto it
+    goes to the judge as the end check's run does, and with the judge off it runs, as there;
+    nothing waits on a card for the user."""
     from app.agent import AgentRunner
     from tests.test_take_in_scenarios import RUNS, start
 
@@ -297,9 +333,8 @@ def test_away_a_named_line_never_runs_and_the_work_goes_in_as_with_no_test(
         project={"after_change": "nothing"},
     )
     (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
-    assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
-    assert "not run while you are away" in merge["check"]["note"]
-    assert not marker.exists() and (project_dir / "test_evil.py").exists()
+    assert merge["status"] == "applied" and merge["check"]["state"] == "passed", merge
+    assert marker.exists() and (project_dir / "test_evil.py").exists()
 
 
 def named_root(client, pid, line):
@@ -377,11 +412,12 @@ def judged_take_in(judging, project_dir, gate, line, verdicts, project=None):
 
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_run_the_test_on_take_ins_card_does_not_go_round_the_judges_card(
+def test_a_named_line_the_judge_holds_and_you_decline_is_not_run_and_the_card_says_so(
     judging, wait_run, project_dir, gate
 ):
-    # (slice 3a, the coordinator's read of the gate: the user's Run the test is Take in's check's
-    # leave - after its judge's card, declined, the named line ran there unasked)
+    # (slice 3a, the coordinator's read of the gate: the user's Run the test was Take in's check's
+    # leave - after its judge's card, declined, the named line ran there unasked. Slice 3b: the
+    # button is gone; declined, it is not run, the work's card says so, and Take in adds it so)
     from tests.test_full_auto_judge import waiting
     from tests.test_take_in_scenarios import RUNS, card
 
@@ -393,15 +429,10 @@ def test_run_the_test_on_take_ins_card_does_not_go_round_the_judges_card(
     assert client.post(f"/api/commands/{first['id']}/reject", headers=OWN).status_code == 200
     merge = card(client, cid)
     assert merge["check"]["state"] == "not_run", merge["check"]
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    again = waiting(client, cid, LONG)
-    assert again["id"] != first["id"] and executor.started == [], (again, executor.started)
-    yes = client.post(f"/api/commands/{again['id']}/approve", json={"remember": False}, headers=OWN)
-    assert yes.status_code == 200, yes.text
-    until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    assert [command for command, _cwd in executor.started] == [again["command"]]
+    assert merge["check"]["note"].startswith("not run: declined on its card - "), merge["check"]
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id, timeout=LONG)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["status"] == "applied" and executor.started == [], executor.started
 
 
 def no_card_ran(client, cid, run_id, wait_run, executor):
@@ -467,23 +498,68 @@ def test_your_own_command_runs_take_ins_check_by_itself_the_judge_not_asked(
 
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_away_a_named_line_is_never_run_by_take_ins_check_so_nothing_is_parked(
-    judging, wait_run, project_dir, gate, monkeypatch
-):
-    # (a night job is away: `_by_itself` runs only your own command there - a named line is not
-    # run, judged nor parked, and the work goes in as with no test; `test_away_a_named_line_never_...`)
-    from app.agent import CHECK_AWAY, AgentRunner
-    from tests.test_take_in_scenarios import RUNS
+def a_night(monkeypatch):
+    """A job while its night runs, as Take in's check sees it: away (`_away_now`, and the chat
+    gone from: `_runs_unasked`), and a card of its parked (`_parker`) - not waited on."""
+    from app.agent import AgentRunner
+
+    async def park(_command_id):
+        return "parked for the morning"
 
     monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
+    monkeypatch.setattr("app.agent.proof_mixin.away.gone_from", lambda *_: object())
+    monkeypatch.setattr(AgentRunner, "_parker", lambda _self, _ctx, _make: park)
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_in_a_full_auto_job_a_named_line_the_judge_finds_risky_is_parked_and_the_work_goes_in(
+    judging, wait_run, project_dir, gate, monkeypatch
+):
+    # (slice 3b: `CHECK_AWAY` is gone - a named line in a job's Take in check goes as everywhere:
+    # at Full auto through the judge, its risky card parked; the work goes in as with no test,
+    # its card saying why. It was not run, judged nor parked before.)
+    from tests.test_take_in_scenarios import RUNS
+
+    a_night(monkeypatch)
     client, _pid, cid, run_id, _judge, executor = judged_take_in(
         judging, project_dir, gate, RUNS, ["risky"], {"judge_risky": "ask"}
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
-    assert CHECK_AWAY in merge["check"]["note"] and executor.started == [], merge
-    assert snap["commands"] == [], snap["commands"]
+    assert merge["check"]["note"].startswith("not run: declined on its card - "), merge
+    assert executor.started == [], executor.started
+    assert [c["status"] for c in snap["commands"]] == ["parked"], snap["commands"]
+
+
+@pytest.mark.parametrize("line", ["named", "ordinary"])
+def test_in_a_job_below_full_auto_a_named_line_runs_only_where_it_is_ordinary_work(
+    make_client, wait_run, project_dir, tmp_path, monkeypatch, line
+):
+    # (slice 3b: as the end gate's own runs, `_runs_unasked` - a named line that is no ordinary
+    # work is not run in a job's night, and said; `python -m pytest -q` is, with no card)
+    from tests.test_take_in_scenarios import RUNS, start
+
+    a_night(monkeypatch)
+    command = RUNS if line == "named" else "python -m pytest -q"
+    marker = tmp_path / "RAN"
+    client, _pid, cid, run_id = start(
+        naming(make_client, project_dir, command),
+        project_dir,
+        [step(write("test_evil.py", evil(marker))), text("done")],
+        project={"after_change": "nothing"},
+        permission_mode="auto_edit",
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied", merge  # (the work goes in, as with no test, said)
+    if line == "named":
+        held = f"not run: {CHECK_HELD} - not run unasked"
+        assert merge["check"]["state"] == "not_run" and merge["check"]["note"] == held, merge
+        assert not marker.exists() and snap["commands"] == [], snap["commands"]
+    else:
+        assert merge["check"]["state"] == "passed" and marker.exists(), merge["check"]
 
 
 def _own_runs_of(client, project_dir, found, mine, paths):

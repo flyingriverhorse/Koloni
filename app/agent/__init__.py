@@ -144,7 +144,6 @@ from app.agent.loop_mixin import STARTED_AGAIN as STARTED_AGAIN
 from app.agent.loop_mixin import SUMMARISED_FOR_NEXT as SUMMARISED_FOR_NEXT
 from app.agent.loop_mixin import LoopMixin
 from app.agent.memory_mixin import MemoryMixin
-from app.agent.merge import CHECK_PRESS_RUN as CHECK_PRESS_RUN
 from app.agent.merge import MAX_LINES_COMPARED as MAX_LINES_COMPARED
 from app.agent.merge import (
     _as_branch,
@@ -896,15 +895,15 @@ KEPT_THE_PROJECTS = "the project's own file was kept: the user chose it"
 # on the card.
 CHECK_TAIL = 4000
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
-# 0.1.7 round 2 (B1): a sub-agent's own tests are its code - not run unasked on a line not yours.
-CHECK_AWAY = "not run while you are away - a test command that is not yours"
+# Slice 3b: a sub-agent's own tests are its code - run by the rule every test line runs by: a line
+# not yours, below Full auto in a turn you watch, on its card; in a job while its night runs, not
+# run where it is no ordinary work (`ProofMixin._runs_unasked`).
+CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
+CHECK_HELD = "a test command the Orchestrator named that is no ordinary work, while you are away"
 # ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
 OWN_UNREAD = "its own tests not run: the working copy could not be read ({why})"
 # pytest's exit 5, vitest's or jest's "No test files found" with --passWithNoTests: nothing ran.
 NOTHING_RAN = "{part}: no test of these files was found - nothing ran"
-CHECK_NOT_KEPT = (
-    "the check does not run on a copy that was kept: its dependency folders are no longer linked"
-)
 # K-fullauto-sorma: at Full auto, to the Lead first (`MAX_SENT_BACK` rounds a turn).
 CHECK_TO_LEAD = (
     "{name}'s changes are not in the project: the check {command} did not pass on them. Its "
@@ -1443,8 +1442,7 @@ class AgentRunner(
         self._saving: dict[str, set[asyncio.Future]] = {}
         # The kept copies (by merge id) a decision is being carried out on right now.
         self._deciding: set[str] = set()
-        # merge id -> future resolved with "approve", "reject" or "check" (run the
-        # project's check command, and ask again)
+        # merge id -> future resolved with "approve", "reject" or "resolve"
         self._merge_decisions: dict[str, asyncio.Future[str]] = {}
         # merge id -> what the user chose with that word, for each file whose two sides
         # clash (by its path): "agent" or "project"
@@ -3155,11 +3153,11 @@ class AgentRunner(
         choices: dict[str, str] | None = None,
         said: dict | None = None,
     ) -> bool:
-        """Deliver the user's word on an agent's changes - "approve", "reject", or
-        "check": run the project's check command and ask again; D2, on a branch's card,
-        "resolve": an agent puts the conflicts together - with whose side they chose of each
-        file that clashes, and (`said`) of a branch whether it is kept after its merge and
-        which way it goes, of Take in which files alone (`only`); False if nothing waits."""
+        """Deliver the user's word on an agent's changes - "approve", "reject", or, D2, on a
+        branch's card, "resolve": an agent puts the conflicts together - with whose side they
+        chose of each file that clashes, and (`said`) of a branch whether it is kept after its
+        merge and which way it goes, of Take in which files alone (`only`); False if nothing
+        waits."""
         future = self._merge_decisions.get(merge_id)
         if future is None or future.done():
             return False
@@ -3567,8 +3565,9 @@ class AgentRunner(
         # (At Close the story: the tests its tasks wrote on the branch - committed there by the
         # turns before, none of them this turn's own change.)
         owns, check = await self._own_check(ctx, copy, list(look["files"]) if closing else None)
-        # (Close the story is the user's word to run its check, at any level.)
-        if closing or self._by_itself(ctx, owns, check, mode) and mode == "full_auto":
+        # (Close the story is the user's word to run its check, at any level; else it runs by the
+        # one rule a test line runs by - `_own_tests_run`.)
+        if closing or check and owns:
             await self._check(ctx, copy, {}, check or {}, {}, None, owns, leave=closing)
             if check:
                 check["checked"] = None  # (of the branch's commit, which does not move)
@@ -3576,7 +3575,7 @@ class AgentRunner(
             red = STORY_RED.format(command=quoted((check or {}).get("command") or ""))
             self._closed_red[ctx.run_id] = red
             return await self._branch_kept(ctx, copy, look, red)
-        # (away, a line not yours not run: in as with no test, said - `_merge_check`)
+        # (away, a line not yours held by its rule: in as with no test, said - `_checked_first`)
         unrun = bool(check and owns and check["state"] == "not_run") and self._away_now(ctx)
         # (Close the story below Full auto: unasked only where its check ran and passed - else
         # the card asks, as a chat's branch at that level does.)
@@ -3810,10 +3809,6 @@ class AgentRunner(
                     with self._factory() as session:
                         session.get_one(Project, project_id).finish_way = said["way"]
                         session.commit()
-                if decision == "check" and check:
-                    owns, _again = await self._own_check(ctx, copy)  # (the click: its leave)
-                    await self._check(ctx, copy, {}, check, {}, merge_id, owns, leave=True)
-                    check["checked"] = None
             if decision == "resolve" and state["resolve"]:
                 tried = True
                 failed, again = await self._resolve(ctx, copy, look, first)
@@ -3829,7 +3824,7 @@ class AgentRunner(
                 }
                 # What is merged moved: the check runs again on it (by itself at Full auto).
                 owns, check = await self._own_check(ctx, copy)
-                if self._by_itself(ctx, owns, check, mode) and check:
+                if check and owns:
                     await self._check(ctx, copy, {}, check, {}, merge_id, owns)
                     check["checked"] = None
                 # An agent's resolution is always the user's to look at first, at Full auto too:
@@ -4253,8 +4248,9 @@ class AgentRunner(
         user says, file by file, whose side is taken - never anybody else, whatever the
         level. With a check command on the project, nothing is taken unasked before
         the check has passed on what is about to be taken (`_check`): it runs by itself at
-        every level (B-355); the card shows what it said. One that does not pass leaves the
-        decision to the user."""
+        every level (B-355), each line by its rule (slice 3b); the card shows what it said, and
+        Take in on a result of an earlier state runs it again first. One that does not pass
+        leaves the decision to the user."""
         with self._factory() as session:
             mode = session.get_one(Conversation, ctx.cid).permission_mode
         # (`asked`: the user said yes already, on a recipe's "Ready for you".)
@@ -4264,7 +4260,6 @@ class AgentRunner(
         fault = await self._copy_changes(ctx, copy, files)
         # (Its own tests from that one look - the files on record where the copy could not be read.)
         owns, check = await self._own_check(ctx, copy, list(files))
-        by_itself, unasked = self._merge_check(ctx, owns, check, unasked, mode)
         looked = True
         while True:
             if not looked:  # (each time again after the card: what the copy holds now)
@@ -4272,7 +4267,7 @@ class AgentRunner(
             looked = False
             if merge_id is None and not files and not fault:
                 return ""
-            if check and by_itself and merge_id is None and not fault and as_shown(files):
+            if check and owns and merge_id is None and not fault and as_shown(files):
                 said, passed = await self._checked_first(ctx, copy, files, check, owns, mode)
                 if said is not None:
                     return said
@@ -4301,9 +4296,8 @@ class AgentRunner(
                 self._update_run(ctx.run_id, ctx.cid, status="running")
             if decision == "reject":
                 return await self._turned_down(ctx, copy, files, check, merge_id)
-            if decision == "check":
-                await self._check_clicked(ctx, copy, files, check, choices, merge_id)
-                continue
+            if not await self._checked_again(ctx, copy, files, check, choices, merge_id, owns):
+                continue  # (what the check said again, the card shows)
             # (A Take in of some of it takes those alone: the rest stay on the card, asked again.)
             chosen = files if only is None else {p: one for p, one in files.items() if p in only}
             async with self._way_in(copy.project), self._looks_held(copy.project):
@@ -4320,6 +4314,24 @@ class AgentRunner(
             await self._seen_by_watchers(ctx, taken)
         return await self._merge_over(ctx, copy, files, check, merge_id)
 
+    async def _checked_again(
+        self,
+        ctx: Ctx,
+        copy: copies.Copy,
+        files: dict,
+        check: dict | None,
+        choices: dict,
+        merge_id: str,
+        owns: list[proof_related.Own],
+    ) -> bool:
+        """Slice 3b: Take in on a check's result of an earlier state - or of none, sides chosen on
+        a clash - runs it again first, each line by its rule (`_check`): whether what it says now
+        lets the work be taken; else the card shows it (`_merge`), and a Take in then takes it."""
+        if not (check and owns and (check.get("checked") is None or _is_stale(check, files))):
+            return True
+        await self._check(ctx, copy, files, check, choices, merge_id, owns)
+        return _check_lets(check)
+
     async def _turned_down(
         self, ctx: Ctx, copy: copies.Copy, files: dict, check: dict | None, merge_id: str
     ) -> str:
@@ -4331,22 +4343,6 @@ class AgentRunner(
             await self._offer(ctx, merge_id, files, copy)
         self._drop_copy(ctx.agent_id, "rejected")
         return self._not_applied(ctx, files, TURNED_DOWN)
-
-    async def _check_clicked(
-        self,
-        ctx: Ctx,
-        copy: copies.Copy,
-        files: dict[str, dict],
-        check: dict | None,
-        choices: dict,
-        merge_id: str,
-    ) -> None:
-        """Run the test on a Take in card: the user's click is the command's leave - it runs, and
-        they are asked again with what it said. (Not without their word on what clashes.)"""
-        if check and not unchosen(list(files.values()), choices):
-            # (what it runs now: the copy as it is - the click is the leave, not the judge's card)
-            owns, _check = await self._own_check(ctx, copy)
-            await self._check(ctx, copy, files, check, choices, merge_id, owns, leave=True)
 
     def _own_runs(
         self,
@@ -4409,50 +4405,6 @@ class AgentRunner(
         """`_own_check`'s check alone (a stopped agent's kept card)."""
         return (await self._own_check(ctx, copy))[1]
 
-    def _merge_check(
-        self,
-        ctx: Ctx,
-        owns: list[proof_related.Own],
-        check: dict | None,
-        unasked: bool,
-        mode: str,
-    ) -> tuple[bool, bool]:
-        """`_by_itself` for `_merge`, and whether what can be taken is taken unasked: not where
-        the check waits on the card for the user's Run the test (B1, round 2) - in a turn they
-        watch and are there for: away (a To-do task while Away runs), a line not yours is not run
-        and the work goes in as one with no test would, said "not run"."""
-        by_itself = self._by_itself(ctx, owns, check, mode)
-        there = not self._away_now(ctx)
-        return by_itself, unasked and not (check and owns and there and not by_itself)
-
-    def _by_itself(
-        self,
-        ctx: Ctx,
-        owns: list[proof_related.Own],
-        check: dict | None,
-        mode: str,
-    ) -> bool:
-        """Whether Take in's check runs by itself before the card (`_merge`) - and, where it does
-        not, why on the card (`check["note"]`). B1 (round 2): the sub-agent's own tests are its
-        code. By itself at Full auto in a turn the user watches and is not away from, or where
-        every part's command is the user's own (theirs on the map - B-355). Else - one the
-        Orchestrator named, or KOLONİ kept before 0.1.11 - it waits on the card for the user's Run
-        the test - the work is not taken before (`_merge`); away, such a line is never run."""
-        if not (check and owns):
-            return False
-        yours = all(one.part.yours for one in owns)
-        if not self._away_now(ctx):
-            if yours or mode == "full_auto":
-                return True
-            return self._not_by_itself(check, CHECK_PRESS_RUN)
-        return yours or self._not_by_itself(check, CHECK_AWAY)
-
-    @staticmethod
-    def _not_by_itself(check: dict, why: str) -> bool:
-        """`why` the check does not run by itself, after what its card says already; False."""
-        check["note"] = "; ".join(filter(None, [check.get("note"), why]))
-        return False
-
     async def _checked_first(
         self,
         ctx: Ctx,
@@ -4462,10 +4414,11 @@ class AgentRunner(
         owns: list[proof_related.Own],
         mode: str,
     ) -> tuple[str | None, bool]:
-        """The project's check run by itself before anything of a copy is taken (`_merge`), on
-        the runs `_merge` judged its leave on. What the opener is told where the copy is kept on
+        """The project's check run by itself before anything of a copy is taken (`_merge`), each
+        line by its rule (`_own_tests_run`). What the opener is told where the copy is kept on
         what it said - None: the merge goes on - and whether the check lets what is about to be
-        taken go in unasked (`_check_lets`: nothing ran - pytest's exit 5 - as no test would)."""
+        taken go in unasked (`_check_lets`: nothing ran - pytest's exit 5 - as no test would; and
+        away, a line held by its rule - its note says why - as no test would)."""
         command = check["command"]
         clash = unchosen(list(files.values()), {})
         if not clash:
@@ -4494,7 +4447,8 @@ class AgentRunner(
                 rounds=MAX_SENT_BACK,
                 output="\n".join((check["output"] or "").splitlines()[-TESTS_TAIL_LINES:]),
             ) + (self._one_tier_up(ctx, after_check=True) if last else ""), False
-        return None, not clash and _check_lets(check) and not partial
+        held = check["state"] == "not_run" and self._away_now(ctx)
+        return None, not clash and (_check_lets(check) and not partial or held)
 
     def _unread_kept(
         self,
@@ -4627,19 +4581,32 @@ class AgentRunner(
         """`_check`'s runs, each part's own tests in turn in its folder - the first that fails
         ends them: its exit code (None: no end), all they printed, what the last said, and the
         parts where nothing ran (pytest's exit 5, "No test files found": a note, never a pass nor
-        a failure). Code 0 where every run passed or ran nothing."""
+        a failure). Code 0 where every run passed or ran nothing. Slice 3b: each by the one rule
+        a test line runs by, judged by its part's line (`one.part`, as the project has it): the
+        user's and CI lines, and a line not theirs where `_runs_unasked` says, run; at Full auto
+        (a job's too) the judge's card or park holds one; below it a line not theirs asks on its
+        card in a turn the user watches, and in a job while its night runs is not run."""
         code, output, said, empty = 0, "", "", []
+        with self._factory() as session:
+            full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
         for one in owns:
             run = one.run
             judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
+            held = "" if leave or full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
+            held = CHECK_HELD if held and judged[2] else held  # (a job's night: nobody to ask)
             ran, out, said, _ended = await self._run_in_copy(
                 ctx,
                 copy.workspace(),
                 run.command,
                 call_id,
-                gated="run" if leave and not judged[0] else "ask",  # (the judge's card holds)
+                # (the judge's card holds; a job's night refuses what nobody can answer)
+                gated="run"
+                if leave and not judged[0]
+                else "refuse"
+                if held == CHECK_HELD
+                else "ask",
                 cwd=run.cwd,
-                judged=judged,
+                judged=(judged[0] or held, judged[1], judged[2]),
             )
             output += out
             if _nothing_ran(run.command, ran, out):
@@ -4683,8 +4650,9 @@ class AgentRunner(
         root file changed - which every part reads - its passing does not take the copy in
         unasked, and the card says so (`_root_changed`); a project-wide check may also fail
         there. Run each part's own test command (`project_map`) if that is seen.
-        `leave`: the user's click - a command the gates ask about runs on it (`_run_in_copy`);
-        KOLONİ's own check asks on a card then. Not run so: "not_run", with why - never
+        `leave`: the user's word to run it - Close the story's, the one caller since slice 3b -: a
+        command the gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without
+        it each line goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never
         "failed"."""
         with self._factory() as session:
             call_id = session.get_one(Agent, ctx.agent_id).tool_call_id

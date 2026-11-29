@@ -40,7 +40,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(
     settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run in its working copy/),
   ).toBeVisible()
-  await expect(settings.getByText(/with one the Orchestrator named the card waits for your Run the test/)).toBeVisible()
+  await expect(settings.getByText(/run as every test line is: your command \(set on the map\)/)).toBeVisible()
   await expect(settings.getByLabel('Test before adding')).toHaveCount(0)
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).not.toBeChecked()
   // The whole project's test command, on the project map - the Project page's, from the foot of Settings' list (0.1.11):
@@ -79,26 +79,19 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(clash.locator('.diff-add')).toContainText('TWO-agent')
   await expect(clash.getByText('newer')).toHaveCount(1)
   await expect(clash.getByText(/^The project's file: /)).toContainText('newer')
-  // Nothing is chosen for you: without your word nothing is applied and the check does not run.
+  // Nothing is chosen for you: without your word nothing is applied, and the check does not run - Take in runs it on
+  // what you chose first (slice 3b: there is no "Run the test" button).
   const check = chat.getByRole('group', { name: 'Test' })
   await expect(check.getByText('not run')).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Take in', exact: true })).toBeDisabled()
-  await expect(check.getByRole('button', { name: 'Run the test' })).toBeDisabled()
+  await expect(check.getByRole('button', { name: /Run the test/ })).toHaveCount(0)
+  await expect(chat.getByRole('group', { name: 'Changed on both sides' })).toContainText(
+    'until then nothing is taken in, and Take in runs its test on what you chose first.',
+  )
   await shot(page, '30-clash-asked')
 
   await clash.getByRole('radio', { name: "Take Coder's lines" }).check()
-  await check.getByRole('button', { name: 'Run the test' }).click()
-  // Its own test ran in the copy, on the two sides together (it asks for both lines): the project still has the user's line.
-  await expect(check.getByText('passed', { exact: true })).toBeVisible({ timeout: 20_000 })
-  await expect(check.getByText('exit code 0')).toBeVisible()
-  expect(readFileSync(LINES, 'utf8')).toBe(
-    text(NUMBERS.map(line => ({ two: 'TWO-user', six: 'SIX-user' })[line] ?? line)),
-  )
-  // The file is now one that went together, with the lines you chose.
-  const merged = chat.getByRole('group', { name: "Merged with the project's changes" })
-  await expect(merged).toContainText("lines.txt — Coder's")
-  await shot(page, '30-check-passed')
-
+  // Take in: its own test runs in the copy first, on the two sides together (it asks for both lines), and passes.
   await chat.getByRole('button', { name: 'Take in', exact: true }).click()
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
   // The Coder's line where they clashed; the user's own change elsewhere is kept - and the Coder's test is in.

@@ -533,7 +533,6 @@ function handlersOf(): RequestHandlers {
     onDecideSpawn: app.decideSpawn,
     onDecideRole: app.decideRole,
     onDecideMerge: app.decideMerge,
-    onCheckMerge: app.checkMerge,
     onCommitMerge: app.commitMerge,
     onAnswer: app.answerQuestion,
   }

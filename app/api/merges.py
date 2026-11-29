@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import CHECK_NOT_KEPT, as_shown, not_as_seen, unchosen, writes_nothing
+from app.agent import as_shown, not_as_seen, unchosen, writes_nothing
 from app.agent.words import OPEN, SOME_NOT_HERE
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
@@ -13,8 +13,8 @@ from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
 # page: a request that does not say where it is from is not taken for the user. And so
-# is whose side is taken where two clash, the check (KOLONİ runs a program) and the
-# commit (it writes into the user's repository).
+# is whose side is taken where two clash, and the commit (it writes into the user's
+# repository).
 router = APIRouter(
     prefix="/api/merges", tags=["merges"], dependencies=[Depends(require_own_origin)]
 )
@@ -29,8 +29,7 @@ OLD_CARD = "Reload the page: this card is from before an update"
 
 def _some(merge: Merge, decision: str, only: list[str], card: dict[str, dict]) -> list[str]:
     """T93-01: a Take in of some of a card's files - the open ones of it alone, never none, not of
-    a branch (merged whole) nor of a check (it runs on what Take in would take): 409 says why. The
-    card's other open files, which stay on it."""
+    a branch (merged whole): 409 says why. The card's other open files, which stay on it."""
     open_ = [path for path, one in card.items() if one["state"] in OPEN]
     if decision != "approve" or merge.branch:
         raise HTTPException(409, SOME_NOT_HERE)
@@ -68,8 +67,6 @@ async def _decide_kept(
     session: Session,
     only: list[str] | None = None,
 ) -> None:
-    if decision == "check":
-        raise HTTPException(409, CHECK_NOT_KEPT)
     # A copy kept over a restart: no agent task waits, the decision is carried out here.
     try:
         done = await request.app.state.runner.decide_kept(merge.id, decision, choices, only)
@@ -82,8 +79,7 @@ async def _decide_kept(
 
 async def _acted(session: Session, merge: Merge, decided) -> None:
     # The agent task acts on the decision; answer once it has. (It may still be pending:
-    # a file that changed since the card was shown is shown again, and nothing is taken -
-    # and a check that was started runs on; how it went comes with the card's record.)
+    # a file that changed since the card was shown is shown again, and nothing is taken.)
     deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
     while True:
         await asyncio.sleep(0.01)
@@ -155,9 +151,6 @@ async def _decide(
         await _decide_kept(merge, decision, choices, request, session, only)
         as_seen(after=True)
         return merge_out(merge)
-    if decision == "check" and not (merge.check or {}).get("command"):
-        # (0.1.7: none written, or none its part's command can run alone - the card says why)
-        raise HTTPException(409, "no test of its own can be run before it is added")
     said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
     if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
@@ -197,18 +190,6 @@ async def go_on(merge_id: str, request: Request, session: Session = Depends(get_
         raise HTTPException(404, "merge not found")
     if why := await request.app.state.runner.continue_kept(merge_id):
         raise HTTPException(409, why)
-
-
-@router.post("/{merge_id}/check", response_model=MergeOut)
-async def check(
-    merge_id: str,
-    request: Request,
-    body: MergeChoices | None = None,
-    session: Session = Depends(get_session),
-):
-    """Run the project's check command on what the card would take. The click is the
-    command's leave: nobody is asked a second time."""
-    return await _decide(merge_id, "check", request, session, body)
 
 
 @router.post("/{merge_id}/resolve", response_model=MergeOut)

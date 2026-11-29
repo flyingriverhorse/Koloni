@@ -289,8 +289,14 @@ tests - your own command, one KOLONİ kept itself before 0.1.11, and a named lin
 work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
 test run asks as in a turn you watch); your own command's line that asks at every level, and below
 Full auto one whose program an agent wrote, still waits for you
-([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
-you**.
+([Asking](../use/checked.md#asking)). The check before a sub-agent's work is added goes by the same
+rule (since 0.1.11): its tests run with your own command, a CI line, a line KOLONİ kept before 0.1.11
+or a named line that is ordinary work; a named line that is no ordinary work is not run below Full
+auto - the work goes in as one with no test of its own would, and its card says why - and at Full
+auto the judge looks at it (risky: parked, the work goes in, said "not run"). The project's own
+installed style and type tools (**Code style and types**: ruff, eslint, tsc, mypy) run in a job too,
+with no card - they said "needs your leave once" before. A job that waits is shown under **Waits for
+your word**, on the report and in **Ready for you**.
 
 ## Step limits while away
 

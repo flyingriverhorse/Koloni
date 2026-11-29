@@ -145,7 +145,7 @@ sight. **Named by the Orchestrator**, **Measure command** and **How a team's fin
 
 #### When a sub-agent's work is added
 
-Before a sub-agent's work is added, the tests it wrote or changed run in its working copy - only those, each part's test command from the [project map](use/checked.md#which-tests) narrowed to them (`python -m pytest -q tests/test_new.py`). None written: no test before adding, and its card says so; KOLONİ's check at the turn's end still runs every test. There is no command to fill in for it (0.1.7: **Test before adding** is gone).
+Before a sub-agent's work is added, the tests it wrote or changed run in its working copy - only those, each of the project's [test commands](use/checked.md#which-tests) narrowed to them (`python -m pytest -q tests/test_new.py`). They run as every test line runs: yours and your CI's at every level; one the Orchestrator named through Full auto's judge at **Full auto**, on its own card below it, and while you are away only where it is ordinary work - where one is held, the card says why ([When the tests fail](use/checked.md#when-the-tests-fail)). None written: no test before adding, and its card says so; KOLONİ's check at the turn's end still runs every test. There is no command to fill in for it (0.1.7: **Test before adding** is gone), nor a button to run it (since 0.1.11).
 
 #### How the work reaches git
 

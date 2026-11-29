@@ -44,9 +44,10 @@ export function useChecks(project: Project) {
       <p className="choice-note" id="own-tests-note">
         Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those, with
         each part’s test command from the project map narrowed to them; none written: no test before adding, and the
-        card says so. KOLONİ’s check at the turn’s end still runs every test. Those tests are the sub-agent’s own code:
-        they run by themselves in Full auto, or where the part’s test command is yours (set on the map); with one the
-        Orchestrator named the card waits for your Run the test, and while you are away such a one never runs them.
+        card says so. KOLONİ’s check at the turn’s end still runs every test. Those tests are the sub-agent’s own code,
+        run as every test line is: your command (set on the map) and your CI’s approved lines at every level; one the
+        Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only
+        where it is ordinary work - where one is held, the card says why.
       </p>
       <h3>How the work reaches git</h3>
       <Marked from={fromOf(gitCommit, project.git_commit, USUAL.git_commit)}>

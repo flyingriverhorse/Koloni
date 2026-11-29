@@ -384,16 +384,21 @@ after the recipe's fix rounds: you decide (Fix it)".
 The check before a sub-agent's work is taken in is a separate check with its own two rounds: the
 tests that sub-agent wrote or changed, only those (`test_x.py`, `x.test.ts`, `x_test.go`,
 `FooTest.java`, `FooTests.cs`, Rust's `tests/*.rs`, `x_spec.rb` …) - each part's test command
-narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy. Those tests are
-the sub-agent's own code, so they run by themselves only at **Full auto**, or where every part's
-command is yours (on the map). Otherwise - a command the Orchestrator named, at **Ask before
-changes** or **Auto-edit files** - the card shows the command, "not run", and waits for your **Run
-the test**; nothing is taken before. While you are away such a command never runs them (the work
-is taken as without a test, said "not run"); your own command runs there.
-At **Full auto** a line not yours - one the Orchestrator named - is
-first shown to [Full auto's judge](permissions.md#full-autos-judge) (since 0.1.11): a card it
-gives waits for your answer, after your **Run the test** too. A sub-agent that wrote no test is added with no test before (its card says "No tests of
-its own to run before it is added"). A part whose test command cannot run just those files is
+narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy, before its card
+asks. Those tests are the sub-agent's own code, and since 0.1.11 they run as every test line runs
+([Which tests](#which-tests), [Asking](#asking)): your own command and your CI's lines at every
+level; a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
+auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask before changes** and
+**Auto-edit files** on its own card first ("a test command that is not yours: below Full auto it
+runs on its card"), and while you are away only where it is ordinary work - one that is not, below
+Full auto, is not run in a job ("not run: a test command the Orchestrator named that is no ordinary
+work, while you are away - not run unasked") and the work is taken as without a test. Declined on
+its card, or parked, it is not run: the work's card says so ("not run: declined on its card - …"),
+and in a turn you watch nothing of it is then taken unasked. There is no **Run the test** button (since 0.1.11): where the
+result is of an earlier state - a file changed since it ran, or sides you chose where files clashed
+(it does not run before you choose) - **Take in** runs it again first, by the same rule, and where
+it does not pass the card shows what it said; Take in then takes it. A sub-agent that wrote no test
+is added with no test before (its card says "No tests of its own to run before it is added"). A part whose test command cannot run just those files is
 not run, and the card and Checked say which and why ("web/: its test command (npm test) cannot
 run just these files (its test script is not vitest or jest alone) - not run") - beside a pass
 of the other parts, never hidden in it. Tests that ran none (pytest's "no tests collected",
@@ -614,8 +619,8 @@ Auto-edit it waits on a card - your yes covers that very line in that folder for
 the turn, and **Always** keeps that line (the program and its options, never the bare program:
 a line that adds another config, a plugin, parser or formatter, a plugin folder, `--fix`, a
 report or trace elsewhere, or tells tsc to build or write (`--incremental`, `--noEmit false`, `-b`)
-asks again); while you are
-away it is not run and its line says "needs your leave once". A program an agent wrote - this turn, or an earlier turn in an install
+asks again); in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11 - it said
+"needs your leave once" before). A program an agent wrote - this turn, or an earlier turn in an install
 folder (`node_modules`, `.venv`, `site-packages`), in the project or in a working copy, taken in or
 not, while the file still holds what it wrote - in any case of its name, or through a link, is never run and
 offers no card, nor one whose real place is outside the project, nor eslint or tsc where the turn wrote in a

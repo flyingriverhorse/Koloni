@@ -2243,27 +2243,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/merges/{merge_id}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check
-         * @description Run the project's check command on what the card would take. The click is the
-         *     command's leave: nobody is asked a second time.
-         */
-        post: operations["check_api_merges__merge_id__check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/merges/{merge_id}/commit": {
         parameters: {
             query?: never;
@@ -16443,41 +16422,6 @@ export interface operations {
         };
     };
     approve_api_merges__merge_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MergeChoices"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    check_api_merges__merge_id__check_post: {
         parameters: {
             query?: never;
             header?: never;

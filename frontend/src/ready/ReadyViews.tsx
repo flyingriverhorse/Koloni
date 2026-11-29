@@ -58,7 +58,6 @@ function handlersOf(
     onDecideSpawn: then(s.decideSpawn),
     onDecideRole: then(s.decideRole),
     onDecideMerge: then(s.decideMerge),
-    onCheckMerge: then(s.checkMerge),
     onCommitMerge: then(s.commitMerge),
     onAnswer: then(s.answerQuestion),
     onDecidePlan: then(s.decidePlan),

@@ -102,9 +102,11 @@ NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
 NOT_BY_LINE = "changed in the project meanwhile, and not merged line by line: {why}"
 
-CHECK_PRESS_RUN = "below Full auto it runs only when you say: press Run the test before you Take in"
-# ...and as a merge stored before the card's word became Take in says it.
-CHECK_PRESS_RUN_WAS = CHECK_PRESS_RUN.replace("before you Take in", "before you Apply")
+# Slice 3b: the card's Run the test is gone - its note on a card stored before ("... before you Take
+# in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
+CHECK_PRESS_RUN_WAS = (
+    "below Full auto it runs only when you say: press Run the test before you Apply"
+)
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
@@ -654,12 +656,9 @@ def _check_is_over(merge: Merge) -> None:
     cut short (Stop, a restart) - it did not pass, and says so."""
     if merge.check and merge.check.get("state") == "running":
         merge.check = {**merge.check, "state": "failed", "note": CHECK_CUT_SHORT}
-    elif merge.check and merge.check.get("note"):  # (a kept copy has no Run to press)
-        said = [
-            one
-            for one in merge.check["note"].split("; ")
-            if one not in (CHECK_PRESS_RUN, CHECK_PRESS_RUN_WAS)
-        ]
+    elif merge.check and merge.check.get("note"):  # (no card has a Run to press now)
+        was = (CHECK_PRESS_RUN_WAS, CHECK_PRESS_RUN_WAS.replace("Apply", "Take in"))
+        said = [one for one in merge.check["note"].split("; ") if one not in was]
         merge.check = {**merge.check, "note": "; ".join(said) or None}
 
 
