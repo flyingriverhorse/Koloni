@@ -216,6 +216,22 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+test('the Project page’s header reads at a narrow window: the title shows and the path is not a one-letter column', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 420, height: 800 })
+  await openFreshConversation(page)
+  await projectPage(page)
+  const region = page.getByRole('region', { name: /^Project · / })
+  const title = region.getByRole('heading', { level: 2 })
+  await expect(title).toBeVisible()
+  const path = region.locator('.settings-order')
+  await expect(path).toBeVisible()
+  const [t, p] = [await title.boundingBox(), await path.boundingBox()]
+  expect(t && t.y >= 0 && t.y + t.height <= 800 && t.x >= 0 && t.x + t.width <= 420, 'the title is in view').toBe(true)
+  expect(p?.width ?? 0, 'the path is wider than one letter').toBeGreaterThanOrEqual(150)
+})
+
 for (const theme of ['light', 'dark'] as const)
   test(`the Project page opens from the folder button and from Settings’ list, in Settings’ frame, and its one Save sends what changed (${theme})`, async ({
     page,
