@@ -276,7 +276,7 @@ class TiersMixin:
 
     def _tell_waits(self: "AgentRunner", ctx: Ctx, asked: asyncio.Future) -> None:
         """K-bekleyen: a card or a question that starts to wait for the user (`_users_word`)
-        shows one desktop notice where the project has them on (`notify_desktop`) - those that
+        shows one desktop notice where they are on in Settings (`notify_desktop`) - those that
         start within `WAITS_SECONDS` of the first as one, none for what was answered meanwhile
         (by the user, or by the Lead for them). Never fails the turn.
         shortcut: it says who waits, not on what - a command or a question is an agent's words

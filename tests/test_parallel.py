@@ -76,7 +76,8 @@ def test_migration_0009_and_back(tmp_path):
                 "created_at) VALUES (?, 'c', 'r', ?, 'x', 'complete', ?)",
                 (id, role, at),
             )
-    command.upgrade(cfg, "head")
+    # (0200: the last with a chat's own sub-agent limits - 0201 makes them the app's)
+    command.upgrade(cfg, "0200")
     with sqlite3.connect(db) as conn:
         delivered = dict(conn.execute("SELECT id, delivered_at FROM messages"))
         columns = {row[1]: row[4] for row in conn.execute("PRAGMA table_info(conversations)")}

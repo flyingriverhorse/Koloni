@@ -637,3 +637,84 @@ def test_going_back_passes_over_what_is_not_as_written(tmp_path, garbled):
         ).fetchall() == [("a", 11.0, "{}"), ("b", 11.0, "{}")]
     command.upgrade(cfg, "0201")
     command.downgrade(cfg, "0200")
+
+
+def test_the_moved_columns_are_gone(tmp_path):
+    _upgraded(tmp_path, lambda conn: _project(conn, "a"))
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        projects = {row[1] for row in conn.execute("PRAGMA table_info(projects)")}
+        chats = {row[1] for row in conn.execute("PRAGMA table_info(conversations)")}
+    assert not projects & set(DEFAULTS)
+    assert not chats & {"spawn_max_depth", "spawn_max_agents", "spawn_max_parallel"}
+    assert "discussion_budget" not in chats
+    # (what stays each project's: Continue's steps, the day it last sent a summary)
+    assert {"continue_steps", "day_note_sent"} <= projects
+
+
+def test_a_chats_own_limits_come_back(tmp_path):
+    """Only a chat with no folder could hold its own (`settings_of`); 0147 gave some 200000
+    tokens. They are recorded and come back on going back; a chat at the defaults is not
+    recorded."""
+    db = tmp_path / "old.db"
+
+    def fill(conn):
+        _project(conn, "a")
+        _chat(conn, "plain", None, AT)
+        _chat(conn, "usual", None, AT)
+        _chat(conn, "in-a", "a", AT)
+        conn.execute(
+            "UPDATE conversations SET spawn_max_depth = 1, spawn_max_agents = 3, "
+            "spawn_max_parallel = 4, discussion_budget = 200000 WHERE id = 'plain'"
+        )
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert values == DEFAULTS  # (the app's row is the projects' alone)
+    assert merged == {
+        "conversations.spawn_max_depth": {"kept": None, "why": "dropped", "chats": {"plain": 1}},
+        "conversations.spawn_max_agents": {"kept": None, "why": "dropped", "chats": {"plain": 3}},
+        "conversations.spawn_max_parallel": {
+            "kept": None,
+            "why": "dropped",
+            "chats": {"plain": 4},
+        },
+        "conversations.discussion_budget": {
+            "kept": None,
+            "why": "dropped",
+            "chats": {"plain": 200000},
+        },
+    }
+    command.downgrade(_config(db), "0200")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute(
+            "SELECT id, spawn_max_depth, spawn_max_agents, spawn_max_parallel, discussion_budget "
+            "FROM conversations ORDER BY id"
+        ).fetchall() == [
+            ("in-a", 2, 6, 2, None),
+            ("plain", 1, 3, 4, 200000),
+            ("usual", 2, 6, 2, None),
+        ]
+        merged = json.loads(conn.execute("SELECT merged FROM app_settings").fetchone()[0])
+    assert merged == {}
+    # ... and up again, as it was.
+    command.upgrade(_config(db), "0201")
+    assert _app(db)[1]["conversations.discussion_budget"]["chats"] == {"plain": 200000}
+
+
+def test_going_back_passes_over_a_chats_limit_not_as_written(tmp_path):
+    db = tmp_path / "old.db"
+
+    def fill(conn):
+        _chat(conn, "plain", None, AT)
+        conn.execute("UPDATE conversations SET spawn_max_depth = 1 WHERE id = 'plain'")
+
+    _upgraded(tmp_path, fill)
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "UPDATE app_settings SET merged = ?",
+            ('{"conversations.spawn_max_depth": {"chats": {"plain": null, "gone": 3}}}',),
+        )
+    command.downgrade(_config(db), "0200")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT id, spawn_max_depth FROM conversations").fetchall() == [
+            ("plain", 2)
+        ]

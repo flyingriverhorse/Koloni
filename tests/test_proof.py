@@ -999,10 +999,10 @@ def test_security_path_words_are_whole_words(path, touches):
     assert bool(proof.review_reasons([_change(path, 1)], "").security) is touches
 
 
-def test_the_projects_page_says_the_reviewers_size_as_the_gate_reads_it():
-    from app.shapes.schemas import ProjectOut
+def test_settings_say_the_reviewers_size_as_the_gate_reads_it():
+    from app.shapes.schemas_settings import AppSettingsOut
 
-    fields = ProjectOut.model_fields
+    fields = AppSettingsOut.model_fields
     assert (fields["review_lines"].default, fields["review_files"].default) == (
         proof.BIG_LINES,
         proof.BIG_FILES,

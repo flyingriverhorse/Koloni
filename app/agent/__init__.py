@@ -4956,7 +4956,7 @@ class AgentRunner(
         copy: copies.Copy | None = None,
     ) -> None:
         """What was taken from an agent is in the project: its commit is offered to the
-        user - never made here - where they said so for the project (`git_commit`), and the
+        user - never made here - where Settings say so (`git_commit`), and the
         project folder is the top folder of a git repository. The
         message proposed - the one every commit card shows, the Take in's, a kept copy's
         and a file's in the inspector: the agent's role and the first line of the user's

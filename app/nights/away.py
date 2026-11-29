@@ -663,8 +663,8 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     """A job in a new chat: as the chat gone from - its model and its level (0.1.8: the chat's
     rules hold tonight too; what nobody watching may do unasked is held to,
     `AgentRunner._night_asks`) - with the teams the user picked there. Who changes the
-    files, when a sub-agent asks and who answers while you are away are the app's
-    (`app_settings`); its sub-agent limits the project's, as any chat's (`settings_of`)."""
+    files, when a sub-agent asks, who answers while you are away and the sub-agent limits are
+    the app's (`app_settings`), as any chat's."""
     job = next(job for job in away.jobs if job.get("task_id") == task.id)
     evening = session.get_one(Conversation, away.conversation_id)
     team = session.scalar(select(Team).where(Team.name == job["team"])) if job.get("team") else None

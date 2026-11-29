@@ -37,6 +37,12 @@ for going back. A project whose own summary time was none while the app's is set
 it last sent one (no late note of a day it was off). Everything is read and merged before the
 first change: a failure leaves 0200 as it was.
 
+The 20 columns leave `projects`; a chat's own sub-agent limits and discussion tokens leave
+`conversations` (spawn_max_depth, spawn_max_agents, spawn_max_parallel, discussion_budget - only a
+chat with no folder could hold its own, `settings_of`): a chat whose values were not the defaults
+(2, 6, 2, none) is recorded as `merged["conversations.<column>"]`, {"kept": None, "why":
+"dropped", "chats": {id: its value}}, and gets it back on going back.
+
 Going back gives each project, of a setting `merged` recorded, its own value from before the
 upgrade (a change made since is lost; a project that had no budget has none again), else the app's
 value now - a project made since too. What of `merged` is not as this migration wrote it is passed
@@ -140,6 +146,14 @@ PREFERENCES = {
     "search_order": ("builtin", "cli"),
     "notify_desktop": (False, True),
 }
+# A chat's own copies, with the defaults they had (`Conversation` at 0200).
+CHAT = (
+    ("spawn_max_depth", sa.Integer(), False, "2"),
+    ("spawn_max_agents", sa.Integer(), False, "6"),
+    ("spawn_max_parallel", sa.Integer(), False, "2"),
+    ("discussion_budget", sa.Integer(), True, None),
+)
+CHAT_DEFAULTS = {"spawn_max_depth": 2, "spawn_max_agents": 6, "spawn_max_parallel": 2}
 # Check by kind of work (`proof_kinds.KINDS`, "ui", "test"): each on unless one of these.
 KINDS = ("docs", "slides", "diagram", "data", "config", "scripts", "style", "ui", "test")
 OFF_UNLESS_TICKED = ("ui", "test")
@@ -165,6 +179,12 @@ def upgrade() -> None:
         bind.execute(
             sa.text("UPDATE projects SET day_note_sent = NULL WHERE id = :pid"), {"pid": pid}
         )
+    with op.batch_alter_table("projects") as batch:
+        for name in NAMES:
+            batch.drop_column(name)
+    with op.batch_alter_table("conversations") as batch:
+        for name, *_rest in CHAT:
+            batch.drop_column(name)
 
 
 def _plain(name: str, value):
@@ -346,15 +366,46 @@ def _row(bind) -> tuple[dict, list[str]]:
         ).all()
     )
     values, merged, quiet = _merge(projects, used)
-    merged = {**(earlier if isinstance(earlier, dict) else {}), **merged}
+    merged = {**(earlier if isinstance(earlier, dict) else {}), **merged, **_chats(bind)}
     values["check_kinds"] = json.dumps(values["check_kinds"])
     return {**values, "merged": json.dumps(merged, allow_nan=False)}, quiet
+
+
+def _chats(bind) -> dict:
+    """A chat's own limits that were not the defaults, by column: `merged`'s entries for going
+    back. A value going back could not write again (a BLOB, a real that is not finite) is not
+    kept."""
+    names = [name for name, *_rest in CHAT]
+    rows = bind.execute(sa.text(f"SELECT id, {', '.join(names)} FROM conversations")).mappings()
+    found: dict[str, dict] = {name: {} for name in names}
+    for row in rows:
+        for name in names:
+            value = row[name]
+            if value != CHAT_DEFAULTS.get(name) and _readable(name, value):
+                found[name][row["id"]] = value
+    return {
+        f"conversations.{name}": {"kept": None, "why": "dropped", "chats": chats}
+        for name, chats in found.items()
+        if chats
+    }
 
 
 def downgrade() -> None:
     bind = op.get_bind()
     # (Read before anything changes: nothing of it can fail half way.)
     now, back, rest = _going_back(bind)
+    chats = _chats_back(rest)
+    with op.batch_alter_table("conversations") as batch:
+        for name, kind, nullable, default in CHAT:
+            batch.add_column(sa.Column(name, kind, nullable=nullable, server_default=default))
+    for name, cid, value in chats:
+        bind.execute(
+            sa.text(f"UPDATE conversations SET {name} = :value WHERE id = :cid"),
+            {"value": value, "cid": cid},
+        )
+    with op.batch_alter_table("projects") as batch:
+        for name, kind, nullable, default in COLUMNS:
+            batch.add_column(sa.Column(name, kind, nullable=nullable, server_default=default))
     bind.execute(
         sa.text(f"UPDATE projects SET {', '.join(f'{name} = :{name}' for name in NAMES)}"), now
     )
@@ -363,14 +414,31 @@ def downgrade() -> None:
             sa.text(f"UPDATE projects SET {name} = :value WHERE id = :pid"),
             {"value": json.dumps(value) if name == "check_kinds" else value, "pid": pid},
         )
-    bind.execute(sa.text("UPDATE app_settings SET merged = :merged"), {"merged": rest})
+    bind.execute(sa.text("UPDATE app_settings SET merged = :merged"), {"merged": json.dumps(rest)})
     with op.batch_alter_table("app_settings") as batch:
         for name in NAMES:
             batch.drop_column(name)
         batch.add_column(sa.Column("merged_seen_at", sa.DateTime(), nullable=True))
 
 
-def _going_back(bind) -> tuple[dict, list[tuple[str, str, object]], str]:
+def _chats_back(rest: dict) -> list[tuple[str, str, object]]:
+    """Each chat's own limit from before, as `merged` keeps it - (column, chat, value) - taken out
+    of `rest`. What is not as this migration wrote it is passed over: that chat gets the
+    default."""
+    back = []
+    for name, *_rest in CHAT:
+        line = rest.pop(f"conversations.{name}", None)
+        chats = line.get("chats") if isinstance(line, dict) else None
+        if isinstance(chats, dict):
+            back += [
+                (name, cid, value)
+                for cid, value in chats.items()
+                if _readable(name, value) and (value is not None or name == "discussion_budget")
+            ]
+    return back
+
+
+def _going_back(bind) -> tuple[dict, list[tuple[str, str, object]], dict]:
     """The app's values now (its row 1); each project's own value from before, as `merged` keeps
     it: (setting, project, value); and `merged` less this migration's keys, for 0200's going back.
     What is not as this migration wrote it - `merged` not JSON or not an object, an entry or its
@@ -393,4 +461,4 @@ def _going_back(bind) -> tuple[dict, list[tuple[str, str, object]], str]:
             back += [
                 (name, pid, value) for pid, value in projects.items() if _readable(name, value)
             ]
-    return now, back, json.dumps(merged)
+    return now, back, merged

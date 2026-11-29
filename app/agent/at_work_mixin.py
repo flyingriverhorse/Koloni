@@ -178,7 +178,7 @@ class AtWorkMixin:
         """Task 8: the command started as its own call would run it - the same list, judge,
         cards, places kept out and copy (`_run_call` with it, in a task) - and answered at once;
         its record's result is what it printed once it ends, when a note of KOLONİ's wakes the
-        Orchestrator (`team_requests.woken`). Held to the chat's spawn_max_parallel at once (its
+        Orchestrator (`team_requests.woken`). Held to the app's spawn_max_parallel at once (its
         others named); stopped with stop_command, the turn's Stop, and the turn's end."""
         mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
         with self._factory() as session:

@@ -2,7 +2,6 @@ import asyncio
 import base64
 import binascii
 import json
-from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -15,7 +14,6 @@ from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.db.models import (
-    SPAWN,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -33,7 +31,6 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.memory import knowledge, knows
-from app.nights.clock import local_day
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
@@ -58,7 +55,7 @@ from app.shapes.schemas import (
 )
 from app.shapes.serialize import allowed_command_out, allowed_web_out
 from app.teams import handoff
-from app.toolbox import diagram, git_issues, web
+from app.toolbox import diagram, git_issues
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -665,8 +662,6 @@ def _change_teams_and_folders(
 async def _change_commands(project: Project, body: ProjectPatch) -> None:
     if body.measure_command is not None:
         project.measure_command = body.measure_command.strip() or None
-    if body.git_commit is not None:
-        project.git_commit = body.git_commit
     if body.finish_way is not None:
         # D2: a pull request is the user's consent to push its branches - only where gh can
         # open one (greyed out with this why on the Project page).
@@ -679,31 +674,11 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
         project.pass_env = body.pass_env.strip() or None
 
 
-def _change_switches(project: Project, body: ProjectPatch, spends: set[str]) -> None:
-    if body.notify_desktop and not web.has_desktop():
-        raise HTTPException(422, web.NO_DESKTOP)  # as the tool would say each time
-    for name in (
-        "search_order",
-        "search_agy",
-        "notify_desktop",
-        "auto_notes",
-        "continue_steps",
-        "after_change",
-        "stronger_model",
-        *SPAWN,
-    ):
-        if getattr(body, name) is not None:
-            setattr(project, name, getattr(body, name))
-    if "fix_rounds" in body.model_fields_set:  # (k-canli-016: null or "until" - until it passes)
-        project.fix_rounds = None if body.fix_rounds in (None, "until") else body.fix_rounds
-    for name in spends:
-        setattr(project, name, getattr(body, name))
-    if body.after_change is not None:  # (0162's note of the old switch is said no more: theirs now)
-        project.finish_tests = None
+def _change_switches(project: Project, body: ProjectPatch) -> None:
+    if body.continue_steps is not None:
+        project.continue_steps = body.continue_steps
     if body.forget_tests_found:  # (S1b: found again - looked at again - at the next change)
         project.tests_found, project.tests_look = {}, None
-    if body.check_kinds is not None:  # (S5a: merged - a kind left out keeps its switch)
-        project.check_kinds = {**(project.check_kinds or {}), **body.check_kinds}
 
 
 def _change_memory(session: Session, project: Project, body: ProjectPatch) -> None:
@@ -714,31 +689,6 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         if project.id in others or set(others) - known:
             raise HTTPException(422, "a project to look in is another project of this KOLONİ")
         project.memory_links = others
-
-
-def _change_addresses_and_day_note(
-    request: Request, project: Project, body: ProjectPatch, noted: bool
-) -> None:
-    if body.search_url is not None:
-        address = body.search_url.strip()
-        if address and not web.settable(address):
-            raise HTTPException(
-                422, "search_url must be an http or https address, without a user name or password"
-            )
-        project.search_url = address or None
-    if noted:
-        if body.day_note_at and not project.day_note_at:
-            # Switched on: a day it was off is no day to send late (`Clock.day_notes`).
-            yesterday = local_day(now(), request.app.state.clock.zone) - timedelta(days=1)
-            project.day_note_sent = max(project.day_note_sent or yesterday, yesterday)
-        project.day_note_at = body.day_note_at
-    # As the project is after this change: a time with nowhere to send it is never kept.
-    if project.day_note_at and not project.notify_desktop:
-        raise HTTPException(
-            422,
-            "the day's summary is sent as a desktop notification: keep it on, or empty the "
-            "summary's time",
-        )
 
 
 # On the event loop, as everything that reaches the runner is.
@@ -752,64 +702,25 @@ async def patch_project(
     before = {name: getattr(project, name) for name in koloni.SETTINGS}
     _change_docker(project, body)
     users_own = (
-        "search_order",
-        "search_url",
-        "search_agy",
-        "notify_desktop",
         "measure_command",
-        "git_commit",
         "finish_way",
-        "auto_notes",
         "pass_env",
         "continue_steps",
         "memory_links",
-        "after_change",
-        "fix_rounds",
-        "stronger_model",
         "forget_tests_found",
-        "check_kinds",
-        *SPAWN,
     )
-    limited = "turn_token_limit" in body.model_fields_set  # null takes the limit away
-    # tek-ev: what a discussion may spend; null: no limit.
-    spends = {"discussion_budget"} & body.model_fields_set
-    crowded = "max_agents" in body.model_fields_set  # the same: null takes it away
-    noted = "day_note_at" in body.model_fields_set  # the same: null sends it no more
-    budgeted = "monthly_budget" in body.model_fields_set  # the same
-    rounds = "fix_rounds" in body.model_fields_set  # the same: null is Until it passes
-    if (
-        limited
-        or crowded
-        or noted
-        or budgeted
-        or rounds
-        or spends
-        or any(getattr(body, name) is not None for name in users_own)
-    ):
-        # Where a search and a notification go, how much a turn or a month may spend, how many
-        # agents may work at once is the user's to say, from the app's own page: not a
-        # command's that an agent runs against the app's address. And so is the command
-        # that checks or scores an agent's work (KOLONİ runs it), whether what is taken may be
-        # committed (it writes into the user's repository), and whether a model is asked
-        # after every turn what the turn found, or after every sub-agent's report what the
-        # record shows of it (requests KOLONİ makes and the user pays). And so is which of
-        # its secret variables its commands see: a command must not hand itself one. And what
-        # KOLONİ checks after a change (it runs the tests, and may ask a model). And so are its
-        # chats' sub-agent limits and what their discussions spend. (Who changes the files,
-        # who answers while you are away, the judge, the deletes that go without a card and
-        # the secret files: the app's, `PATCH /api/settings`, which refuses all but that page.)
+    if any(getattr(body, name) is not None for name in users_own):
+        # The command that scores an agent's work (KOLONİ runs it), how a team's finished branch
+        # reaches the user's (a push), which of its secret variables its commands see (a command
+        # must not hand itself one), the steps Continue gives, whose memory recall reads: the
+        # user's to say, from the app's own page - not a command's that an agent runs against the
+        # app's address. (The checks, the limits and the budget, the search and the
+        # notifications: the app's, `PATCH /api/settings`, which refuses all but that page.)
         require_own_origin(request)
     _change_teams_and_folders(session, request, project, body)
     await _change_commands(project, body)
-    if limited:
-        project.turn_token_limit = body.turn_token_limit
-    if crowded:
-        project.max_agents = body.max_agents
-    if budgeted:
-        project.monthly_budget = body.monthly_budget
-    _change_switches(project, body, spends)
+    _change_switches(project, body)
     _change_memory(session, project, body)
-    _change_addresses_and_day_note(request, project, body, noted)
     changed = {
         name: getattr(project, name)
         for name in koloni.SETTINGS
@@ -823,8 +734,6 @@ async def patch_project(
         except project_files.Refused as refused:
             raise HTTPException(refused.status, str(refused)) from None
     session.commit()
-    if crowded:
-        request.app.state.runner.let_in()  # there may be room now for agents that wait
     if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
         announce(
             request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"

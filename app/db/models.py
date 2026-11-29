@@ -69,46 +69,16 @@ class Project(Base):
     rules_changed_at: Mapped[datetime | None] = mapped_column(default=None)
     # 0.1.10: the Project notes, the rules' second box (`project_notes`): not the user's rules.
     project_notes: Mapped[str | None] = mapped_column(Text, default=None)
-    # The user's own SearXNG, asked first by `web_search`; and which is tried first after
-    # it, the built-in search ("builtin") or a CLI ("cli").
-    search_url: Mapped[str | None] = mapped_column(Text, default=None)
-    search_order: Mapped[str] = mapped_column(
-        String(8), default="builtin", server_default="builtin"
-    )
-    # Whether a search may be handed to agy too: it cannot be held to its search tool
-    # (`app.llm.model_agy.AgySearch`), so only where the user says so.
-    search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Whether `notify` shows on the user's own desktop (0.1.10: the only place it goes).
-    notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The most tokens a turn's agents may report together (sent + written; a question
-    # KOLONİ itself asked a model for the turn counts too) before no further model step
-    # of it is started. None: no limit.
-    turn_token_limit: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The most agents at work at the same time in all the project's conversations
-    # together; one more is `queued` until there is room. None: no limit.
-    max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
     # K-devam-butce: the steps a stopped agent gets on top when it is told to go on with none
     # left - by the user's Continue on its card, or the Lead's call at Full auto.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # What this calendar month's turns may cost at the user's prices, in their currency
-    # (`app.api.usage.month_spend`). None: no budget.
-    monthly_budget: Mapped[float | None] = mapped_column(Float, default=None)
-    # The month ("2026-10") the user's desktop was told the budget is 80% used: once a month.
-    budget_told: Mapped[str | None] = mapped_column(String(7), default=None)
     # K-evrim: the command that scores a candidate's work - the last line of its output, a
     # number from 0 to 100 (`evolve.score_of`). None: nothing is measured.
     measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
-    # Whether what was taken from a sub-agent is offered to the user for a commit of
-    # those files - where the project folder is the top of a git repository.
-    git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # K-dal-takim D2: how a team's finished branch reaches the user's - "merge" (here) or
     # "pull_request" (pushed, a pull request opened; never merged by KOLONİ). None: not chosen
     # yet - the first finished branch of a project with a GitHub remote asks.
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
-    # Whether a fast model is asked, after each turn that completed, what the turn found:
-    # a request KOLONİ makes itself, and at most three notes in the journal
-    # (`AgentRunner._note_what_it_found`). Off until the user says so.
-    auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The titles of the Scout's proposals the user turned down, the latest: not
     # proposed again (`backlog.TURNED_DOWN`).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
@@ -134,35 +104,12 @@ class Project(Base):
     # The user's test command for a part of the project, by the part's path in the project map
     # (`project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The local time of day ("HH:MM") the day's summary is sent by the notification path
-    # above, and the local day it last went (sent once a day; slice 56). None: never.
-    day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
+    # The local day the project's day summary last went (once a day, at the app's time:
+    # `Clock.day_notes`; slice 56). None: never.
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
     # The secret variables its commands are given all the same, by name, comma-separated
     # (slice 103: every other one is held back). None: none.
     pass_env: Mapped[str | None] = mapped_column(Text, default=None)
-    # Its chats' sub-agent limits (tek-ev, the user 6 Nov), read for every chat of it, old ones too
-    # (`settings_of`). Who changes the files, when a sub-agent asks and who answers while you
-    # are away are the app's since 0.1.11 (`app.db.settings_models`).
-    spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
-    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    # None: no limit (the user, 6 Nov: none by default).
-    discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
-    # 89m, "Finish only when the tests pass", as the user last set it (None: never said). Kept
-    # (0162), read only for `after_change_from_off`: `after_change` holds the setting now.
-    finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
-    # Kanıtlı bitiş: after a turn that changed code, "check" (Test and review: the tests, and a
-    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`proof`).
-    after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # S3 (0165, plan decisions 14a and 19): how often the end check sends work back - failing
-    # tests and a Reviewer's blocking findings, one count a turn - 1 to 10; None (0171, the
-    # default): until it passes, while each round makes progress (`proof.UNTIL_CEILING`).
-    fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # S11 (0169, decisions 18, 19): Then a stronger model - the fix rounds spent with a test
-    # still failing (or a blocking finding left), the next stronger tier tries; off: the work
-    # waits after the first model's rounds.
-    stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # S7 (0166, decision 14b): the project's last green state, by "<folder> <command>": what its
     # last whole suite KOLONİ ran that passed counted - {"ran", "skipped", "at"}.
     tests_green: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
@@ -171,11 +118,6 @@ class Project(Base):
     # absent}: the user's Run these approves the offer, exactly those lines; a change to a
     # workflow file (its hash) asks again. None: none found yet.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # S5a (0167): which kinds of work KOLONİ checks after a turn wrote them - {kind: on} for
-    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`proof_kinds.KINDS`),
-    # S5b's "ui"; a kind left out is on, with no migration - but `proof.OFF_UNLESS_TICKED` (0.1.10:
-    # "ui", and "test", A test for the change), off.
-    check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # S1b (0163): the test command KOLONİ saved itself, by folder ("." the root), once it really ran
     # tests - {folder: {"command", "from": "guess" | "agent" | "look", "at"}}; the end check's only,
     # never the user's own (their check command and part tests win, and keep their leave).
@@ -183,12 +125,6 @@ class Project(Base):
     # ... and the one read-only look for one by the project's Fast-tier model ({"at", "map",
     # "said"}); None: not yet. Looked again only where the project's marker files changed.
     tests_look: Mapped[dict | None] = mapped_column(JSON, default=None)
-
-    @property
-    def after_change_from_off(self) -> bool:
-        """0162: Nothing because the user had turned "Finish only when the tests pass" off -
-        said in Settings, never silently."""
-        return self.finish_tests is False and self.after_change == "nothing"
 
 
 class Conversation(Base):
@@ -200,16 +136,6 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
     # ask: confirm edits and commands; auto_edit: only commands; full_auto: nothing.
     permission_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
-    # Sub-agents: how far the tree may grow in a turn - read from its project since tek-ev
-    # (`settings_of`); a plain chat's are read here, and nothing changes them (0.1.11).
-    spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
-    # How many agents of a turn may be at work at the same time.
-    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    # The most tokens the speakers of one discussion may report - all they sent and all
-    # they wrote in it - before it is ended. None: no limit (the user, 6 Nov: by default; a
-    # chat that kept 200000 keeps it: 0147).
-    discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
     # The model this conversation's agents use unless their role says otherwise;
     # None means the first provider and its default model.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -220,8 +146,8 @@ class Conversation(Base):
     # Each new message of the user's starts a plan turn first (slice 49): the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
     plan_first: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Kanıtlı bitiş S10 (plan decision 17): Test and review changes, for this chat - None the
-    # project's After a change, "off" none, "on" checked (Test and review where the project's is
+    # Kanıtlı bitiş S10 (plan decision 17): Test and review changes, for this chat - None
+    # Settings' After a change, "off" none, "on" checked (Test and review where Settings' is
     # Nothing). A recipe's turn follows the recipe (`proof.after_change_of`).
     after_change: Mapped[str | None] = mapped_column(String(3), default=None)
     # K-39-betik: a page of this chat shown in the Workspace runs its scripts without asking -
@@ -253,19 +179,6 @@ class Conversation(Base):
 def project_of(session, conversation: Conversation) -> Project | None:
     """The folder a conversation works in; None for a plain chat."""
     return session.get(Project, conversation.project_id) if conversation.project_id else None
-
-
-# A turn's sub-agent limits a project sets (`settings_of`), `discussion_budget` beside them.
-SPAWN = ("spawn_max_depth", "spawn_max_agents", "spawn_max_parallel")
-
-
-def settings_of(session, conversation: Conversation) -> Project | Conversation:
-    """Where a chat's sub-agent limits are read - `spawn_max_*`, `discussion_budget` (tek-ev, the
-    user 6 Nov): its project's, for every chat of it, old ones too. Who changes the files, when
-    a sub-agent asks and who answers while you are away are the app's (`app_settings`).
-    shortcut: a plain chat reads its own row - the defaults, as nothing in the app changes them;
-    slice 3 of Settings in one place makes them the app's."""
-    return project_of(session, conversation) or conversation
 
 
 def new_chat(session, project: Project | None) -> Conversation:
