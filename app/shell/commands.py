@@ -5728,7 +5728,7 @@ class OutputMask:
         self._held = ""
 
     def hide(self, text: str) -> str:
-        text = raw.hidden(raw.hide(text, self._secrets))
+        text = raw.hidden(text, self._secrets)
         text = _TOKENS.sub(raw.HIDDEN, text)
         text = _BEARER.sub(rf"\g<1>{raw.HIDDEN}", text)
         text = _PEM.sub(rf"\g<1>\n{raw.HIDDEN}\n\g<2>", text)
