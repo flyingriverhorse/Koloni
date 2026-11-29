@@ -1,18 +1,16 @@
 """Who holds which file: two agents do not change one file at a time.
+An agent that is about to change a file takes it and holds it until its own work is done. Another
+agent that wants the same file waits for it, in the order it came. The table is the project's - a
+project's conversations share it - and it is kept in memory only: it is for the turns now
+running, and a turn does not outlive the process either.
 
-An agent that is about to change a file takes it and holds it until its own work is done.
-Another agent that wants the same file waits for it, in the order it came. The table is the
-project's - a project's conversations share it - and it is kept in memory only: it is for
-the turns now running, and a turn does not outlive the process either.
+Nothing here touches the database or waits (no await): `AgentRunner` owns one table, asks it, and
+is told through `Wait.changed` when something a waiter was waiting for has moved.
 
-Nothing here touches the database or waits (no await): `AgentRunner` owns one table, asks
-it, and is told through `Wait.changed` when something a waiter was waiting for has moved.
-
-A file has a line of holders, not one. An agent takes without waiting a file held by an
-agent above it in its own chain - that one is waiting for it anyway - and stands over it;
-when it ends, the file is the upper agent's again. Only the last in that line counts for
-everyone else: a sibling does not get its sibling's file through the agent both work for.
-"""
+A file has a line of holders, not one. An agent takes without waiting a file held by an agent
+above it in its own chain - that one is waiting for it anyway - and stands over it; when it ends,
+the file is the upper agent's again. Only the last in that line counts for everyone else: a
+sibling does not get its sibling's file through the agent both work for."""
 
 import os
 from collections.abc import Callable
@@ -26,12 +24,12 @@ Key = tuple[str, str]
 
 
 def place(root: str | Path, path: object) -> tuple[Key, str] | None:
-    """Where a path of a project leads, as the table knows it, and how it is shown: the
-    path inside the project folder, however it was written (`./a.txt`, `A.TXT`, with
-    backslashes where those part folders, with a dot at its end where that is dropped).
-    Not seen as one: two names of one file by a hard link, and a file of a project whose
-    folder lies inside another project's. None for what is not a file inside the
-    project: that is nobody's to hold, and whoever writes it is refused as before."""
+    """Where a path of a project leads, as the table knows it, and how it is shown.
+    That is the path inside the project folder, however it was written (`./a.txt`, `A.TXT`, with
+    backslashes where those part folders, with a dot at its end where that is dropped). Not seen
+    as one: two names of one file by a hard link, and a file of a project whose folder lies
+    inside another project's. None for what is not a file inside the project: that is nobody's to
+    hold, and whoever writes it is refused as before."""
     if not isinstance(path, str):
         return None
     try:
@@ -66,11 +64,14 @@ class Wait:
     changed: Callable[[], None] | None = None
 
     def _tell(self) -> None:
+        """Call `changed`, if there is one."""
         if self.changed is not None:
             self.changed()
 
 
 class Claims:
+    """The table of which agent holds which file of which project, and who waits for it."""
+
     def __init__(self) -> None:
         # file -> its holders, the one that counts last; and how its path is shown
         self._held: dict[Key, list[str]] = {}
@@ -115,6 +116,7 @@ class Claims:
         )
 
     def waiting(self, agent: str) -> list[Wait]:
+        """The waits this agent has now, one for each file it stands in line for."""
         return [wait for queue in self._queue.values() for wait in queue if wait.agent == agent]
 
     def cycle(self, agent: str, holder: str) -> tuple[str, ...] | None:
@@ -138,6 +140,7 @@ class Claims:
         return walk(holder)
 
     def _waits_for(self, agent: str) -> list[str]:
+        """The agents `agent` waits for: its files' holders, and those it awaits a reply from."""
         files = [wait.holder for wait in self.waiting(agent)]
         return [*files, *self._out.get(agent, {})]
 
@@ -192,12 +195,11 @@ class Claims:
                 del self._queue[wait.key]
 
     def release(self, agent: str, to: str | None = None) -> list[Wait]:
-        """An agent's work is over, however it ended: everything it holds is let go, and
-        it waits for nothing. A file it stood over for an agent above it is that agent's
-        again. Returns the waits this moved - each has been told (`changed`).
-
-        `to`: the agent its files go on to instead - the one in whose working copy it
-        changed them, which holds them until that copy is taken into the project."""
+        """An agent's work is over: everything it holds is let go, and it waits for nothing.
+        This is so however it ended. A file it stood over for an agent above it is that agent's
+        again. Returns the waits this moved, each of which has been told (`changed`). `to` is the
+        agent its files go on to instead: the one in whose working copy it changed them, which
+        holds them until that copy is taken into the project."""
         for queue in list(self._queue.values()):
             for wait in [w for w in queue if w.agent == agent]:
                 self.leave(wait)
@@ -272,6 +274,7 @@ class Claims:
         out[other] = out.get(other, 0) + 1
 
     def returned(self, agent: str, other: str) -> None:
+        """`other` is back for `agent`: one less wait that `awaiting` counted."""
         out = self._out.get(agent, {})
         if other in out:
             out[other] -= 1
