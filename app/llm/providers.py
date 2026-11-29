@@ -384,8 +384,8 @@ def check_guide(
 
 
 class NotListed(OwnStop):
-    """The provider runs only with the models listed for it, and this is not one. What it
-    says is for the user; `to_agent` is for an agent, which can do nothing about a setting
+    """The provider runs only with the models listed for it, and this is not one.
+    What it says is for the user; `to_agent` is for an agent, which can do nothing about a setting
     of the user's and is told of no model it could not choose."""
 
     def __init__(self, to_user: str, to_agent: str):
@@ -676,9 +676,10 @@ def find_provider(session: Session, name: str) -> Provider | None:
 def seed_providers(
     session: Session, settings: Settings, which: Callable[[str], str | None] = shutil.which
 ) -> None:
-    """On the very first start, offer what is at hand. That is the local server from the environment
-    and, if `settings.detect_cli`, the CLIs that are installed, except Copilot and agy (agy is
-    experimental: `EXPERIMENTAL_FLAG`). After that the list is the user's and is left alone."""
+    """On the very first start, offer what is at hand.
+    That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
+    installed, except Copilot and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the
+    list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     session.add(
@@ -780,8 +781,8 @@ def most_at_once(provider: Provider) -> int:
 
 
 class Providers:
-    """Builds the client for a provider. Tests can stand in for all providers
-    (`override`) or for one by name (`named`)."""
+    """Builds the client for a provider.
+    Tests can stand in for all providers (`override`) or for one by name (`named`)."""
 
     def __init__(
         self,
@@ -847,8 +848,8 @@ class Providers:
                 del self._cache[key]
 
     def lister(self, provider: Provider) -> ModelClient:
-        """The client to ask which models a provider has. Listing runs no model, so
-        "Only these models" does not stand in its way."""
+        """The client to ask which models a provider has.
+        Listing runs no model, so "Only these models" does not stand in its way."""
         if provider.name in self.named:
             return self.named[provider.name]
         if self.override is not None:

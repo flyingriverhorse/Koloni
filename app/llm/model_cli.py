@@ -339,11 +339,11 @@ def _codex_config(env: dict[str, str]) -> Path:
 
 
 def _skill_files(top: Path, depth: int, above: tuple[str, ...] = ()) -> set[str]:
-    """Every SKILL.md in a folder and `depth` folders down, with forward slashes. A
-    folder that is a link is gone into like any other - a skills folder often is one -
-    but never one that leads back to a folder it is in: a loop ends there. A skill
-    found through a link is named by its path through the link and by where it really
-    is, since which of the two Codex goes by is not known."""
+    """Every SKILL.md in a folder and `depth` folders down, with forward slashes.
+    A folder that is a link is gone into like any other - a skills folder often is one - but never
+    one that leads back to a folder it is in: a loop ends there. A skill found through a link is
+    named by its path through the link and by where it really is, since which of the two Codex goes
+    by is not known."""
     real = os.path.normcase(os.path.realpath(top))
     if real in above:
         return set()
@@ -863,7 +863,7 @@ class CliStepClient:
         self, argv: list[str], shim: bool, prompt: str, workdir: Path
     ) -> tuple[int, str, str]:
         """Run the CLI with `prompt` on stdin: (exit code, stdout, stderr); 0 if `_complete` stopped
-        it early. Raises OwnStop if not started, ModelUnavailable on timeout or unreadable line."""
+        it early. Raises OwnStop if not started, ModelUnavailable on timeout or a line too long."""
         try:
             process, job = await self._start(argv, shim, workdir)
         except OSError as exc:
@@ -1186,8 +1186,8 @@ class CodexCliClient(CliStepClient):
         await asyncio.to_thread(self._would_start, command, shim, self._arguments)
 
     def _own_mcp_servers(self) -> list[str]:
-        """Names of the MCP servers in the user's Codex config; each is switched off. None on a
-        model server: its home is KOLONİ's, empty (`_on_server`)."""
+        """Names of the MCP servers in the user's Codex config; each is switched off.
+        None on a model server: its home is KOLONİ's, empty (`_on_server`)."""
         config = _codex_config(self._env)
         if self.server or not config.is_file():
             return []
@@ -1292,8 +1292,8 @@ SEARCH_REMOVE_TRIES = 5  # removing a search's folder: at most about a second
 
 
 class _Searches(CliStepClient):
-    """A CLI started for one thing: to search the web with its own search tool. Started
-    and ended the way a model step is; only what is on its line differs."""
+    """A CLI started for one thing: to search the web with its own search tool.
+    Started and ended the way a model step is; only what is on its line differs."""
 
     def _searched(self, stdout: str) -> bool:
         """Whether the CLI's output shows that a web search really ran."""

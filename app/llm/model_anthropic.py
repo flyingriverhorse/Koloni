@@ -373,8 +373,8 @@ class AnthropicClient:
         return (await self._look_up(self._model_id, 30.0))[0]
 
     async def _look_up(self, model_id: str, seconds: float) -> tuple[ModelInfo, int | None]:
-        """What the Models API says of a model (`_told`), asked once and kept. A failed
-        asking is not kept: `info()` takes a kept answer for "the model exists"."""
+        """What the Models API says of a model (`_told`), asked once and kept.
+        A failed asking is not kept: `info()` takes a kept answer for "the model exists"."""
         if model_id not in self._known:
             try:
                 async with self._client(seconds) as http:

@@ -949,12 +949,12 @@ class AgyClient(CodexNativeClient):
         read_only: bool = False,
         home: Path | None = None,
     ) -> SessionResult:
-        """One run of the CLI in `workdir`. `root`: the project it is told it works in -
-        None where the folder is no project (a try-out). Natively: its hook's door
-        (`server`), and the steps its hook asked about (`hooked`). What it waits for before it
-        is given its task (`ready`, which may give another prompt). `bridged`: KOLONİ's tools
-        over its bridge (reading only, the bridge's server is `server`); `read_only` and
-        `home`: as `_input`."""
+        """One run of the CLI in `workdir`.
+        `root`: the project it is told it works in - None where the folder is no project (a
+        try-out). Natively: its hook's door (`server`), and the steps its hook asked about
+        (`hooked`). What it waits for before it is given its task (`ready`, which may give another
+        prompt). `bridged`: KOLONİ's tools over its bridge (reading only, the bridge's server is
+        `server`); `read_only` and `home`: as `_input`."""
         # A try-out's is never started: there is no tool to call.
         server = server or ToolServer([], call_tool)
         command, shim = self._command()

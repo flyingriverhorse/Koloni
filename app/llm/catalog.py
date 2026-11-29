@@ -464,15 +464,16 @@ def local() -> tuple[dict, str | None]:
 def models_for(
     key: str | None, copy: dict | None = None, provider: str | None = None
 ) -> list[dict]:
-    """The catalogued models of a catalogue, as rows with their tier, note, source and family. They
-    are a CLI's own names as catalog.json has them, or the service's models that take tools and
+    """The catalogued models of a catalogue, as rows with their tier, note, source and family.
+    They are a CLI's own names as catalog.json has them, or the service's models that take tools and
     are not being retired, newest first. A CLI's own extra names (Copilot's auto) are kept beside
     them. `family` is the service's family of a model, by which a fill keeps one. Then the user's
-    own catalogue's rows (`local`) for the provider by its name, else for the catalogue are
-    merged in: a model of the same name takes the catalogue row's place, any other is added.
-    Where the catalogue has no CLI names of its own, the whole list is then sorted strongest
-    first, a tier by a family rule before one by price, so a user row tiered `strongest` comes
-    out first. There are no catalogued models for a server of the user's own."""
+    own catalogue's rows (`local`) for the provider by its name, else for the catalogue are merged
+    in: a model of the same name takes the catalogue row's place, any other is added. Where the
+    catalogue has no CLI names of its own, the whole list is then sorted strongest first, a tier by
+    a family rule before one by price, so a user row tiered `strongest` comes out among the
+    strongest, ahead of any tiered by price. There are no catalogued models for a server of the
+    user's own."""
     copy = _copy(copy)
     service, models = _service(key, copy)
     rules, priced = _rules(key), _priced(models)
@@ -636,12 +637,12 @@ async def signed_in(kind: str, executable: str | None, home: Path | None = None)
 async def status(
     kind: str, executable: str | None, home: Path | None = None
 ) -> tuple[bool | None, str | None]:
-    """Ask the CLI's own status command whether it is signed in and what plan it names. It is asked
-    only once the CLI's free --help shows it has one: an older CLI could take the words for a
-    prompt and spend a model call on them. The answer is (signed in or not, per `signed_in_from`;
-    the plan it names, per `plan_from`), and (None, None) for any other CLI or when its help
-    shows no such command, it did not start or it did not answer in time. `home` is the
-    provider's own sign-in folder (`app.llm.limits.cli_home`); the command is asked there."""
+    """Ask the CLI's own status command whether it is signed in and what plan it names.
+    It is asked only once the CLI's free --help shows it has one: an older CLI could take the words
+    for a prompt and spend a model call on them. The answer is (signed in or not, per
+    `signed_in_from`; the plan it names, per `plan_from`), and (None, None) for any other CLI or
+    when its help shows no such command, it did not start or it did not answer in time. `home` is
+    the provider's own sign-in folder (`app.llm.limits.cli_home`); the command is asked there."""
     if kind not in STATUS:
         return None, None
     client = CliStepClient(executable)

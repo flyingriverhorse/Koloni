@@ -64,7 +64,8 @@ def _text(value: object, most: int = MAX_TEXT) -> str | None:
 
 def _https(value: object) -> str | None:
     """The address if it is an https URL with a host, else None.
-    A service with any other address (not https, no host, a template) has none."""
+    A service with any other address (not https, no host, or a template with no https host such as
+    `${BASE_URL}`) has none."""
     url = _text(value)
     try:
         return url if url and urlsplit(url).scheme == "https" and urlsplit(url).hostname else None

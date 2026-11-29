@@ -462,9 +462,9 @@ class OpenAICompatClient:
             raise ModelUnavailable(f"model server sent an unreadable response: {exc}") from exc
 
     async def takes_image(self, model_id: str) -> bool | None:
-        """Whether the model takes an image, for the Check: one pixel, one word asked back. True if
-        it answers; False for a refusal that `REFUSES_FILES` matches and `TOO_BIG` does not; None
-        for anything else (unknown)."""
+        """Whether the model takes an image, for the Check: one pixel, one word asked back.
+        True if it answers; False for a refusal that `REFUSES_FILES` matches and `TOO_BIG` does not;
+        None for anything else (unknown)."""
         try:
             async with self._client(60.0) as http:
                 r = await http.post(

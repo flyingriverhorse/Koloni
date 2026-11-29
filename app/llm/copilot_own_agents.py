@@ -1,7 +1,8 @@
 """GitHub Copilot CLI's own sub-agents as KOLONİ's roles.
-A Copilot Orchestrator run Native at protocol 4, asked through KOLONİ's hook, is given the roles the
-user lets run inside the CLI (`Role.inside_cli`) as agents of its own (session.create's `agents`),
-and opens one with its `task` tool.
+The Copilot run that hosts the sub-agents (the Orchestrator's, or a sub-agent's), Native at
+protocol 4 and asked through KOLONİ's hook, is given the roles the user lets run inside the CLI
+(`Role.inside_cli`) as agents of its own (session.create's `agents`), and opens one with its
+`task` tool.
 
 Measured on Copilot 1.0.114 (27 Nov 2026, an empty COPILOT_HOME): the session takes
 `agents.definitions` with `includedBuiltinAgents: []` and lists only those; its task is called with

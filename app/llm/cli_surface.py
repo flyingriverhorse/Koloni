@@ -68,12 +68,12 @@ def note(kind: str, executable: str | None) -> str | None:
 
 
 async def checked(client):
-    """The client to run instead of `client` (a CLI about to work with tools of its own). That is
-    `client` itself, or its talker where its version was not measured and its first request went
-    unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
+    """The client to run instead of `client` (a CLI about to work with tools of its own).
+    That is `client` itself, or its talker where its version was not measured and its first request
+    went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
-    collaborate, and the Models page says it cannot open sub-agents. A version that cannot be
-    read gets `client` itself."""
+    collaborate, and the Models page says it cannot open sub-agents. A version that cannot be read
+    gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
         return await _copilot(client, (command, client._executable or ""))

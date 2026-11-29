@@ -39,8 +39,8 @@ def asked(call: object) -> dict:
 
 
 def main() -> int:
-    """Read one call from stdin and print KOLONİ's answer, then exit 0. Where KOLONİ could not be
-    asked, print a deny of its own and exit 1."""
+    """Read one call from stdin and print KOLONİ's answer, then exit 0.
+    Where KOLONİ could not be asked, print a deny of its own and exit 1."""
     try:
         print(json.dumps(asked(json.loads(sys.stdin.buffer.read().decode("utf-8")))))
         return 0

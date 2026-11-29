@@ -1028,13 +1028,13 @@ def _on_server(provider: Provider) -> bool:
 
 
 class Limits:
-    """What each account last said of its plan (`account`). A reading is kept in memory
-    and in the database (`LimitReading`) with when it was read: after a restart the last
-    one is shown, as of then, until it is read again ("Read now"), Claude Code runs again
-    or the user's own Claude Code session says it. Why a reading failed is kept in memory
-    only; an account never read says why it is not known. Without a `session_factory` (a
-    test's): in memory only. `homes`: where agy is given its homes (`agy_quota`);
-    `runtime_root`: where the providers' own sign-in folders are (`cli_home`)."""
+    """What each account last said of its plan (`account`).
+    A reading is kept in memory and in the database (`LimitReading`) with when it was read: after a
+    restart the last one is shown, as of then, until it is read again ("Read now"), Claude Code runs
+    again or the user's own Claude Code session says it. Why a reading failed is kept in memory
+    only; an account never read says why it is not known. Without a `session_factory` (a test's): in
+    memory only. `homes`: where agy is given its homes (`agy_quota`); `runtime_root`: where the
+    providers' own sign-in folders are (`cli_home`)."""
 
     def __init__(
         self,
@@ -1057,9 +1057,9 @@ class Limits:
         self._taking = threading.Lock()
 
     def _known(self, of: tuple) -> dict:
-        """An account's last reading, or its unknown; {} for none. What is not in memory
-        is looked for in the database once, and what was found - or that nothing was - is
-        kept in memory."""
+        """An account's last reading, or its unknown; {} for none.
+        What is not in memory is looked for in the database once, and what was found - or that
+        nothing was - is kept in memory."""
         if of not in self._kept and self._factory is not None:
             with self._factory() as session:
                 loaded = _loaded(session.get(LimitReading, json.dumps(of)))

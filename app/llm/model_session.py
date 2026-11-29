@@ -783,9 +783,9 @@ COPILOT_FINDS = ("tool_search_tool",)
 
 
 def copilot_error(data: dict) -> str | None:
-    """A `session.error` of Copilot's in its own words, or None if it has no message. Where its
-    `errorType` says its context is full, "(context_limit)" follows them (with no message: "its
-    context is full (context_limit)"). Its type holds whatever its words become, and a refusal
+    """A `session.error` of Copilot's in its own words, or None if it has no message.
+    Where its `errorType` says its context is full, "(context_limit)" follows them (with no message:
+    "its context is full (context_limit)"). Its type holds whatever its words become, and a refusal
     for size is known by it (`app.agent.loop_mixin.OVERFLOW`)."""
     said = data.get("message")
     if data.get("errorType") != "context_limit":
@@ -955,7 +955,7 @@ class CopilotSessionClient(CliSessionClient):
 
     def _session_arguments(self, config: Path, allowed: list[str]) -> list[str]:
         """Copilot's arguments for a session: only KOLONİ's tools allowed and available, its own
-        tool search aside (no flag turns that off)."""
+        tool search aside (no flag is known to turn that off)."""
         # shortcut: Copilot's own time limit on an MCP call is not measured and none is set (Claude
         # Code gets MCP_TOOL_TIMEOUT, Codex tool_timeout_sec: 24 h) - a run_command of up
         # to a project's Longest command (60 minutes, 0.1.8) may be given up on by it; measure it
@@ -1017,9 +1017,9 @@ class CopilotSessionClient(CliSessionClient):
         )
 
     def _translate(self, event: dict) -> list[dict]:
-        """One event of Copilot's stream as the events this client reads. A tool of its own, used or
-        asked for, raises OwnStop: the session is stopped. Its own tool search (`COPILOT_FINDS`)
-        is let through."""
+        """One event of Copilot's stream as the events this client reads.
+        A tool of its own, used or asked for, raises OwnStop: the session is stopped. Its own tool
+        search (`COPILOT_FINDS`) is let through."""
         kind, data = event.get("type"), _dict(event.get("data"))
         if kind == "session.tools_updated":
             # It has settled what it starts with; its own tools are off by the flags
@@ -1079,8 +1079,9 @@ class CopilotSessionClient(CliSessionClient):
         effort=None,
         on_live=None,
     ) -> SessionResult:
-        """Run the session as `CliSessionClient.run_session` does. A ModelUnavailable it raises has
-        the provider's key replaced by `[key]` in its message; any other failure passes as it is."""
+        """Run the session as `CliSessionClient.run_session` does.
+        A ModelUnavailable it raises has the provider's key replaced by `[key]` in its message; any
+        other failure passes as it is."""
         try:
             return await super().run_session(
                 model_id,
