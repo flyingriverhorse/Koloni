@@ -53,12 +53,7 @@ CHAT_WITH = (
 )
 
 
-def test_each_project_takes_the_strictest_of_its_chats_and_a_turn_reads_that(tmp_path):
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import Session
-
-    from app.db.models import Conversation, lead_work_of, settings_of
-
+def test_each_project_takes_the_strictest_of_its_chats(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
     command.upgrade(cfg, "0146")
@@ -87,10 +82,6 @@ def test_each_project_takes_the_strictest_of_its_chats_and_a_turn_reads_that(tmp
         assert conn.execute(
             "SELECT id, room_posts, room_minutes, room_tokens FROM projects ORDER BY id"
         ).fetchall() == [("p", 20, 60, 50_000), ("q", 40, 30, None), ("r", 40, 30, None)]
-    # (To the head, not 0147: `settings_of` reads through today's models, whose select names every
-    # column added since - 0150's on projects too - so a database left at 0147 cannot be read.)
-    command.upgrade(cfg, "head")
-    engine = create_engine(f"sqlite:///{db}")
     names = (
         "spawn_approval",
         "spawn_max_depth",
@@ -100,16 +91,14 @@ def test_each_project_takes_the_strictest_of_its_chats_and_a_turn_reads_that(tmp
         "when_away",
         "away_minutes",
     )
-    with Session(engine) as session:
-        read = {
-            cid: (
-                *(getattr(settings_of(session, chat), name) for name in names),
-                lead_work_of(session, chat),
-            )
-            for cid in ("c1", "c2", "c3", "c4")
-            if (chat := session.get_one(Conversation, cid))
+    # What each chat followed then, its project's (0.1.11: four of them are the app's since 0200,
+    # `test_migration_0200`).
+    with sqlite3.connect(db) as conn:
+        seeded = {
+            row[0]: row[1:]
+            for row in conn.execute(f"SELECT id, {', '.join(names)}, lead_work FROM projects")
         }
-    engine.dispose()
+    read = {cid: seeded[pid] for cid, pid in (("c1", "p"), ("c2", "p"), ("c3", "q"), ("c4", "p"))}
     # (the new columns from the chats alone; when_away, away_minutes, lead_work the project's own too)
     strict_p = ("always", 3, 3, 4, None, "waits", 30, "decides")
     assert read == {

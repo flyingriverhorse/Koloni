@@ -4,8 +4,9 @@ import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Project } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { conversation, convState } from '../test-fixtures'
+import { appSettings, conversation, convState } from '../test-fixtures'
 import { OLD_NAMES, SECTIONS } from './ProjectSettings'
 import { APP_SECTIONS, Settings } from './Settings'
 
@@ -24,7 +25,6 @@ const project: Project = {
   turn_token_limit: null,
   max_agents: null,
   continue_steps: 25,
-  longest_command: 10,
   monthly_budget: null,
   measure_command: null,
   after_change: 'check',
@@ -37,28 +37,15 @@ const project: Project = {
   tests_found: {},
   tests_look: null,
   test_commands: {},
-  full_auto_check: 'ask',
-  full_auto_judge: true,
-  judge_words: false,
-  judge_risky: 'refuse',
-  disposable_deletes: false,
   memory_links: [],
   git_commit: false,
   finish_way: null,
   auto_notes: false,
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  hide_secrets: true,
-  canary: true,
-  lead_work: 'delegates',
-  when_away: 'waits',
-  away_minutes: 10,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -86,6 +73,7 @@ function Opened({ folder = project as Project | null }) {
 }
 
 beforeEach(() => {
+  useSettings.setState({ settings: appSettings })
   vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     if (path.endsWith('/map')) throw new Error('no map')
     const read: Record<string, unknown> = {
@@ -131,25 +119,33 @@ test('three levels in a fixed order - This chat › This project › The app - e
   expect(nav().getByRole('button', { name: 'This project' })).toHaveAccessibleDescription('demo · every chat of it')
   expect(nav().getByRole('button', { name: 'The app' })).toHaveAccessibleDescription('every project')
   // ⚙ opens This project; the chat's level shows what it takes from it, read only, with the way up.
-  expect(current()).toEqual(['This project', 'How agents work'])
+  expect(current()).toEqual(['This project', 'When the work is done'])
   await userEvent.click(nav().getByRole('button', { name: 'This chat' }))
   const from = screen.getByRole('region', { name: 'From demo' })
   expect(within(from).queryByRole('combobox')).toBeNull()
   expect(within(from).queryByRole('textbox')).toBeNull()
   await userEvent.click(within(from).getByRole('button', { name: 'Change in This project' }))
-  expect(current()).toEqual(['This project', 'How agents work'])
+  expect(current()).toEqual(['This project', 'Limits and money'])
+  // (and what it takes from the app, every chat's: the way there too - 0.1.11)
+  await userEvent.click(nav().getByRole('button', { name: 'This chat' }))
+  const app = screen.getByRole('region', { name: 'From the app' })
+  expect(within(app).queryByRole('combobox')).toBeNull()
+  await userEvent.click(within(app).getByRole('button', { name: 'Change in The app › How agents work' }))
+  expect(current()).toEqual(['The app', 'How agents work'])
   unmount()
   useApp.setState({ conv: convState({ conversation: { ...conversation, project_id: null } }) })
   render(<Opened folder={null} />)
   expect(levelNames()).toEqual(['This chat', 'The app'])
-  expect(current()).toEqual(['The app', 'Agents'])
+  // (the place asked last, The app's How agents work: a plain chat has it too)
+  expect(current()).toEqual(['The app', 'How agents work'])
 })
 
 test('moving between levels, by a level’s button or a link in another level, keeps the focus: on the level now shown', async () => {
   render(<Opened />)
   nav().getByRole('button', { name: 'The app' }).focus()
   await userEvent.keyboard('{Enter}')
-  expect(current()).toEqual(['The app', 'Agents'])
+  // (it opens on its first section, How agents work)
+  expect(current()).toEqual(['The app', 'How agents work'])
   expect(nav().getByRole('button', { name: 'The app' })).toHaveFocus()
   // (the levels in their order, the keys going up them: This project is just above)
   await userEvent.tab({ shift: true })
@@ -186,26 +182,26 @@ test('each place a link or Ctrl+K asks for lands on its level and its section', 
  */
 const WHERE: [string | RegExp, string][] = [
   ['Page scripts', 'This chat'],
-  ['Who changes the files', 'This project › How agents work'], // # Agents
-  [/^Suggest follow-up tasks after each turn/, 'This project › How agents work'], // # Agents
-  ['Follow-up tasks from', 'This project › How agents work'], // # Agents
+  ['Who changes the files', 'The app › How agents work'], // # Agents
+  [/^Suggest follow-up tasks after each turn/, 'The app › How agents work'], // # Agents
+  ['Follow-up tasks from', 'The app › How agents work'], // # Agents
   ['New chats’ teams', 'Project page'], // # New chats start with; This project › How agents work in 0.1.10
-  ['Name', 'This project › How agents work'], // # Slash commands, under More
-  [/^Full auto’s judge/, 'This project › When you’re asked'], // # Asking and away
-  ['When the judge finds a command risky', 'This project › When you’re asked'], // # Asking and away
-  [/^It also lets a delete or a push run/, 'This project › When you’re asked'], // # Asking and away
-  ['When you’re away', 'This project › When you’re asked'], // # Asking and away
-  ['Minutes before the Orchestrator answers', 'This project › When you’re asked'], // # Asking and away
-  ['Opening a sub-agent', 'This project › When you’re asked'], // # Asking and away
-  [/^Agents may delete what is disposable/, 'This project › When you’re asked'], // # Asking and away, under More
+  ['Name', 'The app › How agents work'], // # Slash commands, under More
+  [/^Full auto’s judge/, 'The app › When you’re asked'], // # Asking and away
+  ['When the judge finds a command risky', 'The app › When you’re asked'], // # Asking and away
+  [/^It also lets a delete or a push run/, 'The app › When you’re asked'], // # Asking and away
+  ['When you’re away', 'The app › When you’re asked'], // # Asking and away
+  ['Minutes before the Orchestrator answers', 'The app › When you’re asked'], // # Asking and away
+  ['Opening a sub-agent', 'The app › When you’re asked'], // # Asking and away
+  [/^Agents may delete what is disposable/, 'The app › When you’re asked'], // # Asking and away, under More
   [/^This machine/, 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
   [/^Docker container/, 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
   ['Image', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
   ['Allow network access', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
-  ['Longest command (minutes)', 'This project › When you’re asked'], // # Commands and secrets, under More
-  [/^Hide secret files from commands/, 'This project › When you’re asked'], // # Commands and secrets, under More
+  ['Longest command (minutes)', 'The app › When you’re asked'], // # Commands and secrets, under More
+  [/^Hide secret files from commands/, 'The app › When you’re asked'], // # Commands and secrets, under More
   ['Secret variables commands may see', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
-  [/^Planted test key/, 'This project › When you’re asked'], // # Commands and secrets, under More
+  [/^Planted test key/, 'The app › When you’re asked'], // # Commands and secrets, under More
   ['After a change', 'This project › When the work is done'], // # Checks and git
   ['Fix rounds', 'This project › When the work is done'], // # Checks and git
   [/^Then a stronger model/, 'This project › When the work is done'], // # Checks and git

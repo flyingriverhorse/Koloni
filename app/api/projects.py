@@ -16,7 +16,6 @@ from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, 
 from app.api.teams import chat_rows
 from app.checked import test_found
 from app.db.models import (
-    FOLLOWED,
     SPAWN,
     Agent,
     AllowedCommand,
@@ -57,7 +56,7 @@ from app.shapes.schemas import (
     SharedFileOut,
     SharedPathIn,
 )
-from app.shapes.serialize import allowed_command_out, allowed_web_out, tell_chats
+from app.shapes.serialize import allowed_command_out, allowed_web_out
 from app.teams import handoff
 from app.toolbox import diagram, git_issues, web
 from app.workspace import (
@@ -232,7 +231,7 @@ def project_sites(project_id: str, session: Session = Depends(get_session)):
 
 @router.get("/{project_id}/allowed", response_model=list[ChatRulesOut])
 def project_allowed(project_id: str, session: Session = Depends(get_session)):
-    """What runs without asking in each chat of the project (tek-ev: Settings › This project): its
+    """What runs without asking in each chat of the project (the Project page, 0.1.11): its
     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
     The sites, the project's, are `/sites`."""
@@ -364,7 +363,7 @@ def project_git(project_id: str, session: Session = Depends(get_session)):
 
 @router.get("/{project_id}/pull-request", dependencies=[Depends(require_origin)])
 def pull_request_ready(project_id: str, session: Session = Depends(get_session)) -> dict:
-    """D2, for Settings › This project: whether a finished branch can go as a pull request - null -
+    """D2, for the Project page: whether a finished branch can go as a pull request - null -
     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push."""
     return {"why_not": git.pr_ready(Path(_project(session, project_id).root_path))[1]}
 
@@ -688,19 +687,7 @@ def _change_switches(project: Project, body: ProjectPatch, spends: set[str]) -> 
         "search_agy",
         "notify_desktop",
         "auto_notes",
-        "suggest_tasks",
-        "suggest_tier",
-        "hide_secrets",
-        "canary",
-        "lead_work",
         "continue_steps",
-        "longest_command",
-        "when_away",
-        "away_minutes",
-        "full_auto_judge",
-        "judge_words",
-        "judge_risky",
-        "disposable_deletes",
         "after_change",
         "stronger_model",
         *SPAWN,
@@ -775,21 +762,9 @@ async def patch_project(
         "git_commit",
         "finish_way",
         "auto_notes",
-        "suggest_tasks",
-        "suggest_tier",
-        "hide_secrets",
         "pass_env",
-        "canary",
-        "lead_work",
         "continue_steps",
-        "longest_command",
         "memory_links",
-        "when_away",
-        "away_minutes",
-        "full_auto_judge",
-        "judge_words",
-        "judge_risky",
-        "disposable_deletes",
         "after_change",
         "fix_rounds",
         "stronger_model",
@@ -819,14 +794,12 @@ async def patch_project(
         # that checks or scores an agent's work (KOLONİ runs it), whether what is taken may be
         # committed (it writes into the user's repository), and whether a model is asked
         # after every turn what the turn found, or after every sub-agent's report what the
-        # record shows of it (requests KOLONİ makes and the user pays). And so is what of
-        # its secrets its commands see: a command must not hand itself one, nor take away the
-        # test key planted to catch one sent out (101). And whether a new
-        # chat's Lead writes files itself, or answers for the user while they are away (a
-        # request of their plan, K-cli-vekil), or what KOLONİ checks after a change (it runs the
-        # tests, and may ask a model).
-        # And so are its chats' sub-agent settings and what their discussions spend,
-        # and which deletes go without a card.
+        # record shows of it (requests KOLONİ makes and the user pays). And so is which of
+        # its secret variables its commands see: a command must not hand itself one. And what
+        # KOLONİ checks after a change (it runs the tests, and may ask a model). And so are its
+        # chats' sub-agent limits and what their discussions spend. (Who changes the files,
+        # who answers while you are away, the judge, the deletes that go without a card and
+        # the secret files: the app's, `PATCH /api/settings`, which refuses all but that page.)
         require_own_origin(request)
     _change_teams_and_folders(session, request, project, body)
     await _change_commands(project, body)
@@ -854,8 +827,6 @@ async def patch_project(
     session.commit()
     if crowded:
         request.app.state.runner.let_in()  # there may be room now for agents that wait
-    if {*FOLLOWED, "lead_work"} & body.model_fields_set:
-        tell_chats(session, request.app.state.bus, project.id)
     if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
         announce(
             request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"

@@ -121,7 +121,7 @@ async def allow_host(
 async def add_site(
     project_id: str, body: AllowedHostIn, request: Request, session: Session = Depends(get_session)
 ):
-    """A site the project's agents' browsers open, added on Settings › This project as "Allow this
+    """A site the project's agents' browsers open, added on the Project page as "Allow this
     site" on a card adds it; `kind` is not read (a site)."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")

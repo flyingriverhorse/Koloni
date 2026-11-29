@@ -90,9 +90,6 @@ class Project(Base):
     # K-devam-butce: the steps a stopped agent gets on top when it is told to go on with none
     # left - by the user's Continue on its card, or the Lead's call at Full auto.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take here, in
-    # minutes (10 to 60): their time limit's ceiling (`command_runner.longest_seconds`).
-    longest_command: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     # What this calendar month's turns may cost at the user's prices, in their currency
     # (`app.api.usage.month_spend`). None: no budget.
     monthly_budget: Mapped[float | None] = mapped_column(Float, default=None)
@@ -112,11 +109,6 @@ class Project(Base):
     # a request KOLONİ makes itself, and at most three notes in the journal
     # (`AgentRunner._note_what_it_found`). Off until the user says so.
     auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Whether the Scout proposes at most three follow-up tasks after a watched turn that
-    # did something (`AgentRunner._propose_tasks`), asked of the first model of `suggest_tier`.
-    # On by default (the user, 6 Nov).
-    suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
     # The titles of the Scout's proposals the user turned down, the latest: not
     # proposed again (`backlog.TURNED_DOWN`).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
@@ -146,25 +138,12 @@ class Project(Base):
     # above, and the local day it last went (sent once a day; slice 56). None: never.
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
-    # Whether its commands see its secret files (.env, keys) as denied or empty: in Copilot's
-    # sandbox and in Docker (slices 104, 105). On until the user turns it off.
-    hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # The secret variables its commands are given all the same, by name, comma-separated
     # (slice 103: every other one is held back). None: none.
     pass_env: Mapped[str | None] = mapped_column(Text, default=None)
-    # 101: whether each turn's commands get a made-up key no agent is told of; sent out, it
-    # stops the turn. On until the user turns it off.
-    canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Its chats' sub-agent settings (tek-ev, the user 6 Nov: Settings › This project), read for
-    # every chat of it, old ones too (`settings_of`): named as a chat's own, kept unused.
-    # Who changes the files.
-    lead_work: Mapped[str] = mapped_column(
-        String(9), default="delegates", server_default="delegates"
-    )
-    # K-cli-vekil: who answers while the user is away, and after how many minutes.
-    when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
-    away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
-    spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
+    # Its chats' sub-agent limits (tek-ev, the user 6 Nov), read for every chat of it, old ones too
+    # (`settings_of`). Who changes the files, when a sub-agent asks and who answers while you
+    # are away are the app's since 0.1.11 (`app.db.settings_models`).
     spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
     spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
@@ -204,16 +183,6 @@ class Project(Base):
     # ... and the one read-only look for one by the project's Fast-tier model ({"at", "map",
     # "said"}); None: not yet. Looked again only where the project's marker files changed.
     tests_look: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # K-yargic's old choice, "ask" / "judge" - a carrier only since 0.1.9 §8 (`judge.words_on`).
-    full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
-    # Full auto's judge (`RiskJudgeMixin`), its box for words (§8), its "risky" refused or asked.
-    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
-    # Coordination §4: whether agents delete what KOLONİ checked is disposable (a build or cache
-    # folder, a clean worktree, a merged branch) without a card, at Auto-edit and Full auto in a
-    # watched turn. The user's own setting, off until they allow it.
-    disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     @property
     def after_change_from_off(self) -> bool:
@@ -231,10 +200,8 @@ class Conversation(Base):
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
     # ask: confirm edits and commands; auto_edit: only commands; full_auto: nothing.
     permission_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
-    # Sub-agents: when opening one asks first, and how far the tree may grow in a turn.
-    # These, `lead_work`, `when_away` and `away_minutes` are read from its project
-    # since tek-ev (`settings_of`); a plain chat's are read here.
-    spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
+    # Sub-agents: how far the tree may grow in a turn - read from its project since tek-ev
+    # (`settings_of`); a plain chat's are read here, and nothing changes them (0.1.11).
     spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
     # How many agents of a turn may be at work at the same time.
@@ -260,17 +227,6 @@ class Conversation(Base):
     # K-39-betik: a page of this chat shown in the Workspace runs its scripts without asking -
     # the user's "Always run in this chat"; off, each page asks.
     page_scripts: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Who changes the files (slice 48, K-devret): "delegates" - the Lead is not given the tools
-    # that write files and hands every change to a sub-agent; "decides" - it makes a small
-    # change itself and hands bigger work on; "itself". A new chat starts with its folder's.
-    lead_work: Mapped[str] = mapped_column(
-        String(9), default="delegates", server_default="delegates"
-    )
-    # While the user is away (K-vekil-karar): "waits" - every question waits for them - or
-    # "lead": the Lead answers what it safely can, once a question has waited `away_minutes`
-    # (at once while the folder's night runs). A plain chat's stays "waits": it cannot change it.
-    when_away: Mapped[str] = mapped_column(String(5), default="waits", server_default="waits")
-    away_minutes: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     # The Lead's reasoning level in this conversation ("low" ... "max"); None: its role's.
     lead_effort: Mapped[str | None] = mapped_column(String(8), default=None)
     # Folders outside the project this conversation also works in: its folder's at its
@@ -293,41 +249,23 @@ class Conversation(Base):
     archived_at: Mapped[datetime | None] = mapped_column(default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)  # its page last had it on screen
 
-    # Slice 48's switch, as the API still says it: on is "delegates".
-    @property
-    def lead_hands_code(self) -> bool:
-        return self.lead_work == "delegates"
-
 
 def project_of(session, conversation: Conversation) -> Project | None:
     """The folder a conversation works in; None for a plain chat."""
     return session.get(Project, conversation.project_id) if conversation.project_id else None
 
 
-# What of a chat is read from its folder (`settings_of`); and `lead_work` (`lead_work_of`).
-SPAWN = ("spawn_approval", "spawn_max_depth", "spawn_max_agents", "spawn_max_parallel")
-FOLLOWED = (
-    *SPAWN,
-    "discussion_budget",
-    "when_away",
-    "away_minutes",
-)
+# A turn's sub-agent limits a project sets (`settings_of`), `discussion_budget` beside them.
+SPAWN = ("spawn_max_depth", "spawn_max_agents", "spawn_max_parallel")
 
 
 def settings_of(session, conversation: Conversation) -> Project | Conversation:
-    """Where a chat's sub-agent settings are read - `spawn_*`, `discussion_budget`,
-    `when_away`, `away_minutes` (tek-ev, the user 6 Nov): its project's, for every
-    chat of it, old ones too. Who changes the files is `lead_work_of`.
-    shortcut: a plain chat reads its own row - the defaults, as nothing in the app changes them
-    since the chat's Sub-agents panel went; give plain chats settings of their own if missed."""
+    """Where a chat's sub-agent limits are read - `spawn_max_*`, `discussion_budget` (tek-ev, the
+    user 6 Nov): its project's, for every chat of it, old ones too. Who changes the files, when
+    a sub-agent asks and who answers while you are away are the app's (`app_settings`).
+    shortcut: a plain chat reads its own row - the defaults, as nothing in the app changes them;
+    slice 3 of Settings in one place makes them the app's."""
     return project_of(session, conversation) or conversation
-
-
-def lead_work_of(session, conversation: Conversation) -> str:
-    """Who changes the files in a chat: its project's (`settings_of`) - a To-do task's turn
-    and a night's job too."""
-    project = project_of(session, conversation)
-    return conversation.lead_work if project is None else project.lead_work
 
 
 def new_chat(session, project: Project | None) -> Conversation:

@@ -87,6 +87,7 @@ from app.api import (
     web_requests,
 )
 from app.api import git as source_control
+from app.api import settings as settings_api  # (`settings` is create_app's)
 from app.api.deps import carries_key, require_own_origin
 from app.config import Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider, now
@@ -539,6 +540,7 @@ def create_app(
     app.include_router(judge.advisor_router)  # (0.1.11: the Advisor model)
     app.include_router(decisions.noted_router)  # (0.1.11: OK and Change on a noted decision)
     app.include_router(source_control.router)  # (0.1.11: Source Control)
+    app.include_router(settings_api.router)  # (0.1.11: the app's settings, slice 2)
     app.include_router(opening)
     # Python reads these from Windows' registry, which some installers set to text/plain:
     # the page's modules were refused and it stayed blank (`views.TYPES` says the same).

@@ -198,7 +198,7 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
         client, project_dir, (web, at_once(client, "Everyone at once", SEVEN, end="report"))
     )
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["spawn_max_agents"] == 6
+    assert client.get("/api/projects").json()[0]["spawn_max_agents"] == 6
     calls = by_call(snap)
     assert [status for status, _ in calls[:7]] == ["succeeded"] * 7
     # (The recipe is at its end by then: nothing more is opened for it.)

@@ -119,7 +119,7 @@ def begin(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     old_choice(client, pid, check, words)
     if risky is not None:
-        patched = client.patch(f"/api/projects/{pid}", json={"judge_risky": risky}, headers=OWN)
+        patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
         assert patched.status_code == 200, patched.text
     if rules is not None:
         assert (
@@ -151,12 +151,12 @@ def old_choice(client, pid, check, words=None):
     """The project's check of the user's words as a KOLONİ before 0.1.9 left it (§8: the API
     writes `full_auto_check` no more) - "judge": the judge's box on too, as migration 0185 sets
     it (`words`: the box as given)."""
-    from app.db.models import Project
+    from app.db.settings_models import app_settings
 
     with client.app.state.session_factory() as session:
-        project = session.get_one(Project, pid)
-        project.full_auto_check = check
-        project.judge_words = check == "judge" if words is None else words
+        own = app_settings(session)
+        own.full_auto_check = check
+        own.judge_words = check == "judge" if words is None else words
         session.commit()
 
 
@@ -171,20 +171,21 @@ def carded(client, cid, run_id, wait_run):
 def test_a_project_asks_as_before_until_the_user_turns_the_check_on(client, project_dir):
     # (§8: the old choice is read, never written - the judge's box is the switch now)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    got = client.get(f"/api/projects/{pid}").json()
+    got = client.get("/api/settings").json()
     assert (got["full_auto_check"], got["full_auto_judge"], got["judge_words"]) == (
         "ask",
         True,
         False,
     )
-    assert client.patch(f"/api/projects/{pid}", json={"judge_words": True}).status_code == 403
-    sent = client.patch(
-        f"/api/projects/{pid}", json={"full_auto_check": "judge", "judge_words": True}, headers=OWN
-    )
+    assert client.patch("/api/settings", json={"judge_words": True}).status_code == 403
+    # (the old choice is the app's to read, never to write: refused, nothing changed)
+    both = {"full_auto_check": "judge", "judge_words": True}
+    assert client.patch("/api/settings", json=both, headers=OWN).status_code == 422
+    sent = client.patch("/api/settings", json={"judge_words": True}, headers=OWN)
     assert sent.status_code == 200, sent.text
     assert (sent.json()["full_auto_check"], sent.json()["judge_words"]) == ("ask", True)
     old_choice(client, pid, "judge")
-    assert client.get(f"/api/projects/{pid}").json()["full_auto_check"] == "judge"
+    assert client.get("/api/settings").json()["full_auto_check"] == "judge"
     assert not {"full_auto_check", "judge_words"} & set(koloni.SETTINGS)
 
 
@@ -354,8 +355,7 @@ def test_the_check_of_your_words_runs_only_under_the_judge_its_box_and_a_measure
     client, _lead, judge, executor = judging(
         [cmd("rm -rf build"), text("done")], [verdict_line("run", RULE)], [Script([])]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    sent = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": judge_on}, headers=OWN)
+    sent = client.patch("/api/settings", json={"full_auto_judge": judge_on}, headers=OWN)
     assert sent.status_code == 200, sent.text
     _, cid, run_id = begin(client, project_dir, "tidy up", check=check, words=words, rules=RULE)
     if runs:
@@ -937,7 +937,7 @@ def left(client, pid, cid, change):
         )
         if change == "level"
         else client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"judge_words" if change == "setting" else "full_auto_judge": False},
             headers=OWN,
         )

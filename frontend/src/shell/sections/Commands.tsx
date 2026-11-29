@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import type { Project } from '../../api/types'
+import type { AppSettings, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Marked, part, Row, sent, within } from './part'
+import { fromOf, Marked, part, Row, sent, useField, within } from './part'
 import { USUAL } from './usual'
 
 /** Where commands run, as this machine says it: which shell, and what 5.1 costs (K-pwsh; B-324: its Set-Content writes a BOM). */
@@ -20,12 +20,12 @@ export interface Where {
   shellNote?: string | null
 }
 
-/** This project › When you’re asked › More (0.1.10; Commands and secrets before): how long a command may take, and
- *  what of your secret files commands see - each sent only when changed. `now`: as typed, for the section's sentence.
- *  (Where commands run, and the secret variables they may see, are the Project page's since 0.1.11.) */
-export function useCommands(project: Project) {
-  const longest = useLongest(project)
-  const secrets = useSecrets(project)
+/** The app › When you’re asked › More (0.1.11; This project's in 0.1.10, Commands and secrets before): how long a
+ *  command may take, and what of your secret files commands see - each sent only when changed. `now`: as typed, for
+ *  the section's sentence. (Where commands run, and the secret variables they may see, are the Project page's.) */
+export function useCommands(settings: AppSettings) {
+  const longest = useLongest(settings)
+  const secrets = useSecrets(settings)
   return {
     patch: { ...longest.patch, ...secrets.patch },
     valid: longest.valid,
@@ -56,11 +56,10 @@ export function useProjectCommands(project: Project, where: Where) {
   )
 }
 
-/** 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take here - 10 to 60 minutes. */
-function useLongest(project: Project) {
-  // (A server older than the page has no such field yet: its default, 10.)
-  const kept = project.longest_command ?? 10
-  const [text, setText] = useState(String(kept))
+/** 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take - 10 to 60 minutes. */
+function useLongest(settings: AppSettings) {
+  const kept = settings.longest_command
+  const [text, setText] = useField(String(kept))
   const value = within(text, 10, 60)
   return {
     patch: sent('longest_command', value, kept),
@@ -175,12 +174,11 @@ function useRunOn(project: Project, where: Where) {
 }
 
 /** What of your secret files commands see, and the planted test key: each sent only when changed. */
-function useSecrets(project: Project) {
-  // (A server older than the page has no such fields yet: their defaults, on, until it is restarted - K-ayar-cokme; 101.)
-  const hidden = project.hide_secrets ?? true
-  const planted = project.canary ?? true
-  const [hideSecrets, setHideSecrets] = useState(hidden)
-  const [canary, setCanary] = useState(planted)
+function useSecrets(settings: AppSettings) {
+  const hidden = settings.hide_secrets
+  const planted = settings.canary
+  const [hideSecrets, setHideSecrets] = useField(hidden)
+  const [canary, setCanary] = useField(planted)
   return {
     now: { hide_secrets: hideSecrets, canary },
     patch: {

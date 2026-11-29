@@ -69,6 +69,8 @@ export const EVENT_TYPES = [
   'notes.offered',
   // What KOLONİ saved of a project changed (its test command, CL-316): the project is read again, for Settings.
   'project.changed',
+  // The app's settings changed (0.1.11): every chat's page takes them, as they are now.
+  'settings.changed',
 ] as const
 
 /**
@@ -87,6 +89,7 @@ const TRANSIENT: ReadonlySet<string> = new Set([
   'notes.offered',
   // (As claims: with an id for the chat's own, without for a site changed in another chat of the project or on its settings.)
   'allowed_web.updated',
+  'settings.changed',
 ])
 
 type OnEvent = (id: number | null, type: string, payload: unknown) => void

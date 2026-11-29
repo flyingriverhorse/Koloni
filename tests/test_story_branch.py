@@ -7,6 +7,7 @@ own, merged at its end as a team's is. No git: no branch, the work in the projec
 
 import pytest
 
+from tests.conftest import set_settings
 from tests.test_agent_writes import write
 from tests.test_backlog import setup
 from tests.test_backlog_auto import until
@@ -22,7 +23,7 @@ OWN = {"Origin": "http://127.0.0.1:8790"}
 
 def chat_at(client, pid, mode="full_auto"):
     """A chat of the project at `mode`, whose Orchestrator writes the files itself."""
-    assert client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}).status_code == 200
+    set_settings(client, lead_work="itself")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     answer = client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
     assert answer.status_code == 200, answer.text
@@ -46,8 +47,7 @@ def two_tasks(make_client, repo, *more, second=None, project=None):
         ]
     )
     pid, (t1, t2) = setup(client, repo, "one", "two")
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **(project or {}))
     s = story(client, pid, "Parser", t1, t2)
     cid = chat_at(client, pid)
     do_in_chat(client, pid, [t1, t2], cid)

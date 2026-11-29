@@ -30,7 +30,25 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
       expect((await request.delete(`/api/knowledge/${one.id}?project_id=${pid}`, { headers: OWN })).ok()).toBe(true)
 }
 
-/** The e2e project's settings, as Settings › This project saves them (tek-ev: a chat follows them, and is refused them). */
+/** The app's settings (0.1.11: How agents work and When you’re asked, every project's and chat's): `PATCH /api/settings`. */
+const APP = new Set([
+  'lead_work',
+  'suggest_tasks',
+  'suggest_tier',
+  'full_auto_judge',
+  'judge_words',
+  'judge_risky',
+  'when_away',
+  'away_minutes',
+  'spawn_approval',
+  'disposable_deletes',
+  'longest_command',
+  'hide_secrets',
+  'canary',
+])
+
+/** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to This project's
+ *  (tek-ev: a chat follows them, and is refused them). */
 export async function setProject(page: Page, data: Record<string, unknown>) {
   const id = await e2eProject(page)
   // (0.1.7: Test before adding is gone - an old `check_command` is the root part's own test command, as the map sets it)
@@ -44,11 +62,16 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
       : await page.request.delete(`/api/projects/${id}/map/test?path=./`, { headers: OWN })
     expect(set.ok()).toBe(true)
   }
-  const saved = await page.request.patch(`/api/projects/${id}`, { data: rest, headers: OWN })
-  expect(saved.ok()).toBe(true)
+  const app = Object.fromEntries(Object.entries(rest).filter(([key]) => APP.has(key)))
+  const own = Object.fromEntries(Object.entries(rest).filter(([key]) => !APP.has(key)))
+  if (Object.keys(app).length)
+    expect((await page.request.patch('/api/settings', { data: app, headers: OWN })).ok()).toBe(true)
+  if (Object.keys(own).length)
+    expect((await page.request.patch(`/api/projects/${id}`, { data: own, headers: OWN })).ok()).toBe(true)
 }
 
-/** A project's sub-agent settings as a new one had them before 0158 (`Project`, 0147): every spec starts with each card waiting. */
+/** The sub-agent settings as a new project had them before 0158 (`Project`, 0147; the app's since 0.1.11, but the limits):
+ *  every spec starts with each card waiting. */
 const SUB_AGENT_DEFAULTS = {
   spawn_approval: 'auto',
   spawn_max_depth: 2,
@@ -178,18 +201,23 @@ export async function voiceSettings(page: Page) {
 }
 
 /** Settings › The app at a section, opened from ⚙ on the rail; what it shows. */
-export async function appSettings(page: Page, section: 'Agents' | 'Voice' | 'Your data') {
+export async function appSettings(
+  page: Page,
+  section: 'How agents work' | 'When you’re asked' | 'Agents' | 'Voice' | 'Your data',
+) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   const levels = page.getByRole('navigation', { name: 'Settings levels' })
   await levels.getByRole('button', { name: 'The app' }).click()
   await levels.getByRole('button', { name: section, exact: true }).click()
+  // (0.1.11: How agents work and When you’re asked are forms of their own, with a Save)
+  if (section === 'How agents work' || section === 'When you’re asked') return page.getByRole('form', { name: section })
   // (The section shown: the others are hidden beside it.)
   return page.locator('.settings-panel:not([hidden]) .role-editor > :not([hidden])')
 }
 
-/** A section of Settings › This project saved, and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page) {
-  const settings = page.getByRole('form', { name: 'Project settings' })
+/** A section of Settings › This project (or of The app's: `form` its name) saved, and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page, form = 'Project settings') {
+  const settings = page.getByRole('form', { name: form })
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.getByRole('button', { name: 'Close settings' }).click()

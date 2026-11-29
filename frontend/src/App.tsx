@@ -50,6 +50,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
+import { loadSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -259,6 +260,7 @@ export function App() {
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()
+    void loadSettings().catch(() => {}) // (0.1.11: the app's How agents work and When you're asked)
     void useApp
       .getState()
       .loadRoles()
@@ -1179,8 +1181,9 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (Asked for at its first section, as ⚙ opens it: over the Project page too, and never a place asked before.)
-        go: () => useApp.getState().askSettings(project ? 'agents' : 'app-agents'),
+        // (At its first section, as ⚙ opens it - This project's, else The app's How agents work: over the Project page too,
+        // and never a place asked before.)
+        go: () => useApp.getState().askSettings(project ? 'checks' : 'agents'),
       },
       ...conversations.map(c => ({
         kind: 'Conversation',

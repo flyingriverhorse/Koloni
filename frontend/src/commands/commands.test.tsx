@@ -2,9 +2,10 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Command, Project } from '../api/types'
+import type { Command } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { command, convState } from '../test-fixtures'
+import { appSettings, command, convState } from '../test-fixtures'
 import { AllowList } from './AllowList'
 import { CommandApproval } from './CommandApproval'
 import { CommandRow } from './CommandRow'
@@ -394,7 +395,7 @@ test('a said record with no action - one from before it was kept - is the plain 
   expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
 })
 
-test('a delete KOLONİ found disposable offers Allow such deletes in this project, until the project allows them', async () => {
+test('a delete KOLONİ found disposable offers Allow such deletes in every project, until the app allows them', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   const asked = command('k', 'r', {
     status: 'proposed',
@@ -403,16 +404,18 @@ test('a delete KOLONİ found disposable offers Allow such deletes in this projec
     danger: 'Deletes files or disks.',
     disposable: { what: 'build folder build', unasked: false },
   })
-  const projectAllows = (allows: boolean) =>
-    useApp.setState({
-      projects: [{ id: 'p', disposable_deletes: allows } as Project],
-      conv: convState({ conversation: { ...convState().conversation, project_id: 'p' } }),
-    })
+  const projectAllows = (allows: boolean) => {
+    useApp.setState({ conv: convState({ conversation: { ...convState().conversation, project_id: 'p' } }) })
+    useSettings.setState({ settings: { ...appSettings, disposable_deletes: allows } })
+  }
   projectAllows(false)
   const { unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Allow such deletes in this project' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Allow such deletes in every project' }))
   expect(onDecide).toHaveBeenCalledWith('disposable')
-  expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toBeInTheDocument()
+  // (it says what it turns on: every project's, and where it is turned off)
+  expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toHaveTextContent(
+    /Allow such deletes in every project runs this one, and from now on, in every project, .* Settings › The app › When you’re asked \(under More\) turns it off\./,
+  )
   unmount()
   projectAllows(true)
   render(<CommandApproval command={asked} onDecide={onDecide} />)
@@ -425,12 +428,12 @@ test('a delete KOLONİ found disposable offers Allow such deletes in this projec
   expect(screen.getByText('This command is asked every time.')).toBeInTheDocument()
 })
 
-test('Allow such deletes is sent as the approval’s own word, and the projects are read again', async () => {
+test('Allow such deletes is sent as the approval’s own word, and the app’s settings are read again', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
   const get = vi.spyOn(api, 'get').mockResolvedValue([] as never)
   await useApp.getState().decideCommand('k', 'disposable')
   expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: false, disposable: true })
-  expect(get).toHaveBeenCalledWith('/projects')
+  expect(get).toHaveBeenCalledWith('/settings')
   await useApp.getState().decideCommand('k', 'once')
   expect(post).toHaveBeenLastCalledWith('/commands/k/approve', { remember: false, disposable: false })
   post.mockRestore()

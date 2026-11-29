@@ -198,7 +198,7 @@ class DockerExecutor:
 
     def __init__(self, root: Path, image: str, network: bool, empty: Path | None = None):
         """`empty`: where the empty file and folder put over its secrets are; None: the
-        project lets its commands see them (`Project.hide_secrets`)."""
+        app lets commands see them (`AppSettings.hide_secrets`)."""
         self._root, self._image, self._network, self._empty = root, image, network, empty
 
     async def start(

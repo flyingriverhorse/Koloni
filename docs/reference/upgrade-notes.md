@@ -20,13 +20,53 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.11
 
-At its first start the database is upgraded by two migrations, 0197 and 0198, after KOLONİ copies it to
-`runtime/data/backups/`. Neither deletes anything of yours.
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+None deletes anything of yours: 0200 moves fourteen settings from each project to the app, as below.
 
 | Migration | What it does to your data |
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
+| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
+
+- **How agents work and When you're asked are the same in every project.** Who changes the files, the
+  follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
+  you're away, Opening a sub-agent, the disposable deletes, Longest command, Hide secret files and the planted
+  test key are the app's now: Settings › The app, one set for every project and every chat. Where your projects
+  agreed, nothing changes. Where they differed, the upgrade kept:
+  - of what protects you, the protective value: Full auto's judge **on** if any project had it on (what that
+    changes where a project had it off is below); its box for your words **off** if any had it off (and counted off
+    where a project had the judge off); **Agents may delete what is disposable without asking** on only if
+    every project had it on; **Hide secret files** and **Planted test key** on if any had them on; **Who
+    changes the files**: Orchestrator delegates > decides > does it itself; **Opening a sub-agent**: Always ask >
+    Ask when it matters > Never ask; **When you're away**: Everything waits for you if any project waited;
+  - of the minutes (When you're away's, Longest command), the largest;
+  - of a preference (the follow-up tasks and their tier, When the judge finds a command risky), the value you
+    had set over the default - from the project you used last where you had set different ones.
+
+  KOLONİ shows nothing of this in the app - Settings shows the one set as it is now, not which project had which
+  value before - so this page is where it is written. See [Settings](../settings.md#one-set-for-every-project-0111).
+- **The card's Allow such deletes, and the level menu's judge, change every project.** The card of a disposable
+  delete says **Allow such deletes in every project**; the judge's switch under the levels says "On or off, in
+  every project."
+- **A chat with no folder follows the app.** Until now it always waited for you while you were away, and its
+  sub-agents used KOLONİ's defaults. Now it follows The app's When you're away and Opening a sub-agent: with The
+  Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
+  after 5 minutes too (a chat with no folder has no file or command tool), and may open a sub-agent on its role's
+  own model in your place - a CLI's plan or a paid API alike. A chat with no folder is in no project's monthly
+  budget: nothing there stops it at a budget, only at a provider's own limit.
+- **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
+  watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
+  (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name
+  (`Stop-Process -Name vite`) and a plain push of your feature branch go to the judge: its **fine** runs them with no
+  card. Ask, Auto-edit, a To-do task's turn and a job while you're away keep the card; of the other commands that
+  ran unasked there at Full auto, those the judge looks at now go to it first. To have those cards back,
+  turn **Full auto's judge** off in Settings › The app › When you're asked (in every project).
+- **Where a project had the judge off, a night's push may go on your words.** With the judge on in every
+  project, a night's job's push no longer always waits for the morning there: once your Judge model's
+  measurement for that question has passed, it may go on what you wrote (see [While you're away](../automation/overnight.md)).
+- **A project made after the upgrade starts at the app's settings**, not at a new project's old defaults:
+  every project you add follows the one set.
 
 - **The Orchestrator adds preferences from your words.** **New preferences from your words** (Settings ›
   The app › Agents) starts at **Add them, tell me**: a plain rule you state ("from now on write commits
@@ -250,8 +290,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   [What KOLONİ checked](../use/checked.md#what-each-line-means).
 - **Kept working copies** are now listed in Settings › The app › [Your data](../settings.md#your-data). A
   trigger over its budget kept one at each run: discard what you no longer need.
-- **Longest command**: every project keeps 10 minutes. Raise it in Settings › This project ›
-  [When you're asked › More](../settings.md#commands-and-secrets) (Commands and secrets before 0.1.10) where your tests or a build take longer.
+- **Longest command**: every project keeps 10 minutes. Raise it in Settings › The app ›
+  [When you're asked](../settings.md#commands-and-secrets) (This project › When you're asked › More in 0.1.10) where your tests or a build take longer.
 - **Qoder** is no longer run. A Qoder provider is kept, switched off for good, with its settings; its card
   says "no longer supported". If Qoder was your default provider (the first on the Models page), make
   another provider the default or delete Qoder: until then the chats, triggers and To-do turns that run on

@@ -1,8 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Budget, Project } from '../api/types'
-import { useAgents } from './sections/Agents'
-import { type AskedFor, useAsking } from './sections/Asked'
+import { type AskedFor } from './sections/Asked'
 import { useChecks } from './sections/Checks'
 import { useLimits } from './sections/Limits'
 import { useMemoryWeb } from './sections/MemoryWeb'
@@ -11,24 +10,18 @@ import { type Part, SaveBar } from './sections/part'
 import { changes } from './sections/usual'
 
 export { Row } from './sections/part'
-export { LEAD_WORK } from './sections/Agents'
 
 export interface ProjectSettingsValues {
   /** Where commands run: the three are sent together, and only by the Commands section's Save. */
   exec_location?: Project['exec_location']
   docker_image?: string | null
   docker_network?: boolean
-  /** Whether commands see secret files as denied or empty, and the secret variables they are given all the same: each sent only when changed, with the three above. */
-  hide_secrets?: boolean
+  /** The secret variables commands are given all the same: sent only when changed, with the three above. */
   pass_env?: string
-  /** 0.1.8: the longest a command (KOLONİ's own test runs too) may take, 10 to 60 minutes. Sent only when changed. */
-  longest_command?: number
   /** The most agents at work at once in all the project's conversations; null: no limit. Sent only when changed. */
   max_agents?: number | null
   /** K-devam-butce: the steps a stopped agent gets on top when told to go on with none left. Sent only when changed. */
   continue_steps?: number
-  /** 101: whether each turn's commands get a planted test key that stops the turn if sent out. Sent only when changed. */
-  canary?: boolean
   /** The web settings: each is sent only when it was changed. Empty: none. */
   search_url?: string
   search_order?: Project['search_order']
@@ -56,22 +49,8 @@ export interface ProjectSettingsValues {
   git_commit?: boolean
   /** K-dal-takim D2: how a team's finished branch reaches yours - merged here, or as a pull request. Sent only when changed. */
   finish_way?: 'merge' | 'pull_request'
-  /** Whether the Scout suggests follow-up tasks after each turn, and from which tier. Sent only when changed. */
-  suggest_tasks?: boolean
-  suggest_tier?: Project['suggest_tier']
-  /** tek-ev: every chat's sub-agent settings, the project's. Each sent only when changed. */
-  lead_work?: Project['lead_work']
-  when_away?: Project['when_away']
-  away_minutes?: number
-  spawn_approval?: Project['spawn_approval']
-  /** 0.1.9: whether Full auto's judge looks at each command the list does not stop. Sent only when changed. */
-  full_auto_judge?: boolean
-  /** §8: whether it also lets a harmful-looking command a line of yours names run. Sent only when changed. */
-  judge_words?: boolean
-  /** What it does with a command it finds risky: refused, its agent goes on, or a card. Sent only when changed. */
-  judge_risky?: Project['judge_risky']
-  /** Coordination §4: whether a delete KOLONİ checks is disposable goes without a card. Sent only when changed. */
-  disposable_deletes?: boolean
+  /** tek-ev: every chat's sub-agent limits, the project's. Each sent only when changed. (Who changes the files, the
+   *  judge, while you're away and the rest of How agents work and When you're asked are the app's since 0.1.11.) */
   spawn_max_depth?: number
   spawn_max_agents?: number
   spawn_max_parallel?: number
@@ -113,12 +92,11 @@ export const LANGUAGES = ['Auto', 'English', 'Türkçe', 'Deutsch', 'Español', 
 /** Said once, by the save that put a setting or the rules into the folder’s .koloni/ (slice 86c). */
 export const KEPT_IN_FOLDER = 'Saved in .koloni/ in this folder (kept in git)'
 
-export type Section = 'agents' | 'asking' | 'checks' | 'limits' | 'memory' | 'notifications'
+export type Section = 'checks' | 'limits' | 'memory' | 'notifications'
 
-/** This project's sections (0.1.10: by job, and fewer), in order. (0.1.11: This folder is the Project page.) */
+/** This project's sections (0.1.10: by job, and fewer), in order. (0.1.11: This folder is the Project page; How agents
+ *  work and When you're asked are The app's.) */
 export const SECTIONS: [Section, string][] = [
-  ['agents', 'How agents work'],
-  ['asking', 'When you’re asked'],
   ['checks', 'When the work is done'],
   ['limits', 'Limits and money'],
   ['memory', 'Memory and web'],
@@ -131,8 +109,6 @@ export const SECTIONS: [Section, string][] = [
  * where commands run are places of the Project page: `PAGE_PLACES`; what is left of Commands and secrets is here.)
  */
 const MOVED = {
-  'own-commands': ['agents', 'more', 'Slash commands'],
-  commands: ['asking', 'more', 'Commands and secrets'],
   'more-limits': ['limits', 'more', ''],
 } as const satisfies Record<string, [Section, AskedFor['what'], string]>
 
@@ -141,8 +117,6 @@ export type ProjectPlace = Section | keyof typeof MOVED
 
 /** A section's names before 0.1.10, which Ctrl+K still finds it by. */
 export const OLD_NAMES: Partial<Record<Section, string[]>> = {
-  agents: ['Agents', MOVED['own-commands'][2]],
-  asking: ['Asking and away', MOVED.commands[2]],
   checks: ['Checks and git'],
 }
 
@@ -180,7 +154,7 @@ export function ProjectSettings({
   toApp,
   taken,
 }: Props) {
-  const [first, firstOpening] = picked ? opened(picked) : (['agents', undefined] as const)
+  const [first, firstOpening] = picked ? opened(picked) : (['checks', undefined] as const)
   const [section, setSection] = useState<Section>(first)
   const [opening, setOpening] = useState<Opening | undefined>(firstOpening)
   const [asked, setAsked] = useState(picked?.n)
@@ -195,8 +169,6 @@ export function ProjectSettings({
     opening?.section === at && opening.what === what ? opening.n : undefined
   // (Every section's, each time: what is typed in one stays while another is shown.)
   const parts: Record<Section, Part> = {
-    agents: useAgents(project, opens('agents', 'more')),
-    asking: useAsking(project, opens('asking', 'more')),
     checks: useChecks(project),
     limits: useLimits(project, spend, toApp, opens('limits', 'more')),
     memory: useMemoryWeb(project),

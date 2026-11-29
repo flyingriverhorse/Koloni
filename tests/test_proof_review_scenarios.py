@@ -14,6 +14,7 @@ from app.checked import proof
 from app.db.models import Role
 from app.judge import injection
 from app.llm.model_client import StepResult, ToolCallRequest
+from tests.conftest import set_settings
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -501,7 +502,7 @@ def teams_chat(client, root, *names, lead_off=False, **project):
             == 200
         )
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json=project, headers=OWN).status_code == 200
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(

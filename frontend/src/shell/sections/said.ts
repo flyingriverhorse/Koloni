@@ -1,4 +1,4 @@
-import type { Budget, JudgeOut, Project, Storage } from '../../api/types'
+import type { AppSettings, Budget, JudgeOut, Project, Storage } from '../../api/types'
 import type { VoiceSettings } from '../../voice/voice'
 import { USUAL } from './usual'
 import { UNENFORCED, unenforced } from '../../usage/budgetText'
@@ -9,30 +9,32 @@ import { UNENFORCED, unenforced } from '../../usage/budgetText'
  * whose value is not known is left out, never guessed.
  */
 type Now<K extends keyof Project> = Pick<Project, K>
+/** The same, of the app's settings (0.1.11): How agents work's and When you're asked's. */
+type AppNow<K extends keyof AppSettings> = Pick<AppSettings, K>
 
 export const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-const LEAD: Record<Project['lead_work'], string> = {
+const LEAD: Record<AppSettings['lead_work'], string> = {
   delegates: 'The Orchestrator plans, asks and checks; sub-agents change the files.',
   decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
   itself: 'The Orchestrator changes the files itself.',
 }
-/** This project › How agents work. (What a new chat starts with is the Project page's since 0.1.11.) */
-export function agentsSaid(now: Now<'lead_work' | 'suggest_tasks' | 'suggest_tier'>) {
+/** The app › How agents work (0.1.11). (What a new chat starts with is the Project page's.) */
+export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'>) {
   const scout = now.suggest_tasks
     ? `After each turn the Scout suggests follow-up tasks, from the ${now.suggest_tier} tier.`
     : 'No follow-up tasks are suggested.'
   return `${LEAD[now.lead_work] ?? ''} ${scout}`
 }
 
-const SPAWN: Record<Project['spawn_approval'], string> = {
+const SPAWN: Record<AppSettings['spawn_approval'], string> = {
   auto: 'Opening a sub-agent asks you when it matters.',
   always: 'Every sub-agent asks you before it opens.',
   never: 'Sub-agents open without asking.',
 }
 
 /** What When you’re asked folds under More, as it stands. */
-export type Folded = Pick<Project, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'>
+export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'>
 
 /** What of When you’re asked's More is not its default, in words: its sentence says it, and More's button - so a
  *  folded value that lets more run, or shows more, is never unsaid. */
@@ -45,9 +47,9 @@ export function askedMore(now: Folded): string[] {
   ].filter((one): one is string => typeof one === 'string')
 }
 
-/** This project › When you’re asked. */
+/** The app › When you’re asked (0.1.11). */
 export function askedSaid(
-  now: Now<'full_auto_judge' | 'judge_risky' | 'judge_words' | 'when_away' | 'away_minutes' | 'spawn_approval'> & {
+  now: AppNow<'full_auto_judge' | 'judge_risky' | 'judge_words' | 'when_away' | 'away_minutes' | 'spawn_approval'> & {
     /** No model can be asked for the judge now (`/api/judge`'s `now` null). */
     no_judge?: boolean
     /** What of More is not its default (`askedMore`). */

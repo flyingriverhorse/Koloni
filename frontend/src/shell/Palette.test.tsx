@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { Palette } from './Palette'
 import { resetStoreForTests } from '../state/store'
-import { conversation, projectMemory, run } from '../test-fixtures'
+import { appSettings, conversation, projectMemory, run } from '../test-fixtures'
 
 // Ctrl+K and the first steps, in the app as it is put together (slice 38f-1).
 
@@ -131,6 +131,7 @@ beforeEach(() => {
   )
   answers = {
     '/api/projects': [project],
+    '/api/settings': appSettings,
     '/api/health': health,
     '/api/roles': [role('r1', 'Reviewer'), role('r2', 'Documenter')],
     '/api/conversations': [listed('c1', 'Fix the login'), listed('c2', 'Tidy the docs')],
@@ -289,7 +290,8 @@ test('a section of the settings picked over a page picked before leaves that pag
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
-  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
+  // (0.1.11: This project's first section; How agents work is The app's)
+  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeInTheDocument()
 })
 
 test('0.1.10: a section is found by its new name, and by a name it had before - listed by its new one', async () => {
@@ -366,7 +368,7 @@ test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Sett
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeVisible()
 })
 
 test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings on its first section', async () => {
@@ -383,7 +385,7 @@ test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeVisible()
 })
 
 test('“Search in messages” opens the memory’s search with the words, and searches them', async () => {

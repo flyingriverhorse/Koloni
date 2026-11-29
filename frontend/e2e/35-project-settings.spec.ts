@@ -1,16 +1,10 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, projectPage, rail, shot } from './helpers'
+import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const SECTIONS = [
-  'How agents work',
-  'When you’re asked',
-  'When the work is done',
-  'Limits and money',
-  'Memory and web',
-  'Notifications',
-]
+// (0.1.11: How agents work and When you’re asked are The app’s)
+const SECTIONS = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
@@ -18,8 +12,10 @@ async function putBack({ request }: { request: APIRequestContext }) {
   if (project)
     await request.patch(`/api/projects/${project.id}`, {
       headers: OWN,
-      data: { auto_notes: false, turn_token_limit: null, hide_secrets: true, measure_command: '' },
+      data: { auto_notes: false, turn_token_limit: null, measure_command: '' },
     })
+  // (the app's: every project's since 0.1.11)
+  await request.patch('/api/settings', { headers: OWN, data: { hide_secrets: true } })
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -97,19 +93,16 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
 
 test('secret files are hidden from commands until the box is cleared, and cleared it stays so', async ({ page }) => {
   await openFreshConversation(page)
-  const settings = page.getByRole('form', { name: 'Project settings' })
+  // (When you’re asked › More since 0.1.10; The app’s since 0.1.11, every project’s)
+  const settings = await appSettings(page, 'When you’re asked')
   const hide = settings.getByLabel(/^Hide secret files from commands/)
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  // (When you’re asked › More since 0.1.10)
-  await settings.getByRole('button', { name: /^When you’re asked/ }).click()
   await settings.getByRole('button', { name: /^More ·/ }).click()
   await expect(hide).toBeChecked()
   await hide.uncheck()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.reload()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await settings.getByRole('button', { name: /^When you’re asked/ }).click()
+  await appSettings(page, 'When you’re asked')
   // (Set here now: More says so before it is opened.)
   await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
     'More · 4 settings, 1 set here: secret files are not hidden from commands',
@@ -196,9 +189,9 @@ for (const theme of ['light', 'dark'] as const) {
     }
 
     // The keyboard goes down the list, and where it is shows.
-    await settings.getByRole('button', { name: /^How agents work/ }).click()
+    await settings.getByRole('button', { name: /^When the work is done/ }).click()
     await page.keyboard.press('Tab')
-    const next = settings.getByRole('button', { name: /^When you’re asked/ })
+    const next = settings.getByRole('button', { name: /^Limits and money/ })
     await expect(next).toBeFocused()
     expect(await next.evaluate(row => getComputedStyle(row).outlineStyle)).toBe('solid')
 

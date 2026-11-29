@@ -34,8 +34,8 @@ from app.db.models import (
     Question,
     now,
     project_of,
-    settings_of,
 )
+from app.db.settings_models import app_settings
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import ask_once, mode_of
@@ -372,7 +372,7 @@ class QuestionsMixin:
         question_id: str | None = None,
     ) -> Callable[[], None]:
         """☾ Away's one rule (`_decide_after`): a card of a kind KOLONİ marks as the Lead's goes
-        to it at once, after the project's minutes, or never; a kind it decides (`DECIDES`) is
+        to it at once, after the app's minutes, or never; a kind it decides (`DECIDES`) is
         kept for Go away to decide now (`away_now`) whatever its time. `says` puts the Lead's
         answer and why on record and gives the answer to whoever waits on `asked`. What it
         returns stands it down: the question was answered, or is no longer asked.
@@ -430,7 +430,7 @@ class QuestionsMixin:
             return None
         if night:
             return 0.0
-        own = settings_of(object_session(conversation), conversation)
+        own = app_settings(object_session(conversation))
         return own.away_minutes * 60.0 if own.when_away == "lead" else None
 
     def _typing_left(self: "AgentRunner", question_id: str | None) -> float:
@@ -491,8 +491,8 @@ class QuestionsMixin:
             project = project_of(session, conversation)
             limit = project.turn_token_limit if project is not None else None
             provider = session.get(Provider, lead.provider_id or "") if lead else None
-            # (Its away setting, `settings_of` - or this chat gone from: Go away is the user's.)
-            lets = (project or conversation).when_away == "lead" or (
+            # (The app's away setting - or this chat gone from: Go away is the user's.)
+            lets = app_settings(session).when_away == "lead" or (
                 away.gone_from(session, ctx.cid) is not None
             )
             # (Over the month's budget or the provider's limits: KOLONİ asks nothing itself.)
@@ -614,7 +614,7 @@ class QuestionsMixin:
     ) -> bool:
         """`_lead_answers`, its turn come: whether it still asks - not answered while it waited,
         nor the user's again (☾ Away: they came back meanwhile, `_when` - never, or the rest of
-        the project's minutes from when it was asked: `decision` is armed for those), and on a
+        the app's minutes from when it was asked: `decision` is armed for those), and on a
         CLI one more of the turn's (`_lead_cli_takes`)."""
         now = None if asked.done() or kind is None else self._when(ctx, kind)[0]
         if asked.done() or kind is not None and now is None:
@@ -827,7 +827,7 @@ class _Decision:
         self.asked, self.says, self.question_id, self.held = asked, says, question_id, held
         self.timer: asyncio.TimerHandle | None = None
         self.going: list[asyncio.Task] = []
-        self.delay = 0.0  # (its time as armed: at once while away, else the project's minutes)
+        self.delay = 0.0  # (its time as armed: at once while away, else the app's minutes)
         self.since = asyncio.get_running_loop().time()  # (when it was asked)
 
     def left(self, delay: float) -> float:

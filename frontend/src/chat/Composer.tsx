@@ -72,7 +72,7 @@ interface Props {
   planFirst?: boolean
   /** Turn Plan first on or off; without it there is nothing to set it on. */
   onPlanFirst?: (on: boolean) => void
-  /** Full auto's judge (0.1.9), the project's; without its setter (a plain chat) the level menu has no switch. */
+  /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   onJudge?: (on: boolean) => void
   /** §8: what the judge does with your words (Check what I said first), for its line in the level menu. */

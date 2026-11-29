@@ -123,9 +123,8 @@ def test_a_test_line_named_with_the_key_stops_the_turn_and_nothing_of_it_is_kept
 def test_off_nothing_is_planted_and_nothing_is_stopped(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _ = make_client([cmd(SENDS), text("done")], executor=executor)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"canary": False}).status_code == 403
-    changed = client.patch(f"/api/projects/{pid}", json={"canary": False}, headers=ORIGIN)
+    assert client.patch("/api/settings", json={"canary": False}).status_code == 403
+    changed = client.patch("/api/settings", json={"canary": False}, headers=ORIGIN)
     assert changed.json()["canary"] is False
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"

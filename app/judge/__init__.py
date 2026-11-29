@@ -13,7 +13,8 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
-    from app.db.models import Project, Provider
+    from app.db.models import Provider
+    from app.db.settings_models import AppSettings
 
 # The judge models (provider kind, model id) whose measurement passed, one set a question - how one
 # must run to count: `measured`. shortcut: by the name the provider's list gives the model ("haiku"
@@ -210,13 +211,13 @@ def measured(
     )
 
 
-def words_on(project: "Project", model_measured: bool) -> bool:
+def words_on(settings: "AppSettings", model_measured: bool) -> bool:
     """§8: whether Full auto's judge also asks this question of a harmful-looking command - the
-    project's box on (`Project.judge_words`), and its judge model measured (`model_measured`: as
+    app's box on (`AppSettings.judge_words`), and its judge model measured (`model_measured`: as
     `measured` says, and the one the user chose or, none chosen, the Fast tier's first - never one
-    asked because the chosen one could not be), or the project's old choice "judge", taken
-    knowingly before 0.1.9."""
-    return project.judge_words and (model_measured or project.full_auto_check == "judge")
+    asked because the chosen one could not be), or the old choice "judge", taken knowingly before
+    0.1.9 (migration 0200: only where every project had it)."""
+    return settings.judge_words and (model_measured or settings.full_auto_check == "judge")
 
 
 def said(preferences: str | None, rules: str | None, messages: list[str]) -> dict[str, list[str]]:

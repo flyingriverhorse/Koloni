@@ -6,12 +6,12 @@ import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * One section of Settings › This project (or a group of the Project page), as its hook keeps it: what its Save sends,
- * whether that can be sent, whether anything of it is not saved yet, and its fields. Every section's hook is called each
- * time, so what is typed in one stays while another is shown.
+ * One section of Settings › This project or The app (or a group of the Project page), as its hook keeps it: what its
+ * Save sends (`P`: a project's values, or the app's), whether that can be sent, whether anything of it is not saved
+ * yet, and its fields. Every section's hook is called each time, so what is typed in one stays while another is shown.
  */
-export interface Part {
-  patch: ProjectSettingsValues
+export interface Part<P extends object = ProjectSettingsValues> {
+  patch: P
   valid: boolean
   changed: boolean
   view: ReactNode
@@ -20,12 +20,12 @@ export interface Part {
 }
 
 /** A section whose Save sends `patch`: changed when there is anything in it, or when it cannot be sent. */
-export const part = (
-  patch: ProjectSettingsValues,
+export const part = <P extends object = ProjectSettingsValues>(
+  patch: P,
   valid: boolean,
   view: ReactNode,
-  more: Partial<Part> = {},
-): Part => ({
+  more: Partial<Part<P>> = {},
+): Part<P> => ({
   patch,
   valid,
   changed: !valid || Object.keys(patch).length > 0,
@@ -40,6 +40,21 @@ export const noSubmit = (event: KeyboardEvent) => {
 }
 
 export type Setter<T> = (value: T) => void
+
+/**
+ * A field as typed, from what is saved (`saved`). Where that changes elsewhere - the level menu, a card, another page,
+ * the event every chat is told - a field not touched since takes the new value: a Save never sends an old one back over
+ * it. A field typed in keeps what was typed (shown as not saved where it differs).
+ */
+export function useField<T>(saved: T): [T, Setter<T>] {
+  const [field, setField] = useState({ base: saved, now: saved })
+  if (field.base !== saved) {
+    const next = { base: saved, now: field.now === field.base ? saved : field.now }
+    setField(next)
+    return [next.now, now => setField(was => ({ ...was, now }))]
+  }
+  return [field.now, now => setField(was => ({ ...was, now }))]
+}
 
 /** A whole number from `min` to `max` as typed, else undefined: nothing else is sent. */
 export function within(text: string, min: number, max: number): number | undefined {

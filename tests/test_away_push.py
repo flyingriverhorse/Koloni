@@ -44,7 +44,6 @@ from app.db.models import (
     McpServer,
     Message,
     OwnRequest,
-    Project,
     Provider,
     Run,
     now,
@@ -775,10 +774,7 @@ def judged_by(*answers, on=True, then=None):
         assert made.status_code == 201, made.text
         client.judge = JudgeStandIn(list(answers), model_id="quick")
         client.app.state.providers.named["Fast"] = client.judge
-        with client.app.state.session_factory() as session:
-            for project in session.scalars(select(Project)):
-                project.full_auto_check, project.judge_words = "judge", on
-            session.commit()
+        project_is(full_auto_check="judge", judge_words=on)(client)
         if then is not None:
             then(client)
 
@@ -961,13 +957,16 @@ def test_where_the_judge_finds_no_ask_in_your_words_nothing_is_pushed(
 
 
 def project_is(**fields):
-    """`judged_by`'s `then`: the project's `fields` set so."""
+    """`judged_by`'s `then`: the app's settings `fields` set so (every project's since 0.1.11)."""
 
     def then(client):
+        from app.db.settings_models import app_settings
+
         with client.app.state.session_factory() as session:
-            for project in session.scalars(select(Project)):
-                for name, value in fields.items():
-                    setattr(project, name, value)
+            own = app_settings(session)
+            for name, value in fields.items():
+                assert name in own.__table__.c, name  # (never a plain attribute, read by nothing)
+                setattr(own, name, value)
             session.commit()
 
     return then

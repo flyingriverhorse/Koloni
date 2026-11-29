@@ -3,6 +3,7 @@ KOLONİ's bridge, held to the same rules as an API model's: only where the proje
 send it, at its limit."""
 
 import app.toolbox.web
+from tests.conftest import set_settings
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 
@@ -12,9 +13,7 @@ ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 def place(client, project_dir, provider, project=None):
     """A Full auto chat on the CLI in a project with `project`'s settings."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        patched = client.patch(f"/api/projects/{pid}", json=project, headers=ORIGIN)
-        assert patched.status_code == 200, patched.text
+    set_settings(client, pid, **(project or {}))
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",

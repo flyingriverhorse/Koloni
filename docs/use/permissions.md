@@ -117,8 +117,8 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   commands never get a rule; their card says "This command is asked every time." A rejected command
   ends that one action, not the task. If you reject a command that writes a file or applies a patch,
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
-- A delete KOLONİ found disposable also offers **Allow such deletes in this project**
-  (see [Disposable deletes](#disposable-deletes)).
+- A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
+  every project's since 0.1.11 (see [Disposable deletes](#disposable-deletes)).
 - **"Search the web?"** offers **Search once**, **Always allow searching in this conversation**
   and **Reject**.
 - **"Make this request?"** offers **Send once**, **Always allow GET to …** (for that site) and
@@ -357,9 +357,9 @@ be on a line of its own:
 
 ## Disposable deletes
 
-Some deletes KOLONİ can check by itself. Where you allow them - Settings › This project › When you're
-asked › **More** › **Agents may delete what is disposable without asking**, or **Allow such deletes in this
-project** on the card of one - they run without a card at **Auto-edit files** and **Full auto**, in
+Some deletes KOLONİ can check by itself. Where you allow them - Settings › The app › When you're
+asked › **More** › **Agents may delete what is disposable without asking**, or **Allow such deletes in every
+project** on the card of one (0.1.11: one switch for every project) - they run without a card at **Auto-edit files** and **Full auto**, in
 a chat you started, and the command's row says "Ran without asking · disposable: …":
 
 - a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`,
@@ -433,7 +433,7 @@ commands in a temporary copy that holds the agents' work, as KOLONİ's checks ru
 **Always** rule covers waits on its card below Full auto, and so does one that would run a program an
 agent wrote, as any command there would.
 
-Whether opening a sub-agent asks first is set under Settings › This project › When you're asked ›
+Whether opening a sub-agent asks first is set, for every chat, under Settings › The app › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card at Ask before changes when
 the sub-agent can change things), **Always ask** or **Never ask**.
 
@@ -441,8 +441,9 @@ the sub-agent can change things), **Always ask** or **Never ask**.
 
 At **Full auto** a command the list above does not stop runs without asking. **Full auto's judge** puts a
 small model before those: such a command is first sent to it once, and it says **fine** or **risky**. It
-is the project's switch - Settings › This project › When you're asked › **Full auto's judge** ("A small model
-looks at each command the list does not stop."), and the same switch in the level menu, under the levels.
+is the app's switch, the same in every project (0.1.11) - Settings › The app › When you're asked › **Full auto's
+judge** ("A small model looks at each command the list does not stop."), and the same switch in the level menu,
+under the levels, whose line says "On or off, in every project."
 It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under it,
 **When the judge finds a command risky** says what it does with one it finds risky: **Refuse and go on**
 (the default, in new projects and in the ones you had) or **Ask me** (its card, as before) - see **What
@@ -807,7 +808,7 @@ See [Known limits](../reference/known-limits.md#commands) for the rest.
 ## Check what I said first
 
 Since 0.1.9 this is a question of [Full auto's judge](#full-autos-judge), under its switch: in Settings ›
-This project › When you're asked, below **Full auto's judge**, the box **It also lets a delete or a push
+The app › When you're asked, below **Full auto's judge**, the box **It also lets a delete or a push
 run when a line you saved names it**. Its own row and its switch in the level menu are gone; there the
 judge's line says, where the box is on, "…; a harmful-looking one runs without a card only where a line of
 yours names it". It works only:

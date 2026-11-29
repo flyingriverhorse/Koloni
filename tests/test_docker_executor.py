@@ -106,12 +106,12 @@ def test_executor_for_picks_by_the_commands_recorded_location(tmp_path):
         docker_image="alpine",
         docker_network=True,
     )
-    assert executor_for("host", project, tmp_path).location == "host"
-    chosen = executor_for("docker", project, tmp_path)
+    assert executor_for("host", project, tmp_path, True).location == "host"
+    chosen = executor_for("docker", project, tmp_path, True)
     assert isinstance(chosen, DockerExecutor) and chosen.location == "docker"
     project.docker_image = None
     with pytest.raises(StartError, match="no Docker image is set"):
-        executor_for("docker", project, tmp_path)
+        executor_for("docker", project, tmp_path, True)
 
 
 async def test_status_when_the_docker_program_is_missing(monkeypatch):

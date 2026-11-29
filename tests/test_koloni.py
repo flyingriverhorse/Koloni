@@ -44,7 +44,7 @@ def test_opening_a_folder_writes_nothing_and_the_page_writes_only_what_it_change
     same = client.patch(
         f"/api/projects/{pid}",
         headers=OWN,
-        json={"exec_location": "host", "docker_network": False, "hide_secrets": False},
+        json={"exec_location": "host", "docker_network": False, "pass_env": ""},
     )
     assert same.status_code == 200 and not (project_dir / ".koloni").exists()
     saved = client.patch(f"/api/projects/{pid}", json={"search_order": "cli"}, headers=OWN)
@@ -114,7 +114,7 @@ def test_settings_from_another_machine_wait_for_the_users_word(client, project_d
         True,
     )
     assert used["koloni"]["asks"] == {} and used["koloni"]["settings_kept"] is True
-    assert (used["hide_secrets"], used["pass_env"]) == (True, None)
+    assert (client.get("/api/settings").json()["hide_secrets"], used["pass_env"]) == (True, None)
     assert used["measure_command"] is None
 
 

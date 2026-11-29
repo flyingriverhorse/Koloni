@@ -16,6 +16,7 @@ from app.agent import recover_interrupted
 from app.db.models import AwayRun, Run, now
 from app.llm.model_client import ModelUnavailable
 from app.nights import away
+from tests.conftest import set_settings
 from tests.test_agent_writes import edit
 from tests.test_backlog_auto import tasks, until
 from tests.test_chat_flow import text
@@ -60,8 +61,7 @@ def evening(make_client, project_dir, steps, mode="full_auto", plan=None, **proj
     client.headers.update(ORIGIN)
     client.away_given = {key: plan[key] for key in ("kept_out", "until", "money") if key in plan}
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}).status_code == 200

@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
 from app.db.models import (
-    FOLLOWED,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -23,8 +22,6 @@ from app.db.models import (
     ToolCall,
     Topic,
     WebRequest,
-    lead_work_of,
-    settings_of,
 )
 from app.judge import risk_judge
 from app.shapes.schemas import (
@@ -51,27 +48,7 @@ from app.workspace import unified_diff
 
 
 def conversation_out(conversation: Conversation) -> dict:
-    """With the sub-agent settings it follows, its folder's (`settings_of`), not its own."""
-    out = ConversationOut.model_validate(conversation).model_dump(mode="json")
-    session = object_session(conversation)
-    if session is not None:
-        own = settings_of(session, conversation)
-        out |= {name: getattr(own, name) for name in FOLLOWED}
-        out["lead_work"] = lead_work_of(session, conversation)
-        out["lead_hands_code"] = out["lead_work"] == "delegates"
-    return out
-
-
-def tell_chats(session, bus, project_id: str) -> None:
-    """Every chat of a project follows its settings (tek-ev): a page open on one shows them anew.
-    shortcut: told to each chat not put away, one at a time, and not kept; a project of thousands
-    of chats would want one project-wide event."""
-    for chat in session.scalars(
-        select(Conversation).where(
-            Conversation.project_id == project_id, Conversation.archived_at.is_(None)
-        )
-    ):
-        bus.emit_transient(chat.id, "conversation.updated", conversation_out(chat))
+    return ConversationOut.model_validate(conversation).model_dump(mode="json")
 
 
 def run_out(run: Run) -> dict:
@@ -234,7 +211,6 @@ def question_out(question: Question) -> dict:
 
 def discussion_out(session, discussion) -> dict:
     """A discussion with its members, in the order they speak."""
-    from sqlalchemy import select
 
     from app.db.models import DiscussionMember
     from app.shapes.schemas import DiscussionOut

@@ -2597,7 +2597,7 @@ export interface paths {
         };
         /**
          * Project Allowed
-         * @description What runs without asking in each chat of the project (tek-ev: Settings › This project): its
+         * @description What runs without asking in each chat of the project (the Project page, 0.1.11): its
          *     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
          *     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
          *     The sites, the project's, are `/sites`.
@@ -3601,7 +3601,7 @@ export interface paths {
         };
         /**
          * Pull Request Ready
-         * @description D2, for Settings › This project: whether a finished branch can go as a pull request - null -
+         * @description D2, for the Project page: whether a finished branch can go as a pull request - null -
          *     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push.
          */
         get: operations["pull_request_ready_api_projects__project_id__pull_request_get"];
@@ -3725,7 +3725,7 @@ export interface paths {
         put?: never;
         /**
          * Add Site
-         * @description A site the project's agents' browsers open, added on Settings › This project as "Allow this
+         * @description A site the project's agents' browsers open, added on the Project page as "Allow this
          *     site" on a card adds it; `kind` is not read (a site).
          */
         post: operations["add_site_api_projects__project_id__sites_post"];
@@ -4692,6 +4692,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings
+         * @description The app's settings.
+         */
+        get: operations["get_settings_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Settings
+         * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
+         *     away, when a sub-agent asks, the deletes that go without a card, the longest command and what
+         *     of your secrets commands see - in every project and chat: the user's to say from the app's own
+         *     page, never a command's that an agent runs against the app's address. Every open chat is
+         *     told.
+         */
+        patch: operations["patch_settings_api_settings_patch"];
+        trace?: never;
+    };
     "/api/skills": {
         parameters: {
             query?: never;
@@ -5355,6 +5383,87 @@ export interface components {
         AnswerLanguage: {
             /** Answer In */
             answer_in?: string | null;
+        };
+        /** AppSettingsOut */
+        AppSettingsOut: {
+            /** Away Minutes */
+            away_minutes: number;
+            /** Canary */
+            canary: boolean;
+            /** Disposable Deletes */
+            disposable_deletes: boolean;
+            /**
+             * Full Auto Check
+             * @enum {string}
+             */
+            full_auto_check: "ask" | "judge";
+            /** Full Auto Judge */
+            full_auto_judge: boolean;
+            /** Hide Secrets */
+            hide_secrets: boolean;
+            /**
+             * Judge Risky
+             * @enum {string}
+             */
+            judge_risky: "refuse" | "ask";
+            /** Judge Words */
+            judge_words: boolean;
+            /**
+             * Lead Work
+             * @enum {string}
+             */
+            lead_work: "delegates" | "decides" | "itself";
+            /** Longest Command */
+            longest_command: number;
+            /**
+             * Spawn Approval
+             * @enum {string}
+             */
+            spawn_approval: "auto" | "always" | "never";
+            /** Suggest Tasks */
+            suggest_tasks: boolean;
+            /**
+             * Suggest Tier
+             * @enum {string}
+             */
+            suggest_tier: "fast" | "balanced" | "strongest";
+            /**
+             * When Away
+             * @enum {string}
+             */
+            when_away: "waits" | "lead";
+        };
+        /**
+         * AppSettingsPatch
+         * @description Each left out or null: kept as it is. A name it does not have is refused (422).
+         */
+        AppSettingsPatch: {
+            /** Away Minutes */
+            away_minutes?: number | null;
+            /** Canary */
+            canary?: boolean | null;
+            /** Disposable Deletes */
+            disposable_deletes?: boolean | null;
+            /** Full Auto Judge */
+            full_auto_judge?: boolean | null;
+            /** Hide Secrets */
+            hide_secrets?: boolean | null;
+            /** Judge Risky */
+            judge_risky?: ("refuse" | "ask") | null;
+            /** Judge Words */
+            judge_words?: boolean | null;
+            /** Lead Work */
+            lead_work?: ("delegates" | "decides" | "itself") | null;
+            /** Longest Command */
+            longest_command?: number | null;
+            /** Spawn Approval */
+            spawn_approval?: ("auto" | "always" | "never") | null;
+            /** Suggest Tasks */
+            suggest_tasks?: boolean | null;
+            /** Suggest Tier */
+            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
+            /** When Away */
+            when_away?: ("waits" | "lead") | null;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -6223,7 +6332,7 @@ export interface components {
         };
         /**
          * ChatRulesOut
-         * @description What runs without asking in one chat of a project (tek-ev: Settings › This project).
+         * @description What runs without asking in one chat of a project (the Project page's, 0.1.11).
          */
         ChatRulesOut: {
             /** Commands */
@@ -6592,16 +6701,12 @@ export interface components {
             also_in: string[];
             /** Archived At */
             archived_at: string | null;
-            /** Away Minutes */
-            away_minutes: number;
             backlog_task: components["schemas"]["ListedBacklogTask"] | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Discussion Budget */
-            discussion_budget: number | null;
             /** Id */
             id: string;
             /** Kept */
@@ -6610,13 +6715,6 @@ export interface components {
             lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code: boolean;
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
             /** Model Id */
             model_id: string | null;
             /** Page Scripts */
@@ -6636,17 +6734,6 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**
@@ -6661,11 +6748,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
             /** Wrote */
             wrote: boolean;
         };
@@ -6677,28 +6759,17 @@ export interface components {
             also_in: string[];
             /** Archived At */
             archived_at: string | null;
-            /** Away Minutes */
-            away_minutes: number;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Discussion Budget */
-            discussion_budget: number | null;
             /** Id */
             id: string;
             /** Lead Auto */
             lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code: boolean;
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
             /** Model Id */
             model_id: string | null;
             /** Page Scripts */
@@ -6718,17 +6789,6 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**
@@ -6743,13 +6803,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
         };
-        /** ConversationPatch */
+        /**
+         * ConversationPatch
+         * @description 0.1.11: who changes the files, when a sub-agent asks, while you're away (the app's) and the
+         *     sub-agent limits (its project's) are no chat's own: sent here, refused.
+         */
         ConversationPatch: {
             /** After Change */
             after_change?: ("off" | "on") | null;
@@ -6757,18 +6816,10 @@ export interface components {
             also_in?: string[] | null;
             /** Archived */
             archived?: boolean | null;
-            /** Away Minutes */
-            away_minutes?: number | null;
-            /** Discussion Budget */
-            discussion_budget?: number | null;
             /** Lead Auto */
             lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code?: boolean | null;
-            /** Lead Work */
-            lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Model Id */
             model_id?: string | null;
             /** Page Scripts */
@@ -6785,22 +6836,12 @@ export interface components {
             provider_id?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
-            /** Spawn Max Agents */
-            spawn_max_agents?: number | null;
-            /** Spawn Max Depth */
-            spawn_max_depth?: number | null;
-            /** Spawn Max Parallel */
-            spawn_max_parallel?: number | null;
             /** Teams */
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
             /** Title */
             title?: string | null;
-            /** When Away */
-            when_away?: ("waits" | "lead") | null;
         };
         /** ConversationUsage */
         ConversationUsage: {
@@ -9990,10 +10031,6 @@ export interface components {
             also_in: string[];
             /** Auto Notes */
             auto_notes: boolean;
-            /** Away Minutes */
-            away_minutes: number;
-            /** Canary */
-            canary: boolean;
             /**
              * Check Kinds
              * @default {}
@@ -10012,8 +10049,6 @@ export interface components {
             day_note_at: string | null;
             /** Discussion Budget */
             discussion_budget: number | null;
-            /** Disposable Deletes */
-            disposable_deletes: boolean;
             /** Docker Image */
             docker_image: string | null;
             /** Docker Network */
@@ -10027,13 +10062,6 @@ export interface components {
             finish_way: ("merge" | "pull_request") | null;
             /** Fix Rounds */
             fix_rounds: number | null;
-            /**
-             * Full Auto Check
-             * @enum {string}
-             */
-            full_auto_check: "ask" | "judge";
-            /** Full Auto Judge */
-            full_auto_judge: boolean;
             /** Git Commit */
             git_commit: boolean;
             /**
@@ -10042,26 +10070,10 @@ export interface components {
              *     names, never a value.
              */
             readonly held_env: string[];
-            /** Hide Secrets */
-            hide_secrets: boolean;
             /** Id */
             id: string;
-            /**
-             * Judge Risky
-             * @enum {string}
-             */
-            judge_risky: "refuse" | "ask";
-            /** Judge Words */
-            judge_words: boolean;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
-            /** Longest Command */
-            longest_command: number;
             /** Max Agents */
             max_agents: number | null;
             /** Measure Command */
@@ -10099,11 +10111,6 @@ export interface components {
             search_order: "builtin" | "cli";
             /** Search Url */
             search_url: string | null;
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
             /** Spawn Max Agents */
             spawn_max_agents: number;
             /** Spawn Max Depth */
@@ -10112,13 +10119,6 @@ export interface components {
             spawn_max_parallel: number;
             /** Stronger Model */
             stronger_model: boolean;
-            /** Suggest Tasks */
-            suggest_tasks: boolean;
-            /**
-             * Suggest Tier
-             * @enum {string}
-             */
-            suggest_tier: "fast" | "balanced" | "strongest";
             /** Teams */
             teams: components["schemas"]["ChatTeamIn"][];
             /**
@@ -10142,11 +10142,6 @@ export interface components {
             } | null;
             /** Turn Token Limit */
             turn_token_limit: number | null;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
         };
         /**
          * ProjectPartOut
@@ -10170,7 +10165,10 @@ export interface components {
             /** Test */
             test: string | null;
         };
-        /** ProjectPatch */
+        /**
+         * ProjectPatch
+         * @description 0.1.11: an app setting (`PATCH /api/settings`) sent here is refused, not dropped unsaid.
+         */
         ProjectPatch: {
             /** After Change */
             after_change?: ("check" | "tests" | "nothing") | null;
@@ -10178,10 +10176,6 @@ export interface components {
             also_in?: string[] | null;
             /** Auto Notes */
             auto_notes?: boolean | null;
-            /** Away Minutes */
-            away_minutes?: number | null;
-            /** Canary */
-            canary?: boolean | null;
             /** Check Kinds */
             check_kinds?: {
                 [key: string]: boolean;
@@ -10192,8 +10186,6 @@ export interface components {
             day_note_at?: string | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
-            /** Disposable Deletes */
-            disposable_deletes?: boolean | null;
             /** Docker Image */
             docker_image?: string | null;
             /** Docker Network */
@@ -10206,20 +10198,8 @@ export interface components {
             fix_rounds?: number | "until" | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
-            /** Full Auto Judge */
-            full_auto_judge?: boolean | null;
             /** Git Commit */
             git_commit?: boolean | null;
-            /** Hide Secrets */
-            hide_secrets?: boolean | null;
-            /** Judge Risky */
-            judge_risky?: ("refuse" | "ask") | null;
-            /** Judge Words */
-            judge_words?: boolean | null;
-            /** Lead Work */
-            lead_work?: ("delegates" | "decides" | "itself") | null;
-            /** Longest Command */
-            longest_command?: number | null;
             /** Max Agents */
             max_agents?: number | null;
             /** Measure Command */
@@ -10240,8 +10220,6 @@ export interface components {
             search_order?: ("builtin" | "cli") | null;
             /** Search Url */
             search_url?: string | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
             /** Spawn Max Agents */
             spawn_max_agents?: number | null;
             /** Spawn Max Depth */
@@ -10250,18 +10228,12 @@ export interface components {
             spawn_max_parallel?: number | null;
             /** Stronger Model */
             stronger_model?: boolean | null;
-            /** Suggest Tasks */
-            suggest_tasks?: boolean | null;
-            /** Suggest Tier */
-            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
             /** Teams */
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
             /** Turn Token Limit */
             turn_token_limit?: number | null;
-            /** When Away */
-            when_away?: ("waits" | "lead") | null;
         };
         /** ProviderIn */
         ProviderIn: {
@@ -21083,6 +21055,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UndoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSettingsOut"];
+                };
+            };
+        };
+    };
+    patch_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSettingsOut"];
                 };
             };
             /** @description Validation Error */
