@@ -161,9 +161,10 @@ def test_agy_search_is_on_only_where_every_project_had_it(tmp_path, both, kept):
 
 
 def test_a_kind_on_in_any_project_is_on(tmp_path):
-    """Pages ticked in one project is on; A test for the change ticked in none stays off; a kind
-    off in one project but on (by default) in another is on; garbage - text that is not JSON, a
-    list, a switch that is not true or false - reads as that kind's default, never as on."""
+    """Pages ticked in one project is on; a kind off in one project but on (by default) in another
+    is on; a switch that is not true or false is read as the old reader read it, by its truth (1
+    and "yes" on: A test for the change is on); text that is not JSON, or a list, reads as each
+    kind's default."""
 
     def fill(conn):
         _project(conn, "a", check_kinds=json.dumps({"ui": True, "docs": False, "slides": False}))
@@ -174,10 +175,30 @@ def test_a_kind_on_in_any_project_is_on(tmp_path):
 
     values, merged = _upgraded(tmp_path, fill)
     # (slides: c and d read as its default - on)
-    assert values["check_kinds"] == {"ui": True}
-    assert merged["check_kinds"]["kept"] == {"ui": True}
-    # (what could not be read is not recorded: going back gives those the app's value)
-    assert merged["check_kinds"]["projects"] == {"a": {"ui": True, "docs": False, "slides": False}}
+    assert values["check_kinds"] == {"ui": True, "test": True}
+    assert merged["check_kinds"]["kept"] == {"ui": True, "test": True}
+    # (each switch kept as what it meant; what could not be read is not recorded: going back
+    # gives those the app's value)
+    assert merged["check_kinds"]["projects"] == {
+        "a": {"ui": True, "docs": False, "slides": False},
+        "b": {"docs": True, "slides": False, "test": True},
+        "e": {"slides": False, "test": True},
+    }
+
+
+@pytest.mark.parametrize(("switch", "on"), [(1, True), ("yes", True), (0, False), (None, False)])
+def test_a_switch_is_read_by_its_truth_and_goes_back_as_it_meant(tmp_path, switch, on):
+    """`{"ui": 1}` checked pages for the old reader (`kinds.get(kind, default)`, by its truth);
+    `{"docs": null}` did not check docs: kept so, and so again in that project going back."""
+    db = tmp_path / "old.db"
+    stored = json.dumps({"ui": switch, "docs": switch})
+    values, merged = _upgraded(tmp_path, _two("check_kinds", stored, json.dumps({})))
+    assert values["check_kinds"] == ({"ui": True} if on else {})
+    assert merged["check_kinds"]["projects"]["a"] == {"ui": on, "docs": on}
+    command.downgrade(_config(db), "0200")
+    with sqlite3.connect(db) as conn:
+        back = conn.execute("SELECT check_kinds FROM projects WHERE id = 'a'").fetchone()[0]
+    assert json.loads(back) == {"ui": on, "docs": on}
 
 
 def test_a_kind_off_in_every_project_stays_off(tmp_path):

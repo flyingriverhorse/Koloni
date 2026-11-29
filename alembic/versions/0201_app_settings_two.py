@@ -11,9 +11,10 @@ Their values come from the projects (plain SQL, `_merge`): no project, the defau
 or all the same, that value. Where they differ:
 - a protective setting takes the protective value (`safer`): After a change Test and review >
   Tests only > Nothing; Let agy search too on only if every project had it on; Check by kind of
-  work per kind - on if any project had it on, kept as the kinds unlike their default only. A value
-  not known is the strictest - but in check_kinds that kind's default (the strictest would switch
-  on Pages, a browser, and A test for the change, a model request). finish_tests (0162's carrier)
+  work per kind - on if any project had it on (a switch read by its truth, as the old reader did:
+  1 is on, null off), kept as the kinds unlike their default only. A value not known is the
+  strictest - but in check_kinds (text that is not an object, a kind not in it) that kind's default
+  (the strictest would switch on Pages, a browser, and A test for the change, a model request). finish_tests (0162's carrier)
   False only if every project had False.
 - the money and load limits: the smallest set (`smallest`) - turn_token_limit, discussion_budget,
   spawn_max_*; none set, no limit (the spawn limits: their defaults). The monthly budget and the
@@ -230,28 +231,30 @@ def _settable(url: object) -> bool:
 
 
 def _kinds(raw) -> dict:
-    """Check by kind of work as read (JSON text): each kind's switch - one not known, or text
-    that is not an object of them, that kind's default."""
+    """Check by kind of work as read (JSON text): each kind's switch by its truth, as the old reader
+    took it (`kinds.get(kind, default)`) - one not there, or text that is not an object of them,
+    that kind's default."""
     try:
         found = json.loads(raw) if isinstance(raw, str) else None
     except (ValueError, RecursionError):
         found = None
     found = found if isinstance(found, dict) else {}
     return {
-        kind: found[kind] if type(found.get(kind)) is bool else kind not in OFF_UNLESS_TICKED
+        kind: bool(found[kind]) if kind in found else kind not in OFF_UNLESS_TICKED
         for kind in KINDS
     }
 
 
 def _before(name: str, value):
     """A project's own value as `merged` keeps it: Check by kind of work's text read as the
-    object it is (where it is one)."""
+    object it is (where it is one), each switch as what it meant - true or false, by its truth."""
     if name != "check_kinds":
         return _plain(name, value)
     try:
-        return json.loads(value) if isinstance(value, str) else value
+        found = json.loads(value) if isinstance(value, str) else value
     except (ValueError, RecursionError):
         return value
+    return {kind: bool(on) for kind, on in found.items()} if isinstance(found, dict) else found
 
 
 def _number(name: str, value):
