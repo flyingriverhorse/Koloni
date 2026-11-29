@@ -1453,7 +1453,3 @@ def _search_apart() -> None:
     except OSError as exc:
         said = {"error": f"file system error: {exc.strerror or exc}"}
     sys.stdout.buffer.write(json.dumps(said).encode())
-
-
-if __name__ == "__main__":
-    _search_apart()
