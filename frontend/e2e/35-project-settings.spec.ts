@@ -3,19 +3,18 @@ import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, 
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// (0.1.11: How agents work and When you’re asked are The app’s)
+// (0.1.11: the sections that were This project's, The app's now - after How agents work and When you’re asked)
 const SECTIONS = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
   const [project] = await (await request.get('/api/projects')).json()
-  if (project)
-    await request.patch(`/api/projects/${project.id}`, {
-      headers: OWN,
-      data: { auto_notes: false, turn_token_limit: null, measure_command: '' },
-    })
+  if (project) await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { measure_command: '' } })
   // (the app's: every project's since 0.1.11)
-  await request.patch('/api/settings', { headers: OWN, data: { hide_secrets: true } })
+  await request.patch('/api/settings', {
+    headers: OWN,
+    data: { hide_secrets: true, auto_notes: false, turn_token_limit: null },
+  })
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -63,7 +62,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   await page.getByLabel('Message', { exact: true }).fill('have both files reviewed slowly')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await gear.click()
-  await expect(page.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
   await expect(agents).toHaveCount(3, { timeout: 15_000 })
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 20_000 })
   await gear.click()
@@ -82,7 +81,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   await settled(page)
   const [before, where] = [await viewport(page), await lead.boundingBox()]
   await gear.click()
-  await expect(page.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
   await page.waitForTimeout(400) // (a move would take 200 ms)
   expect(await viewport(page)).toBe(before)
   await gear.click()
@@ -112,13 +111,14 @@ test('secret files are hidden from commands until the box is cleared, and cleare
 })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Settings › This project is a page of sections, opened and closed by ⚙ on the rail (${theme})`, async ({
+  test(`Settings is a page of sections, opened and closed by ⚙ on the rail - This project's four The app's now (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     const gear = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' })
-    const settings = page.getByRole('form', { name: 'Project settings' })
+    // (0.1.11: the list of sections and the one shown, each with a Save of its own)
+    const settings = page.getByRole('region', { name: 'Settings' })
     // A message being typed is still there when the page closes: the canvas was only hidden under it.
     await page.getByLabel('Message', { exact: true }).fill('a message not sent yet')
 
@@ -135,7 +135,10 @@ for (const theme of ['light', 'dark'] as const) {
     // A short explanation behind ⓘ opens from its button over the page, inside the window however narrow it is; Esc closes it alone.
     await settings.getByRole('button', { name: /^Limits and money/ }).click()
     // (Its row is under More limits since 0.1.10, closed until opened.)
-    await settings.getByText(/^More limits/).click()
+    await settings
+      .getByRole('form', { name: 'Limits and money' })
+      .getByText(/^More limits/)
+      .click()
     const hint = settings.locator('.hint', { hasText: /waits for a slot/ })
     const bubble = hint.locator('.hint-bubble')
     await hint.getByRole('button', { name: 'About this' }).click()
@@ -159,7 +162,7 @@ for (const theme of ['light', 'dark'] as const) {
     await settings.getByLabel('Stop the work on a message over this many tokens').fill('5000')
     await settings.getByRole('button', { name: /^Memory and web/ }).click()
     await settings.getByLabel(/^Note what the work found, by itself/).check()
-    const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/projects\/[^/]+$/.test(r.url()))
+    const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/settings$/.test(r.url()))
     await settings.getByRole('button', { name: 'Save' }).click()
     expect((await sent).postDataJSON()).toEqual({ auto_notes: true })
     await expect(settings.getByRole('button', { name: /^Memory and web/ })).toHaveText('Memory and web')
@@ -235,8 +238,15 @@ for (const theme of ['light', 'dark'] as const)
     const region = page.getByRole('region', { name: /^Project · / })
     await expect(form).toBeVisible()
     await expect(page.getByLabel('Message', { exact: true })).toBeHidden()
-    await expect(page.getByRole('form', { name: 'Project settings' })).toHaveCount(0)
-    for (const group of ['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
+    await expect(page.getByRole('form', { name: 'How agents work' })).toHaveCount(0)
+    for (const group of [
+      'Commands',
+      'Tests and git',
+      'New chats here start with',
+      'Memory',
+      'Limits',
+      'Runs without asking',
+    ])
       await expect(form.getByRole('heading', { name: group, exact: true })).toBeVisible()
     await expect(form.getByRole('table', { name: 'Parts of this folder' })).toBeVisible()
     await expect(region.getByRole('region', { name: 'Delete project' })).toBeVisible()

@@ -30,7 +30,7 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
       expect((await request.delete(`/api/knowledge/${one.id}?project_id=${pid}`, { headers: OWN })).ok()).toBe(true)
 }
 
-/** The app's settings (0.1.11: How agents work and When you’re asked, every project's and chat's): `PATCH /api/settings`. */
+/** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
   'lead_work',
   'suggest_tasks',
@@ -45,9 +45,27 @@ const APP = new Set([
   'longest_command',
   'hide_secrets',
   'canary',
+  'after_change',
+  'fix_rounds',
+  'stronger_model',
+  'git_commit',
+  'check_kinds',
+  'monthly_budget',
+  'turn_token_limit',
+  'max_agents',
+  'spawn_max_parallel',
+  'spawn_max_depth',
+  'spawn_max_agents',
+  'discussion_budget',
+  'auto_notes',
+  'search_url',
+  'search_order',
+  'search_agy',
+  'notify_desktop',
+  'day_note_at',
 ])
 
-/** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to This project's
+/** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
  *  (tek-ev: a chat follows them, and is refused them). */
 export async function setProject(page: Page, data: Record<string, unknown>) {
   const id = await e2eProject(page)
@@ -70,9 +88,10 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
     expect((await page.request.patch(`/api/projects/${id}`, { data: own, headers: OWN })).ok()).toBe(true)
 }
 
-/** The sub-agent settings as a new project had them before 0158 (`Project`, 0147; the app's since 0.1.11, but the limits):
- *  every spec starts with each card waiting. */
-const SUB_AGENT_DEFAULTS = {
+/** The app's settings as every spec starts with them (0.1.11: the app's, not the e2e project's - so what one spec
+ *  changes would reach the next: each fresh chat puts them back, and a spec that opens none after a change calls
+ *  `putAppBack`). The sub-agent settings as a new project had them before 0158 (0147): each card waits. */
+const APP_DEFAULTS = {
   spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
@@ -80,6 +99,30 @@ const SUB_AGENT_DEFAULTS = {
   when_away: 'waits',
   away_minutes: 10,
   discussion_budget: null,
+  monthly_budget: null,
+  max_agents: null,
+  turn_token_limit: null,
+  fix_rounds: null,
+  stronger_model: true,
+  git_commit: false,
+  check_kinds: {
+    docs: true,
+    slides: true,
+    diagram: true,
+    data: true,
+    config: true,
+    scripts: true,
+    style: true,
+    ui: false,
+    test: false,
+  },
+  auto_notes: false,
+  search_url: '',
+  search_order: 'builtin',
+  search_agy: false,
+  // (the summary's time first: with the desktop off it has nowhere to go)
+  day_note_at: null,
+  notify_desktop: false,
   // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
   after_change: 'nothing',
   // (Full auto's judge, 0.1.9: the e2e app has no Fast-tier model, so at Full auto each command it looks at would wait on
@@ -94,8 +137,8 @@ const SUB_AGENT_DEFAULTS = {
  */
 export async function openFreshConversation(page: Page, { leadWrites = true } = {}) {
   const pid = await e2eProject(page)
-  // Every chat follows its project's sub-agent settings (tek-ev): an earlier spec's are put back to the defaults.
-  await setProject(page, { ...SUB_AGENT_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
+  // Every chat follows the app's settings: an earlier spec's are put back to the defaults.
+  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
   const made = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   expect(made.ok()).toBe(true)
   const id: string = (await made.json()).id
@@ -122,6 +165,13 @@ export async function openFreshConversation(page: Page, { leadWrites = true } = 
   // (Its views listed: what an agent shows from now on is new, and opens Workspace by itself - slice 42c.)
   await messageBox(page).waitFor()
   return id
+}
+
+/** The app's settings put back as every spec starts with them (`APP_DEFAULTS`), the Lead writing itself: for a spec that
+ *  changed one and opens no fresh chat after it (`test.afterEach`) - they outlive the spec, where a project's did not. */
+export async function putAppBack(request: APIRequestContext) {
+  const back = await request.patch('/api/settings', { data: { ...APP_DEFAULTS, lead_work: 'itself' }, headers: OWN })
+  expect(back.ok(), await back.text()).toBe(true)
 }
 
 /** Every change still waiting in a chat, turned down: one left waiting holds its file (hello.py) from the specs after. */
@@ -176,12 +226,12 @@ export async function steps(chat: Locator) {
  * Opens More under the message box, where it is not open (slice 38b): the
  * sub-agents and what runs without asking are in it.
  */
-/** Settings › This project, opened from ⚙ on the rail, at a section (tek-ev); ⚙ again closes it. */
-export async function projectSettings(page: Page, section?: RegExp) {
+/** Settings › The app at one of the sections that were This project's until 0.1.11 (When the work is done, Limits and
+ *  money, Memory and web, Notifications - the app's now), opened from ⚙ on the rail: its form. ⚙ again closes it. */
+export async function projectSettings(page: Page, section: RegExp = /^When the work is done/) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
-  if (section) await settings.getByRole('button', { name: section }).click()
-  return settings
+  await page.getByRole('navigation', { name: 'Settings levels' }).getByRole('button', { name: section }).click()
+  return page.getByRole('form', { name: section })
 }
 
 /** The open chat's Project page (0.1.11), opened from the folder button's panel: its form. Its ✕ or ⚙ closes it. */
@@ -203,21 +253,32 @@ export async function voiceSettings(page: Page) {
 /** Settings › The app at a section, opened from ⚙ on the rail; what it shows. */
 export async function appSettings(
   page: Page,
-  section: 'How agents work' | 'When you’re asked' | 'Agents' | 'Voice' | 'Your data',
+  section:
+    | 'How agents work'
+    | 'When you’re asked'
+    | 'When the work is done'
+    | 'Limits and money'
+    | 'Memory and web'
+    | 'Notifications'
+    | 'Agents'
+    | 'Voice'
+    | 'Your data',
 ) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   const levels = page.getByRole('navigation', { name: 'Settings levels' })
   await levels.getByRole('button', { name: 'The app' }).click()
   await levels.getByRole('button', { name: section, exact: true }).click()
-  // (0.1.11: How agents work and When you’re asked are forms of their own, with a Save)
-  if (section === 'How agents work' || section === 'When you’re asked') return page.getByRole('form', { name: section })
+  // (0.1.11: the sections with a Save are forms of their own)
+  if (!['Agents', 'Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
   // (The section shown: the others are hidden beside it.)
   return page.locator('.settings-panel:not([hidden]) .role-editor > :not([hidden])')
 }
 
-/** A section of Settings › This project (or of The app's: `form` its name) saved, and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page, form = 'Project settings') {
-  const settings = page.getByRole('form', { name: form })
+/** A section of Settings saved (`form` its name; left out, the one shown), and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page, form?: string) {
+  const settings = form
+    ? page.getByRole('form', { name: form })
+    : page.getByRole('region', { name: 'Settings' }).getByRole('form')
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.getByRole('button', { name: 'Close settings' }).click()
