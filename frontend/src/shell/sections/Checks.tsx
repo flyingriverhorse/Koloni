@@ -5,6 +5,7 @@ import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
 import { useAfterChange, useForget } from './AfterChange'
+import { type AppRows, WholeRow } from './AppRows'
 import { useCheckKinds } from './CheckKinds'
 import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { doneSaid } from './said'
@@ -17,13 +18,14 @@ const COMMIT_REST =
   'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
 
 /**
- * The app › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what KOLONİ checks after
+ * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what KOLONİ checks after
  * a turn that changed code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
- * auto), and whether the work is offered as a git commit; under More, the checks by kind of work. `project`: the open
- * chat's, whose test commands the words name. (The test command KOLONİ found, the measure command and how a team's
- * finished branch reaches yours are the Project page's: `useTestsAndGit`.)
+ * auto), and whether the work is offered as a git commit; under More, the checks by kind of work and how many of
+ * KOLONİ's test runs go at once (The app's Agents before 0.1.11). `project`: the open chat's, whose test commands the
+ * words name. (The test command KOLONİ found, the measure command and how a team's finished branch reaches yours are
+ * the Project page's: `useTestsAndGit`.)
  */
-export function useChecks(settings: AppSettings, project: Project | null) {
+export function useChecks(settings: AppSettings, rows: AppRows, project: Project | null) {
   const [gitCommit, setGitCommit] = useField(settings.git_commit)
   const after = useAfterChange(settings, project)
   const kinds = useCheckKinds(settings)
@@ -33,6 +35,8 @@ export function useChecks(settings: AppSettings, project: Project | null) {
     ...(gitCommit !== settings.git_commit && { git_commit: gitCommit }),
   }
   const now = { ...after.now, git_commit: gitCommit }
+  const { testRuns, testWorkers } = rows
+  const yours = [kinds.set ? 'Check by kind of work' : null, testRuns.set, testWorkers.set]
   return part(
     patch,
     true,
@@ -67,11 +71,14 @@ export function useChecks(settings: AppSettings, project: Project | null) {
           </span>
         </label>
       </Marked>
-      <More count={1} set={kinds.set ? ['Check by kind of work'] : []}>
+      <More count={3} set={yours.filter(one => one !== null)} bad={testRuns.bad || testWorkers.bad}>
         {kinds.view}
+        <WholeRow setting={testRuns} />
+        <WholeRow setting={testWorkers} />
       </More>
       <Legend />
     </>,
+    { others: [testRuns.other, testWorkers.other] },
   )
 }
 

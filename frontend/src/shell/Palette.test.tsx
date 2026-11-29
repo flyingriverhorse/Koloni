@@ -259,7 +259,7 @@ test('a section picked while the settings are open is shown, and what is not sav
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
   await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
       name: /^Limits and money/,
     }),
   )
@@ -268,7 +268,7 @@ test('a section picked while the settings are open is shown, and what is not sav
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
   expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
   await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
       name: /^Limits and money/,
     }),
   )
@@ -309,6 +309,9 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       .map(one => one.textContent)
   }
   for (const [old, now] of [
+    // (0.1.11: The app's Agents - most of its rows are How agents work's; Continue's steps, the Project page's)
+    ['agents', 'How agents work'],
+    ['continue gives', 'Project › Limits'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
     ['commands and secrets', 'When you’re asked › Commands and secrets'],

@@ -4,7 +4,7 @@ import { fromOf, Legend, Marked, part, Row, Said, useField } from './part'
 import { notifySaid } from './said'
 import { USUAL } from './usual'
 
-/** The app › Notifications (This project's before 0.1.11): whether an agent's notifications show on the desktop, in
+/** Settings › Notifications (This project's before 0.1.11): whether an agent's notifications show on the desktop, in
  *  every project, and the time of each project's day summary. */
 export function useNotifications(settings: AppSettings, desktopAvailable: boolean) {
   const [notifyDesktop, setNotifyDesktop] = useField(settings.notify_desktop)
@@ -54,7 +54,7 @@ function Desktop({ available, on, set }: { available: boolean; on: boolean; set:
           Show a desktop notification
           <span className="choice-note">
             {available
-              ? 'On this machine, as “KOLONİ” and the project’s name: when an agent notifies you, and when something waits for you - in every project. Off, agents have no notify tool.'
+              ? 'On this machine, as “KOLONİ” (with the project’s name where the chat has a folder): when an agent notifies you, and when something waits for you - in every chat. Off, agents have no notify tool.'
               : 'A desktop notification is not available on this system.'}
           </span>
         </span>

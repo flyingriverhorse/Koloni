@@ -8,8 +8,8 @@ type Mode = 'add' | 'ask'
 export const FROM_WORDS_WHY =
   'When you say in a chat how you want work done from now on, the Orchestrator can keep it in Your preferences, in every project. Add them, tell me: your own sentence is added at once - never the model’s wording - and the chat says so, with Undo. Ask me first: a card in the chat shows your words and the line, for Add or Not now.'
 
-/** Settings › The app › Agents: New preferences from your words - Add them, tell me (the default) or Ask me first; kept as
- *  it is changed. Its row. */
+/** Settings › How agents work › More: New preferences from your words - Add them, tell me (the default) or Ask me
+ *  first; kept as it is changed. Its row, and `set`: said on More's button where it is Ask me first. */
 export function useFromWords() {
   const [mode, setMode] = useState<Mode | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +27,7 @@ export function useFromWords() {
       setError(errorText(err))
     }
   }
-  return (
+  const view = (
     <div className="settings-app-form">
       <Row
         label="New preferences from your words"
@@ -53,4 +53,5 @@ export function useFromWords() {
       )}
     </div>
   )
+  return { set: mode === 'ask' ? 'New preferences: Ask me first' : null, view }
 }

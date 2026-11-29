@@ -36,9 +36,9 @@ function JudgeNotes({ judge, stale }: { judge: JudgeOut; stale: boolean }) {
   )
 }
 
-/** Settings › The app › Agents (0.1.9): whom KOLONİ's judges ask, in every project - the Fast tier's first unless one
- *  is chosen; kept as it is changed. A choice that cannot be asked now stays chosen, and is said so. The judge as
- *  read (undefined until it is), and its row. */
+/** Settings › When you’re asked, beside Full auto’s judge (0.1.11; The app's Agents from 0.1.9): whom KOLONİ's judges
+ *  ask, in every project - the Fast tier's first unless one is chosen; kept as it is changed. A choice that cannot be
+ *  asked now stays chosen, and is said so. The judge as read (undefined until it is), and its row. */
 export function useJudgeModel() {
   const [judge, setJudge] = useState<JudgeOut | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)

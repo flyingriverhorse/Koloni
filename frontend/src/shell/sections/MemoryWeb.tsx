@@ -4,7 +4,8 @@ import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Legend, Marked, part, Row, Said, useField } from './part'
+import { type AppRows, WholeRow } from './AppRows'
+import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { memorySaid } from './said'
 import { USUAL } from './usual'
 
@@ -14,12 +15,13 @@ const NOTES_SHOWN =
 const NOTES_REST =
   'It is the first model you gave the fast tier in the team guide, with no tools. It is given your message, the Orchestrator’s answer, the agents’ reports and the names of the changed files. Its notes go into the journal, signed as that model’s; they never replace an agent’s note or a fact on the same subject. The Memory page shows how the last one went.'
 
-/** The app › Memory and web (This project's before 0.1.11): what is noted by itself, and how agents search - in
- *  every project, and a chat with no folder searches so too. (Where recall also looks is the Project page's:
- *  `useMemoryLinks`.) */
-export function useMemoryWeb(settings: AppSettings) {
+/** Settings › Memory and web (This project's before 0.1.11): what is noted by itself, and how agents search - in
+ *  every project, and a chat with no folder searches so too; under More, how much knowledge reads at most (The app's
+ *  Agents before 0.1.11). (Where recall also looks is the Project page's: `useMemoryLinks`.) */
+export function useMemoryWeb(settings: AppSettings, rows: AppRows) {
   const [autoNotes, setAutoNotes] = useField(settings.auto_notes)
   const web = useWeb(settings)
+  const { treeFiles, treeMb } = rows
   const patch: AppSettingsPatch = {
     ...(autoNotes !== settings.auto_notes && { auto_notes: autoNotes }),
     ...web.patch,
@@ -48,8 +50,13 @@ export function useMemoryWeb(settings: AppSettings) {
         </label>
       </Marked>
       {web.view}
+      <More count={2} set={[treeFiles.set, treeMb.set].filter(one => one !== null)} bad={treeFiles.bad || treeMb.bad}>
+        <WholeRow setting={treeFiles} />
+        <WholeRow setting={treeMb} />
+      </More>
       <Legend />
     </>,
+    { others: [treeFiles.other, treeMb.other] },
   )
 }
 

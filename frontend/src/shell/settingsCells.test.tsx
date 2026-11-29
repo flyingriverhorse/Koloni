@@ -1,12 +1,11 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import { renderApp } from './appHarness'
-import { AppAgents } from './sections/AppAgents'
 
-// 0.1.10: the sections in the honeycomb cells (This project's then; the app's since 0.1.11) - each read in a sentence, its rows' cells, More, the save bar,
-// and the places named before.
+// 0.1.10: the sections in the honeycomb cells (This project's then; one list, every project's and chat's, since 0.1.11) -
+// each read in a sentence, its rows' cells, More, the save bar, and the places named before.
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -26,10 +25,10 @@ const cellOf = (label: string | RegExp) =>
   screen.getByLabelText(label).closest('.set-row, .set-line')!.querySelector('.cell')!.getAttribute('aria-label')
 const said = () => document.querySelector('.set-said')!.textContent
 
-test('each row’s cell says where its value comes from - set here, the default, or changed and not saved - and the legend says what they mean', async () => {
+test('each row’s cell says where its value comes from - yours, the default, or changed and not saved - and the legend says what they mean', async () => {
   renderApp(vi.fn(), { spawn_max_parallel: 4 })
   await choose(/^Limits and money/)
-  expect(cellOf('Agents at the same time')).toBe('set here')
+  expect(cellOf('Agents at the same time')).toBe('yours')
   expect(cellOf('Sub-agent levels')).toBe('the default')
   expect(cellOf('Monthly budget')).toBe('the default')
   await userEvent.type(screen.getByLabelText('Monthly budget'), '50')
@@ -39,7 +38,7 @@ test('each row’s cell says where its value comes from - set here, the default,
   await userEvent.clear(screen.getByLabelText('Sub-agent levels'))
   expect(cellOf('Sub-agent levels')).toBe('changed, not saved')
   const legend = document.querySelector<HTMLElement>('.set-legend')!
-  expect(legend).toHaveTextContent('set here')
+  expect(legend).toHaveTextContent('yours')
   expect(legend).toHaveTextContent('the default')
   expect(legend).toHaveTextContent('changed, not saved')
   // (the legend's cells have their words beside them: a screen reader is not told twice)
@@ -64,10 +63,34 @@ test('a More that cannot fold says why on it', async () => {
   )
 })
 
-test('The app’s rows have no cell until their value is read: none is said to come from anywhere before', async () => {
+test('a row kept by its own endpoint has no cell until its value is read: none is said to come from anywhere before', async () => {
   vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}))
-  render(<AppAgents />)
-  await userEvent.click(screen.getByRole('button', { name: /^More limits/ }))
-  expect(document.querySelectorAll('.set-row .cell, .set-line .cell')).toHaveLength(0)
-  expect(document.querySelectorAll('.set-row, .set-line').length).toBeGreaterThan(8)
+  renderApp(vi.fn())
+  await choose(/^How agents work/)
+  // (Answer in, Summarise a long context at and the Advisor model, New preferences from your words, experimental
+  // features: The app's Agents before 0.1.11)
+  for (const label of [
+    'Answer in',
+    'Summarise a long context at (%)',
+    'Advisor model',
+    'New preferences from your words',
+    /^Show experimental features/,
+  ])
+    expect(
+      screen.getByLabelText(label).closest('.set-row, .set-line')!.querySelector('.cell'),
+      String(label),
+    ).toBeNull()
+  // (the section's own rows, read with the settings, have theirs)
+  expect(cellOf('Who changes the files')).toBe('the default')
+  await choose(/^Limits and money/)
+  for (const label of [
+    'Stuck after this many minutes with no progress',
+    'An unattended turn runs at most (hours)',
+    'Steps an agent may take',
+  ])
+    expect(screen.getByLabelText(label).closest('.set-row')!.querySelector('.cell'), label).toBeNull()
+  // (and More says nothing of them yet)
+  expect(screen.getByRole('button', { name: /^More limits/ })).toHaveAccessibleName(
+    'More limits · 8 settings, all at their defaults',
+  )
 })

@@ -1,5 +1,5 @@
-// Settings › The app's When the work is done, Limits and money, Memory and web and Notifications (0.1.11: This
-// project's sections until then; How agents work and When you’re asked: AppSections.test.tsx).
+// Settings' When the work is done, Limits and money, Memory and web and Notifications (0.1.11: This project's sections
+// until then; How agents work and When you’re asked: AppSections.test.tsx).
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
@@ -354,9 +354,9 @@ test('noting what a turn found is switched here, says what it costs and that not
 
 const rows = () => screen.getAllByRole('button').filter(button => button.classList.contains('conv-row'))
 
-test('the list has the app’s sections - This project’s four after How agents work and When you’re asked (0.1.11) - by name, in a navigable list', () => {
+test('the list is Settings’ sections, in their order - one list, no levels (0.1.11) - by name, in a navigable list', () => {
   renderApp(vi.fn())
-  expect(screen.getByRole('navigation', { name: 'App settings sections' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument()
   expect(rows().map(row => row.textContent)).toEqual([
     'How agents work',
     'When you’re asked',
@@ -364,7 +364,6 @@ test('the list has the app’s sections - This project’s four after How agents
     'Limits and money',
     'Memory and web',
     'Notifications',
-    'Agents',
     'Voice',
     'Your data',
   ])
@@ -451,7 +450,7 @@ test('the list and then the fields are reached in turn by the keyboard, each “
   expect(screen.getByLabelText('After a change')).toHaveFocus()
   // A section is chosen from the keyboard too.
   // (the field's ⓘ, then the last row and back to Notifications)
-  for (let i = 0; i < 5; i++) await userEvent.tab({ shift: true })
+  for (let i = 0; i < 4; i++) await userEvent.tab({ shift: true })
   expect(rows()[5]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()

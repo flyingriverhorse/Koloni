@@ -17,10 +17,10 @@ const READ: AdvisorOut = {
 }
 
 function Advisor() {
-  return useAdvisorModel()
+  return useAdvisorModel().view
 }
 
-test('The app › Agents: the Advisor model is another provider’s until one is chosen, kept as it is changed', async () => {
+test('How agents work › More: the Advisor model is another provider’s until one is chosen, kept as it is changed', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(READ as never)
   const put = vi
     .spyOn(api, 'put')
