@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
-import { OWN, contrasts, e2eProject, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, e2eProject, openFreshConversation, projectPage, shot } from './helpers'
 
-// K-evrim: the project's measure command, set in Settings › This project; the ready "Evolve" recipe in Recipes - three Coders as candidates,
+// K-evrim: the project's measure command, set on its Project page; the ready "Evolve" recipe in Recipes - three Coders as candidates,
 // a target of 80 - and its copy's target changed and saved. The backend is shared with the other specs: what is set here is put back.
 const COPY = 'Evolve copy'
 let project = ''
@@ -27,12 +27,8 @@ for (const theme of ['light', 'dark'] as const)
     await openFreshConversation(page)
     project = await e2eProject(page)
 
-    // Project settings: the measure command, beside the test command, sent alone.
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    const settings = page.getByRole('form', { name: 'Project settings' })
-    // (When the work is done › More since 0.1.10)
-    await settings.getByRole('button', { name: /^When the work is done/ }).click()
-    await settings.getByRole('button', { name: /^More ·/ }).click()
+    // The Project page (0.1.11): the measure command, beside the test commands of the project map, sent alone.
+    const settings = await projectPage(page)
     // (its why behind ⓘ, describing the field)
     await expect(settings.getByLabel('Measure command')).toHaveAccessibleDescription(
       /^The last line of its output is a number from 0 to 100/,
@@ -41,8 +37,9 @@ for (const theme of ['light', 'dark'] as const)
     await settings.getByLabel('Measure command').fill('python measure.py')
     await settings.getByRole('button', { name: 'Save' }).click()
     expect((await sent).postDataJSON()).toEqual({ measure_command: 'python measure.py' })
+    await expect(settings.getByRole('status').last()).toHaveText('Saved')
     expect((await settings.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await page.getByRole('button', { name: 'Close settings' }).click()
+    await page.getByRole('button', { name: 'Close the project page' }).click()
 
     // Recipes: the ready Evolve says what it is; read-only, so a copy takes the new target.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()

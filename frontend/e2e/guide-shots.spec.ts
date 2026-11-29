@@ -898,7 +898,7 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
     // This project › When the work is done: its sentence, After a change with its live line, Fix rounds, Then a stronger
-    // model (Check by kind of work and Found by KOLONİ are under its More, below).
+    // model (Check by kind of work is under its More, below; Found by KOLONİ is the Project page's since 0.1.11).
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
     const settings = page.getByRole('form', { name: 'Project settings' })
     await settings.getByRole('button', { name: /^When the work is done/ }).click()
