@@ -4,7 +4,6 @@ import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { OwnCommands } from '../OwnCommands'
-import { useNewChats } from './NewChats'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said } from './part'
 import { agentsSaid, times } from './said'
 import { USUAL } from './usual'
@@ -48,9 +47,9 @@ const SUGGEST_TIERS: [value: Project['suggest_tier'], label: string][] = [
 ]
 
 /**
- * This project › How agents work (0.1.10: Agents and New chats start with): who changes the files, the follow-up tasks
- * after a turn, the teams a new chat starts with; under More, a new chat's other folders and your slash commands.
- * `more`: asked open (Ctrl+K's "New chats start with" or "Slash commands"), each time with a new count.
+ * This project › How agents work (0.1.10: Agents and New chats start with): who changes the files and the follow-up
+ * tasks after a turn; under More, your slash commands. (What a new chat starts with is the Project page's since 0.1.11.)
+ * `more`: asked open (Ctrl+K's "Slash commands"), each time with a new count.
  */
 export function useAgents(project: Project, more?: number) {
   // (A server older than the page has no such field yet: a chat's default.)
@@ -58,22 +57,19 @@ export function useAgents(project: Project, more?: number) {
   const [leadWork, setLeadWork] = useState(savedWork)
   const [suggest, setSuggest] = useState(project.suggest_tasks)
   const [suggestTier, setSuggestTier] = useState(project.suggest_tier)
-  const chats = useNewChats(project)
-  // (Set here: what is saved - folders a new chat starts with, and this project's own commands, not every project's.)
-  const folders = (project.also_in ?? []).length + (project.read_in ?? []).length
+  // (Set here: what is saved - this project's own commands, not every project's.)
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === project.id).length
   const patch = {
     ...(leadWork !== savedWork && { lead_work: leadWork }),
     ...(suggest !== project.suggest_tasks && { suggest_tasks: suggest }),
     ...(suggestTier !== project.suggest_tier && { suggest_tier: suggestTier }),
-    ...chats.patch,
   }
-  const now = { lead_work: leadWork, suggest_tasks: suggest, suggest_tier: suggestTier, teams_mode: chats.mode }
+  const now = { lead_work: leadWork, suggest_tasks: suggest, suggest_tier: suggestTier }
   return part(
     patch,
     true,
     <>
-      <Said title="How agents work">{agentsSaid(now, chats.folders)}</Said>
+      <Said title="How agents work">{agentsSaid(now)}</Said>
       <p className="choice-note">Every chat of this project follows these, the ones made before too.</p>
       <Row
         label="Who changes the files"
@@ -126,16 +122,7 @@ export function useAgents(project: Project, more?: number) {
           </select>
         </Row>
       )}
-      {chats.teams}
-      <More
-        count={2}
-        set={[
-          ...(folders ? [times(folders, 'other folder')] : []),
-          ...(commands ? [times(commands, 'slash command')] : []),
-        ]}
-        asked={more}
-      >
-        {chats.others}
+      <More count={1} set={commands ? [times(commands, 'slash command')] : []} asked={more}>
         {/* (Saved command by command: Enter in its fields sends nothing of the section's Save.
             shortcut: a command half written there is dropped when another section is chosen (no "not saved" mark);
             keep it mounted if that bites.) */}

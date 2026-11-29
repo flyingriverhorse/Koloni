@@ -36,8 +36,8 @@ const statusSaid = (map: MapOf | null, error: string | null, said: string) => (m
 /**
  * K-buyuk-proje: the project map - its parts, found by their files without any model, each
  * test command typed over in place and saved at once (Enter or Save), not by the project's Save.
- * Every button is type="button": this sits in the settings' form, whose submit would send the
- * project's settings.
+ * Every button is type="button": this sits in the Project page's form, whose submit would send
+ * the project's settings.
  */
 export function ProjectMap({ project }: { project: Project }) {
   const [map, setMap] = useState<MapOf | null>(null)
@@ -89,7 +89,7 @@ export function ProjectMap({ project }: { project: Project }) {
   const parts = map && !found.some(part => part.path === './') ? [WHOLE, ...found] : found
   return (
     <>
-      <h2>Project map</h2>
+      <h4>Project map</h4>
       <span className="choice-note">
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s

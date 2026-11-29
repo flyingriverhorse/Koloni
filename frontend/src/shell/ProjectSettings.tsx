@@ -1,15 +1,13 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import { api, errorText } from '../api/client'
-import type { Budget, OthersInstructions, Project } from '../api/types'
-import { ProjectMap } from './ProjectMap'
+import { type FormEvent, type ReactNode, useState } from 'react'
+import { errorText } from '../api/client'
+import type { Budget, Project } from '../api/types'
 import { useAgents } from './sections/Agents'
 import { type AskedFor, useAsking } from './sections/Asked'
 import { useChecks } from './sections/Checks'
 import { useLimits } from './sections/Limits'
 import { useMemoryWeb } from './sections/MemoryWeb'
 import { useNotifications } from './sections/Notifications'
-import { own, type Part, Said, SaveBar, type Setter } from './sections/part'
-import { folderSaid } from './sections/said'
+import { type Part, SaveBar } from './sections/part'
 import { changes } from './sections/usual'
 
 export { Row } from './sections/part'
@@ -93,30 +91,18 @@ export interface ProjectSettingsValues {
 
 interface Props {
   project: Project
-  dockerAvailable: boolean
-  dockerError: string | null
   /** Whether this system can show a desktop notification at all. */
   desktopAvailable: boolean
-  /** The shell commands on this machine run in (/health); not given or null until known. */
-  shell?: string | null
-  /** Why a PowerShell 7 that is there is not used (/health.shell_note); null when it is, or there is none. */
-  shellNote?: string | null
   onSave: (values: ProjectSettingsValues) => Promise<void>
-  /** The user's yes to what the folder's .koloni/settings.json asks for, as the card showed it; the project as it is then saved. */
-  onUseKoloni?: (asks: Project['koloni']['asks']) => Promise<Project>
-  /** A place asked for (Ctrl+K, a chat's "run without asking" link), each time with a new count: its section shown - and
-   *  what it names in it, where that is folded - and what is not saved elsewhere stays. */
+  /** A place asked for (Ctrl+K, a link), each time with a new count: its section shown - and what it names in it, where
+   *  that is folded - and what is not saved elsewhere stays. */
   picked?: { section: ProjectPlace; n: number }
   /** This month's spend against the budget, as last read: its currency, and whether the budget is enforced. */
   spend?: Budget | null
-  /** The open chat of this project: listed under Runs without asking even with none. */
-  chat?: { id: string; title: string }
   /** The list the sections stand in (Settings: under "This project", among the levels); alone, a list of its own. */
   levels?: (sections: ReactNode) => ReactNode
   /** The app's step limit, from Limits and money. */
   toApp?: () => void
-  /** Under This folder, after the form: Delete project (it has a form of its own). */
-  children?: ReactNode
 }
 
 /** "Answer in"'s short list; any other language is typed. Auto: the agents answer in the language you write in. */
@@ -125,31 +111,9 @@ export const LANGUAGES = ['Auto', 'English', 'Türkçe', 'Deutsch', 'Español', 
 /** Said once, by the save that put a setting or the rules into the folder’s .koloni/ (slice 86c). */
 export const KEPT_IN_FOLDER = 'Saved in .koloni/ in this folder (kept in git)'
 
-/** Where it asks commands to run, or only the Docker image they use (false: neither is asked). */
-function commandsAsked(asks: Project['koloni']['asks'], project: Project) {
-  const where = asks.exec_location ?? project.exec_location
-  const image = 'docker_image' in asks ? asks.docker_image : project.docker_image
-  return asks.exec_location || (where === 'docker' && 'docker_image' in asks)
-    ? where === 'docker'
-      ? `run commands in Docker image ${image}`
-      : 'run commands on this machine'
-    : 'docker_image' in asks && `use the Docker image ${image ?? 'none'}`
-}
+export type Section = 'agents' | 'asking' | 'checks' | 'limits' | 'memory' | 'notifications'
 
-/** What the folder’s .koloni/settings.json asks for that is not saved here, in words: “run commands in Docker image X, with network access”. */
-function askedFor(asks: Project['koloni']['asks'], project: Project): string {
-  const parts = [
-    commandsAsked(asks, project),
-    'docker_network' in asks && (asks.docker_network ? 'with network access' : 'without network access'),
-    asks.search_order &&
-      (asks.search_order === 'cli' ? 'search with a CLI first' : 'search with the built-in search first'),
-  ]
-  return parts.filter(Boolean).join(', ')
-}
-
-export type Section = 'agents' | 'asking' | 'checks' | 'limits' | 'memory' | 'notifications' | 'folder'
-
-/** This project's sections (0.1.10: by job, and fewer), in order. */
+/** This project's sections (0.1.10: by job, and fewer), in order. (0.1.11: This folder is the Project page.) */
 export const SECTIONS: [Section, string][] = [
   ['agents', 'How agents work'],
   ['asking', 'When you’re asked'],
@@ -157,18 +121,15 @@ export const SECTIONS: [Section, string][] = [
   ['limits', 'Limits and money'],
   ['memory', 'Memory and web'],
   ['notifications', 'Notifications'],
-  ['folder', 'This folder'],
 ]
 
 /**
  * The sections before 0.1.10 and what was folded into one now: the section that holds it, and what opens there - its
- * More, or the rules. A link, Ctrl+K and the old names still find them.
+ * More. A link, Ctrl+K and the old names still find them. (0.1.11: New chats start with, Runs without asking and
+ * Commands and secrets are places of the Project page: `PAGE_PLACES`.)
  */
 const MOVED = {
-  'new-chats': ['agents', 'more', 'New chats start with'],
   'own-commands': ['agents', 'more', 'Slash commands'],
-  rules: ['asking', 'rules', 'Runs without asking'],
-  commands: ['asking', 'more', 'Commands and secrets'],
   'more-limits': ['limits', 'more', ''],
 } as const satisfies Record<string, [Section, AskedFor['what'], string]>
 
@@ -177,8 +138,8 @@ export type ProjectPlace = Section | keyof typeof MOVED
 
 /** A section's names before 0.1.10, which Ctrl+K still finds it by. */
 export const OLD_NAMES: Partial<Record<Section, string[]>> = {
-  agents: ['Agents', MOVED['new-chats'][2], MOVED['own-commands'][2]],
-  asking: ['Asking and away', MOVED.rules[2], MOVED.commands[2]],
+  agents: ['Agents', MOVED['own-commands'][2]],
+  asking: ['Asking and away'],
   checks: ['Checks and git'],
 }
 
@@ -196,7 +157,7 @@ function opened(picked: { section: ProjectPlace; n: number }): [Section, Opening
 type Opening = AskedFor & { section: Section }
 
 /** Under a section's Save, once it is saved and not changed since: that it is - and, by the save that put the settings into the folder, that. */
-const savedSaid = (saved: boolean, keptBefore: boolean, koloni: Project['koloni'] | undefined) =>
+export const savedSaid = (saved: boolean, keptBefore: boolean, koloni: Project['koloni'] | undefined) =>
   saved ? (!keptBefore && koloni?.settings_kept ? KEPT_IN_FOLDER : 'Saved') : ''
 
 const alone = (sections: ReactNode) => (
@@ -208,19 +169,12 @@ const alone = (sections: ReactNode) => (
 /** Settings › This project: the project's sections listed on the left, the chosen one on the right with a Save of its own. */
 export function ProjectSettings({
   project,
-  dockerAvailable,
-  dockerError,
   desktopAvailable,
-  shell,
-  shellNote,
   onSave,
-  onUseKoloni,
   picked,
   spend = null,
-  chat,
   levels = alone,
   toApp,
-  children,
 }: Props) {
   const [first, firstOpening] = picked ? opened(picked) : (['agents', undefined] as const)
   const [section, setSection] = useState<Section>(first)
@@ -238,17 +192,11 @@ export function ProjectSettings({
   // (Every section's, each time: what is typed in one stays while another is shown.)
   const parts: Record<Section, Part> = {
     agents: useAgents(project, opens('agents', 'more')),
-    asking: useAsking(
-      project,
-      { dockerAvailable, dockerError, shell, shellNote },
-      chat,
-      opening?.section === 'asking' ? opening : undefined,
-    ),
-    checks: useChecks(project, section === 'checks'),
+    asking: useAsking(project, opens('asking', 'more')),
+    checks: useChecks(project),
     limits: useLimits(project, spend, toApp, opens('limits', 'more')),
     memory: useMemoryWeb(project),
     notifications: useNotifications(project, desktopAvailable),
-    folder: own(<ThisFolder project={project} />),
   }
   const shown = parts[section]
   const [busy, setBusy] = useState(false)
@@ -282,159 +230,44 @@ export function ProjectSettings({
   }
 
   return (
-    <>
-      <form className="agents-page project-settings" aria-label="Project settings" onSubmit={submit}>
-        {levels(
-          SECTIONS.map(([key, name]) => (
-            <button
-              key={key}
-              type="button"
-              className="conv-row agents-row"
-              aria-current={section === key ? 'true' : undefined}
-              // The mark describes the row rather than naming it: "not saved" in a name would be found as a "Save" button.
-              aria-describedby={parts[key].changed ? `unsaved-${key}` : undefined}
-              onClick={() => setSection(key)}
-            >
-              <span className="conv-row-title">{name}</span>
-              {parts[key].changed && (
-                <span id={`unsaved-${key}`} className="tag" aria-hidden="true">
-                  not saved
-                </span>
-              )}
-            </button>
-          )),
-        )}
-        <div className="role-editor">
-          <FolderNotes
-            project={project}
-            koloni={koloni}
-            onUseKoloni={onUseKoloni}
-            take={now => [parts.asking, parts.memory].forEach(one => one.take?.(now))}
-          />
-          {shown.view}
-          {error?.section === section && (
-            <div role="alert" className="alert">
-              {error.text}
-            </div>
-          )}
-          {!shown.own && (
-            <SaveBar
-              changed={shown.changed}
-              valid={shown.valid}
-              busy={busy}
-              said={changes(project, shown.patch)}
-              saved={savedSaid(savedSection === section && !shown.changed, keptBefore, koloni)}
-            />
-          )}
-        </div>
-      </form>
-      {section === 'folder' && children}
-    </>
-  )
-}
-
-/** This folder: what of the project it keeps, its map and its rules (and, after the form, Delete project). */
-function ThisFolder({ project }: { project: Project }) {
-  const koloni = project.koloni as Project['koloni'] | undefined
-  const rules = koloni?.rules
-  return (
-    <>
-      <Said title="This folder">{folderSaid(koloni)}</Said>
-      <ProjectMap project={project} />
-      {rules && (
-        <section aria-label="This folder’s rules" className="field">
-          <h2>This folder’s rules</h2>
-          <span className="choice-note">
-            From .koloni/rules.md, kept in git: every agent working here is given them. You change them on the Memory
-            page.
-          </span>
-          <div className="memory-lines">
-            <pre>{rules}</pre>
+    <form className="agents-page project-settings" aria-label="Project settings" onSubmit={submit}>
+      {levels(
+        SECTIONS.map(([key, name]) => (
+          <button
+            key={key}
+            type="button"
+            className="conv-row agents-row"
+            aria-current={section === key ? 'true' : undefined}
+            // The mark describes the row rather than naming it: "not saved" in a name would be found as a "Save" button.
+            aria-describedby={parts[key].changed ? `unsaved-${key}` : undefined}
+            onClick={() => setSection(key)}
+          >
+            <span className="conv-row-title">{name}</span>
+            {parts[key].changed && (
+              <span id={`unsaved-${key}`} className="tag" aria-hidden="true">
+                not saved
+              </span>
+            )}
+          </button>
+        )),
+      )}
+      <div className="role-editor">
+        {shown.view}
+        {error?.section === section && (
+          <div role="alert" className="alert">
+            {error.text}
           </div>
-        </section>
-      )}
-    </>
-  )
-}
-
-/** Over every section: another project's agent instructions found here, a .koloni/ file not read, and what .koloni/settings.json asks. */
-function FolderNotes({
-  project,
-  koloni,
-  onUseKoloni,
-  take,
-}: {
-  project: Project
-  koloni: Project['koloni'] | undefined
-  onUseKoloni?: Props['onUseKoloni']
-  take: (now: Project) => void
-}) {
-  // What the folder's settings ask for, until "Not now": asked again when the page is opened again.
-  // shortcut: asked only here, not when the folder is opened; show it in the chat if users miss it.
-  const [notNow, setNotNow] = useState(false)
-  const [useError, setUseError] = useState<string | null>(null)
-  const asks = koloni && !notNow && Object.keys(koloni.asks).length > 0 ? askedFor(koloni.asks, project) : ''
-  // Another project's CLAUDE.md, AGENTS.md, .claude/... below this folder (K-yabanci-talimat): looked for once the page opens.
-  // shortcut: said only here, not in the chat when a CLI agent starts; add a note there if users miss it.
-  const [others, setOthers] = useState<OthersInstructions | null>(null)
-  useEffect(() => {
-    // (Not looked for, or an older server: nothing to say.)
-    api.get<OthersInstructions>(`/projects/${project.id}/others-instructions`).then(setOthers, () => {})
-  }, [project.id])
-
-  async function takeThem() {
-    if (!onUseKoloni || !koloni) return
-    setUseError(null)
-    try {
-      // The form shows what is saved now, with nothing of it left to save.
-      take(await onUseKoloni(koloni.asks))
-    } catch (err) {
-      setUseError(errorText(err))
-    }
-  }
-
-  return (
-    <>
-      {others && others.paths.length > 0 && (
-        <p className="alert">
-          Another project’s agent instructions are in this folder: {others.paths.join(', ')}
-          {others.more > 0 && ` +${others.more} more`} (CLI agents load them by themselves)
-          {others.partial && '. Not every folder was looked in'}
-        </p>
-      )}
-      {koloni?.broken.map(line => (
-        <p key={line} className="alert">
-          {line}
-        </p>
-      ))}
-      {asks && <Asks asks={asks} takeThem={takeThem} setNotNow={setNotNow} useError={useError} />}
-    </>
-  )
-}
-
-function Asks({
-  asks,
-  takeThem,
-  setNotNow,
-  useError,
-}: {
-  asks: string
-  takeThem: () => Promise<void>
-  setNotNow: Setter<boolean>
-  useError: string | null
-}) {
-  return (
-    <div role="group" aria-label="This folder’s settings" className="alert">
-      <span>This folder’s settings ask to {asks} — use them?</span>
-      <div className="role-actions">
-        <button type="button" className="btn btn-small btn-primary" onClick={() => void takeThem()}>
-          Use them
-        </button>
-        <button type="button" className="btn btn-small" onClick={() => setNotNow(true)}>
-          Not now
-        </button>
+        )}
+        {!shown.own && (
+          <SaveBar
+            changed={shown.changed}
+            valid={shown.valid}
+            busy={busy}
+            said={changes(project, shown.patch)}
+            saved={savedSaid(savedSection === section && !shown.changed, keptBefore, koloni)}
+          />
+        )}
       </div>
-      {useError && <span role="alert">{useError}</span>}
-    </div>
+    </form>
   )
 }

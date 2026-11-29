@@ -16,18 +16,13 @@ import {
 
 // Each section's sentence is made from the values as they stand: another value, another sentence - never a fixed claim.
 
-test('How agents work: who changes the files, the Scout, and what a new chat starts with', () => {
-  const now = {
-    lead_work: 'delegates',
-    suggest_tasks: true,
-    suggest_tier: 'fast',
-    teams_mode: 'none',
-  } as const
-  expect(agentsSaid(now, 0)).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier. New chats start with no teams.',
+test('How agents work: who changes the files and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
+  const now = { lead_work: 'delegates', suggest_tasks: true, suggest_tier: 'fast' } as const
+  expect(agentsSaid(now)).toBe(
+    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier.',
   )
-  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false, teams_mode: 'lead' }, 2)).toBe(
-    'The Orchestrator changes the files itself. No follow-up tasks are suggested. New chats start with the Orchestrator choosing their teams and 2 other folders.',
+  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false })).toBe(
+    'The Orchestrator changes the files itself. No follow-up tasks are suggested.',
   )
 })
 
@@ -63,33 +58,15 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = {
-    disposable_deletes: false,
-    exec_location: 'host',
-    docker_network: false,
-    longest_command: 10,
-    hide_secrets: true,
-    pass_env: null,
-    canary: true,
-  } as const
+  const usual = { disposable_deletes: false, longest_command: 10, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
+  // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
   expect(
-    askedMore({
-      ...usual,
-      disposable_deletes: true,
-      exec_location: 'docker',
-      docker_network: true,
-      longest_command: 30,
-      hide_secrets: false,
-      pass_env: ' NPM_TOKEN ',
-      canary: false,
-    }),
+    askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),
   ).toEqual([
     'agents delete what is disposable without asking',
-    'commands run in Docker, with network access',
     'a command may take 30 minutes',
     'secret files are not hidden from commands',
-    'commands see NPM_TOKEN',
     'no planted test key',
   ])
   const now = {
@@ -106,32 +83,16 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   expect(askedSaid({ ...now, folded: [] })).not.toContain('Under More')
 })
 
-test('When the work is done: what runs after a change, how far failing work goes back, and how it reaches git', () => {
-  const now = {
-    after_change: 'check',
-    fix_rounds: null,
-    stronger_model: true,
-    git_commit: false,
-    finish_way: null,
-  } as const
+test('When the work is done: what runs after a change, how far failing work goes back, and whether it is offered as a commit', () => {
+  const now = { after_change: 'check', fix_rounds: null, stronger_model: true, git_commit: false } as const
   expect(doneSaid(now)).toBe(
     'After a change tests run, and a Reviewer reads a big or security-touching one; failing work goes back until it passes, then to a stronger model.',
   )
-  expect(
-    doneSaid({
-      ...now,
-      after_change: 'tests',
-      fix_rounds: 1,
-      stronger_model: false,
-      git_commit: true,
-      finish_way: 'pull_request',
-    }),
-  ).toBe(
-    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit. A team’s finished branch becomes a pull request.',
+  expect(doneSaid({ ...now, after_change: 'tests', fix_rounds: 1, stronger_model: false, git_commit: true })).toBe(
+    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit.',
   )
-  expect(doneSaid({ ...now, after_change: 'nothing', finish_way: 'merge' })).toBe(
-    'Nothing is tested or reviewed after a change. A team’s finished branch is merged here.',
-  )
+  // (0.1.11: how a team's finished branch reaches yours is the Project page's: no longer said here)
+  expect(doneSaid({ ...now, after_change: 'nothing' })).toBe('Nothing is tested or reviewed after a change.')
 })
 
 const spend = (over: Partial<Budget> = {}): Budget => ({
@@ -160,13 +121,11 @@ test('Limits and money: the month’s budget - not enforced where prices are in 
   expect(moneySaid({ monthly_budget: 12.5 }, spend({ at_least: true }))).toContain('At least 23.4 USD so far.')
 })
 
-test('Memory and web, Notifications and This folder', () => {
-  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const, memory_links: [] }
+test('Memory and web, Notifications and the Project page', () => {
+  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const }
   expect(memorySaid(memory)).toBe('Nothing is noted by itself. A web search asks the built-in search, then a CLI.')
-  expect(
-    memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli', memory_links: ['o'] }),
-  ).toBe(
-    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search. Recall also looks in 1 other project.',
+  expect(memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli' })).toBe(
+    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search.',
   )
   expect(notifySaid({ notify_desktop: false, day_note_at: null }, true)).toBe(
     'No desktop notification is shown. No day’s summary is sent.',

@@ -116,7 +116,11 @@ function server(rules: ChatRules[] = [], judge: JudgeOut = JUDGE) {
                             ? rules
                             : path.endsWith('/sites')
                               ? []
-                              : { paths: [], more: 0, partial: false }) as never,
+                              : path.endsWith('/map')
+                                ? { parts: [], git: true, partial: false, not_copied: [], big: false }
+                                : path.endsWith('/pull-request')
+                                  ? { why_not: null }
+                                  : { paths: [], more: 0, partial: false }) as never,
   )
 }
 
@@ -520,30 +524,55 @@ test('The app › Agents: the step limit, the unattended limits, and what knowle
   expect(shownMore()).toHaveTextContent('More limits · 7 settings, all at their defaults')
 })
 
-test('This project › How agents work: the teams and other folders a new chat starts with (rooms and their limits are gone, 0.1.10)', async () => {
+test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s old name opens it there, and How agents work has it no more', async () => {
   server()
   const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<Settings {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />)
+  const { rerender } = render(
+    <Settings {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />,
+  )
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
+  expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
+  expect(screen.queryByRole('list', { name: 'New chats’ other folders' })).toBeNull()
+  rerender(
+    <Settings
+      {...base}
+      project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }}
+      picked={{ section: 'new-chats', n: 1 }}
+      onSave={onSave}
+    />,
+  )
+  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
+  expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
   expect(screen.getByLabelText('New chats’ teams')).toHaveValue('none')
-  // (A new chat's other folders, under More)
-  await userEvent.click(screen.getByRole('button', { name: /^More ·/ }))
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' }))
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['D:/lib read and write', 'D:/notes read only'])
-  expect(screen.queryByText('A room’s limits')).toBeNull()
-  expect(screen.queryByLabelText('Posts, at most')).toBeNull()
   await userEvent.selectOptions(screen.getByLabelText('New chats’ teams'), 'Orchestrator decides')
   await userEvent.click(screen.getByRole('button', { name: 'Remove D:/notes from new chats' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({
-    teams_mode: 'lead',
-    teams: [],
-    also_in: ['D:/lib'],
-    read_in: [],
-  })
+  expect(onSave).toHaveBeenLastCalledWith({ teams_mode: 'lead', teams: [], also_in: ['D:/lib'], read_in: [] })
+})
+
+test('the Project page opens from the foot of Settings’ list, in its frame, and goes with its project; a plain chat has none', async () => {
+  server()
+  const onClose = vi.fn()
+  const { rerender } = render(<Settings {...base} project={project} onClose={onClose} onSave={vi.fn()} />)
+  expect(levels().getByText(/^demo has its own page:/)).toBeVisible()
+  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
+  // In place of the levels, never beside them; the focus, left with the link, is on its title.
+  expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Project · demo' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  expect(onClose).toHaveBeenCalled()
+  // Another chat's project, or none (the project deleted): Settings, as it was.
+  rerender(<Settings {...base} project={{ ...project, id: 'o', name: 'other' }} onSave={vi.fn()} />)
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(level('This project')).toHaveAttribute('aria-current', 'true')
+  rerender(<Settings {...base} project={null} onSave={vi.fn()} />)
+  expect(levels().queryByRole('button', { name: 'Project page →' })).toBeNull()
 })
 
 test('Project › Runs without asking: the project’s sites first, then each chat’s commands by its title, each removed here; the open chat is there even with none', async () => {

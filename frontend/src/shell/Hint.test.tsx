@@ -123,7 +123,7 @@ const project: Project = {
 }
 
 test('a note with a hint loses nothing: its first sentence stands, the rest is behind ⓘ, and its field points at both for its description', async () => {
-  render(<ProjectSettings project={project} dockerAvailable dockerError={null} desktopAvailable onSave={vi.fn()} />)
+  render(<ProjectSettings project={project} desktopAvailable onSave={vi.fn()} />)
   // (The settings are a page of sections, one shown at a time: the section is chosen first.)
   const sections = screen.getAllByRole('button').filter(button => button.classList.contains('conv-row'))
   await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
@@ -154,7 +154,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   ]
   const warned = new Set<RegExp>()
   let hinted = 0
-  expect(sections).toHaveLength(7)
+  expect(sections).toHaveLength(6)
   for (const section of sections) {
     await userEvent.click(section)
     const hints = Array.from(document.querySelectorAll('.hint-bubble'))

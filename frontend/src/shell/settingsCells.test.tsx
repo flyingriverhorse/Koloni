@@ -72,10 +72,7 @@ const project: Project = {
 // (Opened on Commands, the first section before tek-ev: the tests of it need no click to reach it.)
 const base = {
   project,
-  dockerAvailable: true,
-  dockerError: null,
   desktopAvailable: true,
-  picked: { section: 'commands' as const, n: 1 },
 }
 
 /** A section chosen, its More open: every field of it in sight. */
@@ -163,38 +160,29 @@ test('the rarely changed settings are under a section’s More - a button that s
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
   expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveAccessibleName('More · 6 settings, all at their defaults')
+  expect(more).toHaveAccessibleName('More · 4 settings, all at their defaults')
   expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
   for (const label of [
     /^Agents may delete what is disposable without asking/,
-    /^This machine/,
     'Longest command (minutes)',
     /^Hide secret files from commands/,
-    'Secret variables commands may see',
     /^Planted test key/,
   ])
     expect(screen.getByLabelText(label)).toBeVisible()
-  // Runs without asking: a row, its rules a click away.
-  const rules = screen.getByRole('button', { name: 'Show the rules' })
-  expect(rules).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.queryByRole('region', { name: 'Sites agents open' })).toBeNull()
+  // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
+  expect(screen.queryByLabelText(/^This machine/)).toBeNull()
+  expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Show the rules' })).toBeNull()
 })
 
 test('a place named before 0.1.10 lands in the section that holds it now, with what it named open', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path => (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : []) as never,
-  )
-  const { rerender } = render(<ProjectSettings {...base} picked={{ section: 'rules', n: 1 }} onSave={vi.fn()} />)
-  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAttribute('aria-current', 'true')
-  expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
-  expect(await screen.findByRole('region', { name: 'Sites agents open' })).toBeInTheDocument()
-  rerender(<ProjectSettings {...base} picked={{ section: 'own-commands', n: 2 }} onSave={vi.fn()} />)
+  vi.spyOn(api, 'get').mockImplementation(async () => [] as never)
+  // (0.1.11: Runs without asking, Commands and secrets and New chats start with are the Project page's places)
+  const { rerender } = render(<ProjectSettings {...base} picked={{ section: 'own-commands', n: 2 }} onSave={vi.fn()} />)
   expect(screen.getByRole('button', { name: /^How agents work/ })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
-  rerender(<ProjectSettings {...base} picked={{ section: 'commands', n: 3 }} onSave={vi.fn()} />)
-  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
   rerender(<ProjectSettings {...base} picked={{ section: 'more-limits', n: 4 }} onSave={vi.fn()} />)
   expect(screen.getByLabelText('Continue gives this many more steps')).toBeVisible()
   vi.restoreAllMocks()
@@ -231,31 +219,6 @@ function judgeServer(measured: boolean, rules: unknown[] = [], sites: unknown[] 
   })
 }
 
-test('Enter in the rules that run without asking - a box of theirs too - never saves the section', async () => {
-  judgeServer(true)
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectSettings {...base} picked={undefined} onSave={onSave} />)
-  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Full auto’s judge/ }))
-  const rules = screen.getByRole('button', { name: 'Show the rules' })
-  // (it controls the rules only once they are there)
-  expect(rules).not.toHaveAttribute('aria-controls')
-  await userEvent.click(rules)
-  expect(rules).toHaveAttribute('aria-controls', 'rules-without-asking')
-  const ask = await screen.findByRole('checkbox', { name: 'Ask first for the new site' })
-  ask.focus()
-  await userEvent.keyboard('{Enter}')
-  expect(onSave).not.toHaveBeenCalled()
-})
-
-test('the rules are counted on their row without opening them', async () => {
-  const rule = { id: 'r1', conversation_id: 'c1', prefix: 'npm test', danger: '', created_at: 't' }
-  judgeServer(true, [{ conversation_id: 'c1', title: 'Fix', commands: [rule], web: [] }], [{ id: 's' }])
-  render(<ProjectSettings {...base} picked={undefined} onSave={vi.fn()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
-  expect(await screen.findByText(/^2 rules: The project’s sites/)).toBeInTheDocument()
-})
-
 test('the box for your words says nothing in the sentence until its measurement has passed', async () => {
   judgeServer(false)
   render(<ProjectSettings {...base} project={{ ...project, judge_words: true }} picked={undefined} onSave={vi.fn()} />)
@@ -275,10 +238,11 @@ test('what More folds that lets more run or shows more is named - on More’s bu
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  // (0.1.11: the secret variables commands may see are the Project page's: not said here)
   const folded =
-    'agents delete what is disposable without asking, secret files are not hidden from commands, commands see AWS_SECRET_KEY, no planted test key'
+    'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    `More · 6 settings, 4 set here: ${folded}`,
+    `More · 4 settings, 3 set here: ${folded}`,
   )
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
 })
@@ -299,22 +263,6 @@ test('after Save the focus is on what says so, not lost with the bar; Enter with
   screen.getByLabelText('Minutes before the Orchestrator answers').focus()
   await userEvent.keyboard('{Enter}')
   expect(onSave).toHaveBeenCalledTimes(1)
-})
-
-test('Forget it is sent while there is something to forget: saved, the bar goes', async () => {
-  judgeServer(true)
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const found = { '.': { command: 'pytest', from: 'agent', at: '2026-11-20' } }
-  const { rerender } = render(
-    <ProjectSettings {...base} picked={undefined} project={{ ...project, tests_found: found }} onSave={onSave} />,
-  )
-  await choose(/^When the work is done/)
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ forget_tests_found: true })
-  rerender(<ProjectSettings {...base} picked={undefined} project={{ ...project, tests_found: {} }} onSave={onSave} />)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(screen.getByRole('button', { name: /^When the work is done/ })).not.toHaveTextContent('not saved')
 })
 
 test('a More that cannot fold says why on it', async () => {

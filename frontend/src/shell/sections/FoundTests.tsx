@@ -9,7 +9,7 @@ const WHENCE: Record<string, string> = {
 
 /**
  * S1b: the test command(s) KOLONİ saved itself, by folder, and where each came from - the end check runs them as the
- * project's; a command of yours (a part's in This folder, the whole project's too) always wins. Forget: found again.
+ * project's; a command of yours (a part's on the project map, the whole project's too) always wins. Forget: found again.
  */
 export function FoundTests({
   found,
@@ -37,8 +37,8 @@ export function FoundTests({
           <span>
             Forget it
             <span className="choice-note">
-              KOLONİ saved it the first time it really ran tests. Yours wins: set a part’s test command in This folder -
-              the whole project’s too. Forgotten, it is found again at the next change.
+              KOLONİ saved it the first time it really ran tests. Yours wins: set a part’s test command on the project
+              map - the whole project’s too. Forgotten, it is found again at the next change.
             </span>
           </span>
         </label>

@@ -1,9 +1,8 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
 import type { Project } from '../api/types'
-import { useApp } from '../state/store'
 import { showExperimental } from '../test-fixtures'
 import { ProjectSettings } from './ProjectSettings'
 
@@ -65,37 +64,9 @@ const project: Project = {
   held_env: [],
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
 }
-// (Opened on Commands, the first section before tek-ev: the tests of it need no click to reach it.)
-const base = {
-  project,
-  dockerAvailable: true,
-  dockerError: null,
-  desktopAvailable: true,
-  picked: { section: 'commands' as const, n: 1 },
-}
-
-test('under “This machine” the shell is named; without PowerShell 7, or with only the Store’s, what 5.1 costs and how to get 7', () => {
-  const store =
-    "PowerShell 7 from the Store cannot be used (its commands' child processes escape KOLONİ's kill): install it with winget install --id Microsoft.PowerShell -e --source winget; until then commands run in Windows PowerShell 5.1 (Set-Content writes a UTF-8 BOM)"
-  const said: [string | null, string | null, string][] = [
-    ['PowerShell 7', null, 'Commands are not isolated. Commands run in PowerShell 7.'],
-    [
-      'Windows PowerShell',
-      null,
-      'PowerShell 7 not found: commands run in Windows PowerShell 5.1, where Set-Content writes a UTF-8 BOM — install PowerShell 7 to avoid it.',
-    ],
-    ['Windows PowerShell', store, `Commands are not isolated. ${store}.`],
-    [null, null, 'Commands are not isolated.'],
-  ]
-  for (const [shell, shellNote, line] of said) {
-    const view = render(<ProjectSettings {...base} shell={shell} shellNote={shellNote} onSave={vi.fn()} />)
-    const note = screen.getByLabelText(/This machine/).closest('label')!
-    expect(note).toHaveTextContent(line)
-    if (!shell) expect(note).not.toHaveTextContent('Commands run in')
-    if (shellNote) expect(note).not.toHaveTextContent('PowerShell 7 not found')
-    view.unmount()
-  }
-})
+// (0.1.11: where commands run, the project map, its tests and git, what a new chat starts with, whose memory recall
+// also looks in, what runs without asking and the folder's own notes are the Project page's: ProjectPage.test.tsx.)
+const base = { project, desktopAvailable: true }
 
 /** The page shows one section at a time: its row in the list is chosen first. */
 /** A section chosen, its More open: every field of it in sight. */
@@ -148,28 +119,6 @@ test('no test command to fill in for added work: what runs is said - the sub-age
   await choose(/^When the work is done/)
   expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-})
-
-test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
-  await choose(/^When the work is done/)
-  const measure = screen.getByLabelText('Measure command')
-  expect(measure).toHaveAccessibleDescription(
-    /^The last line of its output is a number from 0 to 100: the score .* measured in its working copy\. Empty: nothing is measured\./,
-  )
-  await userEvent.type(measure, ' python measure.py ')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ measure_command: 'python measure.py' })
-  unmount()
-  onSave.mockClear()
-  render(<ProjectSettings {...base} project={{ ...project, measure_command: 'python measure.py' }} onSave={onSave} />)
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.clear(screen.getByLabelText('Measure command'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
 })
 
 test('After a change saves after_change', async () => {
@@ -392,31 +341,10 @@ test('a limit on a turn’s tokens is set and taken away here, says what it cann
   expect(onSave).toHaveBeenLastCalledWith({ turn_token_limit: null })
 })
 
-test('choosing Docker needs an image before it can be saved', async () => {
+test('secret files are hidden from commands unless turned off, said where that is so; sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectSettings {...base} onSave={onSave} />)
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByLabelText('Allow network access'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({
-    exec_location: 'docker',
-    docker_image: 'python:3.12',
-    docker_network: true,
-  })
-})
-
-test('secret files are hidden from commands unless turned off, a secret variable is passed by name, and the held-back names are listed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(
-    <ProjectSettings
-      {...base}
-      project={{ ...project, held_env: ['GITHUB_TOKEN', 'OPENAI_API_KEY'] }}
-      onSave={onSave}
-    />,
-  )
+  await choose(/^When you’re asked/)
   const hide = screen.getByLabelText(/^Hide secret files from commands/)
   expect(hide).toBeChecked()
   // only where that is so: Docker and Copilot's sandbox; elsewhere the cards ask
@@ -425,26 +353,12 @@ test('secret files are hidden from commands unless turned off, a secret variable
       'In Docker and in Copilot’s sandbox, commands see secret files (.env, keys) as empty or blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
     ),
   ).toBeVisible()
-  const passed = screen.getByLabelText('Secret variables commands may see')
-  expect(passed).toHaveValue('')
-  expect(passed).toHaveAccessibleDescription(/Any other variable named like a secret is held back from commands\./)
-  expect(passed).toHaveAccessibleDescription(/Held back from commands: GITHUB_TOKEN, OPENAI_API_KEY/)
+  // (0.1.11: the secret variables commands may see are the Project page's)
+  expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   await userEvent.click(hide)
-  await userEvent.type(passed, ' OPENAI_API_KEY ')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
-    hide_secrets: false,
-    pass_env: 'OPENAI_API_KEY',
-  })
-})
-
-test('with no secret variable held back, none is listed', () => {
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  expect(screen.queryByText(/Held back from commands/)).not.toBeInTheDocument()
+  expect(onSave).toHaveBeenCalledWith({ hide_secrets: false })
 })
 
 test('a server older than the page, without the secret fields, does not break it; unchanged, they are not sent', async () => {
@@ -452,44 +366,13 @@ test('a server older than the page, without the secret fields, does not break it
   const { hide_secrets: _h, pass_env: _p, held_env: _e, lead_work: _w, ...older } = project
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectSettings {...base} project={older as Project} onSave={onSave} />)
+  await choose(/^When you’re asked/)
   expect(screen.getByLabelText(/^Hide secret files from commands/)).toBeChecked()
-  expect(screen.queryByText(/Held back from commands/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.clear(screen.getByLabelText('Longest command (minutes)'))
+  await userEvent.type(screen.getByLabelText('Longest command (minutes)'), '20')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'docker', docker_image: 'python:3.12', docker_network: false })
-})
-
-test('when Docker is not available the option is off and says why', () => {
-  render(<ProjectSettings {...base} dockerAvailable={false} dockerError="Docker is not running" onSave={vi.fn()} />)
-  expect(screen.getByLabelText(/Docker container/)).toBeDisabled()
-  expect(screen.getByText('Docker is not running')).toBeInTheDocument()
-})
-
-test('a project already on Docker can switch back even when Docker is down', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(
-    <ProjectSettings
-      {...base}
-      project={{ ...project, exec_location: 'docker', docker_image: 'alpine' }}
-      dockerAvailable={false}
-      dockerError="Docker is not running"
-      onSave={onSave}
-    />,
-  )
-  expect(screen.getByLabelText(/Docker container/)).toBeChecked()
-  await userEvent.click(screen.getByLabelText(/This machine/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'host', docker_image: 'alpine', docker_network: false })
-})
-
-test('a refused save shows the reason and keeps the panel open', async () => {
-  const onSave = vi.fn().mockRejectedValue({ detail: 'choose a Docker image first' })
-  render(<ProjectSettings {...base} onSave={onSave} />)
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('choose a Docker image first')
+  expect(onSave).toHaveBeenCalledWith({ longest_command: 20 })
 })
 
 test('a successful save keeps the page open, with what another section has not saved yet', async () => {
@@ -553,8 +436,8 @@ test('noting what a turn found is switched here, says what it costs and that not
 
 const rows = () => screen.getAllByRole('button').filter(button => button.classList.contains('conv-row'))
 
-test('the list has the seven sections of Settings › This project (0.1.10: by job, and fewer), by name, in a navigable list', () => {
-  render(<ProjectSettings {...base} picked={undefined} onSave={vi.fn()} />)
+test('the list has the six sections of Settings › This project (0.1.10: by job, and fewer; 0.1.11: This folder is the Project page), by name, in a navigable list', () => {
+  render(<ProjectSettings {...base} onSave={vi.fn()} />)
   expect(screen.getByRole('navigation', { name: 'Project settings sections' })).toBeInTheDocument()
   expect(rows().map(row => row.textContent)).toEqual([
     'How agents work',
@@ -563,7 +446,6 @@ test('the list has the seven sections of Settings › This project (0.1.10: by j
     'Limits and money',
     'Memory and web',
     'Notifications',
-    'This folder',
   ])
   // The page opens on the first.
   expect(rows()[0]).toHaveAttribute('aria-current', 'true')
@@ -574,15 +456,9 @@ test('a chosen section alone is shown, each field under its label as before', as
   const fields: [RegExp, (string | RegExp)[]][] = [
     [
       /^When you’re asked/,
-      [
-        /This machine/,
-        /Docker container/,
-        'Opening a sub-agent',
-        'When you’re away',
-        /^It also lets a delete or a push run/,
-      ],
+      ['Opening a sub-agent', 'When you’re away', /^It also lets a delete or a push run/, /^Hide secret files/],
     ],
-    [/^How agents work/, ['Who changes the files', 'New chats’ teams']],
+    [/^How agents work/, ['Who changes the files', 'Follow-up tasks from']],
     [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
     [/^Memory and web/, [/^Note what the work found, by itself/, 'Search address (SearXNG)', 'Otherwise search with']],
     [/^Notifications/, [/^Show a desktop notification/, 'Send the day’s summary at']],
@@ -647,32 +523,8 @@ test('a value that cannot be sent is marked as not saved, and keeps only its own
   expect(onSave).toHaveBeenCalledWith({ auto_notes: true })
 })
 
-test('Docker not running is one line under the Docker choice, with what Docker said behind ⓘ, and nowhere else', async () => {
-  const said =
-    'Docker is not running (failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine)'
-  render(<ProjectSettings {...base} dockerAvailable={false} dockerError={said} onSave={vi.fn()} />)
-  const line = screen.getByText(/^Docker is not running: a container cannot be chosen\.$/).parentElement!
-  // Under the Docker choice, and before anything else of the section: the sentence, and ⓘ beside it.
-  expect(screen.getByLabelText(/Docker container/).closest('label')!.nextElementSibling).toBe(line)
-  expect(line).toHaveClass('docker-down')
-  expect(Array.from(line.children).map(child => child.className)).toEqual(['', 'hint'])
-  expect(within(line).getByText(said)).not.toBeVisible()
-  await userEvent.click(within(line).getByRole('button', { name: 'About this' }))
-  expect(within(line).getByText(said)).toBeVisible()
-  for (const section of [
-    /^How agents work/,
-    /^When the work is done/,
-    /^Memory and web/,
-    /^Notifications/,
-    /^Limits and money/,
-  ]) {
-    await choose(section)
-    expect(screen.queryByText(/Docker is not running/)).toBeNull()
-  }
-})
-
 test('the list and then the fields are reached in turn by the keyboard, each “why” on the way', async () => {
-  render(<ProjectSettings {...base} picked={undefined} onSave={vi.fn()} />)
+  render(<ProjectSettings {...base} onSave={vi.fn()} />)
   for (const row of rows()) {
     await userEvent.tab()
     expect(row).toHaveFocus()
@@ -683,7 +535,8 @@ test('the list and then the fields are reached in turn by the keyboard, each “
   await userEvent.tab()
   expect(screen.getByLabelText('Who changes the files')).toHaveFocus()
   // A section is chosen from the keyboard too.
-  for (let i = 0; i < 3; i++) await userEvent.tab({ shift: true })
+  // (the field's ⓘ, then the last row: 0.1.11, This folder is the Project page)
+  for (let i = 0; i < 2; i++) await userEvent.tab({ shift: true })
   expect(rows()[5]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()
@@ -720,17 +573,6 @@ test('a section saved says so beside its Save, until it is changed again', async
   // (Changed again: the status line says what, the bar's Save is back.)
   expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Note what the work found, by itself')
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
-})
-
-test('an image typed for Docker and then left for this machine is still sent with the Commands section', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectSettings {...base} onSave={onSave} />)
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByLabelText(/This machine/))
-  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveTextContent('not saved')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'host', docker_image: 'python:3.12', docker_network: false })
 })
 
 test('follow-up tasks after each turn are on by default, say what they cost, and come from the tier chosen', async () => {
@@ -783,83 +625,6 @@ test('the first save that puts settings into the folder’s .koloni/ says so, on
   await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'builtin')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/)
-})
-
-test('what the folder’s settings ask for is used only on “Use them”; “Not now” leaves it', async () => {
-  const asking = {
-    ...project,
-    koloni: {
-      ...project.koloni,
-      settings_kept: true,
-      asks: { exec_location: 'docker' as const, docker_image: 'other:1', docker_network: true },
-    },
-  }
-  const used = {
-    ...asking,
-    exec_location: 'docker' as const,
-    docker_image: 'other:1',
-    docker_network: true,
-    koloni: { ...asking.koloni, asks: {} },
-  }
-  const onUseKoloni = vi.fn().mockResolvedValue(used)
-  const { unmount } = render(<ProjectSettings {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  const ask = screen.getByRole('group', { name: 'This folder’s settings' })
-  expect(ask).toHaveTextContent(
-    'This folder’s settings ask to run commands in Docker image other:1, with network access — use them?',
-  )
-  await userEvent.click(within(ask).getByRole('button', { name: 'Not now' }))
-  expect(screen.queryByRole('group', { name: 'This folder’s settings' })).not.toBeInTheDocument()
-  expect(onUseKoloni).not.toHaveBeenCalled()
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-  unmount()
-
-  const { rerender } = render(<ProjectSettings {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Use them' }))
-  // What the card showed is what is sent: the server takes it only while the file still says it.
-  expect(onUseKoloni).toHaveBeenCalledExactlyOnceWith(asking.koloni.asks)
-  rerender(<ProjectSettings {...base} project={used} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  expect(screen.queryByRole('group', { name: 'This folder’s settings' })).not.toBeInTheDocument()
-  // The form shows them as saved, with nothing left to save.
-  expect(screen.getByLabelText(/Docker container/)).toBeChecked()
-  expect(screen.getByLabelText('Image')).toHaveValue('other:1')
-  expect(screen.getByRole('button', { name: /^When you’re asked/ })).not.toHaveTextContent('not saved')
-})
-
-test('when the folder’s settings changed since the card showed them, it says so and nothing is used', async () => {
-  const asking = { ...project, koloni: { ...project.koloni, settings_kept: true, asks: { docker_image: 'shown:1' } } }
-  const onUseKoloni = vi
-    .fn()
-    .mockRejectedValue(new ApiError(409, 'the folder’s settings changed since they were shown: look at them again'))
-  render(<ProjectSettings {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  const ask = screen.getByRole('group', { name: 'This folder’s settings' })
-  expect(ask).toHaveTextContent('This folder’s settings ask to use the Docker image shown:1 — use them?')
-  await userEvent.click(within(ask).getByRole('button', { name: 'Use them' }))
-  expect(await within(ask).findByRole('alert')).toHaveTextContent('changed since they were shown')
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-})
-
-test('a file of .koloni/ that is not read is said, and the folder’s rules are shown under This folder', async () => {
-  const broken =
-    '.koloni/settings.json is not read - it is not valid JSON (Expecting value: line 1 column 1 (char 0)): the settings saved in KOLONİ are used, and a save here does not change the file'
-  // (the map beside them: none here)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path.endsWith('/map') ? Promise.reject(new Error('no map')) : { paths: [], more: 0, partial: false }) as never,
-  )
-  render(
-    <ProjectSettings
-      {...base}
-      project={{ ...project, koloni: { ...project.koloni, rules_kept: true, rules: 'Use tabs.', broken: [broken] } }}
-      onSave={vi.fn()}
-    />,
-  )
-  expect(screen.getByText(broken)).toBeInTheDocument()
-  await choose(/^This folder/)
-  const rules = screen.getByRole('region', { name: 'This folder’s rules' })
-  expect(rules).toHaveTextContent('Use tabs.')
-  expect(rules).toHaveTextContent(
-    /From \.koloni\/rules\.md, kept in git: every agent working here is given them\. You change them on the Memory page\./,
-  )
 })
 
 test('who changes the files is every chat’s, three ways, each said behind ⓘ; sent only when changed (K-devret, tek-ev)', async () => {
@@ -974,59 +739,7 @@ test('disposable deletes are off until you allow them, and sent only when change
   expect(onSave).toHaveBeenCalledWith({ disposable_deletes: true })
 })
 
-test('another project’s agent instructions below this folder are said, with how many more, whatever section is open (K-yabanci-talimat)', async () => {
-  const found = { paths: ['vendor/lib/CLAUDE.md', 'sub/.claude/'], more: 3, partial: false }
-  const get = vi.spyOn(api, 'get').mockImplementation(async () => found as never)
-  const { unmount } = render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  expect(await screen.findByText(/^Another project’s agent instructions/)).toHaveTextContent(
-    /^Another project’s agent instructions are in this folder: vendor\/lib\/CLAUDE\.md, sub\/\.claude\/ \+3 more \(CLI agents load them by themselves\)$/,
-  )
-  expect(get).toHaveBeenCalledWith('/projects/p/others-instructions')
-  unmount()
-  // A walk cut short says so; none found says nothing.
-  get.mockImplementation(async () => ({ ...found, more: 0, partial: true }) as never)
-  const again = render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  expect(await screen.findByText(/^Another project’s/)).toHaveTextContent(
-    /sub\/\.claude\/ \(CLI agents load them by themselves\)\. Not every folder was looked in$/,
-  )
-  again.unmount()
-  get.mockImplementation(async () => ({ paths: [], more: 0, partial: true }) as never)
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  await act(async () => {}) // (the answer is in)
-  expect(screen.queryByText(/^Another project’s/)).toBeNull()
-})
-
 // --- 22c: another project's memory --------------------------------------------------------------
-
-test('the other projects of this KOLONİ are offered to look in, read only; the whole list is sent only when changed', async () => {
-  useApp.setState({
-    projects: [
-      project,
-      { ...project, id: 'q', name: 'Other one', root_path: 'C:/other' },
-      { ...project, id: 'z', name: 'Third', root_path: 'C:/third' },
-    ],
-  })
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectSettings {...base} onSave={onSave} />)
-  await choose(/^Memory/)
-  expect(screen.getByText(/^An agent’s recall also finds their notes, facts and earlier messages/)).toHaveTextContent(
-    'nothing is written there',
-  )
-  // not itself
-  expect(screen.queryByLabelText('Also look in the memory of demo')).toBeNull()
-  await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ memory_links: ['q'] })
-  unmount()
-  render(<ProjectSettings {...base} project={{ ...project, memory_links: ['q'] }} onSave={onSave} />)
-  await choose(/^Memory/)
-  expect(screen.getByLabelText('Also look in the memory of Other one')).toBeChecked()
-  await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))
-  await userEvent.click(screen.getByLabelText('Also look in the memory of Third'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ memory_links: ['z'] })
-  useApp.setState({ projects: [] })
-})
 
 test('101: the planted test key is on by default under Commands, says what it does not catch, and is sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
@@ -1034,6 +747,7 @@ test('101: the planted test key is on by default under Commands, says what it do
     async path => (path.endsWith('/sites') ? [] : { paths: [], more: 0, partial: false }) as never,
   )
   render(<ProjectSettings {...base} onSave={onSave} />)
+  await choose(/^When you’re asked/)
   const box = screen.getByRole('checkbox', { name: /^Planted test key \(canary\)/ })
   expect(box).toBeChecked()
   expect(box).toHaveAccessibleName(
@@ -1042,104 +756,8 @@ test('101: the planted test key is on by default under Commands, says what it do
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   await userEvent.click(box)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
-    canary: false,
-  })
-})
-
-test('K-dal-takim D2: how a finished branch reaches yours - a pull request greyed out with why, sent only when changed', async () => {
-  let whyNot: string | null = 'gh is not logged in: run gh auth login'
-  const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
-    if (path.endsWith('/pull-request')) return { why_not: whyNot }
-    throw new ApiError(404, 'not here')
-  })
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const view = render(<ProjectSettings {...base} onSave={onSave} />)
-  await choose(/^When the work is done/)
-  const pr = await screen.findByRole('radio', { name: /Open a pull request/ })
-  expect(pr).toBeDisabled()
-  expect(screen.getByText(/Not now: gh is not logged in: run gh auth login/)).toBeInTheDocument()
-  expect(screen.getByText(/Not chosen yet: the first finished branch on a GitHub project asks/)).toBeInTheDocument()
-  expect(screen.getByText(/A pushed branch runs the repository’s own CI/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('radio', { name: /Merge here/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'merge' })
-  view.unmount()
-  whyNot = null
-  render(<ProjectSettings {...base} project={{ ...project, finish_way: 'merge' }} onSave={onSave} />)
-  await choose(/^When the work is done/)
-  await act(async () => {})
-  await userEvent.click(screen.getByRole('radio', { name: /Open a pull request/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'pull_request' })
-  get.mockRestore()
-})
-
-test('what the folder’s settings ask for is said in words, each part only when asked', () => {
-  const docker = { ...project, exec_location: 'docker' as const, docker_image: 'saved:1' }
-  const cases: [Project, Project['koloni']['asks'], string][] = [
-    [project, { exec_location: 'host' }, 'run commands on this machine'],
-    [docker, { exec_location: 'host', docker_network: false }, 'run commands on this machine, without network access'],
-    // where commands run is not asked, but they run in Docker here and its image is: said as where they run
-    [docker, { docker_image: 'asked:2' }, 'run commands in Docker image asked:2'],
-    // Docker asked for with no image of its own: the saved one
-    [project, { exec_location: 'docker' }, 'run commands in Docker image null'],
-    [docker, { exec_location: 'docker' }, 'run commands in Docker image saved:1'],
-    [project, { docker_image: null }, 'use the Docker image none'],
-    [project, { docker_network: true }, 'with network access'],
-    [project, { search_order: 'cli' }, 'search with a CLI first'],
-    [
-      project,
-      { search_order: 'builtin', docker_network: false },
-      'without network access, search with the built-in search first',
-    ],
-  ]
-  for (const [saved, asks, said] of cases) {
-    const { unmount } = render(
-      <ProjectSettings
-        {...base}
-        project={{ ...saved, koloni: { ...saved.koloni, settings_kept: true, asks } }}
-        onSave={vi.fn()}
-        onUseKoloni={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('group', { name: 'This folder’s settings' })).toHaveTextContent(
-      `This folder’s settings ask to ${said} — use them?`,
-    )
-    unmount()
-  }
-})
-
-test('the test command KOLONİ found is shown with where it came from, and can be forgotten', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  const found = {
-    ...project,
-    tests_found: {
-      '.': { command: 'python -m pytest -q', from: 'look', at: '2026-11-22T16:00:00' },
-      web: { command: 'npm test', from: 'guess', at: '2026-11-22T16:01:00' },
-    },
-  }
-  render(<ProjectSettings {...base} project={found} onSave={onSave} />)
-  await choose(/^When the work is done/)
-  const shown = screen.getByTestId('tests-found')
-  expect(shown).toHaveTextContent('python -m pytest -q in ./ - its look at the code found it, 2026-11-22.')
-  expect(shown).toHaveTextContent('npm test in web/ - from the project’s files, 2026-11-22.')
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ forget_tests_found: true })
+  // (0.1.11: where commands run is the Project page's, and no longer sent with it)
+  expect(onSave).toHaveBeenLastCalledWith({ canary: false })
 })
 
 test('After a change names the test command you set for a part, then what KOLONİ saved for another folder', async () => {
@@ -1165,22 +783,6 @@ test('After a change names the test command you set for a part, then what KOLON�
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(found by KOLONİ\), related tests first/,
   )
-})
-
-test('with nothing found, nothing of it is shown', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  render(<ProjectSettings {...base} onSave={vi.fn()} />)
-  await choose(/^When the work is done/)
-  expect(screen.queryByTestId('tests-found')).toBeNull()
 })
 
 test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
@@ -1381,6 +983,7 @@ test('Check by kind of work: Code style and types is on, said, and unticking it 
 test('the longest command is a whole number of minutes from 10 to 60, sent only when changed (0.1.8)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectSettings {...base} onSave={onSave} />)
+  await choose(/^When you’re asked/)
   const box = screen.getByLabelText('Longest command (minutes)')
   expect(box).toHaveValue('10')
   await userEvent.clear(box)
@@ -1391,12 +994,7 @@ test('the longest command is a whole number of minutes from 10 to 60, sent only 
   await userEvent.clear(box)
   await userEvent.type(box, '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
-    longest_command: 30,
-  })
+  expect(onSave).toHaveBeenCalledWith({ longest_command: 30 })
 })
 
 test('§8: the box for your words works, unlocked, where the Judge model was measured', async () => {

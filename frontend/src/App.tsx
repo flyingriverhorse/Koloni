@@ -583,6 +583,7 @@ export function App() {
           onNew={useApp.getState().newConversation}
           onOpenFolder={useApp.getState().openFolder}
           onBrowse={useApp.getState().browseFolders}
+          onProjectPage={() => useApp.getState().askSettings('project')}
         />
       }
       git={project && <GitStatus projectId={project.id} />}
@@ -928,7 +929,7 @@ export function App() {
         sourcesPart={knowledgePart(project)}
         old={knowledge ? knowledge.filter(item => mayBeOld(item.state)).length : null}
         linked={projects.filter(one => project.memory_links?.includes(one.id)).map(one => one.name)}
-        onLinked={() => useApp.getState().askSettings('memory')}
+        onLinked={() => useApp.getState().askSettings('memory-links')}
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
         memory={memory}
         error={memoryError}

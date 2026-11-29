@@ -202,7 +202,7 @@ function PageScripts({ on }: { on: boolean }) {
   )
 }
 
-/** What runs without asking: a project's chat's are kept in This project; a plain chat keeps its own here. */
+/** What runs without asking: a project's chat's are kept on the Project page; a plain chat keeps its own here. */
 function Runs({ inProject, onRules }: { inProject: boolean; onRules: () => void }) {
   const conv = useApp(s => s.conv)
   if (!conv) return null

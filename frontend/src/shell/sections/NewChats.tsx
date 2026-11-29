@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Project, TeamsMode } from '../../api/types'
 import { useApp } from '../../state/store'
 import { type FolderRow, GIVEN, listsOf, rowsOf } from '../Folders'
-import { fromOf, Row } from './part'
+import { fromOf, part, Row } from './part'
 import { USUAL } from './usual'
 
 const MODES: [mode: TeamsMode, label: string][] = [
@@ -16,9 +16,9 @@ const same = (a: FolderRow[], b: FolderRow[]) =>
   a.length === b.length && a.every((row, at) => row.path === b[at].path && row.access === b[at].access)
 
 /**
- * This project › How agents work (New chats start with, before 0.1.10): the teams and the other folders a new chat of
- * it starts with - its teams in sight, its folders under More. A chat sets its own teams and folders; "Use for new
- * chats" and "Keep for this project" there put them here too.
+ * The Project page › New chats here start with (0.1.11; Settings › This project › How agents work before): the teams
+ * and the other folders a new chat of it starts with. A chat sets its own teams and folders; "Use for new chats" and
+ * "Keep for this project" there put them here too.
  */
 export function useNewChats(project: Project) {
   const [mode, setMode] = useState<TeamsMode>(project.teams_mode)
@@ -29,18 +29,12 @@ export function useNewChats(project: Project) {
     ...(mode !== project.teams_mode && { teams_mode: mode, teams: mode === 'manual' ? project.teams : [] }),
     ...(!same(folders, kept) && listsOf(folders)),
   }
-  return {
+  return part(
     patch,
-    mode,
-    folders: folders.length,
-    teams: (
-      <>
-        <h3>New chats start with</h3>
-        <p className="choice-note">A new chat of this project starts with these; each chat then sets its own.</p>
-        <NewTeams mode={mode} setMode={setMode} project={project} />
-      </>
-    ),
-    others: (
+    true,
+    <>
+      <p className="choice-note">A new chat of this project starts with these; each chat then sets its own.</p>
+      <NewTeams mode={mode} setMode={setMode} project={project} />
       <Row label="Other folders" from={fromOf(folders, kept, [])}>
         {folders.length === 0 && <span className="muted">None.</span>}
         <ul className="folder-rows" aria-label="New chats’ other folders">
@@ -63,8 +57,8 @@ export function useNewChats(project: Project) {
           A folder is added from a chat’s folder button: “Keep for this project”. {GIVEN}
         </span>
       </Row>
-    ),
-  }
+    </>,
+  )
 }
 
 /** Who picks a new chat's teams; with Manual, the teams a chat kept for it. */

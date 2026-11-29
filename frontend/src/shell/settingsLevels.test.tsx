@@ -179,16 +179,17 @@ test('each place a link or Ctrl+K asks for lands on its level and its section', 
 
 /**
  * Every setting Settings has a field for, by its field's name, and where it is since 0.1.10's regroup (its section
- * before, after #): each is found once, walking every level and section with its More open. (The chat's level, Plan
- * first and model stay under the message box; its teams and folders in their own panels; the project map's tests,
- * slash commands and runs without asking are rows.)
+ * before, after #) - or, since 0.1.11, on the Project page, opened from the foot of Settings' list: each is found once,
+ * walking every level and section with its More open, then the Project page. (The chat's level, Plan first and model
+ * stay under the message box; its teams and folders in their own panels; the project map's tests, slash commands and
+ * runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
   ['Page scripts', 'This chat'],
   ['Who changes the files', 'This project › How agents work'], // # Agents
   [/^Suggest follow-up tasks after each turn/, 'This project › How agents work'], // # Agents
   ['Follow-up tasks from', 'This project › How agents work'], // # Agents
-  ['New chats’ teams', 'This project › How agents work'], // # New chats start with
+  ['New chats’ teams', 'Project page'], // # New chats start with; This project › How agents work in 0.1.10
   ['Name', 'This project › How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'This project › When you’re asked'], // # Asking and away
   ['When the judge finds a command risky', 'This project › When you’re asked'], // # Asking and away
@@ -197,22 +198,22 @@ const WHERE: [string | RegExp, string][] = [
   ['Minutes before the Orchestrator answers', 'This project › When you’re asked'], // # Asking and away
   ['Opening a sub-agent', 'This project › When you’re asked'], // # Asking and away
   [/^Agents may delete what is disposable/, 'This project › When you’re asked'], // # Asking and away, under More
-  [/^This machine/, 'This project › When you’re asked'], // # Commands and secrets, under More
-  [/^Docker container/, 'This project › When you’re asked'], // # Commands and secrets, under More
-  ['Image', 'This project › When you’re asked'], // # Commands and secrets, under More
-  ['Allow network access', 'This project › When you’re asked'], // # Commands and secrets, under More
+  [/^This machine/, 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
+  [/^Docker container/, 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
+  ['Image', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
+  ['Allow network access', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
   ['Longest command (minutes)', 'This project › When you’re asked'], // # Commands and secrets, under More
   [/^Hide secret files from commands/, 'This project › When you’re asked'], // # Commands and secrets, under More
-  ['Secret variables commands may see', 'This project › When you’re asked'], // # Commands and secrets, under More
+  ['Secret variables commands may see', 'Project page'], // # Commands and secrets; When you’re asked › More in 0.1.10
   [/^Planted test key/, 'This project › When you’re asked'], // # Commands and secrets, under More
   ['After a change', 'This project › When the work is done'], // # Checks and git
   ['Fix rounds', 'This project › When the work is done'], // # Checks and git
   [/^Then a stronger model/, 'This project › When the work is done'], // # Checks and git
   [/^Save each sub-agent’s work as a git commit/, 'This project › When the work is done'], // # Checks and git
-  [/Merge here/, 'This project › When the work is done'], // # Checks and git
-  [/Open a pull request/, 'This project › When the work is done'], // # Checks and git
+  [/Merge here/, 'Project page'], // # Checks and git; When the work is done in 0.1.10
+  [/Open a pull request/, 'Project page'], // # Checks and git; When the work is done in 0.1.10
   ['Documents', 'This project › When the work is done'], // # Checks and git (Check by kind of work), under More
-  ['Measure command', 'This project › When the work is done'], // # Checks and git, under More
+  ['Measure command', 'Project page'], // # Checks and git; When the work is done › More in 0.1.10
   ['Monthly budget', 'This project › Limits and money'],
   ['Stop the work on a message over this many tokens', 'This project › Limits and money'],
   ['At most this many agents at work in this project', 'This project › Limits and money'], // under More limits
@@ -224,7 +225,7 @@ const WHERE: [string | RegExp, string][] = [
   [/^Note what the work found, by itself/, 'This project › Memory and web'],
   ['Search address (SearXNG)', 'This project › Memory and web'],
   ['Otherwise search with', 'This project › Memory and web'],
-  ['Also look in the memory of other', 'This project › Memory and web'], // under More
+  ['Also look in the memory of other', 'Project page'], // Memory and web › More in 0.1.10
   [/^Show a desktop notification/, 'This project › Notifications'],
   ['Send the day’s summary at', 'This project › Notifications'],
   ['Answer in', 'The app › Agents'],
@@ -277,6 +278,8 @@ test('each setting is set in one place, the one it moved to: walking every level
     'The app',
     APP_SECTIONS.map(([, name]) => name),
   )
+  await userEvent.click(nav().getByRole('button', { name: 'Project page →' }))
+  look('Project page')
   for (const [label, where] of WHERE) expect(seen.get(label), String(label)).toEqual([`${where} ×1`])
 })
 
