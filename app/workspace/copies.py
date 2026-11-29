@@ -526,12 +526,12 @@ class Copy:
     def left_out(self, target: Path) -> bool:
         """Whether a place in the project, as it really leads, is one this copy left out.
         False for a copy that is neither of what git tracks (`git`) nor of one part (`part`), and
-        for any place in git's own folder or under a name a copy leaves out or links. In a copy
-        of what git tracks such a place is not in the copy and is ignored by the project's git:
-        what its agents may read there (`AgentRunner._reads_left_out`). A top folder the copy
-        holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to list and
-        search there. In a copy of one part (`part`) so is a place it does not hold: another
-        part, read in the project. For a thread: git may be asked."""
+        for any place in git's own folder or under a name a copy leaves out or links (`NOT_COPIED`,
+        `LINKED`). In a copy of what git tracks such a place is not in the copy and is ignored by
+        the project's git: what its agents may read there (`AgentRunner._reads_left_out`). A top
+        folder the copy holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to
+        list and search there. In a copy of one part (`part`) so is a place it does not hold:
+        another part, read in the project. For a thread: git may be asked."""
         if not (self.git or self.part):
             return False
         try:
@@ -1253,7 +1253,8 @@ def load(
     said = f"{held / BASE_FILE} does not say what the copy was made from"
     if at is not None and Path(str(at)) not in (held, held / TREE):
         raise ValueError(f"{held} is not where the copy is on record")
-    if _is_link(held / TREE) or _is_link(held / BASE_FILE) or not (held / TREE).is_dir():
+    linked = (held.parent, held, held / TREE, held / BASE_FILE)  # (a link or a junction)
+    if any(_is_link(one) for one in linked) or not (held / TREE).is_dir():
         raise ValueError(said)
     if (held / BASE_FILE).stat().st_size > MAX_BASE_BYTES:
         raise ValueError(said)
@@ -1340,10 +1341,11 @@ def kept(
 
 
 def forget(runtime_root: Path, name: str) -> None:
-    """A copy is thrown away: what it was made from goes first, so that a folder that
-    cannot be deleted right now is never taken for work that was kept."""
+    """A copy is thrown away: what it was made from goes first, so that a folder that cannot be
+    deleted right now is never taken for work that was kept. Never through a link or a junction."""
     with contextlib.suppress(OSError, ValueError):
-        os.unlink(place(runtime_root, name) / BASE_FILE)
+        if not (_is_link(held := place(runtime_root, name)) or _is_link(held.parent)):
+            os.unlink(held / BASE_FILE)
 
 
 # --- deleting -------------------------------------------------------------------------

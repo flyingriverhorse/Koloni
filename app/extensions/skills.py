@@ -447,13 +447,15 @@ def made(
 def _bytes(root: Path, path: Path, left: int) -> bytes | None:
     """A file's bytes, read on its own handle and judged there.
     None for one that is a link of any kind (a link, or a file with another name, may lead to a
-    secret anywhere), for one whose real path is outside `root`, and for one that, once opened,
-    is not a regular file (a device) or has other names. A FIFO is not caught: `open` waits on
-    it. SkillError when it holds more than `left` bytes, also if it grew while it was read."""
-    attributes = getattr(path.lstat(), "st_file_attributes", 0)
+    secret anywhere), for one whose real path is outside `root`, and for one that is not a
+    regular file. SkillError when it holds more than `left` bytes, also if it grew while it was
+    read."""
+    status = path.lstat()
+    attributes = getattr(status, "st_file_attributes", 0)
     if attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0) or path.is_symlink():
         return None
-    if not path.resolve().is_relative_to(root):
+    # (Before `open`: it waits on a FIFO for ever, and fails on a socket. Judged again once open.)
+    if not stat.S_ISREG(status.st_mode) or not path.resolve().is_relative_to(root):
         return None
     with open(path, "rb") as file:
         status = os.fstat(file.fileno())
@@ -470,8 +472,8 @@ def _bytes(root: Path, path: Path, left: int) -> bytes | None:
 def read(folder: Path) -> Found:
     """Read a skill's folder whole; SkillError says why it is not one. Nothing is kept.
     Links of any kind, secret files and folders, and the folders in `SKIP_DIRS` are left out and
-    listed as skipped, and so is a file that, once opened, is not a regular file. SkillError too
-    for more than `MAX_FILES` files or `MAX_BYTES`."""
+    listed as skipped, and so is what is not a regular file. SkillError too for more than
+    `MAX_FILES` files or `MAX_BYTES`."""
     if not folder.is_dir():
         raise SkillError(NOT_A_SKILL)
     root = folder.resolve()
