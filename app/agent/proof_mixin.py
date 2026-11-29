@@ -193,10 +193,10 @@ class Proof:
     always: set[tuple[str, str]] = field(default_factory=set)
     looked_none: bool = False
     no_look: bool = False
-    # Slice 3a: the end's question for a test command "asked" (when), its answer "read"; "none":
-    # the Orchestrator said there are no tests.
+    # Slice 3a: the end's question for a test command "asked" (after the chat's row kept), its
+    # answer "read"; "none": the Orchestrator said there are no tests.
     named_asked: str | None = None
-    named_at: datetime | None = None
+    named_after: int | None = None
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.

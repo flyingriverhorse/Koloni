@@ -61,12 +61,14 @@ no card. One the Orchestrator named (since 0.1.11), one KOLONİ saved or guessed
 data (one plain line, a folder inside the project), it waits on its card below **Full auto**, and it
 goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. While
 you're away (a job while the night runs, the chat you went away from) the project's tests run with no
-card of your level - all but a line the Orchestrator named that is no ordinary work (anything but
-`python -m pytest -q`, `npm test` and the like): that one is asked as the agent's own command is, its
-card parked in a job and held for you in the chat. What a line asks at every level (a delete, a send,
-a shell) is asked for all of them, and a card asked in a job is parked. Be clear about what that is
-worth: a test run executes the project's test code, and an agent may have written that code this
-turn - a `conftest.py`, a test file, a script the line calls. The judge reads the line and what the agent did, not every file the
+card of your level, as at Full auto - but not a line the Orchestrator named that is no ordinary work
+(anything but `python -m pytest -q`, `npm test` and the like): that one is asked as the agent's own
+command is, its card parked in a job and held for you in the chat. What still waits for any line is in
+[Checked › Asking](../use/checked.md#asking) - one that asks at every level (a delete, a send, a
+shell), one that reaches the internet while web is off, and below Full auto one whose program an agent
+wrote; a card asked in a job is parked. Be clear about what that is worth: a test run executes the
+project's test code, and an agent may have written that code this turn - a `conftest.py`, a test
+file, a script the line calls. The judge reads the line and what the agent did, not every file the
 run loads; it is a model, not a wall ([Checked › Asking](../use/checked.md#asking)).
 
 [Disposable deletes](../use/permissions.md#disposable-deletes), off until you allow them, are no rule:

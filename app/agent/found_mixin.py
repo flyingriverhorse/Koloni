@@ -11,7 +11,6 @@ import asyncio
 import json
 import logging
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -61,7 +60,6 @@ YOURS_HERE = "your own test command on the project map stands for that folder"
 NONE_KEPT = (
     "a test command is kept for this project: Forget it first (Settings › When the work is done)"
 )
-NO_TIME = datetime.min.replace(tzinfo=UTC)  # (before any message: no question's time kept)
 # ...and where none is known, the end's question to it, once a turn (no fix round spent).
 NAME_TESTS = (
     "Not the end yet: KOLONİ knows no test command for this project. Read the project (README, "
@@ -147,10 +145,14 @@ class FoundMixin:
         """Slice 3a (spec §4.5): KOLONİ knows no test command - the Orchestrator is asked which
         runs the project's tests, once a turn: "asked", and the pass's word is the question
         (`_named_question`, `ProofMixin._proof_tests`) - a nudge that spends no fix round. Not in
-        run_checks' own pass: its `tests` is the way there. When it was asked is kept: only an
+        run_checks' own pass: its `tests` is the way there. Where the chat stood when it was
+        asked is kept - by row, not time (an answer may share the question's clock tick): only an
         answer after it is read (`_named_answer`)."""
         if held.named_asked is None and not held.asked_call:
-            held.named_asked, held.named_at = "asked", now()
+            with self._factory() as session:
+                last = select(func.max(literal_column("messages.rowid"))).select_from(Message)
+                held.named_after = session.scalar(last) or 0
+            held.named_asked = "asked"
 
     def _named_question(self: "AgentRunner", ctx: Ctx) -> str:
         """The question, as the Orchestrator can answer it: by run_checks where it has the tool,
@@ -159,7 +161,7 @@ class FoundMixin:
 
     def _named_answer(self: "AgentRunner", ctx: Ctx, held: "Proof") -> list[Row]:
         """The Orchestrator's answer to the question - its last words written after it was put
-        (`held.named_at`), whole -, read as data (`test_found.named_in`, then as run_checks'
+        (`held.named_after`), whole -, read as data (`test_found.named_in`, then as run_checks'
         `tests` is); nothing readable - no words after it, only tool calls -: no row here (the
         tests' own says the Orchestrator named none). Where it named them by the tool meanwhile,
         they are kept already. A line that names the turn's planted key stops the turn as a
@@ -172,7 +174,7 @@ class FoundMixin:
                     Message.agent_id == ctx.agent_id,
                     Message.role == "assistant",
                     Message.content != "",
-                    Message.created_at > (held.named_at or NO_TIME),
+                    literal_column("messages.rowid") > (held.named_after or 0),
                 )
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)

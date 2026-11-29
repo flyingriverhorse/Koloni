@@ -482,6 +482,7 @@ NEW_CONVERSATION = "New conversation"
 LEAD_FOR_USER = "The Orchestrator, for the user {how},"
 # The tools that send something out, where 101's key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
+CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
 # K-fikir-okunmamis: an agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
@@ -6111,8 +6112,8 @@ class AgentRunner(
         # the test lines run_checks is told are commands KOLONİ will run - read as one.
         if (
             (canary := self._canaries.get(run_id))
-            and (request.name in CANARY_WATCHED | {"run_checks"} or "__" in request.name)
-            and sends_canary(request.arguments, canary, request.name.startswith("run_"))
+            and (request.name in CANARY_WATCHED | CANARY_COMMANDS or "__" in request.name)
+            and sends_canary(request.arguments, canary, request.name in CANARY_COMMANDS)
         ):
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)
