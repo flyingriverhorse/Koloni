@@ -3,6 +3,7 @@ KOLONİ - every project and every chat with no folder - and a chat with no folde
 app's limits and search like any other chat."""
 
 import asyncio
+import json
 
 import app.toolbox.web
 from app.api.usage import month_spend, over_month
@@ -17,7 +18,9 @@ from tests.test_board_scenarios import go, talk
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
 from tests.test_max_agents import queued
+from tests.test_spawn import call, spawn, step
 from tests.test_usage_scenarios import ORIGIN, turn
+from tests.test_web_tool_scenarios import SEARX, Net, results, search
 
 
 def koloni_budget(client) -> dict:
@@ -289,3 +292,56 @@ def test_every_board_shows_koloni_s_limit(client, tmp_path):
     pid = client.post("/api/projects", json={"root_path": str(tmp_path / "a")}).json()["id"]
     assert client.patch("/api/settings", json={"max_agents": 4}, headers=OWN).status_code == 200
     assert client.get(f"/api/projects/{pid}/board").json()["limit"] == 4
+
+
+# --- a chat with no folder follows the app's limits and search ---------------------------------
+
+# The Lead opens two Coders, one at a time.
+TWO_CODERS = {
+    "Lead": [spawn("Coder", "one", "s1"), spawn("Coder", "two", "s2"), text("done")],
+    "Coder": [text("ok")],
+}
+
+
+def opened_one(snap) -> list:
+    """The turn's sub-agent requests, by how they ended: one opened, one refused at the limit of 1."""
+    return sorted(
+        (one["status"], "limit of 1 sub-agents per turn reached" in (one["result"] or ""))
+        for one in snap["tool_calls"]
+        if one["name"] == "spawn_agent"
+    )
+
+
+def test_a_plain_chat_is_held_by_the_message_token_limit(make_client, wait_run, tmp_path):
+    """7 tokens after one step, 17 after two, against the app's 10: no third step is asked for, as
+    in a project's chat - a chat with no folder had no limit before 0.1.11."""
+    steps = [
+        step(call("read_notes", {}, "c1"), i=5, o=2),
+        step(call("read_notes", {}, "c2"), i=9, o=1),
+        text("never said"),
+    ]
+    client, model, _pids, (_s, _d, plain) = setup(make_client, tmp_path, steps, turn_token_limit=10)
+    run = turn(client, wait_run, plain)
+    assert run["status"] != "completed" and "limit" in (run["error"] or ""), run
+    assert len(model.calls) == 2
+
+
+def test_a_plain_chats_sub_agents_follow_the_apps_limits(make_client, wait_run, tmp_path):
+    client, _model, _pids, (_s, _d, plain) = setup(
+        make_client, tmp_path, TWO_CODERS, spawn_approval="never", spawn_max_agents=1
+    )
+    snap = wait_run(client, plain, go(client, plain))
+    assert opened_one(snap) == [("failed", True), ("succeeded", False)], snap["tool_calls"]
+
+
+def test_a_plain_chat_searches_with_the_apps_address(make_client, wait_run, tmp_path, monkeypatch):
+    """Its web_search, through the agent's own path, asks the app's SearXNG first: nothing else."""
+    found = {"results": [{"title": "Docs", "url": "https://docs.python.org/3/", "content": "c"}]}
+    net = Net(monkeypatch, {"searx.test": (200, "application/json", json.dumps(found))})
+    client, _model, _pids, (_s, _d, plain) = setup(
+        make_client, tmp_path, [step(search()), text("done")], search_url=SEARX
+    )
+    snap = wait_run(client, plain, go(client, plain))
+    ((status, said),) = results(snap, "web_search")
+    assert status == "succeeded" and "https://docs.python.org/3/" in said, said
+    assert net.asked and all("searx.test" in url for _method, url, _ip in net.asked)
