@@ -5727,7 +5727,7 @@ class AgentRunner(
         """Coordination §4: what of a delete is disposable (`disposable.what`) - run in `cwd` of
         `root` (the project, or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's
         own command's by default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and
-        whether it goes without a card (`allowed`): the project allows such deletes, the chat is
+        whether it goes without a card (`allowed`): the app's settings allow them, the chat is
         at Auto-edit or Full auto, and the user watches the turn - not a side of a comparison, a
         To-do task's, a job while they are away. None for no such delete, or where it runs is not
         known (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
