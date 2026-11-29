@@ -496,7 +496,7 @@ def _kept_out(path: Path) -> str | None:
     A network path, a place KOLONİ never opens or a path in one, the home folder or one holding
     it, a drive's root, one holding the user's or the system's places. One holding only KOLONİ's
     own places may be listed: every path a tool names there is judged by itself; a walk passes
-    them by."""
+    those places by."""
     if str(path).startswith(NETWORK) or _drive_root(path):
         return never(path)
     cased = _cased(path)
@@ -723,9 +723,9 @@ class Workspace:
     @functools.cached_property
     def _koloni_inside(self) -> list[tuple[PurePath, str, str]]:
         """KOLONİ's own places the project holds, as (compared path, why, path in the project).
-        `_kept_out` lets a project hold them (the Desktop holding KOLONİ), but not one the
-        project is in itself (its e2e project, a working copy). Each is compared as `_cased`, its
-        path in the project in its own case: on macOS a search told to leave it out
+        `_kept_out` lets a project hold them (the Desktop holding KOLONİ); the list leaves out a
+        place the project is in itself (its e2e project, a working copy). Each is compared as
+        `_cased`, its path in the project in its own case: on macOS a search told to leave it out
         (`rg -g '!name'`) matches case by case. (By parts, not letters: casefold makes "İ" two.)
         shortcut: "its own case" is the case KOLONİ's own path was given in (REPO_ROOT, the
         runtime root), not always the disk's; read the name off the disk if one is seen started
@@ -1348,8 +1348,8 @@ KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge
 def stray_in_koloni(rel: str) -> bool:
     """Whether a path in the project is in `.koloni/` and none of KOLONİ's own (`KOLONI_KEPT`).
     No change of the project's to list: a Chrome profile a CLI left in `.koloni/browser-smoke/`
-    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) counts too,
-    whatever its folder's .gitignore says."""
+    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) is stray too,
+    though `knowledge/` is KOLONİ's own, whatever its folder's .gitignore says."""
     path = rel.replace("\\", "/").removeprefix("./")
     if not path.casefold().startswith(".koloni/"):
         return False

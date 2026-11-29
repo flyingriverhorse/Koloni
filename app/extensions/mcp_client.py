@@ -308,8 +308,8 @@ def _editable(pth: Path, roots: list[Path]) -> list[Path]:
     Each line is read as `site` reads it: joined onto the .pth file's folder (a relative one, and
     `/x` on that folder's drive, which 3.13's isabs no longer calls whole on Windows), but not a
     comment or an `import` line, which `site` runs instead. Only a folder that exists and whose
-    real path is in `roots` is returned. The file is read as UTF-8, else in the locale's
-    encoding, as 3.13's `site` does (setuptools writes it so)."""
+    real path is one of `roots` or inside one is returned. The file is read as UTF-8, else in the
+    locale's encoding, as 3.13's `site` does (setuptools writes it so)."""
     held = pth.read_bytes()
     try:
         text = held.decode("utf-8-sig")

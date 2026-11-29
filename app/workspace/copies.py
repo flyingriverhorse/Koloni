@@ -233,7 +233,7 @@ LEFT_IN_COPY = "The {names} made in the copy {stay} out of the project: make {it
 
 def left_in(tree: Path) -> str:
     """One line on the dependency and build folders an agent made at the top of a copy's tree.
-    They are the copy's own files, not the project's linked in, and Take in leaves them out; ""
+    They are the copy's own folders, not the project's linked in, and Take in leaves them out; ""
     for none.
     shortcut: the top of the tree only - a part's own node_modules below it goes unsaid; look one
     level down if that is missed."""
@@ -525,13 +525,13 @@ class Copy:
 
     def left_out(self, target: Path) -> bool:
         """Whether a place in the project, as it really leads, is one this copy left out.
-        False for a copy that is neither of what git tracks (`git`) nor of one part (`part`). In
-        a copy of what git tracks such a place is not in the copy, is ignored by the project's
-        git, and is neither in git's own folder nor under a name a copy leaves out or links: what
-        its agents may read there (`AgentRunner._reads_left_out`). A top folder the copy holds
-        only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to list and search
-        there. In a copy of one part (`part`) so is a place it does not hold: another part, read
-        in the project. For a thread: git may be asked."""
+        False for a copy that is neither of what git tracks (`git`) nor of one part (`part`), and
+        for any place in git's own folder or under a name a copy leaves out or links. In a copy
+        of what git tracks such a place is not in the copy and is ignored by the project's git:
+        what its agents may read there (`AgentRunner._reads_left_out`). A top folder the copy
+        holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to list and
+        search there. In a copy of one part (`part`) so is a place it does not hold: another
+        part, read in the project. For a thread: git may be asked."""
         if not (self.git or self.part):
             return False
         try:

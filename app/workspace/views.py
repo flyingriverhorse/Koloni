@@ -382,10 +382,11 @@ def _vetted(name: str) -> str:
 
 def read_file(ws: Workspace, rel: str, limit: int | None = None) -> bytes:
     """A file of the project (or of a copy) as it is now.
-    It is never one outside the project, by a link or by another name of the same file (a hard
-    link), nor one larger than `MAX_BYTES`, nor a secret (`is_secret`), by its name or by a short
-    name that leads to it (`ENV~1`). `limit` is another largest size than `MAX_BYTES`, for an
-    image an agent looks at. Refused says why not (404, or 413 for too large)."""
+    It is never one outside it (the project, or the copy), by a link or by another name of the
+    same file (a hard link), nor one larger than `MAX_BYTES`, nor a secret (`is_secret`), by its
+    name or by a short name that leads to it (`ENV~1`). `limit` is another largest size than
+    `MAX_BYTES`, for an image an agent looks at. Refused says why not (404, or 413 for too
+    large)."""
     try:
         target = ws.resolve(rel)
     except (WorkspaceError, ValueError):

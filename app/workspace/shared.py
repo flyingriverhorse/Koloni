@@ -41,7 +41,8 @@ def _plain(words: str) -> str:
 def slug(team: tuple[str, str]) -> str:
     """A team's folder name, from its (id, name): "Backend / API" is `backend-api`.
     A name with no Latin letter in it gets a short form of its id (`team-` and six characters). A
-    name that would be one of KOLONİ's own folders gets `team-` before it."""
+    name that would be one of KOLONİ's own folders (`decisions`, `contracts`) gets `team-` before
+    it: a team's folder is never one of them."""
     made = _plain(team[1]) or f"team-{team[0][:6].casefold()}"
     return f"team-{made}" if made in (DECISIONS, CONTRACTS) else made
 
