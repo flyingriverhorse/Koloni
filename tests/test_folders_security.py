@@ -28,8 +28,9 @@ from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
-from tests.test_away_park import commands_in, parked_rows
+from tests.test_away_park import commands_in
 from tests.test_away_scenarios import ended, go_away, to_do
+from tests.test_away_waiting import waiting
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
@@ -795,11 +796,12 @@ def test_a_far_folder_a_night_jobs_card_is_parked_in_is_never_looked_up(
     wait_run(client, cid, first["run"]["id"])
     client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]})
     assert go_away(client, cid, kept_out=[]).status_code == 200
-    one = ended(client, pid)["jobs"][0]
-    assert [row["status"] for row in commands_in(client, one["conversation_id"])] == ["parked"]
+    night = ended(client, pid)
+    (card,) = commands_in(client, night["jobs"][0]["conversation_id"])
+    assert card["status"] == "parked", card
+    (row,) = waiting(client, night["id"])  # (the morning's list, as the page shows it)
+    assert row["wrote"] == parked.UNREAD_FILES, row
     assert looked == [], looked
-    (row,) = parked_rows(client)
-    assert row.data["file"] == {"rel": parked.UNREAD_FILES, "agents": True}, row.data
 
 
 @pytest.mark.parametrize("line", ["cd {far} && node x.js", "pushd {far} & make"])
