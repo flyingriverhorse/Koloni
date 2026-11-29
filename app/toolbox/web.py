@@ -135,6 +135,7 @@ def _asked_path(parts: SplitResult) -> str:
 
 
 def _unpacked(told: dict[str, str], data: bytes) -> bytes:
+    """`data` unpacked if it came gzip- or deflate-packed although it was asked for as it is."""
     if told.get("content-encoding", "").lower() in ("gzip", "deflate"):
         # Sent packed although it was asked for as it is; unpacked no further than
         # is read, so a small answer cannot become a huge one.
@@ -144,6 +145,9 @@ def _unpacked(told: dict[str, str], data: bytes) -> bytes:
 
 
 def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
+    """One request at the address `ip`, answered as `Raw`; `raw` runs it in a thread.
+    Raises NotConnected where no connection could be made, TimeoutError where the time limit comes
+    before the answer's head."""
     parts = urlsplit(url)
     secure = parts.scheme == "https"
     host = (parts.hostname or "").rstrip(".")
@@ -411,6 +415,7 @@ async def check(url: object, trusted: bool = False, name: str | None = None) -> 
 
 
 async def fetch(*args, **kwargs) -> tuple[Raw, str]:
+    """`_fetch` in a context of its own, so that the limit it sets is no later request's."""
     # In a context of its own, so the limit it sets is no later request's.
     return await asyncio.create_task(_fetch(*args, **kwargs))
 
@@ -824,6 +829,9 @@ _ddg_waits_until = 0.0
 
 
 async def _duckduckgo(query: str) -> list[dict]:
+    """The built-in search's results for `query`, read from DuckDuckGo's plain result page.
+    Raises WebError where it asks to wait (its robot check; no new try for DDG_WAIT_SECONDS) or
+    answers with a status other than 200."""
     global _ddg_waits_until
     if _now() < _ddg_waits_until:
         raise WebError("it asks to wait")
@@ -841,6 +849,9 @@ async def _duckduckgo(query: str) -> list[dict]:
 
 
 async def _searxng(search_url: str, query: str) -> object:
+    """The results the user's SearXNG at `search_url` gives for `query`, as it gave them.
+    None where its answer holds no list of results. Raises WebError where it does not answer 200,
+    or its answer is not JSON."""
     asked = f"{search_url.rstrip('/')}/search?{urlencode({'q': query, 'format': 'json'})}"
     answer, _final = await fetch("GET", asked, {"Accept": "application/json"}, None, trusted=True)
     if answer.status != 200:
@@ -1067,6 +1078,9 @@ _SECRET = re.compile(
 
 
 def _field(piece: str) -> str:
+    """A piece of a query or form (`name=value`, or several joined by `;`) with secrets hidden.
+    From the first field named like a secret the piece is hidden to its end, since its value may
+    hold a `;` itself."""
     # Some write `;` between fields: from a field named like a secret the piece is
     # hidden to its end, since a value may hold a `;` itself.
     parts = piece.split(";")
@@ -1096,6 +1110,7 @@ def kept_url(url: str) -> str:
 
 
 def _hidden(value: object) -> object:
+    """JSON data with the value hidden of every key named like a secret, at any depth."""
     if isinstance(value, dict):
         return {
             name: "***" if _SECRET.search(name) else _hidden(inner) for name, inner in value.items()

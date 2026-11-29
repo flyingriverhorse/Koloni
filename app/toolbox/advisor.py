@@ -1,8 +1,9 @@
-"""ask_advisor (0.1.11): the Orchestrator asks a second model for advice - who is asked
-(`pick`: the user's Advisor model, else another provider's than the Orchestrator's), what it is
-sent (`prompt`: the Orchestrator's summary and question, its recent steps and its agents at work,
-masked, as data) and the limits. The request goes out from `LeadToolsMixin._ask_advisor`, tool-less
-(`ask_once`), as KOLONİ's own request in the turn; its answer is data too."""
+"""ask_advisor: the Orchestrator asks a second model for advice.
+This module decides who is asked (`pick`: the user's Advisor model, else another provider's than
+the Orchestrator's), what it is sent (`prompt`: the Orchestrator's summary and question, its
+recent steps and its agents at work, masked, as data) and the limits. The request goes out from
+`LeadToolsMixin._ask_advisor`, tool-less (`ask_once`), as KOLONİ's own request in the turn; its
+answer is data too."""
 
 import json
 
@@ -121,11 +122,11 @@ def pick(
     picked: tuple[str, str] | None,
     lead_provider_id: str | None,
 ) -> tuple[Entry, str] | None:
-    """Whom the advisor is: the user's Advisor model (`picked`) where it is among the models that
-    answer with their tools off now (`judge_choices`); else the first of them on a provider other
-    than the Orchestrator's, the strongest tier first (the user's answer 5, 25 Nov: "another
-    provider's row" - which firm runs a model is not known for sure); else the strongest tier's
-    first, down to the fast tier's. None: nobody can be asked."""
+    """The advisor to ask, as (provider entry, model); None where nobody can be asked.
+    It is the user's Advisor model (`picked`) where it is among the models that answer with their
+    tools off now (`judge_choices`); else the first of them on a provider other than the
+    Orchestrator's, the strongest tier first (another provider's row: which firm runs a model is not
+    known for sure); else the strongest tier's first, down to the fast tier's."""
     choices = judge_choices(session, would, clients)
     if picked is not None:
         for one, name, _tier in choices:

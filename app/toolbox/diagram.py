@@ -1,8 +1,9 @@
-"""K-drawio: a draw.io diagram of the project as a picture beside it - `diagram.png` or
-`diagram.svg` from `diagram.drawio`. Drawn by the draw.io viewer (Apache-2.0, vendored in
-`frontend/public/drawio/` with KOLONİ's `koloni.js`): in the Workspace's frame (the user's "Save
-as PNG / SVG", written by `write_picture`), or by an agent's `diagram_image` in the headless
-browser of slice 51 (`draw`), on about:blank - its scripts evaluated into it, nothing loaded."""
+"""A draw.io diagram of the project as a picture beside it: `diagram.png` or `diagram.svg` from
+`diagram.drawio`.
+Drawn by the draw.io viewer (Apache-2.0, vendored in `frontend/public/drawio/` with KOLONİ's
+`koloni.js`): in the Workspace's frame (the user's "Save as PNG / SVG", written by
+`write_picture`), or by an agent's `diagram_image` in the headless browser of
+`app.toolbox.browser` (`draw`), on about:blank - its scripts evaluated into it, nothing loaded."""
 
 import base64
 import json
@@ -33,6 +34,7 @@ MAX_PICTURE = 20 * 1024 * 1024
 
 
 def is_diagram(path: str) -> bool:
+    """Whether `path` names a draw.io file (one of `DIAGRAMS`' endings, in any case)."""
     return path.lower().endswith(DIAGRAMS)
 
 

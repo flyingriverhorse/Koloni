@@ -1,13 +1,13 @@
-"""read_status (0.1.9): what of one project waits for the user and what was done, read from the
-records for its Orchestrator - the cards, what a night parked, the To-do's proposals and "done?",
+"""read_status: what of one project waits for the user and what was done, for its Orchestrator.
+It is read from the records: the cards, what a night parked, the To-do's proposals and "done?",
 the work kept for Take in, the `koloni/` branches on record, the spend against its limit and the
 newest decisions taken for the user. No model, no git, no network: `answer` reads the database
 alone, and only of `project_id`.
 
-Every word of an agent's, a model's or the user's in it - a command, a path, a question, a title, a
-branch's name, a reason - is masked, cut, on one line and quoted (`_data`, `decisions.said`): data,
-never KOLONİ's own; where it reads like orders KOLONİ's note stands before it. The whole is cut by
-lines at MOST_CHARS, with a line that says so."""
+Every word of an agent's, a model's or the user's in it - a command, a path, a question, a
+title, a branch's name, a reason - is masked, cut, on one line and quoted (`_data`,
+`app.nights.decisions.said`): data, never KOLONİ's own; where it reads like orders KOLONİ's
+note stands before it. The whole is cut by lines at MOST_CHARS, with a line that says so."""
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
@@ -50,8 +50,9 @@ PARKED = {"command": "a command", "question": "a question", "push": "a push"}
 
 
 def _shown(said: str | None) -> str:
-    """Words masked and marked already (`decisions.said`) as this answer gives them: cut to SAID
-    and quoted - KOLONİ's note before the quotes, never cut, where they read like orders."""
+    """Words masked and marked already (`app.nights.decisions.said`), as this answer gives them.
+    They are cut to SAID and quoted - KOLONİ's note before the quotes, never cut, where they read
+    like orders."""
     said = said or ""
     noted = said.startswith(injection.NOTE)
     words = said.removeprefix(injection.NOTE).strip()
@@ -119,6 +120,7 @@ def _parked(session: Session, project_id: str) -> list[str]:
 
 
 def _tasks(session: Session, project_id: str, status: str) -> list[str]:
+    """The titles of the project's To-do tasks in this `status`, as data, oldest first."""
     titles = session.scalars(
         select(BacklogTask.title)
         .where(BacklogTask.project_id == project_id, BacklogTask.status == status)
@@ -184,7 +186,8 @@ def _spent(session: Session, project: Project) -> list[str]:
 
 
 def _decisions(session: Session, project_id: str) -> list[str]:
-    """The newest DECISIONS taken for the user (`decisions.of`: its words masked and marked)."""
+    """The newest DECISIONS taken for the user, its words masked and marked already.
+    They are read with `app.nights.decisions.of`."""
     from app.nights.decisions import of  # (as `_data`)
 
     found = []
