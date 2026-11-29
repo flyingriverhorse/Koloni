@@ -197,6 +197,41 @@ def test_an_agents_basetemp_outside_waits_on_its_card(make_client, wait_run, pro
     assert [c["status"] for c in snap["commands"] if c["command"] == line] == ["exited"]
 
 
+def two_parts(project_dir) -> None:
+    """web/ and api/, each a part of the map by its marker file."""
+    for part, marker in (("web", "package.json"), ("api", "pom.xml")):
+        (project_dir / part).mkdir()
+        (project_dir / part / marker).write_text("{}", encoding="utf-8")
+
+
+def test_a_part_none_of_the_runs_is_for_is_said_and_the_pass_stays_green(
+    make_client, wait_run, project_dir
+):
+    # (slice 3b: its guess gone, a part's tests stop running - said as a note, never in silence;
+    # the other part's counted pass is green all the same)
+    two_parts(project_dir)
+    asked = StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1)
+    client, _model = make_client(
+        [write("web/a.js", "x\n"), asked, text("done")], executor=ScriptedExecutor([PASS, PASS])
+    )
+    cid, run_id = begin(client, project_dir, parts={"web/": "npm test"})
+    snap = wait_run(client, cid, run_id)
+    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+    said = found_mixin.NO_PART_COMMAND.format(part="api/")
+    assert answer.startswith("CHECKS: green\n") and said in answer, answer
+    assert texts(snap).count(said) == 1, texts(snap)
+
+
+def test_a_part_you_set_to_no_test_is_not_said(make_client, wait_run, project_dir):
+    two_parts(project_dir)
+    client, _model = make_client(
+        [write("web/a.js", "x\n"), text("done")], executor=ScriptedExecutor([PASS])
+    )
+    cid, run_id = begin(client, project_dir, parts={"web/": "npm test", "api/": ""})
+    rows = texts(wait_run(client, cid, run_id))
+    assert rows and not any(one.startswith("No test command for") for one in rows), rows
+
+
 # --- slice 3a: where KOLONİ knows no test command, the Orchestrator is asked once -------------
 
 ASK_NAMED = found_mixin.FoundMixin._ask_named  # (off in every module by tests/conftest.py)
@@ -412,7 +447,7 @@ def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
     (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
     assert any(QUESTION in str(m) for one in model.calls for m in one if m["role"] == "user")
     # (review 1: below Full auto a named line that is no ordinary work is the agent's own command
-    # while away - parked for the morning, not run unasked as a saved or guessed one is)
+    # while away - parked for the morning, not run unasked)
     (row,) = [r for r in rows if r["kind"] == "tests"]
     assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
     assert 'run "python check.py"' in row["text"], rows

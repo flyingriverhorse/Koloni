@@ -51,6 +51,11 @@ NAME_TESTS = (
 HOW_TOOL = 'call run_checks with "tests": [{"command": "...", "folder": "."}]'
 HOW_JSON = 'answer with one JSON object: {"tests": [{"command": "...", "folder": "."}]}'
 NAMED_NOTHING = f"No test command: nothing was run - the Orchestrator named none ({proof.SET_ONE})"
+# Slice 3b: a part of the map none of the pass's runs is for, where others run (its guess is gone).
+NO_PART_COMMAND = (
+    "No test command for {part}: its tests are not run - the Orchestrator can name one "
+    "(run_checks), or write it on the project map"
+)
 
 
 class FoundMixin:
@@ -74,19 +79,28 @@ class FoundMixin:
                 for folder, one in (project.tests_found or {}).items()
                 if not (off and test_found.folder_key(folder) == ".")
             }
-            root = project.root_path
+            root, yours = project.root_path, set(project.test_commands or {})
 
         if ci := await self._ci_runs(ctx, held, root):  # (S8: the project's CI, approved once)
             return ci
         ran = {test_found.folder_key(run.cwd) for run in runs}
         # (a named one is never the user's own: Always on its card moves it to the map)
         runs += [TestRun(one["command"], at, False) for at, one in named.items() if at not in ran]
+        ran = {test_found.folder_key(run.cwd) for run in runs}  # (a named "no tests" too)
         none = any(not run.command for run in runs)  # (the Orchestrator said: no tests)
         if none or held.named_asked == "none":
             held.named_asked = "none" if none else None
         runs = [run for run in runs if run.command]
         if none and runs:  # (its "no tests" said where a part's tests run: never green on those)
             held.rows.append(proof.row("tests", "not_run", NAMED_NONE))
+        if runs:  # (a map part none runs for, not set by the user, its "" too: said, as a note)
+            held.rows += [
+                proof.row("tests", "note", NO_PART_COMMAND.format(part=part["path"]))
+                for part in (found or {}).get("parts", [])
+                if part["path"] not in yours
+                and test_found.folder_key(part["path"].removeprefix("./").rstrip("/") or ".")
+                not in ran
+            ]
         if not runs and not off and not none:
             self._ask_named(held)
         return runs
