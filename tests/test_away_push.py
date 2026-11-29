@@ -754,8 +754,8 @@ def judged_by(*answers, on=True, then=None):
     """`asked_night`'s `known`: the judge's stand-in - "quick" on a Fast provider, a scripted model
     answering `answers` in turn, as `tests.test_judge_scenarios.judging` has it (`client.judge`) -
     and the project's check of your words on (`on`): live as the project's choice from before
-    0.1.9 makes it, no judge model being measured yet (`judge.MEASURED_MODELS`). `then`: done to
-    the client after."""
+    0.1.9 makes it, "quick" being measured for neither question (`judge.MEASURED_MODELS`,
+    `judge.NIGHT_MEASURED`). `then`: done to the client after."""
 
     def known(client):
         made = client.post(
@@ -981,9 +981,11 @@ FULL_AUTO_OFF, AS_MOST_ARE = project_is(full_auto_judge=False), project_is(full_
 @pytest.mark.parametrize(
     ("answers", "on", "then", "rules", "why"),
     [
-        # (no pattern of KOLONİ's reads your words in the judge's place: "Push it." waits)
-        ([YES], False, None, None, JUDGE_OFF.format(off="Check what I said first")),
-        ([YES], True, FULL_AUTO_OFF, None, JUDGE_OFF.format(off="Full auto's judge")),
+        # (no pattern of KOLONİ's reads your words in the judge's place: "Push it." waits - and
+        # since 0.1.11 the box alone, with the old choice, is not what opens the night's question:
+        # its model is - "quick" was never measured for it)
+        ([YES], False, None, None, JUDGE_NONE),
+        ([YES], True, FULL_AUTO_OFF, None, JUDGE_OFF),
         # (none may read your words there: the judge is never asked, and that is said)
         ([YES], True, AS_MOST_ARE, None, JUDGE_NONE),
         ([ModelUnavailable("down")], True, None, None, JUDGE_NOT_ASKED),
@@ -991,7 +993,7 @@ FULL_AUTO_OFF, AS_MOST_ARE = project_is(full_auto_judge=False), project_is(full_
         ([YES], True, None, "Never push.", NAMED_IN_RULES),
     ],
     ids=[
-        "the_judge_off",
+        "the_box_off_and_its_model_not_measured",
         "full_autos_judge_off",
         "no_judge_model_may_read_them",
         "the_judge_failed",

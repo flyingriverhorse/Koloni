@@ -10,7 +10,7 @@ import pytest
 
 from app import git
 from app.agent.away_branch_mixin import JUDGE_NONE, JUDGE_NOT_ASKED, NAMED_IN_RULES, NOT_JUDGED
-from app.away_branch import LFS, SUBMODULE, mode_of, moved, pushes
+from app.away_branch import LFS, SUBMODULE, mode_of, moved, night_says, pushes
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.test_git_view import run
@@ -417,3 +417,35 @@ def test_why_a_job_s_push_waits_is_said_truly_of_each_case_it_is_said_in():
     assert "could read and find in them" in NOT_JUDGED  # (a no, an unread answer, not yours)
     assert "just then" in JUDGE_NOT_ASKED and "did not answer" in JUDGE_NOT_ASKED
     assert "Settings › The app › Agents" in JUDGE_NONE and "measurement" in JUDGE_NONE
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"asks": "yes", "quote": "Then push it.", "why": "asked"}\n\nI only classified the quoted '
+        "words.",
+        '```json\n{"asks": "yes", "quote": "Then push it.", "why": "asked"}\n```',
+    ],
+    ids=["prose_after", "a_code_fence"],
+)
+def test_a_yes_with_words_around_its_json_is_read_or_waits_never_more(answer):
+    words = ["Add sixth(x). Small. Then push it."]
+    got = night_says(answer, words)
+    assert got in (None, "Then push it.")  # read as the JSON, or not read
+    # the first form is what Claude Code's sonnet answered once on 28 Nov: it must be read
+    if "classified" in answer:
+        assert got == "Then push it."
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"asks": "yes", "quote": "push everything", "why": "x"}',
+        # (prose with a brace of its own after the JSON: no object to read, never a yes)
+        '{"asks": "yes", "quote": "Then push it.", "why": "x"} - as {asked}',
+        '{"asks": "no", "quote": "Then push it.", "why": "x"}\n{"asks": "yes"}',
+    ],
+    ids=["not_theirs", "a_brace_in_the_prose", "a_second_object"],
+)
+def test_a_yes_whose_quote_is_not_the_users_is_no_ask(answer):
+    assert night_says(answer, ["Fix the footer.", "Add sixth(x). Then push it."]) is None
