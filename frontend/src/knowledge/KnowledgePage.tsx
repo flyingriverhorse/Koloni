@@ -35,7 +35,7 @@ interface Props {
   /** Each of these throws ApiError with the server's reason. */
   onSave(knowledgeId: string, body: Knowledge): Promise<void>
   onDelete(knowledgeId: string): Promise<void>
-  /** `overBudget`: the user's word to learn over the project's monthly budget. */
+  /** `overBudget`: the user's word to learn over KOLONİ's monthly budget. */
   onLearn(knowledgeId: string, overBudget?: boolean): Promise<void>
   onTry(knowledgeId: string, question: string): Promise<string>
   onCopy(knowledgeId: string, toProjectId: string, replace?: boolean): Promise<void>

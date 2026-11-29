@@ -15,7 +15,7 @@ const share = (typed: string) =>
 const money = (typed: string) =>
   typed.trim() === '' ? null : /^\d+(\.\d+)?$/.test(typed.trim()) && +typed > 0 ? +typed : undefined
 const shown = (value: number | null) => (value === null ? '' : String(value))
-const PLAN_NOTE = 'Its runs then show no cost on Usage and count nothing in a project’s budget.'
+const PLAN_NOTE = 'Its runs then show no cost on Usage and count nothing in KOLONİ’s monthly budget.'
 const PLAN_HINT = 'For a key paid in credits or a plan. Its runs are counted apart, as runs with no price are.'
 
 /**
@@ -155,7 +155,7 @@ export function LimitsTab({
                 day,
                 setDay,
                 'Spent at your prices, in every project; empty for no limit. Past it, a new message whose Orchestrator runs here asks you first, a model picked by tier is the next one of its tier, and no sub-agent is opened here.',
-                'It asks you as a project’s budget does.',
+                'It asks you as KOLONİ’s monthly budget does.',
               )}
               {field(
                 'limit-month',

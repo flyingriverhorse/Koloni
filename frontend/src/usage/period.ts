@@ -23,7 +23,7 @@ const DAY = 24 * 60 * 60 * 1000
 export function since(period: Period, now = new Date()): string | null {
   if (period === 'all') return null
   if (period === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
-  // (This calendar month here, as a project's budget counts it.)
+  // (This calendar month here, as KOLONİ's monthly budget counts it.)
   if (period === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   return new Date(now.getTime() - Number(period) * DAY).toISOString()
 }

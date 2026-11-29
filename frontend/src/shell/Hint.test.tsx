@@ -299,7 +299,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       )
     },
     [
-      /Its runs then show no cost on Usage and count nothing in a project’s budget\./,
+      /Its runs then show no cost on Usage and count nothing in KOLONİ’s monthly budget\./,
       /Past it, a new message whose Orchestrator runs here asks you first, a model picked by tier is the next one of its tier, and no sub-agent is opened here./,
       /A role that always runs on one tier, or on one model, is never stepped down: your own rule wins\./,
     ],

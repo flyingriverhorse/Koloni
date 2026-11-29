@@ -129,7 +129,7 @@ test('the Limits tab: a plan switch and a day’s and month’s most for an API 
   // A plan counts no money: there is no money to limit. The box is named by all of its note, not by the hint's button.
   const plan = within(panel).getByLabelText(/This key is a plan: count no money/)
   expect(plan).toHaveAccessibleName(
-    'This key is a plan: count no money Its runs then show no cost on Usage and count nothing in a project’s budget. For a key paid in credits or a plan. Its runs are counted apart, as runs with no price are.',
+    'This key is a plan: count no money Its runs then show no cost on Usage and count nothing in KOLONİ’s monthly budget. For a key paid in credits or a plan. Its runs are counted apart, as runs with no price are.',
   )
   await userEvent.click(plan)
   expect(within(panel).queryByLabelText(/a day/)).toBeNull()
