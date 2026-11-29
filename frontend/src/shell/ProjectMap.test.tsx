@@ -7,13 +7,14 @@ import { useApp } from '../state/store'
 import { ProjectMap } from './ProjectMap'
 
 const project = { id: 'p', name: 'Skyulf' } as Project
+// (slice 3a: the command the Orchestrator named for frontend/, kept under the folder's key)
+const named = { ...project, tests_found: { frontend: { command: 'npx vitest run', from: 'orchestrator', at: 't' } } }
 const part = (path: string, more: Partial<MapOf['parts'][number]> = {}): MapOf['parts'][number] => ({
   path,
   language: 'Python',
   files: 412,
   more: false,
   agents_md: false,
-  guess: null,
   test: null,
   edited: false,
   ...more,
@@ -26,8 +27,8 @@ const map: MapOf = {
   parts: [
     part('skyulf-core/', {
       agents_md: true,
-      guess: '..\\.venv\\Scripts\\python.exe -m pytest',
       test: '..\\.venv\\Scripts\\python.exe -m pytest',
+      edited: true,
     }),
     part('frontend/', { language: 'TypeScript', files: 1000, more: true }),
   ],
@@ -37,7 +38,7 @@ afterEach(() => vi.restoreAllMocks())
 
 test('the map lists each part with its language, files, AGENTS.md and test, and what is not copied', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(map as never)
-  render(<ProjectMap project={project} />)
+  render(<ProjectMap project={named} />)
   const table = await screen.findByRole('table', { name: 'Parts of this folder' })
   expect(screen.getByText('Skyulf (git, 2 parts)')).toBeInTheDocument()
   // (0.1.7: the whole project's row first, where no part is at its root - its test command may be set)
@@ -45,16 +46,30 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(whole).toHaveTextContent(/^\.\/the whole project0✗/)
   expect(within(whole).getByLabelText('Test command for ./')).toHaveValue('')
   expect(within(core).getByRole('rowheader')).toHaveTextContent('skyulf-core/')
-  expect(core).toHaveTextContent(/^skyulf-core\/Python412✓guess$/)
+  expect(core).toHaveTextContent(/^skyulf-core\/Python412✓Remove$/)
   expect(within(core).getByLabelText('Test command for skyulf-core/')).toHaveValue(
     '..\\.venv\\Scripts\\python.exe -m pytest',
   )
-  expect(front).toHaveTextContent('TypeScript1000+✗')
-  expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'no test')
+  // (none of yours: the one the Orchestrator named, where there is one)
+  expect(front).toHaveTextContent(/TypeScript1000\+✗named$/)
+  expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'npx vitest run')
+  expect(within(whole).getByLabelText('Test command for ./')).toHaveAttribute(
+    'placeholder',
+    'the Orchestrator is asked at the turn’s end',
+  )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
-  // (what a command written here means: it runs without a card, the guess does not)
+  // (what a command written here means: it runs without a card, a named one does not)
   expect(screen.getByText(/A command you write here runs in its part without a card/)).toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith('/projects/p/map')
+})
+
+test('a command KOLONİ kept itself before 0.1.11 is marked kept, not named', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(map as never)
+  const old = { ...project, tests_found: { frontend: { command: 'npm test', from: 'guess', at: 't' } } }
+  render(<ProjectMap project={old} />)
+  const box = await screen.findByLabelText('Test command for frontend/')
+  expect(box).toHaveAttribute('placeholder', 'npm test')
+  expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗kept$/)
 })
 
 test('a test command is saved with Enter, taken back with Escape, and Refresh scans again', async () => {
@@ -73,17 +88,21 @@ test('a test command is saved with Enter, taken back with Escape, and Refresh sc
   expect(put).toHaveBeenCalledWith('/projects/p/map/test', { path: 'frontend/', command: 'npm test' })
   expect(await screen.findByRole('status')).toHaveTextContent('Saved')
   expect(box).toHaveValue('npm test')
-  // (the user's own now: no "guess" mark, a way back to the guess instead)
-  expect(screen.getByRole('button', { name: 'Use guess for frontend/' })).toBeInTheDocument()
+  // (the user's own now: a way back to the Orchestrator's instead)
+  expect(screen.getByRole('button', { name: 'Remove your command for frontend/' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
   expect(post).toHaveBeenCalledWith('/projects/p/map/refresh')
   expect(await screen.findByRole('status')).toHaveTextContent('Refreshed')
 })
 
-test('a guess saved empty is no test; Use guess brings the guess back', async () => {
+test('a part saved empty is no test; Remove gives it back to the Orchestrator', async () => {
   const noTest = { ...map, parts: [{ ...map.parts[0], test: null, edited: true }, map.parts[1]] }
+  const back = { ...map, parts: [{ ...map.parts[0], test: null, edited: false }, map.parts[1]] }
+  let maps = 0
   // (and the project, read again after each: `reread`)
-  const get = vi.spyOn(api, 'get').mockImplementation(async path => (path === '/projects/p' ? project : map) as never)
+  const get = vi
+    .spyOn(api, 'get')
+    .mockImplementation(async path => (path === '/projects/p' ? project : maps++ ? back : map) as never)
   const put = vi.spyOn(api, 'put').mockResolvedValue(noTest as never)
   const del = vi.spyOn(api, 'delete').mockResolvedValue(undefined)
   render(<ProjectMap project={project} />)
@@ -93,11 +112,14 @@ test('a guess saved empty is no test; Use guess brings the guess back', async ()
   expect(put).toHaveBeenCalledWith('/projects/p/map/test', { path: 'skyulf-core/', command: '' })
   expect(box).toHaveValue('')
   expect(box).toHaveAttribute('placeholder', 'no test')
-  await userEvent.click(await screen.findByRole('button', { name: 'Use guess for skyulf-core/' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove your command for skyulf-core/' }))
   expect(del).toHaveBeenCalledWith('/projects/p/map/test?path=skyulf-core%2F')
   expect(get.mock.calls.filter(([path]) => path === '/projects/p/map')).toHaveLength(2)
-  expect(await screen.findByLabelText('Test command for skyulf-core/')).toHaveValue(
-    '..\\.venv\\Scripts\\python.exe -m pytest',
+  await vi.waitFor(() =>
+    expect(screen.getByLabelText('Test command for skyulf-core/')).toHaveAttribute(
+      'placeholder',
+      'the Orchestrator is asked at the turn’s end',
+    ),
   )
 })
 

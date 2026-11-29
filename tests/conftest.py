@@ -76,6 +76,34 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
+def named(client, root, command: str, folder: str = ".") -> str:
+    """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
+    at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):
+    never the user's own. The project's id."""
+    from app.checked import test_found
+    from app.db.models import Project, now
+
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {**project.tests_found, test_found.folder_key(folder): entry}
+        session.commit()
+    return pid
+
+
+def naming(make_client, root, command: str, folder: str = "."):
+    """`make_client` for a helper that makes its own client: each made with `command` named for
+    the project at `root` (`named`)."""
+
+    def make(*args, **more):
+        made = make_client(*args, **more)
+        named(made[0], root, command, folder)
+        return made
+
+    return make
+
+
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)
@@ -219,13 +247,9 @@ def judge_only_where_marked(request, monkeypatch):
 # "checked" message under the answer - on by default, in every module's tests too. Off only where a
 # module counts the messages, commands or model steps of such turns in an order the end check
 # changes (END_CHECK_OFF); in NOTHING_AFTER a project starts on Nothing (its fake executor has no
-# run for the map's guesses).
+# run for a test command a part's test files may have).
 END_CHECK_OFF: set[str] = set()
 NOTHING_AFTER = {"test_copy_part"}
-# S1b: with no test command found, the end check asks the Fast tier's model once a project where
-# its tests are (`FoundMixin._look_for_tests`) - in a test, a step of the scripted model more in
-# every turn that changes code. On only where it is tested.
-LOOK_ON = {"test_found_scenarios"}
 # Slice 3a: with no test command known, the end check asks the Orchestrator once which command
 # runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
 # in every turn that changes code and has none, which no script has left. Off everywhere; on in a
@@ -293,12 +317,6 @@ async def _as_it_was(_self, _ctx, _held, failed):
     return failed
 
 
-def _no_look(monkeypatch):
-    from app.agent.found_mixin import FoundMixin
-
-    monkeypatch.setattr(FoundMixin, "_look_for_tests", _empty)
-
-
 def _no_name(monkeypatch):
     """The end's question for a test command, not asked: a scripted model has no step left for
     it (`NAME_ON`)."""
@@ -358,7 +376,6 @@ def _no_gate(monkeypatch):
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (LOOK_ON, _no_look),
     (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
     (REVIEW_ON, _no_review),

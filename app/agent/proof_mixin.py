@@ -186,17 +186,14 @@ class Proof:
     # S5b (`TryMixin`): the live try was made (once a turn), and its rows.
     tried: bool = False
     tried_rows: list[Row] = field(default_factory=list)
-    # S1b (`FoundMixin`): where a guess came from ("guess", "look"), by (command, folder); and
-    # why nothing was run - the look found no test, or there was no model to look.
-    found_from: dict[tuple[str, str], str] = field(default_factory=dict)
     # Option A: the (command, folder)s whose own card the user answered Always in this turn.
     always: set[tuple[str, str]] = field(default_factory=set)
-    looked_none: bool = False
-    no_look: bool = False
     # Slice 3a: the end's question for a test command "asked" (after the chat's row kept), its
     # answer "read"; "none": the Orchestrator said there are no tests.
     named_asked: str | None = None
     named_after: int | None = None
+    # Slice 3b: the map parts none of the pass's runs is for (`FoundMixin._proof_parts`).
+    named_parts: list[str] = field(default_factory=list)
     # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.
@@ -250,6 +247,7 @@ class ProofMixin:
         "_proof_review",
         "_proof_try",
         "_proof_test_ask",
+        "_proof_parts",
     )
 
     async def _end_left(self: "AgentRunner", ctx: Ctx) -> str | None:
@@ -681,7 +679,7 @@ class ProofMixin:
             else None
         )
         found = await self._map_made(ctx, root) if root else None
-        runs = await self._runs_found(ctx, held, found)  # (S1b: the user's, saved, found, looked)
+        runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
         if not runs:  # (slice 3a: and where the Orchestrator is asked now, the question)
             held.rows.append(self._no_runs_row(held))
             asked = held.named_asked == "asked" and not held.asked_call
@@ -841,13 +839,10 @@ class ProofMixin:
                     f"you watch waits at most {proof.clock(END_WAIT_SECONDS)} for them"
                 ),
                 run.command,
-                run.guessed,
             ), ""
         how = self._may_run_tests(ctx, run)
         if how not in ("run", "ask"):
-            return proof.row(
-                "tests", "not_run", proof.NOT_RUN.format(why=how), run.command, run.guessed
-            ), ""
+            return proof.row("tests", "not_run", proof.NOT_RUN.format(why=how), run.command), ""
         return await self._run_tests(ctx, run, how, held, seconds)
 
     @staticmethod
@@ -894,9 +889,9 @@ class ProofMixin:
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
         """As the Lead's own run_command would be: "ask" - the user's own command, an Always run
-        rule, the part's own test and Full auto pass unasked, a guess - or a command KOLONİ saved
-        that no Always rule covers (option A) - at Ask or Auto-edit gets one card a turn in a turn
-        the user watches (`_runs_unasked`); else why not."""
+        rule, the part's own test and Full auto pass unasked, a command the Orchestrator named at
+        Ask or Auto-edit gets one card a turn in a turn the user watches (`_runs_unasked`); else
+        why not."""
         if off := web_off_reason(run.command, self._off()):
             return off
         return "ask"
@@ -938,7 +933,7 @@ class ProofMixin:
                 ),
             )
         except asyncio.CancelledError:
-            held.rows.append(proof.row("tests", "not_run", proof.STOPPED, run.command, run.guessed))
+            held.rows.append(proof.row("tests", "not_run", proof.STOPPED, run.command))
             raise
 
     async def _run_tests_now(
@@ -1026,9 +1021,7 @@ class ProofMixin:
             )
         except _GateRefused as exc:
             self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
-            return proof.row(
-                "tests", "not_run", proof.NOT_RUN.format(why=exc), run.command, run.guessed
-            ), ""
+            return proof.row("tests", "not_run", proof.NOT_RUN.format(why=exc), run.command), ""
         except ToolError as exc:
             code, output, said, ended = None, "", f"error: {exc}", None
         except asyncio.CancelledError:
@@ -1052,14 +1045,12 @@ class ProofMixin:
             ended_at=now(),
         )
         self._always_kept(ctx, held, run, call_id)  # (option A: Always on its own card)
-        # (a saved line said Always to on its card is the user's in this very pass too - slice 1)
-        run = run._replace(yours=run.yours or run.saved and (run.command, run.cwd) in held.always)
+        # (a named line said Always to on its card is the user's in this very pass too - slice 1)
+        run = run._replace(yours=run.yours or (run.command, run.cwd) in held.always)
         if ended in NOT_RAN or False in taken:  # (refused, parked: what its agent is told)
             why = said if ended in NOT_RAN[1:] else "declined on its card"
             why = SLOT_BUSY if False in taken else why
-            return proof.row(
-                "tests", "not_run", proof.NOT_RUN.format(why=why), run.command, run.guessed
-            ), ""
+            return proof.row("tests", "not_run", proof.NOT_RUN.format(why=why), run.command), ""
         longest = self._limit_of(ctx, call_id, given["seconds"])
         return proof.tests_row(
             run, code, output, ended, said, given["seconds"] or longest, longest

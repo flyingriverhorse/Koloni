@@ -99,7 +99,6 @@ test('a checked message is not drawn as a KOLONİ line above the answer', () => 
       state: 'passed' as const,
       text: 'Tests passed: pytest -q - 4 passed',
       command: 'pytest -q',
-      guessed: false,
       started_at: null,
     },
   ]

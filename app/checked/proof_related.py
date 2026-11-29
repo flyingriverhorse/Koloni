@@ -529,7 +529,7 @@ def own_tests(
 ) -> tuple[list[Own], list[str]]:
     """The take-in check's runs: of `paths` (what a sub-agent changed, from the root) its test
     files (`is_test_file`), each with the runner of the part it is in (`runs`: the project's by
-    part - its map's, KOLONİ's saved, the guess - the deepest folder holding it), narrowed to them
+    part - its map's, the Orchestrator's - the deepest folder holding it), narrowed to them
     (`related`, in `root`: where the copy is) - and what is said instead, with why: none written,
     a part with no runner, one that cannot be narrowed (never the whole suite), an `npm test`
     whose scripts the copy changed from the `project`'s (they would run in its stead)."""

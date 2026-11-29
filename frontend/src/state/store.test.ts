@@ -644,8 +644,8 @@ test('a note written on the shared notebook reaches the open conversation', asyn
   expect(useApp.getState().conv?.boardPosts).toEqual([written])
 })
 
-test('a project KOLONİ saved a test command for is read again, so Settings shows it at once (CL-316)', async () => {
-  const found = { '.': { command: 'python -m pytest -q', from: 'guess', at: 't' } }
+test('a project the Orchestrator named a test command for is read again, so Settings shows it at once (CL-316)', async () => {
+  const found = { '.': { command: 'python -m pytest -q', from: 'orchestrator', at: 't' } }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {

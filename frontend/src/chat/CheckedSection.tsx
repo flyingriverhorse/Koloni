@@ -76,7 +76,6 @@ function CheckedRow({ row, runId }: { row: Row; runId: string | null }) {
       </span>
       <span>{row.text}</span>
       {row.state === 'running' && row.started_at && <RunningFor since={row.started_at} />}
-      {row.guessed && <span className="tag">guessed</span>}
       {row.kind === 'changed_during' && runId && <PutBack runId={runId} />}
     </li>
   )

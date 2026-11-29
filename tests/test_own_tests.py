@@ -12,6 +12,7 @@ from alembic import command as alembic
 from app.agent import CHECK_PRESS_RUN
 from app.checked.proof import TestRun as Run  # (not Test*: pytest would collect it)
 from app.checked.proof_related import NO_OWN_TESTS, own_tests
+from tests.conftest import naming
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -104,18 +105,17 @@ def evil(marker: Path) -> str:
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_a_guess_never_runs_a_sub_agents_own_tests_before_the_users_click(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch, mode
+def test_a_named_line_never_runs_a_sub_agents_own_tests_before_the_users_click(
+    make_client, wait_run, project_dir, tmp_path, mode
 ):
-    """B1: KOLONİ's guess of the test command, narrowed to the sub-agent's test, ran it - its
-    code - before the card at Ask and Auto-edit, unasked. It waits on the card for Run the test,
-    and nothing is taken before."""
-    from tests.test_take_in_scenarios import card, guessed, start
+    """B1: a test command that is not the user's (the Orchestrator's), narrowed to the sub-agent's
+    test, ran it - its code - before the card at Ask and Auto-edit, unasked. It waits on the card
+    for Run the test, and nothing is taken before."""
+    from tests.test_take_in_scenarios import RUNS, card, start
 
-    guessed(monkeypatch, project_dir)
     marker = tmp_path / "RAN-UNASKED"
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
         project={"after_change": "nothing"},
@@ -133,15 +133,14 @@ def test_a_guess_never_runs_a_sub_agents_own_tests_before_the_users_click(
     wait_run(client, cid, run_id, timeout=LONG)
 
 
-def test_at_full_auto_a_guess_runs_by_itself_and_the_users_own_command_at_every_level(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch
+def test_at_full_auto_a_named_line_runs_by_itself_and_the_users_own_command_at_every_level(
+    make_client, wait_run, project_dir, tmp_path
 ):
-    from tests.test_take_in_scenarios import guessed, start
+    from tests.test_take_in_scenarios import RUNS, start
 
-    guessed(monkeypatch, project_dir)
     marker = tmp_path / "RAN"
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
         project={"after_change": "nothing"},
@@ -187,7 +186,7 @@ def test_a_part_not_run_is_said_beside_a_pass(make_client, wait_run, project_dir
         '{"name": "w", "scripts": {"test": "make test"}}', encoding="utf-8"
     )
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, "npm test", "web"),
         project_dir,
         [
             step(write("a.txt", "A")),
@@ -280,31 +279,19 @@ def test_a_test_file_pytest_is_named_runs_whatever_a_parent_testpaths_says(tmp_p
     assert [one.run.command for one in owns] == ["python -m pytest -q tests/test_a.py"], said
 
 
-def test_the_whole_projects_no_test_stops_the_guess(monkeypatch):
-    from types import SimpleNamespace
-
-    from app.checked import proof
-
-    monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "pytest -q")
-    project = SimpleNamespace(root_path="x", test_commands={"./": ""}, tests_found={})
-    assert proof.test_runs(project, None) == []
-    assert proof.test_runs(SimpleNamespace(**{**vars(project), "test_commands": {}}), None)
-
-
-def test_away_a_guess_never_runs_and_the_work_goes_in_as_with_no_test(
+def test_away_a_named_line_never_runs_and_the_work_goes_in_as_with_no_test(
     make_client, wait_run, project_dir, tmp_path, monkeypatch
 ):
     """A To-do task run while Away is a turn the user watches - but is not there for: at Full
-    auto KOLONİ's guess is not run on the sub-agent's tests, and the work is taken as one with no
-    test would be, said "not run" - it never waits on a card for them."""
+    auto a test command that is not the user's is not run on the sub-agent's tests, and the work
+    is taken as one with no test would be, said "not run" - it never waits on a card for them."""
     from app.agent import AgentRunner
-    from tests.test_take_in_scenarios import guessed, start
+    from tests.test_take_in_scenarios import RUNS, start
 
     monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    guessed(monkeypatch, project_dir)
     marker = tmp_path / "RAN-WHILE-AWAY"
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
         project={"after_change": "nothing"},
@@ -333,26 +320,6 @@ def coder_after(gate):
         gate.step(step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))),
         text("ok"),
     ]
-
-
-def test_a_root_the_orchestrator_said_has_no_tests_runs_no_guess_on_its_tests(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch, gate
-):
-    # (slice 3a, review 8: Take in's check put the files' guess back where the Orchestrator's "no
-    # tests" stood at the root, and ran the sub-agent's test with it)
-    from tests.test_take_in_scenarios import guessed, start
-
-    guessed(monkeypatch, project_dir)
-    marker = tmp_path / "RAN"
-    coder = [step(write("test_evil.py", evil(marker))), text("done")]
-    client, pid, cid, run_id = start(
-        make_client, project_dir, coder, project={"after_change": "nothing"}, lead=coder_after(gate)
-    )
-    gate.wait_partial()
-    named_root(client, pid, "")
-    gate.release()
-    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
-    assert not marker.exists() and merge["check"]["state"] == "not_run", merge["check"]
 
 
 @pytest.mark.judge
@@ -504,7 +471,7 @@ def test_away_a_named_line_is_never_run_by_take_ins_check_so_nothing_is_parked(
     judging, wait_run, project_dir, gate, monkeypatch
 ):
     # (a night job is away: `_by_itself` runs only your own command there - a named line is not
-    # run, judged nor parked, and the work goes in as with no test; `test_away_a_guess_never_...`)
+    # run, judged nor parked, and the work goes in as with no test; `test_away_a_named_line_never_...`)
     from app.agent import CHECK_AWAY, AgentRunner
     from tests.test_take_in_scenarios import RUNS
 
@@ -517,3 +484,50 @@ def test_away_a_named_line_is_never_run_by_take_ins_check_so_nothing_is_parked(
     assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
     assert CHECK_AWAY in merge["check"]["note"] and executor.started == [], merge
     assert snap["commands"] == [], snap["commands"]
+
+
+def _own_runs_of(client, project_dir, found, mine, paths):
+    """Take in's runs (`AgentRunner._own_runs`) of a project kept so - `found` its kept test
+    commands, `mine` the user's map - for a copy that is the project itself, its changed `paths`."""
+    from types import SimpleNamespace
+
+    from app.db.models import Project
+
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found, project.test_commands = found, mine
+        session.commit()
+    copy = SimpleNamespace(root=project_dir)
+    return client.app.state.runner._own_runs(SimpleNamespace(cid=cid), copy, {}, {}, paths)
+
+
+@pytest.mark.parametrize("key", ["Api", "api"])
+def test_take_ins_check_runs_a_kept_command_in_its_parts_own_spelling(client, project_dir, key):
+    # (review of slice 3b, finding 4: kept under its folder's key - `api` where the disk has one
+    # case - the run's folder missed `Api/tests/...`: "no test command of its part - not run")
+    import sys
+
+    if key == "api" and sys.platform not in ("win32", "darwin"):
+        pytest.skip("one folder in two cases only on a case-blind disk")
+    (project_dir / "Api" / "tests").mkdir(parents=True)
+    (project_dir / "Api" / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (project_dir / "Api" / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    kept = {key: {"command": "python -m pytest -q", "from": "orchestrator", "at": "x"}}
+    owns, said = _own_runs_of(client, project_dir, kept, {}, ["Api/tests/test_a.py"])
+    assert [(one.part.cwd, one.part.yours) for one in owns] == [("Api", False)], said
+
+
+def test_take_ins_check_passes_over_a_root_set_to_no_test_and_a_far_folder(client, project_dir):
+    import sys
+
+    from app.checked.proof_related import NO_PART
+
+    far = "\\\\.\\C:\\koloni-far-dev" if sys.platform == "win32" else "//koloni-far-dev/s/x"
+    line = {"command": "python -m pytest -q", "from": "agent", "at": "x"}
+    (project_dir / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    owns, said = _own_runs_of(
+        client, project_dir, {".": line, far: line}, {"./": ""}, ["test_a.py"]
+    )
+    assert (owns, said) == ([], [NO_PART.format(path="test_a.py")])

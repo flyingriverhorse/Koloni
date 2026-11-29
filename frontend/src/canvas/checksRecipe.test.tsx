@@ -18,7 +18,6 @@ const row = (state: Row['state'], text: string, more: Partial<Row> = {}): Row =>
   state,
   text,
   command: null,
-  guessed: false,
   started_at: null,
   counts: null,
   ...more,

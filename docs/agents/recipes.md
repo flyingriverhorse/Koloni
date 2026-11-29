@@ -70,8 +70,8 @@ once it is done: the failing test it showed stays, and the fix goes again. Any o
 loop goes back to its first step.
 
 A Tester at a review step, or any agent of a step with the id `test` or `tests`, passes only on a command
-it ran that checks something. Where the project has a test command (yours, one KOLONİ saved, or one its
-files name) and the recipe changed code, that is a test run that really ran tests - its runner counted
+it ran that checks something. Where the project has a test command of yours (on the project map) and
+the recipe changed code, that is a test run that really ran tests - its runner counted
 some, or your own test command ran. Elsewhere a mere read (`ls`, `cat`, `git status`) checks nothing, nor
 does `echo`, `true`, `cd .`, `sleep`, `python -c "pass"`, a `--version` or `--help`, or a test run that
 ran none. Its task says so, and one that ran none does not pass - "it is a check that ran no test on

@@ -165,13 +165,9 @@ every job:
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
   turn completed with KOLONİ's checks **green** - not red, not "not
-  complete" (no test command, only documents changed, the pass that guessed the command: a guess's
-  pass is never green - but a guess that ran tests is saved as the project's test command, and the
-  next pass counts it as saved, the same job's end after its `run_checks` and the night's later
-  jobs too, so those can be green - where KOLONİ reads a count of tests that ran from its output: a
-  command that is not [your own](../use/checked.md#saved-by-koloni) - the one you wrote on the
-  project map, an approved CI line, or a saved one an **Always** covers (an **Always run** rule of
-  another command's card covers it in that chat only) - passing by its exit code alone, or with a
+  complete" (no test command, only documents changed; a command that is not
+  [your own](../use/checked.md#what-a-pass-counts) - the one you wrote on the project map, or an
+  approved CI line: one the Orchestrator named - passing by its exit code alone, or with a
   count of none that ran ("OK (0 tests, 0 assertions)"), leaves the checks "not complete" too; so
   does a test run that timed out, beside another that passed). Web switched off on the Tools page holds it
   back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
@@ -254,7 +250,7 @@ its jobs started, with a link back to their report.
   from: one it finds risky is parked for you with its sentence, "KOLONİ's judge: …", and the job goes
   on. (In a chat you watch it is refused unless you chose **Ask me**; while you're away it is always
   parked.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator
-  named, one KOLONİ saved or guessed (since 0.1.11).
+  named (since 0.1.11).
 
 ## Questions and approvals
 
@@ -284,12 +280,12 @@ skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
 card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are not
-parked - but its test line that is not your own (one the Orchestrator named, one KOLONİ saved or
-guessed) is, since 0.1.11, as an agent's command: where it asks at every level (it deletes, sends
+parked - but its test line that is not your own (one the Orchestrator named) is, since 0.1.11, as
+an agent's command: where it asks at every level (it deletes, sends
 something off the machine, hands a command to a shell), at Full auto where the judge finds it
 risky, and - for a line the Orchestrator named that is no ordinary work (anything but `python -m
 pytest -q`, `npm test` and the like) - below Full auto as well. While you're away the project's
-tests - your own command, one KOLONİ saved or one it guessed, and a named line that is ordinary
+tests - your own command, one KOLONİ kept itself before 0.1.11, and a named line that is ordinary
 work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
 test run asks as in a turn you watch); your own command's line that asks at every level, and below
 Full auto one whose program an agent wrote, still waits for you

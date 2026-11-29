@@ -29,7 +29,7 @@ export const PLAN_FIRST = 'Each new message gets a plan to approve before anythi
 export interface Checks {
   chat: Conversation['after_change']
   project: Project['after_change']
-  /** What runs (`testsRun`): the project's command, or that KOLONİ finds one. */
+  /** What runs (`testsRun`): the project's command, or that the Orchestrator names one. */
   command: string
   /** The project's Fix rounds; null: until it passes (k-canli-016). */
   rounds: number | null

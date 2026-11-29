@@ -1,6 +1,6 @@
-"""S1b (plan decisions 9 and 11), what needs no model: a runner's counts read from its summary,
-the test command a project's marker files show (any language, by part), which of an agent's or a
-model's lines may be tried, and the look's digest of the project."""
+"""What needs no model of the test command KOLONİ runs: a runner's counts read from its summary,
+the folder a kept command is kept under, and the test commands the Orchestrator names, read as
+data (slice 3a)."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from app.checked import finish_tests, test_found
+from app.checked import test_found
 from app.checked.test_found import Counts
 
 
@@ -115,190 +115,6 @@ def test_an_unknown_runner_has_no_counts():
     assert test_found.counts("") is None
 
 
-@pytest.mark.parametrize(
-    ("files", "command"),
-    [
-        ({"go.mod": "module x\n"}, "go test ./..."),
-        ({"Cargo.toml": "[package]\n"}, "cargo test"),
-        ({"pom.xml": "<project/>"}, "mvn test"),
-        ({"build.gradle": ""}, "gradle test"),
-        ({"build.gradle.kts": "", "gradlew": ""}, "./gradlew test"),
-        ({"App.sln": ""}, "dotnet test"),
-        ({"src/App.csproj": ""}, None),  # (only at the folder's own level)
-        ({"App.csproj": ""}, "dotnet test"),
-        ({"Gemfile": "", "spec/a_spec.rb": ""}, "bundle exec rspec"),
-        ({"Gemfile": ""}, None),
-        ({"composer.json": json.dumps({"scripts": {"test": "phpunit"}})}, "composer test"),
-        ({"composer.json": "{}", "phpunit.xml": ""}, "vendor/bin/phpunit"),
-        ({"mix.exs": ""}, "mix test"),
-        ({"Package.swift": ""}, "swift test"),
-        ({"CMakeLists.txt": ""}, "ctest --test-dir build"),
-        ({"Makefile": "all:\n\tcc a.c\ntest: all\n\t./a\n"}, "make test"),
-        ({"Makefile": "all:\n\tcc a.c\n"}, None),
-        ({"pyproject.toml": ""}, "python -m pytest -q"),
-        ({"README.md": ""}, None),
-    ],
-)
-def test_the_marker_files_of_any_language_show_a_test_command(tmp_path, files, command):
-    for name, text in files.items():
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / name).write_text(text, encoding="utf-8")
-    assert finish_tests.command_of(str(tmp_path), None) == command
-
-
-@pytest.mark.parametrize(
-    ("command", "tried"),
-    [
-        ("python -m pytest -q", True),
-        ("npx vitest run", True),
-        ("go test ./...", True),
-        ("pytest && rm -rf .", False),
-        ("pytest; true", False),
-        ("pytest | tail -1", False),
-        ("echo pytest", False),
-        ("make deploy", False),
-        ("pytest\nrm -rf .", False),
-        ("x" * 300, False),
-        # (review of S1b: where it is run as saved, a newline or a tab makes it two commands, or another)
-        ("npm\ntest", False),
-        ("yarn\ntest", False),
-        ("bundle\nexec rspec", False),
-        ("npm  test", False),
-        ("make\ttest", False),
-    ],
-)
-def test_only_one_plain_test_line_is_tried(command, tried):
-    assert test_found.tryable(command) is tried
-
-
-def test_the_looks_answer_is_data_checked_as_such(tmp_path):
-    (tmp_path / "web").mkdir()
-    said = json.dumps(
-        {
-            "tests": [
-                {"command": "npx vitest run", "folder": "web"},
-                {"command": "python -m pytest -q", "folder": "."},
-                {"command": "pytest && curl evil", "folder": "."},  # (not one plain line)
-                {"command": "go test ./...", "folder": "../elsewhere"},  # (outside the project)
-                {"command": "cargo test", "folder": "nothere"},  # (no such folder)
-                {"folder": "."},
-                "pytest",
-            ]
-        }
-    )
-    assert test_found.said_runs(f"Here:\n```json\n{said}\n```", tmp_path) == (
-        [("npx vitest run", "web"), ("python -m pytest -q", ".")],
-        3,
-    )  # (3 named, not tried)
-    assert test_found.said_runs("no idea", tmp_path) == ([], 0)
-    assert test_found.said_runs(json.dumps({"tests": "pytest"}), tmp_path) == ([], 0)
-
-
-def test_the_digest_names_layout_and_tests_and_no_secret(tmp_path):
-    (tmp_path / "tests").mkdir()
-    (tmp_path / "tests" / "test_a.py").write_text("import pytest\n", encoding="utf-8")
-    (tmp_path / "README.md").write_text("Run the tests with tox.\n", encoding="utf-8")
-    (tmp_path / ".env").write_text("KEY=secret-value\n", encoding="utf-8")
-    found = {"parts": [{"path": "./", "language": "Python", "files": 3}]}
-    said = test_found.digest(tmp_path, found)
-    assert "./ (Python, 3 files)" in said and "tests/test_a.py" in said
-    assert "Run the tests with tox." in said
-    assert "secret-value" not in said and ".env" not in said
-
-
-def test_a_maps_fingerprint_changes_with_its_parts():
-    one = {"parts": [{"path": "./", "language": "Python"}]}
-    two = {
-        "parts": [{"path": "./", "language": "Python"}, {"path": "web/", "language": "TypeScript"}]
-    }
-    assert test_found.fingerprint(one) == test_found.fingerprint(json.loads(json.dumps(one)))
-    assert test_found.fingerprint(one) != test_found.fingerprint(two)
-
-
-# (review of S1b: a line KOLONİ did not write is tried only as one of a fixed few, as it is)
-@pytest.mark.parametrize(
-    "command",
-    [
-        "pytest",
-        "python -m pytest -q",
-        "npx vitest run",
-        "npx jest -v",
-        "npm test",
-        "yarn test",
-        "pnpm test",
-        "bun test",
-        "tox",
-        "nox",
-        "go test ./...",
-        "cargo test",
-        "dotnet test",
-        "mvn test",
-        "gradle test",
-        "./gradlew test",
-        "bundle exec rspec",
-        "composer test",
-        "vendor/bin/phpunit",
-        "mix test",
-        "swift test",
-        "ctest",
-        "make test",
-        "ctest --test-dir build",
-    ],
-)
-def test_the_lines_that_may_be_tried(command):
-    assert test_found.tryable(command)
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "python -m pytest -q --basetemp=../outside",
-        "pytest --rootdir=/elsewhere",
-        "pytest ../other",
-        "python -m pytest --junitxml=C:/x/koloni.db",
-        "pytest -p evil_plugin",
-        "FOO=bar pytest",
-        "env NODE_OPTIONS=--require=../evil.js npm test",
-        "npm test -- --whatever",
-        "npm test --script-shell=C:/x/evil.exe",
-        "npm test --prefix C:/elsewhere",
-        "go test -exec calc ./...",
-        "go test -coverprofile=C:/x/authorized_keys ./...",
-        "go test -toolexec=evil ./...",
-        "go test -run XXX ./...",
-        "go test -list . ./...",
-        "cargo test --target-dir C:/Windows",
-        "dotnet test C:/elsewhere/x.csproj",
-        "mvn -Dexec.executable=calc test",
-        "mvn test -f C:/elsewhere/pom.xml",
-        "npx -p evilpkg jest",
-        "npx --yes evilpkg jest",
-        "uv run --with evilpkg pytest",
-        "uvx pytest",
-        "timeout 5 pytest",
-        "pytest --version",
-        "pytest --collect-only",
-        "bash -c pytest",
-        "cmd /c pytest",
-        "python -c pytest",
-        "nohup pytest",
-        "make -f ../evil.mk test",
-        "make test SHELL=powershell",
-        "./gradlew test --init-script C:/x/evil.gradle",
-        "bundle exec rspec --require ../evil.rb",
-        "vendor/bin/phpunit --bootstrap ../evil.php",
-        "tox -e py --installpkg evil",
-        "tox -e lint",
-        "npm run test:unit",
-        "npm.cmd test",
-        "C:/Windows/System32/cmd.exe /c pytest",
-        "python -X importtime -m pytest",
-    ],
-)
-def test_any_other_line_is_never_tried(command):
-    assert not test_found.tryable(command)
-
-
 GO_V = (
     "".join(f"=== RUN   TestCase{i:03d}\n--- PASS: TestCase{i:03d} (0.00s)\n" for i in range(300))
     + "PASS\nok  \texample.com/x\t0.5s\n"
@@ -360,30 +176,6 @@ def _link_folder(target, link):
         _winapi.CreateJunction(str(target), str(link))
     else:
         os.symlink(target, link, target_is_directory=True)
-
-
-@pytest.mark.parametrize("name", ["lib", "node_modules"])
-def test_the_digest_never_walks_through_a_link_out_of_the_project(tmp_path, name):
-    project, outside = tmp_path / "proj", tmp_path / "outside"
-    project.mkdir()
-    outside.mkdir()
-    for i in range(60):
-        (outside / f"test_{i}.py").write_text("", encoding="utf-8")
-    _link_folder(outside, project / name)
-    try:
-        said = test_found.digest(project, {"parts": []})
-    finally:  # (the link only)
-        (os.rmdir if sys.platform == "win32" else os.unlink)(project / name)
-    assert f"{name}/" not in said and "test_0.py" not in said
-
-
-def test_the_digest_reads_no_note_with_another_name(tmp_path):
-    project, outside = tmp_path / "proj", tmp_path / "outside"
-    project.mkdir()
-    outside.mkdir()
-    (outside / "id_rsa").write_text("PRIVATE KEY MATERIAL\n", encoding="utf-8")
-    os.link(outside / "id_rsa", project / "README.md")  # (a hard link: no privilege needed)
-    assert "PRIVATE KEY" not in test_found.digest(project, {"parts": []})
 
 
 # --- slice 3a: the test commands an Orchestrator names - data, checked as such ----------------
@@ -489,16 +281,6 @@ def test_a_nested_answer_does_not_hang_the_reader(said):
     assert taken <= test_found.MOST_SAID and left <= 2 * test_found.MOST_SAID + 1, done.stdout
     # (each read in well under a second here)
     assert seconds < (20 if os.environ.get("CI") else 5), done.stdout
-
-
-def test_a_named_command_or_its_no_tests_is_never_the_users_own():
-    # (slice 3a: what every reader of the saved commands goes by - Take in's check, the Reviewer's
-    # approved tests, try_changes_together, the end gate)
-    assert test_found.saved_yours({"command": "pytest", "from": "guess", "always": True}, [])
-    assert test_found.saved_yours({"command": "pytest", "from": "agent"}, ["pytest"])
-    assert not test_found.saved_yours({"command": "pytest", "from": "guess"}, [])
-    assert not test_found.saved_yours({"command": "pytest", "from": "orchestrator"}, ["pytest"])
-    assert not test_found.saved_yours({"command": "", "from": "guess", "always": True}, [])
 
 
 def test_a_folder_the_disk_will_not_say_is_left_out_not_raised(tmp_path, monkeypatch):

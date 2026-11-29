@@ -1,10 +1,11 @@
 """The project map: the parts (sub-projects) of a project, found by their marker files.
-Each part (`MARKERS`) has its language, how many files it has, whether it has an AGENTS.md of its
-own and a guess at its test command. The map also says what a working copy leaves out.
+Each part (`MARKERS`) has its language, how many files it has and whether it has an AGENTS.md of
+its own; its test command is the user's (`edited`) - KOLONİ guesses none. The map also says what a
+working copy leaves out.
 
 Read only, and bounded: names are listed (`MOST_DEEP`, `MOST_FOLDERS`, `MOST_SECONDS`), no link
-or junction is gone through, and the only files opened are small marker and test-config files
-that are not secrets. git is asked only what it ignores (`git.ignored`); nothing else is run, the
+or junction is gone through, and no file is opened but the documents a Lead is told of
+(`documents`). git is asked only what it ignores (`git.ignored`); nothing else is run, the
 test command least of all. Plain functions: they run in the server's threads, off its loop."""
 
 import contextlib
@@ -35,16 +36,12 @@ LANGUAGES = [*dict.fromkeys(MARKERS.values()), "C#"]
 MOST_DEEP, MOST_FOLDERS, MOST_SECONDS = 3, 5000, 2.0
 # More than this many files in a part is shown as "1000+".
 MOST_COUNTED = 1000
-# A marker or test-config file bigger than this is not read.
-MOST_READ = 64 * 1024
 # The map in the Lead's brief.
 MOST_BRIEF = 800
 # K-belge-haritasi: the folders whose documents a Lead is told of beside the root's, and how many.
 DOCS = ("docs", "doc")
 MOST_DOCS, MOST_HEADING, HEAD_READ = 30, 80, 4096
 DOCS_HEAD = "Documents in the project — read one with read_file when the task needs it:"
-# What `npm init` writes as a test script: there is no test.
-NPM_NO_TEST = "no test specified"
 ROOT = "./"
 # The root as a part where no marker makes it one: the user set its test (`edited`).
 ROOT_PART = {
@@ -53,7 +50,6 @@ ROOT_PART = {
     "files": 0,
     "more": False,
     "agents_md": False,
-    "guess": None,
 }
 
 # root -> (its markers with their mtimes, the folders git ignored then, the map).
@@ -125,51 +121,6 @@ def _walk(root: Path, skip: frozenset[str] | None, count: bool) -> tuple[dict, d
     return marks, counts, ignored, True
 
 
-def _text(path: Path) -> str:
-    """A small file's text; "" for a secret, a link, one too big or one that cannot be read."""
-    root = path.parent
-    try:
-        if _hidden(root, path) or path.stat().st_size > MOST_READ:
-            return ""
-        return path.read_bytes().decode("utf-8", "replace")
-    except OSError:
-        return ""
-
-
-def _python(root: Path, folder: Path) -> str:
-    """The pytest command, run with the Python of the environment the part or the project has.
-    That is a `.venv` or `venv` in either; else plain `pytest`."""
-    python = Path("Scripts", "python.exe") if os.name == "nt" else Path("bin", "python")
-    for base in (folder, root):
-        for name in (".venv", "venv"):
-            if (base / name / python).is_file():
-                return f"{os.path.relpath(base / name / python, folder)} -m pytest"
-    return "pytest"
-
-
-def _test(root: Path, folder: Path, language: str) -> str | None:
-    """A guess at a part's test command, run in its folder; None where nothing says one."""
-    if language == "Python":
-        said = any(
-            "pytest" in _text(folder / name) for name in ("pyproject.toml", "setup.cfg", "tox.ini")
-        )
-        if said or (folder / "pytest.ini").is_file() or (folder / "tests").is_dir():
-            return _python(root, folder)
-    elif language in ("JavaScript", "TypeScript"):
-        try:
-            scripts = json.loads(_text(folder / "package.json") or "{}").get("scripts", {})
-            script = scripts.get("test")
-        except (ValueError, AttributeError):
-            script = None
-        if isinstance(script, str) and script.strip() and NPM_NO_TEST not in script:
-            return "npm test"
-    elif language == "Rust":
-        return "cargo test"
-    elif language == "Go":
-        return "go test ./..."
-    return None
-
-
 def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
     # (A project in a folder its repository ignores: git says nothing of its own folders.)
     """Make the project's map from the disk: (markers with their mtimes, ignored folders, the map).
@@ -193,7 +144,6 @@ def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
             ("TypeScript" if one == "JavaScript" and (folder / "tsconfig.json").is_file() else one)
             for one in languages
         ]
-        tests = (_test(root, folder, one) for one in languages)
         parts.append(
             {
                 "path": rel or ROOT,
@@ -201,7 +151,6 @@ def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
                 "files": min(counts[rel], MOST_COUNTED),
                 "more": counts[rel] > MOST_COUNTED,
                 "agents_md": (folder / "AGENTS.md").is_file(),
-                "guess": next((one for one in tests if one), None),
             }
         )
     try:
@@ -242,8 +191,9 @@ def scan(root_path: str, fresh: bool = False) -> dict:
 
 def edited(found: dict, tests: dict[str, str]) -> dict:
     """The map with the user's test commands (`Project.test_commands`, by a part's path).
-    Each part gets a `test`: the user's where there is one ("" is their "no test"), else the
-    guess. The root is a part the user may set a test for with no marker there: where they did,
+    Each part gets a `test`: the user's where there is one, else None ("" is their "no test";
+    KOLONİ guesses none). The root is a part the user may set a test for with no marker there:
+    where they did,
     it is one, with language "none" and the whole project."""
     parts = found["parts"]
     if ROOT in tests and not any(part["path"] == ROOT for part in parts):
@@ -253,7 +203,7 @@ def edited(found: dict, tests: dict[str, str]) -> dict:
         "parts": [
             {
                 **part,
-                "test": tests.get(part["path"], part["guess"]) or None,
+                "test": tests.get(part["path"]) or None,
                 "edited": part["path"] in tests,
             }
             for part in parts
@@ -275,7 +225,8 @@ def _test_said(part: dict | None) -> str:
 
 def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
     """Whether a command is the test command the user wrote for a part.
-    It must be the user's (`Project.test_commands`: never KOLONİ's guess, nor their "no test") to
+    It must be the user's (`Project.test_commands`: never one the Orchestrator named, nor their
+    "no test") to
     the letter (`is_exactly`: no further argument, nothing chained), and run in that part's
     folder (`cwd` from the project root: "." or "./" is the root part). It then counts as a
     ticked "Always run" rule: not asked at any level, allowed in a turn nobody watches. What is

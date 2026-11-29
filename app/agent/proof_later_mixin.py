@@ -196,9 +196,6 @@ class ProofLaterMixin:
             )  # (S9: coverage on the whole suite only)
             held.rows.append(made)
             held.rows += self._coverage_rows(held, run)
-            # (S1b: a guess that really ran tests is saved; one gone on after the answer, as it
-            # ends - `_ended_later`.)
-            held.rows.extend(self._save_found(ctx, held, run, made, output))
             if made["state"] == "failed":
                 failed.append((run, output))
         return failed
@@ -207,8 +204,8 @@ class ProofLaterMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> tuple[list[tuple[TestRun, str]], bool]:
         """The tests related to the turn's changes, for each command that can name them - not
-        for a whole run that stands on record, nor a guess that still needs its card (one card a
-        guess). The failed ones; and whether any passed."""
+        for a whole run that stands on record, nor a named one that still needs its card (one
+        card a command). The failed ones; and whether any passed."""
         failed, passed = [], False
         paths = [one.path for one in held.changes if one.in_project]
         root = self._ws(ctx).root
@@ -232,9 +229,7 @@ class ProofLaterMixin:
 
     @staticmethod
     def _unrun(run: TestRun) -> tuple[Row, str]:
-        return proof.row(
-            "tests", "not_run", proof.NOT_RUN.format(why=YOU_STOPPED), run.command, run.guessed
-        ), ""
+        return proof.row("tests", "not_run", proof.NOT_RUN.format(why=YOU_STOPPED), run.command), ""
 
     async def _go_on_tests(
         self: "AgentRunner", ctx: Ctx, run: TestRun, held: "Proof", until: float
@@ -246,9 +241,7 @@ class ProofLaterMixin:
             slow = project is not None and proof.too_slow(session, project.id, run, DETACH_SECONDS)
         how = self._may_run_tests(ctx, run)
         if how not in ("run", "ask"):
-            return proof.row(
-                "tests", "not_run", proof.NOT_RUN.format(why=how), run.command, run.guessed
-            ), ""
+            return proof.row("tests", "not_run", proof.NOT_RUN.format(why=how), run.command), ""
         return await self._run_tests(
             ctx, run, how, held, None, 0.0 if slow else max(0.0, until - time.monotonic())
         )
@@ -346,7 +339,7 @@ class ProofLaterMixin:
         if not await self._waited(task, check.started, later):
             return self._go_on_later(task, check, run, ctx, held), ""
         if task.cancelled():
-            return self._stopped_row(check, run.command, run.guessed), ""
+            return self._stopped_row(check, run.command), ""
         return task.result()
 
     @staticmethod
@@ -366,7 +359,7 @@ class ProofLaterMixin:
         return task.done()
 
     @staticmethod
-    def _stopped_row(check: Check, command: str | None, guessed: bool) -> Row:
+    def _stopped_row(check: Check, command: str | None) -> Row:
         """Its row once stopped: by the user, at how long it had run from its start (as its
         row's clock counts) - or before it started; else why."""
         went = check.going.result() if check.going.done() else None
@@ -378,7 +371,6 @@ class ProofLaterMixin:
             "not_run",
             why.format(what=check.what, clock=proof.clock(took)),
             command,
-            guessed,
         )
 
     def _go_on_later(
@@ -401,7 +393,6 @@ class ProofLaterMixin:
             "running",
             proof.FULL_QUEUED.format(command=run.command),
             run.command,
-            run.guessed,
         )
 
         def going(at: asyncio.Future) -> None:
@@ -444,20 +435,13 @@ class ProofLaterMixin:
         held: "Proof",
         run: TestRun,
     ) -> None:
-        """A suite gone on after its answer is over: its row as it ended - and a guess that
-        really ran tests saved, as in the turn (`_save_found`), its row under it. Ended by KOLONİ
+        """A suite gone on after its answer is over: its row as it ended. Ended by KOLONİ
         closing: nothing here - the next start says so (`proof.settle_running`).
         shortcut: a lint line gone on after the answer that fails only where it failed before is
         not told apart (S7 / CL-336 M run in the turn only): its row offers Fix it, nothing starts
         by itself; run `_lint_before` here too if that is seen to mislead."""
         if done.cancelled() and self._closing:
             return
-        saved: list[Row] = []
-        if not done.cancelled() and done.exception() is None:
-            try:
-                saved = self._save_found(ctx, held, run, *done.result())
-            except Exception as exc:  # (a save that broke saves nothing: the row is said)
-                log.warning("run %s: the guess gone on after it not saved: %r", check.run_id, exc)
         try:
             ended = self._later_row(check, made, done)
         except Exception as exc:  # (a row of KOLONİ's fails nothing)
@@ -470,7 +454,7 @@ class ProofLaterMixin:
             green = []
 
         def said(more: list[Row]) -> None:
-            more = [*saved, *green, *more, *check.after]
+            more = [*green, *more, *check.after]
             try:
                 held.rows.extend(more)  # (its Checked section not yet written: there)
                 self._checked_update(check, made, ended, *more)
@@ -497,14 +481,13 @@ class ProofLaterMixin:
 
     def _later_row(self: "AgentRunner", check: Check, made: Row, done: asyncio.Future) -> Row:
         if done.cancelled():
-            return self._stopped_row(check, made["command"], made["guessed"])
+            return self._stopped_row(check, made["command"])
         if (exc := done.exception()) is not None:
             return proof.row(
                 "tests",
                 "not_run",
                 proof.NOT_STARTED.format(first=str(exc) or type(exc).__name__),
                 made["command"],
-                made["guessed"],
             )
         row, _output = done.result()
         if not check.going.done():  # (never started: nothing ran beneath a change)

@@ -13,6 +13,7 @@ from app.checked import proof
 from app.db.models import AllowedCommand, Project
 from app.judge import risk_judge
 from app.llm.model_client import StepResult, ToolCallRequest
+from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -474,10 +475,10 @@ def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
     assert judge.calls == [] and executor.started[0][0] == "make test"
 
 
-def test_a_guessed_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
+def test_a_named_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
     judging, wait_run, project_dir
 ):
-    # (the twin of test_full_auto_judge's W7 test: the agent's own line "fine", KOLONİ's guessed
+    # (the twin of test_full_auto_judge's W7 test: the agent's own line "fine", the named
     # `npm test` - its package.json an agent's - "risky": not run, said in general words only)
     client, _lead, judge, executor = judging(
         [
@@ -489,6 +490,7 @@ def test_a_guessed_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
         [said("fine"), *[said("risky", MAILS_LOGS)] * 2],
         [Script([])],
     )
+    named(client, project_dir, "npm test")
     _, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -540,6 +542,6 @@ def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(clie
     monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
     ctx, flags = SimpleNamespace(cid="c", run_id="r"), " --cov=. --cov-report=json:out"
     for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
-        run = TestRun(line, ".", False, saved=True)
+        run = TestRun(line, ".", False)
         client.portal.call(runner._tests_judged, ctx, run, line + flags, Path("."))
     assert seen == ["python -m pytest -q", f"python -m pytest -q -p no:cacheprovider{flags}"]

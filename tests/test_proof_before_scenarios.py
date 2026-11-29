@@ -455,18 +455,17 @@ def test_the_throwaway_copy_is_gone_after_stop_and_the_project_untouched(
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
-def test_at_ask_with_a_guess_no_second_card_is_raised(
-    make_client, wait_run, project_dir, monkeypatch
-):
+def test_at_ask_with_a_named_line_no_second_card_is_raised(make_client, wait_run, project_dir):
+    from tests.conftest import named
     from tests.test_agent_writes import wait_status
-    from tests.test_proof_end_scenarios import OWN, guess
+    from tests.test_proof_end_scenarios import OWN
 
-    guess(monkeypatch, PYTEST)
     executor = ScriptedExecutor([failing(ONE), passing()])
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
         executor=executor,
     )
+    named(client, project_dir, PYTEST)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
