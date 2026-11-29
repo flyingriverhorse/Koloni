@@ -98,9 +98,9 @@ class AppSettingsOut(Out):
 
 class AppSettingsPatch(BaseModel):
     """Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-    budget, the summary's time; fix rounds: until it passes) and is refused (422) for the rest,
-    which have no none - never a 200 that kept the old value. A name it does not have is refused
-    (422)."""
+    budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+    (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
+    not have is refused (422)."""
 
     model_config = ConfigDict(extra="forbid")
 
