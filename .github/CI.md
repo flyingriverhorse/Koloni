@@ -1,15 +1,15 @@
 # CI
 
 The repository is public, so GitHub's standard runners cost nothing. Each pull request to `main`
-runs PR Check (Linux, Python 3.12) and the heavy set (e2e, Windows, Python 3.13 / 3.14) side by
-side: together they are the full verify, on GitHub's machines rather than yours.
+runs PR Check (Linux, Python 3.12) and the heavy set (e2e, Windows, Python 3.13 / 3.14, the upgrade
+rehearsal) side by side: together they are the full verify, on GitHub's machines rather than yours.
 `scripts/verify.ps1` still runs everything locally when you want it.
 
 | When | Workflow | What |
 |---|---|---|
 | Each push and pull request to `main` | `pr-check.yml` | actionlint on every workflow; `backend.yml` (pytest in six parallel parts; ruff, the file size check (`scripts/check_file_size.py`), ty, vulture, Pyrefly and `check:api` in a seventh); `frontend.yml` (lint, typecheck, complexity, vitest, build); `docs-check.yml` (the guide's checks); the SonarQube Cloud scan, only when the secret `SONAR_TOKEN` is set. A newer push to the same branch cancels the older run, except on `main` |
 | A push or pull request that changes only `docs/` (but `docs/settings.md`, which a test reads), `pages/`, README / SECURITY / CHANGELOG and the like | `docs-check.yml` alone when the guide or one of those three changed; otherwise nothing | `pr-check.yml`'s `paths` list what is skipped |
-| Each pull request to `main` (same `paths` as PR Check); weekly (Mondays 03:30 UTC), only when the repository variable `HEAVY_WEEKLY` is `true`; by hand on any branch | `heavy.yml` | e2e (Playwright, Ubuntu, in three shards); `backend.yml`'s pytest parts on Windows (Python 3.12, twelve parts) and on Ubuntu (six) with Python 3.13 and 3.14 (no lint part: PR Check lints); the Docker image build (by hand only, tick `docker`) |
+| Each pull request to `main` (same `paths` as PR Check); weekly (Mondays 03:30 UTC), only when the repository variable `HEAVY_WEEKLY` is `true`; by hand on any branch | `heavy.yml` | e2e (Playwright, Ubuntu, in three shards); `backend.yml`'s pytest parts on Windows (Python 3.12, twelve parts) and on Ubuntu (six) with Python 3.13 and 3.14 (no lint part: PR Check lints); the upgrade rehearsal (Ubuntu, Python 3.12: below); the Docker image build (by hand only, tick `docker`) |
 | Each pull request to `main` (same `paths` as PR Check); by hand on any branch | `macos.yml` | `backend.yml`'s six pytest parts on macOS (Python 3.12). Apart from PR Check while macOS is new: a failure shows on the pull request but holds neither a merge nor a release |
 | By hand, on any branch, no pull request needed | `full.yml` (Full check) | PR Check, the heavy set and macOS together, the same jobs a pull request runs (`gh workflow run full.yml --ref <branch>`; `-f docker=true` adds the image) |
 | By hand; on a push to `main` that changes the guide or `pages/` once the variable `PAGES_ENABLED` is `true` | `docs.yml` | Builds and checks the guide, then (from `main` only) pushes the site to the `gh-pages` branch: `pages/` at the root (`README.md` left out), the guide under `manual/`. See GitHub Pages below |
@@ -55,9 +55,26 @@ parts a little and the scan adds a few minutes: about 85. CodeQL, once on, adds 
 
 The heavy set is about 460 billed minutes: e2e ~27 (three shards with Playwright's `--shard`, each
 with ~4 minutes of setup beside its share of the tests; failures kept as `e2e-failures-1` … `-3`),
-the two Ubuntu backends ~57 each, and the Windows backend ~160 counted twice. So it stays off the
+the two Ubuntu backends ~57 each, the Windows backend ~160 counted twice, and the upgrade
+rehearsal ~4 (two of setup; it runs beside e2e, so the wait does not grow). So it stays off the
 schedule until `HEAVY_WEEKLY` is set. The six-part and three-shard figures are estimates from run
 42038019264; correct them after the first runs.
+
+**The upgrade rehearsal** (`upgrade`, "Upgrade from the last release"; `scripts/upgrade_rehearsal.py`)
+runs the last release - the newest tag `v*` reachable from the commit and not on it, unpacked with
+`git archive` - on a throw-away runtime with e2e's stand-in model (`frontend/e2e/fake-model.mjs` on node; no
+secret, no real model), seeds it through that release's own API (a project and three of its settings, a
+chat of two turns, a story and a task of it), stops it, and starts the pull request's code on the same
+data. It passes when the new code starts with its own API (C0), the old chat is the same messages in the
+same order (C1), the task still names its story (C2), a new turn in the same chat completes and its
+noted decision is in the decision log (C3), the settings are kept (C4), the database is at the code's
+migration head, whole, with the copy the migration made (C5), and the new app's log has no `Traceback`
+or `ImportError` (C6). The step before it rehearses the commit against itself
+(`pytest -m rehearsal tests/test_upgrade_rehearsal.py`; the marker keeps it out of every other pytest
+run). A failure keeps the apps' logs and `seed.json` as the artifact `upgrade-rehearsal`. Linux only: the
+developer's own run covers Windows (`python scripts/upgrade_rehearsal.py`, or `--from <tag>` for a user who
+skipped releases). It does not rehearse the downgrade or the page. It holds no merge until it is made a
+required check on `main` (Settings → Branches), which is the maintainer's call.
 
 **Windows is several times slower.** In run 42408875343 its six parts took 18–24 minutes of tests
 each (Ubuntu: 4–5), two reached the 30-minute limit, and one fresh migration took 60 s (2 s on a
