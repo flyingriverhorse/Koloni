@@ -601,7 +601,8 @@ export function App() {
         onOpen={() => show('usage')}
         onNear={setNear}
       />
-      <BudgetPill budget={budget} onOpen={() => show('usage')} />
+      {/* (Usage at All projects: the budget is KOLONİ's, not shown under This project) */}
+      <BudgetPill budget={budget} onOpen={() => go('usage', 'all')} />
       {/* (The night at work: its report, on Work's Ready for you.) */}
       <AwayStatus away={away} onOpen={openReady} />
       <HoldStatus
@@ -884,6 +885,8 @@ export function App() {
     )
   const usagePage = () => (
     <UsagePage
+      key={picked('usage')?.n}
+      allFirst={picked('usage')?.id === 'all'}
       project={project}
       projects={projects}
       onLoad={useApp.getState().usage}
@@ -1150,7 +1153,8 @@ export function App() {
       bellIn={bellIn}
       budget={budget}
       near={near}
-      onUsage={() => show('usage')}
+      // (the budget's note and a plan's: KOLONİ's both, read at All projects)
+      onUsage={() => go('usage', 'all')}
       shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
       onOpen={id => {
         void useApp.getState().openConversation(id)

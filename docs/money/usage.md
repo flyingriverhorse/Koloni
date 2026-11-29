@@ -97,7 +97,8 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
 - If your prices are in more than one currency, the budget is not enforced, and the page says so.
 
 The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
-days left in the month, and **Change in Settings →**.
+days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note open Usage there, on All
+projects.
 
 ## A job's budget
 

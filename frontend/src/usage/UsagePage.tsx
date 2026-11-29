@@ -36,6 +36,8 @@ interface Props {
   onRemovePrice?: (modelId: string) => Promise<void>
   /** This month's spend of all of KOLONİ against its budget: shown with "All projects" (and in a chat with no folder). */
   budget?: Budget | null
+  /** Opened at "All projects", where the budget is (its pill, its note): not "This project". */
+  allFirst?: boolean
   /** Where they are set: a provider's own limit on Models, the budget in Settings' Limits and money. */
   onModels?: (providerId: string) => void
   onSettings?: () => void
@@ -242,12 +244,13 @@ export function UsagePage({
   onPrice,
   onRemovePrice,
   budget,
+  allFirst = false,
   onModels,
   onSettings,
   today,
   decisions,
 }: Props) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(allFirst)
   // A plain chat has no folder of its own: every one's is shown.
   const everywhere = all || !project
   const [period, setPeriod] = useState<Period>('today')
