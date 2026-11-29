@@ -12,7 +12,6 @@ lines at MOST_CHARS, with a line that says so."""
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app import injection
 from app.api.usage import month_spend
 from app.db.away_models import Parked
 from app.db.models import (
@@ -29,6 +28,7 @@ from app.db.models import (
     WebRequest,
 )
 from app.git import BRANCH_PREFIX
+from app.judge import injection
 from app.nights import away
 from app.teams.team import quoted
 

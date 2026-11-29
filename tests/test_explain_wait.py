@@ -4,8 +4,8 @@ only from KOLONİ's records; "unknown" where they say nothing, never a reason ma
 
 import pytest
 
-from app import injection
 from app.db.models import Agent, Command, FileChange, Question, now
+from app.judge import injection
 from app.toolbox import waits
 from tests.conftest import Gate
 from tests.test_agent_commands import cmd

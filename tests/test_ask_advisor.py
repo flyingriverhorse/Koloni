@@ -8,8 +8,8 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app import injection
 from app.db.models import OwnRequest
+from app.judge import injection
 from app.toolbox import advisor
 from tests.conftest import Gate
 from tests.keyed import NO_ORIGIN, OWN

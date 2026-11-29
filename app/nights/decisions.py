@@ -22,13 +22,12 @@ from typing import Literal
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app import injection
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Command, Conversation, Merge, Question, Run
 from app.db.turn_models import NotedDecision
-from app.judge import whole
+from app.judge import injection, whole
 from app.shapes.schemas_decisions import Decision, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
 from app.todo.stories import BLANK_LOOKING

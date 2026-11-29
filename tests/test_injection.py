@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app import injection
+from app.judge import injection
 from app.teams import board
 from app.toolbox import web
 

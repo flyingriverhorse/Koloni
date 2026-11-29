@@ -5,7 +5,6 @@ from pathlib import PurePath
 from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
-from app import risk_judge
 from app.db.models import (
     FOLLOWED,
     Agent,
@@ -27,6 +26,7 @@ from app.db.models import (
     lead_work_of,
     settings_of,
 )
+from app.judge import risk_judge
 from app.shapes.schemas import (
     AgentOut,
     AllowedCommandOut,

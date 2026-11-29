@@ -8,10 +8,10 @@ import time
 
 from sqlalchemy import select
 
-from app import injection
 from app.agent import recover_interrupted
 from app.db.away_models import Parked
 from app.db.models import BacklogTask
+from app.judge import injection
 from app.nights import away, parked
 from app.teams.team import quoted
 from tests.test_agent_writes import edit, write

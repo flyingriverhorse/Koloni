@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select, update
 
-from app import git, injection
+from app import git
 from app.agent import message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
@@ -31,6 +31,7 @@ from app.db.models import (
     now,
 )
 from app.extensions import mcp_client
+from app.judge import injection
 from app.llm import models_dev
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import list_providers

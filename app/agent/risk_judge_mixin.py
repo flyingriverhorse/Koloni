@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import push_judge, risk_judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof, proof_style
@@ -28,6 +27,7 @@ from app.db.models import (
     ToolCall,
     project_of,
 )
+from app.judge import push_judge, risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.nights import away

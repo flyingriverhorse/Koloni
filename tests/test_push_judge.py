@@ -14,9 +14,9 @@ import threading
 
 import pytest
 
-from app import push_judge
-from app.push_judge import at_start, refused, shape
-from app.risk_judge import REFUSED
+from app.judge import push_judge
+from app.judge.push_judge import at_start, refused, shape
+from app.judge.risk_judge import REFUSED
 from app.shell.commands import harm_class, harms, standing_asked
 from tests.conftest import scaled
 from tests.fakes import Script

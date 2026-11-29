@@ -6,8 +6,8 @@ ones become lines of the Project notes - Memory's, the second box of the project
 given every turn, each line quoted as data and noted where it reads like orders. Not now writes
 nothing; a turn nobody watches only adds to the offer, which the next watched turn shows."""
 
-from app import injection
 from app.db.models import NotesOffer, Project, ProjectKnowledge
+from app.judge import injection
 from app.memory import knowledge, knows, project_notes
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN

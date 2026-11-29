@@ -13,8 +13,9 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import TypeGuard
 
-from app import injection, judge
-from app.masking import masked
+from app import judge
+from app.judge import injection
+from app.judge.masking import masked
 from app.shell.commands import (
     _ENCODED,
     _PARTS,

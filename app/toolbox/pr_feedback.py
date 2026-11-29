@@ -10,7 +10,8 @@ import re
 import tempfile
 from pathlib import Path
 
-from app import git, injection
+from app import git
+from app.judge import injection
 from app.shell.commands import OutputMask
 from app.teams.team import quoted
 

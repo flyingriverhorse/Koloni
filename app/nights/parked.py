@@ -13,7 +13,6 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import injection
 from app.db.away_models import Parked
 from app.db.models import (
     AwayRun,
@@ -26,6 +25,7 @@ from app.db.models import (
     Run,
     now,
 )
+from app.judge import injection
 from app.nights import away
 from app.nights.away_branch import PUSH_WHY, PUSHED_WHY
 from app.shell.cards import REASONS

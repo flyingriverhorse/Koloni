@@ -10,8 +10,8 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from app import injection
 from app.checked import ledger
+from app.judge import injection
 
 MOST = 10  # failing tests named, then "+N more"
 MOST_CHARS = 2000  # of the fenced lines

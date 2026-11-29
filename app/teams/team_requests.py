@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app import injection
 from app.db.models import (
     Agent,
     FileChange,
@@ -33,6 +32,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.teams.roles import title_of
 from app.teams.team import quoted

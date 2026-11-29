@@ -9,8 +9,8 @@ from datetime import UTC
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import injection
 from app.db.models import Agent, Command, FileChange, Question
+from app.judge import injection
 from app.shell.commands import OutputMask
 from app.teams.team import quoted
 

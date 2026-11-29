@@ -8,7 +8,7 @@ quotes on one line (app.team.quoted), so it cannot pass for anything else on the
 
 from datetime import datetime
 
-from app import injection
+from app.judge import injection
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 

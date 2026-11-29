@@ -29,8 +29,8 @@ from app.agent.words import SECRET_IN_COPY
 from app.checked import checks_now
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
+from app.judge.masking import masked
 from app.llm import raw
-from app.masking import masked
 from app.nights import away, away_branch, parked
 from app.shell import secret_set
 from app.shell.commands import web_off_reason

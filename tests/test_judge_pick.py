@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import risk_judge
 from app.agent.tiers_mixin import TiersMixin
 from app.db.models import Conversation, Project, Provider
+from app.judge import risk_judge
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_pick, would_run
 from tests.keyed import OWN

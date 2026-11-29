@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from app import injection
 from app.checked import failures
 from app.checked.failures import Failure
+from app.judge import injection
 from tests.conftest import scaled
 
 PYTEST = "python -m pytest"

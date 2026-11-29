@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import masking
 from app.agent import PR_NAMED_SECRET, merge
 from app.db.models import McpServer
+from app.judge import masking
 from app.llm import raw
 from app.nights.away_branch import team_pr_body, titled
 from app.shell import secret_set

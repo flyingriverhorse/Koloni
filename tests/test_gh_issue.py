@@ -7,7 +7,8 @@ import sys
 
 import pytest
 
-from app import git, injection
+from app import git
+from app.judge import injection
 from app.toolbox import git_issues, web
 from app.workspace import attachments
 from tests.test_attachment_agents import send, step

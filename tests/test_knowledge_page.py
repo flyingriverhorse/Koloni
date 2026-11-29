@@ -686,7 +686,7 @@ def _offered(model, name: str) -> set[str]:
 def test_a_role_with_knowledge_asks_recall_and_it_reads_only_its_pages(
     make_client, wait_run, project_dir
 ):
-    from app import injection
+    from app.judge import injection
     from app.memory import knows
     from tests.test_spawn import begin, call, spawn, step
 
@@ -838,7 +838,7 @@ def test_a_topic_too_short_to_be_a_word_is_never_named_by_a_task(project_dir):
 
 
 def test_orders_in_a_part_put_in_the_brief_are_said_to_be_data(make_client, wait_run, project_dir):
-    from app import injection
+    from app.judge import injection
     from app.memory import knows
     from tests.test_spawn import begin, spawn
 

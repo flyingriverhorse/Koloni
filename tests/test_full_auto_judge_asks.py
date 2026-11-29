@@ -6,9 +6,9 @@ is read before its "fine" runs anything."""
 
 import pytest
 
-from app import risk_judge
 from app.agent.risk_judge_mixin import NO_MODEL, NOT_ASKED_LINE, WORDS_MOVED_RISK
 from app.db.models import AllowedCommand
+from app.judge import risk_judge
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd

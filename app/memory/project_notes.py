@@ -19,8 +19,9 @@ import re
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import injection, memory
+from app import memory
 from app.db.models import Agent, FileChange, NotesOffer, Project, now
+from app.judge import injection
 from app.teams.team import quoted
 from app.todo import stories
 from app.toolbox import web

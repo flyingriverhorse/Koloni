@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app import injection
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.spawn_mixin import BEFORE_THE_WORK
@@ -26,6 +25,7 @@ from app.agent.summary import _blocking
 from app.checked import proof, proof_try
 from app.checked.proof import Row
 from app.db.models import Command, Message, Role, now
+from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.teams.roles import tools_off
 from app.toolbox.tools import ToolError

@@ -6,10 +6,10 @@ from datetime import datetime
 
 from sqlalchemy import select, update
 
-from app import injection
 from app.agent import TRIMMED, _compacted, _in_words, _Record, _theirs
 from app.checked import ledger
 from app.db.models import Agent, Command, Compare, FileChange, Run, ToolCall
+from app.judge import injection
 from app.llm.model_client import StepResult
 from app.shell.commands import RECALL_HINT, recallable
 from tests.fakes import Script, ScriptedExecutor

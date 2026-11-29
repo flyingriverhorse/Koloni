@@ -31,7 +31,7 @@ from app.db.models import (
     new_chat,
     now,
 )
-from app.masking import masked
+from app.judge.masking import masked
 from app.memory import earlier
 from app.shapes.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import HIVE_KEEPER

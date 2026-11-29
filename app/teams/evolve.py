@@ -4,7 +4,7 @@ Pure: what runs the command and what is done with the winner live in `agent`."""
 import re
 from pathlib import PurePosixPath
 
-from app import injection
+from app.judge import injection
 from app.teams.board import as_data
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")

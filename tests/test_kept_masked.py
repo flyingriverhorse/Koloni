@@ -8,11 +8,12 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app import judge, risk_judge
+from app import judge
 from app.agent.cards import lead_pick
 from app.db.models import Question
+from app.judge import risk_judge
+from app.judge.masking import masked
 from app.llm import raw
-from app.masking import masked
 from app.todo import backlog
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

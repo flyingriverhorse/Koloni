@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
-from app.risk_judge import judges
+from app.judge.risk_judge import judges
 from app.shell.command_runner import _gate_open
 from app.shell.commands import POSIX, POWERSHELL, harm_class, harms
 from tests.conftest import scaled
@@ -828,7 +828,7 @@ def test_no_cdpath_reaches_a_command_or_a_cli():
 
 def test_a_leading_cd_into_no_folder_is_the_lists(tmp_path):
     # (R3: `cd x` to none leaves the shell where it was - the delete runs there, not in `x`)
-    from app.risk_judge import on_disk
+    from app.judge.risk_judge import on_disk
 
     (tmp_path / "sub").mkdir()
     assert on_disk(tmp_path, "cd sub; rm -rf x")
@@ -868,7 +868,7 @@ def test_what_moved_on_the_disk_before_the_command_runs_is_its_card(
 ):
     # (R2: looked at once more as KOLONİ's own command is decided, after any wait of the turn -
     # here the disk is "as it was" to the gate and the judge, and moved by the time it runs)
-    from app import risk_judge
+    from app.judge import risk_judge
 
     real, seen = risk_judge.on_disk, []
 

@@ -7,7 +7,6 @@ import sys
 
 import pytest
 
-from app import injection
 from app.checked import proof
 from app.checked.checks_now import (
     DATA,
@@ -18,6 +17,7 @@ from app.checked.checks_now import (
     git_line,
     verdict,
 )
+from app.judge import injection
 from app.shell import git_looks
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run

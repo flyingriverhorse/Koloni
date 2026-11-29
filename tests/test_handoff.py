@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app import injection
 from app.db.models import (
     Agent,
     Conversation,
@@ -19,6 +18,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.judge import injection
 from app.teams import handoff
 from app.workspace import sha256_text
 from tests.test_chat_flow import text

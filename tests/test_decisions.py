@@ -5,8 +5,8 @@ commands and its To-do choices - project by project, in the period asked, masked
 import json
 from datetime import UTC, datetime, timedelta
 
-from app import injection
 from app.db.models import Agent, BacklogTask, Command, Message, Question, Run, ToolCall
+from app.judge import injection
 from app.llm import raw
 from app.nights import decisions
 from tests.test_team import SECRET
@@ -433,8 +433,9 @@ def test_a_secret_with_a_space_written_across_a_line_break_is_masked(monkeypatch
 
 
 def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
-    from app import judge, risk_judge
+    from app import judge
     from app.agent.cards import lead_pick
+    from app.judge import risk_judge
     from app.todo import backlog
 
     # (A model's JSON as it writes them: "\ud83d" alone - and a pair, an emoji, which stays one.)
@@ -487,8 +488,8 @@ def test_a_record_that_holds_a_lone_surrogate_is_read_everywhere(client, tmp_pat
 
 
 def test_a_reason_is_masked_before_it_is_cut(monkeypatch):
-    from app import risk_judge
     from app.agent.cards import LEAD_WHY_CHARS, lead_pick
+    from app.judge import risk_judge
     from app.todo import backlog
 
     monkeypatch.setattr(raw, "_known", lambda fresh=False: raw.spellings([SECRET]))

@@ -9,13 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import masking
 from app.agent.words import KOLONIS
 from app.api.conversations import post_message, queue_or_start
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget
 from app.db.models import Conversation, Message, Project, Run, now, project_of
 from app.db.turn_models import NotedDecision
+from app.judge import masking
 from app.nights import away, decisions
 from app.shapes.schemas_at_work import MessageIn, PostMessageOut
 from app.shapes.schemas_decisions import DecisionLog

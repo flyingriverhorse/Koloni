@@ -11,7 +11,8 @@ import sys
 
 import pytest
 
-from app import git, injection
+from app import git
+from app.judge import injection
 from app.toolbox import pr_feedback
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text

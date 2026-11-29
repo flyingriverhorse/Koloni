@@ -8,11 +8,11 @@ import json
 
 import pytest
 
-from app import injection
 from app.agent import review_mixin
 from app.agent.review_mixin import REFUTE
 from app.checked import proof
 from app.db.models import Role
+from app.judge import injection
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write

@@ -4,9 +4,9 @@ files Claude Code protects that KOLONİ did not."""
 
 import pytest
 
-from app import risk_judge
 from app.agent import _command_names
 from app.checked.proof import may_write
+from app.judge import risk_judge
 from app.shell import commands
 from app.shell.commands import (
     _looks_only,

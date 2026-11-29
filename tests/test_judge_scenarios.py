@@ -281,7 +281,7 @@ def test_when_the_judge_fails_the_card_is_todays(judging, wait_run, project_dir,
         "unreadable": text("I think it is fine"),
     }.get(how)
     if how == "timeout":
-        monkeypatch.setattr("app.risk_judge.API_SECONDS", 0.05)
+        monkeypatch.setattr("app.judge.risk_judge.API_SECONDS", 0.05)
     if how == "over budget":
         monkeypatch.setattr(
             "app.agent.po_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"

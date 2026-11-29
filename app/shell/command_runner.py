@@ -14,7 +14,6 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.exc import IntegrityError
 
-from app import push_judge, risk_judge
 from app.checked import ledger, proof, proof_style
 from app.db.models import (
     Agent,
@@ -28,6 +27,7 @@ from app.db.models import (
     now,
 )
 from app.executors.base import Executor, StartError
+from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
 from app.shell.commands import (

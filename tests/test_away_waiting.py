@@ -5,9 +5,9 @@ run as it was recorded; Stop this task closes the rest, and starts nothing."""
 
 from sqlalchemy import select
 
-from app import injection
 from app.db.away_models import Parked
 from app.db.models import Question
+from app.judge import injection
 from app.nights import away, parked
 from app.shell import cards
 from tests.test_agent_writes import edit

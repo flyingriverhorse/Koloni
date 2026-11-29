@@ -9,10 +9,11 @@ import re
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app import judge, masking
+from app import judge
 from app import memory as kept
 from app.db.models import Memory, Message, UserPreferences, now
 from app.db.turn_models import Flag
+from app.judge import masking
 
 FLAG = "preferences_from_words"
 MODES = ("add", "ask")  # Add them, tell me (the default, the user's) · Ask me first

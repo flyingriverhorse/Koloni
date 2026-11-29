@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app import git, injection, masking, push_judge
+from app import git
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
@@ -23,6 +23,7 @@ from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
 from app.db.turn_models import NotedDecision
+from app.judge import injection, masking, push_judge
 from app.llm import model_native
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once

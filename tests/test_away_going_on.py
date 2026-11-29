@@ -8,10 +8,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app import injection
 from app.agent.judge_mixin import JudgeMixin
 from app.db.away_models import Parked
 from app.db.models import Agent, BacklogTask, Flag, Merge, Run
+from app.judge import injection
 from app.nights import away, parked
 from app.shell.command_runner import PLANTED_REFUSED
 from app.teams.team import quoted

@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app import injection
 from app.agent.cards import _who
 from app.agent.ctx import Ctx
 from app.agent.summary import _without
@@ -32,6 +31,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.judge import injection
 from app.llm import catalog, models_dev
 from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS

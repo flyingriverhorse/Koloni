@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import git, injection
+from app import git
 from app import memory as kept
 from app.checked import ledger
 from app.db.models import (
@@ -30,6 +30,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.judge import injection
 from app.llm import raw
 from app.llm.model_native import CLAUDE_WRITES
 from app.teams.record import TURNED_DOWN

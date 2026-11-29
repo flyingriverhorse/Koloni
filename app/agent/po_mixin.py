@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import literal_column, select
 
-from app import injection
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, announce
 from app.agent.questions_mixin import LEAD_LANGUAGE
@@ -23,10 +22,11 @@ from app.db.models import (
     Topic,
     project_of,
 )
+from app.judge import injection
+from app.judge.masking import masked
 from app.llm import raw
 from app.llm.limits import has_room
 from app.llm.providers import ask_once, mode_of
-from app.masking import masked
 from app.memory import earlier
 from app.shapes.serialize import run_out
 from app.teams.roles import LEAD, find_role

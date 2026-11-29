@@ -10,8 +10,8 @@ from datetime import datetime
 import httpx2
 from alembic import command
 
-from app import injection
 from app.db.models import FileChange, Provider
+from app.judge import injection
 from app.llm import model_client, providers
 from app.llm.model_client import OpenAICompatClient
 from app.llm.providers import most_at_once

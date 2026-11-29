@@ -10,9 +10,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import git, injection
+from app import git
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
+from app.judge import injection
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
 from app.shapes.serialize import attachment_out
 from app.toolbox import git_issues, web

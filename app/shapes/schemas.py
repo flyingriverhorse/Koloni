@@ -2127,7 +2127,7 @@ class SkillPreview(SkillFound):
     sha256: str
     # What its scripts say outright (`app.extensions.package_look.scan`).
     seen: SeenOut
-    # The rules of `app.injection` its SKILL.md breaks: a warning, never a refusal.
+    # The rules of `app.judge.injection` its SKILL.md breaks: a warning, never a refusal.
     injection_rules: list[str] = []
     # Slice 92: its frontmatter's `allowed-tools`, as written (KOLONİ gives none of them).
     allowed_tools: list[str] = []
@@ -2337,7 +2337,7 @@ class WarningOut(BaseModel):
     id: int
     run_id: str | None
     rule: str
-    # How far it is trusted: `app.injection.SEVERITY` (a webhook's is the highest).
+    # How far it is trusted: `app.judge.injection.SEVERITY` (a webhook's is the highest).
     source: Literal["webhook", "web", "mcp", "agent"]
     where: str
     # The agent whose context it went into; None: a webhook's turn, before its Lead.
@@ -4382,7 +4382,7 @@ class BacklogPoOut(BaseModel):
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None
     seen: bool = False
-    # The injection rules its words break (`app.injection`): the Lead adds none of those.
+    # The injection rules its words break (`app.judge.injection`): the Lead adds none of those.
     injection: list[str] = []
 
 

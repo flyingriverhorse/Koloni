@@ -1343,7 +1343,7 @@ def test_the_tool_reads_the_last_commits_and_their_words_are_marked_where_they_r
     wait_run,
     repo,  # noqa: F811
 ):
-    from app import injection
+    from app.judge import injection
 
     run(repo, "commit", "-q", "--allow-empty", "-m", "Add halve(x)")
     run(

@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app import injection
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_mixin import NO_CHANGE_SEEN, SLOT_BUSY
 from app.agent.review_mixin import COPY_BUSY
@@ -36,6 +35,7 @@ from app.db.models import (
     now,
 )
 from app.executors.host import NO_COPY_PATH
+from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
