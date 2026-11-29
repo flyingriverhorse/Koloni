@@ -628,11 +628,21 @@ def list_providers(session: Session) -> list[Provider]:
     )
 
 
+def _may_run(provider: Provider, model: str | None) -> bool:
+    """Whether `allowed` lets this provider run with this model."""
+    try:
+        allowed(provider, model)
+    except NotListed:
+        return False
+    return True
+
+
 def search_clients(session_factory) -> list:
     """The CLIs a web search can be handed to, in the user's order.
-    They are each Codex, Claude Code and agy provider that is switched on and not on a model server
-    of the user's, on its own default model (agy reading only, however it is set to run). Copilot:
-    not yet."""
+    They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
+    on its own default model - where it may run with that model (`allowed`: switched on, and on its
+    list where "Only these models" is on). agy reads only, however it is set to run. Copilot: not
+    yet."""
     kinds = {"codex_cli": CodexSearch, "claude_cli": ClaudeSearch, "agy_cli": AgySearch}
     with session_factory() as session:
         return [
@@ -641,7 +651,7 @@ def search_clients(session_factory) -> list:
             for provider in list_providers(session)
             if provider.kind in kinds
             and not provider.base_url
-            and is_on(provider, provider.default_model)
+            and _may_run(provider, provider.default_model)
         ]
 
 
@@ -808,8 +818,9 @@ class Providers:
         `NotListed` when used. A stand-in (`named` for the provider's name, else `override`) comes
         before a real client. A client is kept while the provider's settings stay the same, so what
         it learned of a model is not asked again every turn."""
-        # The one place every path to a model goes through: lead, sub-agent, a
-        # discussion's new member, the Models page's test.
+        # Held to `allowed` here: lead, sub-agent, a discussion's new member, the Models page's
+        # test. A web search's clients are not made here: each is held to it where it is built
+        # (`search_clients`, `search_apis`).
         try:
             allowed(provider, model_id)
         except NotListed as exc:

@@ -4,6 +4,7 @@ A CLI asked to search, the rules kept for a conversation, what a refusal and a S
 behind, the project's settings, what a trigger may be given. No test touches the network.
 """
 
+import asyncio
 import json
 import sqlite3
 import sys
@@ -179,6 +180,36 @@ def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client
     assert [type(one) for one in found] == [AgySearch, CodexSearch, ClaudeSearch]
     assert [one._model for one in found] == ["m", "m", "m"]
     assert found[0].reads and "--dangerously-skip-permissions" not in found[0]._arguments(Path())
+
+
+def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch):
+    """A web search is held to "Never run a model that is not on this list" too: a CLI whose
+    default model is not on its list is not asked to search - the next way is, as when it is off."""
+    from app.llm.providers import search_clients
+
+    factory = client.app.state.session_factory
+    client.headers["Origin"] = ORIGIN
+    body = {"name": "My Claude", "kind": "claude_cli", "default_model": "m"}
+    made = client.post("/api/providers", json=body)
+    assert made.status_code == 201, made.text
+    url = f"/api/providers/{made.json()['id']}"
+
+    def offered():
+        return [one._model for one in search_clients(factory) if isinstance(one, ClaudeSearch)]
+
+    assert offered() == ["m"]  # (not held to its list: as before)
+    for listed, searches in ((["m"], ["m"]), (["other"], [])):
+        held = {"models": [{"name": name} for name in listed], "only_listed": True}
+        assert client.patch(url, json=held).status_code == 200
+        assert offered() == searches, listed
+    asked = []
+
+    async def search(self, query):
+        asked.append(query)  # (never a real CLI, unfixed too)
+
+    monkeypatch.setattr(ClaudeSearch, "search", search)
+    monkeypatch.setattr(app.toolbox.web, "searchers", lambda: search_clients(factory))
+    assert asyncio.run(app.toolbox.web.cli_search("q")) is None and asked == []
 
 
 # --- asked first -------------------------------------------------------------------------
