@@ -610,8 +610,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
 
 
 def _no_shell(withheld: tuple[str, ...]) -> bool:
-    """Whether Codex starts with no shell of its own: read-only, for a role that may not run
-    commands."""
+    """Whether Codex starts with no shell of its own: read-only, for a role without commands."""
     return {"read_only", "run"} <= set(withheld)
 
 
@@ -734,7 +733,8 @@ def how_it_ended(label: str, code: int | None, reason: str) -> str:
 
 
 class CodexNativeClient(CliStepClient):
-    """Codex's app-server, native: its own tools ask KOLONİ first, except those in `NOT_WATCHED`."""
+    """Codex native: KOLONİ is asked about each command and patch (`_decide`).
+    Unasked: `app.llm.providers.NOT_WATCHED`; its image view is recorded only when done."""
 
     command = "codex"
     label = "Codex"

@@ -118,7 +118,8 @@ def known() -> list[str]:
 
 
 def hide(text: str, secrets: Iterable[str]) -> str:
-    """`text` with every one of `secrets` in it replaced by `***`."""
+    """`text` with each of `secrets` replaced by `***`, in the order given; callers pass the longest
+    first (`spellings`)."""
     for secret in secrets:
         text = text.replace(secret, HIDDEN)
     return text

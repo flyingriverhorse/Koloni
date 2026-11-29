@@ -304,9 +304,8 @@ def _parts(args: dict) -> dict[str, object] | None:
 
 def unwrapped(tool: str, args: dict) -> str:
     """The tool name to judge a call by: a tool of KOLONİ's server called through agy's own wrapper
-    (`WRAPS`) has the name it has when called directly - so it is judged the same way
-    (`kolonis`). Any other call of the wrapper (another server, no clear name, a key more) is
-    left as it came."""
+    (`WRAPS`) has its direct-call name - so it is judged the same way (`kolonis`). Any other call
+    of the wrapper (another server, no clear name, a key more) is left as it came."""
     parts = _parts(args) if tool == WRAPS else None
     if (
         parts
@@ -597,8 +596,8 @@ class AgyClient(CodexNativeClient):
         home: Path | None = None,
     ) -> str:
         """What is written to its stdin: the whole prompt as one JSON line.
-        `root`: the project folder it works in; None when it is only tried out, in a folder that is
-        no project - and is not said to be one. `own`: KOLONİ's tools it has; `read_only`: started
+        `root`: the project it works in; None when it is only tried out, in a folder that is no
+        project - and is not said to be one. `own`: KOLONİ's tools it has; `read_only`: started
         read-only for its role, it writes with them; `home`: this run's own, where agy keeps their
         definitions."""
         instructions = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
@@ -655,7 +654,8 @@ class AgyClient(CodexNativeClient):
         level: str | None = None,
         keep: bool = False,
     ) -> SessionResult:
-        """Run agy in the project; its hook asks before each tool, but not when it only reads."""
+        """Run agy in the project; natively its hook asks before each tool, reading ones included.
+        Started reading only (`reads`), it has no hook and its reading tools run unasked."""
         # shortcut: agy is not given `also` - no folder option of its is known (not tried against
         # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
         # sandbox cannot write to the project (K-agy-bypass). Nor `skills` as its own (nor

@@ -406,9 +406,9 @@ class SwitchedOff(ClosedToAgents):
 
 def is_on(provider: Provider, model: str | None) -> bool:
     """Whether the user left this provider, and this model of it, switched on.
-    A model not saved yet says nothing of it: on. With no model at all (a CLI's own default would
-    run, which KOLONİ does not know) it is off where every model of its list is. One of a kind
-    KOLONİ no longer runs (`RETIRED`) is never on."""
+    A provider not saved yet (`enabled` is None) says nothing of it: on. With no model at all (a
+    CLI's own default would run, which KOLONİ does not know) it is off where every model of its list
+    is. One of a kind KOLONİ no longer runs (`RETIRED`) is never on."""
     rows = provider.models or []
     if provider.kind in RETIRED or (
         model is None and rows and not any(m.get("enabled", True) for m in rows)
@@ -802,11 +802,12 @@ class Providers:
 
     def client(self, provider: Provider, model_id: str | None) -> ModelClient:
         """The client for `provider` running `model_id`.
-        Every path to a model goes through here: the Orchestrator, a sub-agent, a discussion's new
-        member, the Models page's test. Where the provider may not run that model (`allowed`) it is
-        a `Refused` that raises `NotListed` when used. A stand-in (`named` for the provider's name,
-        else `override`) comes before a real client. A client is kept while the provider's settings
-        stay the same, so what it learned of a model is not asked again every turn."""
+        The Orchestrator, a sub-agent, a discussion's new member and the Models page's test get
+        their client here; a web search's clients are built apart (`search_clients`, `search_apis`).
+        Where the provider may not run that model (`allowed`) it is a `Refused` that raises
+        `NotListed` when used. A stand-in (`named` for the provider's name, else `override`) comes
+        before a real client. A client is kept while the provider's settings stay the same, so what
+        it learned of a model is not asked again every turn."""
         # The one place every path to a model goes through: lead, sub-agent, a
         # discussion's new member, the Models page's test.
         try:
