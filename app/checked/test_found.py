@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from app.checked import ledger
 from app.shell.commands import plain
-from app.workspace import secret_in_project
+from app.workspace import far_or_device, secret_in_project
 
 
 class Counts(NamedTuple):
@@ -327,6 +327,17 @@ def folder_key(folder: str) -> str:
     (CL-316: on Windows and macOS `SUB` and `sub` are one folder, never two saves)."""
     key = str(PurePosixPath(folder.replace("\\", "/").strip() or "."))
     return key.casefold() if sys.platform in ("win32", "darwin") else key
+
+
+def saved(found: dict | None, off: bool) -> dict[str, dict]:
+    """KOLONİ's saved test commands (`Project.tests_found`) by their folder's key - but the root's
+    where the user said the whole project has none (`off`), and one an older save kept for a
+    share's or a device's folder: never run nor looked up there (a share would be dialled)."""
+    return {
+        folder_key(folder): one
+        for folder, one in (found or {}).items()
+        if not (off and folder_key(folder) == ".") and not far_or_device(folder)
+    }
 
 
 def inside(root: Path, folder: str) -> str | None:

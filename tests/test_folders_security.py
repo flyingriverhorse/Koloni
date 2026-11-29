@@ -9,13 +9,17 @@ import sqlite3
 import subprocess
 import sys
 import traceback
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 import pytest
 from alembic import command
+from sqlalchemy import select
 
 from app import workspace
+from app.checked import test_found
 from app.config import REPO_ROOT
+from app.db.models import Project
 from app.llm import model_native
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
@@ -548,9 +552,28 @@ def test_a_share_or_a_device_a_model_names_is_never_resolved(tmp_path, monkeypat
     assert model_native._all_named(tmp_path, "a.py", ["a.py"])
 
 
+# The audit events of a look that names its path, each stopped before it looks (`far_looks`):
+# what `iterdir` and `glob` call inside differs between Pythons; their events do not.
+LOOKS = frozenset(
+    ("open", "os.listdir", "os.scandir", "glob.glob", "pathlib.Path.glob", "pathlib.Path.rglob")
+    + ("subprocess.Popen", "os.chdir")  # (a program started there: its cwd, or a word of it)
+)
+_watched: list[tuple[str, Callable[[str, object], None]]] = []  # (the running test's, if any)
+_hooked: list[bool] = []
+
+
+def _audited(event: str, args: tuple) -> None:
+    for marker, seen in _watched if event in LOOKS else ():
+        if marker in str(args):
+            seen(event, args)
+            raise FileNotFoundError(marker)  # (before it looks)
+
+
 def far_looks(monkeypatch, marker: str) -> list[str]:
     """Each look on disk at a path holding `marker` from now on, with the line of KOLONİ's that
-    made it: none of them really looks."""
+    made it: none of them really looks. A resolve, a stat, a realpath or an is-it-there is stood
+    in for; an open, a folder's listing or glob, or a program started there, is stopped by an
+    audit hook (one for the process, inert outside such a test)."""
     looked: list[str] = []
     real_resolve = Path.resolve
 
@@ -561,7 +584,7 @@ def far_looks(monkeypatch, marker: str) -> list[str]:
             if "app" in Path(f.filename).parts
         ]
         callers = [one for one in ours if not one.startswith("commands")]  # (past its steps there)
-        looked.append(f"{what} {path} <- {callers[-3:]}")
+        looked.append(f"{what} {str(path)[:200]} <- {callers[-3:]}")
 
     def resolve(self, *args, **kwargs):
         if marker in str(self):
@@ -573,19 +596,24 @@ def far_looks(monkeypatch, marker: str) -> list[str]:
         def look(path, *args, **kwargs):
             if marker in str(path):
                 seen(name, path)
-                return answer()
+                return answer(path)
             return real(path, *args, **kwargs)
 
         return look
 
-    def missing():
+    def missing(_path):
         raise FileNotFoundError(marker)
 
     monkeypatch.setattr(Path, "resolve", resolve)
     for name in ("stat", "lstat"):
         monkeypatch.setattr(os, name, stand_in(name, getattr(os, name), missing))
     for name in ("exists", "lexists", "isdir", "isfile"):
-        monkeypatch.setattr(os.path, name, stand_in(name, getattr(os.path, name), lambda: False))
+        monkeypatch.setattr(os.path, name, stand_in(name, getattr(os.path, name), lambda _: False))
+    monkeypatch.setattr(os.path, "realpath", stand_in("realpath", os.path.realpath, os.fspath))
+    if not _hooked:  # (a hook stays for the process's life: one, added once)
+        sys.addaudithook(_audited)
+        _hooked.append(True)
+    monkeypatch.setattr(sys.modules[__name__], "_watched", [(marker, seen)])
     return looked
 
 
@@ -682,6 +710,64 @@ def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_asked_and_nothing_l
     wait_run(client, cid, run_id)
     assert looked == [], looked
     assert not (project_dir / "b.py").exists()
+
+
+def again(client, cid, native_app, wait_run, steps):
+    """One more turn of the chat's stand-in Codex, playing `steps`; it ends."""
+    native_app.rescript(steps)
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}).json()["run"]
+    return wait_run(client, cid, run["id"])
+
+
+def test_a_far_folder_approved_on_its_card_is_never_looked_up_nor_kept_as_the_test_folder(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+):
+    """The user ran Codex's test line in a far folder from its card: what it did there was theirs
+    to allow. KOLONİ does not look the folder up afterwards - whether that line changed the
+    project, a test line to keep - nor keeps it as the project's test folder, which a later turn
+    with a change would look into (its coverage settings) unasked."""
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    client, provider, _ = native_app(
+        [
+            {"run": "python -m pytest -q", "cwd": FAR_HERE, "output": "1 passed in 0.01s\n"},
+            {"write": "b.py", "content": "x = 1\n"},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = codex_start(client, project_dir, provider)
+    (card,) = wait_status(client, cid, "waiting_approval")["commands"]
+    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert [one["status"] for one in snap["commands"]] == ["exited"]
+    again(
+        client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
+    )
+    assert looked == [], looked
+    assert client.get("/api/projects").json()[0]["tests_found"] == {}
+
+
+def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+):
+    looked = far_looks(monkeypatch, "koloni-far-dev")
+    client, provider, _ = native_app([{"say": "ok"}])
+    cid, run_id = codex_start(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    old = {"command": "python -m pytest -q", "from": "agent", "at": "2026-11-28T00:00:00+00:00"}
+    with client.app.state.session_factory() as session:
+        (one,) = session.scalars(select(Project)).all()
+        one.tests_found = {test_found.folder_key(FAR_HERE): old}  # (as one was kept then)
+        session.commit()
+    again(
+        client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
+    )
+    assert looked == [], looked
 
 
 def test_migration_0060_goes_up_and_down(tmp_path):

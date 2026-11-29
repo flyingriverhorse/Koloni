@@ -282,12 +282,7 @@ class TogetherMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            off = proof.root_off(project)
-            saved = {
-                test_found.folder_key(folder): one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
+            saved = test_found.saved(project.tests_found, proof.root_off(project))
             rules = [
                 rule.prefix
                 for rule in session.scalars(rules_here(session.get_one(Conversation, ctx.cid)))
@@ -308,8 +303,7 @@ class TogetherMixin:
 
 def _has_tests(project: Project) -> bool:
     """Whether the project has a test command of its own on record: one the user set on its map,
-    or one KOLONİ saved - not where the user said the whole project has none."""
-    off = proof.root_off(project)
-    return any((project.test_commands or {}).values()) or any(
-        not (off and test_found.folder_key(folder) == ".") for folder in project.tests_found or {}
-    )
+    or one KOLONİ saved (`test_found.saved`) - not where the user said the whole project has
+    none."""
+    saved = test_found.saved(project.tests_found, proof.root_off(project))
+    return any((project.test_commands or {}).values()) or bool(saved)
