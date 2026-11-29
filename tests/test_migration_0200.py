@@ -289,3 +289,37 @@ def test_going_back_gives_each_project_its_value_from_before(tmp_path):
         row = conn.execute("SELECT full_auto_judge, lead_work, merged FROM app_settings").fetchone()
     assert row[:2] == (1, "delegates")
     assert json.loads(row[2])["full_auto_judge"]["projects"] == {"a": False, "b": True, "c": False}
+
+
+def test_a_value_that_reads_the_same_merged_but_differs_as_kept_is_recorded_and_given_back(
+    tmp_path,
+):
+    """A box under a judge that was off reads as off: beside a project whose box is off, both
+    merge to off - but A's own tick is still recorded, so going back gives it back; a value not
+    known beside a known one, the same."""
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        _project(conn, "a", full_auto_judge=0, judge_words=1, lead_work="x")
+        _project(conn, "b", full_auto_judge=1, judge_words=0, lead_work="delegates")
+    command.upgrade(cfg, "0200")
+    with sqlite3.connect(db) as conn:
+        row = conn.execute("SELECT judge_words, lead_work, merged FROM app_settings").fetchone()
+    merged = json.loads(row[2])
+    assert row[:2] == (0, "delegates")
+    assert merged["judge_words"] == {
+        "kept": False,
+        "why": "safer",
+        "projects": {"a": True, "b": False},
+    }
+    assert merged["lead_work"] == {
+        "kept": "delegates",
+        "why": "safer",
+        "projects": {"a": "x", "b": "delegates"},
+    }
+    command.downgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute(
+            "SELECT id, full_auto_judge, judge_words, lead_work FROM projects ORDER BY id"
+        ).fetchall() == [("a", 0, 1, "x"), ("b", 1, 0, "delegates")]

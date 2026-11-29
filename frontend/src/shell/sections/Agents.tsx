@@ -1,4 +1,3 @@
-
 import type { AppSettings, AppSettingsPatch } from '../../api/types'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'

@@ -165,11 +165,7 @@ function useOpening(settings: AppSettings) {
         doc={GUIDE.settingsAsking}
         why={OPENING_WHY}
         from={fromOf(approval, savedApproval, USUAL.spawn_approval)}
-        warn={
-          approval === 'never' && (
-            <span className="choice-note">Sub-agents open on their own, in every chat.</span>
-          )
-        }
+        warn={approval === 'never' && <span className="choice-note">Sub-agents open on their own, in every chat.</span>}
       >
         <select
           id="spawn-approval"

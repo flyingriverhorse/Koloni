@@ -22,7 +22,8 @@ all the same, that value, nothing said. Where they differ:
   user's and beats the default; where such values differ, the project used last wins - its newest
   chat's updated_at (archived chats too), else its created_at, ties by the greater id (`set` where
   they agree, `last used` where not). A value not known is the default.
-Each such setting goes into `merged`: {"kept", "why", "projects": {id: its value before}} -
+Each such setting - or one the projects' rows differ in as read (a box under a judge that was off, a
+value not known) - goes into `merged`: {"kept", "why", "projects": {id: its value before}} -
 Settings says it once (`merged_seen_at`); it stays after, for going back.
 
 The 14 columns leave `projects`; a chat's own copies of four of them leave `conversations`
@@ -162,9 +163,13 @@ def _merge(projects: list[dict], used: dict[str, str]) -> tuple[dict, dict]:
     values, merged = {}, {}
     for name in NAMES:
         values[name], why = _kept(name, known[name], [p["id"] for p in last])
-        if len({v for v in known[name].values() if v is not None}) > 1:
-            projects_before = {p["id"]: _plain(name, p[name]) for p in projects}
-            merged[name] = {"kept": values[name], "why": why, "projects": projects_before}
+        before = {p["id"]: _plain(name, p[name]) for p in projects}
+        # (as read too: a box under a judge that was off, a value not known - each gets its own back)
+        if (
+            len({v for v in known[name].values() if v is not None}) > 1
+            or len({repr(v) for v in before.values()}) > 1
+        ):
+            merged[name] = {"kept": values[name], "why": why, "projects": before}
     return values, merged
 
 

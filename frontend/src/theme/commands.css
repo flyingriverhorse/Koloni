@@ -6025,10 +6025,12 @@ fieldset.choice > label .choice-note,
   padding-left: 18px;
 }
 
+/* (Top right, under the top bar: clear of the rail's Settings gear at the bottom left and of the toasts at the bottom
+   right.) */
 .settings-merged-note {
   position: fixed;
-  left: 16px;
-  bottom: 16px;
+  top: 64px;
+  right: 16px;
   z-index: 40;
   max-width: min(440px, calc(100vw - 32px));
 }
