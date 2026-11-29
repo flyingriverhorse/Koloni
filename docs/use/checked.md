@@ -386,18 +386,23 @@ tests that sub-agent wrote or changed, only those (`test_x.py`, `x.test.ts`, `x_
 `FooTest.java`, `FooTests.cs`, Rust's `tests/*.rs`, `x_spec.rb` …) - each part's test command
 narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy, before its card
 asks. Those tests are the sub-agent's own code, and since 0.1.11 they run as every test line runs
-([Which tests](#which-tests), [Asking](#asking)): your own command and your CI's lines at every
-level; a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
+([Which tests](#which-tests), [Asking](#asking)): your own command and your CI's test lines at every
+level (where your CI's lines stand your own command is beside them; a CI lint line is never taken for
+a test); a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
 auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask before changes** and
 **Auto-edit files** on its own card first ("a test command that is not yours: below Full auto it
-runs on its card"), and while you are away only where it is ordinary work - one that is not, below
-Full auto, is not run in a job ("not run: a test command the Orchestrator named that is no ordinary
-work, while you are away - not run unasked") and the work is taken as without a test. Declined on
-its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its card - …"),
-and in a turn you watch nothing of it is then taken unasked. There is no **Run the test** button (since 0.1.11): where the
-result is of an earlier state - a file changed since it ran, or sides you chose where files clashed
-(it does not run before you choose) - **Take in** runs it again first, by the same rule, and where
-it does not pass the card shows what it said; Take in then takes it. A sub-agent that wrote no test
+runs on its card" - **Run once** or **Reject**; no rule is offered there). In the chat you went away
+from, your own, your CI's, KOLONİ's old saves and a named line that is ordinary work run it with no
+card - at **Auto-edit** the work goes in where it passes -, and any other named line waits on its
+card. A ☾ Away job takes nothing into the project at night: its work is kept for your Take in in the
+morning, and that Take in runs no check of its own - the job's end check ran in its copy. Declined on
+its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its
+card - …"), and nothing of it is taken unasked. There is no **Run the test** button (since 0.1.11):
+where the result is of an earlier state - a file changed since it ran, or sides you chose where files
+clashed (it does not run before you choose) - **Take in** runs it again first, by the same rule, and
+where it does not pass the card shows what it said; Take in then takes it. A check you declined on
+its card, or one that failed, is not run again on the same work: Take in then takes it as it is, and
+the card says so. A sub-agent that wrote no test
 is added with no test before (its card says "No tests of its own to run before it is added"). A part whose test command cannot run just those files is
 not run, and the card and Checked say which and why ("web/: its test command (npm test) cannot
 run just these files (its test script is not vitest or jest alone) - not run") - beside a pass

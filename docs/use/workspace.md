@@ -100,8 +100,8 @@ When a sub-agent finishes, its changes come back on a card: **Take in …'s work
 agent finished, nothing clashes and the tests it wrote passed. See [Permission levels](permissions.md#sub-agents).
 
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
-  side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run on
-  what you choose there.
+  side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
+  before you choose: **Take in** runs it on what you chose first.
 - **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
