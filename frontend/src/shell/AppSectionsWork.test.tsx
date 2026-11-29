@@ -546,15 +546,13 @@ test('After a change names a command the Orchestrator named as its, and its word
             : { paths: [], more: 0, partial: false }) as never,
   )
   const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const { unmount } = render(
-    <ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('make test') } }} onSave={vi.fn()} />,
-  )
+  const { unmount } = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('make test') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
   )
   unmount()
-  render(<ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('') } }} onSave={vi.fn()} />)
+  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); a change over/,
