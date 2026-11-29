@@ -55,11 +55,11 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   const missing: string[] = []
   page.on('response', r => void (r.status() === 404 && missing.push(r.url())))
   await remove.click()
-  // (Another chat opens, maybe of another project: Settings shows it, and this one is no level, nor a page, now.)
+  // (Another chat opens, maybe of another project: Settings shows it, and this one has no page, nor a link to one, now.)
   await expect(page.getByRole('region', { name: `Project · ${name}` })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Settings levels' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible()
   await expect(
-    page.getByRole('navigation', { name: 'Settings levels' }).getByText(`${name} · every chat of it`),
+    page.getByRole('navigation', { name: 'Settings sections' }).getByText(`${name} has its own page:`),
   ).toHaveCount(0)
   await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toHaveCount(0)
   const projects: { id: string }[] = await (await page.request.get('/api/projects')).json()

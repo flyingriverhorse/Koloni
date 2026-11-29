@@ -105,7 +105,7 @@ test('Auto-read of a short summary: the message asks for a line to say, it is ke
   await standIns(page)
   await openFreshConversation(page)
   const chat = chatOf(page)
-  // (Voice is The app's, in Settings: this browser's.)
+  // (Voice is a section of Settings: this browser's.)
   const panel = await voiceSettings(page)
   await expect(panel).toContainText('KOLONİ keeps no sound and sends none anywhere.')
   await panel.getByLabel(/^Short summary/).check()

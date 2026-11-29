@@ -3,7 +3,7 @@ import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, 
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// (0.1.11: the sections that were This project's, The app's now - after How agents work and When you’re asked)
+// (0.1.11: the sections that were This project's - in Settings' one list after How agents work and When you’re asked)
 const SECTIONS = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
@@ -92,7 +92,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
 
 test('secret files are hidden from commands until the box is cleared, and cleared it stays so', async ({ page }) => {
   await openFreshConversation(page)
-  // (When you’re asked › More since 0.1.10; The app’s since 0.1.11, every project’s)
+  // (When you’re asked › More since 0.1.10; every project’s since 0.1.11)
   const settings = await appSettings(page, 'When you’re asked')
   const hide = settings.getByLabel(/^Hide secret files from commands/)
   await settings.getByRole('button', { name: /^More ·/ }).click()
@@ -102,16 +102,16 @@ test('secret files are hidden from commands until the box is cleared, and cleare
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.reload()
   await appSettings(page, 'When you’re asked')
-  // (Set here now: More says so before it is opened.)
+  // (Yours now: More says so before it is opened.)
   await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 4 settings, 1 set here: secret files are not hidden from commands',
+    'More · 4 settings, 1 yours: secret files are not hidden from commands',
   )
   await settings.getByRole('button', { name: /^More ·/ }).click()
   await expect(hide).not.toBeChecked()
 })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Settings is a page of sections, opened and closed by ⚙ on the rail - This project's four The app's now (${theme})`, async ({
+  test(`Settings is a page of sections, one list, opened and closed by ⚙ on the rail - This project's four in it now (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
@@ -264,11 +264,11 @@ for (const theme of ['light', 'dark'] as const)
     // From the foot of Settings' list, in place of Settings.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
     await page
-      .getByRole('navigation', { name: 'Settings levels' })
+      .getByRole('navigation', { name: 'Settings sections' })
       .getByRole('button', { name: 'Project page →' })
       .click()
     await expect(form.getByLabel('Measure command')).toHaveValue('python measure.py')
-    await expect(page.getByRole('navigation', { name: 'Settings levels' })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
     // ⚙ closes it.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
     await expect(region).toHaveCount(0)

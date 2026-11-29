@@ -51,7 +51,7 @@ test('with "Always ask" a sub-agent waits for approval before it starts', async 
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // (Every chat follows it: Settings › The app › When you’re asked - 0.1.11.)
+  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
   const settings = await appSettings(page, 'When you’re asked')
   await settings.getByLabel('Opening a sub-agent').selectOption('always')
   await saveSettings(page, 'When you’re asked')
@@ -71,7 +71,7 @@ test('rejecting a sub-agent returns the decision to the lead', async ({ page }) 
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // (Every chat follows it: Settings › The app › When you’re asked - 0.1.11.)
+  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
   const settings = await appSettings(page, 'When you’re asked')
   await settings.getByLabel('Opening a sub-agent').selectOption('always')
   await saveSettings(page, 'When you’re asked')

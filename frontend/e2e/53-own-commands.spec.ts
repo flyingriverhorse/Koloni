@@ -1,4 +1,4 @@
-// Slice 53 in the browser: a slash command of the user's own, added in Settings › The app › How agents work, is in
+// Slice 53 in the browser: a slash command of the user's own, added in Settings › How agents work, is in
 // the box's `/` menu under the built-ins; chosen, its text is put in the box with what was typed
 // after its name, to change before sending; with a role it is that role's chip. Both themes read
 // at 4.5; the command is deleted again, so no other spec's menu holds it.
@@ -24,7 +24,7 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: added in the settings, used from the / menu`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    // (How agents work › More since 0.1.10; The app’s since 0.1.11, shown where the chat has a folder)
+    // (How agents work › More since 0.1.10; every project’s since 0.1.11, shown where the chat has a folder)
     const settings = await appSettings(page, 'How agents work')
     await settings.getByRole('button', { name: /^More ·/ }).click()
     await settings.getByLabel('Name').fill(`test-yaz-${theme}`)

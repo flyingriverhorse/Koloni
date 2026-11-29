@@ -15,7 +15,7 @@ test.beforeEach(putBack)
 test.afterEach(putBack)
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the threshold is set in Settings › The app, the header says how full the lead is, and Compact now summarises it (${theme})`, async ({
+  test(`the threshold is set in Settings › How agents work, the header says how full the lead is, and Compact now summarises it (${theme})`, async ({
     page,
     request,
   }) => {
@@ -28,9 +28,10 @@ for (const theme of ['light', 'dark'] as const) {
     ).toBe(true)
     await openFreshConversation(page)
 
-    // The threshold: one setting of every project, in Settings › The app, with what it does not apply to behind ⓘ.
-    await appSettings(page, 'Agents')
-    const settings = page.getByRole('form', { name: 'App settings' })
+    // The threshold: one setting of every project, in Settings › How agents work (under More since 0.1.11), with what
+    // it does not apply to behind ⓘ.
+    const settings = await appSettings(page, 'How agents work')
+    await settings.getByRole('button', { name: /^More ·/ }).click()
     const field = settings.getByLabel('Summarise a long context at (%)')
     await expect(field).toHaveValue('75')
     await expect(field).toHaveAccessibleDescription(
@@ -38,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     )
     await field.fill('90')
     await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings.getByRole('status')).toHaveText('Saved')
+    await expect(settings.getByRole('status').last()).toHaveText('Saved')
     expect(await (await request.get('/api/compaction')).json()).toEqual({ compact_at: 90 })
     await shot(page, `77a-compact-setting-${theme}`)
     await page.getByRole('button', { name: 'Close settings' }).click()
