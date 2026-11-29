@@ -345,9 +345,9 @@ def titled(text: str, secrets: Iterable[str] = ()) -> str:
     keyword would close (`Fixes #12`, `Fixes GH-9`, an issue's link: L-3). The rest as written: a
     link's or code's marks there are only text."""
     shown = "".join(ch for ch in text if unicodedata.category(ch) not in ("Cc", "Cf"))
-    # (`_TOKENS` has no group: `findall` gives each whole token)
-    for one in [*secrets, *secret_set.parts(shown), *_TOKENS.findall(shown)]:
-        shown = shown.replace(one, "***") if one else shown
+    # (`_TOKENS` has no group: `findall` gives each whole token. One pass: two that overlap
+    # leave nothing of either)
+    shown = raw.hide(shown, [*secrets, *secret_set.parts(shown), *_TOKENS.findall(shown)])
     return _MENTION.sub("@\u200d", _CLOSES.sub("\\1\u200d", shown))
 
 

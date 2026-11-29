@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from app import git
 from app.agent.away_branch_mixin import PUSH_NAMED
 from app.db.models import BacklogTask, McpServer
@@ -257,6 +259,12 @@ def test_the_pushed_commits_subject_is_the_task_name_mentioning_nobody(make_clie
     )
     subject = got.stdout.decode("utf-8").strip()  # (as written: a zero-width joiner in it)
     assert subject == titled(TITLE) and "@octocat" not in subject
+
+
+@pytest.mark.parametrize("secrets", [["abc12345", "xyzabc12345"], ["abc12345", "xyzabc12"]])
+def test_a_task_name_holding_two_secrets_that_overlap_goes_up_with_nothing_of_either(secrets):
+    # (a turn's first, KOLONİ's after: `copy.every_secret`'s order, not by length)
+    assert titled("greet xyzabc12345 now", secrets) == "greet *** now"
 
 
 def test_a_secret_where_the_jobs_commit_subject_is_cut_is_masked_whole(

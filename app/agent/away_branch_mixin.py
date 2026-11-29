@@ -619,7 +619,9 @@ class AwayBranchMixin:
             own = "\n\n".join(one for one in (task.title, task.detail) if one)
             timed.append((task.created_at, own, True))
         newest = sorted(timed, key=lambda one: one[0], reverse=True)
-        ordered = [(raw.hidden(one), leave) for _at, one, leave in newest]
+        # (the job's own secrets in the same pass as KOLONİ's: a quote of these words is shown)
+        also = copy.every_secret() if (copy := self._copies.get(ctx.agent_id)) else ()
+        ordered = [(raw.hidden(one, also), leave) for _at, one, leave in newest]
         return [one for one, _ in ordered], texts, [one for one, leave in ordered if leave]
 
     async def _judge_reads(
@@ -701,7 +703,7 @@ class AwayBranchMixin:
             said += NO_REQUEST + (NO_REQUEST_ASKED if asked == "pull_request" else "")
         if not refused:  # (and the sentence of theirs it was let go on, cut as K5's quote is -
             # what nobody sees taken out first: bidi, zero-width and control characters)
-            quote = raw.hide(masked(word), copy.every_secret())
+            quote = masked(word, copy.every_secret())  # (one pass: overlaps leave nothing)
             cut = quote if len(quote) <= judge.QUOTE_CHARS else quote[: judge.QUOTE_CHARS - 1] + "…"
             said += JUDGE_READ.format(quote=cut)
         with self._factory() as session:
