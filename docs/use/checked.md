@@ -145,9 +145,9 @@ KOLONİ never guesses a project's test command (since 0.1.11). It runs, in this 
 Where none of these gives a command, the section says "No test command: nothing was run (set one on
 the project map, …)" and the checks are "not complete". Where others run, a part of the map that
 none of them is for - none of yours, none named - is said as a note, and the checks are not held
-back for it (a part may have no tests): "No test command for api/: its tests are not run - the
-Orchestrator can name one (run_checks), or write it on the project map"; a part you set to no test
-is not. A project that, before 0.1.11, had only a
+back for it (a part may have no tests, or the whole project's command may run them): "No test
+command for api/: none of its own is run - the Orchestrator can name one (run_checks), or write it
+on the project map"; a part you set to no test is not. A project that, before 0.1.11, had only a
 command KOLONİ guessed from its files (a `pyproject.toml`, a `package.json`, a `tests/` folder …)
 has none now until the Orchestrator names one or you write one on the map. A command KOLONİ had
 saved and you had said **Always** to on its own card became your own command on the map, for the

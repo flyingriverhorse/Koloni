@@ -53,7 +53,7 @@ HOW_JSON = 'answer with one JSON object: {"tests": [{"command": "...", "folder":
 NAMED_NOTHING = f"No test command: nothing was run - the Orchestrator named none ({proof.SET_ONE})"
 # Slice 3b: a part of the map none of the pass's runs is for, where others run (its guess is gone).
 NO_PART_COMMAND = (
-    "No test command for {part}: its tests are not run - the Orchestrator can name one "
+    "No test command for {part}: none of its own is run - the Orchestrator can name one "
     "(run_checks), or write it on the project map"
 )
 
