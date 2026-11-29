@@ -7,8 +7,8 @@ you're asked** are the app's since 0.1.11: the same in every project and chat, a
 
 ## Opening Settings
 
-- Press **Settings** (the gear) at the bottom of the left rail. It opens on **This project**, or on
-  **The app** for a chat with no folder. Press it again, or the close button, to close the page.
+- Press **Settings** (the gear) at the bottom of the left rail. It opens on **The app › How agents work**.
+  Press it again, or the close button, to close the page.
 - Or press Ctrl+K and choose **Settings**. Ctrl+K also lists each section by name (the app's with
   "(the app)" after it), and opens Settings right at it. A section's name before 0.1.10 finds it too: "Asking and
   away" finds **When you're asked**; one folded into another is listed by its old name after the one it is in now -
@@ -30,11 +30,10 @@ The levels are listed on the left, always in this order, each with its sections 
 | Level | What it covers |
 |---|---|
 | **This chat** | The open chat's own settings. Shown while a chat is open. |
-| **This project** | The project of the open chat. Shown only when the chat has a folder. Every chat of the project follows it, the ones made before too. |
-| **The app** | The whole app, in every project and chat. Always there. Its sections: **How agents work**, **When you're asked**, **Agents**, **Voice**, **Your data**. |
+| **The app** | The whole app, in every project and chat, the ones made before too. Always there. Its sections: **How agents work**, **When you're asked**, **When the work is done**, **Limits and money**, **Memory and web**, **Notifications**, **Agents**, **Voice**, **Your data**. (0.1.11: the four in the middle were **This project**'s, a level of its own; what truly belongs to one project is on its [Project page](use/project-page.md).) |
 
-A chat takes what it does not set from its project, and the project from the app. Each setting is set
-at one level only: This chat shows what it takes from the project, read only, with a link up.
+A chat takes what it does not set from the app. Each setting is set at one level only: This chat shows
+what it takes from the app, read only, with a link to it.
 What you type at one level is kept while you look at another.
 
 Under the levels, while the open chat has a folder, "*name* has its own page: **Project page →**" opens the
@@ -99,15 +98,15 @@ The same rows as the sheet **Chat settings** opens under the message box:
 
 Its permission level, **Plan first** and its model stay under the message box. Under them, **From the app** lists
 what every chat takes from the app (who changes the files, opening a sub-agent, when you're away), with **Change in
-The app › How agents work**; **From** *the project* lists what the chat takes from its project (the agents' limits,
-money) with **Change in This project**; and **Change in The app** leads to the app's Agents. A chat with no folder has
-From the app too, and says that its sub-agents use KOLONİ's default limits: 2 at the same time, 2 levels, 6 per
-request.
+The app › How agents work**; **Limits, from the app** lists the agents' limits and the money every chat is held to
+(0.1.11: they were each project's) with **Change in The app › Limits and money**; and **Change in The app** leads to
+the app's Agents. A chat with no folder has both too.
 
-## This project
+## The app's sections that were This project's
 
-The sections are listed on the left, in this order, each by its job (0.1.10: eleven became seven, and no setting is
-gone - what few change is under **More**; 0.1.11: This folder became the [Project page](use/project-page.md)):
+Since 0.1.11 these are The app's - one set for every project and every chat, a chat with no folder too - listed after
+When you're asked, each by its job (0.1.10: eleven became seven, and no setting is gone - what few change is under
+**More**; 0.1.11: This folder became the [Project page](use/project-page.md)):
 
 | Section | Holds (its name before 0.1.10) |
 |---|---|
@@ -162,9 +161,9 @@ until it is fixed. A provider's own limits are on its **Limits** tab (Models), a
 
 | Setting | What it does |
 |---|---|
-| **Monthly budget** | For this calendar month's messages, in the currency of your prices (else USD). At 80% you are told. At 100% a new message asks before its work starts. Work on a model with no price is not counted. |
-| **Stop the work on a message over this many tokens** | A job's budget, in tokens: all the agents working on one message together - yours, a To-do task's, or a job's while you're away. Over it, the work stops as failed and says so: "this turn used N tokens, over the project's limit of M". A job tried again, or a message that goes on with it, starts from zero. Only what a model reports is counted. Empty: no limit. See [Usage](money/usage.md#a-jobs-budget). |
-| **At most this many agents at work in this project** | Counted over all of this project's chats together. A new agent waits for a free place. Empty: no limit. |
+| **Monthly budget** | For this calendar month's messages, in every project and in chats with no folder (all of KOLONİ: 0.1.11 added up what your projects had set), in the currency of your prices (else USD). At 80% you are told. At 100% a new message asks before its work starts. Work on a model with no price is not counted. |
+| **Stop the work on a message over this many tokens** | A job's budget, in tokens: all the agents working on one message together - yours, a To-do task's, or a job's while you're away. Over it, the work stops as failed and says so: "this turn used N tokens, over the limit of M". A job tried again, or a message that goes on with it, starts from zero. Only what a model reports is counted. Empty: no limit. See [Usage](money/usage.md#a-jobs-budget). |
+| **At most this many agents at work** | Counted over all of KOLONİ's chats together, chats with no folder too (0.1.11: before, each project's own; the upgrade added them up). A new agent waits for a free place. Empty: no limit. |
 | **Agents at the same time** | The most agents at work at once in one turn, counting the messages you send into it with **Send now**. 1 to 32. Each provider has its own limit too. Above 8 the page warns that this may strain this machine and your subscription. |
 | **Sub-agent levels** | How deep sub-agents may open their own, from 1 to 4. |
 | **Sub-agents per request** | The most sub-agents opened in one turn outside a recipe, counting the messages you send into it with **Send now**. 1 to 20. |
@@ -190,7 +189,7 @@ Its sentence says whether a desktop notification shows and when the day's summar
 | Setting | What it does |
 |---|---|
 | **Show a desktop notification** | On Windows; on macOS (terminal-notifier where it is installed, else the system's own); on a Linux desktop with `notify-send`. Greyed out where none is there. Where an agent's notifications go, and what KOLONİ tells you while you are away; off, agents have no notify tool. At most 6 a minute for one chat. |
-| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary: Usage's Today numbers for the project as text, counted from the record; no model is asked. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
+| **Send the day's summary at** | A time of day, by this computer's clock, for a daily summary of each project that had a turn that day - one notification a project, titled with its name: Usage's Today numbers for the project as text, counted from the record; no model is asked. A project with no turn that day gets none. Needs desktop notifications. If KOLONİ is closed then, it sends the summary late, when it next opens, and only for the last day it missed. |
 
 ## The Project page
 
@@ -338,10 +337,11 @@ cannot be changed here.
 ## Settings kept in the folder
 
 A few project settings are also written to the folder's `.koloni/settings.json`, so they travel
-with the project in git: where commands run (this machine or Docker), the Docker image, Docker's
-network access, and the web search order. The first time, the page says
-"Saved in .koloni/ in this folder (kept in git)". Secrets, your addresses and this machine's
-folders stay in KOLONİ only. Everything under The app stays in KOLONİ too.
+with the project in git: where commands run (this machine or Docker), the Docker image and Docker's
+network access. The first time, the page says "Saved in .koloni/ in this folder (kept in git)".
+Secrets, your addresses and this machine's folders stay in KOLONİ only. Everything under The app
+stays in KOLONİ too: since 0.1.11 the web search order is the app's, and a `search_order` in a
+folder's file is not read, asked about or written (the file is left as it is).
 
 When a folder's settings differ from KOLONİ's (for example, after a `git pull` from another
 machine), the top of the [Project page](use/project-page.md#when-the-folders-settings-differ) asks whether to use

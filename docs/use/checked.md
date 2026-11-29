@@ -77,7 +77,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
   answer.
 
-**Settings › This project › When the work is done › After a change** turns it on or off for the
+**Settings › The app › When the work is done › After a change** turns it on or off for the
 project:
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
@@ -307,7 +307,7 @@ of the project itself that is missing are the code, never the environment. What 
 as data apart from the end of the output, KOLONİ's own words outside both. Another runner's failing
 tests are not read: the end of its output names them.
 
-How often is **Settings › This project › When the work is done › Fix rounds** - one count with the
+How often is **Settings › The app › When the work is done › Fix rounds** - one count with the
 Reviewer's findings and the other checks:
 
 - **Until it passes** (the default): it goes back while each round makes progress. It stops - and
@@ -452,7 +452,7 @@ stopped so tries no tier more. Each tier
 tries at most once a turn, and its model's use is always said: "Handed to `model` (Strongest)
 after 2 rounds by `model`". A tier whose provider is over its limit is skipped ("Strongest
 skipped: over its limit"), and none is tried where the project's month budget or the turn's
-token limit is spent. Switch it off in **Settings › This project › When the work is done › Then a
+token limit is spent. Switch it off in **Settings › The app › When the work is done › Then a
 stronger model**; then the work waits after the first model's rounds.
 
 Before the stronger model's rounds, KOLONİ looks at what is not this turn's: a flaky test and one
@@ -587,9 +587,9 @@ after 1 fix rounds: you decide (Fix it)", and work in a copy is not taken in (se
 did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
 draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
 1,000 slides - outside the project, an XML file that declares a DTD or entities in any encoding, a
-CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › This project
+CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › The app
 › When the work is done › Check by kind of work**; then its line says "Not checked: slides switched off
-for this project". Where the turn ended before the check, or changed such a file after it, the
+in Settings". Where the turn ended before the check, or changed such a file after it, the
 section says so instead of an old result. On the canvas, the Checks node shows each kind as one
 line: "documents · 2 ✓ · 1 ✗".
 
@@ -619,7 +619,7 @@ PowerShell, its scripts are said as not checked.
 
 ### Pages
 
-Off unless you tick **Pages** in **Settings › This project › When the work is done › Check by kind of
+Off unless you tick **Pages** in **Settings › The app › When the work is done › Check by kind of
 work** (since 0.1.10; a project where you had ticked it keeps it). Unticked, a turn that wrote a
 page says "Not checked: pages switched off for this project". Ticked, a changed web page
 (`.html`) is opened in KOLONİ's own headless Chrome or Edge - the browser the
@@ -716,7 +716,7 @@ out. A text's opacity (its own or a parent's), its shadow, an outline drawn by a
 
 ## A test for the change
 
-Off unless you tick **A test for the change** in **Settings › This project › When the work is done ›
+Off unless you tick **A test for the change** in **Settings › The app › When the work is done ›
 Check by kind of work** (since 0.1.10). Unticked, a turn that changed code and no test says "Not
 checked: a test for the change switched off for this project". Ticked, it is asked under **Test
 and review** and **Tests only** alike. A turn that changed source code (a script of a language: `.py`, `.ts`, `.go`, ...) and no test

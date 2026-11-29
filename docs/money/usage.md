@@ -12,16 +12,18 @@ Open **Usage** on the left rail. Choose a period - **Today**, **7 days**, **This
 The page reads from the top:
 
 - **A sentence** on the period, such as "This month about 23.40 USD was spent. This month's budget is 46%
-  used. Claude Code has used 62% of the week." The budget's part shows with **This project** where the project
-  has a monthly budget; the plan's part is the plan window used most, as the CLIs last said it. With nothing
+  used. Claude Code has used 62% of the week." The budget's part shows with **All projects** (and in a chat with
+  no folder) where KOLONİ has a monthly budget - it is all of KOLONİ's, so This project never shows a project's
+  spend as its share; the plan's part is the plan window used most, as the CLIs last said it. With nothing
   priced it says "no money was counted". Under it: **Messages**, **Tokens sent**, **Tokens written** and
   **Cost**, with **set prices**. **Messages** says how many agents worked in them and, apart, KOLONİ's own
   requests outside a message: "12 agents", "1 request by KOLONİ itself". The Orchestrator's
   `ask_advisor` is such a request of KOLONİ's in its turn: under the advisor's model, and in the
   turn's spend that the line over the chat says.
-- **This month's budget** as ten cells, each a tenth of the budget: honey as it fills, a red-orange rim on what
-  is left from 80%, all red-orange once it is over, with the amount, the share used and the days left in words beside them. Once all are full, new work waits
-  for your word (see [A project's monthly budget](#a-projects-monthly-budget)).
+- **This month's budget (all of KOLONİ)**, with **All projects**, as ten cells, each a tenth of the budget:
+  honey as it fills, a red-orange rim on what is left from 80%, all red-orange once it is over, with the amount,
+  the share used and the days left in words beside them. Once all are full, new work waits for your word (see
+  [The monthly budget](#the-monthly-budget)).
 - **Plan limits** beside it: a bar for each window of a plan, with **Check now** (see [Plan meters](#plan-meters)).
 - With **This project** and **Today**, the day's own numbers: **Failed** and **Files changed**, and **Say it in
   words**.
@@ -79,31 +81,35 @@ optionally for cache reads and writes. Type a price and a currency, then **Save 
 belongs to the model's name, whichever provider runs it." **Use models.dev's** goes back to the
 catalogue's price.
 
-## A project's monthly budget
+## The monthly budget
 
-Set it under Settings › This project › Limits and money › **Monthly budget**, in the currency of your prices (else
-USD). It covers this calendar month, by this machine's clock.
+Set it under Settings › The app › Limits and money › **Monthly budget**, in the currency of your prices (else
+USD). It is all of KOLONİ's: it counts this calendar month's messages in every project and in chats with no
+folder, and what KOLONİ asks a model for itself, by this machine's clock. (Before 0.1.11 each project had its own;
+the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.md#0111).)
 
-- At 80%, KOLONİ tells you once, and the top bar shows it.
-- At 100%, a new message asks first: "Over this month's budget. Send it anyway?" Press **Go on anyway**
-  or **Cancel**. **Learn** on a knowledge asks the same way.
+- At 80%, KOLONİ tells you once - "KOLONİ has used 80% of its monthly budget" -, the top bar shows it, and an
+  agent at work is told to do what its task needs and no more.
+- At 100%, a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on
+  anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
+  toward it but is not held back by it.
 - Work on a model with no price is not counted.
 - If your prices are in more than one currency, the budget is not enforced, and the page says so.
-- A plain chat (no folder) belongs to no budget.
 
-The Usage page shows **This month's budget** as ten cells, how much is used, the days left in the month, and
-**Change in Settings →**.
+The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
+days left in the month, and **Change in Settings →**.
 
 ## A job's budget
 
-Settings › This project › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
-monthly budget. A job is the work on one message: yours, a To-do task's, or a job's while you're away. KOLONİ checks
+Settings › The app › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
+monthly budget - in every project and in chats with no folder. A job is the work on one message: yours, a To-do task's, or a job's while you're away. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
-have gone over it: "this turn used N tokens, over the project's limit of M". It counts tokens, not money, so it holds a
+have gone over it: "this turn used N tokens, over the limit of M". It counts tokens, not money, so it holds a
 CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.
 
-The limits few change - how many agents work at once, Continue's steps, a discussion's tokens - are under **More
-limits** in the same section.
+The limits few change - how many agents work at once in all of KOLONİ, the sub-agents', a discussion's tokens -
+are under **More limits** in the same section. **Continue gives this many more steps** is each project's own: on the
+[Project page](../use/project-page.md), under **Limits**.
 
 ## Providers' own limits
 

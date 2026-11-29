@@ -21,13 +21,14 @@ Only what needs your attention after an update; everything else is in the [Chang
 ### 0.1.11
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
-None deletes anything of yours: 0200 moves fourteen settings from each project to the app, as below.
+None deletes anything of yours: 0200 and 0201 move thirty-two settings from each project to the app, as below.
 
 | Migration | What it does to your data |
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
 | 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
+| 0201 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
 
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
@@ -46,6 +47,60 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
 
   KOLONİ shows nothing of this in the app - Settings shows the one set as it is now, not which project had which
   value before - so this page is where it is written. See [Settings](../settings.md#one-set-for-every-project-0111).
+- **When the work is done, Limits and money, Memory and web and Notifications are the same in every
+  project.** After a change, Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Check by
+  kind of work, the monthly budget, Stop the work on a message over this many tokens, At most this many agents at
+  work, Agents at the same time, Sub-agent levels, Sub-agents per request, A discussion's tokens, Note what the work
+  found, the search address and Otherwise search with, Let agy search too, desktop notifications and the day's
+  summary time are the app's now: Settings › The app, one set for every project and every chat. Where your
+  projects agreed, nothing changes. Where they differed, the upgrade kept:
+  - **After a change**: Test and review if any project had it, else Tests only if any had that, else Nothing. This
+    is not stricter in every way: where a project had **Nothing**, KOLONİ now runs that project's own test commands
+    after a turn that changed code there, and may ask a model to review a big or security-touching change - time,
+    and for the review money. To go back to Nothing, choose it in Settings › The app › When the work is done (in
+    every project), or switch a chat's own **Test and review changes** off.
+  - **Check by kind of work**: a kind on in any project is on in every project. Where one project had ticked
+    **Pages**, the pages a turn changes are now opened in a browser in every project; where one had ticked **A test
+    for the change**, a model is asked to write one in every project - a request that costs. A kind's switch that
+    could not be read counts as that kind's default (on, but Pages and A test for the change off).
+  - **Let agy search too**: on only if every project had it on.
+  - of the limits - Stop the work on a message over this many tokens, A discussion's tokens, Agents at the same
+    time, Sub-agent levels, Sub-agents per request -, the smallest any project had set; where none had set one,
+    none (the sub-agent limits: 2, 2 and 6). A token limit of 0 counted as none, as it held nothing back.
+  - **Monthly budget** and **At most this many agents at work** count all of KOLONİ now - every project and every
+    chat with no folder together -, so the upgrade **added up** what your projects had set: budgets of 25 and 10
+    are 35 for all of KOLONİ (agents: at most 1000). This is not stricter for everyone: one project may now spend
+    the whole 35, where before it stopped at its own 10; and a project that had **no** budget or agent limit before,
+    and every chat with no folder, now count toward the sum and are held by it. Where no project had set one there
+    is none. A budget of 0 counted as none, as it held nothing back. The desktop's 80% notice comes once more this
+    month, of the new sum. If the sum is more than you want KOLONİ to spend, lower it in Settings › The app › Limits
+    and money.
+  - of a preference - Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Note what the
+    work found, the search address, Otherwise search with, desktop notifications and the day's summary time - the
+    value you had set over the default, from the project you used last where you had set different ones. So
+    **Note what the work found, by itself**, on in one project, is on in every project now: one more model request
+    after every message, in every project - turn it off in Settings › The app › Memory and web if you wanted it in
+    one only. A summary time with desktop notifications off everywhere had nowhere to go: it is dropped.
+
+  KOLONİ shows nothing of this in the app; this page is where it is written.
+- **One time for the day's summary.** The summary is sent at the app's time for each project that had a turn that
+  day - its own summary, titled with its name; a project with no turn that day gets none (before, a project with a
+  time of its own got "0 turns"). A project that had no summary before does not get one of a day before the
+  upgrade.
+- **One search for every project, and a chat with no folder uses it.** The search address (SearXNG), Otherwise
+  search with and Let agy search too are the app's; a chat with no folder searched with the built-in search only -
+  it now asks your address first, and hands a search to agy where the app allows that.
+- **A chat with no folder is held by the app's limits.** It counts toward the monthly budget and the agents at
+  work and is held by them; Stop the work on a message over this many tokens stops its turn; its sub-agents follow
+  the app's Agents at the same time, Sub-agent levels, Sub-agents per request and A discussion's tokens. Its own
+  copies of those limits are dropped (going back gives them back).
+- **What KOLONİ asks a model for itself counts toward the budget**, in a project or none - the day's words, a
+  role's guide, a recipe's draft on the Agents page. A recipe's draft is not held back by the budget, only by its
+  provider's own limit.
+- **A folder's `.koloni/settings.json` no longer says how KOLONİ searches.** Its `search_order` is not read, not
+  asked about and not written; a file that holds it is left as it is (the key does nothing). Where commands run is
+  still asked about there, on the Project page.
+- **Continue gives this many more steps** is still each project's: it is on the Project page now, in **Limits**.
 - **The card's Allow such deletes, and the level menu's judge, change every project.** The card of a disposable
   delete says **Allow such deletes in every project**; the judge's switch under the levels says "On or off, in
   every project."
@@ -125,7 +180,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   done** (Checks and git), then Limits and money, Memory and web, Notifications and This folder as they were.
   No setting is gone: the ones few change, Docker and the secret variables among them, are under a
   section's **More**. Ctrl+K and the links still find a section by its old name. Nothing in the database
-  changes (see [Settings](../settings.md#this-project)).
+  changes (see [Settings](../settings.md#the-apps-sections-that-were-this-projects)).
 - **Full auto's judge with no model to ask makes cards.** At **Full auto**, where no **Judge model** can be
   asked and the Fast tier has none, each command the judge would look at now waits for you on a card - it
   ran unasked before. Fill the Fast tier on the Models page, or turn the judge off for the project to have

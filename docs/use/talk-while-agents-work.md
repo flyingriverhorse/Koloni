@@ -45,7 +45,7 @@ any MCP server's tool. It hands new work to an agent (opens one, messages one, s
 its answer; it may still read, look things up, **Remember** and propose To-do tasks, which wait for your
 OK as ever. A CLI Orchestrator's own tools are only told so. Its own work goes on as before once it has
 answered. While it answers it waits for no place among the agents at work: its agents keep theirs, and
-it answers you at once (Settings › This project › Limits and money › More limits).
+it answers you at once (Settings › The app › Limits and money › More limits).
 
 Only you can send now: the message must come from KOLONİ's own page. What you write is your own
 word, as any message of yours is - Full auto's judge reads it as yours.
@@ -147,7 +147,7 @@ words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them in i
 
 When a background agent ends while nobody looks at its chat, KOLONİ shows a desktop notice -
 "Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where the project has
-**Show a desktop notification** on (Settings › This project › Notifications). The notice holds only the
+**Show a desktop notification** on (Settings › The app › Notifications). The notice holds only the
 agent's name and how it ended, never its words. A card or a question that starts to wait for you
 gets a notice too ("Coder asks you a question", "3 cards wait for you") - also only while nobody looks
 at its chat.

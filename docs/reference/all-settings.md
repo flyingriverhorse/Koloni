@@ -8,19 +8,6 @@ Where each setting is. Follow the links for what each does.
 folder, **Runs without asking**. The same rows are in the sheet **Chat settings** opens, under the
 message box. See [Settings](../settings.md#this-chat).
 
-## Settings › This project
-
-| Section | Settings |
-|---|---|
-| **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work |
-| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work in this project · Agents at the same time · Sub-agent levels · Sub-agents per request · Continue gives this many more steps · A discussion's tokens, at most |
-| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too |
-| **Notifications** | Show a desktop notification · Send the day's summary at |
-
-Under each section's **More**, closed until you open it: in When the work is done, **Check by kind of
-work**; in Limits and money (**More limits**), all but **Monthly budget** and **Stop the work on a message over this
-many tokens**. See [Settings](../settings.md).
-
 The sections before 0.1.10, and where they are now (Ctrl+K finds them by either name):
 
 | Before | Now |
@@ -29,7 +16,7 @@ The sections before 0.1.10, and where they are now (Ctrl+K finds them by either 
 | New chats start with | the Project page (0.1.11; How agents work in 0.1.10) |
 | Asking and away · Commands and secrets | When you're asked (The app's since 0.1.11; where commands run and the secret variables they see: the Project page) |
 | Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
-| Checks and git | When the work is done |
+| Checks and git | When the work is done (The app's since 0.1.11) |
 | This folder | the Project page (0.1.11) |
 
 ## The Project page
@@ -43,6 +30,7 @@ The open chat's project's own page (0.1.11), in Settings' frame. See [The Projec
 | **New chats here start with** | New chats' teams · Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |
+| **Limits** | Continue gives this many more steps |
 
 The project map has a test command for each part; **Found by KOLONİ** has **Forget it**. Below them, **This folder's
 rules** (`.koloni/rules.md`, read only) and **Delete project…**; at the top, when the folder's `.koloni/settings.json`
@@ -50,16 +38,23 @@ asks for something else, **Use them** / **Not now**.
 
 ## Settings › The app
 
-The same in every project and chat (0.1.11: How agents work and When you're asked were This project's until then):
+The same in every project and chat (0.1.11: every section but Agents, Voice and Your data was This project's until
+then; Settings › This project is gone):
 
 | Section | Settings |
 |---|---|
 | **How agents work** | Who changes the files · Suggest follow-up tasks after each turn · Follow-up tasks from · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
 | **When you're asked** | Full auto's judge · When the judge finds a command risky · It also lets a delete or a push run when a line you saved names it · When you're away · Opening a sub-agent · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
+| **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work |
+| **Limits and money** | Monthly budget (all of KOLONİ) · Stop the work on a message over this many tokens · At most this many agents at work (all of KOLONİ) · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most |
+| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too |
+| **Notifications** | Show a desktop notification · Send the day's summary at |
 
 Under **More**, closed until you open it: in How agents work, your slash commands (**Name** and the rest; where the open
 chat has a folder); in When you're asked, **Agents may delete what is disposable without asking**, **Longest command
-(minutes)**, **Hide secret files from commands** and **Planted test key (canary)**.
+(minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in When the work is done, **Check
+by kind of work**; in Limits and money (**More limits**), all but **Monthly budget** and **Stop the work on a message
+over this many tokens**.
 
 **Agents**: **Answer in**, **Steps an agent may take**, **Stuck after this many minutes with no progress**,
 **An unattended turn runs at most (hours)**, **Summarise a long context at (%)**, **Knowledge
