@@ -165,7 +165,7 @@ export function ProjectMap({ project }: { project: Project }) {
                         <button
                           type="button"
                           className="btn btn-small"
-                          aria-label={`Remove your test command for ${part.path}`}
+                          aria-label={`Remove your command for ${part.path}`}
                           disabled={busy}
                           onClick={() => void reset(part.path)}
                         >

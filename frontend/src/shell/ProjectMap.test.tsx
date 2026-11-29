@@ -80,7 +80,7 @@ test('a test command is saved with Enter, taken back with Escape, and Refresh sc
   expect(await screen.findByRole('status')).toHaveTextContent('Saved')
   expect(box).toHaveValue('npm test')
   // (the user's own now: a way back to the Orchestrator's instead)
-  expect(screen.getByRole('button', { name: 'Remove your test command for frontend/' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Remove your command for frontend/' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
   expect(post).toHaveBeenCalledWith('/projects/p/map/refresh')
   expect(await screen.findByRole('status')).toHaveTextContent('Refreshed')
@@ -103,7 +103,7 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   expect(put).toHaveBeenCalledWith('/projects/p/map/test', { path: 'skyulf-core/', command: '' })
   expect(box).toHaveValue('')
   expect(box).toHaveAttribute('placeholder', 'no test')
-  await userEvent.click(await screen.findByRole('button', { name: 'Remove your test command for skyulf-core/' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove your command for skyulf-core/' }))
   expect(del).toHaveBeenCalledWith('/projects/p/map/test?path=skyulf-core%2F')
   expect(get.mock.calls.filter(([path]) => path === '/projects/p/map')).toHaveLength(2)
   await vi.waitFor(() =>
