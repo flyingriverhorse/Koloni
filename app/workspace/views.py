@@ -313,7 +313,8 @@ _digests: dict[str, tuple[tuple[int, int], str]] = {}
 
 def _on_disk(ws: Workspace, rel: str) -> tuple[str | None, bool]:
     """The digest of a file on disk, and whether it is too large to be served.
-    The digest is None for a file that is not there or is not a regular file."""
+    The digest is None for a file that is not there, is not a regular file, or that `read_file`
+    refuses (a secret, a hard link)."""
     try:
         target = ws.resolve(rel)
         status = target.stat()

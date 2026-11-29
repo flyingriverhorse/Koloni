@@ -183,9 +183,9 @@ def not_startable(argv: list[str]) -> str | None:
     """Why a command cannot be started as it is (its program is a full path); None when it can.
     On Windows an argument from a drive's own folder (`D:proj\\server.js`, or a NAME=value's
     value) is refused: the server would run the file on that drive's root, which `in_project`
-    does not pin. A program that is a .cmd or .bat file is refused when a character the Windows
-    command interpreter would act on (`CMD_ACTS_ON`: % ! ^ & | < > and line breaks) is in its
-    path or in an argument, or when its command line is too long for one on Windows
+    does not pin. On Windows a program that is a .cmd or .bat file is refused when a character
+    the Windows command interpreter would act on (`CMD_ACTS_ON`: % ! ^ & | < > and line breaks)
+    is in its path or in an argument, or when its command line is too long for one on Windows
     (`MAX_SHIM_LINE`): the interpreter runs it, reads the whole line itself first, and would act
     on some characters."""
     if sys.platform == "win32" and any(
@@ -425,8 +425,8 @@ def trusted(kept: dict[str, str], files: dict[str, str | None]) -> bool:
 def runs(files: dict[str, str | None], shown: int = 3) -> str:
     """What a server runs from a project, as a card says it.
     The first `shown` are written out as they are seen (`visible`), within a question's
-    characters (`tools.MAX_QUESTION_CHARS`), and the text says why it is asked every time where
-    it is."""
+    characters (`app.toolbox.tools.MAX_QUESTION_CHARS`), and the text says why it is asked every
+    time where it is."""
     named = ", ".join(map(visible, list(files)[:shown]))
     if len(named) > 1200:
         named = f"{named[:1200]}…"
@@ -444,8 +444,8 @@ def runs(files: dict[str, str | None], shown: int = 3) -> str:
 def _message(line: bytes) -> object:
     """A line a server wrote, as JSON.
     Half of a character's pair, which JSON can spell and nothing can store or send, reads as "?",
-    as in a model's arguments (`tools.parse_arguments`). ValueError for what is not JSON;
-    RecursionError for JSON nested deeper than can be read."""
+    as in a model's arguments (`app.toolbox.tools.parse_arguments`). ValueError for what is not
+    JSON; RecursionError for JSON nested deeper than can be read."""
     text = line.decode("utf-8", errors="replace")
     if web.too_deep(text):  # (json.loads alone reads deeper on some Pythons than others)
         raise RecursionError("nested deeper than is read")

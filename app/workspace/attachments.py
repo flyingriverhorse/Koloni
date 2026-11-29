@@ -439,7 +439,7 @@ def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
 
 
 def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:
-    """Delete one file's attachments, or with no id the whole conversation's.
+    """Delete one attachment and its text, or with no id the whole conversation's.
     It acts only inside KOLONİ's store: a folder outside it, or the store itself, is left alone."""
     store = (runtime_root / "attachments").resolve()
     where = folder(runtime_root, cid).resolve()

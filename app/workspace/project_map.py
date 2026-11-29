@@ -262,7 +262,7 @@ def edited(found: dict, tests: dict[str, str]) -> dict:
 
 
 def _quoted(text: str) -> str:
-    """A text as JSON, so that the repository's words stay in quotes (as `team.quoted`)."""
+    """A text as JSON, so the repository's words stay in quotes (as `app.teams.team.quoted`)."""
     return json.dumps(text, ensure_ascii=False)  # (as `team.quoted`: the repository's words)
 
 

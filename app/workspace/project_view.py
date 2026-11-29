@@ -116,11 +116,11 @@ def _runtime_in(root: Path) -> tuple[str, ...] | None:
 
 def _scratch(parts: tuple[str, ...], name: str) -> bool:
     """Whether a folder is the agents' scratch or one of KOLONİ's worktrees or copies.
-    `name` is a folder in `.koloni/` and `parts` is the project folder it is in. The scratch is
-    `.koloni/tmp/`: thousands of files a browser profile rewrites each run, so no look of "what
-    changed" reads it (`standing`, `ProjectView.changes`). KOLONİ's worktrees and copies there
-    (`FREE`) are whole checkouts, each its own agent's: their standing files are theirs, not the
-    project's (as a copy kept in the runtime is not walked)."""
+    True only when `parts` is `(".koloni",)` and `name` is in `FREE`: `parts` is the path of the
+    folder holding `name`. The scratch is `.koloni/tmp/`: thousands of files a browser profile
+    rewrites each run, so no look of "what changed" reads it (`standing`, `ProjectView.changes`).
+    KOLONİ's worktrees and copies there (`FREE`) are whole checkouts, each its own agent's: their
+    standing files are theirs, not the project's (as a copy kept in the runtime is not walked)."""
     return len(parts) == 1 and _name(parts[0]) == ".koloni" and _name(name) in FREE
 
 

@@ -107,10 +107,10 @@ def _json(url: str) -> dict:
 
 def safe_path(rel: str) -> bool:
     """Whether a path of the repository is one a file of this machine may have.
-    Refused: a character Windows does not allow or a control character, a leading `/`, an empty,
-    `.` or `..` part, a part ending in a space or a dot, a Windows device name (`con`, `nul`,
-    `com1`) even with an extension after it, a part that may be an 8.3 short name (`~1`), and a
-    part longer than NTFS's 255 UTF-16 units."""
+    Refused: a character Windows does not allow or one below space, a leading `/`, an empty, `.`
+    or `..` part, a part ending in a space or a dot, a Windows device name (`con`, `nul`, `com1`)
+    even with an extension after it, a part that may be an 8.3 short name (`~1`), and a part
+    longer than NTFS's 255 UTF-16 units."""
     if any(char in '\\:<>"|?*' or ord(char) < 32 for char in rel) or rel.startswith("/"):
         return False
     return all(

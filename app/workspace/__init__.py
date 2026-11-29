@@ -495,7 +495,8 @@ def _kept_out(path: Path) -> str | None:
     """Why a folder is on no list of folders to work in, and a path in a listed one is not opened.
     A network path, a place KOLONİ never opens or a path in one, the home folder or one holding
     it, a drive's root, one holding the user's or the system's places. One holding only KOLONİ's
-    own places may be listed: a path a tool names there is judged alone; a walk passes them by."""
+    own places may be listed: every path a tool names there is judged by itself; a walk passes
+    them by."""
     if str(path).startswith(NETWORK) or _drive_root(path):
         return never(path)
     cased = _cased(path)
@@ -612,8 +613,6 @@ def _as_written(rel: str) -> None:
 
 
 class Workspace:
-    """File access confined to a folder (`root`) and the few folders it may leave it for."""
-
     def __init__(
         self,
         root: str | Path,
@@ -724,8 +723,9 @@ class Workspace:
     @functools.cached_property
     def _koloni_inside(self) -> list[tuple[PurePath, str, str]]:
         """KOLONİ's own places the project holds, as (compared path, why, path in the project).
-        Not one the project is in itself (its e2e project, a working copy). Each is compared as
-        `_cased`, its path in the project in its own case: on macOS a search told to leave it out
+        `_kept_out` lets a project hold them (the Desktop holding KOLONİ), but not one the
+        project is in itself (its e2e project, a working copy). Each is compared as `_cased`, its
+        path in the project in its own case: on macOS a search told to leave it out
         (`rg -g '!name'`) matches case by case. (By parts, not letters: casefold makes "İ" two.)
         shortcut: "its own case" is the case KOLONİ's own path was given in (REPO_ROOT, the
         runtime root), not always the disk's; read the name off the disk if one is seen started
@@ -759,7 +759,6 @@ class Workspace:
         return list(dict.fromkeys(rel for _place, _why, rel in self._koloni_inside))
 
     def rel(self, path: Path) -> str:
-        """A path as the project names it; one outside the project as it is."""
         if not self.is_own(path):
             for at, target in self.links.items():
                 if path == target or path.is_relative_to(target):
@@ -768,7 +767,6 @@ class Workspace:
         return path.relative_to(self.root).as_posix()
 
     def list_dir(self, rel: str = ".") -> list[tuple[str, str, int | None]]:
-        """A folder's entries as (name, "dir" or "file", size); WorkspaceError if not a folder."""
         target = self.resolve(rel)
         if not target.is_dir():
             raise WorkspaceError(f"{rel!r} is not a folder")
@@ -863,7 +861,6 @@ class Workspace:
         return crlf, lf - crlf, last.endswith(b"\n")  # (a lone CR at the end: none)
 
     def read_text_or_none(self, rel: str) -> str | None:
-        """A file's text as `read_text` has it, or None where the file is not there."""
         return self.read_text(rel) if self.resolve(rel).exists() else None
 
     def search(
@@ -1062,7 +1059,6 @@ class Workspace:
             raise WorkspaceError(f"could not write {rel}: {exc.strerror or exc}") from None
 
     def delete(self, rel: str) -> None:
-        """Delete a file; none there is no error."""
         try:
             self.to_write(rel).unlink(missing_ok=True)  # (a stream: a mark)
         except OSError as exc:
@@ -1141,8 +1137,9 @@ SECRET_PAIRS = ([".git", "config"], [".kube", "config"], [".docker", "config.jso
 
 def is_secret(rel: str) -> bool:
     """Whether any part of a path is named like a secret (`.env`, a key file), read as Windows does.
-    `.env.` and `.env::$DATA` are `.env`; so is a repo's `.git/config`, whose remotes can hold
-    `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved too."""
+    `.env.` and `.env::$DATA` are `.env`. A repo's `.git/config` counts too, whose remotes can
+    hold `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved
+    too."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
@@ -1296,7 +1293,8 @@ def judged_in(root: object) -> None:
 def _spelt(tree: str) -> re.Pattern:
     """A tree's full path as a command may spell it, as a pattern.
     Either slash, Git Bash's `/c/...` for a drive, as given and as it really is; not a longer
-    name it begins, nor one with `..` later (`<own>/x/../../base.json` keeps `.koloni`'s card)."""
+    name it begins, nor one with a `..` later in its word (`<own>/x/../../base.json` keeps
+    `.koloni`'s card, and `copy_reason`'s)."""
     forms = []
     for one in dict.fromkeys((os.path.abspath(tree), os.path.realpath(tree))):
         drive, rest = os.path.splitdrive(one)
@@ -1331,8 +1329,9 @@ def in_scratch(rel: str) -> bool:
 
 def is_kept_code(parts: Sequence[str]) -> bool:
     """Whether a folder of the project, by its parts, is a repository's code a knowledge keeps.
-    Kept as text (`knowledge.KEPT`): another project's files, thousands of them, which no look of
-    this project's goes into (changes, standing files, a copy, git status, a search, its map)."""
+    Kept as text (`app.memory.knowledge.KEPT`: `.koloni/knowledge/<topic>/code`): another
+    project's files, thousands of them, which no look of this project's goes into (changes,
+    standing files, a copy, git status, a search, its map)."""
     return (
         len(parts) == 4
         and _name(parts[0]) == ".koloni"
@@ -1349,7 +1348,8 @@ KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge
 def stray_in_koloni(rel: str) -> bool:
     """Whether a path in the project is in `.koloni/` and none of KOLONİ's own (`KOLONI_KEPT`).
     No change of the project's to list: a Chrome profile a CLI left in `.koloni/browser-smoke/`
-    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) counts too."""
+    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) counts too,
+    whatever its folder's .gitignore says."""
     path = rel.replace("\\", "/").removeprefix("./")
     if not path.casefold().startswith(".koloni/"):
         return False
@@ -1364,7 +1364,8 @@ def stray_in_koloni(rel: str) -> bool:
 def standing_names(parts: Sequence[str]) -> list[str]:
     """The names of `NOT_WRITTEN_UNATTENDED` among a path's parts (as `_name` gives them), in order.
     Not `.koloni` where `tmp` follows it: the agents' scratch, no standing name; what is under it
-    is judged as any path. (Worktrees and copies there are `.koloni`'s to a write: `TREES`.)"""
+    is judged as any path. (KOLONİ's worktrees and copies there are `.koloni`'s to a write from
+    outside: `TREES`.)"""
     return [
         _name(part)
         for at, part in enumerate(parts)
@@ -1410,7 +1411,6 @@ def standing_asks(standing: str | None, level: str) -> bool:
 
 
 def sha256_text(text: str | None) -> str | None:
-    """The sha256 of a text as UTF-8; None for no text."""
     return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 

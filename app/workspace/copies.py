@@ -233,7 +233,8 @@ LEFT_IN_COPY = "The {names} made in the copy {stay} out of the project: make {it
 
 def left_in(tree: Path) -> str:
     """One line on the dependency and build folders an agent made at the top of a copy's tree.
-    They are not the project's own, linked in, and Take in leaves them out; "" for none.
+    They are the copy's own files, not the project's linked in, and Take in leaves them out; ""
+    for none.
     shortcut: the top of the tree only - a part's own node_modules below it goes unsaid; look one
     level down if that is missed."""
     try:
@@ -333,7 +334,6 @@ def _apart(path: str, project: Workspace | None = None, tops: tuple[Path, ...] =
 
 
 def _git_listed(project: Path) -> list[str] | None:
-    """The files git tracks or does not ignore (`git.listed`); None if git does not say."""
     from app import git  # (here: git's executors import commands, which imports this)
 
     return git.listed(project)
@@ -685,15 +685,15 @@ class Copy:
         sides: tuple[str | None, str | None] | None = None,
     ) -> tuple[str, str] | None:
         """How one file of the copy stands against the project right now, as (kind, state).
-        The kind is "new", "changed" or "deleted"; None for a file the copy has not changed. The
-        state says whether it can be taken: "ready" (the project still holds what the copy was
-        made from, or holds the same already); "conflict" (the project's file changed meanwhile,
-        and differently); "refused" (the path leads out of the project, or out of the copy,
-        through a link: `OUTSIDE`); "left_out" (not offered at all: `NOT_OFFERED`, where
-        `two_way`; a new file git ignores, `IGNORED`; or one outside a part copy's part,
-        `NOT_IN_PART`). `base` is used instead of the copy's own. `sides` is what the two hold
-        (as `sides` gives it), where the caller has read them already: what it shows of the file
-        and how it stands are of one read."""
+        None for a file the copy has not changed, else (kind, state): the kind is "new",
+        "changed" or "deleted". The state says whether it can be taken: "ready" (the project
+        still holds what the copy was made from, or holds the same already); "conflict" (the
+        project's file changed meanwhile, and differently); "refused" (the path leads out of the
+        project, or out of the copy, through a link: `OUTSIDE`); "left_out" (not offered at all:
+        `NOT_OFFERED`, where `two_way`; a new file git ignores, `IGNORED`; or one outside a part
+        copy's part, `NOT_IN_PART`). `base` is used instead of the copy's own. `sides` is what
+        the two hold (as `sides` gives it), where the caller has read them already: what it shows
+        of the file and how it stands are of one read."""
         was = (self.base if base is None else base).get(_key(path))
         there, here = sides or self.sides(path)
         if not self.holds(path):
@@ -1156,15 +1156,15 @@ def make_branch(
     (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
     (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
     are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
-    branch); TooBig over a copy's caps - nothing left behind.
-    shortcut: the worktree is checked out whole before the caps are counted; count `git ls-files`
-    first if a project that big is ever put on a branch. With `short` a branch of KOLONİ's own
-    (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
+    branch); TooBig over a copy's caps - nothing left behind. With `short` a branch of KOLONİ's
+    own (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
     (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`, the one it
     began from, as its record has it) - and never deleted here, which would take its work. The
     worktree is in the project's `.koloni/worktrees/` (a link there: where copies are made), told
     to `.git/info/exclude` first (`EXCLUDED`): no `git status` or snapshot sees it. Its own
-    `.git` answers a git in it; the instruction files above it are the project's (read twice)."""
+    `.git` answers a git in it; the instruction files above it are the project's (read twice).
+    shortcut: the worktree is checked out whole before the caps are counted; count `git ls-files`
+    first if a project that big is ever put on a branch."""
     from app import git  # (here: git's executors import commands, which imports this)
 
     held = in_project(project, runtime_root, WORKTREES)
