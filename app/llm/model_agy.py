@@ -655,7 +655,7 @@ class AgyClient(CodexNativeClient):
         keep: bool = False,
     ) -> SessionResult:
         """Run agy in the project; natively its hook asks before each tool, reading ones included.
-        Started reading only (`reads`), it has no hook and its reading tools run unasked."""
+        Started reading only (`reads`), no hook: its reading tools (web too) run unasked."""
         # shortcut: agy is not given `also` - no folder option of its is known (not tried against
         # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
         # sandbox cannot write to the project (K-agy-bypass). Nor `skills` as its own (nor

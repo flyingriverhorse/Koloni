@@ -740,8 +740,9 @@ def safe_url(url: str) -> str:
 # A URL. Its user name and password run to the last @ on its line before the next URL: a password
 # may hold what ends a URL (a quote, a blank) or parts it (/, :) unencoded. A name alone holds no
 # blank and no colon, so a word after a URL that has neither is never taken for one.
-# shortcut: after a URL with a colon (a port), an @ later on its line is read as its password's
-# end - what lies between is hidden too; read the host apart if that hides a needed word.
+# shortcut: an @ in a URL's path or query (`https://h/@scope`) is read as a password's end, and
+# so, after a URL with a colon (a port), is one later on its line - all before it is hidden; read
+# the host apart if that hides a word that is needed.
 _URL = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:[^\s:@]*(?::(?:(?!://)[^\r\n])*)?@)?(?P<rest>[^\s'\"<>]+)",
     re.I,

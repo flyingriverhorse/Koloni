@@ -733,7 +733,7 @@ def how_it_ended(label: str, code: int | None, reason: str) -> str:
 
 
 class CodexNativeClient(CliStepClient):
-    """Codex native: KOLONİ is asked about each command and patch (`_decide`).
+    """Codex native: KOLONİ is asked about each command and patch it asks leave for (`_decide`).
     Unasked: `app.llm.providers.NOT_WATCHED`; its image view is recorded only when done."""
 
     command = "codex"
