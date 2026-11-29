@@ -2766,7 +2766,7 @@ class RecipeChecks(Shut):
     # 0.1.7: the project's own ruff, eslint, tsc, mypy - asked before one is run unasked
     style: bool = True
     # How often a problem goes back to fix; 0: check only; "until": until it passes
-    # (k-canli-016); None: the project's Fix rounds.
+    # (k-canli-016); None: the app's Fix rounds.
     fix_rounds: Annotated[int, Field(ge=0, le=10)] | Literal["until"] | None = None
 
 

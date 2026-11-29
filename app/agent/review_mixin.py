@@ -4,7 +4,7 @@ opens itself - and, for a security touch, the Security reviewer, told to try to 
 change is safe.
 Each reads the files it needs (its role's read tools only: it changes nothing) and ends with a
 verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
-Orchestrator as a fix round (the project's Fix rounds, one count with failing tests); KOLONİ runs
+Orchestrator as a fix round (the app's Fix rounds, one count with failing tests); KOLONİ runs
 the tests again and the Reviewer looks again, until MERGE or the cap - then the user decides (Fix
 it). `ReviewMixin._proof_review`, the gate's step after the tests."""
 

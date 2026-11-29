@@ -1,7 +1,7 @@
 """Kanıtlı bitiş (proven finish, S1): a turn that changed the project does not end on the model's
 word. Where the Lead's answer would end the turn (`LoopMixin._loop_steps`, beside `_left_to_do`),
 KOLONİ runs the project's tests once on the work as it then stands, sends a failure back to the
-Orchestrator at most the project's Fix rounds (S3: a Reviewer's findings count too, `ReviewMixin`),
+Orchestrator at most the app's Fix rounds (S3: a Reviewer's findings count too, `ReviewMixin`),
 and writes under the answer what was checked and what was not - a message of role "checked"
 (`_say_checked`) - `ProofMixin`. For every provider and CLI: it took over 89m's Claude-Code-only
 Stop hook."""
@@ -110,7 +110,7 @@ class Proof:
     rounds: int = 0
     # The passes, as they happened (`proof.new_pass`), written with the Checked section (`passes`).
     passes: list[dict] = field(default_factory=list)
-    # S3 (decisions 14a, 19): the project's Fix rounds, read once a turn - tests and the
+    # S3 (decisions 14a, 19): the app's Fix rounds, read once a turn - tests and the
     # Reviewer's findings, one count; and why each round went back ("tests fail", "2 blocking
     # findings").
     most: int = MAX_SENT_BACK
