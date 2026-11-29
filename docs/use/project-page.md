@@ -15,7 +15,8 @@ has no Project page.
 
 - The folder button at the top left: its panel, **This chat's folders**, ends with **Project page →**.
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
-  New chats start with** and **Project › Runs without asking**, which open it at that part.
+  New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
+  also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
 - Settings: under its list on the left, "*demo* has its own page: **Project page →**".
 - A chat's sheet (**Chat settings**): "**N run without asking →**" opens it with the rules shown.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
@@ -23,8 +24,9 @@ has no Project page.
 Its head says **Project ·** and the project's name, with its folder's path; the close button (or the gear on the rail)
 closes it. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
-Settings and the Project page are not open at once: going from one to the other leaves what you had typed and not
-saved on the one you leave.
+Settings is kept beside the page, hidden while the page is shown, and the page beside Settings: what you typed and
+did not save on one is still there, marked **not saved**, when you come back to it - each is saved by its own **Save**.
+Ctrl+K's **Settings**, or a section of it, shows Settings again. What "Use them" sets (below) shows in Settings too.
 
 ## When the folder's settings differ
 
@@ -89,8 +91,9 @@ See [Permission levels](permissions.md) for what a rule can and cannot cover.
 
 ## This folder's rules
 
-Shown when the folder has `.koloni/rules.md`: every agent working here is given them. Read only here; you change them
-on the Memory page.
+| Setting | What it does |
+|---|---|
+| **This folder's rules** | Shown when the folder has `.koloni/rules.md`: every agent working here is given them. Read only here; you change them on the Memory page. |
 
 ## Saving
 

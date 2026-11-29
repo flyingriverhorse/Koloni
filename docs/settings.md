@@ -13,7 +13,9 @@ its own [Project page](use/project-page.md) (0.1.11), which opens in the same fr
   away" finds **When you're asked**; one folded into another is listed by its old name after the one it is in now -
   **How agents work › Slash commands** - and opens it there, its **More** shown. **Project** opens the
   [Project page](use/project-page.md), and so do the old names of what moved there (**Project › Runs without
-  asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder").
+  asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder"). "Commands and
+  secrets" finds both its parts: **When you're asked › Commands and secrets** opens its **More** here, where how long a
+  command may take and what secret files it sees stayed.
 - Under the message box, **Chat settings** (**Settings** in a narrow chat) opens this chat's short sheet; its
   **All settings** opens Settings at **This chat**.
 
@@ -82,7 +84,7 @@ The same rows as the sheet **Chat settings** opens under the message box:
 
 Its permission level, **Plan first** and its model stay under the message box. Under them, **From**
 *the project* lists what the chat takes from its project (who changes the files, opening a sub-agent,
-when you're away, the agents' limits, money, where commands run) with **Change in This project**, and
+when you're away, the agents' limits, money) with **Change in This project**, and
 **Change in The app** leads to the app's. A chat with no folder says that its sub-agents use KOLONİ's
 defaults: ask when it matters, 2 at the same time, 2 levels, 6 per request.
 
@@ -132,9 +134,10 @@ What runs without asking is on the [Project page](use/project-page.md#runs-witho
 
 #### Commands { #asking-and-away }
 
-![Settings, This project: the sections on the left, and When you're asked on the right - its sentence, then under Commands Full auto's judge with When the judge finds a command risky and its box for your words under it (after its measurement), Runs without asking with Show the rules, and under While you're away When you're away and Opening a sub-agent](images/settings-project.png)
+![Settings, This project: the sections on the left, and When you're asked on the right - its sentence, then under Commands Full auto's judge with When the judge finds a command risky and its box for your words under it (after its measurement), Runs without asking with Show the rules (taken before 0.1.11: that row is on the Project page now), and under While you're away When you're away and Opening a sub-agent](images/settings-project.png)
 
-*Settings › This project, at **When you're asked**.*
+*Settings › This project, at **When you're asked** - before 0.1.11: **Runs without asking**, under Commands here,
+is on the [Project page](use/project-page.md#runs-without-asking) now.*
 
 | Setting | What it does |
 |---|---|

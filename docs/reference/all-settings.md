@@ -40,17 +40,17 @@ The sections before 0.1.10, and where they are now (Ctrl+K finds them by either 
 
 The open chat's project's own page (0.1.11), in Settings' frame. See [The Project page](../use/project-page.md).
 
-| Part | Settings |
+| Section | Settings |
 |---|---|
 | **Commands** | This machine / Docker container · Image · Allow network access · Secret variables commands may see |
-| **Tests and git** | Project map (a test command per part) · Found by KOLONİ (Forget it) · Measure command · How a team's finished branch reaches yours |
+| **Tests and git** | Project map · Found by KOLONİ · Measure command · How a team's finished branch reaches yours |
 | **New chats here start with** | New chats' teams · Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |
-| **This folder's rules** | read only: `.koloni/rules.md` |
 
-Below them, **Delete project…**; at the top, when the folder's `.koloni/settings.json` asks for something else, **Use
-them** / **Not now**.
+The project map has a test command for each part; **Found by KOLONİ** has **Forget it**. Below them, **This folder's
+rules** (`.koloni/rules.md`, read only) and **Delete project…**; at the top, when the folder's `.koloni/settings.json`
+asks for something else, **Use them** / **Not now**.
 
 ## Settings › The app
 
