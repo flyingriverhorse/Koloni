@@ -1,10 +1,9 @@
 """Codex in native mode: it works in the project with its own tools.
-
-KOLONİ does not run Codex's file and shell tools here. Codex runs as its app-server
-(slice 89a) and asks before each command and patch; KOLONİ answers as it answers
-Claude Code's prompts (`AgentRunner._approve`). It watches Codex's events and hands
-what it sees to the agent runner, which records it, and it gives Codex one MCP server
-with KOLONİ's collaboration tools (opening sub-agents, creating roles, asking the user).
+KOLONİ does not run Codex's file and shell tools here. Codex runs as its app-server and asks before
+each command and patch; KOLONİ answers as it answers Claude Code's prompts (`AgentRunner._approve`).
+It watches Codex's events and hands what it sees to the agent runner, which records it, and it gives
+Codex one MCP server with KOLONİ's collaboration tools (opening sub-agents, creating roles, asking
+the user).
 """
 
 import asyncio
@@ -323,11 +322,12 @@ USED_INSIDE = "used_inside"
 
 
 def _odd_path(text: str) -> bool:
-    """Whether a patch's path is any but a plain one in the folder it runs in: whole or up; a
-    blank only Unicode calls one at an end (the card would name another file than is written);
-    a stream (`b.py:x`) or a device (NUL, con.txt); a name Windows cuts (`.git.`, `.git `: its
-    last dots and blanks go); a home (`~`). Read as Windows reads it on every system: off
-    Windows a backslash is a name's own character, and a name holding one is no plain one there."""
+    """Whether a patch's path is any but a plain one in the folder it runs in. Not plain: whole or
+    up; a blank only Unicode calls one at an end (the card would name another file than is
+    written); a stream (`b.py:x`) or a device (NUL, con.txt); a name Windows cuts (`.git.`,
+    `.git `: its last dots and blanks go); a home (`~`). Read as Windows reads it on every
+    system: off Windows a backslash is a name's own character, and a name holding one is no plain
+    one there."""
     named = PureWindowsPath(text.strip(" \t"))
     return (
         text.strip() != text.strip(" \t")
@@ -376,8 +376,8 @@ def _heredoc_patch(command: str, cwd: str, powershell: bool = False) -> list[dic
 
 
 def _tool_patch(text: str, cwd: str) -> list[dict] | None:
-    """The changes of Copilot's own apply_patch (B-393: its arguments are the patch's text), as
-    `_heredoc_patch` reads a patch's lines; None where it is anything more, holds a control
+    """The changes of Copilot's own apply_patch (its arguments are the patch's text). They are read
+    as `_heredoc_patch` reads a patch's lines. None where it is anything more, holds a control
     character (CR too: its grammar ends lines with LF) or names a path that is no plain one in
     the folder it works in (`_odd_path`)."""
     lines = text.split("\n")
@@ -470,12 +470,12 @@ def _patch_questions(changes: object, given: dict) -> list[tuple[str, dict]]:
 
 
 class _Asked:
-    """What a run of Codex's app-server asked KOLONİ: the item ids it asked about; each
-    patch's changes, as it last said them, until it asks; each patch's files that were
-    asked about (path -> the id each was asked under); the requests already answered
-    (item id, approval id); the commands that were patches (`_heredoc_patch`), by item id;
-    how many of its requests were declined, and how many times in a row it asked the user with
-    its own tool (`CodexSessionClient._decide`)."""
+    """What a run of Codex's app-server asked KOLONİ. It holds the item ids it asked about; each
+    patch's changes, as it last said them, until it asks; each patch's files that were asked
+    about (path -> the id each was asked under); the requests already answered (item id, approval
+    id); the commands that were patches (`_heredoc_patch`), by item id; how many of its requests
+    were declined, and how many times in a row it asked the user with its own tool
+    (`CodexSessionClient._decide`)."""
 
     def __init__(self, root: Path | None = None) -> None:
         self.root = root
@@ -529,12 +529,12 @@ def _overdue(
 
 
 def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) -> list[dict]:
-    """One notification of Codex's app-server as the events `codex exec --json` printed.
-    A command or a patch is on record from when it is asked about (`AgentRunner._approve`):
-    its start is only that it is at work. One it never asked about is `unasked`; of a
-    patch, `parts` are the ids its files were asked about under (`CodexNativeClient._decide`)
-    and `unasked` the paths that were not. `read_only`: in its read-only sandbox, a command
-    whose write it refused is `blocked` (K-48)."""
+    """One notification of Codex's app-server as the events `codex exec --json` printed. A command
+    or a patch is on record from when it is asked about (`AgentRunner._approve`): its start is
+    only that it is at work. One it never asked about is `unasked`; of a patch, `parts` are the
+    ids its files were asked about under (`CodexNativeClient._decide`) and `unasked` the paths
+    that were not. `read_only`: in its read-only sandbox, a command whose write it refused is
+    `blocked`."""
     phase = {"item/started": "started", "item/completed": "completed"}.get(method)
     item = _dict(params.get("item"))
     if item.get("type") == "imageView" and phase == "completed":
@@ -610,8 +610,8 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
 
 
 def _no_shell(withheld: tuple[str, ...]) -> bool:
-    """B-301: whether Codex is started without a shell of its own - read-only, for a role that
-    may not run commands."""
+    """Whether Codex starts with no shell of its own: read-only, for a role that may not run
+    commands."""
     return {"read_only", "run"} <= set(withheld)
 
 
@@ -651,7 +651,7 @@ def _not_as_asked(
 
 
 def _filled(used: object, window: object) -> dict | None:
-    """89j: how full its context is, as its own CLI counts it; None where either is no count."""
+    """How full its context is, as its own CLI counts it; None where either is no count."""
     used, window = count_of(used), count_of(window)
     if used is None or not window:
         return None
@@ -664,8 +664,8 @@ PLAN_STATUSES = ("pending", "inProgress", "completed")
 
 
 def _plan(steps: object) -> dict:
-    """89j: Codex's plan as it sent it (`turn/plan/updated`): each step's words - data, never
-    orders - and how far it is."""
+    """Codex's plan as it sent it (`turn/plan/updated`): each step's words - data, never orders -
+    and how far it is."""
     # shortcut: its fields are read off 0.164.0's binary, never seen live (its model did not
     # plan in the measured turn); check them when a turn with a plan is seen.
     told = [_dict(one) for one in steps][:PLAN_STEPS] if isinstance(steps, list) else []
@@ -734,6 +734,8 @@ def how_it_ended(label: str, code: int | None, reason: str) -> str:
 
 
 class CodexNativeClient(CliStepClient):
+    """Codex as its app-server, working natively: its own tools, asking KOLONİ before they act."""
+
     command = "codex"
     label = "Codex"
     native = True
@@ -775,10 +777,10 @@ class CodexNativeClient(CliStepClient):
 
     @property
     def resumes(self) -> bool:
-        """27: whether its session is kept for the agent's next turn to go on in (`run_native`);
-        else KOLONİ compacts what each turn is sent (`AgentRunner._idle_after`). 0.1.8: Codex's
-        thread is, signed in for KOLONİ alone (`home`, as Claude Code's), so that it is kept in
-        KOLONİ's folder, never the user's ~/.codex. Measured on 0.164.0 (cli-surdurme-olcum.md):
+        """Whether its session is kept for the agent's next turn to go on in (`run_native`).
+        Otherwise KOLONİ compacts what each turn is sent (`AgentRunner._idle_after`). Codex's
+        thread is kept when it is signed in for KOLONİ alone (`home`, as Claude Code's), so that
+        it is kept in KOLONİ's folder, never the user's ~/.codex. Measured on 0.164.0:
         thread/resume in a new app-server remembers, and its first one takes this turn's
         approvalPolicy and cwd."""
         return self.command == "codex" and self.home is not None
@@ -792,9 +794,9 @@ class CodexNativeClient(CliStepClient):
         also: tuple[str, ...],
         level: str | None,
     ) -> str:
-        """What its thread is started under (as `ClaudeNativeClient._under`): its sign-in folder
+        """What its thread is started under (as `ClaudeNativeClient._under`). Its sign-in folder
         (its provider's own), the model, the folder it works in, its permission level and what is
-        withheld (its sandbox's mode with it: `_no_shell`, read-only) - another of any starts a
+        withheld (its sandbox's mode with it: `_no_shell`, read-only); another of any starts a
         new thread, so that none goes on with more leave, elsewhere or as another account."""
         return hashlib.sha256(
             json.dumps(
@@ -823,11 +825,11 @@ class CodexNativeClient(CliStepClient):
         under: str,
         on_item: OnItem,
     ) -> SessionResult:
-        """`run_native`'s Codex turn where its thread is kept: gone on in (thread/resume in this
-        new app-server, given this turn's settings), sent `told` (what came since its last answer;
-        None: nothing did)
-        - else, or where it cannot go on (`NotResumed`: said once on the agent's record), a new
-        thread kept on disk, sent the whole conversation (`given`)."""
+        """`run_native`'s Codex turn where its thread is kept. The thread is gone on in
+        (thread/resume in this new app-server, given this turn's settings), sent `told` (what
+        came since its last answer; None: nothing did). Otherwise, or where it cannot go on
+        (`NotResumed`: said once on the agent's record), a new thread is kept on disk, sent the
+        whole conversation (`given`)."""
         if resume and told:
             try:
                 spent = (kept or {}).get("spent") or {}
@@ -902,6 +904,7 @@ class CodexNativeClient(CliStepClient):
         return text
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
+        """Refused: Codex runs here with its own tools, not step by step."""
         raise OwnStop("Codex runs here with its own tools, not step by step")
 
     def talker(self) -> CliStepClient:
@@ -1022,30 +1025,29 @@ class CodexNativeClient(CliStepClient):
         level: str | None = None,
         keep: bool = False,
     ) -> SessionResult:
-        """`keep`: its session is kept for a later turn (27 / 93-C3: Claude Code signed in for
-        KOLONİ alone) - and the result says it; else it is kept nowhere, as before. `session`:
-        what the agent's last run of it left (`SessionResult.session`), which it goes on in
-        with only what is new where it is started under the same now (`_under`, with the
-        permission `level`).
-        `on_live`: given the run's `Steer` while its turn runs (Claude Code's and Codex's,
-        89d), then None. `on_end`: given what ends its turn, with why (B-357: Stop on a command
-        of its own, whose process KOLONİ does not hold).
-        `inside`: 89g, roles offered to Claude Code or Copilot as sub-agents of their own, by the
-        name each is offered by (`inside_name`): `--agents`, `OwnAgents.given`.
-        `report_schema`: the shape its report is handed back in, for Claude Code (89p,
-        `_control`); a CLI that is not told one reports in words.
-        `skills`: its role's skills, by name, where KOLONİ keeps each - for a CLI that
-        takes them as skills of its own (Claude Code, `claude_plugin`). `skills_told`: what
-        its instructions say of them where it does not (`AgentRunner._skills_told`): Claude
-        Code's, given as its own, are only named there (B-151).
-        `withheld`: what the agent may not do ("write", "run"; "unasked": whatever
-        would have to be asked about, in a turn nobody is watching), for a CLI
-        that can be told to leave such tools of its own alone. `linked`: where `root`
-        is a working copy, the project's folders that are linked into it, by where
-        they really are - for a CLI that has to be told it may read there. `git_env`:
-        there too, what git is given, from the CLI's environment: how far up it may look for a
-        repository, and no hook of the one it finds (`copies.git_env`). `also`:
-        outside a copy, the folders outside the project it also works in. `pass_env`: the
+        """Run Codex natively in the project for one turn and return its `SessionResult`.
+        `keep`: its session is kept for a later turn (Claude Code signed in for KOLONİ alone) - and
+        the result says it; else it is kept nowhere, as before. `session`: what the agent's last run
+        of it left (`SessionResult.session`), which it goes on in with only what is new where it is
+        started under the same now (`_under`, with the permission `level`).
+        `on_live`: given the run's `Steer` while its turn runs (Claude Code's, Codex's), then None.
+        `on_end`: given what ends its turn, with why (Stop on a command of its own, whose process
+        KOLONİ does not hold).
+        `inside`: roles offered to Claude Code or Copilot as sub-agents of their own, by the name
+        each is offered by (`inside_name`): `--agents`, `OwnAgents.given`.
+        `report_schema`: the shape its report is handed back in, for Claude Code (`_control`); a CLI
+        that is not told one reports in words.
+        `skills`: its role's skills, by name, where KOLONİ keeps each - for a CLI that takes them as
+        skills of its own (Claude Code, `claude_plugin`). `skills_told`: what its instructions say
+        of them where it does not (`AgentRunner._skills_told`): Claude Code's, given as its own, are
+        only named there.
+        `withheld`: what the agent may not do ("write", "run"; "unasked": whatever would have to be
+        asked about, in a turn nobody is watching), for a CLI that can be told to leave such tools
+        of its own alone. `linked`: where `root` is a working copy, the project's folders that are
+        linked into it, by where they really are - for a CLI that has to be told it may read there.
+        `git_env`: there too, what git is given, from the CLI's environment: how far up it may look
+        for a repository, and no hook of the one it finds (`app.workspace.copy_git.git_env`).
+        `also`: outside a copy, the folders outside the project it also works in. `pass_env`: the
         secret variables its commands are given all the same (`Project.pass_env`).
         `denied`: what its commands may not open, for a CLI with a sandbox that can be told
         (Copilot's); None: nothing is hidden from them."""
@@ -1355,10 +1357,11 @@ class CodexNativeClient(CliStepClient):
         ready: Callable[[], Awaitable[str | None]] | None = None,
         translate: Callable[[dict], list[dict]] | None = None,
     ) -> SessionResult:
-        """`ready`: awaited once it has started, before it is given the prompt - a CLI that
-        must be seen to hold itself to KOLONİ's rules first (native agy's hook); it may stop
-        the run, or give the prompt to send instead (agy whose bridge never came, B-310).
-        `translate`: its stream's translator for this run, if not a new one."""
+        """Run the CLI for one turn and hand on its events.
+        `ready`: awaited once it has started, before it is given the prompt - a CLI that must be
+        seen to hold itself to KOLONİ's rules first (native agy's hook); it may stop the run, or
+        give the prompt to send instead (agy whose bridge never came). `translate`: its stream's
+        translator for this run, if not a new one."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -1544,20 +1547,20 @@ class CodexNativeClient(CliStepClient):
         keep: bool = False,
     ) -> SessionResult:
         """Codex's app-server for one turn, started and ended as `_work` starts and ends
-        `codex exec`: a thread that asks before every command and patch ("untrusted"; in its
-        "read-only" sandbox with `read_only`, B-301), the
-        prompt (its turn's input: `run_native`) as its one turn, each request of its own
-        answered by KOLONİ (`_decide`), and
-        what it does handed on as `_work` hands on exec's events. A Codex that cannot be
-        started asking first - its start or its thread's refused or never answered - is
-        stopped, never run unasked instead. (`denied` is Copilot's: Codex's sandbox is not
-        told it, K-codex-elevated.)
-        0.1.8, `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and
-        its result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window
-        and size it said. `resume`: the kept thread it goes on in - thread/resume given all
-        thread/start would be (measured: the first in a new app-server takes them; a second in
-        the same does not, so one app-server is never asked twice); NotResumed where it refused
-        it or the thread came back other than asked, before its turn started."""
+        `codex exec`. It starts a thread that asks before every command and patch ("untrusted";
+        in its "read-only" sandbox with `read_only`), takes the prompt (its turn's input:
+        `run_native`) as its one turn, has each request of its own answered by KOLONİ
+        (`_decide`), and hands on what it does as `_work` hands on exec's events. A Codex that
+        cannot be started asking first - its start or its thread's refused or never answered - is
+        stopped, never run unasked instead. (`denied` is Copilot's: Codex's sandbox is not told
+        it.)
+        `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and its
+        result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window and
+        size it said.
+        `resume`: the kept thread it goes on in - thread/resume given all thread/start would be
+        (measured: the first in a new app-server takes them; a second in the same does not, so one
+        app-server is never asked twice); NotResumed where it refused it or the thread came back
+        other than asked, before its turn started."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -1624,8 +1627,8 @@ class CodexNativeClient(CliStepClient):
             return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
 
         async def steer(text: str) -> Delivery:
-            """89d: `text` into its turn, as measured 25 Oct (`turn/steer`, mid-command): taken
-            where Codex answers with its turn, not sent where it says no (C2: -32600 once its
+            """Send `text` into its turn, as measured 25 Oct (`turn/steer`, mid-command): taken
+            where Codex answers with its turn, not sent where it says no (-32600 once its
             turn is over) - `steer_asked`. Never into a thread of its own agents', and never an
             error that ends the run."""
             if turn_id is None:
@@ -1951,8 +1954,8 @@ class CodexNativeClient(CliStepClient):
             raise
 
     def _unwanted(self, item: dict, no_shell: bool) -> str | None:
-        """Why an item it began or ended ends its turn at once (`_converse`), or None: a
-        command of its own where it has no shell (B-301)."""
+        """Why an item it began or ended ends its turn at once (`_converse`), or None. That is a
+        command of its own where it has no shell."""
         return self.no_shell_ran if no_shell and item.get("type") == "commandExecution" else None
 
     async def _turn_outcome(
@@ -2142,22 +2145,23 @@ When the work is done, say briefly what you did and what you did not verify."""
 
 
 class CodexSessionClient(CodexNativeClient):
-    """Codex as one session per agent, with KOLONİ's tools only: its app-server, as natively
-    (`_converse`) - one process, one thread and one turn for each `run_session`, as the other
-    session CLIs run one process for each of an agent's turns - but in a folder of KOLONİ's,
-    its own tools off and KOLONİ's whole tool set over the bridge (`ToolServer`).
+    """Codex as one session per agent, with KOLONİ's tools only.
+    It is its app-server, as natively (`_converse`) - one process, one thread and one turn for each
+    `run_session`, as the other session CLIs run one process for each of an agent's turns - but in a
+    folder of KOLONİ's, its own tools off and KOLONİ's whole tool set over the bridge
+    (`ToolServer`).
 
-    Measured 7 Nov 2026 (codex-cli 0.164.0, gpt-6-luna, a temp folder, one short turn): the
-    feature flags below take its shell, image, web, apps, agents and plugins away; its
-    apply_patch has no flag (openai/codex #8161) and is asked about first at "untrusted" -
-    declined, Codex wrote with KOLONİ's write_file instead, and with no hint it never tried
-    it. Every MCP tool call is asked first (`mcpServer/elicitation/request`).
-    shortcut: not measured - a long session of many steps, compaction inside its turn, a
-    model server of the user's, the read-only sandbox (it is `workspace-write` in KOLONİ's
-    empty folder, as measured: Codex writes nothing there). Measure them live.
-    shortcut: what its Codex home says still comes in, as step by step and natively: its
-    AGENTS.md, developer_instructions, model_instructions_file and notify; and whether
-    features.hooks=false keeps a hooks file of the user's from running is not measured."""
+    Measured 7 Nov 2026 (codex-cli 0.164.0, gpt-6-luna, a temp folder, one short turn): the feature
+    flags below take its shell, image, web, apps, agents and plugins away; its apply_patch has no
+    flag (openai/codex #8161) and is asked about first at "untrusted" - declined, Codex wrote with
+    KOLONİ's write_file instead, and with no hint it never tried it. Every MCP tool call is asked
+    first (`mcpServer/elicitation/request`).
+    shortcut: not measured - a long session of many steps, compaction inside its turn, a model
+    server of the user's, the read-only sandbox (it is `workspace-write` in KOLONİ's empty folder,
+    as measured: Codex writes nothing there). Measure them live.
+    shortcut: what its Codex home says still comes in, as step by step and natively: its AGENTS.md,
+    developer_instructions, model_instructions_file and notify; and whether features.hooks=false
+    keeps a hooks file of the user's from running is not measured."""
 
     native = False
     session = True
@@ -2229,6 +2233,7 @@ class CodexSessionClient(CodexNativeClient):
     )
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
+        """Refused: a session client runs a whole session (`run_session`), not a step."""
         raise OwnStop(f"{self.label} runs as a session, not step by step")
 
     def _native_arguments(
@@ -2444,8 +2449,9 @@ def _drop_rollouts(home: Path, number: str) -> None:
 def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) -> None:
     """At KOLONİ's start: each thread Codex keeps in a Codex provider's own sign-in folder
     (`providers`: their ids; its rollout file, `CODEX_ROLLOUTS`) that no agent's record names
-    (`kept`: their `cli_session`s) is removed - one a turn left as KOLONİ was closed in its middle,
-    its thread taken off its agent's record (`AgentRunner._cli_session`), or of another step's."""
+    (`kept`: their `cli_session`s) is removed. It is one a turn left as KOLONİ was closed in its
+    middle, its thread taken off its agent's record (`AgentRunner._cli_session`), or of another
+    step's."""
     homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
     named = {
         f"-{one.get('id')}" for one in kept if isinstance(one, dict) and one.get("cli") == "codex"
@@ -2463,15 +2469,15 @@ def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) ->
 
 
 def forget_session(session: dict, runtime_root: Path) -> None:
-    """A kept session's transcript gone (27): one that will not be resumed, or whose
-    conversation is deleted. Only in a sign-in folder of KOLONİ's: one right inside this
-    runtime's `cli-homes` once resolved (`limits.cli_home`; as a provider's folder is deleted) -
-    or a Copilot session's own home there, all of it (`copilot_home`). A Codex thread's rollout
-    file there too (0.1.8, `CODEX_ROLLOUTS`).
+    """A kept session's transcript gone: one that will not be resumed, or whose conversation is
+    deleted. It is done only in a sign-in folder of KOLONİ's: one right inside this runtime's
+    `cli-homes` once resolved (`app.llm.limits.cli_home`; as a provider's folder is deleted) - or
+    a Copilot session's own home there, all of it (`copilot_home`). A Codex thread's rollout file
+    there too (`CODEX_ROLLOUTS`).
     shortcut: where Claude Code keeps a session (`projects/<folder>/<id>.jsonl`, and
-    `file-history/<id>`) is read off its folder layout, not measured; anything else it keeps
-    of one stays. Measure live and add them. Codex's index of its threads (a database in its
-    home) may still name one: it is not read."""
+    `file-history/<id>`) is read off its folder layout, not measured; anything else it keeps of one
+    stays. Measure live and add them. Codex's index of its threads (a database in its home) may
+    still name one: it is not read."""
     homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
     if own := copilot_home(session, homes / COPILOT_SESSIONS):
         shutil.rmtree(own, ignore_errors=True)
@@ -2599,7 +2605,7 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
 
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
-    """89g: a role's tools as Claude Code's own, less what its Lead's run is started without."""
+    """A role's tools as Claude Code's own, less what its Orchestrator's run is started without."""
     off = set(claude_without(withheld))
     return list(
         dict.fromkeys(one for tool in tools for one in CLAUDE_OF.get(tool, ()) if one not in off)
@@ -2607,19 +2613,19 @@ def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
 
 
 def inside_name(role: str) -> str:
-    """89g: the name a role is offered to Claude Code by (lower-case letters, digits and -)."""
+    """The name a role is offered to Claude Code by (lower-case letters, digits and -)."""
     return INSIDE + (re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-") or "role")
 
 
 def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """The role's skills, from KOLONİ's store, as one plugin for `--plugin-dir`; the names of
-    those it holds, and why each other was left out. Each SKILL.md is written afresh with its
-    name and description only (no `allowed-tools`, no `hooks`); a skill with a line that
-    would run as it loads is left out, and so is one that cannot be copied - neither is given
-    on that run, nor its text in the instructions (`run_native`, B-151).
-    shortcut: the user's own document skills (their `anthropic-skills` plugin: docx, pptx,
-    pdf, xlsx) are never copied or shipped; the user's chosen plugin could be passed by its
-    folder, with their opt-in, as a second --plugin-dir."""
+    """The role's skills, from KOLONİ's store, as one plugin for `--plugin-dir`.
+    It returns the names of those it holds, and why each other was left out. Each SKILL.md is
+    written afresh with its name and description only (no `allowed-tools`, no `hooks`); a skill with
+    a line that would run as it loads is left out, and so is one that cannot be copied - neither is
+    given on that run, nor its text in the instructions (`run_native`).
+    shortcut: the user's own document skills (their `anthropic-skills` plugin: docx, pptx, pdf,
+    xlsx) are never copied or shipped; the user's chosen plugin could be passed by its folder, with
+    their opt-in, as a second --plugin-dir."""
     held, left = [], {}
     for name, kept in given.items():
         target = folder / "skills" / name
@@ -2726,15 +2732,12 @@ def _control_line(
 
 
 class ClaudeNativeClient(CodexNativeClient):
-    """Claude Code working natively: its own tools and sub-agents, in the project folder
-    - and asking KOLONİ before one of its tools needs leave. It loads the project's own
-    settings only; the user's personal setup (skills, plugins, hooks, MCP servers) only
-    where the provider says so (`own_setup`).
-
-    Since slice 89b it runs over its stream-json control protocol (`_control`): one
-    PreToolUse hook comes before every tool of its own - reads and harmless commands too
-    (measured on 2.1.310, 24 Oct 2026) - and hands it to `can_use_tool`, which KOLONİ answers.
-    """
+    """Claude Code working natively: its own tools and sub-agents, in the project folder. It asks
+    KOLONİ before one of its tools needs leave. It loads the project's own settings only; the
+    user's personal setup (skills, plugins, hooks, MCP servers) only where the provider says so
+    (`own_setup`). It runs over its stream-json control protocol (`_control`): one PreToolUse
+    hook comes before every tool of its own - reads and harmless commands too (measured on
+    2.1.310, 24 Oct 2026) - and hands it to `can_use_tool`, which KOLONİ answers."""
 
     command = "claude"
     label = "Claude Code"
@@ -2778,11 +2781,11 @@ class ClaudeNativeClient(CodexNativeClient):
 
     @property
     def resumes(self) -> bool:
-        """27 / 93-C3: whether its sessions are kept, to be resumed - only Claude Code signed in
-        for KOLONİ alone (K-claude-hesap: `home`), so that they are kept in KOLONİ's folder.
-        shortcut: not with the user's own ~/.claude, where every turn's transcript would be
-        kept (and listed by their own `claude --resume`); the user decides that. The kept ones
-        pile up in `home`: clear them if needed."""
+        """Whether its sessions are kept, to be resumed. Only Claude Code signed in for KOLONİ alone
+        (`home`) does, so that they are kept in KOLONİ's folder.
+        shortcut: not with the user's own ~/.claude, where every turn's transcript would be kept
+        (and listed by their own `claude --resume`); the user decides that. The kept ones pile up in
+        `home`: clear them if needed."""
         return self.command == "claude" and self.home is not None
 
     resume_flag = "--resume"
@@ -2821,11 +2824,11 @@ class ClaudeNativeClient(CodexNativeClient):
     async def _skills_given(
         self, folder: Path, given: dict[str, str], root: Path
     ) -> tuple[list[str], dict[str, str]] | None:
-        """The role's skills as a plugin in `folder` (`claude_plugin`: those it holds, and why
-        each other is not given), for a version that keeps the user's own out by its setting
-        sources alone (asked each run), in a project with no skills or commands of its own -
-        they would load with KOLONİ's, unasked (a cloned repo's, a line of which can run as it
-        loads); None: none given so (its instructions hold them whole)."""
+        """The role's skills as a plugin in `folder` (`claude_plugin`: those it holds, and why each
+        other is not given). This is for a version that keeps the user's own out by its setting
+        sources alone (asked each run), in a project with no skills or commands of its own - they
+        would load with KOLONİ's, unasked (a cloned repo's, a line of which can run as it loads).
+        None: none given so (its instructions hold them whole)."""
         if self._plugins_off:
             return None
         try:
@@ -2960,16 +2963,15 @@ class ClaudeNativeClient(CodexNativeClient):
         on_live: OnLive | None = None,
         report_schema: dict | None = None,
     ) -> SessionResult:
-        """Claude Code over its stream-json control protocol (slice 89b; the names are those
-        of Anthropic's Agent SDK), started and ended as `_work` starts and ends it. Before it
-        is given the prompt it takes one PreToolUse hook for every tool (and says it applied
-        it). The hook lets through the tools KOLONİ offered it (they are held to KOLONİ's
-        rules where they run) and
-        answers "ask" for every other, so that its one decision is KOLONİ's answer to the
-        `can_use_tool` that follows (`AgentRunner._approve`, as `CodexNativeClient._decide`
-        asks it): a card waits there, never in the hook, whose own wait is short. A Claude
-        Code that does not take the hook is stopped, never run without it; a tool it runs
-        all the same is on record as unasked."""
+        """Claude Code over its stream-json control protocol, started and ended as `_work` does. The
+        names are those of Anthropic's Agent SDK. Before it is given the prompt it takes one
+        PreToolUse hook for every tool (and says it applied it). The hook lets through the tools
+        KOLONİ offered it (they are held to KOLONİ's rules where they run) and answers "ask" for
+        every other, so that its one decision is KOLONİ's answer to the `can_use_tool` that
+        follows (`AgentRunner._approve`, as `CodexNativeClient._decide` asks it): a card waits
+        there, never in the hook, whose own wait is short. A Claude Code that does not take the
+        hook is stopped, never run without it; a tool it runs all the same is on record as
+        unasked."""
         # Where it was given KOLONİ's skills (`_skills_given`), its commands are on: those
         # skills, and the names of the user's own it must not have loaded (`own_names`).
         plugin = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else None
@@ -3035,7 +3037,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 await stdin.drain()
 
         async def hand_back(may_ask: bool) -> bool:
-            """89p / 93-B6, once its turns are over: what it last handed back in its schema is
+            """Once its turns are over: what it last handed back in its schema is
             its report, or why not. True: it did not keep to the schema and is asked for it once
             more (`may_ask`), with what was wrong - the schema is on its command line."""
             nonlocal asked_again, settled
@@ -3072,8 +3074,8 @@ class ClaudeNativeClient(CodexNativeClient):
             }
 
         async def steer(text: str) -> Delivery:
-            """89d: `text` as a user line while its turn runs (measured: read in that turn) - taken
-            where it echoes it before its result (C2). Never an error that ends the run."""
+            """Send `text` as a user line while its turn runs (measured: read in that turn) -
+            taken where it echoes it before its result. Never an error that ends the run."""
             sent = Delivery(text, NOT_SENT)
             try:
                 async with asyncio.timeout(STEER_SECONDS):
@@ -3500,9 +3502,9 @@ class ClaudeNativeClient(CodexNativeClient):
         measuring: Iterator[int],
         on_item: OnItem,
     ) -> None:
-        """89j: how full its context is, by its own count (`get_context_usage`). "summary"
-        answers from its last response's usage, with no token-count call; never awaited
-        where its lines are read, and nothing is said where it does not answer."""
+        """How full its context is, by its own count (`get_context_usage`). "summary" answers from
+        its last response's usage, with no token-count call; never awaited where its lines are
+        read, and nothing is said where it does not answer."""
         number = f"context_{next(measuring)}"
         replies[number] = loop.create_future()
         try:
@@ -3939,7 +3941,7 @@ CODEX_COMPACTED = (
 
 class NotResumed(OwnStop):
     """The CLI did not go on in the session it was asked to (`_converse`), before it was sent
-    anything: Copilot refused session.resume or speaks a protocol older than 4; Codex refused
+    anything. Copilot refused session.resume or speaks a protocol older than 4; Codex refused
     thread/resume, or its thread came back other than asked."""
 
 
@@ -3958,11 +3960,10 @@ def _copilot_line(tool: str, text: str, failed: bool = False, server: str = "cop
 
 
 def _compacted(data: dict, hide: Callable[[str], str]) -> dict:
-    """Copilot's word that it compacted its session (`session.compaction_complete`) as a line on
-    the agent's record: from then on what it knows of the earlier turns is its own summary.
+    """Copilot's word that it compacted its session (`session.compaction_complete`) as a line on the
+    agent's record: from then on what it knows of the earlier turns is its own summary.
     shortcut: its fields (success, error, pre- and postCompactionTokens) are read off the SDK's
-    event types, not seen live - only the event's name is (cli-surdurme-olcum.md); check them on
-    a live compaction."""
+    event types, not seen live - only the event's name is; check them on a live compaction."""
     if data.get("success") is False:
         why = _brief(hide(str(data.get("error") or "no reason given")))
         return _copilot_line("compaction", f"Copilot could not compact its session: {why}", True)
@@ -4056,13 +4057,13 @@ SHELL_READ = frozenset({"1.0.67", "1.0.105"})
 
 
 class _ShellPatches(dict):
-    """B-389: the commands of a Copilot run that were patches, by tool call id (`_permit`);
-    `moved`: a command it was let run may have changed its shell session (`SHELL_STATE`) - from
-    then on, every patch it runs as a command is asked as the command it is. `started`: its shell
-    calls whose start it said; `unknown`: one of them may run in a shell not new (`start`);
-    `version`: the version it said it is (`status.get`; None: not said, or not yet). `ours`: its
-    calls of KOLONİ's own tools, by id, under the name its start said (protocol 4: let through at
-    its hook, `_from_hook`; `_kolonis`)."""
+    """The commands of a Copilot run that were patches, by tool call id (`_permit`).
+    `moved`: a command it was let run may have changed its shell session (`SHELL_STATE`) - from then
+    on, every patch it runs as a command is asked as the command it is. `started`: its shell calls
+    whose start it said; `unknown`: one of them may run in a shell not new (`start`); `version`: the
+    version it said it is (`status.get`; None: not said, or not yet). `ours`: its calls of KOLONİ's
+    own tools, by id, under the name its start said (protocol 4: let through at its hook,
+    `_from_hook`; `_kolonis`)."""
 
     moved = False
     unknown = False
@@ -4305,10 +4306,9 @@ def _exit_code(said: str, data: dict) -> int | None:
 
 
 def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool) -> dict:
-    """A file tool of Copilot's as it ended, on record as the change it is ({}: no file tool,
-    or its create or edit failed). Its own apply_patch (B-393): each file its patch's text
-    names, by the ids its files were asked under (`_permit`); declined, those approved are
-    closed."""
+    """A file tool of Copilot's as it ended, on record as the change it is. {} where it is no file
+    tool or its create or edit failed. For its own apply_patch: each file its patch's text names,
+    by the ids its files were asked under (`_permit`); declined, those approved are closed."""
     if name in COPILOT_WRITES and not failed:
         path = _dict(given).get("path")
         return {
@@ -4372,11 +4372,10 @@ def _all_named(root: Path, named: str, paths: list[str]) -> bool:
 
 
 class CopilotNativeClient(CodexNativeClient):
-    """GitHub Copilot CLI working natively, on a model server of the user's own: its own
-    file and shell tools in the project folder. It runs headless (slice 89c) and asks
-    before each command, write and read; KOLONİ answers as it answers Codex's requests
-    (`AgentRunner._approve`) and writes down what its events say it did.
-    """
+    """GitHub Copilot CLI working natively, on a model server of the user's own: its own file and
+    shell tools in the project folder. It runs headless and asks before each command, write and
+    read; KOLONİ answers as it answers Codex's requests (`AgentRunner._approve`) and writes down
+    what its events say it did."""
 
     command = "copilot"
     label = "GitHub Copilot CLI"
@@ -4443,14 +4442,15 @@ class CopilotNativeClient(CodexNativeClient):
         self.efforts, self.level_named = self._session.efforts, self._session.level_named
 
     def talker(self) -> CliStepClient:
+        """The client that speaks in a discussion: its session, with KOLONİ's reading tools only."""
         return self._session  # in a discussion: KOLONİ's reading tools only
 
     @property
     def resumes(self) -> bool:
-        """0.1.8: whether its session is kept for the agent's next turn in the topic to go on in -
-        where it is given a folder of KOLONİ's for them (`Providers._build`). Measured on 1.0.114
-        (cli-surdurme-olcum.md): session.resume in a new process remembers, takes this turn's
-        tools, leave and MCP server anew, and its session is in its COPILOT_HOME alone.
+        """Whether its session is kept for the agent's next turn in the topic to go on in. That is
+        where it is given a folder of KOLONİ's for them (`app.llm.providers.Providers._build`).
+        Measured on 1.0.114: session.resume in a new process remembers, takes this turn's tools,
+        leave and MCP server anew, and its session is in its COPILOT_HOME alone.
         shortcut: measured on GitHub's plan; on a model server of the user's own not."""
         return self._sessions is not None
 
@@ -4502,7 +4502,7 @@ class CopilotNativeClient(CodexNativeClient):
         under: str,
         on_item: OnItem,
     ) -> SessionResult:
-        """`run_native`'s turn where its session is kept: gone on in, in the home it is kept in,
+        """`run_native`'s turn where its session is kept. It goes on in, in the home it is kept in,
         sent `told` (what came since its last answer) - else, or where it cannot go on there
         (`NotResumed`: said once on the agent's record), a new session in a new home, sent the
         whole conversation (`given`). A home it was not kept in goes (`_keep`); one made for a
@@ -4562,10 +4562,10 @@ class CopilotNativeClient(CodexNativeClient):
 
     async def _status(self) -> dict:
         """Its own `status.get` ({version, protocolVersion}) as KOLONİ runs it, started as a run
-        starts it; {} where it does not say. In KOLONİ's empty COPILOT_HOME the program runs its
-        own package (status.get "1.0.105", 20 Nov 2026), while a plain `copilot --version` names
-        the one Copilot updated itself to in the user's home (1.0.107 then), which KOLONİ never
-        runs. shortcut: one more Copilot started before each native run (`cli_surface.checked`),
+        starts it. {} where it does not say. In KOLONİ's empty COPILOT_HOME it runs its own
+        package (status.get "1.0.105", 20 Nov 2026), while a plain `copilot --version` names the
+        one Copilot updated itself to in the user's home (1.0.107 then), which KOLONİ never runs.
+        shortcut: one more Copilot started before each native run (`app.llm.cli_surface.checked`),
         as `--version` was; keep the answer by its program file if that start is ever felt."""
         from app.llm.limits import _copilot_asked  # (it imports this module)
 
@@ -4795,16 +4795,16 @@ class CopilotNativeClient(CodexNativeClient):
         keep: bool = False,  # (Codex's: a session of Copilot's is kept by its home, `_kept_turn`)
         inside: dict[str, dict] | None = None,  # (roles as agents of its own: `OwnAgents`)
     ) -> SessionResult:
-        """Copilot headless for one turn, started and ended as Codex's app-server is
-        (`CodexNativeClient._converse`): one session that asks before it acts
-        (requestPermission), the prompt as its one message, each permission request
-        answered by KOLONİ (`_permit`), and its events read as `-p`'s were. One that
-        cannot be started asking first - its start, ping or session refused, another
-        protocol, or no answer - is stopped, never run with leave for everything instead.
-        `denied`: its commands run in its sandbox, kept from these, where this machine
-        has one (slice 105). `resume`: the kept session it goes on in (`_kept_turn`), given all
-        session.create would be; NotResumed where it does not. Its result names its session at
-        protocol 4 (where it can be gone on in), and the window it says it is held to."""
+        """Copilot headless for one turn, started and ended as Codex's app-server is. See
+        `CodexNativeClient._converse`. It is one session that asks before it acts
+        (requestPermission), the prompt as its one message, each permission request answered by
+        KOLONİ (`_permit`), and its events read as `-p`'s were. One that cannot be started asking
+        first - its start, ping or session refused, another protocol, or no answer - is stopped,
+        never run with leave for everything instead. `denied`: its commands run in its sandbox,
+        kept from these, where this machine has one. `resume`: the kept session it goes on in
+        (`_kept_turn`), given all session.create would be; NotResumed where it does not. Its
+        result names its session at protocol 4 (where it can be gone on in), and the window it
+        says it is held to."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -5103,7 +5103,7 @@ class CopilotNativeClient(CodexNativeClient):
                         future.set_result({"error": {"message": "it ended"}})
 
         async def said_quota() -> None:
-            """89l: what is left of its plan, asked of this Copilot once its turn is over (no
+            """What is left of its plan, asked of this Copilot once its turn is over (no
             turn, no other process): QUOTA_SECONDS at most, never the run's failure. Read
             here, `read` having ended at its idle; whose account it is goes unkept.
             shortcut: measured only alone after a ping (1.0.91/1.0.103), not after a turn;
@@ -5125,8 +5125,8 @@ class CopilotNativeClient(CodexNativeClient):
         async def said_version() -> str | None:
             """Why a protocol-3 Copilot is not run natively (None: it may be): only a version
             measured with KOLONİ is - its program may have been replaced since
-            `cli_surface.checked` asked. The version it says is `_ShellPatches.version`
-            (k-copilot-cd). (`status.get` asked of a live 1.0.105, 20 Nov 2026.)"""
+            `cli_surface.checked` asked. The version it says is `_ShellPatches.version`.
+            (`status.get` asked of a live 1.0.105, 20 Nov 2026.)"""
             from app.llm.cli_surface import measured  # (it imports this module)
 
             try:
@@ -5163,10 +5163,10 @@ class CopilotNativeClient(CodexNativeClient):
         deliveries = Deliveries()  # (C2: what is steered into it, till each is settled)
 
         async def steer(text: str) -> Delivery:
-            """89d: `text` into its running work, `mode` "immediate" as its own client sends it
+            """Send `text` into its running work, `mode` "immediate" as its own client sends it
             (measured 27 Nov 2026, 1.0.114: taken in that work; with none, after its turn) -
-            taken where its user.message names the id it answered with before its idle (C2:
-            `steer_asked`). Never an error that ends the run."""
+            taken where its user.message names the id it answered with before its idle
+            (`steer_asked`). Never an error that ends the run."""
             number = next(numbers)
             asked = {"sessionId": session, "prompt": text, "mode": "immediate"}
             request = ask("session.send", asked, number)
@@ -5428,17 +5428,17 @@ class CopilotNativeClient(CodexNativeClient):
         heredocs: "_ShellPatches",
         new_shell: bool,
     ) -> dict:
-        """KOLONİ's answer to a permission request of Copilot's: what `AgentRunner._approve`
-        says, asked as Codex's requests are (`CodexNativeClient._decide`) - a command as its
-        Bash; a file it writes as its Write (the whole file it will hold, so the card is a
-        diff) or, without that, its Edit; a file it reads as its Read (a secret's is a card,
-        slice 88). A call of one of KOLONİ's own tools is let through: those are held to
-        KOLONİ's rules where they run. Anything else is rejected, and that is on record.
-        `heredocs`: where a command is a patch (B-389), its changes, by `use_id`. `new_shell`:
-        it was read to run in a new shell at the project (`_ShellPatches.new_shell`).
-        Protocol 4: a request of kind "hook" is judged as the one its tool would have made
-        (`_from_hook`); one card a call - what follows it for the same call passes unasked only
-        where all it names was answered yes there, and it asks no more of its sandbox."""
+        """KOLONİ's answer to a permission request of Copilot's: what `AgentRunner._approve` says.
+        It is asked as Codex's requests are (`CodexNativeClient._decide`) - a command as its Bash; a
+        file it writes as its Write (the whole file it will hold, so the card is a diff) or, without
+        that, its Edit; a file it reads as its Read (a secret's is a card). A call of one of
+        KOLONİ's own tools is let through: those are held to KOLONİ's rules where they run. Anything
+        else is rejected, and that is on record. `heredocs`: where a command is a patch, its
+        changes, by `use_id`. `new_shell`: it was read to run in a new shell at the project
+        (`_ShellPatches.new_shell`). Protocol 4: a request of kind "hook" is judged as the one its
+        tool would have made (`_from_hook`); one card a call - what follows it for the same call
+        passes unasked only where all it names was answered yes there, and it asks no more of its
+        sandbox."""
         kind = str(request.get("kind"))
         if kind == "mcp" and request.get("serverName") == SERVER:
             return APPROVE_ONCE
@@ -5649,12 +5649,12 @@ class CopilotNativeClient(CodexNativeClient):
         root: Path,
         ours: dict[str, str],
     ) -> tuple[dict | None, bool]:
-        """A permission request of kind "hook" (protocol 4: KOLONİ's preToolUse hook said ask)
-        as the request its tool would have made, for `_permit` to judge; and whether its
-        command runs in a new shell at the project - KOLONİ's own prefix on it, taken off
-        (`_at_root`), the one word for that. None: one let through once with no card - a tool
-        that only says what it is about to do, or reads or ends a shell it started, or one of
-        KOLONİ's own. Any other stays a hook's request: declined, on record."""
+        """A permission request of kind "hook" as the request its tool would have made, for
+        `_permit` to judge. A hook request is protocol 4's: KOLONİ's preToolUse hook said ask. It
+        also says whether its command runs in a new shell at the project - KOLONİ's own prefix on
+        it, taken off (`_at_root`), the one word for that. None: one let through once with no
+        card - a tool that only says what it is about to do, or reads or ends a shell it started,
+        or one of KOLONİ's own. Any other stays a hook's request: declined, on record."""
         name, args = request.get("toolName"), request.get("toolArgs")
         call = str(request.get("toolCallId") or "")
         if (
