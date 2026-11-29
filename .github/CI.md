@@ -71,7 +71,7 @@ noted decision is in the decision log (C3), the settings are kept (C4), the data
 migration head, whole, with the copy the migration made (C5), and the new app's log has no `Traceback`
 or `ImportError` (C6). The step before it rehearses the commit against itself
 (`pytest -m rehearsal tests/test_upgrade_rehearsal.py`; the marker keeps it out of every other pytest
-run). A failure keeps the apps' logs and `seed.json` as the artifact `upgrade-rehearsal`. Linux only: the
+run). A failure (or a cut-off by the time limit) keeps the apps' logs and `seed.json` as the artifact `upgrade-rehearsal` for the rehearsal itself; the self-test's log tails are in its failure text. The old release runs on today's environment, so a dependency bump the old release cannot start on turns the job red for a reason that is not the upgrade (the run prints `NOTE pins differ`); look at that before making the job a required check. Linux only: the
 developer's own run covers Windows (`python scripts/upgrade_rehearsal.py`, or `--from <tag>` for a user who
 skipped releases). It does not rehearse the downgrade or the page. It holds no merge until it is made a
 required check on `main` (Settings → Branches), which is the maintainer's call.

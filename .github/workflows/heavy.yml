@@ -152,7 +152,7 @@ jobs:
       - name: The rehearsal from the last release
         run: TMPDIR="$RUNNER_TEMP" .venv/bin/python scripts/upgrade_rehearsal.py --keep
       - name: Keep the rehearsal's logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: upgrade-rehearsal

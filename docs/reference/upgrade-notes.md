@@ -11,9 +11,6 @@
    script's included; the copies it makes at the first start of a day (`daily-…`, the last three)
    are apart from those.
 
-Each release is rehearsed before it is published: the previous release runs with sample data, then the new one
-opens that data, and its old chat, a task's story and a new decision must come through.
-
 If something goes wrong, the copies in `runtime/data/backups/` are whole databases. Stop KOLONİ before you
 put one back in place of `runtime/data/koloni.db`.
 
