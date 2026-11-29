@@ -1,6 +1,6 @@
 """K-buyuk-proje, first slice: the project map - the parts of a project found by their marker
-files, each with its language, file count, AGENTS.md and a guessed test command; what a copy of a
-big project leaves out; the user's test commands; and the map in the Lead's brief."""
+files, each with its language, file count and AGENTS.md (no test command guessed: slice 3b); what a
+copy of a big project leaves out; the user's test commands; and the map in the Lead's brief."""
 
 import asyncio
 import json
@@ -55,33 +55,12 @@ def _git(folder: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
 
 
-def test_a_monorepos_parts_with_their_languages_counts_and_test_guesses(tmp_path):
+def test_a_monorepos_parts_with_their_languages_and_counts(tmp_path):
     found = project_map.scan(str(monorepo(tmp_path / "repo")))
     assert found["parts"] == [
-        {
-            "path": "core/",
-            "language": "Python",
-            "files": 4,
-            "more": False,
-            "agents_md": True,
-            "guess": f"{Path('..', '.venv', PYTHON)} -m pytest",
-        },
-        {
-            "path": "site/",
-            "language": "JavaScript",
-            "files": 2,
-            "more": False,
-            "agents_md": False,
-            "guess": None,
-        },
-        {
-            "path": "web/",
-            "language": "TypeScript",
-            "files": 3,
-            "more": False,
-            "agents_md": False,
-            "guess": "npm test",
-        },
+        {"path": "core/", "language": "Python", "files": 4, "more": False, "agents_md": True},
+        {"path": "site/", "language": "JavaScript", "files": 2, "more": False, "agents_md": False},
+        {"path": "web/", "language": "TypeScript", "files": 3, "more": False, "agents_md": False},
     ]
     assert (found["git"], found["big"], found["partial"], found["not_copied"]) == (
         False,
@@ -91,29 +70,14 @@ def test_a_monorepos_parts_with_their_languages_counts_and_test_guesses(tmp_path
     )
 
 
-def test_a_part_uses_its_own_venv_and_pytest_said_in_its_config(tmp_path):
-    root = _put(
-        tmp_path / "repo",
-        {
-            f".venv/{PYTHON.as_posix()}": "",
-            f"lib/.venv/{PYTHON.as_posix()}": "",
-            "lib/setup.py": "",
-            "lib/setup.cfg": "[tool:pytest]\n",
-            "other/requirements.txt": "",
-        },
-    )
-    parts = {part["path"]: part["guess"] for part in project_map.scan(str(root))["parts"]}
-    assert parts == {"lib/": f"{Path('.venv', PYTHON)} -m pytest", "other/": None}
-
-
 def test_a_single_project_is_one_part_at_its_root_and_no_brief(tmp_path):
     root = _put(
         tmp_path / "one",
         {"pyproject.toml": "[project]\n", "src/x.py": "", "Cargo.toml": "", "go.mod": ""},
     )
     found = project_map.edited(project_map.scan(str(root)), {})
-    assert [(p["path"], p["language"], p["guess"]) for p in found["parts"]] == [
-        ("./", "Python, Rust, Go", "cargo test")
+    assert [(p["path"], p["language"], p["test"]) for p in found["parts"]] == [
+        ("./", "Python, Rust, Go", None)
     ]
     assert project_map.brief(found) is None
     assert (
@@ -127,9 +91,9 @@ def test_the_brief_holds_the_map_quoted_and_capped(tmp_path, monkeypatch):
     found = project_map.edited(project_map.scan(str(root)), {"site/": 'npm run "x"'})
     told = project_map.brief(found)
     assert told is not None and told.startswith("The project's parts")
-    assert '- "core/": Python, 4 files, test: "' in told and "has AGENTS.md" in told
+    assert '- "core/": Python, 4 files, test: none known, has AGENTS.md' in told
     assert '- "site/": JavaScript, 2 files, test: "npm run \\"x\\"", no AGENTS.md' in told
-    assert '- "web/": TypeScript, 3 files, test: "npm test", no AGENTS.md' in told
+    assert '- "web/": TypeScript, 3 files, test: none known, no AGENTS.md' in told
     no_test = project_map.brief(project_map.edited(project_map.scan(str(root)), {"web/": ""}))
     assert no_test is not None and '- "web/": TypeScript, 3 files, test: none, no' in no_test
     # One part that is not the project's own folder is a map too.
@@ -222,7 +186,7 @@ def test_a_secret_file_is_never_read(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "read_bytes", lambda path: read.append(path.name) or real(path))
     found = project_map.scan(str(root))
     assert [p["path"] for p in found["parts"]] == ["app/", "web/"]  # (not in .ssh/)
-    assert ".env" not in read and "secrets.json" not in read and read.count("pyproject.toml") == 1
+    assert read == []  # (slice 3b: no marker file is opened - none is read for a test command)
 
 
 def test_a_changed_marker_makes_the_map_again_and_else_it_is_kept(tmp_path):
@@ -232,7 +196,7 @@ def test_a_changed_marker_makes_the_map_again_and_else_it_is_kept(tmp_path):
     (root / "web" / "package.json").write_text(json.dumps({"scripts": {"test": "jest"}}))
     os.utime(root / "web" / "package.json", ns=(1, 1))  # (a new mtime, however fast the disk)
     second = project_map.scan(str(root))
-    assert second is not first and second["parts"][1]["guess"] == "npm test"
+    assert second is not first
     _put(root, {"cli/Cargo.toml": ""})
     assert [p["path"] for p in project_map.scan(str(root))["parts"]] == ["api/", "cli/", "web/"]
 
@@ -258,7 +222,7 @@ def test_the_users_test_command_is_saved_from_the_page_only_and_survives_a_refre
     url = f"/api/projects/{pid}/map/test"
     shown = client.get(f"/api/projects/{pid}/map")
     assert shown.status_code == 200, shown.text
-    assert [p["test"] for p in shown.json()["parts"]][1:] == [None, "npm test"]
+    assert [p["test"] for p in shown.json()["parts"]] == [None, None, None]  # (none guessed)
     put = {"path": "site/", "command": "  npm run check  "}
     assert client.put(url, json=put).status_code == 403
     assert client.put(url, json={"path": "nope/", "command": "x"}, headers=OWN).status_code == 422
@@ -268,15 +232,15 @@ def test_the_users_test_command_is_saved_from_the_page_only_and_survives_a_refre
         )
     saved = client.put(url, json=put, headers=OWN).json()
     site = saved["parts"][1]
-    assert (site["test"], site["guess"], site["edited"]) == ("npm run check", None, True)
+    assert (site["test"], site["edited"]) == ("npm run check", True)
     again = client.post(f"/api/projects/{pid}/map/refresh").json()["parts"][1]
     assert (again["test"], again["edited"]) == ("npm run check", True)
-    # Empty: no test, over the guess. Reset: the guess again.
+    # Empty: no test. Removed: none of the user's again - the Orchestrator names it.
     web = client.put(url, json={"path": "web/", "command": ""}, headers=OWN).json()["parts"][2]
-    assert (web["test"], web["guess"], web["edited"]) == (None, "npm test", True)
+    assert (web["test"], web["edited"]) == (None, True)
     assert client.delete(url, params={"path": "web/"}).status_code == 403
     web = client.delete(url, params={"path": "web/"}, headers=OWN).json()["parts"][2]
-    assert (web["test"], web["edited"]) == ("npm test", False)
+    assert (web["test"], web["edited"]) == (None, False)
     # A part gone from the map keeps what the user set: it can still be changed and reset.
     shutil.rmtree(root / "site")
     assert client.post(f"/api/projects/{pid}/map/refresh").json()["parts"][1]["path"] == "web/"

@@ -572,7 +572,7 @@ def test_a_saved_commands_pass_by_exit_code_alone_holds_the_nights_push(
     def saved_then_judged(client):
         with client.app.state.session_factory() as session:
             for project in session.scalars(select(Project)):
-                project.tests_found = {".": {"command": command, "from": "guess", "at": "x"}}
+                project.tests_found = {".": {"command": command, "from": "orchestrator", "at": "x"}}
             session.commit()
         judged_by(answer("yes", PUSH_IT["detail"]))(client)
 

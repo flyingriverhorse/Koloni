@@ -21,14 +21,15 @@ Only what needs your attention after an update; everything else is in the [Chang
 ### 0.1.11
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
-None deletes anything of yours: 0200 and 0201 move thirty-two settings from each project to the app, as below.
+None deletes anything of yours: 0200 and 0202 move thirty-two settings from each project to the app, as below.
 
 | Migration | What it does to your data |
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
 | 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
-| 0201 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
+| 0201 | KOLONİ no longer guesses a test command: each project's guessed or looked-up test command stays where it was kept, as KOLONİ's own (never yours); a root command you said **Always** to on its card becomes your own on the project map, where you set none there; the Fast-tier model's look for one is dropped. Going back gives that look back empty and leaves the commands as they are now. |
+| 0202 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
 
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When

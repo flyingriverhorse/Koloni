@@ -115,43 +115,32 @@ def needs_tests(paths: Iterable[str]) -> bool:
 
 
 class TestRun(NamedTuple):
-    """A test command, the folder it runs in (project-relative POSIX, "." the root), and whether
-    it runs as the user's own - their command, or one KOLONİ saved that an Always rule covers
-    (else on a card below Full auto: KOLONİ's guess, or a saved one no rule covers); and whether
-    KOLONİ saved it (`Project.tests_found`: no guess any more, said so)."""
+    """A test command, the folder it runs in (project-relative POSIX, "." the root), and whose it
+    is: the user's own (`yours`: their command on the map, or an approved CI line, `ci`) - else
+    one the Orchestrator named (`Project.tests_found`, slice 3b: KOLONİ guesses none), on a card
+    below Full auto."""
 
     command: str
     cwd: str
     yours: bool
-    saved: bool = False
     # S8: a line of the project's CI workflows the user approved (said "from CI").
     ci: bool = False
-
-    @property
-    def guessed(self) -> bool:
-        return not (self.yours or self.saved)
 
 
 def root_off(project: Project) -> bool:
     """Whether the user set the whole project's test command to none on the map ("" at its
-    root): no guess, nor a saved one, stands in for it (0.1.7 round 2)."""
+    root): no named one stands in for it (0.1.7 round 2)."""
     return (project.test_commands or {}).get(project_map.ROOT) == ""
 
 
 def test_runs(project: Project, found: dict | None) -> list[TestRun]:
-    """The project's whole test command(s): each part's test of its map (the user's, or the map's
-    guess); else the guess from its files - not where the user said the root has none; else
-    none."""
+    """The user's own test command(s): each part's test the user set on its map ("" none)."""
     parts = project_map.edited(found, project.test_commands or {})["parts"] if found else []
-    runs = [
-        TestRun(
-            part["test"], part["path"].removeprefix("./").rstrip("/") or ".", bool(part["edited"])
-        )
+    return [
+        TestRun(part["test"], part["path"].removeprefix("./").rstrip("/") or ".", True)
         for part in parts
         if part["test"]
     ]
-    guess = None if runs or root_off(project) else finish_tests.command_of(project.root_path, None)
-    return runs or ([TestRun(guess, ".", False)] if guess else [])
 
 
 class Change(NamedTuple):
@@ -1067,7 +1056,6 @@ class Row(TypedDict):
     state: str
     text: str
     command: str | None
-    guessed: bool
     started_at: str | None
     # S1b: what its runner's summary counted ({"passed", "failed", "skipped", "unit"}); None:
     # no count known (never made up).
@@ -1090,13 +1078,13 @@ class Row(TypedDict):
 
 ICONS = {"passed": "✓ ", "failed": "✗ ", "running": "… "}
 
-PASSED_ROW = "Tests passed: {command}{guessed} - {summary}"
+PASSED_ROW = "Tests passed: {command}{ci} - {summary}"
 # A runner KOLONİ reads no count of (an `npm test` that prints none): its exit code alone, said.
-BY_CODE = "Tests passed (by exit code, no count): {command}{guessed}"
+BY_CODE = "Tests passed (by exit code, no count): {command}{ci}"
 SKIPPED_ONLY = "Tests skipped only: {command} - {summary}"
 # A test line whose exit is not the tests' (`ledger.read_test`: `| tail -1`, `|| true`).
 NO_VERDICT = "Tests gave no verdict: {command} masks its exit"
-FAILED_ROW = "Tests failed: {command}{guessed} - {summary}"
+FAILED_ROW = "Tests failed: {command}{ci} - {summary}"
 RAN_NONE = "Tests ran none: {command} collected no test"
 TIMED_OUT = "Tests timed out after {minutes} min: {command}"
 # A turn the user watches waits at most so long for them (S1, until they can run on in the
@@ -1168,7 +1156,6 @@ def row(
     state: str,
     text: str,
     command: str | None = None,
-    guessed: bool = False,
     reason: "Reason | None" = None,
 ) -> Row:
     made: Row = {
@@ -1176,7 +1163,6 @@ def row(
         "state": state,
         "text": text,
         "command": command,
-        "guessed": guessed,
         "started_at": None,
         "counts": None,
     }
@@ -1277,16 +1263,16 @@ def tests_row(
     record's status (None: none - it never started); `seconds`: the wait it was given, and
     `longest` the app's longest command (0.1.8): given that long, it timed out; given less, it
     was not waited for. Its output is read with its colours off (`commands.plain`: CL-316). A
-    saved command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
+    named command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
     a test that ran says so (`test_found.unread`): its checks are not complete."""
     output = plain(output)
-    guessed = " (guessed)" if run.guessed else " (from CI)" if run.ci else ""
+    ci = " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
     own, counts = run.yours or run.ci, found._asdict() if found else None
-    unread = "" if own or not run.saved else test_found.unread(counts)
+    unread = "" if own else test_found.unread(counts)
 
     def made(state: str, text: str) -> Row:
-        return {**row("tests", state, text, run.command, run.guessed), "counts": counts, "own": own}
+        return {**row("tests", state, text, run.command), "counts": counts, "own": own}
 
     if (
         ended in (None, "failed_to_start")
@@ -1312,16 +1298,14 @@ def tests_row(
     if code != 0 or counted:
         return made(
             "failed",
-            FAILED_ROW.format(
-                command=run.command, guessed=guessed, summary=summary or f"exit {code}"
-            ),
+            FAILED_ROW.format(command=run.command, ci=ci, summary=summary or f"exit {code}"),
         )
     if (skipped := _skipped_only(output, found)) is not None:
         return made("not_run", SKIPPED_ONLY.format(command=run.command, summary=skipped))
     passed = (
-        PASSED_ROW.format(command=run.command, guessed=guessed, summary=summary)
+        PASSED_ROW.format(command=run.command, ci=ci, summary=summary)
         if summary
-        else BY_CODE.format(command=run.command, guessed=guessed)
+        else BY_CODE.format(command=run.command, ci=ci)
     )
     return made("passed", passed + unread)
 
@@ -1484,9 +1468,7 @@ def settle_running(session: Session) -> None:
         select(Message).where(Message.role == "checked", Message.content.contains(ICONS["running"]))
     ):
         rows = [
-            row("tests", "not_run", RESTARTED, one["command"], one["guessed"])
-            if one["state"] == "running"
-            else one
+            row("tests", "not_run", RESTARTED, one["command"]) if one["state"] == "running" else one
             for one in (note.blocks or {}).get("rows", [])
         ]
         note.blocks, note.content = {**(note.blocks or {}), "rows": rows}, checked_text(rows)

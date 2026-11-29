@@ -5,7 +5,6 @@ to the Orchestrator as a fix round - the project's Fix rounds, one count with fa
 the tests run and the Reviewer looks again until MERGE or the cap. A fake model per role."""
 
 import json
-import sys
 
 import pytest
 
@@ -978,12 +977,10 @@ def test_the_reviewer_runs_a_read_and_the_approved_tests_and_nothing_else_never_
     assert "run_skill_script" not in offered_to(model, "Reviewer")
 
 
-def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_approved_ci(
-    client, project_dir
-):
-    """Decision 6's sources, each in its folder: a part's own test, a save an Always rule covers
-    (not one none covers), a CI line approved while its workflows stand (not one not plain) - and
-    a line that is not plain is never named for the Reviewer to run."""
+def test_the_reviewers_approved_tests_are_the_users_and_approved_ci(client, project_dir):
+    """Decision 6's sources, each in its folder: a part's own test, a CI line approved while its
+    workflows stand (not one not plain) - never a line the Orchestrator named (slice 3a) - and a
+    line that is not plain is never named for the Reviewer to run."""
     from types import SimpleNamespace
 
     from app.checked import ci_commands
@@ -1001,13 +998,8 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
         project.check_command = None
         project.test_commands = {"web/": "npm test", "./": ""}
         project.tests_found = {
-            "api": {"command": "pytest -q", "always": True},
-            "lib": {"command": "cargo test"},
-            # (a share's or a device's, as an older version kept one: passed over)
-            "\\\\.\\C:\\far" if sys.platform == "win32" else "//far/s/x": {
-                "command": "pytest -q",
-                "always": True,
-            },
+            "api": {"command": "pytest -q", "from": "orchestrator", "at": "x"},
+            "lib": {"command": "cargo test", "from": "orchestrator", "at": "x"},
         }
         project.ci_commands = {
             "approved": {"hash": ci_commands.fingerprint(project_dir), "commands": [lint, chained]}
@@ -1016,7 +1008,6 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
     runner, ctx = client.app.state.runner, SimpleNamespace(cid=cid, run_id="none")
     assert client.portal.call(runner._approved_tests, ctx) == [
         ("npm test", "web"),
-        ("pytest -q", "api"),
         ("ruff check .", "."),
     ]
 
@@ -1027,13 +1018,13 @@ def test_the_reviewers_approved_tests_are_the_users_saves_under_always_and_appro
         except ToolError as refused:
             return str(refused)
 
-    assert runs("npm test", "web") is True and runs("pytest -q", "api") is True
+    assert runs("npm test", "web") is True
     assert runs("ruff check .") is True and runs("git diff") is True
     refused = runs("npm test")  # (not in its part's folder)
     assert refused.startswith("npm test is not available"), refused
-    assert '"pytest -q" in api' in refused and "cargo test" not in refused
+    assert '"npm test" in web' in refused and "pytest -q" not in refused
     assert "npm ci" not in refused  # (not plain: it would be refused again)
-    assert runs("cargo test", "lib").startswith("cargo test is not available")
+    assert runs("pytest -q", "api").startswith("pytest -q is not available")
     # (a read `CommandRunner.run` asks at every level - in a standing or a secret folder: refused)
     asked = "is not available: KOLONİ's Reviewer is never asked about (it names"
     assert runs("cat rules.md", ".koloni").startswith(f"cat rules.md {asked} .koloni")

@@ -187,7 +187,7 @@ def test_slice_2_data_is_carried_onto_lead_agents(tmp_path):
             conn.execute(f"SELECT agent_id FROM {table}").fetchone()[0]
             for table in ("tool_calls", "commands", "file_changes")
         ]
-        # (0.1.11: when a sub-agent asks and its limits are the app's - 0200 and 0201 took the
+        # (0.1.11: when a sub-agent asks and its limits are the app's - 0200 and 0202 took the
         # chat's own copies; the app's row has the defaults)
         spawn = conn.execute(
             "SELECT spawn_max_depth, spawn_max_agents FROM app_settings"

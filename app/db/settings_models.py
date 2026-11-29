@@ -1,6 +1,6 @@
 """The settings every project and chat shares (Settings in one place, slices 2 and 3): one row,
 id 1, beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
-`JudgeAllowed`). Migrations 0200 and 0201 made the row from the projects' own values: where they
+`JudgeAllowed`). Migrations 0200 and 0202 made the row from the projects' own values: where they
 differed, `merged` says what was kept and each project's value before."""
 
 from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
@@ -90,7 +90,7 @@ class AppSettings(Base):
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
-    # before}}} - read only by going back (0200's to 0199, 0201's to 0200), which gives each
+    # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
     # project its own.
     merged: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
 

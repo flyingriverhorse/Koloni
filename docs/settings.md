@@ -119,7 +119,7 @@ When you're asked, each by its job (0.1.10: eleven became seven, and no setting 
 Moved to The app in 0.1.11: **How agents work** and **When you're asked** - one set for every project
 ([below](#how-agents-work)). Moved to the Project page in 0.1.11, with the same values: **New chats start with** (New chats' teams, Other folders),
 **Runs without asking**, **Run commands on** (This machine / Docker container, Image, Allow network access),
-**Secret variables commands may see**, **Found by KOLONİ**, **Measure command**, **How a team's finished branch
+**Secret variables commands may see**, **Named by the Orchestrator** (Found by KOLONİ before 0.1.11), **Measure command**, **How a team's finished branch
 reaches yours**, **Also look in the memory of**, and all of This folder (the project map, the folder's rules,
 Delete project, and what the folder's settings ask).
 
@@ -127,7 +127,7 @@ Delete project, and what the folder's settings ask).
 
 Its sentence says what runs after a change, how far failing work goes back, and whether the work is offered as a
 git commit. **Check by kind of work** is under **More**; what runs before a sub-agent's work is added is said in
-sight. **Found by KOLONİ**, **Measure command** and **How a team's finished branch reaches yours** are on the
+sight. **Named by the Orchestrator**, **Measure command** and **How a team's finished branch reaches yours** are on the
 [Project page](use/project-page.md#tests-and-git).
 
 #### After a turn that changed code { #checks-and-git }

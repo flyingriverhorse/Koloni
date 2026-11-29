@@ -26,8 +26,8 @@ from tests.test_take_in_scenarios import needs_git
 NONE = {"review": None, "gone_tests": [], "loosened": [], "halted": None}
 
 
-def row(kind, state, text, command=None, guessed=False):
-    return proof.row(kind, state, text, command, guessed)
+def row(kind, state, text, command=None):
+    return proof.row(kind, state, text, command)
 
 
 COUNTS = {"passed": 3, "failed": 0, "skipped": 0, "unit": "tests"}
@@ -54,7 +54,6 @@ TIMED_OUT = row("tests", "timed_out", "Tests timed out after 10 min: npm test", 
         ([PASSED], None, {"gone_tests": ["t.py"]}, RED),
         ([PASSED], None, {"loosened": ["t.py"]}, RED),
         ([PASSED, row("style", "failed", "ruff: 2 problems")], None, {}, RED),
-        ([row("tests", "passed", "x", "python check.py", True)], None, {}, NOT_COMPLETE),  # guessed
         ([row("tests", "not_run", "Tests not run: …", "pytest")], None, {}, NOT_COMPLETE),
         ([PASSED, row("tests", "not_run", "Tests not run: …", "npm test")], None, {}, NOT_COMPLETE),
         ([PASSED, row("tests", "running", "Full tests running: pytest")], None, {}, NOT_COMPLETE),
@@ -66,8 +65,6 @@ TIMED_OUT = row("tests", "timed_out", "Tests timed out after 10 min: npm test", 
         ([OWN], None, {}, GREEN),  # the user's own: its exit code is enough
         ([PASSED, BY_CODE], None, {}, NOT_COMPLETE),  # every passed line, not any
         ([PASSED, OWN], None, {}, GREEN),
-        # (a guess beside it)
-        ([OWN, row("tests", "passed", "x", "python check.py", True)], None, {}, GREEN),
         ([{**PASSED, "own": False}], None, {}, GREEN),  # counted: whose it is does not matter
         # (a row with no word of whose it is - `proof.row`'s own, one from before - reads as before)
         ([UNCOUNTED], None, {}, GREEN),
@@ -101,7 +98,7 @@ UNREAD = (test_found.NO_COUNT, test_found.RAN_NONE_COUNTED)
     ("command", "output", "sentence"), ZERO, ids=["phpunit", "dotnet", "pytest", "no_summary"]
 )
 def test_a_count_of_no_test_that_ran_is_no_count(command, output, sentence):
-    saved = proof.tests_row(proof.TestRun(command, ".", False, True), 0, output, "exited", "")
+    saved = proof.tests_row(proof.TestRun(command, ".", False), 0, output, "exited", "")
     assert saved["state"] == "passed" and saved["text"].endswith(sentence), saved
     assert sum(one in saved["text"] for one in UNREAD) == 1, saved  # (one sentence, never both)
     assert verdict([saved], None, **NONE) == NOT_COMPLETE, saved
@@ -120,7 +117,7 @@ def test_a_line_said_anew_keeps_which_of_the_two_sentences_it_ended_with():
 
 def test_a_saved_commands_counted_pass_is_green():
     made = proof.tests_row(
-        proof.TestRun("pytest", ".", False, True), 0, "3 passed in 0.1s\n", "exited", ""
+        proof.TestRun("pytest", ".", False), 0, "3 passed in 0.1s\n", "exited", ""
     )
     assert not any(one in made["text"] for one in UNREAD) and verdict([made], None, **NONE) == GREEN
 

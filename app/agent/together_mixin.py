@@ -2,7 +2,7 @@
 two or more of its agents left waiting - each in its own working copy, on its Take in card or kept
 for the user - also works together. Their changes go into a temporary copy of the project in the
 order it gives (`together.tried`), the project's own test commands run there as run_checks runs them
-(the user's, or the one KOLONİ saved: never a guess), one check of the turn's at a time
+(the user's, or the one the Orchestrator named), one check of the turn's at a time
 (`_readying`) and one run of KOLONİ's at a time on the machine (`_run_tests`' slot), and the copy
 is removed whatever happens - a failure, the turn's Stop. Nothing of the project or of an agent's
 copy is written. `TogetherMixin`, offered and called beside the Orchestrator's other tools
@@ -36,8 +36,7 @@ from app.agent.proof_mixin import TESTS_TAIL_CHARS, Proof
 from app.agent.words import AGENT_TERMINAL, TESTS_TAIL_LINES
 from app.checked import checks_now, failures, proof, test_found
 from app.checked.proof import Row, TestRun
-from app.db.models import Agent, Conversation, Merge, Project
-from app.shell.commands import rules_here
+from app.db.models import Agent, Merge, Project
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -265,7 +264,7 @@ class TogetherMixin:
                     row, output = await self._run_tests(ctx, run, how, held, None)
                 else:
                     why = proof.NOT_RUN.format(why=how)
-                    row, output = proof.row("tests", "not_run", why, run.command, run.guessed), ""
+                    row, output = proof.row("tests", "not_run", why, run.command), ""
                 rows.append(row)
                 if row["state"] == "failed":
                     failed.append((run.command, output))
@@ -275,22 +274,18 @@ class TogetherMixin:
 
     async def _together_runs(self: "AgentRunner", ctx: Ctx) -> list[TestRun]:
         """The project's own test commands, as `_runs_found` has them first: the one the user set
-        for each part of the map, else the one KOLONİ saved for that folder - the user's own where
-        an Always rule covers it. Never a guess, nor a model's look, nor the CI's lines."""
+        for each part of the map, else the one kept for that folder (`test_found.saved`) - never the
+        user's own. Not the CI's lines."""
         found = await self._map_made(ctx, ctx.root or "")
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            saved = test_found.saved(project.tests_found, proof.root_off(project))
-            rules = [
-                rule.prefix
-                for rule in session.scalars(rules_here(session.get_one(Conversation, ctx.cid)))
-            ]
-            yours = [run for run in proof.test_runs(project, found) if run.yours]
+            saved = test_found.saved(project.tests_found, proof.root_off(project), found)
+            yours = proof.test_runs(project, found)
         ran = {test_found.folder_key(run.cwd) for run in yours}
         return yours + [
-            TestRun(one["command"], folder, test_found.saved_yours(one, rules), saved=True)
+            TestRun(one["command"], folder, False)
             for folder, one in saved.items()
             if folder not in ran and one.get("command")  # (slice 3a: not a "no tests")
         ]
@@ -298,8 +293,8 @@ class TogetherMixin:
 
 def _has_tests(project: Project) -> bool:
     """Whether the project has a test command of its own on record: one the user set on its map,
-    or one KOLONİ saved (`test_found.saved`) - not where the user said the whole project has
-    none, nor the Orchestrator's "no tests" (slice 3a)."""
+    or one kept with it (`test_found.saved`) - not where the user said the whole
+    project has none, nor its "no tests" (slice 3a)."""
     saved = test_found.saved(project.tests_found, proof.root_off(project))
     return any((project.test_commands or {}).values()) or any(
         one.get("command") for one in saved.values()

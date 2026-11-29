@@ -224,12 +224,10 @@ class ProjectOut(Out):
     teams: list[ChatTeamIn]
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
-    # S1b: the test command(s) KOLONİ saved itself, by folder - {"command", "from", "at"}; and its
-    # one look for one (None: not yet).
+    # Slice 3a: the test command(s) the Orchestrator named, by folder - {"command", "from", "at"}.
     tests_found: dict[str, dict]
-    tests_look: dict | None
     # K-buyuk-proje: the user's own test command by part of the project map ("./" the root part,
-    # "sub/" another; "" their "no test" there) - run before what KOLONİ saved for that folder.
+    # "sub/" another; "" their "no test" there) - run before what the Orchestrator named there.
     test_commands: dict[str, str]
 
     @computed_field
@@ -743,8 +741,6 @@ class CheckedRow(BaseModel):
     text: str
     # The command it ran, or would have; None: none.
     command: str | None
-    # A command KOLONİ guessed from the project's files, not the user's own.
-    guessed: bool
     # When a running row's run started; None: not running.
     started_at: str | None
     # S1b: what its runner's summary counted ({"passed", "failed", "skipped", "unit"}); None: no
@@ -985,8 +981,7 @@ class ProjectPartOut(BaseModel):
     files: int  # at most `project_map.MOST_COUNTED`
     more: bool  # it has more files than that
     agents_md: bool
-    guess: str | None  # KOLONİ's guess at its test command, run in its folder; None: none
-    test: str | None  # the user's where they set one, else the guess
+    test: str | None  # the user's where they set one; None: none
     edited: bool
 
 

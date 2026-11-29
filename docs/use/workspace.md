@@ -102,8 +102,8 @@ agent finished, nothing clashes and the tests it wrote passed. See [Permission l
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
   side for each, or press **Let an agent resolve the conflicts**.
 - **Run the test** runs, on the copy, the tests the agent wrote or changed - only those, each part's test
-  command from the project map narrowed to them. They are its own code: KOLONİ's guess runs them by itself
-  only at Full auto, so at Auto-edit the card waits for this click. One that wrote no test has none to
+  command from the project map narrowed to them. They are its own code: a command the Orchestrator named
+  runs them by itself only at Full auto, so at Auto-edit the card waits for this click. One that wrote no test has none to
   run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
   test." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you

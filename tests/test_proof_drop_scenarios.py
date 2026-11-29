@@ -560,7 +560,7 @@ def test_after_forget_it_a_name_is_held_to_no_count_of_a_forgotten_command(
     # was held to its 48, and an honest turn sent back)
     from tests.test_proof_end_scenarios import OWN
 
-    found = {".": {"command": PYTEST, "from": "guess", "at": "x"}}
+    found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
     client, pid = narrow_turn(make_client, project_dir, found, {f". {PYTEST}": AT_48})
     forgot = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
     assert forgot.status_code == 200, forgot.text

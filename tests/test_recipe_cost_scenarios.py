@@ -15,12 +15,13 @@ import pytest
 from app.agent import review_mixin
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
+from tests.conftest import naming
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_proof_end_scenarios import guess, texts
+from tests.test_proof_end_scenarios import texts
 from tests.test_recipe_proof_scenarios import (
     FAILED,
     PASSED,
@@ -118,12 +119,12 @@ def test_a_folder_recipe_that_leads_nowhere_has_no_count(make_client, project_di
 
 @pytest.mark.no_po  # (the Scout's request would be one more call)
 def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_times(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # The budget (T1: before, 4 agents and 5 calls). KOLONİ's review and its ask for a test are on
     # in this module (conftest): with no Tester, KOLONİ runs the tests; a small change gets no
     # review, the recipe's or KOLONİ's.
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     # (and Take in's check of the Debugger's own test, tests/test_repro.py - 0.1.7; a fourth run
     # would find no script)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
@@ -137,18 +138,18 @@ def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_
     assert len(snap["agents"]) == 3, by_call(snap)  # (the Lead and its two: no helper)
     assert len(model.calls_of["Lead"]) == 3  # (two spawn_agent calls, then the answer)
     rows = texts(snap)
-    assert rows[0] == f"Tests passed: {PYTEST} (guessed) - 4 passed", rows
+    assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
     assert review_mixin.SMALL.format(lines=3, files=2) in rows, rows
     assert row(snap)["status"] == "in"
 
 
 @pytest.mark.no_po
 def test_koloni_s_fix_round_goes_back_to_fix_it_not_to_reproduce_it(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (Before T1's engine change it went back to Reproduce it - whose Debugger would find no new
     # failing test to show, and the work stopped Not checked.)
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     # (and Take in's check of the Debugger's own test - 0.1.7)
     executor = ScriptedExecutor([REPRO, FAILED, PASSED, PASSED])
     lead = [*THIN[:2], spawn("Coder", "fix the failing test", "c1"), text("done")]
@@ -245,11 +246,11 @@ def test_integration_s_fix_round_goes_back_to_its_plan(make_client):
 
 @pytest.mark.no_po
 def test_a_bugfix_with_its_own_test_and_review_steps_gets_no_review_of_kolonis(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (The ready Bugfix before T1, a copy of the user's now: 4 agents, the Lead asked 5 times;
     # the Tester's run passed after the last change and the recipe's Reviewer looked.)
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     # (and Take in's check of the Debugger's own test - 0.1.7)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
     client, model = make_client({**scripts(ran_tests()), "Coder": fixed()}, executor=executor)
@@ -303,13 +304,11 @@ BIG2 = "".join(f"y{i} = {i}\n" for i in range(90))
 
 
 @pytest.mark.no_po
-def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(
-    make_client, project_dir, monkeypatch
-):
+def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(make_client, project_dir):
     from tests.test_proof_review_scenarios import MERGE, reviewers
     from tests.test_recipe_review_once_scenarios import ended
 
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             "Lead": [*THIN, text("done again")],
@@ -330,12 +329,12 @@ def test_a_big_fix_through_bugfix_gets_one_kolonis_reviewer_and_goes_in(
 
 @pytest.mark.no_po
 def test_a_hold_on_the_bugfix_goes_back_to_fix_it_and_its_fix_is_looked_at_once(
-    make_client, project_dir, monkeypatch
+    make_client, project_dir
 ):
     from tests.test_proof_review_scenarios import MERGE, hold, reviewers
     from tests.test_recipe_review_once_scenarios import ended
 
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             "Lead": [*THIN[:2], spawn("Coder", "fix the findings", "c1"), text("done")],
@@ -364,7 +363,7 @@ def test_a_hold_on_the_bugfix_goes_back_to_fix_it_and_its_fix_is_looked_at_once(
 
 @pytest.mark.no_po
 def test_a_steps_suggestions_reach_the_next_step_by_findings_from(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (CL-345: the thin Bugfix's Lead handing the Debugger's findings to Fix it was refused -
     # "left suggestions only - they are the user's": no step's brief carries a step's report on,
@@ -372,7 +371,7 @@ def test_a_steps_suggestions_reach_the_next_step_by_findings_from(
     # next step's role or for none, never another role's)
     from tests.test_spawn import call
 
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     said = (
         "Reproduced: calc(2) crashes.\n\n## Findings\n"
         "- calc.py:2 divides by x with no check for 0 | kind: code | role: Coder | suggestion\n"
@@ -509,11 +508,11 @@ def feature_run(client, project_dir):
 
 @pytest.mark.no_po
 def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (Before T3 the same work opened six: its four reviews at once.) KOLONİ runs the tests; a small
     # change gets no review of KOLONİ's.
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             "Lead": feature_lead(),
@@ -531,18 +530,18 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     assert len(snap["agents"]) == 4, by_call(snap)  # (the Lead and its three: no helper)
     assert len(model.calls_of["Lead"]) == 5  # (three spawn_agent calls, Ask me, the answer)
     rows = texts(snap)
-    assert rows[0] == f"Tests passed: {PYTEST} (guessed) - 4 passed", rows
+    assert rows[0] == f"Tests passed: {PYTEST} - 4 passed", rows
     assert review_mixin.SMALL.format(lines=7, files=2) in rows, rows
     assert row(snap)["status"] == "in"
 
 
 @pytest.mark.no_po
-def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir, monkeypatch):
+def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir):
     # (The UI designer is none of KOLONİ's reviewers: its look keeps KOLONİ's from no change.)
     from tests.test_proof_review_scenarios import MERGE, reviewers
     from tests.test_recipe_review_once_scenarios import ended
 
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, _model = make_client(
         {
             "Lead": [*feature_lead(), text("done again")],
@@ -564,9 +563,9 @@ def test_a_big_feature_still_gets_one_kolonis_reviewer(make_client, project_dir,
 
 @pytest.mark.no_po
 def test_koloni_s_fix_round_sends_the_feature_back_to_build_it_and_its_ui_review_runs_again(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             "Lead": feature_lead(
@@ -651,12 +650,12 @@ def look_run(client, project_dir, mode="full_auto"):
 
 @pytest.mark.no_po
 def test_a_loop_run_out_gets_no_round_again_from_koloni_s_fix_round(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # T3a: the review's loop runs out; KOLONİ's failing tests send the recipe back - Build it and
     # UI review once more, and what UI review finds then is the user's: no round of its loop
     # again (before, the fix round gave it its round back - a third Coder and UI designer here).
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             "Lead": look_lead(
@@ -712,12 +711,12 @@ def test_a_last_reviews_findings_left_are_named_on_the_card_with_fix_the_finding
 
 @pytest.mark.no_po
 def test_upkeep_whose_fix_loop_ran_out_gets_no_fix_round_that_only_tests_again(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (Review of T3a: a fix round keeps the rounds spent, so it would go back to Run the tests and
     # stop before Find and fix the cause - a Tester for nothing. Its fixer's loop back to the tests
     # counts as the recipe's own test-to-fix loop: KOLONİ sends nothing back on top.)
-    guess(monkeypatch, PYTEST)
+    make_client = naming(make_client, project_dir, PYTEST)
     found = "Ran them.\n\n## Findings\n- test_calc fails | kind: code | role: Debugger\n"
     debugged = [step(write("calc.py", "def calc(x):\n    return 1 / x\n")), text("fixed")]
     client, _model = make_client(

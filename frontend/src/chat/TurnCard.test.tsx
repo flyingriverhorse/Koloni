@@ -146,7 +146,6 @@ test('the Checked section stands in the foot under the answer once the turn is o
       state: 'passed' as const,
       text: 'Tests passed: pytest -q - 4 passed',
       command: 'pytest -q',
-      guessed: false,
       started_at: null,
     },
   ]

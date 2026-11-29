@@ -402,11 +402,11 @@ def test_a_step_that_breaks_is_not_complete_and_the_call_returns(
     assert "Tests could not start: the kinds' look broke" in out
 
 
-@pytest.mark.parametrize("own", [False, True], ids=["saved", "yours"])
+@pytest.mark.parametrize("own", [False, True], ids=["named", "yours"])
 def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
     make_client, wait_run, project_dir, own
 ):
-    # (slice 1 of the command gate: a saved command no Always covers whose runner KOLONİ reads no
+    # (slice 1 of the command gate: a command the Orchestrator named whose runner KOLONİ reads no
     # count from - the checks are not complete, and the line says why; the user's own: its exit
     # code is enough)
     from app.db.models import Project
@@ -421,7 +421,7 @@ def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
         root_test(client, pid, "make check")
     else:
         with client.app.state.session_factory() as session:
-            saved = {".": {"command": "make check", "from": "guess", "at": "x"}}
+            saved = {".": {"command": "make check", "from": "orchestrator", "at": "x"}}
             session.get_one(Project, pid).tests_found = saved
             session.commit()
     cid, run_id = begin(client, project_dir)
@@ -671,27 +671,6 @@ def test_asked_with_the_checks_off_leaves_the_end_saying_so(make_client, wait_ru
     assert texts(snap) == ["Not checked: After a change is set to Nothing"] and not executor.started
 
 
-def test_a_guessed_command_while_away_runs_and_is_not_complete(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (The user, 28 Nov: while away KOLONİ runs its guess itself - the pass that guesses it is
-    # never green. Away as a night has it: no look, no adopting (`_away_now`), and no card of the
-    # level's for its test run (`_runs_unasked`, a running night's `away.gone_from`) - a real night:
-    # `test_proof_away_scenarios`.)
-    monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "python check.py")
-    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    monkeypatch.setattr(AgentRunner, "_runs_unasked", lambda _self, _ctx, _run: True)
-    executor = ScriptedExecutor([PASS, PASS])
-    client, _model = make_client(
-        [write("test_a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")  # (a guess's card: none away)
-    snap = wait_run(client, cid, run_id)
-    (out,) = answers(snap)
-    assert out.startswith("CHECKS: not complete\n") and "python check.py (guessed)" in out, out
-    assert executor.started and not [c for c in snap["commands"] if c["status"] == "proposed"]
-
-
 def test_stop_during_an_asked_pass_ends_the_turn(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         [write("test_a.py", "x = 1\n"), asked(), text("never")],
@@ -887,15 +866,13 @@ def test_a_named_command_is_kept_and_run_in_the_same_pass(make_client, wait_run,
 
 
 def test_naming_another_command_says_the_change(make_client, wait_run, project_dir):
-    # (it replaces what was kept - and an Always on the old line goes with it: never the new one's)
+    # (it replaces what was kept)
     new = f"{PYTEST} tests"
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
         [write("a.py", "x = 1\n"), named([{"command": new}]), text("done")], executor=executor
     )
-    saved(
-        client, project_dir, {".": {"command": PYTEST, "from": "guess", "at": "x", "always": True}}
-    )
+    saved(client, project_dir, {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}})
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (out,) = answers(snap)
@@ -948,16 +925,16 @@ def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
 def test_no_tests_does_not_put_aside_a_command_kept_for_the_root(
     make_client, wait_run, project_dir
 ):
-    # (review: `tests=[]` over a root command kept with Always, beside a part's - both stopped,
-    # and the turn ended green on nothing)
+    # (review: `tests=[]` over a root command kept, beside a part's - both stopped, and the turn
+    # ended green on nothing)
     (project_dir / "web").mkdir()
     executor = ScriptedExecutor([PASS] * 4)
     client, _model = make_client(
         [write("a.py", "x = 1\n"), named([]), text("done")], executor=executor
     )
     kept = {
-        ".": {"command": PYTEST, "from": "guess", "at": "x", "always": True},
-        "web": {"command": "npm test", "from": "guess", "at": "x"},
+        ".": {"command": PYTEST, "from": "orchestrator", "at": "x"},
+        "web": {"command": "npm test", "from": "orchestrator", "at": "x"},
     }
     saved(client, project_dir, kept)
     cid, run_id = begin(client, project_dir)
@@ -971,8 +948,8 @@ def test_no_tests_does_not_put_aside_a_command_kept_for_the_root(
 def test_a_part_that_passes_beside_a_root_said_to_have_no_tests_is_not_green(
     make_client, wait_run, project_dir
 ):
-    # (review: the Orchestrator's "no tests" at the root, a part's guess run and passed - green on
-    # the part alone. Now said, and not complete.)
+    # (review: the Orchestrator's "no tests" at the root, a part's command run and passed - green
+    # on the part alone. Now said, and not complete.)
     (project_dir / "web").mkdir()
     (project_dir / "web" / "package.json").write_text(
         '{"scripts": {"test": "vitest run"}}', "utf-8"
@@ -981,7 +958,10 @@ def test_a_part_that_passes_beside_a_root_said_to_have_no_tests_is_not_green(
         [write("web/a.js", "x\n"), asked("k1"), text("done")],
         executor=ScriptedExecutor([PASS] * 3),
     )
-    saved(client, project_dir, {".": {"command": "", "from": "orchestrator", "at": "x"}})
+    web = {"command": "npm test", "from": "orchestrator", "at": "x"}
+    saved(
+        client, project_dir, {".": {"command": "", "from": "orchestrator", "at": "x"}, "web": web}
+    )
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (out,) = answers(snap)

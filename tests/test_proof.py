@@ -98,26 +98,25 @@ def _project(root, tests=None):
     return SimpleNamespace(root_path=str(root), test_commands=tests or {})
 
 
-def _map(*parts):
-    return {"parts": [{"path": path, "guess": guess} for path, guess in parts]}
+def _map(*paths):
+    return {"parts": [{"path": path} for path in paths]}
 
 
-def test_test_runs_take_each_parts_then_the_guess(tmp_path):
+def test_test_runs_are_each_parts_command_of_the_users(tmp_path):
     # (0.1.7: no command of the project's beside its parts' - Test before adding is gone; the
-    # whole project's is the root part's, the map has it even with no project file there)
+    # whole project's is the root part's, the map has it even with no project file there.
+    # Slice 3b: none guessed - a part with no command of the user's runs none here)
     assert proof.test_runs(_project(tmp_path, tests={"./": "make check"}), _map()) == [
         proof.TestRun("make check", ".", True)
     ]
-    assert proof.test_runs(
-        _project(tmp_path, tests={"web/": "npm test"}), _map(("./", "pytest"), ("web/", None))
-    ) == [proof.TestRun("pytest", ".", False), proof.TestRun("npm test", "web", True)]
-    # (the user's "no test" for a part: none run there)
-    assert proof.test_runs(_project(tmp_path, tests={"./": ""}), _map(("./", "pytest"))) == []
-    assert proof.test_runs(_project(tmp_path), None) == []
-    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
-    assert proof.test_runs(_project(tmp_path), None) == [
-        proof.TestRun("python -m pytest -q", ".", False)
+    assert proof.test_runs(_project(tmp_path, tests={"web/": "npm test"}), _map("./", "web/")) == [
+        proof.TestRun("npm test", "web", True)
     ]
+    # (the user's "no test" for a part: none run there)
+    assert proof.test_runs(_project(tmp_path, tests={"./": ""}), _map("./")) == []
+    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    assert proof.test_runs(_project(tmp_path), _map("./")) == []
+    assert proof.test_runs(_project(tmp_path), None) == []
 
 
 RUN = proof.TestRun("pytest -q", ".", True)
@@ -171,7 +170,7 @@ def test_tests_row_states():
     passed = proof.tests_row(RUN, 0, "....\n===== 4 passed in 0.1s =====\n", "exited", "")
     assert passed["state"] == "passed" and passed["kind"] == "tests"
     assert passed["text"] == "Tests passed: pytest -q - 4 passed in 0.1s"
-    assert passed["command"] == "pytest -q" and passed["guessed"] is False
+    assert passed["command"] == "pytest -q" and "guessed" not in passed
     failed = proof.tests_row(RUN, 0, "x\n1 failed, 3 passed\n", "exited", "")
     assert failed["state"] == "failed" and failed["text"] == (
         "Tests failed: pytest -q - 1 failed, 3 passed"
@@ -193,8 +192,8 @@ def test_tests_row_states():
     assert waited["state"] == "timed_out" and waited["text"].startswith(
         "Tests not waited for: still running at 2:00"
     )
-    guessed = proof.tests_row(proof.TestRun("npm test", ".", False), 0, "5 passed", "exited", "")
-    assert guessed["text"] == "Tests passed: npm test (guessed) - 5 passed" and guessed["guessed"]
+    named = proof.tests_row(proof.TestRun("npm test", ".", False), 0, "5 passed", "exited", "")
+    assert named["text"] == "Tests passed: npm test - 5 passed" and named["own"] is False
     missing = proof.tests_row(RUN, 1, "bash: pytest: command not found", "exited", "")
     assert (missing["state"], missing["text"]) == (
         "not_run",
@@ -804,18 +803,20 @@ def test_only_skipped_is_not_a_pass():
 
 
 def test_an_exit_0_with_no_runner_count_passes_by_exit_code_and_says_so():
+    from app.checked import test_found
+
     made = proof.tests_row(
         proof.TestRun("npm test", ".", False), 0, "> node t.js\nall good\n", "exited", ""
     )
     assert (made["state"], made["text"]) == (
         "passed",
-        "Tests passed (by exit code, no count): npm test (guessed)",
+        "Tests passed (by exit code, no count): npm test" + test_found.NO_COUNT,
     )
 
 
 @pytest.mark.parametrize(
     "run",
-    [proof.TestRun("make check", ".", True), proof.TestRun("make check", ".", False, False, True)],
+    [proof.TestRun("make check", ".", True), proof.TestRun("make check", ".", False, ci=True)],
     ids=["yours", "ci"],
 )
 def test_an_uncounted_pass_of_the_users_own_command_says_only_by_exit_code(run):
@@ -826,10 +827,10 @@ def test_an_uncounted_pass_of_the_users_own_command_says_only_by_exit_code(run):
     assert test_found.NO_COUNT not in made["text"], made
 
 
-def test_an_uncounted_pass_of_a_saved_command_says_the_checks_are_not_complete():
+def test_an_uncounted_pass_of_a_named_command_says_the_checks_are_not_complete():
     from app.checked import test_found
 
-    saved = proof.TestRun("make check", ".", False, True)
+    saved = proof.TestRun("make check", ".", False)
     made = proof.tests_row(saved, 0, "ok\n", "exited", "")
     assert (made["state"], made.get("own")) == ("passed", False), made
     assert made["text"].endswith(test_found.NO_COUNT), made

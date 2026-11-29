@@ -220,7 +220,6 @@ def test_flaky_or_failing_before_is_not_handed_on(
                 "state": "note",
                 "text": "Flaky: test_a",
                 "command": None,
-                "guessed": False,
                 "started_at": None,
                 "counts": None,
             }

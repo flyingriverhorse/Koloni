@@ -378,7 +378,6 @@ from app.shell.commands import (
     hide_keys,
     installs,
     plain,
-    rules_here,
     sends_canary,
     spellings_of,
     web_off_reason,
@@ -896,8 +895,8 @@ KEPT_THE_PROJECTS = "the project's own file was kept: the user chose it"
 # on the card.
 CHECK_TAIL = 4000
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
-# 0.1.7 round 2 (B1): a sub-agent's own tests are its code - not run unasked on KOLONİ's guess.
-CHECK_AWAY = "not run while you are away - a test command of KOLONİ's, not yours"
+# 0.1.7 round 2 (B1): a sub-agent's own tests are its code - not run unasked on a line not yours.
+CHECK_AWAY = "not run while you are away - a test command that is not yours"
 # ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
 OWN_UNREAD = "its own tests not run: the working copy could not be read ({why})"
 # pytest's exit 5, vitest's or jest's "No test files found" with --passWithNoTests: nothing ran.
@@ -3574,7 +3573,7 @@ class AgentRunner(
             red = STORY_RED.format(command=quoted((check or {}).get("command") or ""))
             self._closed_red[ctx.run_id] = red
             return await self._branch_kept(ctx, copy, look, red)
-        # (away, KOLONİ's guess not run: in as with no test, said - `_merge_check`)
+        # (away, a line not yours not run: in as with no test, said - `_merge_check`)
         unrun = bool(check and owns and check["state"] == "not_run") and self._away_now(ctx)
         # (Close the story below Full auto: unasked only where its check ran and passed - else
         # the card asks, as a chat's branch at that level does.)
@@ -4357,36 +4356,22 @@ class AgentRunner(
         """Take in's check (the user, 23 Nov): only the test files the agent wrote or changed in
         its copy (as `base` and `names` were when the caller looked: `Copy.changes`), each with
         its part's runner narrowed to them - the project's by part: its map's test command, else
-        the one KOLONİ saved (the user's own where an Always rule covers it, as the end gate has
-        it: `FoundMixin._runs_found`), else the guess from its files (no model's look, no agent's
-        run) - and what is said instead (`proof_related.own_tests`). The end gate runs every test
+        the one the Orchestrator named (never the user's own, as the end gate has it:
+        `FoundMixin._runs_found`) - and what is said instead (`proof_related.own_tests`). The
+        end gate runs every test
         once, at the turn's end. `listed`: the copy's changed paths as Take in's own look found
         them (`_copy_changes`) - not looked at a second time."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            runs = proof.test_runs(project, project_map.scan(project.root_path))
-            off = proof.root_off(project)  # (the user's "no test" for the whole project)
-            saved = {
-                folder: one
-                for folder, one in (project.tests_found or {}).items()
-                if not (off and test_found.folder_key(folder) == ".")
-            }
-            rules = [rule.prefix for rule in session.scalars(rules_here(conversation))]
+            runs = proof.test_runs(project, found := project_map.scan(project.root_path))
+            # (the user's "no test" for the whole project, and a far folder: passed over)
+            saved = test_found.saved(project.tests_found, proof.root_off(project), found)
             root = Path(project.root_path)
-
-        def kept(folder: str, one: dict) -> proof.TestRun:
-            mine = test_found.saved_yours(one, rules)  # (slice 3a: a named one is not)
-            return proof.TestRun(one["command"], folder, mine, saved=True)
-
-        runs = [
-            kept(run.cwd, saved[key])
-            if not run.yours and (key := test_found.folder_key(run.cwd)) in saved
-            else run
-            for run in runs
-        ]
         ran = {test_found.folder_key(run.cwd) for run in runs}
-        runs += [kept(folder, one) for folder, one in saved.items() if folder not in ran]
+        runs += [
+            proof.TestRun(one["command"], at, False) for at, one in saved.items() if at not in ran
+        ]
         if listed is None:
             listed = [path for path, _kind, _state in copy.changes(base, names)]
         paths = [path for path in listed if (copy.root / path).is_file()]
@@ -4438,7 +4423,7 @@ class AgentRunner(
     ) -> tuple[bool, bool]:
         """`_by_itself` for `_merge`, and whether what can be taken is taken unasked: not where
         the check waits on the card for the user's Run the test (B1, round 2) - in a turn they
-        watch and are there for: away (a To-do task while Away runs), KOLONİ's guess is not run
+        watch and are there for: away (a To-do task while Away runs), a line not yours is not run
         and the work goes in as one with no test would, said "not run"."""
         by_itself = self._by_itself(ctx, owns, check, mode)
         there = not self._away_now(ctx)
@@ -4454,9 +4439,9 @@ class AgentRunner(
         """Whether Take in's check runs by itself before the card (`_merge`) - and, where it does
         not, why on the card (`check["note"]`). B1 (round 2): the sub-agent's own tests are its
         code. By itself at Full auto in a turn the user watches and is not away from, or where
-        every part's command is the user's own (theirs on the map, or a saved one an Always rule
-        covers - B-355). Else it waits on the card for the user's Run the test - the
-        work is not taken before (`_merge`); away, KOLONİ's guess is never run."""
+        every part's command is the user's own (theirs on the map - B-355). Else - one the
+        Orchestrator named, or KOLONİ kept before 0.1.11 - it waits on the card for the user's Run
+        the test - the work is not taken before (`_merge`); away, such a line is never run."""
         if not (check and owns):
             return False
         yours = all(one.part.yours for one in owns)

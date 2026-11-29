@@ -17,7 +17,6 @@ const project: Project = {
   continue_steps: 25,
   measure_command: null,
   tests_found: {},
-  tests_look: null,
   test_commands: {},
   memory_links: [],
   finish_way: null,

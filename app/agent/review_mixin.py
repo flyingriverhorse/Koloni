@@ -27,7 +27,7 @@ from app.agent.stronger_mixin import _cancelled_outside
 from app.agent.summary import _blocking, _findings, fence
 from app.checked import ci_commands, proof, test_found
 from app.checked.proof import Row
-from app.db.models import Agent, Conversation, Message, now
+from app.db.models import Agent, Message, now
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
@@ -35,7 +35,6 @@ from app.shell.commands import (
     is_exactly,
     names_secret,
     reads_here,
-    rules_here,
     search_reason,
     standing_asked,
     with_cwd,
@@ -938,28 +937,18 @@ class ReviewMixin:
 
     async def _approved_tests(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """The project's approved test commands, (line, folder): the user's part tests on the
-        map (the whole project's too), a saved one an Always rule covers (`FoundMixin._runs_found`'s
-        `kept`), and the CI lines the user approved while no workflow changed since (`_ci_runs`)."""
+        map (the whole project's too) and the CI lines the user approved while no workflow changed
+        since (`_ci_runs`) - never one the Orchestrator named (slice 3a)."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
-            rules = [
-                rule.prefix
-                for rule in session.scalars(rules_here(session.get_one(Conversation, ctx.cid)))
-            ]
             parts = dict(project.test_commands or {})
-            saved = test_found.saved(project.tests_found, False)  # (a far folder: passed over)
             approved, root = (project.ci_commands or {}).get("approved"), project.root_path
         runs = [
             (line, part.removeprefix(project_map.ROOT).rstrip("/") or ".")
             for part, line in parts.items()
             if line
-        ]
-        runs += [
-            (one["command"], folder)
-            for folder, one in saved.items()
-            if test_found.saved_yours(one, rules)  # (slice 3a: never a named one)
         ]
         if approved and approved.get("hash") == await asyncio.to_thread(
             ci_commands.fingerprint, Path(root)

@@ -3487,7 +3487,7 @@ export interface paths {
         post?: never;
         /**
          * Reset Part Test
-         * @description KOLONİ's guess again for a part: the user's test command for it is forgotten.
+         * @description The user's test command for a part is taken away: the Orchestrator is asked for it again.
          */
         delete: operations["reset_part_test_api_projects__project_id__map_test_delete"];
         options?: never;
@@ -6584,8 +6584,6 @@ export interface components {
             /** Command */
             command: string | null;
             counts?: components["schemas"]["CheckedCounts"] | null;
-            /** Guessed */
-            guessed: boolean;
             /** Kind */
             kind: string;
             /** Merge Id */
@@ -10181,10 +10179,6 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
-            /** Tests Look */
-            tests_look: {
-                [key: string]: unknown;
-            } | null;
         };
         /**
          * ProjectPartOut
@@ -10197,8 +10191,6 @@ export interface components {
             edited: boolean;
             /** Files */
             files: number;
-            /** Guess */
-            guess: string | null;
             /** Language */
             language: string;
             /** More */

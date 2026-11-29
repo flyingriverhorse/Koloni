@@ -102,7 +102,7 @@ class Project(Base):
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The user's test command for a part of the project, by the part's path in the project map
-    # (`project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
+    # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # The local day the project's day summary last went (once a day, at the app's time:
     # `Clock.day_notes`; slice 56). None: never.
@@ -118,13 +118,9 @@ class Project(Base):
     # absent}: the user's Run these approves the offer, exactly those lines; a change to a
     # workflow file (its hash) asks again. None: none found yet.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # S1b (0163): the test command KOLONİ saved itself, by folder ("." the root), once it really ran
-    # tests - {folder: {"command", "from": "guess" | "agent" | "look", "at"}}; the end check's only,
-    # never the user's own (their check command and part tests win, and keep their leave).
+    # 0163, slice 3a: the test command kept by folder ("." the root) - {folder: {"command", "from":
+    # "orchestrator" (or, of before 0.1.11, KOLONİ's own), "at"}}, "" no tests; never the user's.
     tests_found: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # ... and the one read-only look for one by the project's Fast-tier model ({"at", "map",
-    # "said"}); None: not yet. Looked again only where the project's marker files changed.
-    tests_look: Mapped[dict | None] = mapped_column(JSON, default=None)
 
 
 class Conversation(Base):

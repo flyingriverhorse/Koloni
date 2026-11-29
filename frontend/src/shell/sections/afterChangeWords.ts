@@ -1,10 +1,11 @@
 import type { AppSettings, Project } from '../../api/types'
+import { whose } from './FoundTests'
 
-/** A project's test commands; none (a chat with no folder): KOLONİ finds one. */
+/** A project's test commands; none (a chat with no folder): the Orchestrator names one. */
 type Testing = Partial<Pick<Project, 'tests_found' | 'test_commands'>>
 
-/** Where none is known yet: KOLONİ finds one, and asks you once. */
-export const FINDS_ONE = 'the test command KOLONİ finds (it asks you once)'
+/** Where none is known yet: the Orchestrator is asked for one (slice 3a). */
+export const FINDS_ONE = 'the test command the Orchestrator names'
 /** Slice 3a: the Orchestrator said the project has no tests (Project page › Tests and git: Forget it takes it back). */
 export const NO_TESTS = 'no tests (the Orchestrator says the project has none)'
 
@@ -13,7 +14,8 @@ const folderOf = (key: string) => key.replace(/^\.(\/|$)/, '').replace(/\/$/, ''
 
 /**
  * The test command(s) the end check runs now, as the project stands (`proof.test_runs`, `FoundMixin._runs_found`): each
- * part's test command you set on the project map, then what KOLONİ saved for any other folder; none: it finds one. `where`: with each folder, and who found it.
+ * part's test command you set on the project map, then what the Orchestrator named for any other folder; none: it names
+ * one. `where`: with each folder, and whose it is.
  * shortcut: a part the map no longer finds is still named; drop it if a project whose parts moved reads this line wrong.
  */
 export function testsRun(project: Testing, where = true): string {
@@ -26,10 +28,11 @@ export function testsRun(project: Testing, where = true): string {
   const named = (line: string, key: string, by = '') =>
     where ? `${line} in ${folderOf(key) ? `${folderOf(key)}/` : './'}${by}` : line
   // (slice 3a: a command the Orchestrator named says so; its "no tests" - an empty one - runs nothing)
-  const by = (from: unknown) => (from === 'orchestrator' ? ' (named by the Orchestrator)' : ' (found by KOLONİ)')
   const runs = [
     ...yours.map(([key, line]) => named(line.trim(), key)),
-    ...found.filter(([, one]) => one.command).map(([folder, one]) => named(String(one.command), folder, by(one.from))),
+    ...found
+      .filter(([, one]) => one.command)
+      .map(([folder, one]) => named(String(one.command), folder, ` (${whose(one.from)})`)),
   ]
   if (!runs.length && found.length) return NO_TESTS
   return runs.length ? runs.join(', ') : FINDS_ONE

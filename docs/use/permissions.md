@@ -412,11 +412,11 @@ get a card, at any level. You decide once, when their work comes back:
   finished, its changes do not clash with yours, and the tests it wrote passed - each part's test
   command narrowed to them ([Checked](checked.md#when-the-tests-fail)). Those tests are its own
   code: they run by themselves at Full auto, or where the part's command is yours (set on the
-  project map, or a saved one under an **Always** rule). With KOLONİ's guess at Auto-edit the
-  card waits for your **Run the test** first. Otherwise a card asks.
+  project map). With a command the Orchestrator named, at Auto-edit the card waits for your **Run
+  the test** first. Otherwise a card asks.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
   asks you.
-- While you are away, KOLONİ's guess never runs a sub-agent's tests: the
+- While you are away, a command the Orchestrator named never runs a sub-agent's tests: the
   work comes in as one with no test would, said "not run". Your own command runs there.
 
 Files that steer agents are held for your card at every level.
@@ -429,8 +429,8 @@ provider than the Orchestrator's). Its `git` tool is held as a command is - its 
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 Its `try_changes_together` changes nothing in the project either, but runs the project's own test
-commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them: a saved one no
-**Always** rule covers waits on its card below Full auto, and so does one that would run a program an
+commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them: one the
+Orchestrator named waits on its card below Full auto, and so does one that would run a program an
 agent wrote, as any command there would.
 
 Whether opening a sub-agent asks first is set, for every chat, under Settings › The app › When you're asked ›
@@ -452,8 +452,8 @@ what I said first](#check-what-i-said-first).
 
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
 you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it looks at
-KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named, one
-KOLONİ saved or guessed ([Checked › Asking](checked.md#asking)): its risky one is refused, or carded, or
+KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
+([Checked › Asking](checked.md#asking)): its risky one is refused, or carded, or
 parked at night, as an agent's.
 It is not asked about:
 

@@ -39,7 +39,7 @@ project had a value, so going back never doubles equal budgets - goes into `merg
 "why", "projects": {id: its value before}}; 0200's entries stay, one under this migration's own
 keys is dropped (stale). Nothing in the app shows it: it is for going back. A project whose own
 summary time was none while the app's is set forgets the day it last sent one (no late note of a
-day it was off). Everything is read and merged before the first change: a failure leaves 0200 as
+day it was off). Everything is read and merged before the first change: a failure leaves 0201 as
 it was.
 
 The 20 columns leave `projects`; a chat's own sub-agent limits and discussion tokens leave
@@ -53,8 +53,8 @@ upgrade (a change made since is lost; a project that had no budget has none agai
 value now - a project made since too. What of `merged` is not as this migration wrote it is passed
 over, read before anything changes (`_going_back`); its own keys leave `merged`, 0200's stay.
 
-Revision ID: 0201
-Revises: 0200
+Revision ID: 0202
+Revises: 0201
 """
 
 import json
@@ -65,9 +65,9 @@ from urllib.parse import urlsplit
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0201"
+revision = "0202"
 # (Written on the k-ayar3 branch: re-chained after main's newest at its merge.)
-down_revision = "0200"
+down_revision = "0201"
 branch_labels = None
 depends_on = None
 
@@ -129,7 +129,7 @@ SMALLEST = (
     "spawn_max_agents",
 )
 ADDED_UP = ("monthly_budget", "max_agents")
-# The ranges `AppSettingsPatch` takes at 0201 - copied, not imported: a migration stays as it was
+# The ranges `AppSettingsPatch` takes at 0202 - copied, not imported: a migration stays as it was
 # when the app's code moves on.
 RANGES = {
     "fix_rounds": (1, 10),
@@ -213,7 +213,7 @@ def _readable(name: str, value) -> bool:
 
 
 def _settable(url: object) -> bool:
-    """`web.settable` at 0201, copied: http or https, a host, no user name or password, at most
+    """`web.settable` at 0202, copied: http or https, a host, no user name or password, at most
     500 characters."""
     if not isinstance(url, str) or not url or len(url) > 500:
         return False

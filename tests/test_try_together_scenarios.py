@@ -785,35 +785,3 @@ def test_one_agent_named_by_its_name_and_its_id_is_named_twice(make_client, wait
     snap = wait_run(client, cid, run_id)
     ((status, said),) = answers(snap)
     assert status == "failed" and AGENTS in said, said
-
-
-def test_a_saved_command_run_aside_is_never_taken_up_as_an_agents_test_line(
-    make_client, wait_run, project_dir
-):
-    """With no test command of the project's any more by the turn's end (the user took the saved
-    one off meanwhile), KOLONİ takes up the newest test line an agent ran in its work - never one
-    run aside on agents' work tried together."""
-    lead = Gate()
-    executor = ScriptedExecutor([PASSING])
-    client, _model, cid, run_id = kept_two(
-        make_client,
-        project_dir,
-        stops(write("a.txt", "A")),
-        stops(write("b.txt", "B")),
-        [step(write("lead.py", "L = 1\n", "w9")), step(tried()), lead.step(text("done"))],
-        parts={},
-        saved={".": {"command": PYTEST}},
-        executor=executor,
-        lead_hands_code=False,
-    )
-    until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
-    with client.app.state.session_factory() as session:
-        (project,) = session.scalars(select(Project)).all()
-        project.tests_found = {}
-        session.commit()
-    lead.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(executor.started) == 1, executor.started
-    with client.app.state.session_factory() as session:
-        assert not session.scalars(select(Project)).one().tests_found

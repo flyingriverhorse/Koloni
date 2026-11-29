@@ -17,7 +17,6 @@ const project: Project = {
   continue_steps: 25,
   measure_command: null,
   tests_found: {},
-  tests_look: null,
   test_commands: {},
   memory_links: [],
   finish_way: null,
@@ -318,19 +317,23 @@ test('K-dal-takim D2: how a finished branch reaches yours - a pull request greye
   expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'pull_request' })
 })
 
-test('the test command KOLONİ found is shown with where it came from, and can be forgotten; with nothing found, nothing of it is shown', async () => {
+test('a test command the Orchestrator named is listed, its word that there are none too, with Forget it; with none, nothing of it is shown', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const found = {
+  const named = {
     ...project,
     tests_found: {
-      '.': { command: 'python -m pytest -q', from: 'look', at: '2026-11-22T16:00:00' },
-      web: { command: 'npm test', from: 'guess', at: '2026-11-22T16:01:00' },
+      '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
+      web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
+      // (one KOLONİ kept itself before 0.1.11 - its origin kept by the migration)
+      api: { command: 'mvn test', from: 'guess', at: '2026-11-20T10:00:00' },
     },
   }
-  const { unmount } = render(<ProjectPage {...base} project={found} onSave={onSave} />)
+  const { unmount } = render(<ProjectPage {...base} project={named} onSave={onSave} />)
   const shown = screen.getByTestId('tests-found')
-  expect(shown).toHaveTextContent('python -m pytest -q in ./ - its look at the code found it, 2026-11-22.')
-  expect(shown).toHaveTextContent('npm test in web/ - from the project’s files, 2026-11-22.')
+  expect(screen.getByText('Named by the Orchestrator')).toBeInTheDocument()
+  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
+  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
+  expect(shown).toHaveTextContent('mvn test in api/ - kept by KOLONİ before 0.1.11, 2026-11-20.')
   expect(shown).toHaveTextContent('Yours wins: set a part’s test command on the project map - the whole project’s too.')
   await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -338,24 +341,6 @@ test('the test command KOLONİ found is shown with where it came from, and can b
   unmount()
   render(<ProjectPage {...base} onSave={vi.fn()} />)
   expect(screen.queryByTestId('tests-found')).toBeNull()
-})
-
-test('a test command the Orchestrator named is listed as its, its word that there are none too, with Forget it', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const named = {
-    ...project,
-    tests_found: {
-      '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
-      web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
-    },
-  }
-  render(<ProjectPage {...base} project={named} onSave={onSave} />)
-  const shown = screen.getByTestId('tests-found')
-  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
-  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ forget_tests_found: true })
 })
 
 test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {
@@ -576,7 +561,7 @@ test('the rules are counted on their row without opening them', async () => {
 
 test('Forget it is sent while there is something to forget: saved, the bar goes', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const found = { '.': { command: 'pytest', from: 'agent', at: '2026-11-20' } }
+  const found = { '.': { command: 'pytest', from: 'orchestrator', at: '2026-11-20' } }
   const { rerender } = render(<ProjectPage {...base} project={{ ...project, tests_found: found }} onSave={onSave} />)
   await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -901,8 +901,8 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
     // The app › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
-    // rounds, Then a stronger model (Check by kind of work is under its More, below; Found by KOLONİ is the Project
-    // page's since 0.1.11).
+    // rounds, Then a stronger model (Check by kind of work is under its More, below; Named by the Orchestrator is the
+    // Project page's since 0.1.11).
     const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
     await expect(settings.getByLabel('Fix rounds')).toBeVisible()

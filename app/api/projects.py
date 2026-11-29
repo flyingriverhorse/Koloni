@@ -611,7 +611,7 @@ def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(
     dependencies=[Depends(require_own_origin)],
 )
 def reset_part_test(project_id: str, path: str, session: Session = Depends(get_session)):
-    """KOLONİ's guess again for a part: the user's test command for it is forgotten."""
+    """The user's test command for a part is taken away: the Orchestrator is asked for it again."""
     project = _project(session, project_id)
     project.test_commands = {
         key: value for key, value in project.test_commands.items() if key != path
@@ -678,10 +678,10 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
 def _change_switches(project: Project, body: ProjectPatch) -> None:
     if body.continue_steps is not None:
         project.continue_steps = body.continue_steps
-    if body.forget_tests_found:  # (S1b: found again - looked at again - at the next change)
+    if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
         green, mine = project.tests_green or {}, project.test_commands or {}
         project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
-        project.tests_found, project.tests_look = {}, None
+        project.tests_found = {}
 
 
 def _change_memory(session: Session, project: Project, body: ProjectPatch) -> None:

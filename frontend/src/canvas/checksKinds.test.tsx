@@ -20,7 +20,6 @@ const failedRow = (kind: string, text: string): Row => ({
   state: 'failed',
   text,
   command: null,
-  guessed: false,
   started_at: null,
   counts: null,
 })
