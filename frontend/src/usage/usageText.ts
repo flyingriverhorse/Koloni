@@ -1,5 +1,5 @@
 import type { Budget, Limits, Provider, Usage } from '../api/types'
-import { UNENFORCED, unenforced, usedPercent } from './budgetText'
+import { inNearest, usedPercent } from './budgetText'
 import { money } from './cost'
 import { windowName } from './limitsText'
 import { type Period, WHEN } from './period'
@@ -71,17 +71,16 @@ export function fullestPlan(providers: Provider[], told: Record<string, Limits |
   return top && `${top.provider.name} has used ${Math.round(top.w.used_percent!)}% of ${windowName(top.w)}.`
 }
 
-/** This month's budget in the summary; null without one. Over it, what that means. */
+/** This month's budget in the summary - by the currency nearest it, where prices are in several; null without one. Over it, what that means. */
 function budgetSaid(budget: Budget): string | null {
   if (budget.budget === null) return null
-  if (unenforced(budget)) return `${UNENFORCED}.`
-  const used = `This month’s budget is ${budget.at_least ? 'at least ' : ''}${usedPercent(budget)}% used`
+  const used = `This month’s budget is ${budget.at_least ? 'at least ' : ''}${usedPercent(budget)}% used${inNearest(budget)}`
   return budget.over ? `${used}: a new message asks before its work starts.` : `${used}.`
 }
 
 /**
- * The page's summary, in a sentence or three: what the period cost (its signs said in words), this month's budget
- * where the project has one, and the plan used most. Only what is known: with nothing priced no money is said.
+ * The page's summary, in a sentence or three: what the period cost (its signs said in words), KOLONİ's month against
+ * its budget where one is set (with All projects), and the plan used most. Only what is known: with nothing priced no money is said.
  */
 export function summarySentence({
   period,
@@ -94,7 +93,7 @@ export function summarySentence({
   usage: Usage
   /** The period's cost as the Cost box says it (`totalCost`): "–" where nothing is priced. */
   cost: string
-  /** This project's month against its budget; none for every project. */
+  /** KOLONİ's month against its budget: given with All projects (and in a chat with no folder), none with This project. */
   budget?: Budget | null
   plan?: string | null
 }): string {

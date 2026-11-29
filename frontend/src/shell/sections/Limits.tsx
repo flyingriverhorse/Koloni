@@ -1,5 +1,5 @@
 import type { AppSettings, AppSettingsPatch, Budget, Project } from '../../api/types'
-import { UNENFORCED, unenforced } from '../../usage/budgetText'
+import { nowIn } from '../../usage/budgetText'
 import { GUIDE } from '../guide'
 import {
   type From,
@@ -256,11 +256,10 @@ function MoneyLimits({
         warn={
           <span className="choice-note" id="monthly-budget-note">
             {budget.value === undefined ? 'An amount above zero, or empty for no budget. ' : ''}
-            {spend && unenforced(spend) ? `${UNENFORCED}. ` : ''}
             For this calendar month’s messages, in every project and in chats with no folder. In the currency of your
             prices (Usage, under Prices), else USD, as models.dev’s prices are used where you set none
-            {spend?.currency ? ` - now ${spend.currency}` : ''}. At 80% you are told. At 100% a new message asks before
-            its work starts. Work on a model with no price is not counted: Usage says how many there were.
+            {nowIn(spend)}. At 80% you are told. At 100% a new message asks before its work starts. Work on a model with
+            no price is not counted: Usage says how many there were.
           </span>
         }
       >

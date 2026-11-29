@@ -6270,6 +6270,8 @@ export interface components {
             at_least: boolean;
             /** Budget */
             budget: number | null;
+            /** Currencies */
+            currencies: string[];
             /** Currency */
             currency: string | null;
             /** Over */

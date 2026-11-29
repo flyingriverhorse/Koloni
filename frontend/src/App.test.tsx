@@ -556,7 +556,7 @@ test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget 
     'fetch',
     vi.fn(async (url: string) =>
       url.split('?')[0] === '/api/budget'
-        ? new Response(JSON.stringify({ ...budget, unpriced_runs: 0 }), { status: 200 })
+        ? new Response(JSON.stringify({ ...budget, unpriced_runs: 0, currencies: ['USD'] }), { status: 200 })
         : pages(url),
     ),
   )

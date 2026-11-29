@@ -403,12 +403,16 @@ def _spent(session: Session, models: dict[tuple, _Sum]) -> dict:
         for found in [cost(one)]
     ]
     costs = [found for _, found in priced if found]
+    # Amounts in two currencies are never added: a sum for each, by name (`month_spend` holds the
+    # budget against each on its own); `currency` and `spent` only where there is one.
+    each: dict[str, dict] = {}
+    for found in sorted(costs, key=lambda cost: cost["currency"].upper()):
+        one = each.setdefault(found["currency"].upper(), {"spent": 0.0, "at_least": False})
+        one["spent"] += found["amount"]
+        one["at_least"] = one["at_least"] or bool(found.get("at_least"))
     # With nothing priced yet: the catalogue's currency, which its prices will be in.
-    currencies = {found["currency"].upper() for found in costs} or own or {"USD"}
-    # Amounts in two currencies are never added: with prices in several, nothing is summed.
-    # shortcut: costs in several currencies hold nothing back (the page says the budget is
-    # not enforced); ask which currency the budget is in if prices mix.
-    currency = currencies.pop() if len(currencies) == 1 else None
+    currencies = set(each) or own or {"USD"}
+    currency = next(iter(currencies)) if len(currencies) == 1 else None
     spent = round(sum(cost["amount"] for cost in costs), 6) if currency or not costs else None
     return {
         "currency": currency,
@@ -417,6 +421,7 @@ def _spent(session: Session, models: dict[tuple, _Sum]) -> dict:
         "at_least": any(cost.get("at_least") for cost in costs),
         # A turn on two models with no price is one turn.
         "unpriced_runs": len(set().union(*(one.runs for one, found in priced if not found))),
+        "each": {name: {**one, "spent": round(one["spent"], 6)} for name, one in each.items()},
     }
 
 
@@ -450,14 +455,22 @@ def unkept(session: Session) -> str | None:
 def month_spend(session: Session) -> dict:
     """This calendar month's turns at the user's prices - in every project and in chats with no
     folder - and what KOLONİ asked for itself (the day's words, a role's guide, a recipe's
-    draft), against the app's monthly budget (Settings in one place, slice 3: all of KOLONİ)."""
+    draft), against the app's monthly budget (Settings in one place, slice 3: all of KOLONİ).
+    With prices in several currencies no rate between them is known: the budget is held against
+    each one's spend on its own - over as soon as any one is - and the one nearest it is said (of
+    two as near, the first by name)."""
     start = month_start()
     found = spend(session, [Run.created_at >= start], [OwnRequest.created_at >= start])
-    budget, spent = app_settings(session).monthly_budget, found["spent"]
+    budget, each = app_settings(session).monthly_budget, found.pop("each")
+    if budget and len(each) > 1:
+        nearest = max(each, key=lambda currency: each[currency]["spent"])
+        found = {**found, "currency": nearest, **each[nearest]}
+    spent = found["spent"]
     # (Rounded: 0.72 of 0.9 is 80%, not 0.7999999999999999.)
     share = round(spent / budget, 9) if budget and spent is not None else None
     return {
         **found,
+        "currencies": list(each),
         "budget": budget,
         "share": share,
         "warn": share is not None and share >= 0.8,

@@ -98,7 +98,7 @@ def test_80_percent_is_80_percent_however_the_division_falls(make_client, wait_r
     assert (seen["share"], seen["warn"], seen["over"]) == (0.8, True, False)
 
 
-def test_costs_in_two_currencies_are_not_added_and_the_budget_holds_nothing_back(
+def test_costs_in_two_currencies_are_not_added_and_the_budget_holds_each_on_its_own(
     make_client, wait_run, project_dir
 ):
     client, pid, cid, run = over(make_client, wait_run, project_dir, [text("b", 1, 1)])
@@ -117,11 +117,16 @@ def test_costs_in_two_currencies_are_not_added_and_the_budget_holds_nothing_back
         session.commit()
     client.put("/api/prices", json={**PRICE, "model_id": "other-model", "currency": "EUR"})
     seen = budget(client)
-    assert (seen["spent"], seen["currency"], seen["over"]) == (None, None, False)
-    assert (
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).status_code == 201
+    # (USD's 10.5 alone is over 10; EUR's 3 is not added to it, and is not held back either.)
+    assert (seen["spent"], seen["currency"], seen["over"], seen["currencies"]) == (
+        10.5,
+        "USD",
+        True,
+        ["EUR", "USD"],
     )
-    # "usd" is USD: the same currency, added up - and over the budget again.
+    held = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"})
+    assert held.status_code == 409 and "(10.50 of 10.00 USD)" in held.json()["detail"], held.text
+    # "usd" is USD: the same currency, added up.
     client.put("/api/prices", json={**PRICE, "model_id": "other-model", "currency": "usd"})
     seen = budget(client)
     assert (seen["currency"], seen["over"]) == ("USD", True) and seen["spent"] >= 13.5

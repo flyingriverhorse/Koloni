@@ -1,7 +1,7 @@
 import type { AppSettings, Budget, JudgeOut, Project, Storage } from '../../api/types'
 import type { VoiceSettings } from '../../voice/voice'
 import { USUAL } from './usual'
-import { UNENFORCED, unenforced } from '../../usage/budgetText'
+import { several } from '../../usage/budgetText'
 
 /**
  * Each section of Settings first reads itself in a sentence or two (0.1.10): what happens now, made from the values as
@@ -101,14 +101,16 @@ export function moneySaid(
   spend: Budget | null,
 ) {
   const currency = spend?.currency ? ` ${spend.currency}` : ''
+  // (Prices in several currencies: none is added to another - the budget is held for each, the nearest one's spend said.)
+  const two = spend !== null && several(spend)
   const month =
     now.monthly_budget == null
       ? 'No monthly budget.'
-      : spend && unenforced(spend)
-        ? `${UNENFORCED}.`
-        : `This month may cost at most ${amount(now.monthly_budget)}${currency}: at 80% you are told, at 100% a new message asks before its work starts.`
+      : `This month may cost at most ${amount(now.monthly_budget)}${two ? ` in each of ${spend.currencies.join(' and ')} on its own` : currency}: at 80% you are told, at 100% a new message asks before its work starts.`
   const spent =
-    spend?.spent != null ? ` ${spend.at_least ? 'At least ' : ''}${amount(spend.spent)}${currency} so far.` : ''
+    spend?.spent != null
+      ? ` ${spend.at_least ? 'At least ' : ''}${amount(spend.spent)}${currency} so far${two ? ', the nearest' : ''}.`
+      : ''
   const job =
     now.turn_token_limit == null
       ? 'A message’s work has no token limit.'

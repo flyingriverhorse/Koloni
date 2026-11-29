@@ -130,7 +130,8 @@ def until_at(clock: str, at: datetime | None = None, zone: tzinfo | None = None)
 
 
 def most_money(session: Session, asked: float | None = None) -> float | None:
-    """`asked`, or what the month's budget (KOLONİ's) has left if that is less; None: no limit."""
+    """`asked`, or what the month's budget (KOLONİ's) has left if that is less - of the currency
+    nearest it, where prices are in several (`month_spend`); None: no limit."""
     found = month_spend(session)
     if found["budget"] is not None and found["spent"] is not None:
         left = max(0.0, round(found["budget"] - found["spent"], 2))

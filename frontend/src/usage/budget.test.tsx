@@ -20,11 +20,14 @@ const spend = (over: Partial<Budget> = {}): Budget => ({
   over: false,
   at_least: false,
   unpriced_runs: 0,
+  currencies: ['USD'],
   ...over,
 })
+// Prices in two currencies: none is added to another, the budget held for each on its own; the nearest is said.
+const two = { currency: 'EUR', currencies: ['EUR', 'USD'] }
 const under = spend({ spent: 6, share: 0.5, warn: false })
 
-test('the top bar’s pill shows only near the budget: from 80% on, rounded down, or while it is not enforced; it opens Usage', async () => {
+test('the top bar’s pill shows only near the budget: from 80% on, rounded down - by the currency nearest it; it opens Usage', async () => {
   const onOpen = vi.fn()
   const pill = () => screen.getByRole('button', { name: /^Budget / })
   const { rerender } = render(<BudgetPill budget={under} onOpen={onOpen} />)
@@ -49,10 +52,14 @@ test('the top bar’s pill shows only near the budget: from 80% on, rounded down
   // A part of it is only the least it cost; 0.29 is 29%, though 0.29 * 100 is 28.999…
   rerender(<BudgetPill budget={spend({ spent: 3.48, share: 0.29, warn: true, at_least: true })} onOpen={onOpen} />)
   expect(pill()).toHaveAccessibleDescription(/KOLONİ has used at least 29% of its monthly budget/)
-  // Costs in two currencies: nothing is added up, and the pill says the budget holds nothing back.
-  rerender(<BudgetPill budget={spend({ currency: null, spent: null, share: null, warn: false })} onOpen={onOpen} />)
-  expect(pill()).toHaveAccessibleName('Budget not enforced')
-  expect(pill()).toHaveAccessibleDescription(/This budget is not enforced: prices are in more than one currency/)
+  // Prices in two currencies: the share of the one nearest the budget, named; under 80% in each, no pill.
+  rerender(<BudgetPill budget={spend({ ...two, spent: 16, share: 16 / 12, over: true })} onOpen={onOpen} />)
+  expect(pill()).toHaveAccessibleName('Budget over · 133%')
+  expect(pill()).toHaveAccessibleDescription(
+    'KOLONİ has used 133% of its monthly budget in EUR (held for each currency on its own): a new message asks before its work starts. Opens Usage.',
+  )
+  rerender(<BudgetPill budget={spend({ ...two, spent: 6, share: 0.5, warn: false })} onOpen={onOpen} />)
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 test('Usage shows this month’s spend against the budget, a bar and its numbers; unpriced turns said apart', () => {
@@ -85,9 +92,14 @@ test('Usage shows this month’s spend against the budget, a bar and its numbers
   // Over it, every cell is full and red-orange; the meter says its most, the words the rest.
   expect(cells()).toEqual(Array(10).fill('warn full'))
   expect(bar).toHaveAttribute('aria-valuenow', '12')
-  rerender(<BudgetSection budget={spend({ currency: null, spent: null, share: null, warn: false })} />)
-  expect(screen.queryByRole('meter')).toBeNull()
-  expect(screen.getByText(/This budget is not enforced: prices are in more than one currency/)).toBeInTheDocument()
+  rerender(<BudgetSection budget={spend(two)} />)
+  expect(screen.getByRole('meter', { name: 'Monthly budget used' })).toHaveAttribute('aria-valuenow', '10.5')
+  expect(screen.getByText(/≈ 10\.50 EUR of 12 EUR/)).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Your prices are in more than one currency: the budget is held for each on its own - EUR’s spend, the nearest it, is shown.',
+    ),
+  ).toBeVisible()
   rerender(<BudgetSection budget={spend({ at_least: true })} />)
   expect(screen.getByText(/≥ 10\.50 USD of 12 USD/)).toBeInTheDocument()
   expect(screen.getByRole('meter', { name: 'Monthly budget used' })).toHaveAttribute(
@@ -131,14 +143,10 @@ test('the monthly budget is set and taken away in Limits and money, an amount ab
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ monthly_budget: null })
   third()
-  // A budget that holds nothing back says so where it is set.
-  renderApp(
-    onSave,
-    { monthly_budget: 12.5 },
-    { section: 'limits', spend: spend({ currency: null, spent: null, share: null, warn: false }) },
-  )
+  // With prices in two currencies, where it is set it says each is held on its own.
+  renderApp(onSave, { monthly_budget: 12.5 }, { section: 'limits', spend: spend(two) })
   expect(screen.getByLabelText('Monthly budget')).toHaveAccessibleDescription(
-    /This budget is not enforced: prices are in more than one currency\./,
+    / - now EUR and USD, the budget held for each on its own\. At 80% you are told\./,
   )
 })
 

@@ -104,18 +104,20 @@ const spend = (over: Partial<Budget> = {}): Budget => ({
   share: 0.468,
   warn: false,
   over: false,
+  currencies: ['USD'],
   ...over,
 })
 
-test('Limits and money: the month’s budget - not enforced where prices are in several currencies - and a job’s', () => {
+test('Limits and money: the month’s budget - held for each currency on its own where prices are in several - and a job’s', () => {
   expect(moneySaid({ monthly_budget: null, turn_token_limit: null }, null)).toBe(
     'No monthly budget. A message’s work has no token limit.',
   )
   expect(moneySaid({ monthly_budget: 50, turn_token_limit: 2_000_000 }, spend())).toBe(
     'This month may cost at most 50 USD: at 80% you are told, at 100% a new message asks before its work starts. 23.4 USD so far. A message’s work stops past 2,000,000 tokens.',
   )
-  expect(moneySaid({ monthly_budget: 50, turn_token_limit: null }, spend({ currency: null, spent: null }))).toBe(
-    'This budget is not enforced: prices are in more than one currency. A message’s work has no token limit.',
+  const two = spend({ currency: 'EUR', currencies: ['EUR', 'USD'] })
+  expect(moneySaid({ monthly_budget: 50, turn_token_limit: null }, two)).toBe(
+    'This month may cost at most 50 in each of EUR and USD on its own: at 80% you are told, at 100% a new message asks before its work starts. 23.4 EUR so far, the nearest. A message’s work has no token limit.',
   )
   expect(moneySaid({ monthly_budget: 12.5 }, spend({ at_least: true }))).toContain('at most 12.5 USD')
   expect(moneySaid({ monthly_budget: 12.5 }, spend({ at_least: true }))).toContain('At least 23.4 USD so far.')

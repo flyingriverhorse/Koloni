@@ -5,9 +5,14 @@ app's limits and search like any other chat."""
 import asyncio
 
 import app.toolbox.web
+from app.api.usage import month_spend, over_month
+from app.db.models import OwnRequest
 from app.db.settings_models import app_settings
+from app.nights.away import most_money
 from tests.conftest import Gate
 from tests.keyed import OWN
+from tests.test_away_rules_scenarios import start
+from tests.test_away_scenarios import evening
 from tests.test_board_scenarios import go, talk
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
@@ -103,7 +108,12 @@ def test_the_budget_route_is_koloni_wide(make_client, wait_run, tmp_path):
     client.put("/api/prices", json=PRICE)
     turn(client, wait_run, plain)
     seen = koloni_budget(client)
-    assert (seen["budget"], seen["spent"], seen["share"]) == (None, 10.5, None)
+    assert (seen["budget"], seen["spent"], seen["share"], seen["currencies"]) == (
+        None,
+        10.5,
+        None,
+        ["USD"],
+    )
     # (no project's own any more)
     assert client.get(f"/api/projects/{pids[0]}/budget").status_code == 404
 
@@ -143,6 +153,95 @@ def test_an_agent_is_told_once_koloni_has_used_most_of_its_budget(make_client, w
     turn(client, wait_run, plain, "b")
     assert any(told in str(m.get("content")) for m in model.calls[-1])
     assert "KOLONİ has used " in str(model.calls[-1])
+
+
+# --- prices in more than one currency ---------------------------------------------------------
+
+
+def spent_in(client, *spends: tuple[str | None, str, float]) -> None:
+    """This month's spend: for each (project or None, currency, amount) a request KOLONİ made
+    itself with no turn (a role's guide, a recipe's draft), on a model priced 1 a million tokens
+    in that currency."""
+    with client.app.state.session_factory() as session:
+        for at, (project_id, currency, amount) in enumerate(spends):
+            model_id = f"model-{at}"
+            sent = {"model_id": model_id, "input": 1.0, "output": 0.0, "currency": currency}
+            assert client.put("/api/prices", json=sent).status_code == 200
+            session.add(
+                OwnRequest(
+                    project_id=project_id,
+                    provider_name="other",
+                    model_id=model_id,
+                    input_tokens=int(amount * 1_000_000),
+                    output_tokens=0,
+                )
+            )
+        session.commit()
+
+
+def test_prices_in_two_currencies_hold_the_budget_for_each_on_its_own(make_client, tmp_path):
+    """EUR 20 in Skyulf, USD 1 in Demo, a budget of 15: no rate is known, so the budget is held
+    against each currency's spend on its own - EUR's is over it, and every chat is held."""
+    client, _model, pids, chats = setup(make_client, tmp_path, [], monthly_budget=15)
+    spent_in(client, (pids[0], "EUR", 20), (pids[1], "USD", 1))
+    seen = koloni_budget(client)
+    assert (seen["currency"], seen["spent"], seen["over"], seen["currencies"]) == (
+        "EUR",
+        20.0,
+        True,
+        ["EUR", "USD"],
+    )
+    for cid in chats:
+        refused = sent(client, cid)
+        assert refused.status_code == 409, refused.text
+        assert "over this month's budget (20.00 of 15.00 EUR)" in refused.json()["detail"]
+
+
+def test_two_currencies_are_never_added_and_the_nearest_is_told(make_client, tmp_path):
+    """EUR 6 and USD 6 against 10: 60% each - not 120%; at 7.5, 80% of EUR's (the nearest; with
+    both as near, the first by name) is what the notice says."""
+    client, _model, pids, _chats = setup(make_client, tmp_path, [], monthly_budget=10)
+    spent_in(client, (pids[0], "EUR", 6), (None, "USD", 6))
+    seen = koloni_budget(client)
+    assert (seen["share"], seen["warn"], seen["over"]) == (0.6, False, False)
+    with client.app.state.session_factory() as session:
+        assert over_month(session) is None
+    client.patch("/api/settings", json={"monthly_budget": 7.5}, headers=OWN)
+    seen = koloni_budget(client)
+    assert (seen["currency"], seen["share"], seen["warn"], seen["over"]) == (
+        "EUR",
+        0.8,
+        True,
+        False,
+    )
+
+
+def test_a_nights_money_is_capped_by_the_currency_nearest_the_budget(make_client, tmp_path):
+    client, _model, pids, _chats = setup(make_client, tmp_path, [], monthly_budget=15)
+    spent_in(client, (pids[0], "EUR", 10), (pids[1], "USD", 1))
+    with client.app.state.session_factory() as session:
+        assert (most_money(session), most_money(session, 3), most_money(session, 9)) == (5, 3, 5)
+
+
+def test_another_projects_spend_shrinks_a_nights_money(
+    make_client, wait_run, project_dir, tmp_path
+):
+    """7 spent in another project of a budget of 10: a night in this one may spend 3."""
+    client, _model, _pid, cid, run_id = evening(make_client, project_dir, [], monthly_budget=10)
+    wait_run(client, cid, run_id)
+    (tmp_path / "other").mkdir()
+    other = client.post("/api/projects", json={"root_path": str(tmp_path / "other")}).json()["id"]
+    spent_in(client, (other, "USD", 7))
+    assert start(client, cid, task_ids=[])["money"] == 3
+
+
+def test_a_request_koloni_made_for_no_project_counts(make_client, tmp_path):
+    """A recipe's draft is no project's: it is in the month's spend all the same."""
+    client, _model, _pids, _chats = setup(make_client, tmp_path, [], monthly_budget=10)
+    spent_in(client, (None, "USD", 4))
+    with client.app.state.session_factory() as session:
+        found = month_spend(session)
+    assert (found["spent"], found["share"]) == (4.0, 0.4)
 
 
 # --- the agents at work -----------------------------------------------------------------------

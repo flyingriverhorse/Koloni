@@ -338,8 +338,8 @@ class LimitsMixin:
     def _near_budget(self: "AgentRunner", ctx: Ctx) -> str:
         """What an agent is told once, at its first step after KOLONİ's month came to the share
         of its budget the user is warned at (`month_spend`'s `warn`, 80%) - in a chat with no
-        folder too; "" for one told already, and where no budget is set or what was spent cannot
-        be added up (prices in more than one currency: no share). Told once: not at every step.
+        folder too, by the currency nearest it where prices are in several; "" for one told
+        already, and where no budget is set. Told once: not at every step.
         The month is added up at most every BUDGET_EVERY seconds."""
         if ctx.agent_id in self._budget_told:
             return ""

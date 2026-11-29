@@ -178,6 +178,11 @@ def _spent(session: Session, project: Project) -> list[str]:
     if month.get("budget") is not None:
         line += f", of a budget of {month['budget']:.2f}"
         line += f" ({round(month['share'] * 100)}%)" if month.get("share") is not None else ""
+        if len(month.get("currencies") or ()) > 1:  # (`month_spend`: none is added to another)
+            line += (
+                f"; the budget is held for each of {' and '.join(month['currencies'])} on its "
+                f"own, {month['currency']} nearest it"
+            )
     lines = [line + "."]
     night = away.running(session, project.id)
     if night is not None and night.money is not None:

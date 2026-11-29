@@ -4018,11 +4018,11 @@ class BudgetOut(BaseModel):
     """This calendar month's spend of all of KOLONİ at the user's prices, against its budget."""
 
     budget: float | None
-    # The prices' currency; None with none, or with several (nothing is then added up).
+    # This month's spend is in `currencies`, never added across them: with a budget, the one
+    # nearest it (and its `spent`, `share`); without one, None for several (nothing added up).
     currency: str | None
-    # None with a budget: this month's costs are in several currencies - nothing is added
-    # up, and the budget holds nothing back.
     spent: float | None
+    currencies: list[str]
     # Some of `spent` is only the least it cost (an agent unknown, cache tokens unpriced).
     at_least: bool
     # spent / budget; None without a budget.

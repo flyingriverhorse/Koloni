@@ -316,6 +316,7 @@ test('Plan limits are beside the boxes where a plan can be read, and the budget 
     over: false,
     at_least: false,
     unpriced_runs: 0,
+    currencies: ['USD'],
   }
   render(
     <UsagePage
@@ -347,6 +348,7 @@ test('opened from the budget’s pill or note, Usage starts on All projects, whe
     over: false,
     at_least: false,
     unpriced_runs: 0,
+    currencies: ['USD'],
   }
   render(<UsagePage project={project} projects={[project]} onLoad={onLoad} onOpen={vi.fn()} budget={budget} allFirst />)
   expect(await screen.findByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
@@ -521,6 +523,7 @@ test('the advice to give a price is said once on the page: beside the Cost box',
     over: false,
     at_least: false,
     unpriced_runs: 2,
+    currencies: ['USD'],
   }
   render(
     <UsagePage
