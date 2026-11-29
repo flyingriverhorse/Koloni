@@ -934,7 +934,7 @@ a user would:
 - **With no preview running**, KOLONİ starts the project's dev server itself - `npm run dev`
   (else `npm start`) of the nearest `package.json` above the changed screens - on a free port
   (`PORT`, for a server that reads it; no browser window of its own), as one of KOLONİ's own runs
-  (**Settings › When the work is done**: with them all busy, "Not tried: KOLONİ's own runs fill the machine"),
+  (**Settings › When the work is done › More**: with them all busy, "Not tried: KOLONİ’s test runs are all busy"),
   and stops it after the try. Starting it is asked below Full auto, as any server is. A preview
   runs in the project itself only: where the work waits in a working copy, "Not tried: the work
   waits in a working copy…".
