@@ -34,7 +34,7 @@ export type AllowedCommand = Schemas['AllowedCommandOut']
 export type WebRequest = Schemas['WebRequestOut']
 /** What a conversation's turns do on the web without asking: search, or GET from one host. */
 export type AllowedWeb = Schemas['AllowedWebOut']
-/** What runs without asking in one chat of a project, for Settings › This project (tek-ev). */
+/** What runs without asking in one chat of a project, for the Project page's Runs without asking (0.1.11). */
 export type ChatRules = Schemas['ChatRulesOut']
 export type Role = Schemas['RoleOut']
 /** K-uzman: what an expert knows, and how it stands in a project (its Knowledge tab). */

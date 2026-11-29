@@ -4827,7 +4827,7 @@ class AgentRunner(
         (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit (None: the
-        project's longest); `where`: as `commands.run`'s, given the run's arguments, which it
+        app's longest); `where`: as `commands.run`'s, given the run's arguments, which it
         may change (its time limit) - awaited once it may start; `env`: what its environment gets
         besides (S6: KOLONİ's test runs, their processes). `over` (S6, KOLONİ's test runs):
         whether its turn is over for it by its end (it went on after the answer) - what it wrote

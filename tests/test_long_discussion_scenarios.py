@@ -10,15 +10,10 @@ cannot be held to one.
 
 import pytest
 
-from app.shapes.schemas import ConversationPatch
-
-if "discussion_budget" not in ConversationPatch.model_fields:  # written before the code
-    pytest.skip("slice 29a is not built yet", allow_module_level=True)
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_discussion import TWO, discuss, said  # noqa: E402
-from tests.test_spawn import begin, call, step  # noqa: E402
-from tests.test_spawn import spawn as open_one  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_discussion import TWO, discuss, said
+from tests.test_spawn import begin, call, step
+from tests.test_spawn import spawn as open_one
 
 ORIGIN = "http://127.0.0.1:8790"
 

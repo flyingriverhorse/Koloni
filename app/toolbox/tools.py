@@ -1497,8 +1497,8 @@ DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
 
 
 def capped(schema: dict, cap: int) -> dict:
-    """run_command's schema with this project's longest command, in seconds, as its timeout's
-    most - the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
+    """run_command's schema with the app's longest command, in seconds, as its timeout's most -
+    the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
     if cap == MAX_TIMEOUT:
         return schema
     told = json.loads(json.dumps(schema))
@@ -1533,9 +1533,9 @@ def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCo
         raise ToolError("argument timeout_seconds must be an integer")
     if not 1 <= timeout <= cap:
         raise ToolError(
-            f"timeout_seconds must be between 1 and {cap}, this project's longest command"
+            f"timeout_seconds must be between 1 and {cap}, the longest a command may take"
             + (
-                f": the user can raise it in its settings, up to {most}"
+                f": the user can raise it in Settings › The app, up to {most}"
                 if cap < (most := LONGEST_COMMAND[1] * 60)
                 else ""
             )

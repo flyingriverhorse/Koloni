@@ -453,7 +453,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   decidePlan(runId: string, decision: 'approve' | 'reject', text?: string, overBudget?: boolean): Promise<void>
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
-  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in the project (a disposable one),
+  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in every project (a disposable one),
    *  run once and not ask about the line again here (Full auto's judge's card) or reject a waiting command. */
   decideCommand(commandId: string, decision: 'once' | 'always' | 'disposable' | 'line' | 'reject'): Promise<void>
   removeRule(ruleId: string): Promise<void>

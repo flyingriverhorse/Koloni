@@ -6,7 +6,7 @@ import { CardMore } from '../shell/CardMore'
 import { useSettings } from '../state/settings'
 import { placeLabel } from './commandStatus'
 
-/** `disposable`: run once, and allow such deletes in the project from now on (coordination §4). `line`: run once, and
+/** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
  *  on a card of Full auto's judge (0.1.9) not ask about this line again in the project. */
 export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'reject'
 

@@ -149,7 +149,7 @@ every job:
   for the night too, as it did). Where no such model may read them, nothing is asked and the push
   waits; the job's chat says "no judge model may read your words for this: that needs a model that
   passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
-  words in this project (Full auto's judge is off)". With no judge model that may be asked just then
+  words (Full auto's judge is off)". With no judge model that may be asked just then
   (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
   nothing else reads your words for it. What changes while it reads (its request may take up to 90
   seconds on a CLI) - a task you edit, a rule or a preference you save, the turn you went away on

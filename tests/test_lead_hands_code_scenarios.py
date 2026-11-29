@@ -5,21 +5,16 @@ yourself"). Per conversation, on by default: the Lead is not given the tools tha
 is told to hand every change to files to a sub-agent; a sub-agent keeps its own tools. Switched
 off, the Lead works as before.
 
-Contract: `ConversationOut.lead_hands_code` (bool, true for a new conversation);
-`ConversationPatch.lead_hands_code`.
+Contract (0.1.11, Settings in one place): the app's `lead_work` - "delegates" for a new KOLONİ,
+"itself" switched off - in `GET` / `PATCH /api/settings`, every project's and chat's (slice 48's
+per-chat `lead_hands_code` is gone).
 """
 
 import json
 
-import pytest
-
-from app.shapes.schemas import ConversationOut
-
-if "lead_hands_code" not in ConversationOut.model_fields:
-    pytest.skip("slice 48 is not built yet", allow_module_level=True)  # written before the code
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_spawn import begin, call, names, spawn, step  # noqa: E402
+from tests.conftest import set_settings
+from tests.test_chat_flow import text
+from tests.test_spawn import begin, call, names, spawn, step
 
 WRITERS = {"write_file", "edit_file"}
 TOLD = "hand every change to files to a sub-agent"
@@ -68,9 +63,10 @@ def test_switched_off_the_lead_works_as_before(make_client, wait_run, project_di
             text("written"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    set_settings(client, lead_work="itself")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    assert client.get("/api/settings").json()["lead_work"] != "delegates"
+    assert client.get("/api/settings").json()["lead_work"] == "itself"
     assert set(names(model.tool_args[0])) >= WRITERS
     assert TOLD not in json.dumps(model.calls[0]).lower()
     assert [c["path"] for c in snap["file_changes"]] == ["calc.html"]

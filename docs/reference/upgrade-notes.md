@@ -44,8 +44,8 @@ None deletes anything of yours: 0200 moves fourteen settings from each project t
   - of a preference (the follow-up tasks and their tier, When the judge finds a command risky), the value you
     had set over the default - from the project you used last where you had set different ones.
 
-  Settings says once, in a box at its top, what was kept where your projects differed, one sentence each, and a
-  note on the page points to it the first time; **OK** puts it away. See [Settings](../settings.md#one-set-for-every-project-0111).
+  Settings says, in a box at its top, what was kept where your projects differed, one sentence each, until you
+  press **OK**; until then a note on the page points to it each time KOLONİ opens. See [Settings](../settings.md#one-set-for-every-project-0111).
 - **The card's Allow such deletes, and the level menu's judge, change every project.** The card of a disposable
   delete says **Allow such deletes in every project**; the judge's switch under the levels says "On or off, in
   every project."

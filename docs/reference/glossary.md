@@ -71,7 +71,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Decided for you**
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
-  card waited the project's minutes (Settings › The app › When you're asked › **When you're
+  card waited the app's minutes (Settings › The app › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
   **Change** takes your own words); the commands KOLONİ's judge refused; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
