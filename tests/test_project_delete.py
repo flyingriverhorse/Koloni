@@ -1,4 +1,4 @@
-"""A project deleted from KOLONİ (Settings › This project): every row of it goes in one go - its
+"""A project deleted from KOLONİ (its Project page): every row of it goes in one go - its
 chats with their turns, memory, knowledge, To-do, nights, usage - and another
 project's rows and the app's own stay. Its folder on disk, .koloni/ too, is never touched. Not
 while anything of it is at work, and only from the app's own page."""

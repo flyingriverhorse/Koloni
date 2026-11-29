@@ -3,6 +3,9 @@ import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { OwnCommands } from '../OwnCommands'
+import { useAdvisorModel } from './AdvisorModel'
+import { type AppRows, useExperimental, WholeRow } from './AppRows'
+import { useFromWords } from './FromWords'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, useField } from './part'
 import { agentsSaid, times } from './said'
 import { USUAL } from './usual'
@@ -46,28 +49,37 @@ const SUGGEST_TIERS: [value: AppSettings['suggest_tier'], label: string][] = [
 ]
 
 /**
- * The app › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10): who changes the files and
- * the follow-up tasks after a turn; under More, your slash commands - where the open chat has a folder (a command is kept
- * for it, or for every project). `more`: asked open (Ctrl+K's "Slash commands"), each time with a new count.
+ * Settings › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10, Answer in and the rest of
+ * its More The app's Agents): who changes the files, the language agents write in and the follow-up tasks after a turn;
+ * under More, when a long context is summarised, the Advisor model, preferences from your words, experimental features
+ * and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
+ * the page's rows kept by their own endpoints (`useAppRows`). `more`: asked open (Ctrl+K's "Slash commands"), each time
+ * with a new count.
  */
-export function useAgents(settings: AppSettings, projectId: string | null, more?: number) {
+export function useAgents(settings: AppSettings, rows: AppRows, projectId: string | null, more?: number) {
   const [leadWork, setLeadWork] = useField(settings.lead_work)
   const [suggest, setSuggest] = useField(settings.suggest_tasks)
   const [suggestTier, setSuggestTier] = useField(settings.suggest_tier)
-  // (Set here: what is saved - this project's own commands, not every project's.)
+  const { answerIn, compaction } = rows
+  const advisor = useAdvisorModel()
+  const fromWords = useFromWords()
+  const experimental = useExperimental()
+  // (Yours: what is saved - this project's own commands, not every project's.)
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === projectId).length
   const patch: AppSettingsPatch = {
     ...(leadWork !== settings.lead_work && { lead_work: leadWork }),
     ...(suggest !== settings.suggest_tasks && { suggest_tasks: suggest }),
     ...(suggestTier !== settings.suggest_tier && { suggest_tier: suggestTier }),
   }
-  const now = { lead_work: leadWork, suggest_tasks: suggest, suggest_tier: suggestTier }
+  const now = { lead_work: leadWork, suggest_tasks: suggest, suggest_tier: suggestTier, answer_in: answerIn.now }
+  const yours = [compaction.set, advisor.set, fromWords.set, experimental.set]
+  if (projectId && commands) yours.push(times(commands, 'slash command'))
   return part(
     patch,
     true,
     <>
       <Said title="How agents work">{agentsSaid(now)}</Said>
-      <p className="choice-note">Every chat follows these, in every project, the ones made before too.</p>
+      <p className="choice-note">Every chat follows these, the ones made before too.</p>
       <Row
         label="Who changes the files"
         htmlFor="lead-work"
@@ -88,6 +100,7 @@ export function useAgents(settings: AppSettings, projectId: string | null, more?
           ))}
         </select>
       </Row>
+      {answerIn.row}
       <Marked from={fromOf(suggest, settings.suggest_tasks, USUAL.suggest_tasks)}>
         <label className="choice">
           <input type="checkbox" checked={suggest} onChange={e => setSuggest(e.target.checked)} />
@@ -119,17 +132,25 @@ export function useAgents(settings: AppSettings, projectId: string | null, more?
           </select>
         </Row>
       )}
-      {projectId && (
-        <More count={1} set={commands ? [times(commands, 'slash command')] : []} asked={more}>
-          {/* (Saved command by command: Enter in its fields sends nothing of the section's Save.
-              shortcut: a command half written there is dropped when another section is chosen (no "not saved" mark);
-              keep it mounted if that bites.) */}
-          <div role="presentation" onKeyDown={noSubmit}>
-            <OwnCommands projectId={projectId} />
-          </div>
-        </More>
-      )}
+      <More
+        count={projectId ? 5 : 4}
+        set={yours.filter((one): one is string => one !== null)}
+        bad={compaction.bad}
+        asked={more}
+      >
+        <WholeRow setting={compaction} />
+        {/* (Each kept as it is changed, or saved command by command: Enter in their fields sends nothing of the
+            section's Save. shortcut: a slash command half written there is dropped when another section is chosen (no
+            "not saved" mark); keep it mounted if that bites.) */}
+        <div role="presentation" onKeyDown={noSubmit}>
+          {advisor.view}
+          {fromWords.view}
+          {experimental.view}
+          {projectId && <OwnCommands projectId={projectId} />}
+        </div>
+      </More>
       <Legend />
     </>,
+    { others: [answerIn.other, compaction.other] },
   )
 }

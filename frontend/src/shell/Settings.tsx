@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react'
-import { type ComponentProps, Fragment, type ReactNode, useEffect, useState } from 'react'
+import { type ComponentProps, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Budget, Folders, Project, Storage } from '../api/types'
 import {
@@ -15,39 +15,29 @@ import { Backup } from './Backup'
 import { FoldersSection } from './Folders'
 import { KeptCopies } from './KeptCopies'
 import { isPagePlace, PAGE_PLACES, type PagePlace, ProjectPage } from './ProjectPage'
-import { AppAgents } from './sections/AppAgents'
 import { Said } from './sections/part'
 import { dataSaid } from './sections/said'
 import { VoiceSettings } from '../voice/VoiceControls'
-import { ChatSheet } from '../chat/ChatSheet'
-import { useApp } from '../state/store'
-
-type Level = 'chat' | 'app'
 
 export { APP_SECTIONS }
 
-/** Where Settings may be asked to open (Ctrl+K, a link): This chat, a section of the app's or a place in one (0.1.11:
- *  This project's sections are the app's, by the same names), or a place of the Project page, which opens in Settings'
- *  frame. */
-export type SettingsPlace = 'chat' | AppSection | AppPlace | PagePlace
+/** Where Settings may be asked to open (Ctrl+K, a link): a section, a place in one (its More), or a place of the
+ *  Project page, which opens in Settings' frame. */
+export type SettingsPlace = AppSection | AppPlace | PagePlace
 
-/** Ctrl+K's settings: each section by its name with "(the app)" after it, found by the name it had before 0.1.10 too;
- *  each section folded into another then, by its old name after the one it is in now, opening it where it is (its
- *  More); and the Project page, with what moved onto it. */
-export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: string; also?: string[] }[] => {
-  return [
-    // (0.1.11: what of the old names is The app's now - listed before what moved onto the Project page)
-    ...Object.entries(APP_MOVED).map(([place, [section, old]]) => ({
-      place: place as AppPlace,
-      name: `${APP_SECTIONS.find(([key]) => key === section)?.[1]} › ${old} (the app)`,
-    })),
-    ...(project ? PAGE_PLACES : []),
-    ...APP_SECTIONS.map(([place, name]) => ({ place, name: `${name} (the app)`, also: APP_OLD_NAMES[place] })),
-  ]
-}
+/** Ctrl+K's settings: each section by its name, found by a name it had before too; each section folded into another,
+ *  by its old name after the one it is in now, opening it where it is (its More); and the Project page, with what moved
+ *  onto it. */
+export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: string; also?: string[] }[] => [
+  ...Object.entries(APP_MOVED).map(([place, [section, old]]) => ({
+    place: place as AppPlace,
+    name: `${APP_SECTIONS.find(([key]) => key === section)?.[1]} › ${old}`,
+  })),
+  ...(project ? PAGE_PLACES : []),
+  ...APP_SECTIONS.map(([place, name]) => ({ place, name, also: APP_OLD_NAMES[place] })),
+]
 
-const isApp = (place: SettingsPlace): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
-const isAppPlace = (place: SettingsPlace): place is AppPlace => place in APP_MOVED
+const isSection = (place: SettingsPlace): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
 
 type Props = Omit<ComponentProps<typeof ProjectPage>, 'project' | 'asked' | 'onClose' | 'hidden'> & {
   /** The open chat's folder; none for a plain chat: then no Project page. */
@@ -62,31 +52,25 @@ type Props = Omit<ComponentProps<typeof ProjectPage>, 'project' | 'asked' | 'onC
 }
 
 /**
- * Settings (sample A): its levels in a fixed order - This chat › The app - listed on the left with their sections
- * (0.1.11: This project's are the app's; what belongs to one project is its Project page). Every level is kept while
- * another is shown: what was typed in one is still there.
- * The Project page opens in the same frame, in place of the levels, and is kept as they are: hidden while Settings is
- * shown (`usePage`).
+ * Settings (0.1.11, "Settings in one place"): one list of sections, the same in every project and chat - no levels. A
+ * chat keeps only its own level, Plan first and model (under the message box); what belongs to one project is its
+ * Project page, which opens in the same frame, in place of the list, and is kept as the sections are: hidden while
+ * Settings is shown (`usePage`), so what is typed on either stays.
  */
 export function Settings({ project, onClose, picked, desktopAvailable, spend, ...rest }: Props) {
-  const [level, setLevel] = useState<Level>('app')
-  // (The app opens on its first section, How agents work, as ⚙ and Ctrl+K's Settings do)
-  const [appSection, setAppSection] = useState<AppSection>('agents')
-  // A section's More, asked open (Ctrl+K's old names): each time with a new count.
-  const [appAsk, setAppAsk] = useState<{ section: Saved; n: number } | undefined>(undefined)
+  // (It opens on its first section, How agents work, as ⚙ and Ctrl+K's Settings do.)
+  const [section, setSection] = useState<AppSection>('agents')
+  // A section's More, asked open (Ctrl+K's old names, a link): each time with a new count.
+  const [more, setMore] = useState<{ section: Saved; n: number } | undefined>(undefined)
   const page = usePage(project)
   const go = (place: SettingsPlace) => {
     page.show(isPagePlace(place))
     if (isPagePlace(place)) page.ask(place)
-    else if (place === 'chat') setLevel('chat')
-    else if (isApp(place)) {
-      setLevel('app')
-      setAppSection(place)
-    } else if (isAppPlace(place)) {
-      const section = APP_MOVED[place][0]
-      setLevel('app')
-      setAppSection(section)
-      setAppAsk(asked => ({ section, n: (asked?.n ?? 0) + 1 }))
+    else if (isSection(place)) setSection(place)
+    else {
+      const [at] = APP_MOVED[place]
+      setSection(at)
+      setMore(was => ({ section: at, n: (was?.n ?? 0) + 1 }))
     }
   }
   const [asked, setAsked] = useState<number | undefined>(undefined)
@@ -94,20 +78,15 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend, ..
     setAsked(picked.n)
     go(picked.section)
   }
-  const levels = useLevels()
-  const shown = shownOf(levels, level)
+  const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    // Shown from a button or link of another level's panel, now hidden: the focus goes to this level's own button,
-    // where it would be lost with that panel.
-    const at = document.activeElement
-    if (at && at !== document.body && !at.closest('[hidden]')) return
-    document.getElementById(`${shown}-level-button-${shown}`)?.focus()
-  }, [shown, page.shown])
-  const list = (at: Level, sections: ReactNode) => (
-    <Levels at={at} levels={levels} onLevel={setLevel} project={project?.name} onPage={() => go('project')}>
-      {sections}
-    </Levels>
-  )
+    // A place asked for (a link, Ctrl+K): the focus goes to its section's heading - the Project page's title is its own.
+    if (asked === undefined || page.shown) return
+    const heading = Array.from(body.current?.querySelectorAll<HTMLElement>('h2') ?? []).find(
+      one => !one.closest('[hidden]'),
+    )
+    heading?.focus({ preventScroll: true })
+  }, [asked, page.shown])
 
   return (
     <>
@@ -125,41 +104,35 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend, ..
         <div className="settings-head">
           <h2>Settings</h2>
           <span className="muted settings-order">
-            The app’s settings are the same in every project and chat. What belongs to one project is on its Project
-            page; a chat keeps only its own few.
+            The same in every project and chat. A chat keeps only its own level, Plan first and model.
           </span>
           <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
             <X size={14} />
           </button>
         </div>
-        {levels[0][0] === 'chat' && (
-          <div className="settings-panel" hidden={shown !== 'chat'}>
-            <div className="agents-page">
-              {list('chat', null)}
-              <div className="role-editor">
-                <h2>This chat</h2>
-                <ChatSheet />
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="settings-panel" hidden={shown !== 'app'}>
+        <div className="settings-panel" ref={body}>
           <AppSections
-            section={appSection}
-            onSection={setAppSection}
-            levels={sections => list('app', sections)}
+            section={section}
+            onSection={setSection}
+            foot={
+              project && (
+                <p className="muted settings-page-link">
+                  {project.name} has its own page:{' '}
+                  <button type="button" className="link-btn" onClick={() => go('project')}>
+                    Project page →
+                  </button>
+                </p>
+              )
+            }
             project={project}
             spend={spend}
             desktopAvailable={desktopAvailable}
-            more={appAsk}
+            more={more}
           >
-            <div hidden={appSection !== 'app-agents'}>
-              <AppAgents />
-            </div>
             {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
-            {appSection === 'voice' && <VoiceSettings />}
-            <div hidden={appSection !== 'data'}>
-              <YourData shown={shown === 'app' && appSection === 'data'} />
+            {section === 'voice' && <VoiceSettings />}
+            <div hidden={section !== 'data'}>
+              <YourData shown={section === 'data'} />
             </div>
           </AppSections>
         </div>
@@ -169,7 +142,7 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend, ..
 }
 
 /**
- * The Project page in Settings' frame (0.1.11): made the first time it is asked for, then kept as the levels are -
+ * The Project page in Settings' frame (0.1.11): made the first time it is asked for, then kept as the sections are -
  * hidden while Settings is shown, so what is typed on either stays. The open chat's project's: another's is not kept.
  */
 function usePage(project: Project | null) {
@@ -191,70 +164,7 @@ function usePage(project: Project | null) {
   }
 }
 
-/** The level shown: the one chosen - where it is not there (no chat open), the app's. */
-const shownOf = (levels: [Level, string, string][], level: Level): Level =>
-  levels.some(([one]) => one === level) ? level : 'app'
-
-/** The levels there are, in their order, each with its name and what it covers. */
-function useLevels(): [Level, string, string][] {
-  const chat = useApp(s => s.conv?.conversation.title)
-  return [
-    ...(chat === undefined ? [] : [['chat', 'This chat', chat] as [Level, string, string]]),
-    ['app', 'The app', 'every project and chat'],
-  ]
-}
-
-/** The levels, in their order, with the sections of the one shown under it - and, below them where the open chat has a
- *  folder, the way to its project's own page. */
-function Levels({
-  at,
-  levels,
-  onLevel,
-  project,
-  onPage,
-  children,
-}: {
-  at: Level
-  levels: [Level, string, string][]
-  onLevel: (level: Level) => void
-  /** The open chat's project's name; none for a plain chat. */
-  project?: string
-  onPage: () => void
-  children: ReactNode
-}) {
-  return (
-    <nav className="agents-list settings-levels" aria-label="Settings levels">
-      {levels.map(([level, name, note]) => (
-        <Fragment key={level}>
-          <button
-            type="button"
-            id={`${at}-level-button-${level}`}
-            className="settings-level"
-            aria-current={level === at ? 'true' : undefined}
-            aria-describedby={`${at}-level-${level}`}
-            onClick={() => onLevel(level)}
-          >
-            {name}
-          </button>
-          <span id={`${at}-level-${level}`} className="muted settings-level-note">
-            {note}
-          </span>
-          {level === at && children}
-        </Fragment>
-      ))}
-      {project && (
-        <p className="muted settings-page-link">
-          {project} has its own page:{' '}
-          <button type="button" className="link-btn" onClick={onPage}>
-            Project page →
-          </button>
-        </p>
-      )}
-    </nav>
-  )
-}
-
-/** Settings › The app › Your data: a backup, what KOLONİ's data takes on this machine, and the places no agent opens - read once shown. */
+/** Settings › Your data: a backup, what KOLONİ's data takes on this machine, and the places no agent opens - read once shown. */
 function YourData({ shown }: { shown: boolean }) {
   // What KOLONİ's own data takes on this machine (0.1.0-hijyen): counted each time it is shown.
   const [storage, setStorage] = useState<Storage | null>(null)

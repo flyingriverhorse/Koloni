@@ -7,10 +7,10 @@ import { FROM_WORDS_WHY, useFromWords } from './sections/FromWords'
 afterEach(() => vi.restoreAllMocks())
 
 function FromWords() {
-  return useFromWords()
+  return useFromWords().view
 }
 
-test('The app › Agents: New preferences from your words is Add them, tell me until you choose Ask me first', async () => {
+test('How agents work › More: New preferences from your words is Add them, tell me until you choose Ask me first', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ mode: 'add' } as never)
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
   render(<FromWords />)

@@ -150,7 +150,7 @@ JUDGE_OFF = "KOLONİ's judge does not read your words (Full auto's judge is off)
 JUDGE_NONE = (
     "no judge model may read your words for this: that needs a model that passed this question's "
     "measurement - Claude Code's haiku or sonnet, or Codex's gpt-6-luna, gpt-6-sol or "
-    "gpt-6.1-sol, on its own service - as your Judge model (Settings › The app › Agents) or, none "
+    "gpt-6.1-sol, on its own service - as your Judge model (Settings › When you’re asked) or, none "
     "chosen, the Fast tier's first"
 )
 # ...and where one may, but could not be asked as the turn ended, or gave no answer.

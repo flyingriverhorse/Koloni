@@ -17,7 +17,7 @@ Backups hold your API keys, in plain text, like the database itself. Keep `runti
 
 ## Export everything
 
-Settings › The app › **Your data** › **Export**: "Everything KOLONİ keeps, in one .zip: chats, agents,
+Settings › **Your data** › **Export**: "Everything KOLONİ keeps, in one .zip: chats, agents,
 providers, memory, skills and attachments. Your project folders stay where they are."
 
 Not in the file: your project folders (with their `.koloni/` folders and Knowledge), working copies,
@@ -33,7 +33,7 @@ logs, and the CLIs' own sign-ins.
 
 "Restore only a file you exported yourself: it decides which programs KOLONİ may start."
 
-1. Settings › The app › Your data › **Restore from a file…**, and choose the `.zip`.
+1. Settings › Your data › **Restore from a file…**, and choose the `.zip`.
 2. Nothing changes yet. Close KOLONİ and start it again; the restore happens at that start. Until then
    you can **Cancel** it.
 3. Your data as it was is set aside in `runtime/before-restore/`, not deleted.

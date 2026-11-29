@@ -1535,7 +1535,7 @@ def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCo
         raise ToolError(
             f"timeout_seconds must be between 1 and {cap}, the longest a command may take"
             + (
-                f": the user can raise it in Settings › The app, up to {most}"
+                f": the user can raise it in Settings › When you’re asked, up to {most}"
                 if cap < (most := LONGEST_COMMAND[1] * 60)
                 else ""
             )

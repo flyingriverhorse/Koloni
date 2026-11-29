@@ -243,42 +243,43 @@ export async function projectPage(page: Page) {
   return page.getByRole('form', { name: 'Project page' })
 }
 
-/** Settings › The app › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
+/** Settings › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
 export async function voiceSettings(page: Page) {
   await appSettings(page, 'Voice')
   return page.getByRole('region', { name: 'Voice' })
 }
 
-/** Settings › The app at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form (0.1.11:
- *  the four that were This project's - When the work is done to Notifications - are among them). ⚙ again closes it. */
-export async function appSettings(
-  page: Page,
-  section:
-    | 'How agents work'
-    | 'When you’re asked'
-    | 'When the work is done'
-    | 'Limits and money'
-    | 'Memory and web'
-    | 'Notifications'
-    | 'Agents'
-    | 'Voice'
-    | 'Your data',
-) {
+/** Settings' sections, in their order (0.1.11: one list, no levels). */
+export type Section =
+  | 'How agents work'
+  | 'When you’re asked'
+  | 'When the work is done'
+  | 'Limits and money'
+  | 'Memory and web'
+  | 'Notifications'
+  | 'Voice'
+  | 'Your data'
+
+/** Settings at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form. ⚙ again closes
+ *  it. */
+export async function appSettings(page: Page, section: Section) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const levels = page.getByRole('navigation', { name: 'Settings levels' })
-  await levels.getByRole('button', { name: 'The app' }).click()
-  await levels.getByRole('button', { name: section, exact: true }).click()
-  // (0.1.11: the sections with a Save are forms of their own)
-  if (!['Agents', 'Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: section, exact: true })
+    .click()
+  // (the sections with a Save are forms of their own)
+  if (!['Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
   // (The section shown: the others are hidden beside it.)
-  return page.locator('.settings-panel:not([hidden]) .role-editor > :not([hidden])')
+  return page.locator('.settings-panel .role-editor > :not([hidden])')
 }
 
-/** A section of Settings › The app saved (`form` its name), and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page, form: string) {
+/** A section of Settings saved (`form` its name), and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page, form: Section) {
   const settings = page.getByRole('form', { name: form })
   await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings.getByRole('status')).toHaveText('Saved')
+  // (the section's own Save's line: the last - a list saved row by row under More has its own)
+  await expect(settings.getByRole('status').last()).toHaveText('Saved')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await expect(settings).toHaveCount(0)
 }

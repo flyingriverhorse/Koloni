@@ -45,7 +45,7 @@ any MCP server's tool. It hands new work to an agent (opens one, messages one, s
 its answer; it may still read, look things up, **Remember** and propose To-do tasks, which wait for your
 OK as ever. A CLI Orchestrator's own tools are only told so. Its own work goes on as before once it has
 answered. While it answers it waits for no place among the agents at work: its agents keep theirs, and
-it answers you at once (Settings › The app › Limits and money › More limits).
+it answers you at once (Settings › Limits and money › More limits).
 
 Only you can send now: the message must come from KOLONİ's own page. What you write is your own
 word, as any message of yours is - Full auto's judge reads it as yours.
@@ -147,7 +147,7 @@ words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them in i
 
 When a background agent ends while nobody looks at its chat, KOLONİ shows a desktop notice -
 "Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where the project has
-**Show a desktop notification** on (Settings › The app › Notifications). The notice holds only the
+**Show a desktop notification** on (Settings › Notifications). The notice holds only the
 agent's name and how it ended, never its words. A card or a question that starts to wait for you
 gets a notice too ("Coder asks you a question", "3 cards wait for you") - also only while nobody looks
 at its chat.
@@ -202,7 +202,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   the chat says its step. The plan goes with the turn. A CLI's own plan is its own, so a CLI is not given
   it.
 - **ask_advisor** - a second model's advice on a hard choice, at most 3 times a turn. The advisor is
-  your **Advisor model** (Settings › The app › Agents: "A model the Orchestrator may ask for advice. It
+  your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
   sees the Orchestrator's summary and the turn's recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
   every tool off are offered, as for the Judge model. It is sent the Orchestrator's question (1,000

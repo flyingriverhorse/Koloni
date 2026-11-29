@@ -177,7 +177,7 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   expect(gear).toHaveAttribute('aria-pressed', 'false')
   await userEvent.click(gear)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
-  // (on The app's first section: 0.1.11)
+  // (on its first section: 0.1.11)
   expect(screen.getByRole('form', { name: 'How agents work' })).toBeVisible()
   expect(gear).toHaveAttribute('aria-pressed', 'true')
   // No page of the rail is the one shown while the settings are.
@@ -425,7 +425,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
-test('Settings in a plain chat has This chat and The app, as a folder’s chat has (0.1.11); back in the folder’s chat, the Project page link is there again', async () => {
+test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11); back in the folder’s chat, the Project page link is there again', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
     'fetch',
@@ -436,15 +436,17 @@ test('Settings in a plain chat has This chat and The app, as a folder’s chat h
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
-  const nav = () => within(screen.getByRole('navigation', { name: 'Settings levels' }))
-  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
-  await act(() => useApp.getState().openConversation('n'))
-  expect(
+  const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }))
+  const sections = () =>
     nav()
       .getAllByRole('button')
-      .filter(b => b.classList.contains('settings-level'))
-      .map(b => b.textContent),
-  ).toEqual(['This chat', 'The app'])
+      .filter(b => b.classList.contains('conv-row'))
+      .map(b => b.textContent)
+  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
+  const folders = sections()
+  await act(() => useApp.getState().openConversation('n'))
+  expect(sections()).toEqual(folders)
+  expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
   expect(nav().queryByRole('button', { name: 'Project page →' })).toBeNull()
   await act(() => useApp.getState().openConversation('c'))
   expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()

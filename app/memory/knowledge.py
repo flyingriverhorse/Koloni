@@ -139,7 +139,7 @@ REPO_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 REPO_FORM = "a repository is https://github.com/<owner>/<name>"
 # Its tree, counted before it is written out (`_cloned`). shortcut: the download itself is held
 # only by its time (`READING_SECONDS`); count what comes if a big repository is seen to fill a disk.
-# Where the user has not set them in Settings › The app (`tree_limits`) - a local folder's too.
+# Where the user has not set them in Settings › Memory and web (`tree_limits`) - a folder's too.
 MAX_CLONE_BYTES = 300 * 2**20
 MAX_CLONE_FILES = 50_000
 # What the user may set them to: low enough to stop a typo from lifting the guard, high enough for
@@ -1340,7 +1340,7 @@ def _counted(top: Path, most: tuple[int, int] | None, until: float) -> set[str]:
 
 def tree_limits(session: Session) -> tuple[int, int]:
     """The most files and bytes a repository or a local folder may hold to be learned, as the
-    user set them in Settings › The app (`FILES_FLAG`, `MB_FLAG`) - read as a learning starts; a
+    user set them in Settings › Memory and web (`FILES_FLAG`, `MB_FLAG`) - read as one starts; a
     row that is no whole number counts for nothing, and one out of its range is held to it."""
 
     def one(name: str, default: int, low: int, high: int) -> int:

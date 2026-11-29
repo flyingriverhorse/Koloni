@@ -975,7 +975,7 @@ class ProofMixin:
             return None if check.until is None else math.ceil(check.until - time.monotonic())
 
         async def in_slot(args: dict) -> Workspace:
-            # One of KOLONİ's runs at a time app-wide (S6: as many as Settings › The app says) -
+            # One of KOLONİ's runs at a time app-wide (S6: or as Settings › When the work is done) -
             # taken once it may start, never while its card waits; a turn the user watches waits
             # for it within its pass's wait, and the run is given what is left of that wait once
             # it has the slot. (One that goes on after the answer: no wait but its own limit.)

@@ -1548,7 +1548,7 @@ export interface paths {
         get: operations["experimental_clis_api_experimental_clis_get"];
         /**
          * Set Experimental Clis
-         * @description Show experimental features (Settings › The app › Agents; 0.1.8's Show experimental CLIs)
+         * @description Show experimental features (Settings › How agents work; 0.1.8's Show experimental CLIs)
          *     - the user's, from the app's own page.
          */
         put: operations["set_experimental_clis_api_experimental_clis_put"];

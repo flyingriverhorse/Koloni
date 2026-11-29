@@ -25,7 +25,7 @@ test('two sub-agents opened in one step work at the same time', async ({ page })
 test('with one agent at a time the second waits for a free slot', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
-  // (Every chat follows it: Settings › The app › Limits and money - the app's since 0.1.11.)
+  // (Every chat follows it: Settings › Limits and money - the app's since 0.1.11.)
   const settings = await appSettings(page, 'Limits and money')
   // (Under More limits since 0.1.10, closed until opened.)
   await settings.getByText(/^More limits/).click()

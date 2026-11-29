@@ -52,7 +52,7 @@ def test_an_agents_command_may_ask_for_the_projects_longest_and_is_told_it(
     assert said.startswith(
         "error: timeout_seconds must be between 1 and 600, the longest a command"
     )
-    assert "the user can raise it in Settings › The app, up to 3600" in said
+    assert "the user can raise it in Settings › When you’re asked, up to 3600" in said
     # The default's schema is word for word what it was (the prompt's cache).
     assert timeout_said(model.tool_args[0]).endswith("Default 120, at most 600.")
     client.patch("/api/settings", json={"longest_command": 30}, headers=ORIGIN)

@@ -573,10 +573,10 @@ function ChecksPanel({
         <label className="recipe-check">
           <input type="radio" name="recipe-checks" checked={!checks} onChange={() => set(null)} />
           <span>
-            Follow the project
+            Follow Settings
             <small className="muted">
               {' '}
-              After a change in Settings › The app: Test and review, Tests only or Nothing
+              After a change in Settings › When the work is done: Test and review, Tests only or Nothing
             </small>
           </span>
         </label>

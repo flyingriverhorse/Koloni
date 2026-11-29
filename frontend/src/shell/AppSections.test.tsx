@@ -5,11 +5,12 @@ import { api } from '../api/client'
 import type { AppSettings, Project } from '../api/types'
 import { useSettings } from '../state/settings'
 import { appSettings } from '../test-fixtures'
-import { renderApp as renderSections } from './appHarness'
+import { APP_ROWS, renderApp as renderSections } from './appHarness'
 import { type Saved } from './AppSections'
 
-/** Settings › The app (0.1.11: every project's and chat's), as Settings shows it: `onSave` hears what each Save sends to
- *  `PATCH /api/settings`. `projectId`: the open chat's folder (its slash commands); null, a chat with no folder. */
+/** Settings' sections (0.1.11: one list, every project's and chat's), as Settings shows them: `onSave` hears what each
+ *  Save sends to `PATCH /api/settings`. `projectId`: the open chat's folder (its slash commands); null, a chat with no
+ *  folder. */
 function renderApp(
   onSave = vi.fn(),
   over: Partial<AppSettings> = {},
@@ -67,7 +68,7 @@ test('who changes the files is every chat’s, three ways, each said behind ⓘ;
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^How agents work/)
-  expect(screen.getByText('Every chat follows these, in every project, the ones made before too.')).toBeInTheDocument()
+  expect(screen.getByText('Every chat follows these, the ones made before too.')).toBeInTheDocument()
   const work = screen.getByLabelText('Who changes the files')
   expect(work).toHaveValue('delegates')
   expect(
@@ -131,7 +132,7 @@ test('Full auto’s judge is on as a project comes, says what it costs, and only
   const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
   expect(judge).toBeChecked()
   expect(judge.closest('label')).toHaveTextContent(
-    'A small model looks at each command the list does not stop. One request of your Judge model (Settings › The app › Agents) for each such command, on your plan or your bill.',
+    'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.',
   )
   await userEvent.click(judge)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -249,10 +250,14 @@ test('a field changed elsewhere (the level menu, a card, another page) shows its
   expect(onSave).toHaveBeenCalledWith({ longest_command: 30 })
 })
 
-test('the app’s sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
+test('the sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
   const { unmount } = renderApp(vi.fn(), {}, null)
   await choose(/^How agents work/)
-  expect(screen.queryByRole('button', { name: /^More/ })).toBeNull()
+  // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for)
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
+    'More · 4 settings, all at their defaults',
+  )
+  expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
   await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'never')
   expect(screen.getByText('Sub-agents open on their own, in every chat.')).toBeVisible()
@@ -260,7 +265,111 @@ test('the app’s sections say they are every chat’s; a plain chat lists no sl
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 1 setting/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 5 settings/ })).toBeInTheDocument()
+})
+
+test('a field of the four sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
+  const onSave = vi.fn()
+  renderApp(onSave)
+  const elsewhere = (over: Partial<AppSettings>) =>
+    act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, ...over } }))
+  // When the work is done: typed in After a change; Fix rounds, the commit and Pages are changed elsewhere.
+  await choose(/^When the work is done/)
+  await userEvent.selectOptions(screen.getByLabelText('After a change'), 'tests')
+  elsewhere({ fix_rounds: 3, git_commit: true, after_change: 'nothing', check_kinds: { ui: true } })
+  expect(screen.getByLabelText('After a change')).toHaveValue('tests')
+  expect(screen.getByLabelText('Fix rounds')).toHaveValue('3')
+  expect(screen.getByRole('checkbox', { name: /^Save each sub-agent’s work as a git commit/ })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Pages' })).toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ after_change: 'tests' })
+  // Limits and money: typed in the budget; the token limit and the agents at work changed elsewhere.
+  await choose(/^Limits and money/)
+  await userEvent.type(screen.getByLabelText('Monthly budget'), '50')
+  elsewhere({ turn_token_limit: 9000, max_agents: 4, monthly_budget: 20 })
+  expect(screen.getByLabelText('Monthly budget')).toHaveValue('50')
+  expect(screen.getByLabelText('Stop the work on a message over this many tokens')).toHaveValue('9000')
+  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('4')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ monthly_budget: 50 })
+  // Memory and web: typed in the address; noting by itself and the order changed elsewhere.
+  await choose(/^Memory and web/)
+  await userEvent.type(screen.getByLabelText('Search address (SearXNG)'), 'http://localhost:8888')
+  elsewhere({ auto_notes: true, search_order: 'cli', search_url: 'http://other:1' })
+  expect(screen.getByLabelText('Search address (SearXNG)')).toHaveValue('http://localhost:8888')
+  expect(screen.getByLabelText(/^Note what the work found, by itself/)).toBeChecked()
+  expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ search_url: 'http://localhost:8888' })
+  // Notifications: typed in the time; the desktop changed elsewhere.
+  await choose(/^Notifications/)
+  await userEvent.type(screen.getByLabelText('Send the day’s summary at'), '18:30')
+  elsewhere({ notify_desktop: true, day_note_at: '07:00' })
+  expect(screen.getByLabelText(/^Show a desktop notification/)).toBeChecked()
+  expect(screen.getByLabelText('Send the day’s summary at')).toHaveValue('18:30')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: '18:30' })
+})
+
+test('Check by kind of work follows what is saved box by box: one ticked here stays, another changed elsewhere is taken and never sent back; ticked back, it follows again', async () => {
+  const onSave = vi.fn()
+  renderApp(onSave)
+  await choose(/^When the work is done/)
+  const box = (name: string) => screen.getByRole('checkbox', { name })
+  const elsewhere = (kinds: Record<string, boolean>) =>
+    act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, check_kinds: kinds } }))
+  // Ticked and unticked again: as saved - a change made elsewhere is taken.
+  await userEvent.click(box('Slides'))
+  await userEvent.click(box('Slides'))
+  elsewhere({ slides: false })
+  expect(box('Slides')).not.toBeChecked()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  // One ticked here, another changed elsewhere: the first stays as typed, the other is taken - and only the first sent.
+  await userEvent.click(box('Pages'))
+  elsewhere({ slides: false, docs: false })
+  expect(box('Pages')).toBeChecked()
+  expect(box('Documents')).not.toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
+  // Saved: Pages follows what is saved again.
+  elsewhere({ slides: false, docs: false, ui: false })
+  expect(box('Pages')).not.toBeChecked()
+})
+
+test('one Save sends the section’s settings, then its rows kept by their own endpoints; one refused stops there, said, and the next Save sends only what is left (R12)', async () => {
+  const onSave = vi.fn()
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => (APP_ROWS[path] ?? []) as never)
+  let refuse = true
+  const put = vi.spyOn(api, 'put').mockImplementation(async (path: string, body: unknown) => {
+    if (path === '/unattended' && refuse) throw new Error('the server is busy')
+    return body as never
+  })
+  renderApp(onSave)
+  await choose(/^Limits and money/)
+  await vi.waitFor(() => expect(screen.getByLabelText('Stuck after this many minutes with no progress')).toBeEnabled())
+  await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
+  await userEvent.clear(screen.getByLabelText('Steps an agent may take'))
+  await userEvent.type(screen.getByLabelText('Steps an agent may take'), '40')
+  await userEvent.clear(screen.getByLabelText('Stuck after this many minutes with no progress'))
+  await userEvent.type(screen.getByLabelText('Stuck after this many minutes with no progress'), '45')
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '3 changes not saved: Tokens a message’s work may take, Stuck after this many minutes with no progress, Steps an agent may take',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // The PATCH went, then the first row's own save - refused: said, and what was not reached is still there.
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ turn_token_limit: 5000 })
+  expect(await screen.findByRole('alert')).toHaveTextContent('the server is busy')
+  expect(put).not.toHaveBeenCalledWith('/steps', expect.anything())
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '2 changes not saved: Stuck after this many minutes with no progress, Steps an agent may take',
+  )
+  refuse = false
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // Only what was left: no PATCH again, the token limit not sent back.
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(put).toHaveBeenLastCalledWith('/steps', { max_steps: 40 })
+  expect(put).toHaveBeenCalledWith('/unattended', { stuck_minutes: 45 })
+  await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/))
 })
 
 /** The cell of the row a field is on: where its value comes from, by its name. */
@@ -302,12 +411,12 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(said()).toContain('When a card has waited 10 minutes - at once while you’re away - the Orchestrator answers')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
-  // Saved: the bar goes, what was saved stays said; the cells say set here.
+  // Saved: the bar goes, what was saved stays said; the cells say yours.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
-  expect(cellOf('When the judge finds a command risky')).toBe('set here')
-  // (a new project's own is lead after 5 minutes: this one waits 10)
-  expect(cellOf('When you’re away')).toBe('set here')
+  expect(cellOf('When the judge finds a command risky')).toBe('yours')
+  // (a new KOLONİ's own is lead after 5 minutes: this one waits 10)
+  expect(cellOf('When you’re away')).toBe('yours')
   expect(cellOf(/^Full auto’s judge/)).toBe('the default')
   // A value that cannot be saved: the bar says so, its Save off.
   await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
@@ -316,7 +425,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
 
-test('the rarely changed settings are under a section’s More - a button that says how many and how many are set here; none is gone', async () => {
+test('the rarely changed settings are under a section’s More - a button that says how many and how many are yours; none is gone', async () => {
   renderApp()
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
@@ -367,9 +476,7 @@ test('what More folds that lets more run or shows more is named - on More’s bu
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
   const folded =
     'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
-  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    `More · 4 settings, 3 set here: ${folded}`,
-  )
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 4 settings, 3 yours: ${folded}`)
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
 })
 
@@ -398,4 +505,13 @@ test('a place named before 0.1.10 lands in the section that holds it now, with w
   renderApp(vi.fn(), {}, 'p', { section: 'asking', n: 3 })
   expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
+})
+
+test('a row that could not be read is named in the alert, by its label', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+    if (path === '/compaction') throw new Error('down')
+    return (APP_ROWS[path] ?? []) as never
+  })
+  renderApp()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Summarise a long context at (%) could not be read: down')
 })

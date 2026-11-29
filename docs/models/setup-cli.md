@@ -56,9 +56,9 @@ Models page is left as it is.
 
 agy is experimental since 0.1.8, and a CLI run **Native** since 0.1.10: less measured and tested than the
 rest, so they are not offered unless you ask for them. Turn on **Show experimental features** in Settings ›
-The app › Agents (it is kept as you change it). Then **Add a provider**'s **Kind** lists **agy (CLI)**,
+How agents work, under More (it is kept as you change it). Then **Add a provider**'s **Kind** lists **agy (CLI)**,
 and Claude Code's, Codex's and Copilot's **How it runs** list **Native**, each under **Experimental**;
-and The app › Memory and web offers **Let agy search too**. (Codex and Copilot, with Native not
+and Settings › Memory and web offers **Let agy search too**. (Codex and Copilot, with Native not
 offered, have one way left: **How it runs** is not shown.)
 
 Nothing that already uses them is hidden or stopped: an agy provider, or a CLI run Native, keeps working

@@ -565,9 +565,10 @@ for (const theme of ['light', 'dark'] as const)
       // The settings whose notes were folded: the project's, a provider's, a role's, a server's.
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
       // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
-      // 0.1.11: the four that were This project's are The app's, read here with How agents work and When you’re asked.)
-      const settings = page.locator('.settings-panel:not([hidden])')
-      await check(settings.locator('.agents-list'), 11)
+      // 0.1.11: one list, no levels - the four that were This project's read here with How agents work and When you’re
+      // asked.)
+      const settings = page.locator('.settings-panel')
+      await check(settings.locator('.agents-list'), 10)
       let pieces = 0
       for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
@@ -694,7 +695,7 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   expect(auto.name).not.toContain('About this')
   await page.keyboard.press('Escape')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  // (0.1.11: the section list and the shown section's form, The app's)
+  // (0.1.11: the section list and the shown section's form - one list)
   const settings = page.getByRole('region', { name: 'Settings' })
   await expect(settings).toBeVisible()
   await settings.getByRole('button', { name: /^When the work is done/ }).click()

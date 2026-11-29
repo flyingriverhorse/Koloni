@@ -62,15 +62,15 @@ unread and how many things wait for you.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **Chat settings**, **More**
   (Compare) and, at the right, how many things wait elsewhere ("2 more wait elsewhere"),
   which opens Ready for you.
-- **Chat settings** opens this chat's own settings: its teams and folders (each opens its own panel),
-  its page scripts, what runs without asking in it, and, read only, what it takes from its project. Its
-  **All settings** opens [Settings](../settings.md#this-chat) at This chat.
+- **Chat settings** opens [this chat's own settings](../settings.md#this-chat): its teams and folders (each opens its
+  own panel), its page scripts and what runs without asking in it - then one line, "Everything else is in
+  **Settings**.", which opens Settings: the same in every chat (0.1.11).
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
   row under the box has no room for all its words, **Chat settings** reads **Settings** and what waits reads
   "2 wait"; at the narrowest **New topic** and **More** keep only their icon, **Settings** its word. The level always shows its name
   ("Ask", "Auto-edit", "Full auto").
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/compare`, a role's
-  name to hand it a task, and your own commands (Settings › The app › How agents work › More).
+  name to hand it a task, and your own commands (Settings › How agents work › More).
 
 ### What the chat shows
 

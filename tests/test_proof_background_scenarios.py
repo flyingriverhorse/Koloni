@@ -3,7 +3,7 @@ the changed files first - the answer waits for those only - and the whole suite 
 background, as a pull request's CI does: "Full tests running" under the answer and on the status
 line, the row written again when it ends. A failure then offers Fix it; nothing starts by itself.
 Turns nobody watches, and work in a copy, wait as before. KOLONİ's own runs at once and the test
-processes each may start are Settings › The app's; the user can stop a running check."""
+processes each may start are Settings › When the work is done's; the user can stop a running check."""
 
 import asyncio
 import time

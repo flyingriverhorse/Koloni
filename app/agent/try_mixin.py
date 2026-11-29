@@ -3,11 +3,11 @@ of the end check's steps. A command-line tool the turn changed that reads its ar
 a plain name (`proof_try.cli_tools`), is run with `--help` alone; a big change of screens (S3's
 BIG_LINES / BIG_FILES over ui files) is tried by the **Tester** like a user would, with KOLONİ's
 browser tools, on the chat's running preview - or on one KOLONİ starts itself (package.json's
-`dev` / `start`, a free port, one of KOLONİ's own runs at once as Settings › The app says) and
-stops after. The Tester is KOLONİ's own spawn, as S3's Reviewer is: its role's read tools and
-commands held as the Reviewer's are (decision 6), and its browser tools on that preview's own
-address alone; no writes. Its blocking findings, and a `--help` that fails, go back as a fix
-round. `TryMixin._proof_try`."""
+`dev` / `start`, a free port, one of KOLONİ's own runs at once as Settings › When the work is
+done says) and stops after. The Tester is KOLONİ's own spawn, as S3's Reviewer is: its role's
+read tools and commands held as the Reviewer's are (decision 6), and its browser tools on that
+preview's own address alone; no writes. Its blocking findings, and a `--help` that fails, go back
+as a fix round. `TryMixin._proof_try`."""
 
 import asyncio
 import json
@@ -68,7 +68,7 @@ RAN_TO_AN_END = ("exited", "timed_out", "running")
 COPY = "the work waits in a working copy, and a preview runs in the project itself only"
 NO_DEV = "no preview runs, and package.json has no dev or start script to start one"
 NO_ADDRESS = "the preview ({line}) printed no address on this machine"
-BUSY = "KOLONİ's own runs fill the machine (Settings › The app › test runs at once)"
+BUSY = "KOLONİ’s test runs are all busy (Settings › When the work is done › More)"
 UNWATCHED = "nobody is watching this turn"
 FAILING = "the tests still fail"
 NO_BROWSER_TOOLS = "the Tester has no browser tools (Agents › Tester, or the Tools page)"

@@ -1,6 +1,8 @@
 import type { AppSettings, AppSettingsPatch, Budget, Project } from '../../api/types'
+import { useApp } from '../../state/store'
 import { nowIn } from '../../usage/budgetText'
 import { GUIDE } from '../guide'
+import { type AppRows, WholeRow } from './AppRows'
 import {
   type From,
   fromOf,
@@ -55,11 +57,19 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
 }
 
 /**
- * The app › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
- * up front; under More limits (closed unless asked open, each time with a new count) how many agents and a
- * discussion's tokens. (Continue's steps are each project's: the Project page's `useContinueSteps`.)
+ * Settings › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
+ * up front; under More limits (closed unless asked open, each time with a new count) how many agents, a discussion's
+ * tokens, how long work nobody watches may go and the steps an agent may take (The app's Agents before 0.1.11).
+ * (Continue's steps are each project's: the Project page's `useContinueSteps`; `inProject`: the open chat has one, its
+ * page a link away.)
  */
-export function useLimits(settings: AppSettings, spend: Budget | null, moreAsked?: number) {
+export function useLimits(
+  settings: AppSettings,
+  rows: AppRows,
+  spend: Budget | null,
+  inProject: boolean,
+  moreAsked?: number,
+) {
   // Empty: no limit. Anything else has to be a whole number from 1 to 1000 - nothing else is sent.
   const most = useField(
     typed(settings.max_agents || null),
@@ -109,10 +119,15 @@ export function useLimits(settings: AppSettings, spend: Budget | null, moreAsked
     [per, 6, 'Sub-agents per request'],
     [talk, null, 'A discussion’s tokens'],
   ]
-  // (Set here: as saved, by name and value.)
-  const set = usual
-    .filter(([field, value]) => field.kept !== value)
-    .map(([field, , name]) => `${name} ${field.kept ?? 'no limit'}`)
+  const { stuck, ceiling, steps } = rows
+  const flags = [stuck, ceiling, steps]
+  // (Yours: as saved, by name and value.)
+  const set = [
+    ...usual
+      .filter(([field, value]) => field.kept !== value)
+      .map(([field, , name]) => `${name} ${field.kept ?? 'no limit'}`),
+    ...flags.map(one => one.set).filter(one => one !== null),
+  ]
   const now = { monthly_budget: budget.shown, turn_token_limit: turn.shown }
   return part(
     patch,
@@ -122,16 +137,38 @@ export function useLimits(settings: AppSettings, spend: Budget | null, moreAsked
       <MoneyLimits budget={budget} turn={turn} spend={spend} />
       <More
         label="More limits"
-        count={usual.length}
+        count={usual.length + flags.length}
         set={set}
-        bad={usual.some(([field]) => field.value === undefined)}
+        bad={usual.some(([field]) => field.value === undefined) || flags.some(one => one.bad)}
         asked={moreAsked}
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
         <TalkRow talk={talk} />
+        <WholeRow setting={stuck} />
+        <WholeRow setting={ceiling} />
+        <WholeRow setting={steps} also={<ContinueNote inProject={inProject} />} />
       </More>
       <Legend />
     </>,
+    { others: flags.map(one => one.other) },
+  )
+}
+
+/** Under the step limit: where Continue's extra steps are - each project's, on its Project page; a link there where the
+ *  open chat has a folder. */
+function ContinueNote({ inProject }: { inProject: boolean }) {
+  return (
+    <span className="choice-note">
+      Continue’s extra steps are each project’s:{' '}
+      {inProject ? (
+        <button type="button" className="link-btn" onClick={() => useApp.getState().askSettings('project-limits')}>
+          its Project page, under Limits
+        </button>
+      ) : (
+        'its Project page, under Limits'
+      )}
+      .
+    </span>
   )
 }
 
@@ -341,7 +378,7 @@ function TalkRow({ talk }: { talk: Field<number | null | undefined> }) {
 }
 
 /** K-devam-butce: the steps Continue gives, each project's (the Project page's Limits, 0.1.11); the step limit
- *  itself is the app's. Its part of the page's Save. */
+ *  itself is in Settings › Limits and money. Its part of the page's Save. */
 export function useContinueSteps(project: Project) {
   // A whole number from 1 to 200. (A server older than the page has no such field yet.)
   const more = useField(
@@ -367,7 +404,11 @@ function ContinueRow({ more }: { more: Field<number | undefined> }) {
       warn={
         <span className="choice-note">
           {more.value === undefined ? 'A whole number from 1 to 200. ' : ''}
-          The step limit itself is the app’s: Steps an agent may take, in Settings › The app.
+          The step limit itself is in{' '}
+          <button type="button" className="link-btn" onClick={() => useApp.getState().askSettings('more-limits')}>
+            Settings › Limits and money
+          </button>{' '}
+          (Steps an agent may take).
         </span>
       }
     >

@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import type { Budget, JudgeOut, Storage } from '../../api/types'
 import {
   agentsSaid,
-  appSaid,
   askedMore,
   askedSaid,
   dataSaid,
@@ -16,7 +15,14 @@ import {
 
 // Each section's sentence is made from the values as they stand: another value, another sentence - never a fixed claim.
 
-test('How agents work: who changes the files and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
+const judge: JudgeOut = {
+  provider_id: null,
+  model_id: null,
+  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
+  choices: [],
+}
+
+test('How agents work: who changes the files, the language agents write in once it is read, and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
   const now = { lead_work: 'delegates', suggest_tasks: true, suggest_tier: 'fast' } as const
   expect(agentsSaid(now)).toBe(
     'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier.',
@@ -24,6 +30,11 @@ test('How agents work: who changes the files and the Scout (what a new chat star
   expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false })).toBe(
     'The Orchestrator changes the files itself. No follow-up tasks are suggested.',
   )
+  // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
+  expect(agentsSaid({ ...now, answer_in: '' })).toBe(
+    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in. After each turn the Scout suggests follow-up tasks, from the fast tier.',
+  )
+  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe. ')
 })
 
 test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
@@ -48,9 +59,17 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you, while you’re away too. Sub-agents open without asking.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says - and so the box for your words.
-  expect(askedSaid({ ...now, no_judge: true, judge_words: true })).toMatch(
+  expect(askedSaid({ ...now, judge: { ...judge, now: null }, judge_words: true })).toMatch(
     /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
   )
+  // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
+  expect(askedSaid({ ...now, judge })).toContain(
+    'it asks you. KOLONİ’s judges ask quick, the Fast tier’s first. When a card',
+  )
+  expect(askedSaid({ ...now, judge: { ...judge, provider_id: 'p1', model_id: 'quick' } })).toContain(
+    'KOLONİ’s judges ask quick. When a card',
+  )
+  expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
   expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute -')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
     'The Orchestrator answers what it safely can of a card at once.',
@@ -149,30 +168,7 @@ test('Memory and web, Notifications and the Project page', () => {
   )
 })
 
-test('The app: each clause once its value is read - none guessed while it is not', () => {
-  expect(appSaid({ language: undefined, compactAt: undefined, judge: undefined, experimental: undefined })).toBe('')
-  const judge: JudgeOut = {
-    provider_id: null,
-    model_id: null,
-    now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
-    choices: [],
-  }
-  expect(appSaid({ language: '', compactAt: 75, judge, experimental: false })).toBe(
-    'Agents answer in the language you write in, in every project. An agent’s context is summarised past 75% of its model’s window. KOLONİ’s judges ask quick, the Fast tier’s first. Experimental features are not offered on the Models page.',
-  )
-  expect(
-    appSaid({
-      language: 'Türkçe',
-      compactAt: null,
-      judge: { ...judge, provider_id: 'p1', model_id: 'quick' },
-      experimental: true,
-    }),
-  ).toBe(
-    'Agents answer in Türkçe, in every project. KOLONİ’s judges ask quick. Experimental features are offered on the Models page.',
-  )
-  expect(
-    appSaid({ language: undefined, compactAt: undefined, judge: { ...judge, now: null }, experimental: undefined }),
-  ).toBe('No model can be asked for KOLONİ’s judges now: each command they would look at waits for you.')
+test('Voice and Your data: each clause once its value is read - none guessed while it is not', () => {
   expect(voiceSaid({ autoRead: false, mode: 'whole', language: 'en-US', voice: null }, false)).toBe(
     'Auto-read is off; it reads the whole answer as it is written. Dictation listens for en-US; reading aloud is the browser’s own voice. Kept in this browser.',
   )

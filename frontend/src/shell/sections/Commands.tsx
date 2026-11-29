@@ -20,7 +20,7 @@ export interface Where {
   shellNote?: string | null
 }
 
-/** The app › When you’re asked › More (0.1.11; This project's in 0.1.10, Commands and secrets before): how long a
+/** When you’re asked › More (0.1.11; This project's in 0.1.10, Commands and secrets before): how long a
  *  command may take, and what of your secret files commands see - each sent only when changed. `now`: as typed, for
  *  the section's sentence. (Where commands run, and the secret variables they may see, are the Project page's.) */
 export function useCommands(settings: AppSettings) {

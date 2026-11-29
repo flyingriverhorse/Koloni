@@ -94,7 +94,7 @@ function noRule(command: Command): string {
 }
 
 /** Where Allow such deletes is turned off again: the app's, every project's (0.1.11). */
-const TURNED_OFF_IN = 'Settings › The app › When you’re asked (under More)'
+const TURNED_OFF_IN = 'Settings › When you’re asked (under More)'
 
 /** Under Details: why no rule is offered, and what Allow such deletes turns on. */
 function CardNotes({ command, rememberable, offers }: { command: Command; rememberable: boolean; offers: boolean }) {

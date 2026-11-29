@@ -146,7 +146,7 @@ test('a secret variable is passed by name, sent with where commands run, and the
   expect(passed).toHaveValue('')
   expect(passed).toHaveAccessibleDescription(/Any other variable named like a secret is held back from commands\./)
   expect(passed).toHaveAccessibleDescription(/Held back from commands: GITHUB_TOKEN, OPENAI_API_KEY/)
-  // (Hide secret files from commands is in Settings › The app › When you’re asked since 0.1.11.)
+  // (Hide secret files from commands is in Settings › When you’re asked since 0.1.11.)
   expect(screen.queryByLabelText(/^Hide secret files from commands/)).toBeNull()
   await userEvent.type(passed, ' OPENAI_API_KEY ')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -256,10 +256,12 @@ test('K-devam-butce: how many more steps Continue gives is the project’s, unde
   expect(
     screen.getByText(/What Continue gives an agent stopped at a step limit.*a fresh app step limit instead/),
   ).toBeInTheDocument()
-  // (the step limit itself is the app's: named, with no link out of the page)
-  expect(
-    screen.getByText(/The step limit itself is the app’s: Steps an agent may take, in Settings › The app\./),
-  ).toBeInTheDocument()
+  // (the step limit itself is Settings': named, a link to it - Limits and money, its More open)
+  expect(field.closest('.set-row')).toHaveTextContent(
+    'The step limit itself is in Settings › Limits and money (Steps an agent may take).',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Settings › Limits and money' }))
+  expect(useApp.getState().settingsAsked?.section).toBe('more-limits')
   // (left as it is, there is nothing to save: no Save)
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   for (const bad of ['', '0', '201', '2.5']) {

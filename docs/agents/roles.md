@@ -109,7 +109,7 @@ Click a role to open its panel. It has four tabs:
   of its own is sent, and the chat's level, or the model's own, applies.
 
   **How much it reads** (the context window) says the window found for its model, and where from. Past the
-  % set in **Settings › The app** ("Summarise a long context at (%)") KOLONİ summarizes the older part, unless its CLI
+  % set in **Settings › How agents work** ("Summarise a long context at (%)", under More) KOLONİ summarizes the older part, unless its CLI
   keeps its own session: Claude Code compacts its own; Copilot's and Codex's start anew past that % of
   their bound ([Going on from the last turn](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
   nothing is summarized early - but a CLI lead that starts each turn anew, which is summarized after its turn

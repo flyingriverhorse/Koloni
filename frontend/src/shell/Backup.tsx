@@ -13,7 +13,7 @@ export const TRUST_NOTE = 'Restore only a file you exported yourself: it decides
 const when = (made: string | null) => (made ? new Date(made).toLocaleString() : 'an export')
 
 /**
- * Your data, in Settings › The app (K-disa-aktar; tek-ev: no longer in the top bar): everything of KOLONİ's exported to one .zip, and a .zip restored at the next
+ * Settings › Your data (K-disa-aktar; tek-ev: no longer in the top bar): everything of KOLONİ's exported to one .zip, and a .zip restored at the next
  * start. The export is a POST (it says its origin) saved by `download`: the key never in an address the browser keeps, and a refusal
  * said here.
  */
