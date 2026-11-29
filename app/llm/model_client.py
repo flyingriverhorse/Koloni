@@ -746,8 +746,11 @@ def safe_url(url: str) -> str:
 # a@b` and `user:8080 ... a@b` cannot be told apart); one of digits then one of `:),.;` (a port and
 # the mark after it, `host:11434: refused`) that holds a blank, a quote, < or > leaves what is
 # past that in sight (`user:12:a b@host`: `b@host`); one holding both an @ and a blank, a blank
-# in a user name, an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text
-# is found that carries such a URL.
+# in a user name, an @ in a path's part (`https://registry/~u@x/pkg`); a URL glued to one before
+# it (`https://h/x,https://v:qq@h2/y`, `https://proxy/https://v:qq@h2/y`) keeps its user and
+# password; a port then `!`, `]` or `}` with an e-mail address later on its line comes out as a
+# wrong host (`http://host:8080! ... a@b.c`: `http://b.c`); upgrade when an error text is found
+# that carries such a URL.
 _URL = re.compile(
     r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:"
     r"[^\s:@?#\[\]'\"<>]*[^\s:@?#\[\]'\"<>/]@"  # a token alone (a / in it, not last)
