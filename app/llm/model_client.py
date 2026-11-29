@@ -1,3 +1,8 @@
+"""What every model client shares, and the client for OpenAI-compatible servers.
+The shared pieces are the step result, the failures a client raises and the files a message carries.
+The client is the one for llama.cpp's llama-server and hosted OpenAI-compatible services.
+"""
+
 import asyncio
 import base64
 import contextlib
@@ -17,13 +22,14 @@ from app.config import is_local
 
 
 def provider_call_id(given: str | None) -> str:
-    """The id a model's call is kept and answered under: the provider's - but an id of its own
-    where it gave none (never one an earlier step had), or one named as KOLONİ's own calls are
-    (`koloni_...`, a CLI's `cli_...`, in any case): those KOLONİ trusts by their name (its own test
-    run, left out of an agent's history), so a model's is never one - nor one that starts so with
-    any character in the place of `_` (`koloni-proof-aside-1`): SQL's LIKE reads `_` as any
-    character and ASCII case alike (review of try_changes_together). The call's result is sent back
-    under the id kept here, as the call itself is (k-okuyucu-3, N8)."""
+    """The id a model's call is kept and answered under: the provider's own, or a fresh `call_` one.
+    A fresh one replaces the provider's where it gave none (never one an earlier step had), and
+    where it gave one that starts, in any case, with `koloni` or `cli` (such as `koloni_...`, a
+    CLI's `cli_...`, or `koloni-proof-aside-1`). KOLONİ trusts calls named as its own by their name
+    (its own test run, left out of an agent's history), so a model's call is never one. That
+    includes any character in the place of `_`, because SQL's LIKE reads `_` as any character and
+    ASCII case alike. The call's result is sent back under the id kept here, as the call itself
+    is."""
     if given and not given.casefold().startswith(("koloni", "cli")):
         return given
     return f"call_{uuid.uuid4().hex[:8]}"
@@ -31,6 +37,9 @@ def provider_call_id(given: str | None) -> str:
 
 @dataclass(frozen=True)
 class ToolCallRequest:
+    """One tool call a model asked for: its id, name and `arguments` (raw JSON text as it was
+    written)."""
+
     id: str
     name: str
     arguments: str  # raw JSON text exactly as the model produced it
@@ -40,6 +49,9 @@ class ToolCallRequest:
 
 @dataclass(frozen=True)
 class StepResult:
+    """One model step as its client returns it: what it said, the calls it asked for and what the
+    provider reported of it."""
+
     content: str
     tool_calls: list[ToolCallRequest]
     input_tokens: int | None
@@ -92,9 +104,9 @@ PIXEL = (
 
 
 def files_of(message: dict) -> list[tuple[str, str, str]]:
-    """The files a user message carries as they are (slice 85b, `files`: what KOLONİ chose
-    to send this model), each (kind, media type, base64) - read only now, as it goes out.
-    One gone from KOLONİ's store since is left out."""
+    """The files a user message carries as they are (`files`: what KOLONİ chose to send this model).
+    Each is (kind, media type, base64), read only now, as it goes out. One gone from KOLONİ's store
+    since is left out."""
     sent = []
     for one in message.get("files") or ():
         try:
@@ -111,10 +123,10 @@ def files_of(message: dict) -> list[tuple[str, str, str]]:
 
 
 def with_files(messages: list[dict]) -> list[dict]:
-    """Messages as an OpenAI-compatible server takes them: a message's files as image_url
-    (or video_url) parts after its text.
-    shortcut: video_url is vLLM's part, not measured against any server; a refusal of it
-    sends the video's frames instead (`agent._without`)."""
+    """Messages as an OpenAI-compatible server takes them: a message's files as image_url (or
+    video_url) parts after its text.
+    shortcut: video_url is vLLM's part, not measured against any server; a refusal of it sends the
+    video's frames instead (`app.agent.summary._without`)."""
     out = []
     for message in messages:
         if "files" not in message:
@@ -140,6 +152,9 @@ EFFORTS = ("off", "low", "medium", "high", "xhigh", "max")
 
 @dataclass(frozen=True)
 class ModelInfo:
+    """What a client knows of its model: its id, whether it takes tools, the levels and the
+    window."""
+
     model_id: str
     tools_supported: bool
     # "settings": the name was read from the CLI's own settings, not reported by it.
@@ -176,10 +191,11 @@ USED_UP = re.compile(r"insufficient_quota|token-plan quota has been exhausted")
 
 
 def brief(exc: httpx2.HTTPError) -> float | None:
-    """How long to wait before asking once more after a short failure - a dropped or timed
-    out connection, a SHORT_STATUS, a 429 whose Retry-After is SHORT_WAIT seconds at most
-    and that names no quota used up (USED_UP); None for any other (a 401, a quota, a
-    request refused for what it is).
+    """How long to wait before asking once more after a short failure, in seconds; None for any
+    other.
+    A short failure is a dropped or timed out connection, a SHORT_STATUS (both 1 second), or a 429
+    whose Retry-After is SHORT_WAIT seconds at most (that many seconds) and that names no quota used
+    up (USED_UP). Any other (a 401, a quota, a request refused for what it is) gets None.
     shortcut: Retry-After read as seconds only, not as a date; read the date if one is seen."""
     if isinstance(exc, httpx2.HTTPStatusError):
         status = exc.response.status_code
@@ -194,22 +210,25 @@ def brief(exc: httpx2.HTTPError) -> float | None:
 
 
 def unavailable(text: str, exc: httpx2.HTTPError) -> ModelUnavailable:
-    """A step's failure in words, with how soon it may be asked again (`brief`)."""
+    """A step's failure in words, as a ModelUnavailable that says how soon it may be asked again
+    (`brief`)."""
     failed = ModelUnavailable(text)
     failed.retry_in = brief(exc)
     return failed
 
 
 class OwnStop(ModelUnavailable):
-    """Not what the provider's side said: a rule of KOLONİ's own stopped it, or it cannot
-    be started as this machine and this provider are set up. No class of failure and no
-    advice about other providers is made of it (`app.limits.classify` is for the rest)."""
+    """Not what the provider's side said: a rule of KOLONİ's own stopped it.
+    Or it cannot be started as this machine and this provider are set up. No class of failure and no
+    advice about other providers is made of it (`app.llm.limits.classify` is for the rest)."""
 
 
 Delta = Callable[[str], Awaitable[None]]
 
 
 class ModelClient(Protocol):
+    """What a model client does: `info` says which model it runs, `stream_step` streams one step."""
+
     async def info(self) -> ModelInfo: ...
 
     async def stream_step(
@@ -250,8 +269,8 @@ REACH_CONNECT = 1.0
 
 
 def server_of(address: str | None) -> str:
-    """A model server, however its address is written: scheme, host and port, the host in lower
-    case and this machine's names as one."""
+    """A model server's address in one form: `scheme://host:port`, however it was written.
+    The host is in lower case, and this machine's names (localhost, 127.0.0.1, ::1) are one."""
     try:
         parts = urlsplit((address or "").strip())
         port = parts.port or (443 if parts.scheme == "https" else 80)
@@ -318,9 +337,10 @@ class OpenAICompatClient:
         )
 
     async def reach(self) -> None:
-        """The health check's: whether its server takes a connection at all, asked every time -
-        `info` asks a named model's server nothing once its tools are known. Any answer counts
-        (`/props`, which `info` asks first); ModelUnavailable where no connection was made."""
+        """Whether the server takes a connection at all, for the health check.
+        It is asked every time: `info` asks a named model's server nothing once its tools are known.
+        Any answer counts (it asks `/props`, which `info` asks first). Raises ModelUnavailable where
+        no connection was made."""
         connect = REACH_CONNECT if "://127.0.0.1:" in server_of(self._base) else 5.0
         try:
             async with self._client(WINDOW_SECONDS, connect) as http:
@@ -331,7 +351,8 @@ class OpenAICompatClient:
             pass  # (it took the connection: what it says is for `info` to read)
 
     async def models(self) -> list[str]:
-        """The names of the models the server lists."""
+        """The names of the models the server lists.
+        Raises ModelUnavailable where it does not answer with a list."""
         try:
             async with self._client(15.0) as http:
                 r = await http.get(f"{self._base}/models")
@@ -348,22 +369,22 @@ class OpenAICompatClient:
         return [str(m["id"]) for m in listed if isinstance(m, dict) and m.get("id")]
 
     async def found_window(self) -> int | None:
-        """How many tokens the server reads at most, as llama-server says it (`/props`
-        beside `/v1`: `n_ctx`); None where it does not say - another server, or none that
-        answers - never a guess. Kept once a server said it, or said it has no `/props`
-        (404); one that did not answer, or not yet (a 503 while it loads), is asked again
-        next time. Never fails. Its levels are read there too (`_props_levels`).
-        shortcut: a server restarted with another `-c` is not asked again until the
-        provider is saved, Find again is pressed on the Models page (a new client) or
-        KOLONİ restarts; upgrade by asking at every agent's start if that is seen."""
+        """How many tokens the server reads at most, as llama-server says it (`n_ctx` in `/props`,
+        beside
+        `/v1`). None where it does not say - another server, or none that answers - never a guess.
+        It is kept once a server said it, or said it has no `/props` (404); one that did not answer,
+        or not yet (a 503 while it loads), is asked again next time. Never fails. Its levels are
+        read there too (`_props_levels`).
+        shortcut: a server restarted with another `-c` is not asked again until the provider is
+        saved, Find again is pressed on the Models page (a new client) or KOLONİ restarts; upgrade
+        by asking at every agent's start if that is seen."""
         try:
             return await self._window_or_closed()
         except NO_CONNECTION:
             return None
 
     async def _window_or_closed(self) -> int | None:
-        """`found_window`, but a server that took no connection is raised: `info` then does
-        not ask it for what it would ask next."""
+        """`found_window`, but a server that took no connection raises (`NO_CONNECTION`)."""
         if not self._window_said:
             try:
                 async with self._client(WINDOW_SECONDS) as http:
@@ -391,6 +412,10 @@ class OpenAICompatClient:
         return self._window
 
     async def info(self) -> ModelInfo:
+        """The model's id, whether it takes tools, its levels and its window.
+        A model takes tools only if it answers a trivial request with a structured tool call (kept
+        per model). With no model named it is the server's first listed one. Raises ModelUnavailable
+        where the server cannot be reached, lists no models or answers unreadably."""
         try:
             window, closed = await self._window_or_closed(), None
         except NO_CONNECTION as exc:
@@ -438,8 +463,10 @@ class OpenAICompatClient:
             raise ModelUnavailable(f"model server sent an unreadable response: {exc}") from exc
 
     async def takes_image(self, model_id: str) -> bool | None:
-        """Whether the model takes an image (slice 85b, the Check): one of a single pixel,
-        and one word asked back. A refusal that names it is a no; anything else, unknown."""
+        """Whether the model takes an image, for the Check: one of a single pixel, and one word
+        asked back.
+        True if it answers; False for a refusal that names images and is not about size; None for
+        anything else (unknown)."""
         try:
             async with self._client(60.0) as http:
                 r = await http.post(
@@ -476,12 +503,12 @@ class OpenAICompatClient:
         effort: str | None = None,
         asked_again: bool = False,
     ) -> StepResult:
-        """`max_tokens`: the most it may write (a summary of KOLONİ's own); None: the
-        server's own. `effort`: a level of `efforts`. A model that says which levels it
-        takes instead is asked again once with the highest of them not above it, sent that
-        from then on (`effort_instead`); a service that refuses the level otherwise
-        (whatever its catalogue said) is asked again once without it, and never sent one
-        again by this client (`refused_effort`)."""
+        """Stream one step from the server and return it as a `StepResult`.
+        `max_tokens`: the most it may write (a summary of KOLONİ's own); None: the server's own.
+        `effort`: a level of `efforts`. A model that says which levels it takes instead is asked
+        again once with the highest of them not above it, sent that from then on (`effort_instead`);
+        a service that refuses the level otherwise (whatever its catalogue said) is asked again once
+        without it, and never sent one again by this client (`refused_effort`)."""
         effort = None if self.refused_effort else self.effort_instead.get(effort, effort)  # pyrefly: ignore[no-matching-overload]  # (a None key finds none)
         payload: dict = {
             "model": model_id,
@@ -657,11 +684,11 @@ def _levels_taken(exc: httpx2.HTTPError) -> tuple[str, ...] | None:
 def _leveled(
     effort: str | None, model_id: str = "", base_url: str = "", off_as: str | None = None
 ) -> dict:
-    """What a level adds to the request: off is the chat template's switch, and then no
-    level goes - or `off_as` where it is given (OpenAI's "none"); another is
-    `reasoning_effort` at the top, as llama-server, OpenAI and DeepSeek read it. A hosted
-    Qwen takes that and ignores it (measured on Alibaba's, 27 Oct 2026): its level is a
-    budget of thinking."""
+    """What a level adds to the request.
+    Off is the chat template's switch, and then no level goes - or `off_as` where it is given
+    (OpenAI's "none"). Another is `reasoning_effort` at the top, as llama-server, OpenAI and
+    DeepSeek read it. A hosted Qwen takes that and ignores it (measured on Alibaba's, 27 Oct 2026):
+    its level is a budget of thinking."""
     if effort == "off":
         return (
             {"reasoning_effort": off_as}
@@ -683,6 +710,8 @@ UNREACHABLE = "model server unreachable"
 
 
 def _describe(exc: httpx2.HTTPError) -> str:
+    """A failed request in words: the status and the server's message, or "model server
+    unreachable"."""
     if isinstance(exc, httpx2.HTTPStatusError):
         try:
             error = exc.response.json().get("error")

@@ -101,6 +101,9 @@ class _UnknownMethod(Exception):
 
 @dataclass(frozen=True)
 class SessionResult:
+    """What a CLI session left: its token counts, the model it said it used, and what else it said
+    of it."""
+
     input_tokens: int | None
     output_tokens: int | None
     # The model the CLI said it used; None when it did not say.
@@ -140,12 +143,13 @@ COUNTED = (
 
 
 def copilot_since(result: SessionResult, spent: dict | None) -> tuple[SessionResult, dict]:
-    """A Copilot turn's own counts, and what its session has spent in all by its end - kept with
-    the session for its next turn. Its checkpoint is the session's total (measured on 1.0.114,
-    resumed in a new process: 1 -> 2 -> 3 premium requests), so a resumed turn is that less what
-    the session had spent before it (`spent`; None: a new session, all of it this turn's). A count
-    not known before, or one that went down, is not known: None, never made up. One this turn
-    did not say keeps the total before it."""
+    """A Copilot turn's own counts, and what its session has spent in all by its end: (result,
+    total).
+    The total is kept with the session for its next turn. Its checkpoint is the session's total
+    (measured on 1.0.114, resumed in a new process: 1 -> 2 -> 3 premium requests), so a resumed turn
+    is that less what the session had spent before it (`spent`; None: a new session, all of it this
+    turn's). A count not known before, or one that went down, is not known: None, never made up. One
+    this turn did not say keeps the total before it."""
 
     def less(now: object, then: object) -> object:
         if spent is None:
@@ -170,9 +174,9 @@ def copilot_since(result: SessionResult, spent: dict | None) -> tuple[SessionRes
 
 
 def why_picked(told: dict, reported: str | None, why: str | None) -> str | None:
-    """Why Copilot's auto picked the model a "model" event names: its own reason (from
-    `session.auto_mode_resolved`), the one before for the same model, none for another model
-    named without one - never one model's reason for another."""
+    """Why Copilot's auto picked the model a "model" event names (`told`), or None.
+    It is its own reason (from `session.auto_mode_resolved`), the one before for the same model,
+    none for another model named without one - never one model's reason for another."""
     if "why" in told:
         return told["why"]
     return why if told.get("model") in (None, "", reported) else None
@@ -185,11 +189,12 @@ def _sum(one: object, other: object) -> int | None:
 
 
 def copilot_counts(usage: dict | None) -> SessionResult:
-    """What Copilot's last session.usage_checkpoint says its session spent - natively and
-    with `-p` alike (measured on 1.0.103 `-p`, 5 Nov 2026: `test_copilot_agent.LUNA`). Its
-    models' counts, summed (one per model it used); only the snapshot's modelMetrics: its
-    agentMetrics and providerModelMetrics say the same again. inputTokens holds what it read
-    from and wrote to its cache. None where it said nothing: never a made-up 0."""
+    """What Copilot's last session.usage_checkpoint says its session spent, as a SessionResult.
+    It is the same natively and with `-p` (measured on 1.0.103 `-p`, 5 Nov 2026:
+    `test_copilot_agent.LUNA`). Its models' counts, summed (one per model it used); only the
+    snapshot's modelMetrics: its agentMetrics and providerModelMetrics say the same again.
+    inputTokens holds what it read from and wrote to its cache. None where it said nothing: never a
+    made-up 0."""
     used = [
         _dict(_dict(one).get("usage"))
         for one in _dict(_dict(_dict(usage).get("accountingSnapshot")).get("modelMetrics")).values()
@@ -218,10 +223,10 @@ TOGETHER = frozenset({"spawn_agent"})
 
 class ToolServer:
     """KOLONİ's tools as an MCP server for one session, on a loopback port with a key.
-
-    One rule holds for every tool call: it ends in a reply, or it ends the session
-    with a reason the session's owner gets to see.
-    """
+    One rule holds for every tool call: it ends in a reply, or it ends the session with a reason the
+    session's owner gets to see. Whoever connects without the key is dropped. With `alone` (the
+    default) the key serves one connection, the session's one bridge: its file (`bridge_file`) is
+    removed once it is in, and another program with the key ends the session, said why."""
 
     def __init__(self, tools: list[dict], call_tool: CallTool | CallShowing, alone: bool = True):
         self._tools = tools
@@ -249,10 +254,12 @@ class ToolServer:
         self.last_reply = time.monotonic()
 
     async def start(self) -> None:
+        """Start listening on 127.0.0.1 on a free port, which is then `port`."""
         self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0, limit=LINE_LIMIT)
         self.port = self._server.sockets[0].getsockname()[1]
 
     async def close(self) -> None:
+        """Stop listening, cancel the requests being answered and wait for them."""
         if self._server:
             self._server.close()
         for task in list(self._tasks):
@@ -263,6 +270,7 @@ class ToolServer:
                 await asyncio.wait_for(self._server.wait_closed(), 2)
 
     def describe(self) -> list[dict]:
+        """The tools as MCP lists them: name, description and inputSchema."""
         return [
             {
                 "name": tool["function"]["name"],
@@ -273,11 +281,13 @@ class ToolServer:
         ]
 
     def _end(self, reason: BaseException) -> None:
+        """End the session with `reason`; the first reason stays."""
         if self.ended is None:
             self.ended = reason
             self.on_end()
 
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:  # noqa: C901
+        """Serve one connection: the key first, then JSON lines; each request is answered apart."""
         task = asyncio.current_task()
         if task:
             self._tasks.add(task)
@@ -346,6 +356,8 @@ class ToolServer:
             writer.close()
 
     async def _handle(self, method: object, params: dict) -> dict:
+        """Answer one MCP request (initialize, ping, tools/list, tools/call); any other raises
+        _UnknownMethod."""
         if method == "initialize":
             wanted = params.get("protocolVersion")
             return {
@@ -362,6 +374,8 @@ class ToolServer:
         raise _UnknownMethod(f"method not supported: {method}")
 
     async def _call(self, params: dict) -> dict:
+        """Run one tool call and return its MCP reply; a stop, a refusal or a bug in a tool ends the
+        session."""
         name = params.get("name")
         arguments = params.get("arguments")
         text = json.dumps(arguments if arguments is not None else {})
@@ -399,10 +413,10 @@ class ToolServer:
 
 
 def _given_up(notice: dict, pending: dict[asyncio.Task, str]) -> None:
-    """MCP's notifications/cancelled: the CLI no longer waits for that request - its own time
-    limit on a tool, say. Its work is cancelled and nothing is answered to it (as MCP has it);
-    a call of KOLONİ's in it is closed "interrupted" (`AgentRunner._run_from_cli`). Any other
-    notification is nothing to this server.
+    """Cancel the request the CLI no longer waits for (MCP's notifications/cancelled).
+    That is the CLI's own time limit on a tool, say. Its work is cancelled and nothing is answered
+    to it (as MCP has it); a call of KOLONİ's in it is closed "interrupted"
+    (`AgentRunner._run_from_cli`). Any other notification is nothing to this server.
     shortcut: which CLI sends it, and when, is measured for none (the MCP SDKs send it at their
     request's time limit); read their lines once one is seen to give up on a call."""
     if notice.get("method") != "notifications/cancelled":
@@ -414,12 +428,14 @@ def _given_up(notice: dict, pending: dict[asyncio.Task, str]) -> None:
 
 
 def _tool_text(text: str, failed: bool) -> dict:
+    """A tool's MCP reply: `text`, marked as an error where `failed`."""
     return {"content": [{"type": "text", "text": text}], "isError": failed}
 
 
 def bridge_file(server: ToolServer, workdir: Path) -> Path:
-    """The session's port and key in its folder's bridge.json, which only its bridge
-    (`mcp_bridge`) is pointed at: never on a command line, nor in a CLI's own config."""
+    """Write the session's port and key to its folder's bridge.json, and return that path.
+    Only its bridge (`app.llm.mcp_bridge`) is pointed at it: the key is never on a command line, nor
+    in a CLI's own config."""
     server.file = workdir / "bridge.json"
     server.file.write_text(json.dumps({"port": server.port, "key": server.key}), encoding="utf-8")
     return server.file
@@ -441,12 +457,15 @@ class CliSessionClient(CliStepClient):
     result_is_its_error = False
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
+        """Refused: a session client runs a whole session (`run_session`), not a step."""
         raise OwnStop(f"{self.label} runs as a session, not step by step")
 
     def _session_arguments(self, config: Path, allowed: list[str]) -> list[str]:
+        """The CLI's arguments for a session; each CLI gives its own."""
         raise NotImplementedError
 
     def _session_env(self, workdir: Path) -> dict[str, str]:
+        """The environment variables a session adds for the CLI; none by default."""
         return {}
 
     def _mcp_config(self, server: "ToolServer", workdir: Path) -> dict:
@@ -481,10 +500,10 @@ class CliSessionClient(CliStepClient):
         effort: str | None = None,
         on_live: Callable[[dict], None] | None = None,
     ) -> SessionResult:
-        """`on_message`: told, before anything of it is passed on, which message of
-        the model a piece of the stream belongs to - a message with several tool calls
-        comes in several pieces, and is one step. `on_live`: what the CLI says live of its
-        session, shown and never on record."""
+        """Run the CLI for a whole agent session and return its `SessionResult`.
+        `on_message`: told, before anything of it is passed on, which message of the model a piece
+        of the stream belongs to - a message with several tool calls comes in several pieces, and is
+        one step. `on_live`: what the CLI says live of its session, shown and never on record."""
         server = ToolServer(tools or [], call_tool)
         allowed = [PREFIX + tool["name"] for tool in server.describe()]
         workdir: Path | None = None
@@ -529,6 +548,7 @@ class CliSessionClient(CliStepClient):
         on_message=None,
         on_live=None,
     ) -> SessionResult:
+        """Run the CLI's process for one session and read its stream to the end; its result."""
         try:
             process, job = await self._start(argv, shim, workdir, self._session_env(workdir))
         except OSError as exc:
@@ -717,14 +737,18 @@ class CliSessionClient(CliStepClient):
 
 
 class ClaudeSessionClient(CliSessionClient):
+    """Claude Code as a session: its own tools off, KOLONİ's server the only MCP server."""
+
     command = "claude"
     label = "Claude Code"
     efforts = levels_of("claude_cli")
 
     def _session_env(self, workdir: Path) -> dict[str, str]:
+        """The environment Claude Code runs with: its MCP tool time limit (MCP_TOOL_TIMEOUT)."""
         return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS}
 
     def _session_arguments(self, config: Path, allowed: list[str]) -> list[str]:
+        """Claude Code's arguments for a session: its own tools off, only KOLONİ's allowed."""
         arguments = [
             "-p",
             "--tools",
@@ -760,9 +784,10 @@ COPILOT_FINDS = ("tool_search_tool",)
 
 
 def copilot_error(data: dict) -> str | None:
-    """A `session.error` of Copilot's in its own words - with its `errorType` after them where
-    that says its context is full ("context_limit"): its type holds whatever its words become,
-    and a refusal for size is known by it (`app.agent.loop_mixin.OVERFLOW`). None: no words."""
+    """A `session.error` of Copilot's in its own words, or None if there are none.
+    Where its `errorType` says its context is full, that follows them: "(context_limit)". Its type
+    holds whatever its words become, and a refusal for size is known by it
+    (`app.agent.loop_mixin.OVERFLOW`)."""
     said = data.get("message")
     if data.get("errorType") != "context_limit":
         return said
@@ -791,17 +816,16 @@ ROUTE_FLAGS = {"auto": ("--auto-tier", "autoTier"), "fusion": ("--fusion-tier", 
 
 class CopilotSessionClient(CliSessionClient):
     """GitHub Copilot CLI as a session: KOLONİ's tools over MCP, none of its own.
+    Measured on 2026-10-06 (CLI 1.0.91): `--available-tools` with only KOLONİ's names turns every
+    tool of its own off; `--allow-tool koloni` instead of `--allow-all-tools` leaves it no
+    permission for anything else; a `COPILOT_HOME` of its own keeps the user's MCP servers, plugins
+    and settings out. With COPILOT_PROVIDER_BASE_URL it runs on a model server of the user's own and
+    needs no GitHub sign-in. It reported no token counts then; its session.usage_checkpoint has them
+    (`copilot_counts`).
 
-    Measured on 2026-10-06 (CLI 1.0.91): `--available-tools` with only KOLONİ's names
-    turns every tool of its own off; `--allow-tool koloni` instead of `--allow-all-tools`
-    leaves it no permission for anything else; a `COPILOT_HOME` of its own keeps the
-    user's MCP servers, plugins and settings out. With COPILOT_PROVIDER_BASE_URL it
-    runs on a model server of the user's own and needs no GitHub sign-in. It reported
-    no token counts then; its session.usage_checkpoint has them (`copilot_counts`).
-
-    On a GitHub account it signs in by the provider's token, or without one by the user's
-    own GitHub CLI login (measured on 1.0.103, 24 Oct 2026: `authType: "gh-cli"` in that
-    empty home) - never with the user's own Copilot home, its plugins, skills and hooks.
+    On a GitHub account it signs in by the provider's token, or without one by the user's own GitHub
+    CLI login (measured on 1.0.103, 24 Oct 2026: `authType: "gh-cli"` in that empty home) - never
+    with the user's own Copilot home, its plugins, skills and hooks.
     """
 
     command = "copilot"
@@ -847,11 +871,15 @@ class CopilotSessionClient(CliSessionClient):
             self.efforts = ()
 
     def _leveled(self, arguments: list[str], effort: str | None) -> list[str]:
+        """The arguments with the level added, unless the model is named with its level
+        (`level_named`)."""
         return super()._leveled(arguments, None if self.level_named else effort)
 
     def _command(self) -> tuple[list[str], bool]:
         # On Windows `copilot` is usually a .bat or .cmd wrapper, and what follows it
         # would be read by the command interpreter. The app alias is the program itself.
+        """The command to start: on Windows the `copilot.exe` app alias, which is the program
+        itself."""
         if not self._launcher and not self._executable and sys.platform == "win32":
             alias = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft/WindowsApps/copilot.exe"
             if alias.is_file():
@@ -864,6 +892,7 @@ class CopilotSessionClient(CliSessionClient):
         # nor does one the user passes (`pass_env`) for its commands.
         # shortcut: without a token it signs in by gh's stored login (measured); a gh login
         # held only in GH_TOKEN is stripped here - pass it on if a user signs in that way.
+        """The environment the run inherits, less COPILOT_* variables, GH_TOKEN and GITHUB_TOKEN."""
         return {
             name: value
             for name, value in super()._inherited(pass_env).items()
@@ -872,9 +901,11 @@ class CopilotSessionClient(CliSessionClient):
         }
 
     def _hide(self, text: str) -> str:
+        """The CLI's text with the provider's key replaced by `[key]`."""
         return text.replace(self._api_key, "[key]") if self._api_key else text
 
     def _mcp_config(self, server: ToolServer, workdir: Path) -> dict:
+        """What Copilot is told about its one MCP server, KOLONİ's."""
         return {
             "mcpServers": {
                 SERVER: {
@@ -889,6 +920,8 @@ class CopilotSessionClient(CliSessionClient):
     def _session_env(self, workdir: Path) -> dict[str, str]:
         # A home of its own, empty, either way: none of the user's Copilot plugins,
         # skills, hooks, MCP servers or settings, and none of its stored sign-in.
+        """The environment of a Copilot session: an empty home of its own, and where its model comes
+        from."""
         home = workdir / "home"
         home.mkdir(exist_ok=True)
         if not self._base_url:
@@ -926,6 +959,7 @@ class CopilotSessionClient(CliSessionClient):
         # Code gets MCP_TOOL_TIMEOUT, Codex tool_timeout_sec: 24 h) - a run_command of up
         # to a project's Longest command (60 minutes, 0.1.8) may be given up on by it; measure it
         # and set one where it has one.
+        """Copilot's arguments for a session: its own tools off, only KOLONİ's allowed."""
         names = [COPILOT_PREFIX + name.removeprefix(PREFIX) for name in allowed]
         arguments = [
             "--output-format",
@@ -983,6 +1017,8 @@ class CopilotSessionClient(CliSessionClient):
         )
 
     def _translate(self, event: dict) -> list[dict]:
+        """One event of Copilot's stream as the events this client reads.
+        Any tool of its own, used or asked for, raises OwnStop: the session is stopped."""
         kind, data = event.get("type"), _dict(event.get("data"))
         if kind == "session.tools_updated":
             # It has settled what it starts with; its own tools are off by the flags
@@ -1042,6 +1078,8 @@ class CopilotSessionClient(CliSessionClient):
         effort=None,
         on_live=None,
     ) -> SessionResult:
+        """Run the session as `CliSessionClient.run_session` does, without ever repeating the
+        provider's key."""
         try:
             return await super().run_session(
                 model_id,

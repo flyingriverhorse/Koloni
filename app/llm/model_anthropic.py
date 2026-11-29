@@ -128,12 +128,12 @@ def _object(arguments: str) -> dict:
 
 
 def _replayed(system: str, tools: list[dict] | None, history: list[dict], strips: bool) -> str:
-    """The history as it is sent: each answer kept as the API gave it, but - on a model that
-    checks it (`strips`) - without its thinking where anything sent before it is no longer
-    what it was written after (a step's own notes not sent again, older results trimmed, a
-    summary): such thinking is refused, never edited. What it was written after is a digest
-    of the system text, the tools and the messages (not the cache marks, placed after this).
-    Returns that digest for this step."""
+    """Prepare the history to send, in place, and return the digest of what is sent.
+    Each answer is kept as the API gave it, but - on a model that checks it (`strips`) - without its
+    thinking where anything sent before it is no longer what it was written after (a step's own
+    notes not sent again, older results trimmed, a summary): such thinking is refused, never edited.
+    What it was written after is a digest of the system text, the tools and the messages (not the
+    cache marks, placed after this). The digest returned is the one for this step."""
     sent = hashlib.sha256(json.dumps([system, tools], sort_keys=True).encode())
     for message in history:
         after = message.pop(AFTER, None)
@@ -144,10 +144,10 @@ def _replayed(system: str, tools: list[dict] | None, history: list[dict], strips
 
 
 def search_results(told: object) -> list[dict]:  # noqa: C901
-    """The results of a search the API made, out of its answer: what its
-    `web_search_tool_result` blocks list - never what the model wrote, which could be
-    of its own making. A summary is the passage the model cited from that page, where
-    it cited one. ModelUnavailable says why there are none."""
+    """The results of a search the API made, taken out of its answer.
+    They are what its `web_search_tool_result` blocks list - never what the model wrote, which could
+    be of its own making. A summary is the passage the model cited from that page, where it cited
+    one. ModelUnavailable says why there are none."""
     content = told.get("content") if isinstance(told, dict) else None
     blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
     cited: dict[str, str] = {}
@@ -287,6 +287,9 @@ def _told(model_id: str, response: httpx2.Response) -> tuple[ModelInfo, int | No
 
 
 class AnthropicClient:
+    """Anthropic's Messages API as a model client, for one provider's key, base URL and
+    workspace."""
+
     def __init__(
         self,
         base_url: str,
@@ -319,6 +322,8 @@ class AnthropicClient:
         return headers
 
     def _client(self, timeout: float | None) -> httpx2.AsyncClient:
+        """A new HTTP client with this provider's headers; `timeout` (None: none), 5 s to
+        connect."""
         return httpx2.AsyncClient(
             headers=self._headers(),
             transport=self._transport,
@@ -440,24 +445,24 @@ class AnthropicClient:
         max_tokens: int | None = None,
         think: bool = True,
     ) -> StepResult:
-        """`max_tokens`: the most it may write (a summary of KOLONİ's own), under the
-        model's own most; a step cut there says so (`cut`).
-        `so_far` is told the tokens reported up to now (sent, written, and of what was
-        sent: read again from the cache, written to it), each time the stream reports
-        any: what is on hand if the step never comes to its end. `cache`: this step is
-        one of several that send the same beginning, so that is marked for the cache -
-        the system text (the tools come before it) and the end of what is sent now and
-        will be sent again: not a `Transient` message at the end, which the next step does
-        not send - a mark there would be written to the cache at every step and never read.
-        `effort`: the model's level (`output_config`); None: its own default.
-        Where its caller hears its thinking (`on_thinking`: an agent's step, not KOLONİ's own
-        one-off asking), a model of THINKS is asked to think - adaptive, its summary shown
-        (the newest send none unasked), or with a budget - and the answer comes back whole
-        (`StepResult.blocks`), its thinking signed, to be sent back as it came. `think`
-        False: asked so only where its model thinks unasked (THINKS "on") - none of it would
-        be sent back (a discussion's speaker, told how it stands at each step and never again).
-        shortcut: the UI shows that it is thinking, not the summary's words; show them if
-        asked for."""
+        """Stream one step from the API and return it as a `StepResult`.
+        `max_tokens`: the most it may write (a summary of KOLONİ's own), under the model's own most;
+        a step cut there says so (`cut`). `so_far` is told the tokens reported up to now (sent,
+        written, and of what was sent: read again from the cache, written to it), each time the
+        stream reports any: what is on hand if the step never comes to its end. `cache`: this step
+        is one of several that send the same beginning, so that is marked for the cache - the system
+        text (the tools come before it) and the end of what is sent now and will be sent again: not
+        a `Transient` message at the end, which the next step does not send - a mark there would be
+        written to the cache at every step and never read. `effort`: the model's level
+        (`output_config`); None: its own default. Where its caller hears its thinking
+        (`on_thinking`: an agent's step, not KOLONİ's own one-off asking), a model of THINKS is
+        asked to think - adaptive, its summary shown (the newest send none unasked), or with a
+        budget - and the answer comes back whole (`StepResult.blocks`), its thinking signed, to be
+        sent back as it came. `think` False: asked so only where its model thinks unasked (THINKS
+        "on") - none of it would be sent back (a discussion's speaker, told how it stands at each
+        step and never again).
+        shortcut: the UI shows that it is thinking, not the summary's words; show them if asked
+        for."""
         system, history = to_anthropic(messages)
         shape = [
             {
