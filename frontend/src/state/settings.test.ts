@@ -34,7 +34,9 @@ class Source {
   private lastId = ''
   onopen: (() => void) | null = null
   onerror: (() => void) | null = null
-  constructor(public url: string) {
+  url: string
+  constructor(url: string) {
+    this.url = url
     Source.last = this
   }
   addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
