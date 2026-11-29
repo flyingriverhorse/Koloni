@@ -78,7 +78,6 @@ const project: Project = {
   turn_token_limit: null,
   max_agents: null,
   continue_steps: 25,
-  longest_command: 10,
   monthly_budget: null,
   measure_command: null,
   after_change: 'check',
@@ -91,28 +90,15 @@ const project: Project = {
   tests_found: {},
   tests_look: null,
   test_commands: {},
-  full_auto_check: 'ask',
-  full_auto_judge: true,
-  judge_words: false,
-  judge_risky: 'refuse',
-  disposable_deletes: false,
   memory_links: [],
   git_commit: false,
   finish_way: null,
   auto_notes: false,
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  hide_secrets: true,
-  canary: true,
-  lead_work: 'delegates',
-  when_away: 'waits',
-  away_minutes: 10,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -154,7 +140,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   ]
   const warned = new Set<RegExp>()
   let hinted = 0
-  expect(sections).toHaveLength(6)
+  expect(sections).toHaveLength(4) // (0.1.11: How agents work and When you’re asked are The app’s)
   for (const section of sections) {
     await userEvent.click(section)
     const hints = Array.from(document.querySelectorAll('.hint-bubble'))

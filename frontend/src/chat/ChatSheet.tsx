@@ -1,9 +1,10 @@
 import { useContext, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Project } from '../api/types'
+import type { AppSettings, Project } from '../api/types'
 import { AllowList } from '../commands/AllowList'
 import { LEAD_WORK, OPENING, WHEN_AWAY } from '../shell/sections/Agents'
 import { CloseMore } from '../shell/usePanel'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 
 const TEAMS = { lead: 'Orchestrator decides', manual: 'Manual', none: 'No teams' } as const
@@ -15,17 +16,23 @@ const press = (id: string) => document.getElementById(id)?.click()
 const nameOf = <T extends string>(list: readonly (readonly [T, string, ...unknown[]])[], value: T) =>
   list.find(([key]) => key === value)?.[1] ?? value
 
+/** What every chat takes from the app (0.1.11), with a folder or none: one line each. */
+function fromApp(settings: AppSettings): [string, string][] {
+  const away =
+    settings.when_away === 'lead'
+      ? `${nameOf(WHEN_AWAY, settings.when_away)}, after ${settings.away_minutes} min`
+      : nameOf(WHEN_AWAY, settings.when_away)
+  return [
+    ['Who changes the files', nameOf(LEAD_WORK, settings.lead_work)],
+    ['Opening a sub-agent', nameOf(OPENING, settings.spawn_approval)],
+    ['When you’re away', away],
+  ]
+}
+
 /** What a chat of the project takes from it, in short: one line each. (Where its commands run is the Project page's
  *  since 0.1.11, not This project's that the link below opens: not listed here.) */
 function fromProject(project: Project): [string, string][] {
-  const away =
-    project.when_away === 'lead'
-      ? `${nameOf(WHEN_AWAY, project.when_away)}, after ${project.away_minutes} min`
-      : nameOf(WHEN_AWAY, project.when_away)
   return [
-    ['Who changes the files', nameOf(LEAD_WORK, project.lead_work)],
-    ['Opening a sub-agent', nameOf(OPENING, project.spawn_approval)],
-    ['When you’re away', away],
     [
       'Agents',
       `${project.max_agents ? `at most ${project.max_agents} in the project` : 'no limit in the project'} · ${project.spawn_max_parallel} at once · ${project.spawn_max_depth} levels · ${project.spawn_max_agents} per request`,
@@ -50,6 +57,7 @@ export function ChatSheet({ sheet = false }: { sheet?: boolean }) {
   const conv = useApp(s => s.conv)
   const project = useApp(s => s.projects.find(p => p.id === s.conv?.conversation.project_id)) ?? null
   const teams = useApp(s => s.teams)
+  const settings = useSettings(s => s.settings)
   // (Under ⚙: what goes elsewhere closes it first.)
   const close = useContext(CloseMore)
   if (!conv) return null
@@ -92,11 +100,26 @@ export function ChatSheet({ sheet = false }: { sheet?: boolean }) {
       />
       <PageScripts on={chat.page_scripts} />
       <Runs inProject={chat.project_id !== null} onRules={() => ask('rules')} />
-      {project && <FromProject project={project} onOpen={() => ask('agents')} />}
+      {settings && (
+        <From
+          title="From the app"
+          rows={fromApp(settings)}
+          button="Change in The app › How agents work"
+          onOpen={() => ask('agents')}
+        />
+      )}
+      {project && (
+        <From
+          title={`From ${project.name}`}
+          rows={fromProject(project)}
+          button="Change in This project"
+          onOpen={() => ask('limits')}
+        />
+      )}
       {chat.project_id === null && (
         <p className="choice-note">
-          No folder: sub-agents use KOLONİ’s defaults - ask when it matters, 2 at the same time, 2 levels, 6 per
-          request. Nothing changes them yet.
+          No folder: sub-agents use KOLONİ’s defaults - 2 at the same time, 2 levels, 6 per request. Nothing changes
+          them yet.
         </p>
       )}
       <p className="choice-note">
@@ -228,13 +251,23 @@ function Runs({ inProject, onRules }: { inProject: boolean; onRules: () => void 
   )
 }
 
-/** What the chat takes from its project, read only, and the way to where it is set. */
-function FromProject({ project, onOpen }: { project: Project; onOpen: () => void }) {
+/** What the chat takes from the app or its project, read only, and the way to where it is set. */
+function From({
+  title,
+  rows,
+  button,
+  onOpen,
+}: {
+  title: string
+  rows: [string, string][]
+  button: string
+  onOpen: () => void
+}) {
   return (
-    <section aria-label={`From ${project.name}`} className="chat-sheet-from">
-      <h3 className="kicker">From {project.name}</h3>
+    <section aria-label={title} className="chat-sheet-from">
+      <h3 className="kicker">{title}</h3>
       <dl>
-        {fromProject(project).map(([name, value]) => (
+        {rows.map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
             <dd>{value}</dd>
@@ -242,7 +275,7 @@ function FromProject({ project, onOpen }: { project: Project; onOpen: () => void
         ))}
       </dl>
       <button type="button" className="link-btn" onClick={onOpen}>
-        Change in This project
+        {button}
       </button>
     </section>
   )

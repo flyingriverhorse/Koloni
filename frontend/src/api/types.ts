@@ -3,6 +3,11 @@ import type { components } from './generated'
 type Schemas = components['schemas']
 
 export type Project = Schemas['ProjectOut']
+/** The app's settings (0.1.11, Settings in one place): How agents work and When you're asked, every project's. */
+export type AppSettings = Schemas['AppSettingsOut']
+export type AppSettingsPatch = Schemas['AppSettingsPatch']
+/** A setting the projects had different values of, as migration 0200 merged them. */
+export type MergedLine = Schemas['MergedLine']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
 export type SharedFile = Schemas['SharedFileOut']

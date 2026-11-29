@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { ChatRules, JudgeOut, Project } from '../api/types'
+import { useSettings } from '../state/settings'
+import { appSettings } from '../test-fixtures'
 import { MEASURED } from './sections/JudgeModel'
 import { Settings } from './Settings'
 
@@ -23,7 +25,6 @@ const project: Project = {
   turn_token_limit: null,
   max_agents: null,
   continue_steps: 25,
-  longest_command: 10,
   monthly_budget: null,
   measure_command: null,
   after_change: 'check',
@@ -36,28 +37,15 @@ const project: Project = {
   tests_found: {},
   tests_look: null,
   test_commands: {},
-  full_auto_check: 'ask',
-  full_auto_judge: true,
-  judge_words: false,
-  judge_risky: 'refuse',
-  disposable_deletes: false,
   memory_links: [],
   git_commit: false,
   finish_way: null,
   auto_notes: false,
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   day_note_at: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
   teams: [],
-  hide_secrets: true,
-  canary: true,
-  lead_work: 'delegates',
-  when_away: 'waits',
-  away_minutes: 10,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -145,7 +133,8 @@ test('Settings lists its levels in their order, This project › The app, each w
   expect(level('The app')).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('form', { name: 'App settings' })).toBeVisible()
   expect(screen.queryByRole('form', { name: 'Project settings' })).toBeNull()
-  expect(named('conv-row')).toEqual(['Agents', 'Voice', 'Your data'])
+  // (0.1.11: How agents work and When you’re asked are the app’s, every project’s and chat’s: listed first)
+  expect(named('conv-row')).toEqual(['How agents work', 'When you’re asked', 'Agents', 'Voice', 'Your data'])
   unmount()
   render(<Settings {...base} project={null} onSave={vi.fn()} />)
   expect(named('settings-level')).toEqual(['The app'])
@@ -383,20 +372,27 @@ test('App: what knowledge from a repository or a folder reads at most is read, h
   expect(put).not.toHaveBeenCalledWith('/knowledge-limits', { max_files: expect.anything() })
 })
 
-test('This project › When you’re asked, and Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
+test('The app › When you’re asked, and This project › Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
   server()
+  act(() => useSettings.setState({ settings: appSettings }))
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockImplementation(async (_path, body) => ({ ...appSettings, ...(body as object) }) as never)
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<Settings {...base} project={{ ...project, discussion_budget: 200000 }} onSave={onSave} />)
+  await userEvent.click(level('The app'))
   await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByLabelText('Opening a sub-agent')).toHaveValue('auto')
-  // Never asking is said in sight: it holds in every chat of the project.
-  const own = 'Sub-agents open on their own, in every chat of this project.'
+  // Never asking is said in sight: it holds in every chat (0.1.11: the app's).
+  const own = 'Sub-agents open on their own, in every chat.'
   expect(screen.queryByText(own)).toBeNull()
   await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Never ask')
   expect(screen.getByText(own).closest('.hint')).toBeNull()
   await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Always ask')
   await userEvent.click(save())
-  expect(onSave).toHaveBeenLastCalledWith({ spawn_approval: 'always' })
+  expect(patch).toHaveBeenLastCalledWith('/settings', { spawn_approval: 'always' })
+  expect(onSave).not.toHaveBeenCalled()
+  await userEvent.click(level('This project'))
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   const depth = screen.getByLabelText('Sub-agent levels')
@@ -530,7 +526,10 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
   const { rerender } = render(
     <Settings {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />,
   )
+  act(() => useSettings.setState({ settings: appSettings }))
+  await userEvent.click(level('The app'))
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
+  expect(screen.getByLabelText('Who changes the files')).toBeVisible()
   expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
   expect(screen.queryByRole('list', { name: 'New chats’ other folders' })).toBeNull()
   rerender(

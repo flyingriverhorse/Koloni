@@ -2,17 +2,14 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { AllowedCommand, Project, Team } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { conversation, convState } from '../test-fixtures'
+import { appSettings, conversation, convState } from '../test-fixtures'
 import { ChatSheet } from './ChatSheet'
 
 const project = {
   id: 'p',
   name: 'shop-api',
-  lead_work: 'delegates',
-  spawn_approval: 'auto',
-  when_away: 'lead',
-  away_minutes: 10,
   max_agents: null,
   spawn_max_parallel: 2,
   spawn_max_depth: 2,
@@ -31,6 +28,7 @@ afterEach(() => {
 })
 
 function open(over: Partial<typeof conversation> = {}) {
+  useSettings.setState({ settings: { ...appSettings, away_minutes: 10 } })
   useApp.setState({
     conv: convState({
       conversation: {
@@ -61,20 +59,24 @@ test('the sheet holds this chat’s own settings - teams, folders, page scripts,
   expect(setPageScripts).toHaveBeenCalledWith(true)
   // (Not over a canvas here: no Teams button to press, so where it is is said.)
   expect(screen.getByText('Set with the Teams button over the canvas.')).toBeInTheDocument()
-  const from = screen.getByRole('region', { name: 'From shop-api' })
-  expect(within(from).getByText('Who changes the files').nextSibling).toHaveTextContent(
+  // (0.1.11: who changes the files, when a sub-agent asks and while you're away are the app's, every chat's)
+  const app = screen.getByRole('region', { name: 'From the app' })
+  expect(within(app).getByText('Who changes the files').nextSibling).toHaveTextContent(
     'Orchestrator delegates the work',
   )
-  expect(within(from).getByText('When you’re away').nextSibling).toHaveTextContent(
+  expect(within(app).getByText('When you’re away').nextSibling).toHaveTextContent(
     'The Orchestrator answers what it safely can, after 10 min',
   )
+  const from = screen.getByRole('region', { name: 'From shop-api' })
+  expect(within(from).queryByText('Who changes the files')).toBeNull()
   expect(within(from).getByText('Money').nextSibling).toHaveTextContent('no token limit per message · 40 a month')
   // (Where commands run is the Project page's since 0.1.11: not under the link to This project.)
   expect(within(from).queryByText('Commands run on')).toBeNull()
   // Each link asks Settings for its place: what runs without asking, the project's, the app's, all of them.
   for (const [name, place] of [
     ['1 run without asking →', 'rules'],
-    ['Change in This project', 'agents'],
+    ['Change in The app › How agents work', 'agents'],
+    ['Change in This project', 'limits'],
     ['Change in The app', 'app-agents'],
     ['All settings', 'chat'],
   ] as const) {
@@ -119,11 +121,11 @@ test('a plain chat keeps what runs without asking in it, and is told its sub-age
   )
   expect(screen.getByText('No folder')).toBeInTheDocument()
   expect(
-    screen.getByText(
-      /^No folder: sub-agents use KOLONİ’s defaults - ask when it matters, 2 at the same time, 2 levels, 6 per request\./,
-    ),
+    screen.getByText(/^No folder: sub-agents use KOLONİ’s defaults - 2 at the same time, 2 levels, 6 per request\./),
   ).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: /^From / })).toBeNull()
+  // (what every chat takes from the app, a plain chat too - 0.1.11; no project to take from)
+  expect(screen.getByRole('region', { name: 'From the app' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: /^From (?!the app)/ })).toBeNull()
   // (its own list, as More had it: no project to keep them in)
   expect(screen.queryByRole('button', { name: /run without asking →/ })).toBeNull()
   expect(screen.getByText('Runs without asking').nextSibling).toContainElement(

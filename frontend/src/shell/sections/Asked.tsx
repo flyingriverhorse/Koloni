@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
-import type { ChatRules, JudgeOut, Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, ChatRules, JudgeOut } from '../../api/types'
 import { useJudgeMeasured } from '../../chat/judgeMeasured'
 import { wordsMeasured } from '../../chat/levels'
 import { ProjectRules } from '../../commands/ProjectRules'
@@ -9,7 +9,7 @@ import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { OPENING, WHEN_AWAY } from './Agents'
 import { useCommands } from './Commands'
-import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, within } from './part'
+import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, useField, within } from './part'
 import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
 
@@ -27,7 +27,7 @@ const JUDGE_SHOWN =
 const JUDGE_REST =
   'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused, or waits for you on a card, as you choose below. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. One it cannot get an answer for - no model to ask among them - waits for you on a card, whichever you choose, and the chat says why. Off: Full auto as before.'
 /** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does, or a card. */
-const JUDGE_RISKY: [value: Project['judge_risky'], label: string][] = [
+const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
   ['refuse', 'Refuse and go on'],
   ['ask', 'Ask me'],
 ]
@@ -38,19 +38,19 @@ const RISKY_WHY =
 export type AskedFor = { what: 'more'; n: number }
 
 /**
- * This project › When you’re asked (0.1.10: Asking and away, and Commands and secrets): Full auto’s judge; who answers
- * while you are away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command may take and
- * what of your secret files commands see. Its Save sends what changed. (0.1.11: what runs without asking, where
+ * The app › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge; who
+ * answers while you are away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command may
+ * take and what of your secret files commands see. Its Save sends what changed. (What runs without asking, where
  * commands run and the secret variables they may see are the Project page's.)
  */
-export function useAsking(project: Project, more?: number) {
-  const judge = useFullAutoJudge(project)
+export function useAsking(settings: AppSettings, more?: number) {
+  const judge = useFullAutoJudge(settings)
   const noJudge = useNoJudge()
-  const away = useAway(project)
-  const opening = useOpening(project)
-  const disposable = useDisposableDeletes(project)
-  const commands = useCommands(project)
-  const patch = {
+  const away = useAway(settings)
+  const opening = useOpening(settings)
+  const disposable = useDisposableDeletes(settings)
+  const commands = useCommands(settings)
+  const patch: AppSettingsPatch = {
     ...judge.patch,
     ...away.patch,
     ...opening.patch,
@@ -75,7 +75,7 @@ export function useAsking(project: Project, more?: number) {
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
-      <More count={4} set={askedMore(saved(project))} bad={!commands.valid} asked={more}>
+      <More count={4} set={askedMore(settings)} bad={!commands.valid} asked={more}>
         {disposable.row}
         {commands.view}
       </More>
@@ -85,11 +85,11 @@ export function useAsking(project: Project, more?: number) {
 }
 
 /** `useAsking`'s row for while you are away: who answers a card that waits, and after how long. */
-function useAway(project: Project) {
-  const savedAway = project.when_away ?? 'waits'
-  const savedMinutes = project.away_minutes ?? 5
-  const [whenAway, setWhenAway] = useState(savedAway)
-  const [minutesText, setMinutesText] = useState(String(savedMinutes))
+function useAway(settings: AppSettings) {
+  const savedAway = settings.when_away
+  const savedMinutes = settings.away_minutes
+  const [whenAway, setWhenAway] = useField(savedAway)
+  const [minutesText, setMinutesText] = useField(String(savedMinutes))
   const awayMinutes = within(minutesText, 0, 1440)
   const awayFrom = fromOf(
     [whenAway, minutesText.trim()],
@@ -125,7 +125,7 @@ function useAway(project: Project) {
           id="when-away"
           className="input"
           value={whenAway}
-          onChange={e => setWhenAway(e.target.value as Project['when_away'])}
+          onChange={e => setWhenAway(e.target.value as AppSettings['when_away'])}
         >
           {WHEN_AWAY.map(([value, label]) => (
             <option key={value} value={value}>
@@ -152,9 +152,9 @@ function useAway(project: Project) {
 }
 
 /** `useAsking`'s row for when a sub-agent asks before it opens. */
-function useOpening(project: Project) {
-  const savedApproval = project.spawn_approval ?? 'auto'
-  const [approval, setApproval] = useState(savedApproval)
+function useOpening(settings: AppSettings) {
+  const savedApproval = settings.spawn_approval
+  const [approval, setApproval] = useField(savedApproval)
   return {
     patch: approval !== savedApproval ? { spawn_approval: approval } : {},
     now: { spawn_approval: approval },
@@ -167,7 +167,7 @@ function useOpening(project: Project) {
         from={fromOf(approval, savedApproval, USUAL.spawn_approval)}
         warn={
           approval === 'never' && (
-            <span className="choice-note">Sub-agents open on their own, in every chat of this project.</span>
+            <span className="choice-note">Sub-agents open on their own, in every chat.</span>
           )
         }
       >
@@ -175,7 +175,7 @@ function useOpening(project: Project) {
           id="spawn-approval"
           className="input"
           value={approval}
-          onChange={e => setApproval(e.target.value as Project['spawn_approval'])}
+          onChange={e => setApproval(e.target.value as AppSettings['spawn_approval'])}
         >
           {OPENING.map(([value, label]) => (
             <option key={value} value={value}>
@@ -207,23 +207,23 @@ function useNoJudge() {
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
  *  under it what it does with a command it finds risky (refused unless you say Ask me; not while it is off), and its box
  *  for your words (§8), which may be ticked only once measured, and always unticked. */
-function useFullAutoJudge(project: Project) {
-  const [on, setOn] = useState(project.full_auto_judge)
-  const [words, setWords] = useState(project.judge_words)
-  const [risky, setRisky] = useState(project.judge_risky)
-  const measured = useJudgeMeasured(!wordsMeasured(project)) || wordsMeasured(project)
+function useFullAutoJudge(settings: AppSettings) {
+  const [on, setOn] = useField(settings.full_auto_judge)
+  const [words, setWords] = useField(settings.judge_words)
+  const [risky, setRisky] = useField(settings.judge_risky)
+  const measured = useJudgeMeasured(!wordsMeasured(settings)) || wordsMeasured(settings)
   const locked = !measured && !words
   return {
     patch: {
-      ...(on !== project.full_auto_judge && { full_auto_judge: on }),
-      ...(words !== project.judge_words && { judge_words: words }),
-      ...(risky !== project.judge_risky && { judge_risky: risky }),
+      ...(on !== settings.full_auto_judge && { full_auto_judge: on }),
+      ...(words !== settings.judge_words && { judge_words: words }),
+      ...(risky !== settings.judge_risky && { judge_risky: risky }),
     },
     // (Its box for your words does nothing until its measurement has passed: the sentence says what is so.)
     now: { full_auto_judge: on, judge_words: words && measured, judge_risky: risky },
     row: (
       <>
-        <Marked from={fromOf(on, project.full_auto_judge, USUAL.full_auto_judge)}>
+        <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
           <label className="choice">
             <input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />
             <span>
@@ -240,14 +240,14 @@ function useFullAutoJudge(project: Project) {
             htmlFor="judge-risky"
             doc={GUIDE.fullAutoJudge}
             why={RISKY_WHY}
-            from={fromOf(risky, project.judge_risky, USUAL.judge_risky)}
+            from={fromOf(risky, settings.judge_risky, USUAL.judge_risky)}
           >
             <select
               id="judge-risky"
               className="input"
               value={risky}
               disabled={!on}
-              onChange={e => setRisky(e.target.value as Project['judge_risky'])}
+              onChange={e => setRisky(e.target.value as AppSettings['judge_risky'])}
             >
               {JUDGE_RISKY.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -256,7 +256,7 @@ function useFullAutoJudge(project: Project) {
               ))}
             </select>
           </Row>
-          <Marked from={fromOf(words, project.judge_words, USUAL.judge_words)}>
+          <Marked from={fromOf(words, settings.judge_words, USUAL.judge_words)}>
             <label className={`choice${locked ? ' choice-disabled' : ''}`}>
               <input type="checkbox" checked={words} disabled={locked} onChange={e => setWords(e.target.checked)} />
               <span>
@@ -272,20 +272,21 @@ function useFullAutoJudge(project: Project) {
 }
 
 /** `useAsking`'s switch for what KOLONİ checks is disposable (coordination §4): such a delete goes without a card where it is on. */
-function useDisposableDeletes(project: Project) {
-  const [allowed, setAllowed] = useState(project.disposable_deletes)
+function useDisposableDeletes(settings: AppSettings) {
+  const [allowed, setAllowed] = useField(settings.disposable_deletes)
   return {
-    patch: allowed === project.disposable_deletes ? {} : { disposable_deletes: allowed },
+    patch: allowed === settings.disposable_deletes ? {} : { disposable_deletes: allowed },
     now: { disposable_deletes: allowed },
     row: (
-      <Marked from={fromOf(allowed, project.disposable_deletes, USUAL.disposable_deletes)}>
+      <Marked from={fromOf(allowed, settings.disposable_deletes, USUAL.disposable_deletes)}>
         <label className="choice">
           <input type="checkbox" checked={allowed} onChange={e => setAllowed(e.target.checked)} />
           <span>
             Agents may delete what is disposable without asking
             <span className="choice-note">
               (clean worktrees and merged branches you no longer use, build and cache folders) - at Auto-edit and Full
-              auto, in a chat you watch. KOLONİ checks each one first; any other delete asks as before.
+              auto, in a chat you watch, in every project. KOLONİ checks each one first; any other delete asks as
+              before.
             </span>
           </span>
         </label>
@@ -352,14 +353,6 @@ export function Rules({
     </>
   )
 }
-
-/** What of More a project has saved, its fields' defaults where an older server leaves one out. */
-const saved = (project: Project) => ({
-  disposable_deletes: project.disposable_deletes,
-  longest_command: project.longest_command ?? USUAL.longest_command,
-  hide_secrets: project.hide_secrets ?? USUAL.hide_secrets,
-  canary: project.canary ?? USUAL.canary,
-})
 
 /**
  * How many rules run without asking here - the project's sites and each chat's commands and requests - read without

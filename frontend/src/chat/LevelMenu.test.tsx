@@ -2,9 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { JudgeOut, Project } from '../api/types'
+import type { JudgeOut } from '../api/types'
 import { LevelMenu } from './LevelMenu'
 import { judgeWordsOf } from './levels'
+import { appSettings } from '../test-fixtures'
 
 test('the level is three comb cells and its name; a click opens each level with a line on what it does, and Plan first', async () => {
   const onMode = vi.fn()
@@ -93,26 +94,28 @@ test('the arrows move between the levels only; a level is chosen by a click, Ent
   expect(onMode).toHaveBeenCalledWith('full_auto')
 })
 
-test('Full auto’s judge: the project’s one switch under the levels, on as it comes, its line on your words by its box; none without a project', async () => {
+test('Full auto’s judge: the app’s one switch under the levels (every project’s, said), on as it comes, its line on your words by its box; none without a project', async () => {
   const onJudge = vi.fn()
   // (as the project says: Refuse and go on unless you chose Ask me - while you're away it is always parked)
   const risk =
     'Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop is refused if it looks risky (while you’re away, it is parked for you)'
   const words = '; a harmful-looking one runs without a card only where a line of yours names it'
+  // (0.1.11: the app's, so turning it here turns it in every project - said)
+  const every = ' On or off, in every project.'
   const { unmount } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} />)
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const judge = screen.getByRole('switch', { name: 'Full auto’s judge' })
   expect(judge).toBeChecked()
   // (§8: Check what I said first is the judge's question - no switch of its own; its box off, nothing of your words)
-  expect(judge).toHaveAccessibleDescription(`${risk}.`)
+  expect(judge).toHaveAccessibleDescription(`${risk}.${every}`)
   expect(screen.getAllByRole('switch')).toHaveLength(1)
   expect(screen.queryByRole('switch', { name: 'Check what I said first' })).toBeNull()
   await userEvent.click(judge)
   expect(onJudge).toHaveBeenCalledWith(false)
   unmount()
   for (const [state, says] of [
-    ['unmeasured', `${risk}${words} (after its measurement).`],
-    ['on', `${risk}${words}.`],
+    ['unmeasured', `${risk}${words} (after its measurement).${every}`],
+    ['on', `${risk}${words}.${every}`],
   ] as const) {
     const { unmount: gone } = render(
       <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} judgeWords={state} />,
@@ -126,7 +129,7 @@ test('Full auto’s judge: the project’s one switch under the levels, on as it
   )
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.getByRole('switch', { name: 'Full auto’s judge' })).toHaveAccessibleDescription(
-    'Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop waits for you if it looks risky.',
+    `Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop waits for you if it looks risky.${every}`,
   )
   asks()
   render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge={false} />)
@@ -277,9 +280,9 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
   )
 })
 
-test('§8: the judge’s words by the project - off with its box off, on where the old choice was judge, else not until measured', () => {
+test('§8: the judge’s words by the app’s settings - off with its box off, on where the old choice was judge, else not until measured', () => {
   const of = (judge_words: boolean, full_auto_check: 'ask' | 'judge') =>
-    judgeWordsOf({ judge_words, full_auto_check } as Project)
+    judgeWordsOf({ ...appSettings, judge_words, full_auto_check })
   expect([of(false, 'judge'), of(true, 'judge'), of(true, 'ask'), judgeWordsOf(undefined)]).toEqual([
     'off',
     'on',
@@ -297,7 +300,7 @@ test('§8: the box on, the judge’s words work without "(after its measurement)
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const judge = screen.getByRole('switch', { name: 'Full auto’s judge' })
   await vi.waitFor(() => expect(judge.getAttribute('aria-describedby')).toBeTruthy())
-  await vi.waitFor(() => expect(judge).toHaveAccessibleDescription(/names it\.$/))
+  await vi.waitFor(() => expect(judge).toHaveAccessibleDescription(/names it\. On or off, in every project\.$/))
   expect(get).toHaveBeenCalledWith('/judge')
   get.mockRestore()
 })
