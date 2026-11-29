@@ -27,7 +27,7 @@ It opens the Away panel:
   monthly budget, the work spends at most what is left of it. Name a file or folder of the project
   to keep out (up to 20): a pattern such as `src/*` or a place outside the project is refused.
 - Where the project is not on **Test and review**: "While you're away, Test and review is suggested:
-  tests, and a review of big or security-touching changes." **Use Test and review** sets the project
+  tests, and a review of big or security-touching changes." **Use Test and review** sets every project
   to it (Settings › The app › When the work is done › **After a change**) - while you are away, nobody
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.
@@ -275,7 +275,7 @@ sentence. Only if the answer is something only the user can know (a password, an
 fact), answer `park`." Its answer is on Ready for you, in its **Decided for you** column. What it
 answers `park` - and a question it could not answer - is parked for you, and the job goes on. In the
 chat you went away from,
-its own questions wait for your return. It does not answer once the project is over its monthly budget
+its own questions wait for your return. It does not answer once KOLONİ is over its monthly budget
 or a provider is over its limit.
 
 These still wait for you, and the job with them (the next job goes on): changes of files that steer
@@ -321,7 +321,7 @@ Away ends when:
 - the stop time comes, if you set one ("Stopped at 07:00, the time you set.");
 - it has spent its money - what the tasks' chats and the chat you went away from spent since Go away
   ("Stopped at 5.02 of 5.00 USD, the spend limit."); the chat's turn at work is stopped too;
-- the project is over its monthly budget, or the Orchestrator's provider is over its limit, when the
+- KOLONİ is over its monthly budget, or the Orchestrator's provider is over its limit, when the
   next job is about to start;
 - you press **Stop all** ("Stopped by you.");
 - KOLONİ is closed ("Stopped: KOLONİ was closed while you were away.");
@@ -429,7 +429,7 @@ of all), on the summary and on the report.
   stopped says so. It is a job's turn: held to a job's hours, in the kept copy its rows were parked in
   - never a later turn's of the chat, a message of yours, say - (a fresh one where you took some of it
   in), its work kept for your Take in - at Full auto too - and the judge looks at its
-  commands. It does not start where the project is over its monthly budget: the job then waits with
+  commands. It does not start where KOLONİ is over its monthly budget: the job then waits with
   why. A message of yours in that chat meanwhile waits behind it.
 - **A job's push** (a git repository with an `origin`; not one KOLONİ did already because [your own
   words asked for it](#in-a-git-repository-each-job-on-its-own-branch) - that row is decided, with what came of

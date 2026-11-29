@@ -61,32 +61,53 @@ None deletes anything of yours: 0200 and 0201 move thirty-two settings from each
     every project), or switch a chat's own **Test and review changes** off.
   - **Check by kind of work**: a kind on in any project is on in every project. Where one project had ticked
     **Pages**, the pages a turn changes are now opened in a browser in every project; where one had ticked **A test
-    for the change**, a model is asked to write one in every project - a request that costs. A kind's switch that
-    could not be read counts as that kind's default (on, but Pages and A test for the change off).
+    for the change**, a model is asked to write one in every project - a request that costs. A kind's switch
+    counts as KOLONİ read it before: anything but false or empty is on. Where the list itself could not be read,
+    each kind counts as its default (on, but Pages and A test for the change off).
   - **Let agy search too**: on only if every project had it on.
   - of the limits - Stop the work on a message over this many tokens, A discussion's tokens, Agents at the same
     time, Sub-agent levels, Sub-agents per request -, the smallest any project had set; where none had set one,
-    none (the sub-agent limits: 2, 2 and 6). A token limit of 0 counted as none, as it held nothing back.
+    none (the sub-agent limits: 2, 2 and 6). A token limit of 0 counted as none, as it held nothing back. A limit
+    the page could not have saved - below 1, or with a fraction, written into the database by hand - holds back at
+    least as much as it did: below 1 it is 1, a fraction is rounded down.
   - **Monthly budget** and **At most this many agents at work** count all of KOLONİ now - every project and every
     chat with no folder together -, so the upgrade **added up** what your projects had set: budgets of 25 and 10
     are 35 for all of KOLONİ (agents: at most 1000). This is not stricter for everyone: one project may now spend
     the whole 35, where before it stopped at its own 10; and a project that had **no** budget or agent limit before,
     and every chat with no folder, now count toward the sum and are held by it. Where no project had set one there
-    is none. A budget of 0 counted as none, as it held nothing back. The desktop's 80% notice comes once more this
-    month, of the new sum. If the sum is more than you want KOLONİ to spend, lower it in Settings › The app › Limits
-    and money.
+    is none. A budget of 0 counted as none, as it held nothing back (an agent limit of 0 too). The desktop's 80%
+    notice comes once more this month, of the new sum. If the sum is more than you want KOLONİ to spend, lower it in
+    Settings › The app › Limits and money.
+  - **Prices in more than one currency.** The budgets were added up as numbers, whatever currency each project's
+    prices were in: 25 where you priced in EUR and 10 where you priced in USD are 35. KOLONİ knows no exchange rate,
+    so the one budget is held for **each currency on its own**: this month's EUR spend against 35, and its USD spend
+    against 35, never added together. Over it in any one currency, a new message asks before its work starts; the
+    80% notice, the top bar's pill and Usage go by the currency nearest the budget, and say that each is held on its
+    own. Before 0.1.11 a project whose month was spent in more than one currency was not held by its budget at all.
+    If one number is too much in one of your currencies, lower the budget, or price your models in one currency
+    (Usage › Prices).
   - of a preference - Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Note what the
     work found, the search address, Otherwise search with, desktop notifications and the day's summary time - the
     value you had set over the default, from the project you used last where you had set different ones. So
     **Note what the work found, by itself**, on in one project, is on in every project now: one more model request
     after every message, in every project - turn it off in Settings › The app › Memory and web if you wanted it in
     one only. A summary time with desktop notifications off everywhere had nowhere to go: it is dropped.
+  - **Otherwise search with: A CLI first, then the built-in search**, set in one project, is every project's now,
+    and a chat with no folder's: each agent's web search there asks a CLI before the built-in search (after your
+    search address, where you set one) - a request on that CLI's plan, each time. Choose **The built-in search
+    first, then a CLI** in Settings › The app › Memory and web if you wanted it in one project only.
+  - **Show a desktop notification**, on in one project, is on in every project now: agents in every project's chats
+    get the `notify` tool and may show notices on your desktop, and KOLONİ's own notices - a chat waiting for you,
+    80% of the budget, a sub-agent done while you look elsewhere, the Orchestrator going round in circles - now come
+    from every project and from chats with no folder too (a chat with no folder had none; its agents still have no
+    `notify` tool). Turn it off in Settings › The app › Notifications if you wanted it in one project only.
 
   KOLONİ shows nothing of this in the app; this page is where it is written.
 - **One time for the day's summary.** The summary is sent at the app's time for each project that had a turn that
   day - its own summary, titled with its name; a project with no turn that day gets none (before, a project with a
-  time of its own got "0 turns"). A project that had no summary before does not get one of a day before the
-  upgrade.
+  time of its own got "0 turns"), and so no "N waiting for you" that day: a card or a question still waiting in a
+  quiet project is not told in the evening. A project that had no summary before does not get one of a day before
+  the upgrade.
 - **One search for every project, and a chat with no folder uses it.** The search address (SearXNG), Otherwise
   search with and Let agy search too are the app's; a chat with no folder searched with the built-in search only -
   it now asks your address first, and hands a search to agy where the app allows that.
@@ -94,6 +115,9 @@ None deletes anything of yours: 0200 and 0201 move thirty-two settings from each
   work and is held by them; Stop the work on a message over this many tokens stops its turn; its sub-agents follow
   the app's Agents at the same time, Sub-agent levels, Sub-agents per request and A discussion's tokens. Its own
   copies of those limits are dropped (going back gives them back).
+- **A ☾ Away night's money is capped by what is left of KOLONİ's budget**, not of its project's: what other
+  projects and chats with no folder spent this month leaves less for the night (where prices are in more than one
+  currency, what is left in the one nearest the budget).
 - **What KOLONİ asks a model for itself counts toward the budget**, in a project or none - the day's words, a
   role's guide, a recipe's draft on the Agents page. A recipe's draft is not held back by the budget, only by its
   provider's own limit.
@@ -108,8 +132,7 @@ None deletes anything of yours: 0200 and 0201 move thirty-two settings from each
   sub-agents used KOLONİ's defaults. Now it follows The app's When you're away and Opening a sub-agent: with The
   Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
   after 5 minutes too (a chat with no folder has no file or command tool), and may open a sub-agent on its role's
-  own model in your place - a CLI's plan or a paid API alike. A chat with no folder is in no project's monthly
-  budget: nothing there stops it at a budget, only at a provider's own limit.
+  own model in your place - a CLI's plan or a paid API alike.
 - **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
   watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
   (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name

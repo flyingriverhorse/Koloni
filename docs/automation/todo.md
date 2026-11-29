@@ -85,7 +85,7 @@ plan, or whose pay-per-token use you refused in that turn. With no such model no
 The model is sent what was said in the turn, the files it changed, the steps that failed and the open
 tasks' titles. The secrets KOLONİ knows, and the variables the project passes to its commands, are
 masked. Jobs while you're away and To-do tasks' turns get suggestions too; discussions get
-none. Nothing is asked while the project is over its monthly budget.
+none. Nothing is asked while KOLONİ is over its monthly budget.
 
 After a turn of a story - one of its tasks' turns, or yours in its topic - a suggestion goes into that story,
 while the story is open; after any other turn it stands alone, in no story. One that comes from the first line
@@ -233,7 +233,7 @@ own topic; a task without a story gets a topic of its own. They wait in the chat
 your ticks as they stand when you press it: a task done meanwhile, one waiting in another chat's queue,
 a proposal, one the Orchestrator added for you that waits for your **OK**, a night's job or a task of
 another project is refused, and so is a story's task while another task of that story waits or works in
-another chat ("do the story there") - then nothing is queued. Over the project's monthly budget nothing
+another chat ("do the story there") - then nothing is queued. Over KOLONİ's monthly budget nothing
 is queued either.
 
 ![A new chat running a story's tasks: each task's message "From To-do · task 2 / 3" with its title and the brief folded under, the Orchestrator's answer, and a "Done?" card with Yes, done and Not yet](../images/todo-in-chat.png)
@@ -274,8 +274,8 @@ as a last resort, after **An unattended turn runs at most (hours)** (8 unless yo
 no limit). A task's turn also waits for its checks before it ends, so a check that failed gives it its
 fix round.
 
-**Stop** on a task's turn, a restart of KOLONİ, the project's monthly budget, a task's turn stopped by
-the project's token limit or its provider's limit, or archiving the chat stops the queue: the task and
+**Stop** on a task's turn, a restart of KOLONİ, KOLONİ's monthly budget, a task's turn stopped by
+the token limit or its provider's limit, or archiving the chat stops the queue: the task and
 those waiting go back to To-do, and one line in the chat says why ("The To-do queue stopped: …").
 **Stop everything** and **☾ Away** only hold it: the stopped task goes back to the head of the queue, and
 **Resume** - or your coming back - goes on.

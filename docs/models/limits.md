@@ -26,7 +26,7 @@ Press **Save limits** to keep them.
 
 ## When a message would go over a limit
 
-When a provider's limit or the project's monthly budget is reached, a new message asks first. It
+When a provider's limit or KOLONİ's monthly budget is reached, a new message asks first. It
 says which limit and how much was spent, then "Send it anyway?". Press **Go on anyway** to send it,
 or **Cancel**.
 

@@ -189,7 +189,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 ## Money
 
 **"Over this month's budget. Send it anyway?"**
-: The project's monthly budget is used up. Press **Go on anyway** to send it, or **Cancel**. A
+: KOLONİ's monthly budget is used up (in every project and chat). Press **Go on anyway** to send it, or **Cancel**. A
   provider's own limit shows the same way, starting "Over {provider}'s limit of …". Change the budget
   under Settings › The app › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
 

@@ -94,7 +94,9 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
   anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
   toward it but is not held back by it.
 - Work on a model with no price is not counted.
-- If your prices are in more than one currency, the budget is not enforced, and the page says so.
+- If your prices are in more than one currency, the budget is held for each currency on its own (KOLONİ knows no
+  exchange rate, and never adds one to another): over it in any one, a new message asks. The top bar's pill, the
+  80% note and Usage go by the currency nearest the budget, and say that each is held on its own.
 
 The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
 days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note open Usage there, on All

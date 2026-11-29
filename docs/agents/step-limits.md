@@ -60,8 +60,8 @@ the project, so it has none. What stops it:
   holds as before;
 - either way the turn fails with the reason, its work kept - never cancelled: a To-do task gets its
   fix round, then is stuck, and its chat's queue goes on; a night tries the job once more, then goes on;
-- money and tokens, where you set them: the project's token limit for a message, its monthly
-  budget, a night's money;
+- money and tokens, where you set them: the token limit for a message, KOLONİ's monthly budget, a
+  night's money;
 - **Stop**.
 
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
@@ -185,9 +185,9 @@ in the cases under [When there is no card](#when-there-is-no-card).
 
 At Full auto the card still waits for you when:
 
-- the project is over its monthly budget;
+- KOLONİ is over its monthly budget;
 - the Orchestrator's provider is over its limit;
-- the turn is over the project's token limit;
+- the turn is over its token limit;
 - the Orchestrator runs on a CLI and **When you're away** is **Everything waits for you**: each answer
   would use a request of your plan.
 

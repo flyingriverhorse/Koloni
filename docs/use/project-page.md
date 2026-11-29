@@ -93,7 +93,7 @@ See [Permission levels](permissions.md) for what a rule can and cannot cover.
 
 | Setting | What it does |
 |---|---|
-| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › The app. Before 0.1.11 it was in Settings › The app › Limits and money. |
+| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › The app. Before 0.1.11 it was in Settings › This project › Limits and money. |
 
 ## This folder's rules
 

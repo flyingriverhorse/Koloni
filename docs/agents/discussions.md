@@ -16,7 +16,7 @@ cut there and ends with "[the rest was cut]"; the rest is not kept.
 ## When it ends
 
 A discussion ends when nobody has anything to add, at its round limit, when it reaches its token
-budget, or when you end it. It also ends at the message's and the project's own limits. One that broke
+budget, or when you end it. It also ends at the message's token limit and KOLONİ's monthly budget. One that broke
 off with an error shows **Failed**; one its Orchestrator stopped waiting for shows **Stopped**.
 
 On the canvas, while it runs, the agent that opened it says "Waiting for the discussion" and a member
