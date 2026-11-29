@@ -1008,7 +1008,10 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
         )
     )
     monkeypatch.setenv("GH_TOKEN", "made-up-gh-token")
-    monkeypatch.setattr(raw, "hidden", lambda text, *_: text.replace("s3cr3t-in-koloni", "***"))
+    # (KOLONİ's known secrets stood in for; an OutputMask's own still hidden with them)
+    monkeypatch.setattr(
+        raw, "hidden", lambda text, also=(): raw.hide(text, [*also, "s3cr3t-in-koloni"])
+    )
     client, model, cid, run_id = setup(
         make_client,
         repo,
