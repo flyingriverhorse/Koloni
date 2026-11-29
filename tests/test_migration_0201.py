@@ -241,6 +241,11 @@ def test_budgets_and_agent_limits_are_added_up(tmp_path):
 def test_the_sum_is_rounded_as_spend_is(tmp_path):
     values, _merged = _upgraded(tmp_path, _two("monthly_budget", 0.1, 0.2))
     assert values["monthly_budget"] == 0.3
+    # A sum that rounds to 0 is kept as it is: 0 would be no budget at all.
+    tiny = tmp_path / "tiny"
+    tiny.mkdir()
+    values, _merged = _upgraded(tiny, _two("monthly_budget", 1e-7, 2e-7))
+    assert values["monthly_budget"] == pytest.approx(3e-7)
 
 
 @pytest.mark.parametrize("garbage", [0, -1, 0.0, "x", b"\x00\x01", math.nan, math.inf])

@@ -337,7 +337,8 @@ def _kept(name: str, known: dict, last: list[str]):
             return None, "added up"
         low, high = RANGES[name]
         total = min(sum(values), high)
-        return (round(total, 6) if name == "monthly_budget" else total), "added up"
+        # (A sum that rounds to 0 is kept as it is: 0 is no budget.)
+        return (round(total, 6) or total if name == "monthly_budget" else total), "added up"
     users = [known[pid] for pid in last if known[pid] != DEFAULTS[name]]
     if not users:
         return DEFAULTS[name], "set"
