@@ -37,7 +37,7 @@ from app.agent.words import AGENT_TERMINAL, TESTS_TAIL_LINES
 from app.checked import checks_now, failures, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Agent, Conversation, Merge, Project
-from app.shell.commands import is_allowed, rules_here
+from app.shell.commands import rules_here
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -295,21 +295,18 @@ class TogetherMixin:
             yours = [run for run in proof.test_runs(project, found) if run.yours]
         ran = {test_found.folder_key(run.cwd) for run in yours}
         return yours + [
-            TestRun(
-                one["command"],
-                folder,
-                bool(one.get("always")) or is_allowed(one["command"], rules),
-                saved=True,
-            )
+            TestRun(one["command"], folder, test_found.saved_yours(one, rules), saved=True)
             for folder, one in saved.items()
-            if folder not in ran
+            if folder not in ran and one.get("command")  # (slice 3a: not a "no tests")
         ]
 
 
 def _has_tests(project: Project) -> bool:
     """Whether the project has a test command of its own on record: one the user set on its map,
-    or one KOLONİ saved - not where the user said the whole project has none."""
+    or one KOLONİ saved - not where the user said the whole project has none, nor the
+    Orchestrator's "no tests" (slice 3a)."""
     off = proof.root_off(project)
     return any((project.test_commands or {}).values()) or any(
-        not (off and test_found.folder_key(folder) == ".") for folder in project.tests_found or {}
+        one.get("command") and not (off and test_found.folder_key(folder) == ".")
+        for folder, one in (project.tests_found or {}).items()
     )

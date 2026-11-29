@@ -584,6 +584,34 @@ test('After a change names the test command you set for a part, then what KOLONÄ
   )
 })
 
+test('After a change names a command the Orchestrator named as its, and its word that there are no tests', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async path =>
+      (path === '/compaction'
+        ? { compact_at: 75 }
+        : path.endsWith('/sites')
+          ? []
+          : path.endsWith('/pull-request')
+            ? { why_not: null }
+            : { paths: [], more: 0, partial: false }) as never,
+  )
+  const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
+  const { unmount } = render(
+    <ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('make test') } }} onSave={vi.fn()} />,
+  )
+  await choose(/^When the work is done/)
+  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
+    /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
+  )
+  unmount()
+  render(<ProjectSettings {...base} project={{ ...project, tests_found: { '.': named('') } }} onSave={vi.fn()} />)
+  await choose(/^When the work is done/)
+  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
+    /^Runs no tests: the Orchestrator says the project has none \(Project page â€º Tests and git: Forget it takes that back\); a change over/,
+  )
+  expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
+})
+
 test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(

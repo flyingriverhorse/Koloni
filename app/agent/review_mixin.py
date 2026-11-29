@@ -31,7 +31,6 @@ from app.db.models import Agent, Conversation, Message, now
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shell.commands import (
-    is_allowed,
     is_exactly,
     names_secret,
     reads_here,
@@ -959,7 +958,7 @@ class ReviewMixin:
         runs += [
             (one["command"], folder)
             for folder, one in saved.items()
-            if one.get("always") or is_allowed(one["command"], rules)
+            if test_found.saved_yours(one, rules)  # (slice 3a: never a named one)
         ]
         if approved and approved.get("hash") == await asyncio.to_thread(
             ci_commands.fingerprint, Path(root)

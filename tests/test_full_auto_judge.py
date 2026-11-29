@@ -780,13 +780,19 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
     # W7: what `npm test` and `npm run x` run is package.json's
     steps = [write("package.json", '{"scripts": {"test": "node x.js"}}')] if wrote else []
     client, _lead, judge, _executor = judging(
-        [*steps, cmd(line), text("done")], [said("fine")], [Script([])]
+        [*steps, cmd(line), text("done")], [said("fine")] * 2, [Script([])] * 2
     )
     _, cid, run_id = go(client, project_dir)
-    # (KOLONİ's own check after the change runs too: its command is not the agent's)
-    (ran,) = [one for one in wait_run(client, cid, run_id)["commands"] if one["command"] == line]
-    asked_of = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    assert ran["status"] == "exited" and len(asked_of) == int(wrote)
+    # (KOLONİ's own check after the change runs too - slice 3a: its guessed `npm test`, over a
+    # package.json an agent wrote, is judged after the agent's line; once a turn for one line)
+    snap = wait_run(client, cid, run_id)
+    (ran,) = [one for one in snap["commands"] if one["command"] == line]
+    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+    mine = [one for one in asked if f'"command": "{line}"' in one]
+    assert ran["status"] == "exited" and len(mine) == int(wrote) and asked[: len(mine)] == mine
+    assert len(asked) == int(wrote) * (1 if line == "npm test" else 2), asked
+    said_ = [m for m in snap["messages"] if m["role"] == "checked"]
+    assert snap["runs"][0]["status"] == "completed" and (said_ or not wrote), snap["runs"]
 
 
 def test_a_secret_in_the_command_or_the_agents_program_is_masked_before_the_judge(
