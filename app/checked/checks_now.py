@@ -40,10 +40,10 @@ def verdict(
     before this turn too), the Reviewer holds, a test was deleted or loosened. Green: none of
     that, a test command of the user's or one KOLONİ saved passed (never a guess), no row
     `tests_row` made for a command not the user's own (`own` False) passed without a count of a
-    test that ran (`test_found.ran_some`: its exit code alone is not enough, spec §4.6), and no
-    row is not run or still running, nor were the rounds halted. Anything else is not complete:
-    only documents changed, no test command, a guess, such an uncounted pass, a run that did not
-    end or could not start."""
+    test that ran read from its output (`test_found.ran_some`: its exit code alone is not enough,
+    spec §4.6), and no row is not run, still running or timed out, nor were the rounds halted.
+    Anything else is not complete: only documents changed, no test command, a guess, such an
+    uncounted pass, a run that did not end or could not start."""
     states = {one["state"] for one in rows}
     if said is not None or "failed" in states or review == "HOLD" or gone_tests or loosened:
         return RED
@@ -56,7 +56,8 @@ def verdict(
     uncounted = any(
         one.get("own") is False and not test_found.ran_some(one.get("counts")) for one in passed
     )
-    if passed and not uncounted and not states & {"not_run", "running"} and halted is None:
+    ended = not states & {"not_run", "running", "timed_out"}
+    if passed and not uncounted and ended and halted is None:
         return GREEN
     return NOT_COMPLETE
 

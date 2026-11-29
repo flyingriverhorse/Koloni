@@ -132,7 +132,8 @@ nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of
 brought, a file that could not be read, a command not run, a command that is not
 [your own](../use/checked.md#saved-by-koloni) - the one you wrote on the project map, or a saved one
 an **Always** covers (an **Always run** rule of another command's card covers it in that chat
-only) - passing by its exit code alone, or counting no test that ran). It never writes
+only) - passing with no count of tests that ran that KOLONİ could read from its output, a test run
+that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
 command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your

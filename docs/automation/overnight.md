@@ -168,11 +168,12 @@ every job:
   complete" (no test command, only documents changed, the pass that guessed the command: a guess's
   pass is never green - but a guess that ran tests is saved as the project's test command, and the
   next pass counts it as saved, the same job's end after its `run_checks` and the night's later
-  jobs too, so those can be green - where its runner counts a test that ran: a command that is not
-  [your own](../use/checked.md#saved-by-koloni) - the one you wrote on the project map, an approved
-  CI line, or a saved one an **Always** covers (an **Always run** rule of another command's card
-  covers it in that chat only) - passing by its exit code alone, or counting no test that ran
-  ("Tests: 0 total"), leaves the checks "not complete" too). Web switched off on the Tools page holds it
+  jobs too, so those can be green - where KOLONİ reads a count of tests that ran from its output: a
+  command that is not [your own](../use/checked.md#saved-by-koloni) - the one you wrote on the
+  project map, an approved CI line, or a saved one an **Always** covers (an **Always run** rule of
+  another command's card covers it in that chat only) - passing by its exit code alone, or with a
+  count of none that ran ("OK (0 tests, 0 assertions)"), leaves the checks "not complete" too; so
+  does a test run that timed out, beside another that passed). Web switched off on the Tools page holds it
   back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
   own, the same look for secrets and at origin, none of your repository's hooks - and the row under
   [Waiting for you](#waiting-for-you) is decided and says who did it and on which sentence of yours:

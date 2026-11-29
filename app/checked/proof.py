@@ -1279,13 +1279,13 @@ def tests_row(
     record's status (None: none - it never started); `seconds`: the wait it was given, and
     `longest` the project's longest command (0.1.8): given that long, it timed out; given less, it
     was not waited for. Its output is read with its colours off (`commands.plain`: CL-316). A
-    saved command's pass, not the user's own (`own`: `yours or ci`), whose runner counted no test
-    that ran (`test_found.ran_some`) says so (`NO_COUNT`): its checks are not complete."""
+    saved command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
+    a test that ran says so (`test_found.unread`): its checks are not complete."""
     output = plain(output)
     guessed = " (guessed)" if run.guessed else " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
     own, counts = run.yours or run.ci, found._asdict() if found else None
-    unread = "" if own or not run.saved or test_found.ran_some(counts) else test_found.NO_COUNT
+    unread = "" if own or not run.saved else test_found.unread(counts)
 
     def made(state: str, text: str) -> Row:
         return {**row("tests", state, text, run.command, run.guessed), "counts": counts, "own": own}
