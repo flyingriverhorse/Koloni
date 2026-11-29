@@ -1274,7 +1274,7 @@ def tests_row(
     """A test run as its Checked row: failed is any exit but 0 (pytest's 5, nothing collected,
     aside) or a failure its output counts; never passed without exit code 0. `ended`: its
     record's status (None: none - it never started); `seconds`: the wait it was given, and
-    `longest` the project's longest command (0.1.8): given that long, it timed out; given less, it
+    `longest` the app's longest command (0.1.8): given that long, it timed out; given less, it
     was not waited for. Its output is read with its colours off (`commands.plain`: CL-316). A
     saved command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
     a test that ran says so (`test_found.unread`): its checks are not complete."""
