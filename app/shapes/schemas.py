@@ -52,7 +52,6 @@ class KoloniAsks(TypedDict):
     exec_location: NotRequired[ExecLocation]
     docker_image: NotRequired[DockerImage | None]
     docker_network: NotRequired[bool]
-    search_order: NotRequired[Literal["builtin", "cli"]]
 
 
 class KoloniUseIn(BaseModel):
@@ -209,29 +208,12 @@ class ProjectOut(RunsNowOut, Out):
     exec_location: ExecLocation
     docker_image: str | None
     docker_network: bool
-    # The user's own SearXNG, asked first by a web search; None when there is none.
-    search_url: str | None
-    search_order: Literal["builtin", "cli"]
-    # Whether a search may be handed to agy too.
-    search_agy: bool
-    # Whether an agent's notification is shown on the user's desktop.
-    notify_desktop: bool
-    # The most tokens a turn's agents may report before it is stopped; None: no limit.
-    turn_token_limit: int | None
-    # The most agents at work at once in all its conversations together; None: no limit.
-    max_agents: int | None
     # K-devam-butce: the steps a stopped agent gets on top when told to go on with none left.
     continue_steps: int
-    # What this calendar month's turns may cost, in the prices' currency; None: no budget.
-    monthly_budget: float | None
     # K-evrim: the command whose last line of output scores a candidate (0-100); None: none.
     measure_command: str | None
-    # Whether what is taken from a sub-agent is offered for a commit of those files.
-    git_commit: bool
     # D2: how a team's finished branch reaches the user's; None: not chosen yet.
     finish_way: FinishWay | None
-    # Whether a fast model is asked, after each turn that completed, what the turn found.
-    auto_notes: bool
     # 22c: other projects whose memory and earlier turns `recall` also looks in (ids), read only.
     memory_links: list[str]
     # Folders outside the project its agents also work in (absolute paths).
@@ -241,32 +223,8 @@ class ProjectOut(RunsNowOut, Out):
     # The teams a new chat in it starts with (slice 84b); rows only in Manual.
     teams_mode: TeamsMode
     teams: list[ChatTeamIn]
-    # The local time of day ("HH:MM") the day's summary is sent; None: never.
-    day_note_at: str | None
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
-    # Its chats' sub-agent limits, every chat's (tek-ev: `models.settings_of`): how far a turn's
-    # tree may grow, and a discussion's tokens (None: no limit).
-    spawn_max_depth: int
-    spawn_max_agents: int
-    spawn_max_parallel: int
-    discussion_budget: int | None
-    # Kanıtlı bitiş: what KOLONİ checks after a turn that changed code (`app.checked.proof`).
-    after_change: AfterChange
-    # S3: how often the end check sends work back a turn - tests and the Reviewer's findings;
-    # null: until it passes (k-canli-016, the default).
-    fix_rounds: int | None
-    # S11: then a stronger model tries, the rounds spent.
-    stronger_model: bool
-    # S5a: Check by kind of work - {kind: on}; left out: on, but `proof.OFF_UNLESS_TICKED`.
-    check_kinds: dict[str, bool] = {}
-    # S3: a change this big is read by the Reviewer (lines added and removed, files: of code,
-    # config and screens) - `proof.BIG_LINES` / `BIG_FILES` (proof imports what imports this
-    # module: the same numbers, held equal by a test), said where After a change is chosen.
-    review_lines: int = 80
-    review_files: int = 3
-    # 0162: Nothing because the user had turned "Finish only when the tests pass" off: said.
-    after_change_from_off: bool
     # Slice 3a: the test command(s) the Orchestrator named, by folder - {"command", "from", "at"}.
     tests_found: dict[str, dict]
 
@@ -303,29 +261,13 @@ class ProjectPatch(BaseModel):
     exec_location: ExecLocation | None = None
     docker_image: str | None = Field(default=None, max_length=200)
     docker_network: bool | None = None
-    # Left out: kept as it is. Empty: none.
-    search_url: str | None = Field(default=None, max_length=500)
-    search_order: Literal["builtin", "cli"] | None = None
-    search_agy: bool | None = None
-    notify_desktop: bool | None = None
-    # Sent as null to take the limit away; left out to keep it.
-    # A whole number as such: not `true`, not "50".
-    turn_token_limit: int | None = Field(default=None, gt=0, le=2**53, strict=True)
-    # The same: null takes it away.
-    max_agents: int | None = Field(default=None, gt=0, le=1000, strict=True)
     # Left out: kept as it is. A whole number from 1 to 200.
     continue_steps: int | None = Field(default=None, ge=1, le=200, strict=True)
-    # The same: null takes it away. A number as such: not `true`, not "5".
-    monthly_budget: float | None = Field(
-        default=None, gt=0, le=2**53, allow_inf_nan=False, strict=True
-    )
     # Left out: kept as it is. Empty: none.
     measure_command: str | None = Field(default=None, max_length=500)
-    git_commit: bool | None = None
     # Left out: kept as it is. "pull_request" is the user's consent to push the project's
     # finished branches: refused where gh cannot open one.
     finish_way: FinishWay | None = None
-    auto_notes: bool | None = None
     # 22c. Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
@@ -334,22 +276,8 @@ class ProjectPatch(BaseModel):
     # Left out: kept as it is. The rows only with Manual; another mode has none.
     teams_mode: TeamsMode | None = None
     teams: list[ChatTeamIn] | None = Field(default=None, max_length=MAX_CHAT_TEAMS)
-    # "HH:MM" by the local clock; null: the day's summary is not sent.
-    day_note_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     # Left out: kept as it is. Empty: none.
     pass_env: str | None = Field(default=None, max_length=2000)
-    # Left out: kept as it is. As a chat's were.
-    spawn_max_depth: int | None = Field(default=None, ge=1, le=4, strict=True)
-    spawn_max_agents: int | None = Field(default=None, ge=1, le=20, strict=True)
-    spawn_max_parallel: int | None = Field(default=None, ge=1, le=32, strict=True)
-    # Sent as null to take the limit away; left out to keep it.
-    discussion_budget: int | None = Field(default=None, gt=0, le=2**53, strict=True)
-    after_change: AfterChange | None = None
-    # k-canli-016: 1 to 10, or "until" (null too) - until it passes; left out: kept.
-    fix_rounds: Annotated[int, Field(ge=1, le=10, strict=True)] | Literal["until"] | None = None
-    stronger_model: bool | None = None
-    # S5a: the kinds switched, merged into the project's (a kind left out keeps its switch).
-    check_kinds: dict[CheckKind, bool] | None = None
     # S1b: true forgets what KOLONİ found and saved as the project's test command, and its look.
     forget_tests_found: bool | None = None
 
@@ -677,7 +605,7 @@ class CompareIn(BaseModel):
     # The topic it goes on with, as a message's (`MessageIn`).
     topic_id: str | None = None
     new_topic: bool = False
-    # The user's word to start both sides though the project is over this month's budget.
+    # The user's word to start both sides though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
@@ -704,12 +632,12 @@ class HeldFixIn(BaseModel):
 class PlanApproveIn(BaseModel):
     # The plan as the user edited it; left out or empty: as it was proposed.
     text: str | None = Field(default=None, max_length=20_000)
-    # The user's word to start the work though the project is over this month's budget.
+    # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
 class SendIn(BaseModel):
-    # The user's word to send it though the project is over this month's budget.
+    # The user's word to send it though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
@@ -2831,7 +2759,7 @@ class RecipeChecks(Shut):
     # 0.1.7: the project's own ruff, eslint, tsc, mypy - asked before one is run unasked
     style: bool = True
     # How often a problem goes back to fix; 0: check only; "until": until it passes
-    # (k-canli-016); None: the project's Fix rounds.
+    # (k-canli-016); None: the app's Fix rounds.
     fix_rounds: Annotated[int, Field(ge=0, le=10)] | Literal["until"] | None = None
 
 
@@ -4080,14 +4008,14 @@ class CompareOut(BaseModel):
 
 
 class BudgetOut(BaseModel):
-    """This calendar month's spend of a project at the user's prices, against its budget."""
+    """This calendar month's spend of all of KOLONİ at the user's prices, against its budget."""
 
     budget: float | None
-    # The prices' currency; None with none, or with several (nothing is then added up).
+    # This month's spend is in `currencies`, never added across them: with a budget, the one
+    # nearest it (and its `spent`, `share`); without one, None for several (nothing added up).
     currency: str | None
-    # None with a budget: this month's costs are in several currencies - nothing is added
-    # up, and the budget holds nothing back.
     spent: float | None
+    currencies: list[str]
     # Some of `spent` is only the least it cost (an agent unknown, cache tokens unpriced).
     at_least: bool
     # spent / budget; None without a budget.
@@ -4144,7 +4072,7 @@ class DayWordsIn(BaseModel):
     since: datetime
     # Whose model is asked.
     conversation_id: str
-    # The user's word to ask it though the project is over this month's budget.
+    # The user's word to ask it though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 

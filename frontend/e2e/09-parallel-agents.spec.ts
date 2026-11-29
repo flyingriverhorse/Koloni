@@ -1,5 +1,8 @@
 import { expect, test } from './fixtures'
-import { openFreshConversation, projectSettings, saveSettings } from './helpers'
+import { openFreshConversation, appSettings, putAppBack, saveSettings } from './helpers'
+
+// (The app's since 0.1.11: what a test sets would reach every spec after it.)
+test.afterEach(async ({ request }) => putAppBack(request))
 
 test('two sub-agents opened in one step work at the same time', async ({ page }) => {
   await openFreshConversation(page)
@@ -22,12 +25,12 @@ test('two sub-agents opened in one step work at the same time', async ({ page })
 test('with one agent at a time the second waits for a free slot', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
-  // (Every chat of the project follows it: Settings › This project › Limits and money - tek-ev.)
-  const settings = await projectSettings(page, /^Limits and money/)
+  // (Every chat follows it: Settings › The app › Limits and money - the app's since 0.1.11.)
+  const settings = await appSettings(page, 'Limits and money')
   // (Under More limits since 0.1.10, closed until opened.)
   await settings.getByText(/^More limits/).click()
   await settings.getByLabel('Agents at the same time').fill('1')
-  await saveSettings(page)
+  await saveSettings(page, 'Limits and money')
 
   await page.getByLabel('Message', { exact: true }).fill('have both files reviewed')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

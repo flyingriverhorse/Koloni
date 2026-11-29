@@ -184,11 +184,11 @@ class PoMixin:
         if (
             project is None
             or not app_settings(session).suggest_tasks
-            or over_month(session, project)
+            or over_month(session)
             or not backlog.po_asked(session, session.get_one(Run, ctx.run_id))
         ):
             return None
-        limit = project.turn_token_limit
+        limit = app_settings(session).turn_token_limit
         if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return None
         would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
@@ -404,10 +404,10 @@ class PoMixin:
             log.warning("run %s: the Scout's request not on its record: %r", ctx.run_id, exc)
 
     def _has_room(self: "AgentRunner", session, provider: Provider, project: Project) -> bool:
-        """Whether KOLONİ may spend a request on `provider` for the project now: under its month's
-        budget and the provider's own limit, and its plan not known to be used up."""
+        """Whether KOLONİ may spend a request on `provider` for the project now: under the month's
+        budget (KOLONİ's) and the provider's own limit, and its plan not known to be used up."""
         return (
-            not (over_month(session, project) or past_its_limit(session, provider))
+            not (over_month(session) or past_its_limit(session, provider))
             and has_room(
                 session, provider, self.providers.limits.last(provider), never_ran_is_room=True
             )

@@ -959,7 +959,7 @@ test('/model opens the model’s window while a turn runs too', async () => {
 })
 
 test('the budget’s question takes the focus when it is asked, not each time its chat is shown again', async () => {
-  const over = () => new ApiError(409, "this project is over this month's budget")
+  const over = () => new ApiError(409, "KOLONİ is over this month's budget")
   const onSend = vi.fn().mockRejectedValueOnce(over())
   const { rerender } = render(<Composer {...props} onSend={onSend} scope="c1" />)
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')

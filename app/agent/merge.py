@@ -54,6 +54,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.db.settings_models import app_settings
 from app.nights import away
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
@@ -193,14 +194,9 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
 
 
 def _git_commit_on(session, cid: str) -> bool:
-    """Whether the project of a conversation has what is taken from an agent committed."""
-    return bool(
-        session.scalar(
-            select(Project.git_commit)
-            .join(Conversation, Conversation.project_id == Project.id)
-            .where(Conversation.id == cid)
-        )
-    )
+    """Whether what is taken from an agent is offered for a commit (the app's; merges are a
+    project's chats' only)."""
+    return app_settings(session).git_commit
 
 
 def _held(place: Path | None) -> bytes | None | Literal[False]:

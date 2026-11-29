@@ -6,8 +6,8 @@ import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * One section of Settings › This project or The app (or a group of the Project page), as its hook keeps it: what its
- * Save sends (`P`: a project's values, or the app's), whether that can be sent, whether anything of it is not saved
+ * One section of Settings › The app (or a group of the Project page), as its hook keeps it: what its Save sends
+ * (`P`: the app's values, or a project's), whether that can be sent, whether anything of it is not saved
  * yet, and its fields. Every section's hook is called each time, so what is typed in one stays while another is shown.
  */
 export interface Part<P extends object = ProjectSettingsValues> {

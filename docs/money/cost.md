@@ -6,7 +6,7 @@ Some settings make one more model request each time. Each says so where you swit
 
 | What | When it spends |
 |---|---|
-| **Note what the work found, by itself** (Settings › This project › Memory and web) | One request after every message. |
+| **Note what the work found, by itself** (Settings › The app › Memory and web, every project) | One request after every message. |
 | **Orchestrator model: automatic** (the chat's model picker) | One request for each message you send. |
 | **The Orchestrator answers what it safely can** (Settings › The app › When you're asked › When you're away), on a CLI | One request of your plan for each answer. |
 | **Full auto's judge** (Settings › The app › When you're asked; on by default) | One request of your Judge model (Settings › The app › Agents; the Fast tier's first unless you choose one - on a CLI, of your plan) for each command at Full auto the list does not stop that is not a read or ordinary work. |
@@ -22,9 +22,9 @@ Some settings make one more model request each time. Each says so where you swit
 - Give models tiers, and let roles ask for a tier, so easy jobs go to a fast model. See
   [Tiers](../models/tiers.md).
 - Turn off **Agents may use** for an expensive model you want to pick only by hand.
-- Set a **Monthly budget** and a job's budget, **Stop the work on a message over this many tokens** (Settings › This
-  project › Limits and money), and dollar limits on API keys (a provider's **Limits** tab).
-- Keep **Agents at the same time** and **Sub-agents per request** low (Settings › This project › Limits and money ›
+- Set a **Monthly budget** (all of KOLONİ's) and a job's budget, **Stop the work on a message over this many tokens**
+  (Settings › The app › Limits and money), and dollar limits on API keys (a provider's **Limits** tab).
+- Keep **Agents at the same time** and **Sub-agents per request** low (Settings › The app › Limits and money ›
   More limits).
 - Give an MCP server only to the roles that need it, and switch off tools you do not use: every tool's
   description is sent at every model step.

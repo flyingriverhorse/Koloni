@@ -153,7 +153,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
   const row = screen.getByRole('switch', { name: 'Test and review changes' })
   expect(row).toBeChecked()
   expect(row).toHaveAccessibleDescription(
-    'As the project: runs python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, up to 2 times.',
+    'As Settings: runs python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, up to 2 times.',
   )
   await userEvent.click(row)
   expect(onChange).toHaveBeenLastCalledWith('off')
@@ -198,7 +198,7 @@ test('Test and review changes: a switch beside Plan first that saves the chat’
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    "On for this chat · the project's is Nothing: runs python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, up to 2 times.",
+    'On for this chat · Settings say Nothing: runs python -m pytest -q after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, up to 2 times.',
   )
 })
 
@@ -247,7 +247,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
   )
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'As the project: runs npm test after each change. Failing work goes back to be fixed, up to 1 time.',
+    'As Settings: runs npm test after each change. Failing work goes back to be fixed, up to 1 time.',
   )
   rerender(
     <LevelMenu
@@ -259,7 +259,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'As the project: runs npm test after each change. Failing work goes back to be fixed, until it passes, while each round makes progress.',
+    'As Settings: runs npm test after each change. Failing work goes back to be fixed, until it passes, while each round makes progress.',
   )
   rerender(
     <LevelMenu
@@ -271,7 +271,7 @@ test('the switch’s line: Tests only runs with no review, Nothing as the projec
     />,
   )
   expect(screen.getByRole('switch', { name: 'Test and review changes' })).toHaveAccessibleDescription(
-    'As the project: nothing is tested or reviewed; each answer says “Not checked”.',
+    'As Settings: nothing is tested or reviewed; each answer says “Not checked”.',
   )
   await userEvent.click(screen.getByRole('button', { name: /more about|ⓘ|about this/i }))
   expect(screen.getByRole('link', { name: /learn more/i })).toHaveAttribute(

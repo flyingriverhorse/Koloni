@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from app.agent import announce
 from app.db.models import AwayRun, Project, now
+from app.db.settings_models import app_settings
 from app.nights import away
 from app.toolbox import web
 
@@ -93,14 +94,15 @@ class Clock:
                     announce(self._factory, self.bus, project_id, "backlog.changed")
 
     def day_notes(self, moment: datetime) -> None:
-        """Send each project's day (`app.api.day`) where its notifications go, once its
-        time of day has come: once a day, counted from that day's own midnight. Each day
-        is marked sent before it goes, so one that fails is not tried again every few
-        seconds - nor one that could not be counted, which keeps no other project's from
-        going: why is in the server's log, never the address. It goes off the clock: a
-        slow address never makes the clock late. An app that comes up after the time sends
-        it then, late; one that was closed all evening sends that day's the next day, once,
-        counted to its own end and said to be late - the last such day only, never a
+        """Send each project's day (`app.api.day`) to the desktop, once the app's time of day
+        (Settings' Notifications, one for every project) has come: once a day, counted from
+        that day's own midnight - only for a project that had a turn that day (a quiet one gets
+        no "0 turns"). Each day is marked sent before it goes, so one that fails is not tried
+        again every few seconds - nor one that could not be counted, which keeps no other
+        project's from going: why is in the server's log, never the address. It goes off the
+        clock: a slow address never makes the clock late. An app that comes up after the time
+        sends it then, late; one that was closed all evening sends that day's the next day,
+        once, counted to its own end and said to be late - the last such day only, never a
         backlog of every day it was closed."""
         day = local_day(moment, self.zone)
         yesterday = day - timedelta(days=1)
@@ -111,18 +113,16 @@ class Clock:
             return at.replace(tzinfo=self.zone) if self.zone else at.astimezone()
 
         with self._factory() as session:
-            late = session.scalars(
-                select(Project).where(
-                    Project.day_note_at.is_not(None), Project.day_note_sent < yesterday
-                )
-            ).all()
+            own = app_settings(session)
+            if own.day_note_at is None:
+                return
+            late = session.scalars(select(Project).where(Project.day_note_sent < yesterday)).all()
             due = session.scalars(
                 select(Project).where(
-                    Project.day_note_at.is_not(None),
-                    Project.day_note_at <= clock,
-                    (Project.day_note_sent.is_(None)) | (Project.day_note_sent != day),
+                    (Project.day_note_sent.is_(None)) | (Project.day_note_sent != day)
                 )
             ).all()
+            due = due if own.day_note_at <= clock else []
             for project, of, until in [
                 *((one, yesterday, midnight(day)) for one in late),
                 *((one, day, None) for one in due),
@@ -130,7 +130,7 @@ class Clock:
                 name, note = project.name, None
                 try:
                     text = self._day_note(session, project, midnight(of), self.runner, until)
-                    note = text[: web.MAX_NOTE] if project.notify_desktop else None
+                    note = text[: web.MAX_NOTE] if text and own.notify_desktop else None
                 except Exception as exc:
                     session.rollback()
                     log.warning(

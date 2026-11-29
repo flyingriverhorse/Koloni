@@ -335,6 +335,6 @@ no issues are listed. The project folder must be a git repository. Listing issue
 
 ## Committing
 
-With **Save each sub-agent's work as a git commit** on (Settings › This project › When the work is done), the card offers a
+With **Save each sub-agent's work as a git commit** on (Settings › The app › When the work is done), the card offers a
 commit once the changes are in: one commit per piece of work, only where the folder is the top of a git
 repository. It is always your click, and nothing is pushed.

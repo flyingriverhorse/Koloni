@@ -63,9 +63,9 @@ def _upgrade_or_copy(db_path: Path) -> None:
 def set_settings(client, pid: str | None = None, **values) -> None:
     """Settings as the page saves them (slice 2): the app's to `PATCH /api/settings`, the rest to
     project `pid`'s PATCH - from the app's own page, each answered 200."""
-    from app.shapes.schemas_settings import AppSettingsPatch
+    from app.shapes.schemas_settings import NOT_OWN
 
-    app = {name: value for name, value in values.items() if name in AppSettingsPatch.model_fields}
+    app = {name: value for name, value in values.items() if name in NOT_OWN["project"]}
     rest = {name: value for name, value in values.items() if name not in app}
     if app:
         done = client.patch("/api/settings", json=app, headers=OWN)
@@ -416,16 +416,9 @@ def end_check_where_it_fits(request, monkeypatch):
     if module not in NOTHING_AFTER:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Project
-
-    def nothing(_target, _args, kwargs):
-        kwargs.setdefault("after_change", "nothing")
-
-    event.listen(Project, "init", nothing)
-    yield
-    event.remove(Project, "init", nothing)
+    # (the app's since slice 3: Nothing in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET after_change = 'nothing'"):
+        yield
 
 
 @pytest.fixture(autouse=True)

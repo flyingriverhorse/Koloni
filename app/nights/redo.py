@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.agent.words import AGENT_TERMINAL, KOLONIS
 from app.api.usage import over_budget
 from app.db.away_models import Parked
-from app.db.models import Agent, Conversation, Message, Project, Question, Run, now
+from app.db.models import Agent, Conversation, Message, Question, Run, now
 from app.nights import away, decisions
 from app.shapes.serialize import conversation_out, message_out, question_out, run_out
 from app.teams.team import quoted
@@ -94,10 +94,8 @@ def _allowed(
         raise Refused(409, CHAT_AT_WORK)
     if (job := away.job_of(session, chat)) is not None and away.parked_left(session, job.id):
         raise Refused(409, PARKED_FIRST)
-    if over := over_budget(
-        session, session.get(Project, project_id), session.get(Conversation, chat)
-    ):
-        raise Refused(409, f"The project is {over}.")
+    if over := over_budget(session, session.get(Conversation, chat)):
+        raise Refused(409, f"KOLONİ is {over}.")
     return merge
 
 

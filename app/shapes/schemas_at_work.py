@@ -26,7 +26,7 @@ class MessageIn(BaseModel):
     # id, or a new one. With neither, the topic the user was last in.
     topic_id: str | None = None
     new_topic: bool = False
-    # The user's word to start it though the project is over this month's budget.
+    # The user's word to start it though KOLONİ is over this month's budget.
     over_budget: bool = False
     # The files added to it (slice 85b), by id: this conversation's, not sent before.
     attachments: list[str] = Field(default=[], max_length=10)  # attachments.MAX_FILES

@@ -31,7 +31,6 @@ from app.db.models import (
     FileChange,
     Merge,
     Message,
-    Project,
     Provider,
     Run,
     now,
@@ -190,9 +189,9 @@ async def start(
     sides, spends = _sides(session, request, conversation, body)
     # As a message is (slice 55), and each side's provider is held to its limit (81c); this
     # route is the user's own page already.
-    over = over_budget(session, session.get_one(Project, conversation.project_id), spends=spends)
+    over = over_budget(session, spends=spends)
     if over and not body.over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     first = (
         session.scalar(
             select(Message.id).where(Message.conversation_id == conversation_id).limit(1)

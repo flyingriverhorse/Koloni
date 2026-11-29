@@ -241,14 +241,14 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
-  // a section of the project's settings
+  // a section of the settings (the app's since 0.1.11)
   await pick('memory and web')
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+  expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
-  expect(screen.queryByRole('form', { name: 'Project settings' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('form', { name: 'Memory and web' })).not.toBeInTheDocument()
   expect(await screen.findByLabelText('Message')).toBeInTheDocument()
 })
 
@@ -259,16 +259,20 @@ test('a section picked while the settings are open is shown, and what is not sav
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
   await userEvent.click(
-    within(screen.getByRole('form', { name: 'Project settings' })).getByRole('button', { name: /^Limits and money/ }),
+    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+      name: /^Limits and money/,
+    }),
   )
-  await userEvent.type(screen.getByLabelText('At most this many agents at work in this project'), '3')
+  await userEvent.type(screen.getByLabelText('At most this many agents at work'), '3')
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
   expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
   await userEvent.click(
-    within(screen.getByRole('form', { name: 'Project settings' })).getByRole('button', { name: /^Limits and money/ }),
+    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+      name: /^Limits and money/,
+    }),
   )
-  expect(screen.getByLabelText('At most this many agents at work in this project')).toHaveValue('3')
+  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('3')
 })
 
 test('a section of the settings picked over a page picked before leaves that page as it was: what is written in it stays; ⚙ opens the settings on their first section again', async () => {
@@ -290,8 +294,8 @@ test('a section of the settings picked over a page picked before leaves that pag
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
-  // (0.1.11: This project's first section; How agents work is The app's)
-  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeInTheDocument()
+  // (0.1.11: The app's first section, How agents work)
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
 })
 
 test('0.1.10: a section is found by its new name, and by a name it had before - listed by its new one', async () => {
@@ -368,7 +372,7 @@ test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Sett
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 
 test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings on its first section', async () => {
@@ -385,7 +389,7 @@ test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 
 test('“Search in messages” opens the memory’s search with the words, and searches them', async () => {

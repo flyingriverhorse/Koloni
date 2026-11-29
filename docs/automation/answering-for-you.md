@@ -33,7 +33,7 @@ Only:
 
 Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in,
 Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the turn
-is over its token limit, the project is over its monthly budget, or the provider is over its limit.
+is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
 
 The same rule holds in To-do task chats and while you're away. Your Orchestrator's own questions to
 you wait for you - but in a job while you're away (☾ Away), where it decides them itself: "The user is

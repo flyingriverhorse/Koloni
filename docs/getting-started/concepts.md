@@ -35,7 +35,7 @@ how they hang together.
 
 **Sub-agent**
 : An agent that the Orchestrator, or another agent, opens for one part of the work. It changes files
-  in its own working copy, not in your folder. Opening one can ask you first (Settings › This project ›
+  in its own working copy, not in your folder. Opening one can ask you first (Settings › The app ›
   When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
 
 **Role**

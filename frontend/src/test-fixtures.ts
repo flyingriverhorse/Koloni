@@ -21,7 +21,7 @@ import type {
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
-/** The app's settings as a new KOLONİ has them (0.1.11: How agents work, When you're asked). */
+/** The app's settings as a new KOLONİ has them (0.1.11: How agents work to Notifications). */
 export const appSettings: AppSettings = {
   lead_work: 'delegates',
   suggest_tasks: true,
@@ -37,6 +37,27 @@ export const appSettings: AppSettings = {
   longest_command: 10,
   hide_secrets: true,
   canary: true,
+  after_change: 'check',
+  fix_rounds: null,
+  stronger_model: true,
+  git_commit: false,
+  check_kinds: {},
+  review_lines: 80,
+  review_files: 3,
+  after_change_from_off: false,
+  monthly_budget: null,
+  turn_token_limit: null,
+  max_agents: null,
+  spawn_max_parallel: 2,
+  spawn_max_depth: 2,
+  spawn_max_agents: 6,
+  discussion_budget: null,
+  auto_notes: false,
+  search_url: null,
+  search_order: 'builtin',
+  search_agy: false,
+  notify_desktop: false,
+  day_note_at: null,
 }
 
 export const conversation: Conversation = {

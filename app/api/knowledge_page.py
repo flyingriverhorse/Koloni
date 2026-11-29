@@ -19,6 +19,7 @@ from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
 from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
 from app.memory import code_map, knowledge, knows, project_notes
@@ -370,8 +371,8 @@ def start_learning(
     over_budget: bool = False,
 ) -> KnowledgeStateOut:
     """Learn (again): its sources read and its guide written in the project, in the background -
-    the page reads how it went. What its requests spend is on Usage as "KOLONİ itself", in the
-    project's budget (K-56) - and so it is held over that budget as a new turn is, unless the
+    the page reads how it went. What its requests spend is on Usage as "KOLONİ itself", in
+    KOLONİ's budget (K-56) - and so it is held over that budget as a new turn is, unless the
     user said to go on over it (`over_budget`)."""
     root, known = project.root_path, knows.knowledge_of(row)
     if knowledge.is_code(known):
@@ -390,13 +391,13 @@ def start_learning(
             "this project's network access is off: its commands run in Docker without a network",
         )
     provider, model = learner(session, row)
-    if (over := over_month(session, project)) and not over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+    if (over := over_month(session)) and not over_budget:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     client = request.app.state.providers.client(provider, model)
     name, key, pid = provider.name, provider.api_key, provider.id
     asked = (name, mode_of(provider))  # (the guide is asked in the background, after this)
     factory = request.app.state.session_factory
-    search = knowledge.searching(project)  # (the Learn click is the leave for its searches too)
+    search = knowledge.searching(app_settings(session))  # (the Learn click is their leave too)
     write_in = kept.write_in(session, knowledge.GUIDE_KEPT)
     tree = knowledge.tree_limits(session)  # (as it starts: a change after holds the next one)
     project_id = project.id

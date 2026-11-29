@@ -668,7 +668,7 @@ class AwayMixin(AwayBranchMixin):
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             chat = session.get_one(Conversation, cid)
-            why = over_budget(session, session.get(Project, project_id), chat)
+            why = over_budget(session, chat)
             if run.status != "queued" or why:
                 self._morning_over(run_id, cid, project_id, "cancelled", why)
                 return None
@@ -715,7 +715,7 @@ class AwayMixin(AwayBranchMixin):
             task = session.get(BacklogTask, run.task_id or "")
             if task is not None and task.away_state is None:
                 task.away_state, task.away_why = (
-                    ("waits", f"The project is {why}.") if why else ("stopped", stopped)
+                    ("waits", f"KOLONİ is {why}.") if why else ("stopped", stopped)
                 )
             # (not `away.turn_ended`: the job's state is set above - it would say "failed")
             backlog.turn_ended(session, run, run.status)

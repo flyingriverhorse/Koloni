@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 function open(over: Partial<typeof conversation> = {}) {
-  useSettings.setState({ settings: { ...appSettings, away_minutes: 10 } })
+  useSettings.setState({ settings: { ...appSettings, away_minutes: 10, monthly_budget: 40 } })
   useApp.setState({
     conv: convState({
       conversation: {
@@ -46,7 +46,7 @@ function open(over: Partial<typeof conversation> = {}) {
   })
 }
 
-test('the sheet holds this chat’s own settings - teams, folders, page scripts, what runs without asking - and, read only, what it takes from its project, each a link to where it is set', async () => {
+test('the sheet holds this chat’s own settings - teams, folders, page scripts, what runs without asking - and, read only, what it takes from the app, each a link to where it is set', async () => {
   open()
   const setPageScripts = vi.spyOn(useApp.getState(), 'setPageScripts').mockResolvedValue()
   useApp.setState({ setPageScripts })
@@ -67,16 +67,23 @@ test('the sheet holds this chat’s own settings - teams, folders, page scripts,
   expect(within(app).getByText('When you’re away').nextSibling).toHaveTextContent(
     'The Orchestrator answers what it safely can, after 10 min',
   )
-  const from = screen.getByRole('region', { name: 'From shop-api' })
+  // (0.1.11: the limits and the budget are the app's too - all of KOLONİ's)
+  const from = screen.getByRole('region', { name: 'Limits, from the app' })
   expect(within(from).queryByText('Who changes the files')).toBeNull()
-  expect(within(from).getByText('Money').nextSibling).toHaveTextContent('no token limit per message · 40 a month')
-  // (Where commands run is the Project page's since 0.1.11: not under the link to This project.)
+  expect(within(from).getByText('Agents').nextSibling).toHaveTextContent(
+    'no limit in all of KOLONİ · 2 at once · 2 levels · 6 per request',
+  )
+  expect(within(from).getByText('Money').nextSibling).toHaveTextContent(
+    'no token limit per message · 40 a month for all of KOLONİ',
+  )
+  // (Where commands run is the Project page's since 0.1.11.)
   expect(within(from).queryByText('Commands run on')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'From shop-api' })).toBeNull()
   // Each link asks Settings for its place: what runs without asking, the project's, the app's, all of them.
   for (const [name, place] of [
     ['1 run without asking →', 'rules'],
     ['Change in The app › How agents work', 'agents'],
-    ['Change in This project', 'limits'],
+    ['Change in The app › Limits and money', 'limits'],
     ['Change in The app', 'app-agents'],
     ['All settings', 'chat'],
   ] as const) {
@@ -113,18 +120,17 @@ test('the sheet presses the chat’s own Teams and folder buttons where they are
   expect(folder).toHaveBeenCalledTimes(1)
 })
 
-test('a plain chat keeps what runs without asking in it, and is told its sub-agents use KOLONİ’s defaults; on the page, the box’s own three are named', () => {
+test('a plain chat keeps what runs without asking in it, and takes its limits from the app as every chat does; on the page, the box’s own three are named', () => {
   open({ project_id: null, teams_mode: 'none', teams: [], also_in: [] })
   render(<ChatSheet />)
   expect(screen.getByText('Under the message box').nextSibling).toHaveTextContent(
     'Ask before changes · Plan first off · the model',
   )
   expect(screen.getByText('No folder')).toBeInTheDocument()
-  expect(
-    screen.getByText(/^No folder: sub-agents use KOLONİ’s defaults - 2 at the same time, 2 levels, 6 per request\./),
-  ).toBeInTheDocument()
+  expect(screen.queryByText(/KOLONİ’s defaults/)).toBeNull()
   // (what every chat takes from the app, a plain chat too - 0.1.11; no project to take from)
   expect(screen.getByRole('region', { name: 'From the app' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Limits, from the app' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /^From (?!the app)/ })).toBeNull()
   // (its own list, as More had it: no project to keep them in)
   expect(screen.queryByRole('button', { name: /run without asking →/ })).toBeNull()

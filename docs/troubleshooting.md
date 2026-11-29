@@ -161,8 +161,8 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 
 **"stopped at its role's limit of {limit} steps"**
 : A sub-agent reached the step limit set on its role. While the turn still runs, its kept work's card
-  offers **Continue (+{n} steps)**; {n} is Settings › This project › Limits and money › More limits › **Continue gives this
-  many more steps**. Without kept work there is no card. Only you give more past a role's limit: the
+  offers **Continue (+{n} steps)**; {n} is the Project page's **Limits › Continue gives this
+  many more steps** (each project's). Without kept work there is no card. Only you give more past a role's limit: the
   Orchestrator's go on is refused there, at **Full auto** and while you're away too. The role's limit counts the agent's earlier steps, in
   later turns too: after the turn, raise **At most this many steps** under **Safety stops for one
   agent** in the role's form (Agents page), then ask the Orchestrator to go on. A CLI working with its
@@ -189,9 +189,9 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 ## Money
 
 **"Over this month's budget. Send it anyway?"**
-: The project's monthly budget is used up. Press **Go on anyway** to send it, or **Cancel**. A
+: KOLONİ's monthly budget is used up (in every project and chat). Press **Go on anyway** to send it, or **Cancel**. A
   provider's own limit shows the same way, starting "Over {provider}'s limit of …". Change the budget
-  under Settings › This project › **Limits and money**, and a provider's limits on its **Limits** tab.
+  under Settings › The app › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
 
 ## Commands and Docker
 

@@ -34,7 +34,7 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now, settings_of
+from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now
 from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
@@ -244,8 +244,8 @@ class NativeMixin:
             return {}
         given: dict[str, dict] = {}
         with self._factory() as session:
-            own = settings_of(session, session.get_one(Conversation, ctx.cid))
-            always = app_settings(session).spawn_approval == "always"
+            own = app_settings(session)
+            always = own.spawn_approval == "always"
             if always or self._level(ctx) + 1 > own.spawn_max_depth:
                 return {}
             door, named = self._door(session, ctx), self._names_past(session, ctx)

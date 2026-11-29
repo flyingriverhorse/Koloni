@@ -1,4 +1,4 @@
-// Slice 53 in the browser: a slash command of the user's own, added in Settings › This project, is in
+// Slice 53 in the browser: a slash command of the user's own, added in Settings › The app › How agents work, is in
 // the box's `/` menu under the built-ins; chosen, its text is put in the box with what was typed
 // after its name, to change before sending; with a role it is that role's chip. Both themes read
 // at 4.5; the command is deleted again, so no other spec's menu holds it.

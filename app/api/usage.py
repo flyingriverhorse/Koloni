@@ -9,7 +9,8 @@ from sqlalchemy import null, select, union_all
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Agent, Conversation, OwnRequest, Price, Project, Provider, Run
+from app.db.models import Agent, Conversation, OwnRequest, Price, Provider, Run
+from app.db.settings_models import app_settings
 from app.llm import catalog, models_dev
 from app.llm.providers import HTTP_KINDS
 from app.shapes.schemas import BudgetOut, CataloguePriceOut, PriceIn, PriceOut
@@ -395,19 +396,23 @@ def _spent(session: Session, models: dict[tuple, _Sum]) -> dict:
     cost = _kept(session, "coster", lambda: _coster(session))
     own = _kept(session, "currencies", lambda: _currencies(session))
     # The catalogue's price is in USD: where the user prices in another currency, a model at
-    # the catalogue's price counts as unpriced rather than leave the budget unsummed.
+    # the catalogue's price counts as unpriced: each currency's budget is held on its own.
     priced = [
         (one, None if not found or (found.get("price_from") and own - {"USD"}) else found)
         for one in models.values()
         for found in [cost(one)]
     ]
     costs = [found for _, found in priced if found]
+    # Amounts in two currencies are never added: a sum for each, by name (`month_spend` holds the
+    # budget against each on its own); `currency` and `spent` only where there is one.
+    each: dict[str, dict] = {}
+    for found in sorted(costs, key=lambda cost: cost["currency"].upper()):
+        one = each.setdefault(found["currency"].upper(), {"spent": 0.0, "at_least": False})
+        one["spent"] += found["amount"]
+        one["at_least"] = one["at_least"] or bool(found.get("at_least"))
     # With nothing priced yet: the catalogue's currency, which its prices will be in.
-    currencies = {found["currency"].upper() for found in costs} or own or {"USD"}
-    # Amounts in two currencies are never added: with prices in several, nothing is summed.
-    # shortcut: costs in several currencies hold nothing back (the page says the budget is
-    # not enforced); ask which currency the budget is in if prices mix.
-    currency = currencies.pop() if len(currencies) == 1 else None
+    currencies = set(each) or own or {"USD"}
+    currency = next(iter(currencies)) if len(currencies) == 1 else None
     spent = round(sum(cost["amount"] for cost in costs), 6) if currency or not costs else None
     return {
         "currency": currency,
@@ -416,6 +421,7 @@ def _spent(session: Session, models: dict[tuple, _Sum]) -> dict:
         "at_least": any(cost.get("at_least") for cost in costs),
         # A turn on two models with no price is one turn.
         "unpriced_runs": len(set().union(*(one.runs for one, found in priced if not found))),
+        "each": {name: {**one, "spent": round(one["spent"], 6)} for name, one in each.items()},
     }
 
 
@@ -446,20 +452,25 @@ def unkept(session: Session) -> str | None:
     )
 
 
-def month_spend(session: Session, project: Project) -> dict:
-    """This calendar month's turns of a project at the user's prices, against its budget -
-    and what KOLONİ asked for the project itself (the day's words, a role's guide)."""
+def month_spend(session: Session) -> dict:
+    """This calendar month's turns at the user's prices - in every project and in chats with no
+    folder - and what KOLONİ asked for itself (the day's words, a role's guide, a recipe's
+    draft), against the app's monthly budget (Settings in one place, slice 3: all of KOLONİ).
+    With prices in several currencies no rate between them is known: the budget is held against
+    each one's spend on its own - over as soon as any one is - and the one nearest it is said (of
+    two as near, the first by name)."""
     start = month_start()
-    found = spend(
-        session,
-        [Conversation.project_id == project.id, Run.created_at >= start],
-        [OwnRequest.project_id == project.id, OwnRequest.created_at >= start],
-    )
-    budget, spent = project.monthly_budget, found["spent"]
+    found = spend(session, [Run.created_at >= start], [OwnRequest.created_at >= start])
+    budget, each = app_settings(session).monthly_budget, found.pop("each")
+    if budget and len(each) > 1:
+        nearest = max(each, key=lambda currency: each[currency]["spent"])
+        found = {**found, "currency": nearest, **each[nearest]}
+    spent = found["spent"]
     # (Rounded: 0.72 of 0.9 is 80%, not 0.7999999999999999.)
     share = round(spent / budget, 9) if budget and spent is not None else None
     return {
         **found,
+        "currencies": list(each),
         "budget": budget,
         "share": share,
         "warn": share is not None and share >= 0.8,
@@ -519,13 +530,13 @@ def past_its_limit(session: Session, provider: Provider) -> str | None:
     )
 
 
-def over_month(session: Session, project: Project | None) -> str | None:
-    """Why a new turn of `project` waits for the user's word - "over this month's budget
-    (10.50 of 10.00 USD)" - or None: under it, or no budget (nothing is added up then). A
-    plain chat (no project) is in no project's budget (slice 86a)."""
-    if project is None or project.monthly_budget is None:
+def over_month(session: Session) -> str | None:
+    """Why a new turn waits for the user's word - "over this month's budget (10.50 of 10.00
+    USD)" - or None: under it, or no budget (nothing is added up then). In every project and in
+    a chat with no folder: the budget is KOLONİ's."""
+    if app_settings(session).monthly_budget is None:
         return None
-    found = month_spend(session, project)
+    found = month_spend(session)
     return (
         (
             f"over this month's budget ({money(found['spent'])} of {money(found['budget'])} "
@@ -555,27 +566,25 @@ def lead_over_limit(session: Session, conversation: Conversation | None) -> str 
 
 def over_budget(
     session: Session,
-    project: Project | None,
     conversation: Conversation | None = None,
     spends: list[Provider] | None = None,
 ) -> str | None:
-    """Why a new turn of `project` waits for the user's word: over this month's budget, or
-    over the limit of a provider that spends in it - `spends`, where the caller knows them
-    (a comparison's sides, the model asked for the day's words), else the one its Lead
-    opens on in `conversation`. None: under them, or none set."""
-    if over := over_month(session, project):
+    """Why a new turn waits for the user's word: over this month's budget (KOLONİ's), or over
+    the limit of a provider that spends in it - `spends`, where the caller knows them (a
+    comparison's sides, the model asked for the day's words), else the one its Lead opens on in
+    `conversation`. None: under them, or none set."""
+    if over := over_month(session):
         return over
     if spends is None:
         return lead_over_limit(session, conversation)
     return next(filter(None, (over_limit(session, provider) for provider in spends)), None)
 
 
-@router.get("/projects/{project_id}/budget", response_model=BudgetOut)
-def project_budget(project_id: str, session: Session = Depends(get_session)):
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(404, "project not found")
-    return month_spend(session, project)
+@router.get("/budget", response_model=BudgetOut)
+def koloni_budget(session: Session = Depends(get_session)):
+    """This calendar month's spend of all of KOLONİ - every project and every chat with no
+    folder - against the app's monthly budget."""
+    return month_spend(session)
 
 
 def _prices(session: Session) -> list[Price]:

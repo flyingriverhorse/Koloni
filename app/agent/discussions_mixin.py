@@ -28,7 +28,6 @@ from app.db.models import (
     Role,
     Run,
     now,
-    settings_of,
 )
 from app.db.settings_models import app_settings
 from app.llm.model_native import CodexNativeClient
@@ -177,8 +176,8 @@ class DiscussionsMixin:
             ):
                 raise ToolError("another discussion is going on in this turn; wait for it")
             conversation = session.get_one(Conversation, ctx.cid)
-            own = settings_of(session, conversation)
-            mode, approval = conversation.permission_mode, app_settings(session).spawn_approval
+            own = app_settings(session)
+            mode, approval = conversation.permission_mode, own.spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             budget = own.discussion_budget
             states = dict(

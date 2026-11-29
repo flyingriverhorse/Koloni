@@ -54,7 +54,7 @@ def test_the_chats_setting_goes_up_to_32(client, project_dir):
         client.patch(f"/api/conversations/{cid}", json={"spawn_max_parallel": 32}).status_code
         == 200
     )
-    assert client.get(f"/api/projects/{pid}").json()["spawn_max_parallel"] == 32
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 32
     assert (
         client.patch(f"/api/conversations/{cid}", json={"spawn_max_parallel": 33}).status_code
         == 422
@@ -866,7 +866,7 @@ def test_at_the_chats_default_a_cli_leads_two_spawns_overlap_while_its_cli_still
         == 200
     )
     cid, run_id = start(client, project_dir, provider)
-    assert client.get("/api/projects").json()[0]["spawn_max_parallel"] == 2
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 2
     snap = until(
         client,
         cid,

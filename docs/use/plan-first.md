@@ -25,7 +25,7 @@ the sub-agent or role that makes each change.
 "Approve here — a new message plans again." If a later message started meanwhile, the card says "This
 plan was not decided": reject it, or ask again.
 
-If the project is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
+If KOLONİ is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
 and **Cancel**.
 
 ## On the canvas

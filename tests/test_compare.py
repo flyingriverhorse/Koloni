@@ -328,9 +328,7 @@ def test_over_the_budget_a_comparison_waits_for_the_users_word_as_a_message_does
     monkeypatch,  # noqa: F811
 ):
     client, providers = two([text("a")], [text("b")])
-    monkeypatch.setattr(
-        compares, "over_budget", lambda session, project, **_: "over this month's budget"
-    )
+    monkeypatch.setattr(compares, "over_budget", lambda session, **_: "over this month's budget")
     _pid, cid = started_in(client, project_dir)
     body = {"content": "x", "sides": [{"provider_id": p["id"]} for p in providers]}
     refused = client.post(f"/api/conversations/{cid}/compare", json=body)

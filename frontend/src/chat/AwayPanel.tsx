@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, DotsSixVertical } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { api } from '../api/client'
-import type { Away, BacklogTask, Project } from '../api/types'
+import type { Away, BacklogTask } from '../api/types'
 import { clock } from '../backlog/awayText'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
+import { saveSettings, useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { LEVELS } from './levels'
 
@@ -130,20 +130,15 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
   )
 }
 
-/** S3: while you're away nobody looks at the work but KOLONİ's checks - Test and review is suggested where the project is not on it. */
+/** S3: while you're away nobody looks at the work but KOLONİ's checks - Test and review is suggested where Settings are
+ *  not on it (0.1.11: the app's, every project's). */
 export const CHECK_IT_SUGGESTED =
-  'While you’re away, Test and review is suggested: tests, and a review of big or security-touching changes.'
-
-/** This chat's project on Test and review - not the project open in the app, which may be another. */
-async function checkItFor(projectId: string) {
-  const saved = await api.patch<Project>(`/projects/${projectId}`, { after_change: 'check' })
-  useApp.setState(s => ({ projects: s.projects.map(one => (one.id === saved.id ? saved : one)) }))
-}
+  'While you’re away, Test and review is suggested (every project): tests, and a review of big or security-touching changes.'
 
 function CheckItSuggested({ projectId }: { projectId: string | null }) {
-  const after = useApp(s => s.projects.find(p => p.id === projectId)?.after_change)
+  const after = useSettings(s => s.settings?.after_change)
   const { busy, error, ask } = useAsk()
-  if (!after || after === 'check') return null
+  if (!projectId || !after || after === 'check') return null
   return (
     <p className="muted">
       {CHECK_IT_SUGGESTED}{' '}
@@ -151,7 +146,7 @@ function CheckItSuggested({ projectId }: { projectId: string | null }) {
         type="button"
         className="btn btn-small"
         disabled={busy}
-        onClick={() => void ask(() => checkItFor(projectId!))}
+        onClick={() => void ask(() => saveSettings({ after_change: 'check' }))}
       >
         Use Test and review
       </button>

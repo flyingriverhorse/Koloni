@@ -1578,10 +1578,10 @@ def test_pages_switched_off_are_said_not_checked(fake, make_client, wait_run, pr
         client, project_dir, check_command="python check.py", check_kinds={"ui": False}
     )
     snap = wait_run(client, cid, run_id)
-    assert "Not checked: pages switched off for this project" in texts(snap)
+    assert "Not checked: pages switched off in Settings" in texts(snap)
     assert not (project_dir / ".koloni" / "tmp" / "checked").exists()
     pid = snap["conversation"]["project_id"]
-    assert client.get(f"/api/projects/{pid}").json()["check_kinds"] == {"ui": False}
+    assert client.get("/api/settings").json()["check_kinds"] == {"ui": False}
     assert (
         client.patch(
             f"/api/projects/{pid}", json={"check_kinds": {"ui": True}}, headers=OWN

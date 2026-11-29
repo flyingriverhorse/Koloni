@@ -35,7 +35,7 @@ SETTINGS_FILE = f"{FOLDER}/settings.json"
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 # What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
 # in KOLONİ's record alone.
-SETTINGS = ("exec_location", "docker_image", "docker_network", "search_order")
+SETTINGS = ("exec_location", "docker_image", "docker_network")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
 _CHECKED = TypeAdapter(KoloniAsks)
 

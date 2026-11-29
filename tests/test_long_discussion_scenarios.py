@@ -144,22 +144,20 @@ def test_no_budget_is_no_limit_and_a_model_that_reports_nothing_is_not_held_to_o
     ]
 
 
-def test_the_budget_is_the_projects_setting_with_no_limit_by_default(make_client, project_dir):
+def test_the_budget_is_the_apps_setting_with_no_limit_by_default(make_client, project_dir):
     client, _model = make_client([text("x")])
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     made = client.post(f"/api/projects/{pid}/conversations").json()
-    budget = lambda: client.get(f"/api/projects/{pid}").json()["discussion_budget"]  # noqa: E731
+    budget = lambda: client.get("/api/settings").json()["discussion_budget"]  # noqa: E731
     assert budget() is None  # (the user, 6 Nov: no limit by default)
-    # Settings › This project: every chat of it follows, one made before too (tek-ev).
+    # Settings › The app: every chat follows, one made before too (tek-ev; the app's since 0.1.11).
     assert (
-        client.patch(f"/api/projects/{pid}", json={"discussion_budget": 7000}).json()[
-            "discussion_budget"
-        ]
+        client.patch("/api/settings", json={"discussion_budget": 7000}).json()["discussion_budget"]
         == 7000
     )
     change = f"/api/conversations/{made['id']}"
-    # (a chat's PATCH sends it to its project's, as Settings does: keyed.py)
+    # (a chat's PATCH sends it to the app's, as Settings does: keyed.py)
     assert client.patch(change, json={"discussion_budget": None}).status_code == 200
     assert budget() is None
     assert client.patch(change, json={"discussion_budget": 5000}).status_code == 200

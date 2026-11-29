@@ -1,7 +1,10 @@
 import os from 'node:os'
 import path from 'node:path'
 import { expect, type Locator, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, settled, setProject } from './helpers'
+import { OWN, contrasts, openFreshConversation, settled, setProject, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-takim-duzen: the roles in seven categories on the Agents page - Data, ML and Ops after Build - and the ready recipe
 // Model change (the ML team's default until 0.1.10; a team's recipe in Manual now), run with the fake model: the Data

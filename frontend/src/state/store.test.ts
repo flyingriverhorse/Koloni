@@ -415,7 +415,7 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   expect(posted).toEqual(['{"project_id":"p"}', '{"project_id":"q"}', '{"project_id":null}', '{"project_id":null}'])
 })
 
-test('the store follows the open chat’s folder: another folder’s board, budget, memory and backlog go', async () => {
+test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {
   const asked: string[] = []
   const of = (id: string, project_id: string | null) => ({
     ...snapshot(id),
@@ -446,7 +446,8 @@ test('the store follows the open chat’s folder: another folder’s board, budg
   asked.length = 0
   await useApp.getState().openConversation('inq')
   const now = useApp.getState()
-  expect([now.projectId, now.budget, now.memory, now.backlog]).toEqual(['q', null, null, null])
+  expect([now.projectId, now.memory, now.backlog]).toEqual(['q', null, null])
+  expect(now.budget).toEqual({})
   expect(now.board).not.toBe(old)
   expect(asked).toContain('/api/projects/q/board')
   // A chat of the same folder keeps what was read of it.
@@ -502,9 +503,12 @@ test('a project setting saved without the Commands section keeps the Docker imag
     }),
   )
   useApp.setState({ projectId: 'p', projects: [] })
-  await useApp.getState().saveProjectSettings({ notify_desktop: true })
+  await useApp.getState().saveProjectSettings({ measure_command: 'score' })
   await useApp.getState().saveProjectSettings({ exec_location: 'host', docker_image: null, docker_network: false })
-  expect(bodies).toEqual([{ notify_desktop: true }, { exec_location: 'host', docker_image: '', docker_network: false }])
+  expect(bodies).toEqual([
+    { measure_command: 'score' },
+    { exec_location: 'host', docker_image: '', docker_network: false },
+  ])
 })
 
 test('Take in all that is refused part way still reads the night again: what was taken before is shown', async () => {

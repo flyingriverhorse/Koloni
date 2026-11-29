@@ -21,6 +21,7 @@ from app.db.models import (
     Run,
     ToolCall,
 )
+from app.db.settings_models import app_settings
 from app.nights import decisions
 from app.shapes.schemas import BoardOut
 from app.todo import backlog
@@ -313,8 +314,8 @@ def board_of(
         )
         conflict["waiting"].append({"conversation_id": cid, "agent_name": agent.name})
     return {
-        # (Every chat's: no one limit; at work, in every project.)
-        "limit": project.max_agents if project else None,
+        # (The limit is KOLONİ's, every board's; at work: the project's, or in every project.)
+        "limit": app_settings(session).max_agents,
         "running": runner.at_work(project.root_path)
         if project
         else sum(runner.at_work(root) for root in session.scalars(select(Project.root_path))),

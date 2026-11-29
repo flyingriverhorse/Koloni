@@ -340,8 +340,8 @@ def test_a_model_without_the_users_price_costs_the_catalogues_and_says_so(
         "price_read_on": shipped_on,
     }
     # a month's budget counts it, in USD: with only the catalogue's prices it goes over
-    assert client.patch(f"/api/projects/{pid}", json={"monthly_budget": 10}).status_code == 200
-    budget = lambda: client.get(f"/api/projects/{pid}/budget").json()  # noqa: E731
+    assert client.patch("/api/settings", json={"monthly_budget": 10}).status_code == 200
+    budget = lambda: client.get("/api/budget").json()  # noqa: E731
     assert (budget()["spent"], budget()["currency"], budget()["over"]) == (18.0, "USD", True)
     # the Prices list offers it at the catalogue's price, for the user to write over
     offered = client.get("/api/prices/catalogue").json()
@@ -439,7 +439,7 @@ def test_a_budget_in_another_currency_still_holds_and_the_users_copy_is_what_pri
     client.put(
         "/api/prices", json={"model_id": "fake-model", "input": 1, "output": 1, "currency": "TL"}
     )
-    spend = client.get(f"/api/projects/{pid}/budget").json()
+    spend = client.get("/api/budget").json()
     # a month priced in TL is summed in TL; the model at the catalogue's USD price is unpriced
     assert (spend["currency"], spend["spent"], spend["unpriced_runs"]) == ("TL", 1.0, 1)
 
@@ -749,8 +749,8 @@ def test_another_services_price_is_shown_and_never_counted(make_client, wait_run
         if row["model_id"] == "deepseek-v4-pro"
     )
     assert row["cost"] is None
-    assert client.patch(f"/api/projects/{pid}", json={"monthly_budget": 1}).status_code == 200
-    budget = client.get(f"/api/projects/{pid}/budget").json()
+    assert client.patch("/api/settings", json={"monthly_budget": 1}).status_code == 200
+    budget = client.get("/api/budget").json()
     assert (budget["spent"], budget["over"], budget["unpriced_runs"]) == (0, False, 1)
     assert "deepseek-v4-pro" not in {
         p["model_id"] for p in client.get("/api/prices/catalogue").json()

@@ -1,8 +1,11 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, openFreshConversation, projectSettings, saveSettings, appSettings } from './helpers'
+import { level, openFreshConversation, saveSettings, appSettings, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 const tidy = () => rmSync(path.join(PROJECT_DIR, 'farewell.py'), { force: true })
 test.beforeEach(tidy)

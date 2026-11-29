@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, setProject, steps } from './helpers'
+import { OWN, openFreshConversation, setProject, steps, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 /** The project's files and what each holds: the same before and after, as nothing of the Coder reached it. */
 const files = () =>

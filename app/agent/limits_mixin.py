@@ -1,4 +1,4 @@
-"""Limits: the project's budget and a turn's tokens, a role's steps and tokens, how near a turn
+"""Limits: KOLONİ's budget and a turn's tokens, a role's steps and tokens, how near a turn
 is to a limit and how it is wrapped up - `LimitsMixin`.
 """
 
@@ -34,13 +34,13 @@ from app.db.models import (
     Flag,
     Message,
     OwnRequest,
-    Project,
     Provider,
     Question,
     Run,
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelClient, OwnStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
@@ -126,20 +126,20 @@ WRAP_UP = (
     "leave it where you can say how it stands, and write your report - what you did and "
     "what is left."
 )
-# Told once to an agent whose project has used most of its monthly budget (`_near_budget`,
+# Told once to an agent once KOLONİ has used most of its monthly budget (`_near_budget`,
 # 93-C6): what the user is warned of, so the agent spends no more than the job needs.
 BUDGET_NEAR = (
-    "KOLONİ: this project has used {least}{used}% of its monthly budget. Do what your task "
-    "needs and nothing more: no extra checks, no work beyond it."
+    "KOLONİ has used {least}{used}% of its monthly budget. Do what your task needs and nothing "
+    "more: no extra checks, no work beyond it."
 )
-# How often a project's month is added up for it (`_near_budget`), not at every step.
+# How often KOLONİ's month is added up (`_near_budget`), not at every step.
 # shortcut: an agent may be told up to this late; read it as tokens are counted if that is
 # seen to matter.
 BUDGET_EVERY = 60.0
 
-OVER_LIMIT = "this turn used {used} tokens, over the project's limit of {limit}"
+OVER_LIMIT = "this turn used {used} tokens, over the limit of {limit}"
 # Where the stop cut a step or a CLI at work: what that had spent by then is not all known.
-OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the project's limit of {limit}"
+OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the limit of {limit}"
 # What an agent is on record as having spent: all it sent and all it wrote.
 SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_tokens, 0)
 # The same of a request KOLONİ made itself in a turn: the turn spent it, no agent did.
@@ -223,7 +223,7 @@ class LimitsMixin:
 
     def _hold_to_limit(self: "AgentRunner", ctx: Ctx) -> None:
         """Before a model step, or a CLI, is started: a turn whose agents (and a question
-        KOLONİ asked a model for it) have reported more tokens than its project lets a
+        KOLONİ asked a model for it) have reported more tokens than Settings let a
         turn use is stopped. Only what was reported counts - a model that reports nothing is not
         limited - and a CLI that keeps its own loop reports when it ends, so what it
         spends itself holds nothing back until then: it is checked before it starts and
@@ -231,11 +231,7 @@ class LimitsMixin:
         the user is away is held to its night's time and money too (`_hold_to_away`)."""
         self._hold_to_away(ctx)
         with self._factory() as session:
-            limit = session.scalar(
-                select(Project.turn_token_limit)
-                .join(Conversation, Conversation.project_id == Project.id)
-                .where(Conversation.id == ctx.cid)
-            )
+            limit = app_settings(session).turn_token_limit
             used = limit and self._turn_spent(session, ctx.run_id)[0]
         if limit and used and used > limit:
             self._over_budget(ctx.run_id, limit)
@@ -247,7 +243,7 @@ class LimitsMixin:
         KOLONİ's own, so no class of failure and no advice about other providers).
         `taken`: the model steps of the job at hand so far (its task, or a turn on a
         message), as the app's own step limit counts them. Tokens: all the agent has
-        reported, as the project's limit counts them - a model that reports nothing is
+        reported, as the turn's token limit counts them - a model that reports nothing is
         not held. A CLI session is held at each message it writes (`_Transcript`), which
         is the step KOLONİ counts of it; one at work with its own tools takes none
         (`taken` is None). Either reports what it spent when it ends: by tokens it is
@@ -340,20 +336,19 @@ class LimitsMixin:
         )
 
     def _near_budget(self: "AgentRunner", ctx: Ctx) -> str:
-        """What an agent is told once, at its first step after its project's month came to
-        the share of its budget the user is warned at (`month_spend`'s `warn`, 80%); "" for
-        one told already, and where no budget is set or what was spent cannot be added up
-        (prices in more than one currency: no share). Told once: not at every step. The
-        month is added up at most every BUDGET_EVERY seconds for a project."""
+        """What an agent is told once, at its first step after KOLONİ's month came to the share
+        of its budget the user is warned at (`month_spend`'s `warn`, 80%) - in a chat with no
+        folder too, by the currency nearest it where prices are in several; "" for one told
+        already, and where no budget is set. Told once: not at every step.
+        The month is added up at most every BUDGET_EVERY seconds."""
         if ctx.agent_id in self._budget_told:
             return ""
         with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None or project.monthly_budget is None:
+            if app_settings(session).monthly_budget is None:
                 return ""
-            at, said = self._budget_read.get(project.id, (None, ""))
+            at, said = self._budget_read.get("koloni", (None, ""))
             if at is None or time.monotonic() - at >= BUDGET_EVERY:
-                spend = month_spend(session, project)
+                spend = month_spend(session)
                 said = (
                     BUDGET_NEAR.format(
                         least="at least " if spend["at_least"] else "",
@@ -362,7 +357,7 @@ class LimitsMixin:
                     if spend["warn"]
                     else ""
                 )
-                self._budget_read[project.id] = (time.monotonic(), said)
+                self._budget_read["koloni"] = (time.monotonic(), said)
         if said:
             self._budget_told.add(ctx.agent_id)
         return said
@@ -484,14 +479,14 @@ class LimitsMixin:
 
     def _tell_stuck(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
         """B-413: the Orchestrator's card that it seems stuck, told as a night's end is
-        (`away.send`): on the desktop where the project has notices on (within `_toasts`).
+        (`away.send`): on the desktop where notices are on (within `_toasts`).
         Never fails the turn."""
         with contextlib.suppress(Exception):
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
-                if project is None or not (project.notify_desktop and self._toasts.take(ctx.cid)):
+                if not (app_settings(session).notify_desktop and self._toasts.take(ctx.cid)):
                     return
-                note = (project.name, CIRCLING_TOLD.format(tool=tool))
+                note = (project.name if project else None, CIRCLING_TOLD.format(tool=tool))
             away.send(note)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:
@@ -762,7 +757,7 @@ class LimitsMixin:
         on a card of its own with Continue on it (B-322: that ends at once and holds nobody up).
         Its role's step limit still holds: Continue gives at most what the role has left, and
         none is asked where it has none left. A go on by message (`_go_on_gate`) counts as its
-        once too. Over the project's month budget the Lead does not answer (`_lead_answers`).
+        once too. Over KOLONİ's month budget the Lead does not answer (`_lead_answers`).
         """
         if not await self._steps_card_offered(ctx):
             return False

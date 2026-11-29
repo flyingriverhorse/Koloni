@@ -1,8 +1,21 @@
-import { useState } from 'react'
-import type { Budget, Project } from '../../api/types'
-import { UNENFORCED, unenforced } from '../../usage/budgetText'
+import type { AppSettings, AppSettingsPatch, Budget, Project } from '../../api/types'
+import { nowIn } from '../../usage/budgetText'
 import { GUIDE } from '../guide'
-import { type From, fromOf, Legend, limitOf, More, part, Row, Said, sent, type Setter, typed, within } from './part'
+import {
+  type From,
+  fromOf,
+  Legend,
+  limitOf,
+  More,
+  part,
+  Row,
+  Said,
+  sent,
+  type Setter,
+  typed,
+  useField as useSaved,
+  within,
+} from './part'
 import { moneySaid } from './said'
 import { USUAL } from './usual'
 
@@ -25,9 +38,10 @@ interface Field<T> {
 }
 
 /** A number field, `start` as saved: its cell says one that cannot be sent is changed and not saved, as one that
- *  differs; `usual` is a new project's. */
+ *  differs; `usual` is a new KOLONİ's. Where what is saved changes elsewhere, an untouched field takes it
+ *  (`part.useField`): a Save never sends an old value back. */
 function useField<T>(start: string, read: (text: string) => T, usual: unknown): Field<T> {
-  const [text, set] = useState(start)
+  const [text, set] = useSaved(start)
   const value = read(text)
   const kept = read(start)
   return {
@@ -41,70 +55,58 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
 }
 
 /**
- * This project › Limits and money: what a month may cost and a job's budget up front; under More limits (closed unless
- * asked open, each time with a new count: the app's link to Continue's steps) how many agents, Continue's steps and a
- * discussion's tokens.
+ * The app › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
+ * up front; under More limits (closed unless asked open, each time with a new count) how many agents and a
+ * discussion's tokens. (Continue's steps are each project's: the Project page's `useContinueSteps`.)
  */
-export function useLimits(project: Project, spend: Budget | null, toApp?: () => void, moreAsked?: number) {
+export function useLimits(settings: AppSettings, spend: Budget | null, moreAsked?: number) {
   // Empty: no limit. Anything else has to be a whole number from 1 to 1000 - nothing else is sent.
   const most = useField(
-    typed(project.max_agents || null),
+    typed(settings.max_agents || null),
     text =>
       text.trim() === '' ? null : /^[1-9]\d{0,3}$/.test(text.trim()) && Number(text) <= 1000 ? Number(text) : undefined,
     USUAL.max_agents,
   )
-  const parallel = useField(
-    String(project.spawn_max_parallel ?? 2),
-    text => within(text, 1, 32),
-    USUAL.spawn_max_parallel,
-  )
-  const depth = useField(String(project.spawn_max_depth ?? 2), text => within(text, 1, 4), USUAL.spawn_max_depth)
-  const per = useField(String(project.spawn_max_agents ?? 6), text => within(text, 1, 20), USUAL.spawn_max_agents)
-  // K-devam-butce: a whole number from 1 to 200. (A server older than the page has no such field yet.)
-  const more = useField(
-    String(project.continue_steps ?? 25),
-    text => (/^[1-9]\d{0,2}$/.test(text.trim()) && Number(text) <= 200 ? Number(text) : undefined),
-    USUAL.continue_steps,
-  )
+  const parallel = useField(String(settings.spawn_max_parallel), text => within(text, 1, 32), USUAL.spawn_max_parallel)
+  const depth = useField(String(settings.spawn_max_depth), text => within(text, 1, 4), USUAL.spawn_max_depth)
+  const per = useField(String(settings.spawn_max_agents), text => within(text, 1, 20), USUAL.spawn_max_agents)
   // Empty: no limit. Anything else has to be a whole number above zero.
   const turn = useField(
-    typed(project.turn_token_limit || null),
+    typed(settings.turn_token_limit || null),
     text => (text.trim() === '' ? null : /^[1-9]\d*$/.test(text.trim()) ? Number(text) : undefined),
     USUAL.turn_token_limit,
   )
   // Empty: no limit. (The user, 6 Nov: a discussion's tokens have none by default.)
   const talk = useField(
-    typed(project.discussion_budget),
+    typed(settings.discussion_budget),
     text => limitOf(text, Number.MAX_SAFE_INTEGER),
     USUAL.discussion_budget,
   )
   // Empty: no budget. Anything else has to be an amount above zero; "12,5" is 12.5.
   const budget = useField(
-    typed(project.monthly_budget),
+    typed(settings.monthly_budget),
     text => {
       const amount = text.trim().replace(',', '.')
       return amount === '' ? null : /^\d*\.?\d+$/.test(amount) && Number(amount) > 0 ? Number(amount) : undefined
     },
     USUAL.monthly_budget,
   )
-  const fields = [most, parallel, depth, per, more, turn, talk, budget]
-  const patch = {
-    ...sent('max_agents', most.value, project.max_agents),
-    ...sent('spawn_max_parallel', parallel.value, project.spawn_max_parallel ?? 2),
-    ...sent('spawn_max_depth', depth.value, project.spawn_max_depth ?? 2),
-    ...sent('spawn_max_agents', per.value, project.spawn_max_agents ?? 6),
-    ...sent('continue_steps', more.value, project.continue_steps),
-    ...sent('turn_token_limit', turn.value, project.turn_token_limit),
-    ...sent('discussion_budget', talk.value, project.discussion_budget ?? null),
-    ...sent('monthly_budget', budget.value, project.monthly_budget),
+  const fields = [most, parallel, depth, per, turn, talk, budget]
+  const patch: AppSettingsPatch = {
+    ...sent('max_agents', most.value, settings.max_agents),
+    ...sent('spawn_max_parallel', parallel.value, settings.spawn_max_parallel),
+    ...sent('spawn_max_depth', depth.value, settings.spawn_max_depth),
+    ...sent('spawn_max_agents', per.value, settings.spawn_max_agents),
+    ...sent('turn_token_limit', turn.value, settings.turn_token_limit),
+    ...sent('discussion_budget', talk.value, settings.discussion_budget),
+    ...sent('monthly_budget', budget.value, settings.monthly_budget),
   }
   // (Anything under More limits not at its default: said on it while it is closed.)
   const usual: [Field<unknown>, number | null, string][] = [
-    [most, null, 'Agents at work in this project'],
+    [most, null, 'Agents at work'],
     [parallel, 2, 'Agents at the same time'],
     [depth, 2, 'Sub-agent levels'],
     [per, 6, 'Sub-agents per request'],
-    [more, 25, 'Continue gives'],
     [talk, null, 'A discussion’s tokens'],
   ]
   // (Set here: as saved, by name and value.)
@@ -125,7 +127,7 @@ export function useLimits(project: Project, spend: Budget | null, toApp?: () => 
         bad={usual.some(([field]) => field.value === undefined)}
         asked={moreAsked}
       >
-        <AgentLimits most={most} parallel={parallel} depth={depth} per={per} more={more} toApp={toApp} />
+        <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
         <TalkRow talk={talk} />
       </More>
       <Legend />
@@ -133,27 +135,23 @@ export function useLimits(project: Project, spend: Budget | null, toApp?: () => 
   )
 }
 
-/** How many agents, at once and in all, and the steps Continue gives. */
+/** How many agents, in all of KOLONİ and in a message's work. */
 function AgentLimits({
   most,
   parallel,
   depth,
   per,
-  more,
-  toApp,
 }: {
   most: Field<number | null | undefined>
   parallel: Field<number | undefined>
   depth: Field<number | undefined>
   per: Field<number | undefined>
-  more: Field<number | undefined>
-  toApp?: () => void
 }) {
   const crowded = parallel.value !== undefined && parallel.value > 8
   return (
     <>
       <Row
-        label="At most this many agents at work in this project"
+        label="At most this many agents at work"
         from={most.from}
         htmlFor="max-agents"
         whyId="max-agents-more"
@@ -162,7 +160,7 @@ function AgentLimits({
         warn={
           <span id="max-agents-note" className="choice-note">
             {most.value === undefined ? 'A whole number from 1 to 1000, or empty for no limit. ' : ''}
-            Counted over all of this project’s conversations together.
+            Counted over all of KOLONİ’s chats together.
           </span>
         }
       >
@@ -235,7 +233,6 @@ function AgentLimits({
           onChange={e => per.set(e.target.value)}
         />
       </Row>
-      <ContinueRow more={more} toApp={toApp} />
     </>
   )
 }
@@ -259,11 +256,10 @@ function MoneyLimits({
         warn={
           <span className="choice-note" id="monthly-budget-note">
             {budget.value === undefined ? 'An amount above zero, or empty for no budget. ' : ''}
-            {spend && unenforced(spend) ? `${UNENFORCED}. ` : ''}
-            For this calendar month’s messages. In the currency of your prices (Usage, under Prices), else USD, as
-            models.dev’s prices are used where you set none{spend?.currency ? ` - now ${spend.currency}` : ''}. At 80%
-            you are told. At 100% a new message asks before its work starts. Work on a model with no price is not
-            counted: Usage says how many there were.
+            For this calendar month’s messages, in every project and in chats with no folder. In the currency of your
+            prices (Usage, under Prices), else USD, as models.dev’s prices are used where you set none
+            {nowIn(spend)}. At 80% you are told. At 100% a new message asks before its work starts. Work on a model with
+            no price is not counted: Usage says how many there were.
           </span>
         }
       >
@@ -344,8 +340,23 @@ function TalkRow({ talk }: { talk: Field<number | null | undefined> }) {
   )
 }
 
-/** K-devam-butce: the steps Continue gives; the step limit itself is the app's. */
-function ContinueRow({ more, toApp }: { more: Field<number | undefined>; toApp?: () => void }) {
+/** K-devam-butce: the steps Continue gives, each project's (the Project page's Limits, 0.1.11); the step limit
+ *  itself is the app's. Its part of the page's Save. */
+export function useContinueSteps(project: Project) {
+  // A whole number from 1 to 200. (A server older than the page has no such field yet.)
+  const more = useField(
+    String(project.continue_steps ?? 25),
+    text => (/^[1-9]\d{0,2}$/.test(text.trim()) && Number(text) <= 200 ? Number(text) : undefined),
+    USUAL.continue_steps,
+  )
+  return part(
+    sent('continue_steps', more.value, project.continue_steps),
+    more.value !== undefined,
+    <ContinueRow more={more} />,
+  )
+}
+
+function ContinueRow({ more }: { more: Field<number | undefined> }) {
   return (
     <Row
       label="Continue gives this many more steps"
@@ -356,11 +367,7 @@ function ContinueRow({ more, toApp }: { more: Field<number | undefined>; toApp?:
       warn={
         <span className="choice-note">
           {more.value === undefined ? 'A whole number from 1 to 200. ' : ''}
-          The step limit itself is the app’s:{' '}
-          <button type="button" className="link-btn" onClick={toApp} disabled={!toApp}>
-            Steps an agent may take
-          </button>
-          .
+          The step limit itself is the app’s: Steps an agent may take, in Settings › The app.
         </span>
       }
     >

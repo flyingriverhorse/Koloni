@@ -128,11 +128,11 @@ def test_with_no_model_or_over_the_budget_it_says_why(make_client, project_dir, 
     assert why == "There is no model to ask: add a provider on the Models page."
     assert draft(client, pid).status_code == 409 and draft(client, pid).json()["detail"] == why
     over = "over this month's budget (2.00 of 1.00 USD)"
-    monkeypatch.setattr(backlog_api, "over_month", lambda session, project: over)
+    monkeypatch.setattr(backlog_api, "over_month", lambda session: over)
     assert client.get(f"/api/projects/{pid}/backlog/drafter").json()["why"] == (
-        f"This project is {over}."
+        f"KOLONİ is {over}."
     )
-    assert draft(client, pid).json()["detail"] == f"This project is {over}."
+    assert draft(client, pid).json()["detail"] == f"KOLONİ is {over}."
     assert model.calls == []
 
 

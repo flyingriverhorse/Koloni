@@ -50,7 +50,6 @@ from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Command,
-    Conversation,
     ConversationTeam,
     Message,
     Question,
@@ -59,8 +58,8 @@ from app.db.models import (
     Team,
     ToolCall,
     now,
-    settings_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
@@ -179,11 +178,11 @@ class AtWorkMixin:
         """Task 8: the command started as its own call would run it - the same list, judge,
         cards, places kept out and copy (`_run_call` with it, in a task) - and answered at once;
         its record's result is what it printed once it ends, when a note of KOLONİ's wakes the
-        Orchestrator (`team_requests.woken`). Held to the chat's spawn_max_parallel at once (its
+        Orchestrator (`team_requests.woken`). Held to the app's spawn_max_parallel at once (its
         others named); stopped with stop_command, the turn's Stop, and the turn's end."""
         mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
         with self._factory() as session:
-            most = settings_of(session, session.get_one(Conversation, ctx.cid)).spawn_max_parallel
+            most = app_settings(session).spawn_max_parallel
         if len(mine) >= most:
             raise ToolError(COMMANDS_FULL.format(n=len(mine), ids=", ".join(mine)))
         alone = {key: value for key, value in args.items() if key != "background"}
@@ -412,7 +411,7 @@ class AtWorkMixin:
     def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
         """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
         desktop notice - its name, how it ended, how many findings it reported; never a word of
-        its own - where the project has notices on and nobody looks at its chat (`bus.looking`:
+        its own - where notices are on and nobody looks at its chat (`bus.looking`:
         on screen, its tab seen, its window not elsewhere), within `_toasts`. One waited for is
         said by its opener's next answer. Never fails the turn."""
         with contextlib.suppress(Exception):
@@ -421,7 +420,7 @@ class AtWorkMixin:
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
                 child = session.get(Agent, child_id)
-                if project is None or child is None or not project.notify_desktop:
+                if child is None or not app_settings(session).notify_desktop:
                     return
                 found = len(child.findings or [])
                 said = (
@@ -429,7 +428,7 @@ class AtWorkMixin:
                     if child.status == "completed" and found
                     else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
                 )
-                title = f"KOLONİ — {project.name}"
+                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
             if not self._toasts.take(ctx.cid):
                 return
 

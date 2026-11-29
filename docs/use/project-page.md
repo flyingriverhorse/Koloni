@@ -26,7 +26,7 @@ closes it. Under the head, a sentence says which of the project's settings and r
 
 Settings is kept beside the page, hidden while the page is shown, and the page beside Settings: what you typed and
 did not save on one is still there, marked **not saved**, when you come back to it - each is saved by its own **Save**.
-Ctrl+K's **Settings**, or a section of it, shows Settings again. What "Use them" sets (below) shows in Settings too.
+Ctrl+K's **Settings**, or a section of it, shows Settings again.
 
 ## When the folder's settings differ
 
@@ -48,7 +48,7 @@ agent instructions found below this folder (CLI agents load those by themselves)
 | **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 
 How long a command may take, whether secret files are hidden from commands and the planted test key stay in
-Settings › This project › [When you're asked › More](../settings.md#commands-and-secrets).
+Settings › The app › [When you're asked › More](../settings.md#commands-and-secrets).
 
 ## Tests and git
 
@@ -59,7 +59,7 @@ Settings › This project › [When you're asked › More](../settings.md#comman
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). |
 | **How a team's finished branch reaches yours** | **Merge here** or **Open a pull request**. If you have not chosen, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push this project's finished `koloni/` branches to GitHub and open one with gh; it never merges it. Where it cannot be one now, it is greyed out and says why. The card of a finished branch keeps its choice here too. |
 
-What KOLONİ checks after a change stays in Settings › This project ›
+What KOLONİ checks after a change stays in Settings › The app ›
 [When the work is done](../settings.md#when-the-work-is-done).
 
 ## New chats here start with
@@ -88,6 +88,12 @@ Save.
   its ✕. You can also allow plain GET requests to a host for a chat.
 
 See [Permission levels](permissions.md) for what a rule can and cannot cover.
+
+## Limits
+
+| Setting | What it does |
+|---|---|
+| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › The app. Before 0.1.11 it was in Settings › This project › Limits and money. |
 
 ## This folder's rules
 

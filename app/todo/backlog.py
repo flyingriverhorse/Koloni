@@ -612,8 +612,8 @@ def _go_on_in(
             session.commit()
             tell(session, bus)
             return True
-        if over := over_budget(session, project, chat):
-            stop_queue(session, cid, f"the project is {over}")
+        if over := over_budget(session, chat):
+            stop_queue(session, cid, f"KOLONİ is {over}")
             session.commit()
             tell(session, bus)
             return True

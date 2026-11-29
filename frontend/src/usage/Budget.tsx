@@ -1,16 +1,16 @@
 import { Wallet } from '@phosphor-icons/react'
 import type { Budget } from '../api/types'
 import { Cell } from '../shell/Cell'
-import { budgetWarning, daysLeft, UNENFORCED, unenforced, usedPercent } from './budgetText'
+import { budgetWarning, daysLeft, several, SEVERAL, usedPercent } from './budgetText'
 import { money } from './cost'
 
 /**
- * In the top bar (tek-ev §3): a pill from 80% of the month's budget on, until the month or the budget changes, and
- * while the budget is not enforced; it opens Usage, where the budget is read.
+ * In the top bar (tek-ev §3): a pill from 80% of the month's budget on - of the currency nearest it, where prices are in
+ * several - until the month or the budget changes; it opens Usage, where the budget is read.
  */
 export function BudgetPill({ budget, onOpen }: { budget: Budget | null; onOpen: () => void }) {
-  if (!budget || !(budget.warn || unenforced(budget))) return null
-  const said = unenforced(budget) ? 'not enforced' : `${budget.over ? 'over · ' : ''}${usedPercent(budget)}%`
+  if (!budget?.warn) return null
+  const said = `${budget.over ? 'over · ' : ''}${usedPercent(budget)}%`
   // shortcut: near the budget the bar takes two lines just over 1250 and 1100 px with a turn that waits and a
   // on (measured: 1283, 1171), as theme/base.css's B-174 steps already allow for longer states; the strip it replaced
   // was a line of its own. Step the bar by its own width there if that is met.
@@ -66,24 +66,25 @@ function Comb({ budget, spent, of }: { budget: Budget; spent: number; of: number
   )
 }
 
-/** On the Usage page: this calendar month's spend against the budget, its cells and numbers; unpriced turns said apart. */
+/**
+ * On the Usage page: this calendar month's spend against the budget, its cells and numbers - of the currency nearest it,
+ * where prices are in several (each is held on its own); unpriced turns said apart.
+ */
 export function BudgetSection({ budget, onSettings }: { budget: Budget; onSettings?: () => void }) {
   if (budget.budget === null) return null
   const unpriced = budget.unpriced_runs
   const left = daysLeft()
   return (
-    <section className="memory-section" aria-label="This month’s budget">
+    <section className="memory-section" aria-label="This month’s budget (all of KOLONİ)">
       <div className="memory-head">
-        <h3>This month’s budget</h3>
+        <h3>This month’s budget (all of KOLONİ)</h3>
         {onSettings && (
           <button type="button" className="usage-open" onClick={onSettings}>
             Change in Settings →
           </button>
         )}
       </div>
-      {budget.spent === null ? (
-        <p className="muted">{UNENFORCED}: this month’s spend is not added up.</p>
-      ) : (
+      {budget.spent !== null && (
         <>
           <Comb budget={budget} spent={budget.spent} of={budget.budget} />
           <p className="usage-summary">
@@ -101,6 +102,11 @@ export function BudgetSection({ budget, onSettings }: { budget: Budget; onSettin
             Each cell is a tenth of it. Once all are full, new work waits for your word.
           </p>
         </>
+      )}
+      {several(budget) && (
+        <p className="muted memory-hint">
+          {SEVERAL} - {budget.currency}’s spend, the nearest it, is shown.
+        </p>
       )}
       {unpriced > 0 && (
         <p className="muted memory-hint">

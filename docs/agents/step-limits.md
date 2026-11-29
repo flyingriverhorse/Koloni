@@ -31,7 +31,7 @@ write its report: what it did and what is left.
 |---|---|
 | Settings › The app › Agents › More limits › **Steps an agent may take** | The most steps one sub-agent takes on a job: its task, or one later message it works on. 25 unless you change it, a whole number from 5 to 200. It holds in every project. It does not hold the Orchestrator. |
 | The role's form (Agents page) → **Safety stops for one agent** → **At most this many steps** | A limit of the role's own. Where it is lower than the app's, it holds. It counts the steps an agent of the role takes on its work in the turn, and in the earlier turns it goes on from. Empty: only the app's limit. On the **Lead** role it is the Orchestrator's step limit; empty, it has none. |
-| Settings › This project › Limits and money › More limits › **Continue gives this many more steps** | How many more steps **Continue** gives. 25 unless you change it, 1 to 200. |
+| The Project page › Limits › **Continue gives this many more steps** (each project's) | How many more steps **Continue** gives. 25 unless you change it, 1 to 200. |
 
 ### More steps for coordinators
 
@@ -60,8 +60,8 @@ the project, so it has none. What stops it:
   holds as before;
 - either way the turn fails with the reason, its work kept - never cancelled: a To-do task gets its
   fix round, then is stuck, and its chat's queue goes on; a night tries the job once more, then goes on;
-- money and tokens, where you set them: the project's token limit for a message, its monthly
-  budget, a night's money;
+- money and tokens, where you set them: the token limit for a message, KOLONİ's monthly budget, a
+  night's money;
 - **Stop**.
 
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
@@ -102,7 +102,7 @@ turn's work is already in the project, it ends **completed**, not red, with KOLO
 it ended; otherwise it fails with the reason.
 
 The card waits for you at every level, **Full auto** too. As it goes up, KOLONİ tells you on the
-desktop, where you switched that on (Settings › This project › Notifications):
+desktop, where you switched that on (Settings › The app › Notifications):
 "The Orchestrator seems stuck: it repeated list_dir with the same result…".
 
 In a job while you're away there is no card: the Orchestrator
@@ -185,9 +185,9 @@ in the cases under [When there is no card](#when-there-is-no-card).
 
 At Full auto the card still waits for you when:
 
-- the project is over its monthly budget;
+- KOLONİ is over its monthly budget;
 - the Orchestrator's provider is over its limit;
-- the turn is over the project's token limit;
+- the turn is over its token limit;
 - the Orchestrator runs on a CLI and **When you're away** is **Everything waits for you**: each answer
   would use a request of your plan.
 

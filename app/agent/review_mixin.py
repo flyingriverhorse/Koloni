@@ -4,7 +4,7 @@ opens itself - and, for a security touch, the Security reviewer, told to try to 
 change is safe.
 Each reads the files it needs (its role's read tools only: it changes nothing) and ends with a
 verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
-Orchestrator as a fix round (the project's Fix rounds, one count with failing tests); KOLONİ runs
+Orchestrator as a fix round (the app's Fix rounds, one count with failing tests); KOLONİ runs
 the tests again and the Reviewer looks again, until MERGE or the cap - then the user decides (Fix
 it). `ReviewMixin._proof_review`, the gate's step after the tests."""
 
@@ -28,6 +28,7 @@ from app.agent.summary import _blocking, _findings, fence
 from app.checked import proof, test_found
 from app.checked.proof import Row
 from app.db.models import Agent, Message, now
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shell.commands import (
@@ -370,7 +371,7 @@ class ReviewMixin:
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             seen = proof.last_change(session, ctx.run_id)
-            over = self._review_over(session, project, ctx.run_id)
+            over = self._review_over(session, ctx.run_id)
             diff, whole, left = proof.turn_diff(
                 session, ctx.run_id, ctx.agent_id, MAX_REVIEW_DIFF, self._sharing(ctx)
             )
@@ -821,9 +822,9 @@ class ReviewMixin:
         log.warning("run %s: a look's command left in the copy: %s", ctx.run_id, failed)
         return LEFT_IN_COPY.format(paths=", ".join(failed[:5]))
 
-    def _review_over(self: "AgentRunner", session, project, run_id: str) -> bool:
+    def _review_over(self: "AgentRunner", session, run_id: str) -> bool:
         """Whether the turn is past its token limit: a look would cost more of it."""
-        limit = project.turn_token_limit if project is not None else None
+        limit = app_settings(session).turn_token_limit
         return bool(limit and self._turn_spent(session, run_id)[0] > limit)
 
     def _held_to_read(self: "AgentRunner", call_id: str, model, provider) -> None:

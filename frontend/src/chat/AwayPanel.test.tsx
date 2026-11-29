@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Away, AwayJob, BacklogTask } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { conversation, convState, run } from '../test-fixtures'
+import { appSettings, conversation, convState, run } from '../test-fixtures'
 import { ComposerStatus } from './ComposerStatus'
 
 const at = { compact: false, running: false, onStop: vi.fn() }
@@ -195,27 +196,21 @@ test('the panel says the level the tasks run at: this chat’s', async () => {
   )
 })
 
-test('while the project is not on Test and review the panel suggests it; Use Test and review saves it; on it, nothing', async () => {
-  // (This chat's project - not the one open in the app: N8.)
-  const save = vi.spyOn(api, 'patch').mockResolvedValue({ id: conversation.project_id, after_change: 'check' } as never)
-  useApp.setState({
-    backlog: [],
-    projectId: 'another',
-    projects: [{ id: conversation.project_id, after_change: 'tests' } as never],
-  })
+test('while Settings are not on Test and review the panel suggests it; Use Test and review saves it, every project’s (0.1.11); on it, nothing', async () => {
+  useSettings.setState({ settings: { ...appSettings, after_change: 'tests' } })
+  const save = vi.spyOn(api, 'patch').mockResolvedValue({ ...appSettings, after_change: 'check' } as never)
+  useApp.setState({ backlog: [] })
   const { unmount } = render(<ComposerStatus {...at} conv={chat} />)
   await userEvent.click(screen.getByRole('button', { name: 'Away' }))
   const panel = screen.getByRole('dialog', { name: 'Away' })
   expect(panel).toHaveTextContent(
-    'While you’re away, Test and review is suggested: tests, and a review of big or security-touching changes.',
+    'While you’re away, Test and review is suggested (every project): tests, and a review of big or security-touching changes.',
   )
   await userEvent.click(within(panel).getByRole('button', { name: 'Use Test and review' }))
-  expect(save).toHaveBeenCalledWith(`/projects/${conversation.project_id}`, { after_change: 'check' })
+  expect(save).toHaveBeenCalledWith('/settings', { after_change: 'check' })
   save.mockRestore()
   unmount()
-  useApp.setState({ projects: [{ id: conversation.project_id, after_change: 'check' } as never] })
   render(<ComposerStatus {...at} conv={chat} />)
   await userEvent.click(screen.getByRole('button', { name: 'Away' }))
   expect(screen.queryByRole('button', { name: 'Use Test and review' })).toBeNull()
-  useApp.setState({ projects: [] })
 })

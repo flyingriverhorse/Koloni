@@ -119,7 +119,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   a card that quotes you, and at Full auto, with the judge on, a plain push of your feature branch runs
   on the judge's "fine"; a chat started from
   a GitHub issue with your own `gh`. [Branches](docs/use/workspace.md#branches)
-- **Money**: tokens and credits per run, plan meters for each CLI, and a monthly budget per project.
+- **Money**: tokens and credits per run, plan meters for each CLI, and one monthly budget for all of KOLONİ.
   [Usage and budgets](docs/money/usage.md)
 - **More tools**: MCP servers (each asks before it runs unless you say otherwise) and skills from a
   folder or a GitHub repository. [MCP servers](docs/tools/mcp.md) · [Skills](docs/tools/skills.md)
