@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.db.models import Event
-from app.model_cli import ClaudeSearch, CodexSearch
+from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.teams.roles import BROWSER
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -159,8 +159,8 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
 
 
 def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client):
-    from app.model_agy import AgySearch
-    from app.providers import search_clients
+    from app.llm.model_agy import AgySearch
+    from app.llm.providers import search_clients
 
     client.headers["Origin"] = ORIGIN
     for name, kind in (
@@ -623,7 +623,7 @@ def test_a_project_that_asked_for_no_network_reaches_nothing(
 def test_half_a_character_in_the_arguments_does_not_end_the_turn(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    from app.model_client import ToolCallRequest
+    from app.llm.model_client import ToolCallRequest
 
     net = Net(
         monkeypatch,

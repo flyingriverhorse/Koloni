@@ -20,8 +20,8 @@ from sqlalchemy import select
 
 from app import copies
 from app.db.models import Conversation, Message
-from app.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
-from app.model_session import SessionStop
+from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
+from app.llm.model_session import SessionStop
 from app.project_view import ProjectView
 from app.serialize import message_out
 from app.toolbox.tools import ToolError

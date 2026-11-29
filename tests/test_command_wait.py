@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Command
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell import command_wait
 from app.shell.command_wait import UNTIL_MOST, WAIT_MOST, until_of, waited
 from app.toolbox.tools import ToolError

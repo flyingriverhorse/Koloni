@@ -12,8 +12,8 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Command
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.main import create_app
-from app.model_client import StepResult, ToolCallRequest
 from app.shell.command_runner import CommandRunner, port_of, preview_url
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace

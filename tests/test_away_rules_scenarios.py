@@ -15,7 +15,7 @@ import app.toolbox.web
 from app import away
 from app.agent import recover_interrupted
 from app.db.models import AwayRun, BacklogTask, Message
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.todo import backlog
 from tests.test_agent_writes import edit
 from tests.test_away_scenarios import (
@@ -197,7 +197,7 @@ def test_a_deleted_card_chat_leaves_a_job_chat_s_later_turn_working(
 def test_try_again_is_a_turn_of_the_user_s_and_not_while_one_is_at_work(
     make_client, wait_run, project_dir, gate
 ):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _model, pid, cid, run_id = evening(
         make_client,

@@ -19,7 +19,7 @@ from app.agent.story_branch_mixin import BRANCH_SECRET_GONE
 from app.away_branch import AWAY_BRANCH_JOB, NOT_ON_BRANCH_NOW, PUSH_REFUSED
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, Merge
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_agent_writes import edit, write
 from tests.test_away_park import call_result, chat, commands_in, run

@@ -62,8 +62,8 @@ from app.db.models import (
     now,
     settings_of,
 )
-from app.delivery import NOT_SENT, UNKNOWN, Delivery
-from app.model_client import OwnStop, ToolCallRequest
+from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
+from app.llm.model_client import OwnStop, ToolCallRequest
 from app.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST

@@ -19,7 +19,7 @@ from app.extensions.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
 from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.judge_schemas import Judged
-from app.raw import MIN_SECRET
+from app.llm.raw import MIN_SECRET
 from app.schemas_away import AwayJobOut, AwayTried
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
@@ -479,11 +479,11 @@ class HealthOut(BaseModel):
 PermissionMode = Literal["ask", "auto_edit", "full_auto"]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
-# What a model may take besides text (`app.providers.INPUTS`).
+# What a model may take besides text (`app.llm.providers.INPUTS`).
 ModelInput = Literal["image", "video", "audio", "pdf"]
 # A role's tier rule (slice 81b): always one tier, or the conversation's model (`app.teams.team`).
 TierRule = Literal["fast", "balanced", "strongest", "conversation"]
-# How hard a model thinks, lowest first (`app.model_client.EFFORTS`, kept the same by a
+# How hard a model thinks, lowest first (`app.llm.model_client.EFFORTS`, kept the same by a
 # test); null: the provider's own. "off": no thinking, where a model is known to turn it off.
 Effort = Literal["off", "low", "medium", "high", "xhigh", "max"]
 
@@ -3476,8 +3476,8 @@ class ProviderOut(Out):
     def _without_the_key(cls, value):
         if isinstance(value, dict):
             return value
-        from app import cli_surface  # (they import the clients: not at the top)
-        from app.providers import RETIRED, mode_of, most_at_once, not_watched
+        from app.llm import cli_surface  # (they import the clients: not at the top)
+        from app.llm.providers import RETIRED, mode_of, most_at_once, not_watched
 
         fields = {
             name: getattr(value, name)
@@ -3608,7 +3608,7 @@ class FillAllSave(BaseModel):
 
     id: str
     for_agents: bool
-    models: list[ProviderModel] = Field(max_length=30)  # MAX_MODELS (app.providers)
+    models: list[ProviderModel] = Field(max_length=30)  # MAX_MODELS (app.llm.providers)
 
 
 class FillAllIn(BaseModel):

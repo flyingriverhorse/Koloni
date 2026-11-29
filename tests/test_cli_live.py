@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from app.model_native import ClaudeNativeClient, CodexNativeClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, answered, plan, record
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)

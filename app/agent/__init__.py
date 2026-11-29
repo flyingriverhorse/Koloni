@@ -57,18 +57,7 @@ from typing import Any, cast
 from sqlalchemy import and_, func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import (
-    away,
-    away_branch,
-    copies,
-    git,
-    injection,
-    koloni,
-    project_map,
-    project_view,
-    raw,
-    views,
-)
+from app import away, away_branch, copies, git, injection, koloni, project_map, project_view, views
 from app import memory as kept
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
@@ -356,12 +345,13 @@ from app.db.models import (
 from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
-from app.limits import at_limit
+from app.llm import raw
+from app.llm.limits import at_limit
+from app.llm.model_client import ModelClient, ToolCallRequest
+from app.llm.model_native import Steer
+from app.llm.providers import Providers
 from app.memory import knowledge, knows
-from app.model_client import ModelClient, ToolCallRequest
-from app.model_native import Steer
 from app.project_view import standing as standing_files
-from app.providers import Providers
 from app.schemas import (
     RecipeGraph,
     RecipeStep,
@@ -1609,7 +1599,7 @@ class AgentRunner(
         self._nudges: dict[str, list[tuple[str | None, str]]] = {}
         # agent id -> the agents `discuss` refused it to while it was at work (K-oda-takim).
         self._discuss_later: dict[str, set[str]] = {}
-        # 89d: an agent at work in its CLI's own turn -> its run's steer (C2: `app.delivery`); and
+        # 89d: an agent at work in its CLI's own turn -> its run's steer (C2: `delivery`); and
         # words for one in a CLI session, with its next KOLONİ tool result (`steer`).
         self._doors: dict[str, Steer] = {}
         self._heard_later: dict[str, list[str]] = {}

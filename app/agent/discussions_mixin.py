@@ -30,8 +30,8 @@ from app.db.models import (
     now,
     settings_of,
 )
-from app.model_native import CodexNativeClient
-from app.providers import NotListed, allowed
+from app.llm.model_native import CodexNativeClient
+from app.llm.providers import NotListed, allowed
 from app.serialize import discussion_out, discussion_post_out
 from app.teams.discussion import (
     NOT_BETWEEN,

@@ -12,11 +12,11 @@ import time
 
 import pytest
 
-if importlib.util.find_spec("app.limits") is None:  # skipped until the code exists
+if importlib.util.find_spec("app.llm.limits") is None:  # skipped until the code exists
     pytest.skip("slice 25a is not built yet", allow_module_level=True)
 
-import app.limits  # noqa: E402, I001
-from app.model_client import ModelUnavailable  # noqa: E402
+import app.llm.limits  # noqa: E402, I001
+from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
@@ -63,7 +63,7 @@ def limits(make_client, monkeypatch):
                 raise given
             return given
 
-        monkeypatch.setattr(app.limits, "app_server", app_server)
+        monkeypatch.setattr(app.llm.limits, "app_server", app_server)
 
     client, _model = make_client([text("x")])
     client.headers["Origin"] = ORIGIN

@@ -21,8 +21,8 @@ from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
 
-from app import mcp_bridge
-from app.model_cli import (
+from app.llm import mcp_bridge
+from app.llm.model_cli import (
     RESULT_TEXT,
     CliStepClient,
     Exited,
@@ -38,8 +38,8 @@ from app.model_cli import (
     levels_of,
     own_error,
 )
-from app.model_client import ModelUnavailable, OwnStop, count_of
-from app.raw import feed
+from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.raw import feed
 
 log = logging.getLogger(__name__)
 
@@ -778,7 +778,7 @@ def _finds(said: dict, key: str) -> bool:
 # (`AutoTier`) and Fusion's (`FusionTier`: several models try each turn and one is kept; High
 # and Max cost more). Each by its model's name, sent as its flag to a session and as
 # session.create's `capi` field natively - never both of them. Which the user's account offers
-# is its own `models.list`'s (`app.copilot_offers`): on 24 Nov 2026 only balance and fast.
+# is its own `models.list`'s (`app.llm.copilot_offers`): on 24 Nov 2026 only balance and fast.
 # shortcut: `fast` is offered by the account (models.list, enabled, not in its picker) and was
 # given to a native run that went well, but that session.create took it as such (not as the
 # default) is not measured; check `session.model.getCurrent` once on a run with it.

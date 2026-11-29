@@ -14,8 +14,8 @@ from alembic import command
 import app.toolbox.web
 from app.agent.words import UNFINISHED
 from app.config import load_settings
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_session import ClaudeSessionClient
 from app.teams.roles import BROWSER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
@@ -684,10 +684,10 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
 def test_the_right_client_is_built_for_kind_and_mode(settings):
     from app.db.models import Provider
-    from app.model_cli import ClaudeCliClient
-    from app.model_native import CodexSessionClient
-    from app.model_session import ClaudeSessionClient as Session
-    from app.providers import Providers
+    from app.llm.model_cli import ClaudeCliClient
+    from app.llm.model_native import CodexSessionClient
+    from app.llm.model_session import ClaudeSessionClient as Session
+    from app.llm.providers import Providers
 
     providers = Providers(settings)
     cases = [

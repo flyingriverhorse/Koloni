@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-import app.model_native
-from app import raw
+import app.llm.model_native
 from app.agent.tiers_mixin import REFUSED_LAST
-from app.model_native import _edits_patch, _files, _heredoc_patch
+from app.llm import raw
+from app.llm.model_native import _edits_patch, _files, _heredoc_patch
 from app.workspace import SECRET_CARD
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import patch_role, spawn
@@ -446,13 +446,13 @@ def test_a_copilot_that_never_answers_is_stopped(
 ):
     # (Its version is waited for for its error: not 10 s here. Before its run, one that says
     # nothing runs the old way - `test_cli_surface`: here its run is reached all the same.)
-    from app import cli_surface
+    from app.llm import cli_surface
 
     async def unchecked(client):
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)
-    monkeypatch.setattr(app.model_native, "VERSION_SECONDS", 1.0)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)
     client, provider = copilot_native([], timeout=2, handshake="silent")
     cid, run_id = start(client, project_dir, provider)
     run = wait_run(client, cid, run_id, timeout=20)["runs"][0]
@@ -1304,7 +1304,7 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
 ):
     # (By its own `status.get`; one that does not say runs the old way, `test_cli_surface`.
     # Before the run its version is waited for, VERSION_SECONDS: not 10 s here.)
-    monkeypatch.setattr(app.model_native, "VERSION_SECONDS", 1.0)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)
     scratch(project_dir)
     client, provider = copilot_native([{"shell": SCRATCH_LINE}, {"say": "ok"}], **told)
     cid, run_id = start(client, project_dir, provider)
@@ -1323,7 +1323,7 @@ def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
 ):
     # (Natively it works in the project - `own_copy` - so a copy is reached only by saying it
     # may work in one; this guard alone makes the card, so this passes before k-copilot-cd too.)
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
     from tests.test_native_copies import LEAD, begin
 
     monkeypatch.setattr(CopilotNativeClient, "own_copy", True)
@@ -1428,7 +1428,7 @@ def test_an_apply_patch_that_ran_unasked_names_each_file(
 
 
 def test_its_rules_say_its_own_apply_patch_is_its_file_tool():
-    from app.model_native import CopilotNativeClient
+    from app.llm.model_native import CopilotNativeClient
 
     assert "or apply_patch where that is yours" in CopilotNativeClient.rules
     assert "a patch piped into apply_patch in the shell) is asked about as a command" in (
@@ -1454,7 +1454,7 @@ def test_a_patch_of_several_files_that_moves_one_or_names_one_twice_is_declined_
 
 def test_an_unasked_patch_names_only_the_files_its_lines_say():
     # (A break only Python's splitlines knows is no line of the patch: b.txt is a.txt's text.)
-    from app.model_native import _written
+    from app.llm.model_native import _written
 
     for sep in ("\u2028", "\x85"):
         text = f"*** Begin Patch\n*** Add File: a.txt\n+x{sep}*** Add File: b.txt\n*** End Patch"

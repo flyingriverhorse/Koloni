@@ -1,5 +1,5 @@
 # K-cli-surface (cli-denetim spec section 6): after a CLI updates itself, check that the
-# protocol names KOLONI relies on (app/cli_surface.json) are still in it. Local only: no
+# protocol names KOLONI relies on (app/llm/cli_surface.json) are still in it. Local only: no
 # model is called, nobody signs in, nothing under ~/.codex, ~/.claude, ~/.copilot or
 # ~/.gemini is read, and only versions and missing names are printed. Exit 1: a name is gone.
 #
@@ -24,7 +24,7 @@ param(
   [string]$Surface = ''
 )
 $ErrorActionPreference = 'Stop'
-if (-not $Surface) { $Surface = Join-Path $PSScriptRoot '..\app\cli_surface.json' }
+if (-not $Surface) { $Surface = Join-Path $PSScriptRoot '..\app\llm\cli_surface.json' }
 $table = Get-Content -Raw -Encoding UTF8 $Surface | ConvertFrom-Json
 $latin1 = [Text.Encoding]::GetEncoding(28591)
 $homes = '.codex', '.claude', '.copilot', '.gemini' | ForEach-Object { Join-Path $HOME $_ }

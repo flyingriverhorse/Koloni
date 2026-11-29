@@ -10,7 +10,7 @@ import os
 from collections.abc import Iterable, Mapping
 from urllib.parse import unquote
 
-from app import raw
+from app.llm import raw
 from app.shell.commands import (
     _ADDRESS_PASSWORD,
     _TOKENS,

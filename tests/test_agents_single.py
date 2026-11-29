@@ -9,7 +9,7 @@ from alembic.migration import MigrationContext
 
 from app.db.models import Base, in_the_models
 from app.db.session import make_engine
-from app.model_client import ModelUnavailable, StepResult, ToolCallRequest
+from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.teams.roles import ALL_TOOLS
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import start, start_in_mode, text

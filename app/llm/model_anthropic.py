@@ -8,8 +8,8 @@ import re
 
 import httpx2
 
-from app.model_cli import _cache_tokens, _input_tokens
-from app.model_client import (
+from app.llm.model_cli import _cache_tokens, _input_tokens
+from app.llm.model_client import (
     EFFORTS,
     ModelInfo,
     ModelUnavailable,

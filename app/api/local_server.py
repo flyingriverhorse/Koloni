@@ -5,7 +5,7 @@ address can neither start a program nor choose one."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.deps import require_origin, require_own_origin
-from app.local_server import Busy, LocalServer, NotStarted
+from app.llm.local_server import Busy, LocalServer, NotStarted
 from app.schemas import LocalServerIn, LocalServerOut
 
 router = APIRouter(prefix="/api/local-server", tags=["local-server"])

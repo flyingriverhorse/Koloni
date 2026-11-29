@@ -1,7 +1,7 @@
 """Slice 81a: whether agents may use a model is said of each model, not of its provider. A
 model switched off is never an agent's pick; the user can still pick it by hand."""
 
-from app.providers import list_providers
+from app.llm.providers import list_providers
 from app.teams.team import guide
 from tests.test_chat_flow import text
 from tests.test_spawn import begin
@@ -196,7 +196,7 @@ def test_what_agents_may_pick_is_changed_only_from_the_apps_own_page(team):  # n
 
 
 def test_a_model_a_fill_adds_follows_the_providers_way():
-    from app import catalog
+    from app.llm import catalog
 
     off = catalog.fill("alibaba", [{"name": "mine", "agents": False}], ["qwen3.8-max"])[0]
     assert [(row["name"], row["agents"]) for row in off] == [

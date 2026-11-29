@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.agent.words import NEAR_TESTS, PROOF_LEAD
 from app.changes import DELETED_SHA
 from app.db.models import Agent, FileChange, Run
-from app.model_client import StepResult
+from app.llm.model_client import StepResult
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

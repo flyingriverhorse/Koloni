@@ -2,7 +2,7 @@
 "$about": {
 "url": "https://models.dev/api.json",
 "read_on": "2026-11-04",
-"license": "MIT, Copyright (c) 2025 models.dev (app/models_dev.LICENSE)"
+"license": "MIT, Copyright (c) 2025 models.dev (app/llm/models_dev.LICENSE)"
 },
 "github-copilot": {
 "id": "github-copilot",

@@ -13,8 +13,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 from alembic import command
 
-from app import copies, model_native, workspace
+from app import copies, workspace
 from app.config import REPO_ROOT
+from app.llm import model_native
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, not_a_project, opened

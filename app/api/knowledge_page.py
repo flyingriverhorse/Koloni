@@ -20,9 +20,9 @@ from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
 from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
 from app.memory import code_map, knowledge, knows, project_notes
-from app.model_client import ModelUnavailable
-from app.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
 from app.schemas import (
     Knowledge,
     KnowledgeCopyIn,

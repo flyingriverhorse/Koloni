@@ -25,12 +25,12 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
-from app import mcp_bridge
 from app.checked.ledger import TESTS
-from app.copilot_own_agents import APPROVE_ONCE, OwnAgents
-from app.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.extensions.skills import RUNS_AS_IT_LOADS, front
-from app.model_cli import (
+from app.llm import mcp_bridge
+from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
+from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
+from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
     ClaudeCliClient,
@@ -53,8 +53,8 @@ from app.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.model_client import ModelUnavailable, OwnStop, count_of
-from app.model_session import (
+from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_session import (
     COPILOT_PREFIX,
     PREFIX,
     SERVER,
@@ -72,7 +72,7 @@ from app.model_session import (
     copilot_since,
     why_picked,
 )
-from app.raw import feed
+from app.llm.raw import feed
 from app.shell.commands import _CLIMBS, only_looks
 from app.views import DEVICES
 from app.workspace import SCRATCH
@@ -112,7 +112,7 @@ has them. A refused command of your own is no reason to stop: read with those to
 # Called for everything Codex does with tools of its own: the event's phase
 # ("started" or "completed") and the item as Codex reported it.
 OnItem = Callable[[str, dict], Awaitable[None]]
-# 89d: words to a CLI while its turn runs; what came of them, once known (C2: `app.delivery`).
+# 89d: words to a CLI while its turn runs; what came of them, once known (C2: `app.llm.delivery`).
 Steer = Callable[[str], Awaitable[Delivery]]
 # Handed the run's steer once its turn is under way, and None when it no longer is.
 OnLive = Callable[[Steer | None], None]
@@ -763,7 +763,7 @@ class CodexNativeClient(CliStepClient):
     collaborates = True
     # Whether a sub-agent run by it is started in a working copy of the project
     # (`app.copies`). Measured for Codex and Claude Code (9 Oct 2026); native agy too, not
-    # measured (`app.model_agy`).
+    # measured (`app.llm.model_agy`).
     own_copy = True
     rules = NATIVE_RULES
     # B-301: why the run stops where a command of its own comes though it has no shell.
@@ -4567,7 +4567,7 @@ class CopilotNativeClient(CodexNativeClient):
         the one Copilot updated itself to in the user's home (1.0.107 then), which KOLONİ never
         runs. shortcut: one more Copilot started before each native run (`cli_surface.checked`),
         as `--version` was; keep the answer by its program file if that start is ever felt."""
-        from app.limits import _copilot_asked  # (it imports this module)
+        from app.llm.limits import _copilot_asked  # (it imports this module)
 
         with contextlib.suppress(Exception):
             told = await _copilot_asked(self, ("status.get",), "its version", VERSION_SECONDS)
@@ -5127,7 +5127,7 @@ class CopilotNativeClient(CodexNativeClient):
             measured with KOLONİ is - its program may have been replaced since
             `cli_surface.checked` asked. The version it says is `_ShellPatches.version`
             (k-copilot-cd). (`status.get` asked of a live 1.0.105, 20 Nov 2026.)"""
-            from app.cli_surface import measured  # (it imports this module)
+            from app.llm.cli_surface import measured  # (it imports this module)
 
             try:
                 told, _no = await asyncio.wait_for(ask("status.get", {}), VERSION_SECONDS)

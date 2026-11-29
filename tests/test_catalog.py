@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import catalog
+from app.llm import catalog
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

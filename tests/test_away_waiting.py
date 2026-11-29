@@ -278,7 +278,7 @@ def test_stop_this_task_closes_what_waits_and_starts_no_turn(make_client, wait_r
 
 
 def test_try_again_closes_its_parked_rows(make_client, wait_run, project_dir):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _pid, _cid, done = parked_night(
         make_client,

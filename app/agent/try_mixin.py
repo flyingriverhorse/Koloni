@@ -26,7 +26,7 @@ from app.agent.summary import _blocking
 from app.checked import proof, proof_try
 from app.checked.proof import Row
 from app.db.models import Command, Message, Role, now
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.teams.roles import tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace

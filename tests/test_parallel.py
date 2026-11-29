@@ -6,7 +6,7 @@ import time
 
 from alembic import command
 
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate, scaled
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text

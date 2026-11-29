@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx2
 
 from app.executors.host import ProcessCommand, _job_for, command_env
-from app.model_client import count_of
+from app.llm.model_client import count_of
 from app.shell.commands import OutputMask, secret_values
 
 # As the form first shows it and as it runs until changed: the user picks the model.

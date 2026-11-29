@@ -10,9 +10,9 @@ import httpx2
 import pytest
 
 from app.db.models import Provider
-from app.model_anthropic import AnthropicClient
-from app.model_client import ModelUnavailable
-from app.providers import NotListed, allowed, search_apis
+from app.llm.model_anthropic import AnthropicClient
+from app.llm.model_client import ModelUnavailable
+from app.llm.providers import NotListed, allowed, search_apis
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
 

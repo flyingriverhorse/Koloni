@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app import raw
+from app.llm import raw
 from app.risk_judge import (
     _BLOCKS,
     _PUSH,

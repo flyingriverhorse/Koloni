@@ -28,14 +28,14 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
-from app.model_native import (
+from app.llm.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
     CLAUDE_WRITES,
     INSIDE,
 )
-from app.model_session import PREFIX
+from app.llm.model_session import PREFIX
 from app.serialize import command_event, file_change_out
 from app.shell import disposable
 from app.shell.cards import CLI_ASKED

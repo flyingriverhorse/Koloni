@@ -11,7 +11,7 @@ import pytest
 from app.executors import docker
 from app.executors.docker import DockerCommand
 from app.executors.host import HostExecutor
-from app.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.shell.commands import is_allowed, matches, suggest_prefix
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status

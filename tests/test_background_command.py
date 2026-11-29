@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.agent.words import COMMAND_ENDED, COMMAND_LATER, COMMAND_STOPPED
 from app.db.models import ToolCall
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_spawn import said_in, tool_result

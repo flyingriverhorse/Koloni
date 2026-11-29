@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 
-from app.providers import MAX_MODEL_NAME
+from app.llm.providers import MAX_MODEL_NAME
 
 URL = "https://models.dev/api.json"
 SHIPPED = Path(__file__).with_name("models_dev.json")
@@ -34,11 +34,11 @@ FRESH = "catalogue_fresh"
 FRESH_FOR = timedelta(days=7)
 
 log = logging.getLogger(__name__)
-LICENSE = "MIT, Copyright (c) 2025 models.dev (app/models_dev.LICENSE)"
+LICENSE = "MIT, Copyright (c) 2025 models.dev (app/llm/models_dev.LICENSE)"
 # KOLONİ's kinds whose models are a models.dev service's; an OpenAI-compatible server's
-# is the service at its address (`app.catalog.catalogue_of`).
+# is the service at its address (`app.llm.catalog.catalogue_of`).
 # Copilot's list is every model GitHub offers, not those the user's account has: what the account
-# offers is asked of Copilot itself (`app.copilot_offers`), and only that is proposed for it.
+# offers is asked of Copilot itself (`app.llm.copilot_offers`), and only that is proposed for it.
 SERVICES = {
     "anthropic": "anthropic",
     "claude_cli": "anthropic",
@@ -261,7 +261,7 @@ def summary(copy: dict) -> dict:
 
 
 if __name__ == "__main__":
-    # The shipped copy, from a downloaded api.json: python -m app.models_dev <api.json> <date>
+    # The shipped copy, from a downloaded api.json: python -m app.llm.models_dev <api.json> <date>
     shipped = clean(json.loads(Path(sys.argv[1]).read_bytes()), SHIPPED_SERVICES)
     shipped = {ABOUT: {"url": URL, "read_on": sys.argv[2], "license": LICENSE}, **shipped}
     SHIPPED.write_bytes((json.dumps(shipped, ensure_ascii=False, indent=0) + "\n").encode())

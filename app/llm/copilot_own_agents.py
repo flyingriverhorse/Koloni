@@ -35,9 +35,9 @@ import json
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 
-from app.model_cli import _dict
-from app.model_client import count_of
-from app.model_session import COPILOT_PREFIX, CallTool, SessionResult, _sum
+from app.llm.model_cli import _dict
+from app.llm.model_client import count_of
+from app.llm.model_session import COPILOT_PREFIX, CallTool, SessionResult, _sum
 
 OnItem = Callable[[str, dict], Awaitable[None]]
 

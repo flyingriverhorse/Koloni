@@ -18,8 +18,8 @@ from app.api.mcp_servers import CHANGED_WHILE_READ, STALE
 from app.db.models import McpServer
 from app.extensions import mcp_client
 from app.extensions.mcp_client import Client, McpError
+from app.llm.model_cli import ClaudeCliClient
 from app.main import known_secrets
-from app.model_cli import ClaudeCliClient
 from app.toolbox import web
 from tests.test_agent_writes import wait_status
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401

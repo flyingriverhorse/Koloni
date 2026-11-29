@@ -152,7 +152,7 @@ def test_a_story_whose_branch_was_deleted_by_hand_closes_all_the_same(make_clien
 
 
 def test_a_lone_tasks_fix_round_goes_on_on_its_branch(make_client, repo):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
     from tests.test_spawn import call, step
 
     client, _model = make_client(

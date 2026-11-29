@@ -295,7 +295,7 @@ def test_a_cli_whose_model_is_closed_to_agents_runs_none_of_its_own(make_client)
     from types import SimpleNamespace
 
     from app.db.models import Provider
-    from app.model_native import claude_without
+    from app.llm.model_native import claude_without
 
     assert {"Agent", "Task"} <= set(claude_without(("agents",)))
     assert "Agent" not in claude_without(())
@@ -331,7 +331,7 @@ def test_a_model_of_the_roles_list_closed_to_agents_is_passed_over(team, project
 
 def test_a_turn_that_fails_still_tells_the_user_what_to_tick(make_client, wait_run, project_dir):
     # B-385 (re-review): the line came only at a completed turn's end.
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _model = make_client([step(pick("Coder")), ModelUnavailable("gone")])
     _close_to_agents(client)

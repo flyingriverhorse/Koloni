@@ -677,7 +677,7 @@ def test_with_no_ceiling_a_todo_tasks_turn_has_none(
 def test_an_answer_to_a_message_is_no_step_of_work_for_the_clock(
     make_client, wait_run, project_dir
 ):
-    from app.model_client import ToolCallRequest
+    from app.llm.model_client import ToolCallRequest
 
     client, _model = make_client([text("hi")])
     cid, run_id = begin(client, project_dir)

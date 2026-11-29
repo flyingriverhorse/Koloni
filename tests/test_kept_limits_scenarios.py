@@ -22,7 +22,7 @@ if not hasattr(models, "LimitReading"):
     pytest.skip("slice 60a is not built yet", allow_module_level=True)  # written before the code
 
 from app.config import load_settings  # noqa: E402
-from app.limits import NOT_RUN, account  # noqa: E402
+from app.llm.limits import NOT_RUN, account  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}

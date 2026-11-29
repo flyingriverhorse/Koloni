@@ -29,7 +29,7 @@ from app.agent.summary import _blocking, _findings, fence
 from app.checked import ci_commands, proof, test_found
 from app.checked.proof import Row
 from app.db.models import Agent, Conversation, Message, now
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.shell.commands import (
     is_allowed,
     is_exactly,

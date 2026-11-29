@@ -21,7 +21,7 @@ from app.agent.ctx import Ctx
 from app.checked import ci_commands, finish_tests, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, Project, now
-from app.providers import ask_once
+from app.llm.providers import ask_once
 from app.shell.commands import is_allowed, rules_here
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, would_run

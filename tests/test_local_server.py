@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from app.config import load_settings
-from app.local_server import DEFAULT_ARGS, gpu_of, key_of, port_of
+from app.llm.local_server import DEFAULT_ARGS, gpu_of, key_of, port_of
 from app.main import create_app
 from tests.keyed import TestClient
 

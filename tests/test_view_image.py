@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app.agent import COLLABORATION_TOOLS
 from app.attachments import image_size
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.toolbox import browser
 from app.toolbox.tools import READ_TOOLS
 from tests.conftest import scaled

@@ -26,14 +26,14 @@ from app.db.models import (
     Team,
     now,
 )
-from app.memory import knows
-from app.model_client import EFFORTS, ModelUnavailable, OwnStop
-from app.providers import (
+from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
+from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
     list_providers,
 )
+from app.memory import knows
 from app.schemas import (
     AskedModel,
     ExpertIn,

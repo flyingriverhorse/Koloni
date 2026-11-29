@@ -21,7 +21,7 @@ from app.agent.together import NO_RUN, WHERE
 from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
 from app.checked import failures, ledger, proof
 from app.db.models import Agent, Project
-from app.model_client import StepResult, ToolCallRequest, provider_call_id
+from app.llm.model_client import StepResult, ToolCallRequest, provider_call_id
 from app.teams import handoff
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled

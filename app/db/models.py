@@ -76,7 +76,7 @@ class Project(Base):
         String(8), default="builtin", server_default="builtin"
     )
     # Whether a search may be handed to agy too: it cannot be held to its search tool
-    # (`app.model_agy.AgySearch`), so only where the user says so.
+    # (`app.llm.model_agy.AgySearch`), so only where the user says so.
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Whether `notify` shows on the user's own desktop (0.1.10: the only place it goes).
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -726,7 +726,7 @@ class Agent(Base):
     # K-devam-butce: the steps it was given on top of its limits, told to go on with none
     # left (the user's Continue, the Lead's call), added up.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Why its model failed, from what the provider itself said (`app.limits.FAILURES`),
+    # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
     # and when the limit it ran into resets, where that was said. None for an agent that
     # did not fail there - stopped by KOLONİ's own rules, say - and from before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
@@ -1237,7 +1237,7 @@ class Provider(Base):
     __tablename__ = "providers"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    kind: Mapped[str] = mapped_column(String(16))  # see app.providers.KINDS
+    kind: Mapped[str] = mapped_column(String(16))  # see app.llm.providers.KINDS
     base_url: Mapped[str | None] = mapped_column(Text, default=None)
     # Kept in plain text in the local database; never sent back to any client.
     api_key: Mapped[str | None] = mapped_column(Text, default=None)
@@ -1246,7 +1246,7 @@ class Provider(Base):
     # CLI kinds: "session" (one run per agent, tools over MCP) or "step" (one run per
     # model step). None for HTTP kinds.
     mode: Mapped[str | None] = mapped_column(String(8), default=None)
-    # What only this kind of provider has; see app.providers.check_options.
+    # What only this kind of provider has; see app.llm.providers.check_options.
     options: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The team guide. Agents may choose this provider for a sub-agent; what it is good
     # for, in the user's words; and the models the user counts as selectable on it,
@@ -1257,12 +1257,12 @@ class Provider(Base):
     # What KOLONİ learned sending a model an attachment (slice 85b): {model: {"image": true,
     # "video": false}} - taken, or refused. Not in `models`: the page saves those rows whole.
     tried_inputs: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Copilot on GitHub's plan: what its account offered when last asked (`app.copilot_offers`,
+    # Copilot on GitHub's plan: what its account offered when last asked (`app.llm.copilot_offers`,
     # `Limits._offered`) - {"models": [...], "tiers": [...]}. None: not asked yet.
     offers: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Never run with a model outside `models`, nor with none at all.
     only_listed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Switched off: nobody uses it (`app.providers.allowed`); its key and settings stay. A
+    # Switched off: nobody uses it (`app.llm.providers.allowed`); its key and settings stay. A
     # model of it is switched off by its row's "enabled".
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # The most agents at work on it at the same time, in the whole app. None: no limit.
@@ -1632,7 +1632,7 @@ class LimitReading(Base):
     Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
-    # `app.limits.account`, as JSON: the CLI's kind and its command, or a provider's id.
+    # `app.llm.limits.account`, as JSON: the CLI's kind and its command, or a provider's id.
     account: Mapped[str] = mapped_column(Text, primary_key=True)
     # The reading as it is shown, its times as ISO text; `read_at` apart.
     reading: Mapped[dict] = mapped_column(JSON)

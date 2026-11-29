@@ -33,7 +33,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, _fn

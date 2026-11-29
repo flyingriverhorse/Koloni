@@ -49,11 +49,19 @@ from collections.abc import Awaitable, Callable, Collection
 from pathlib import Path
 from typing import Any
 
-from app import agy_hook, mcp_bridge
-from app.model_cli import _brief, _dict, _events, _Searches, conversation, level_in_name, levels_of
-from app.model_client import ModelUnavailable, OwnStop, StepResult
-from app.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
-from app.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
+from app.llm import agy_hook, mcp_bridge
+from app.llm.model_cli import (
+    _brief,
+    _dict,
+    _events,
+    _Searches,
+    conversation,
+    level_in_name,
+    levels_of,
+)
+from app.llm.model_client import ModelUnavailable, OwnStop, StepResult
+from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
+from app.llm.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
 from app.teams.roles import BACKLOG
 from app.workspace import far_or_device
 

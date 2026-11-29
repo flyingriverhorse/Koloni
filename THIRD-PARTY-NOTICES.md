@@ -2418,10 +2418,10 @@ Copyright (c) Aymeric Augustin and contributors
 
 ### models.dev data trimmed copy
 
-- Licence: `MIT` (app/models_dev.LICENSE)
-- `app/models_dev.json` is a trimmed copy of the models.dev data (github.com/anomalyco/models.dev) that KOLONİ ships.
+- Licence: `MIT` (app/llm/models_dev.LICENSE)
+- `app/llm/models_dev.json` is a trimmed copy of the models.dev data (github.com/anomalyco/models.dev) that KOLONİ ships.
 
-Licence file `app/models_dev.LICENSE`: text [L1](#l1).
+Licence file `app/llm/models_dev.LICENSE`: text [L1](#l1).
 
 ```text
 Copyright (c) 2025 models.dev

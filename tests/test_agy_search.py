@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 import app.toolbox.web
-from app import model_cli
-from app.model_agy import AgySearch
-from app.model_cli import SEARCH_PROMPT
+from app.llm import model_cli
+from app.llm.model_agy import AgySearch
+from app.llm.model_cli import SEARCH_PROMPT
 from tests.test_agy_search_scenarios import STREAMS, agy, lines  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_spawn import step

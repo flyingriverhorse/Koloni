@@ -12,7 +12,7 @@ from app.api import projects as projects_api
 from app.api.board import waiting_in
 from app.clock import local_day
 from app.db.models import FileChange
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.toolbox import web
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -424,7 +424,7 @@ def test_over_the_budget_the_words_wait_for_the_users_word(make_client, wait_run
 def test_a_model_that_does_not_answer_says_whose_and_what_to_do(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     client, _model, pid, cid = began(make_client, project_dir, [text("done")])
     turn(client, wait_run, cid)
@@ -432,7 +432,7 @@ def test_a_model_that_does_not_answer_says_whose_and_what_to_do(
     async def down(*_args, **_kwargs):
         raise ModelUnavailable("model server unreachable: All connection attempts failed")
 
-    monkeypatch.setattr("app.providers.ask_once", down)
+    monkeypatch.setattr("app.llm.providers.ask_once", down)
     said = words(client, pid, cid)
     assert said.status_code == 502
     told = said.json()["detail"]

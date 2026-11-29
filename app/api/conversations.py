@@ -47,8 +47,8 @@ from app.db.models import (
     now,
     project_of,
 )
+from app.llm.model_native import forget_session
 from app.memory import project_notes
-from app.model_native import forget_session
 from app.schemas import (
     ConversationIn,
     ConversationListed,

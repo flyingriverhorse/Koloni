@@ -5,9 +5,9 @@ catalogue's."""
 
 import pytest
 
-from app import models_dev
 from app.api import providers as api
 from app.db.models import Provider
+from app.llm import models_dev
 from app.teams.team import describe, guide
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -150,7 +150,7 @@ def test_the_users_own_catalogue_is_read_after_koloni_s_and_a_broken_one_is_said
 ):
     import json
 
-    from app import catalog
+    from app.llm import catalog
 
     own = tmp_path / "catalog.local.json"
     monkeypatch.setattr(catalog, "LOCAL", own)

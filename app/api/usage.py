@@ -8,10 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import null, select, union_all
 from sqlalchemy.orm import Session
 
-from app import catalog, models_dev
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Agent, Conversation, OwnRequest, Price, Project, Provider, Run
-from app.providers import HTTP_KINDS
+from app.llm import catalog, models_dev
+from app.llm.providers import HTTP_KINDS
 from app.schemas import BudgetOut, CataloguePriceOut, PriceIn, PriceOut
 from app.schemas_usage import UsageOut
 from app.teams.roles import LEAD, find_role, shown_name

@@ -23,7 +23,7 @@ from app.checked import proof, proof_before
 from app.checked.proof import Row
 from app.checked.proof_related import PYTEST_FILES
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Provider, now
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.serialize import merge_out
 from app.teams import recipe_run
 from app.teams.roles import effective_tools, find_role

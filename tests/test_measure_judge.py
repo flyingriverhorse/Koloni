@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.model_client import OpenAICompatClient, StepResult
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_client import OpenAICompatClient, StepResult
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.risk_judge import ASKED_FOR_D2, DESTRUCTIVE, WIDER, WIDER_D, action
 from tests.fakes import Script
 from tests.test_agent_commands import cmd

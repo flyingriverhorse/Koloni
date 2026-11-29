@@ -28,8 +28,8 @@ from app.agent import recover_interrupted, slots_mixin
 from app.config import load_settings
 from app.db.models import Agent, Command, Conversation, FileChange, Project, Run, WebRequest
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm.model_client import ModelInfo
 from app.main import create_app
-from app.model_client import ModelInfo
 from tests.conftest import TERMINAL, Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import TestClient

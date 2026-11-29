@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, or_, select
 
-from app import away, cli_surface, injection, project_map, raw
+from app import away, injection, project_map
 from app import memory as kept
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -37,9 +37,9 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.limits import classify
-from app.memory import earlier, knowledge, knows
-from app.model_client import (
+from app.llm import cli_surface, raw
+from app.llm.limits import classify
+from app.llm.model_client import (
     ModelClient,
     ModelInfo,
     ModelUnavailable,
@@ -48,8 +48,9 @@ from app.model_client import (
     ToolCallRequest,
     provider_call_id,
 )
-from app.model_session import CliSessionClient, SessionStop
-from app.providers import mode_of
+from app.llm.model_session import CliSessionClient, SessionStop
+from app.llm.providers import mode_of
+from app.memory import earlier, knowledge, knows
 from app.serialize import agent_out, message_out, run_out
 from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name

@@ -36,7 +36,7 @@ from app.db.models import (
     now,
 )
 from app.executors.host import NO_COPY_PATH
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace

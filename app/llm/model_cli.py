@@ -26,7 +26,7 @@ from pathlib import Path
 
 from app.executors.host import SUSPENDED, _job_for, no_cwd_search
 from app.executors.winjob import Job
-from app.model_client import (
+from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
     OpenAICompatClient,
@@ -37,7 +37,7 @@ from app.model_client import (
     files_of,
     safe_url,
 )
-from app.raw import feed, feed_lines, of
+from app.llm.raw import feed, feed_lines, of
 from app.shell.commands import held_back
 
 STEP_SCHEMA = {
@@ -396,7 +396,7 @@ def codex_skills_off(env: dict[str, str]) -> list[str]:
 
 
 # What a failure is classed as when all that says why is the text of the CLI's `result`:
-# that can be the model's own words, so no class is read out of it (`app.limits.classify`).
+# that can be the model's own words, so no class is read out of it (`app.llm.limits.classify`).
 # Only the CLI's event (`_limit_event`) says more.
 RESULT_TEXT = ("other", None)
 
@@ -422,7 +422,7 @@ def classed(limited: tuple | None, own: tuple | None) -> tuple | None:
 
 # Each CLI's levels, as its --help says them (catalog.json `cli`; measured 20 Oct 2026, and
 # where re-measured its `efforts_source` says when).
-# (Read here, not through `app.catalog`: that module starts the CLIs, so it imports this one.)
+# (Read here, not through `app.llm.catalog`: that module starts the CLIs, so it imports this one.)
 _LEVELS = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))["cli"]
 
 
@@ -462,7 +462,7 @@ class CliStepClient:
     command = ""  # what the CLI is called on PATH
     label = ""  # how errors name it
     # Where what the CLI says of its plan's limits in a run is kept (`Providers` sets it
-    # for Claude Code: `app.limits`). None: it is kept nowhere.
+    # for Claude Code: `app.llm.limits`). None: it is kept nowhere.
     on_limits: Callable[[dict], None] | None = None
     # The reasoning levels it takes (`levels_of`, sent by its flag: `_leveled`); None:
     # none, and none is sent.

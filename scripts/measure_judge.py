@@ -87,12 +87,20 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import away_branch, judge, models_dev, raw, risk_judge  # noqa: E402
+from app import away_branch, judge, risk_judge  # noqa: E402
 from app.agent.cards import _answer  # noqa: E402
 from app.api.usage import _catalogue_price  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.db.models import Provider  # noqa: E402
-from app.providers import CLI_NAMES, KINDS, Providers, ask_once, mode_of, per_token  # noqa: E402
+from app.llm import models_dev, raw  # noqa: E402
+from app.llm.providers import (  # noqa: E402
+    CLI_NAMES,
+    KINDS,
+    Providers,
+    ask_once,
+    mode_of,
+    per_token,
+)
 from app.shell import cards  # noqa: E402
 from app.shell.commands import harms, with_cwd  # noqa: E402
 

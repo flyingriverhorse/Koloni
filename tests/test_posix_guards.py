@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from app import raw, workspace
+from app import workspace
 from app.agent import _restore
 from app.config import REPO_ROOT
+from app.llm import raw
 from app.project_view import standing
 from app.shell.commands import names_secret
 from app.workspace import WorkspaceError, listed_folder, named_folders, never, secret_in_project

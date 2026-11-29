@@ -13,7 +13,7 @@ from app.agent import review_mixin
 from app.agent.review_mixin import REFUTE
 from app.checked import proof
 from app.db.models import Role
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -850,7 +850,7 @@ def test_a_reviewer_moved_on_never_lands_on_a_cli_with_its_own_tools(
 ):
     # (B5: its first model fails before its first word; the next of its list is Codex, which
     # works with tools of its own - not moved onto: said not run, Codex never started.)
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
     from tests.test_agents_teams_scenarios import patch_role
     from tests.test_tier_order_scenarios import both_strongest
 

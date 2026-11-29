@@ -1,6 +1,6 @@
 import json
 
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.test_chat_flow import start, text
 from tests.test_spawn import role_id
 

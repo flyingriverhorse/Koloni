@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app import copies
 from app.db.models import Agent, ConversationTeam, FileChange
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.schemas import RecipeGraph, RecipeStep
 from app.teams import recipe_run
 from app.teams.recipes import problems

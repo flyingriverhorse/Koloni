@@ -318,15 +318,15 @@ def render(today: datetime.date, out: Path) -> None:
             "name": "models.dev data trimmed copy",
             "version": "",
             "licence": "MIT",
-            "source": "app/models_dev.LICENSE",
+            "source": "app/llm/models_dev.LICENSE",
             "sbom": [],
             "files": [
                 (
-                    "app/models_dev.LICENSE",
-                    (ROOT / "app" / "models_dev.LICENSE").read_text("utf-8-sig"),
+                    "app/llm/models_dev.LICENSE",
+                    (ROOT / "app" / "llm" / "models_dev.LICENSE").read_text("utf-8-sig"),
                 )
             ],
-            "note": "`app/models_dev.json` is a trimmed copy of the models.dev data "
+            "note": "`app/llm/models_dev.json` is a trimmed copy of the models.dev data "
             "(github.com/anomalyco/models.dev) that KOLONİ ships.",
         },
         {

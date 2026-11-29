@@ -11,7 +11,7 @@ import pytest
 from app.agent import found_mixin
 from app.checked import proof
 from app.db.models import Project
-from app.model_client import StepResult
+from app.llm.model_client import StepResult
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text

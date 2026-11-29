@@ -204,7 +204,7 @@ def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait
 def test_a_model_that_does_not_answer_is_said_on_the_knowledge_tab(
     make_client, wait_run, project_dir
 ):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     docs(project_dir)
     client, _model = make_client(

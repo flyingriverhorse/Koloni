@@ -652,7 +652,7 @@ def test_claude_codes_cd_into_the_scratch_is_free_as_each_of_its_commands_starts
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert [(c["status"], c["danger"]) for c in snap["commands"]] == [("exited", "")] * 2
-    from app.model_native import ClaudeNativeClient
+    from app.llm.model_native import ClaudeNativeClient
 
     assert (
         ClaudeNativeClient(launcher=["x"])._native_env(project_dir)[
@@ -660,8 +660,8 @@ def test_claude_codes_cd_into_the_scratch_is_free_as_each_of_its_commands_starts
         ]
         == "1"
     )
-    from app.model_agy import AgyClient
-    from app.model_native import CodexNativeClient, CopilotNativeClient
+    from app.llm.model_agy import AgyClient
+    from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 
     # (whose word each CLI's cwd is; one that does not say is judged as not known)
     assert [

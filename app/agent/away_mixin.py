@@ -38,9 +38,9 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.model_cli import CliStepClient
-from app.model_native import ClaudeNativeClient, CopilotNativeClient
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_cli import CliStepClient
+from app.llm.model_native import ClaudeNativeClient, CopilotNativeClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.serialize import command_out, message_out, run_out
 from app.shell.command_runner import HELD_BACK
 from app.shell.commands import (

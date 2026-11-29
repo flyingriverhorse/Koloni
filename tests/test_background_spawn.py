@@ -272,7 +272,7 @@ def replace_ns(ns, **changed):
 
 
 def test_a_failed_lead_step_stops_its_background_children(make_client, wait_run, project_dir):
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     a = Gate()
     client, model = make_client(

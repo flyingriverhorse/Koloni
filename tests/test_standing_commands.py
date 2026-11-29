@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.model_native import _unwrapped
+from app.llm.model_native import _unwrapped
 from app.shell import commands, scratch_delete
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd

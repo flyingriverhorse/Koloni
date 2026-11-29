@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app import agent
 from app.db.models import BacklogTask, Project, Run, Story, Topic, now
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.todo import backlog, stories
 from tests.conftest import scaled
 from tests.test_agent_writes import edit, wait_status

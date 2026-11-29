@@ -14,7 +14,7 @@ import pytest
 
 from app import copies, git
 from app.db.models import Agent, BacklogTask
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from tests.conftest import Gate, scaled
 from tests.test_backlog import setup

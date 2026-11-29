@@ -5,7 +5,7 @@ the replacement character, and the turn completes."""
 import pytest
 
 from app.agent.ctx import joined
-from app.model_client import StepResult
+from app.llm.model_client import StepResult
 from tests.test_chat_flow import start
 
 HIGH, LOW = "\ud83d", "\ude00"  # (the halves of U+1F600)

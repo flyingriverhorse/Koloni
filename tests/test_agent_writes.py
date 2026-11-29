@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.test_chat_flow import start, start_in_mode, text
 

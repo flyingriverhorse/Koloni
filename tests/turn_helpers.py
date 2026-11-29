@@ -17,11 +17,11 @@ import pytest
 
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
 from app.config import load_settings
+from app.llm.model_agy import AgyClient
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient
+from app.llm.model_native import CodexNativeClient, CopilotNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_agy import AgyClient
-from app.model_cli import ClaudeCliClient, CodexCliClient
-from app.model_native import CodexNativeClient, CopilotNativeClient
-from app.model_session import ClaudeSessionClient
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 

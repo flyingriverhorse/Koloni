@@ -34,7 +34,7 @@ from app.changes import DELETED_SHA
 from app.checked.proof import PROOF_CALL
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.extensions import mcp_client
-from app.model_client import ToolCallRequest
+from app.llm.model_client import ToolCallRequest
 from app.serialize import command_event, command_out, file_change_out
 from app.shell.commands import (
     MAX_STORED_OUTPUT,

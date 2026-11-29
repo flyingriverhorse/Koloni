@@ -6,8 +6,8 @@ import json
 import sys
 from types import SimpleNamespace
 
-from app import catalog
 from app.extensions import skills
+from app.llm import catalog
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, add, give
 from tests.test_spawn import begin, call, spawn, step

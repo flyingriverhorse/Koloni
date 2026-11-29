@@ -8,10 +8,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import away, decisions, injection, parked, raw, redo
+from app import away, decisions, injection, parked, redo
 from app.agent.words import KOLONIS
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Message, Question, Run
+from app.llm import raw
 from tests.test_agent_writes import edit, write
 from tests.test_away_going_on import chat as snapshot
 from tests.test_away_going_on import morning

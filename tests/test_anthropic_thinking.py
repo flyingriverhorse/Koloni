@@ -6,7 +6,7 @@ import json
 import httpx2
 import pytest
 
-from app.model_anthropic import AnthropicClient
+from app.llm.model_anthropic import AnthropicClient
 from app.toolbox.tools import TOOL_SCHEMAS
 from tests.test_chat_flow import on_a_real_client, start
 from tests.test_model_anthropic import HISTORY, KEY, events

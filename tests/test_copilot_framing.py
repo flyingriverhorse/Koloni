@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.model_native import _framed
+from app.llm.model_native import _framed
 
 
 def framed(message: dict) -> bytes:

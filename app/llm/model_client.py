@@ -154,7 +154,7 @@ class ModelUnavailable(Exception):
     """The model server could not be reached or answered with an error."""
 
     # Why, where the provider said it in a form of its own and not in the words above:
-    # the class of the failure and when its limit resets (`app.limits.classify`).
+    # the class of the failure and when its limit resets (`app.llm.limits.classify`).
     failure: tuple[str, datetime | None] | None = None
     # A short failure of the provider's side (`brief`): the seconds to wait before its step
     # is asked once more, with the same model (93-B3). None: not one to ask again.
@@ -171,7 +171,7 @@ SHORT_STATUS = frozenset({408, 500, 502, 503, 504, 529})
 SHORT_WAIT = 10.0
 # A plan key's quota used up, as Alibaba's Token Plan says it in its 429 (its documented
 # words and code, not measured here); its plain throttle is a 429 without them. With
-# OpenAI's own code for the same: `app.limits` reads these too.
+# OpenAI's own code for the same: `app.llm.limits` reads these too.
 USED_UP = re.compile(r"insufficient_quota|token-plan quota has been exhausted")
 
 

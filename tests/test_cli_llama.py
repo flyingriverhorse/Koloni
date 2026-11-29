@@ -10,16 +10,16 @@ from pathlib import Path
 
 import pytest
 
-import app.catalog
+import app.llm.catalog
 from app.config import load_settings
 from app.db.models import Provider
-from app.limits import account
+from app.llm.limits import account
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient
+from app.llm.model_client import OwnStop
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CodexSessionClient
+from app.llm.model_session import ClaudeSessionClient
+from app.llm.providers import Providers
 from app.main import create_app
-from app.model_cli import ClaudeCliClient, CodexCliClient
-from app.model_client import OwnStop
-from app.model_native import ClaudeNativeClient, CodexNativeClient, CodexSessionClient
-from app.model_session import ClaudeSessionClient
-from app.providers import Providers
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_claude_native import FAKE as FAKE_NATIVE
@@ -319,9 +319,9 @@ def test_its_models_are_the_servers_and_its_sign_in_is_not_asked(client, llama, 
     async def never(kind, executable, home=None):
         raise AssertionError("the CLI's own sign-in was asked")
 
-    monkeypatch.setattr(app.catalog, "installed", lambda kind, executable: True)
-    monkeypatch.setattr(app.catalog, "signed_in", never)
-    monkeypatch.setattr(app.catalog, "status", never)
+    monkeypatch.setattr(app.llm.catalog, "installed", lambda kind, executable: True)
+    monkeypatch.setattr(app.llm.catalog, "signed_in", never)
+    monkeypatch.setattr(app.llm.catalog, "status", never)
     for kind in ("claude_cli", "codex_cli"):
         added = client.post(
             "/api/providers",

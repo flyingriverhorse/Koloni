@@ -8,8 +8,8 @@ import json
 import httpx2
 import pytest
 
-from app import catalog, models_dev
-from app.model_client import OpenAICompatClient
+from app.llm import catalog, models_dev
+from app.llm.model_client import OpenAICompatClient
 from tests.test_chat_flow import text
 from tests.test_reasoning_level_scenarios import leveled  # noqa: F401 - the fixture
 
@@ -330,7 +330,7 @@ def test_a_model_without_the_users_price_costs_the_catalogues_and_says_so(
         if row["model_id"] == "claude-sonnet-4-5"
     )
     # models.dev: $3 in and $15 out a million, with the day its (shipped) copy was read
-    from app import models_dev
+    from app.llm import models_dev
 
     shipped_on = models_dev.read_on(models_dev.load(None))
     assert cost() == {
@@ -494,8 +494,8 @@ async def test_a_server_that_does_not_answer_is_a_failed_lookup_and_one_that_say
 def test_anthropic_is_asked_through_one_client_and_a_model_it_does_not_know_is_unknown(
     client, monkeypatch
 ):
-    from app.model_anthropic import AnthropicClient
-    from app.model_client import ModelInfo, ModelUnavailable
+    from app.llm.model_anthropic import AnthropicClient
+    from app.llm.model_client import ModelInfo, ModelUnavailable
 
     asked = []
 

@@ -9,8 +9,8 @@ shortcut: `decisions.said` keeps its own copy of the same reading (k-karar-b's f
 
 import unicodedata
 
-from app import raw
 from app.judge import whole
+from app.llm import raw
 
 # What shows as nothing and is no Cf: a braille blank, a Hangul filler (`stories.BLANK_LOOKING`),
 # the combining grapheme joiner and the emoji variation selector.

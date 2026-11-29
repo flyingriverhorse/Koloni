@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from app import model_session
-from app.model_client import ModelUnavailable, OwnStop
-from app.model_session import (
+from app.llm import model_session
+from app.llm.model_client import ModelUnavailable, OwnStop
+from app.llm.model_session import (
     SECOND_BRIDGE,
     ClaudeSessionClient,
     CopilotSessionClient,

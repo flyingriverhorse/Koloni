@@ -17,9 +17,9 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from app.model_agy import BRIDGE_FROM
-from app.model_cli import _dict
-from app.model_native import HOOK, PROTOCOLS
+from app.llm.model_agy import BRIDGE_FROM
+from app.llm.model_cli import _dict
+from app.llm.model_native import HOOK, PROTOCOLS
 
 log = logging.getLogger(__name__)
 

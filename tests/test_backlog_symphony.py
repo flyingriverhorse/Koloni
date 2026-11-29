@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from app import agent
 from app.db.models import Agent, BacklogTask, Merge, Run
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.todo import backlog
 from tests.test_backlog import setup
 from tests.test_backlog_auto import auto, run_todo, tasks, until, worked

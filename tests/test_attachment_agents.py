@@ -18,17 +18,17 @@ import pytest
 
 from app.attachments import MAX_BYTES
 from app.db.models import Attachment, FileChange, Provider
-from app.model_anthropic import to_anthropic
-from app.model_cli import ClaudeCliClient, CodexCliClient
-from app.model_client import (
+from app.llm.model_anthropic import to_anthropic
+from app.llm.model_cli import ClaudeCliClient, CodexCliClient
+from app.llm.model_client import (
     ModelUnavailable,
     OpenAICompatClient,
     StepResult,
     ToolCallRequest,
     with_files,
 )
-from app.model_native import ClaudeNativeClient, CodexNativeClient
-from app.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from tests.test_attachments import EXE, MP4, PNG, attach
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began
@@ -425,8 +425,8 @@ def test_a_cli_lead_is_shown_the_picture_and_its_card_says_whose_model_saw_it(
     and its prompt names no file of KOLONİ's store. A CLI with no way to take one (Copilot) is
     told so, never "your model is not known to see". Each card says what became of it."""
     from app.config import load_settings
+    from app.llm.model_cli import build_step_prompt
     from app.main import create_app
-    from app.model_cli import build_step_prompt
     from tests.fakes import ScriptedModel
     from tests.keyed import TestClient
 

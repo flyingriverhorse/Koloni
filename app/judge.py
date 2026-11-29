@@ -176,7 +176,7 @@ def measured(provider: "Provider", model: str) -> bool:
     serves -, as a session or natively (whose tool-less answer is a session's; a step's JSON
     framing was never measured), with no setup of the user's own (`own_setup`: its settings may name
     another address) nor an environment that points it elsewhere (`ELSEWHERE`)."""
-    from app.providers import mode_of  # (the providers' module: heavy, and never at import)
+    from app.llm.providers import mode_of  # (the providers' module: heavy, and never at import)
 
     return (
         (provider.kind, model) in MEASURED_MODELS

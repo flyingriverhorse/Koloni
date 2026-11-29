@@ -40,10 +40,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.copilot_offers import offers_of, premium_none, switched
 from app.db.models import Agent, LimitReading, Provider, now
-from app.model_agy import AgyClient
-from app.model_cli import (
+from app.llm.copilot_offers import offers_of, premium_none, switched
+from app.llm.model_agy import AgyClient
+from app.llm.model_cli import (
     ClaudeCliClient,
     CodexCliClient,
     _brief,
@@ -51,9 +51,9 @@ from app.model_cli import (
     codex_skills_off,
     when,
 )
-from app.model_client import USED_UP, ModelUnavailable, OwnStop, _describe
-from app.model_native import CopilotNativeClient, _framed
-from app.raw import of
+from app.llm.model_client import USED_UP, ModelUnavailable, OwnStop, _describe
+from app.llm.model_native import CopilotNativeClient, _framed
+from app.llm.raw import of
 
 if TYPE_CHECKING:
     from app.teams.team import Entry
@@ -1429,7 +1429,7 @@ class Limits:
         each with why: not the provider that failed nor another on its account - nor, where
         it failed at its limit (`failure`), another account of its CLI (`another_account`)."""
         from app.teams.team import (
-            guide,  # here: app.teams.team needs app.providers, which needs this
+            guide,  # here: app.teams.team needs app.llm.providers, which needs this
         )
 
         by_id = {provider.id: provider for provider in providers}

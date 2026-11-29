@@ -14,9 +14,9 @@ from pathlib import Path
 from app import copies
 from app.agent import LINKED_IN, NOT_LINKED_IN
 from app.config import load_settings
-from app.model_agy import SKIP_PERMISSIONS as SKIP
-from app.model_agy import AgyClient
-from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
+from app.llm.model_agy import AgyClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text

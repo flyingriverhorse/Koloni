@@ -11,9 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import model_native, raw
-from app.delivery import NOT_SENT, TAKEN, UNKNOWN
-from app.model_native import (
+from app.llm import model_native, raw
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.model_native import (
     ASK_WITH_KOLONI,
     ASKS_USER,
     DECLINED_WHY,

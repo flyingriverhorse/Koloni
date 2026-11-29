@@ -399,7 +399,7 @@ def test_a_tasks_changes_for_the_scout_are_masked_and_kept_to_one_budget(monkeyp
     secret KOLONİ knows masked before the cut, and the rest left out once the budget is spent."""
     from types import SimpleNamespace
 
-    from app import raw
+    from app.llm import raw
     from app.memory import CUT
 
     monkeypatch.setattr(raw, "_known", lambda fresh=False: ["T0-SECRET-abcdef"])

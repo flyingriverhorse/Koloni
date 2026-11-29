@@ -30,9 +30,9 @@ from app.agent.context_mixin import ASKED_IN_WORDS
 from app.agent.words import NEAR_TESTS, PROOF_LEAD, RUN_CHECKS_LEAD
 from app.config import load_settings
 from app.db.models import Memory, Project
+from app.llm.model_native import CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
-from app.model_native import CodexNativeClient
-from app.model_session import ClaudeSessionClient
 from app.teams import handoff
 from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
 from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS

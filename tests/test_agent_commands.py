@@ -13,7 +13,7 @@ from app import agent
 from app.agent import recover_interrupted
 from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell.command_runner import PATCH_REJECTED, WRITE_REJECTED, CommandRunner
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status

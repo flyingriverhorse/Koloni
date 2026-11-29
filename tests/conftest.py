@@ -12,8 +12,8 @@ import pytest
 import app.main
 from app.config import Settings, load_settings
 from app.db.session import upgrade_db
+from app.llm.model_client import ModelUnavailable
 from app.main import create_app
-from app.model_client import ModelUnavailable
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 
@@ -382,7 +382,7 @@ def end_check_where_it_fits(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def no_catalogue_of_the_users(monkeypatch, tmp_path):
     """A catalog.local.json the user keeps in the checkout is not a test's."""
-    from app import catalog
+    from app.llm import catalog
 
     monkeypatch.setattr(catalog, "LOCAL", tmp_path / "no-catalog.local.json")
 
@@ -406,7 +406,7 @@ def models_dev_is_never_reached(monkeypatch):
     own."""
     import httpx2
 
-    from app import models_dev
+    from app.llm import models_dev
 
     def refused(request):
         raise httpx2.ConnectError("a test reached models.dev without standing it in")
@@ -431,21 +431,21 @@ def registries_and_osv_are_never_reached(monkeypatch):
 def claude_is_never_run_to_read_its_limits(monkeypatch):
     """Read now's short Claude Code turn would start the real claude: a test that wants it
     stands it in. Not a ModelUnavailable, which a Read now would take for a failed reading."""
-    import app.limits
+    import app.llm.limits
 
     async def refused(executable, timeout, home=None):
-        raise AssertionError("a test reached app.limits.claude_turn without standing it in")
+        raise AssertionError("a test reached app.llm.limits.claude_turn without standing it in")
 
-    monkeypatch.setattr(app.limits, "claude_turn", refused)
+    monkeypatch.setattr(app.llm.limits, "claude_turn", refused)
 
     # Nor the real agy or Copilot, which a look at their limits reads in the background, nor
     # Copilot asked whether it is signed in (a provider's check): not known, as unstarted.
     async def unread(*args):
         raise ModelUnavailable("a test reached agy's or Copilot's quota without standing it in")
 
-    monkeypatch.setattr(app.limits, "agy_quota", unread)
-    monkeypatch.setattr(app.limits, "copilot_quota", unread)
-    monkeypatch.setattr(app.limits, "copilot_signed_in", unread)
+    monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
+    monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)
+    monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)
 
 
 @pytest.fixture

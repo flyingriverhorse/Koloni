@@ -8,10 +8,10 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import select
 
-from app.catalog import models_for
 from app.config import is_local, load_settings
 from app.db.models import Base, Provider, in_the_models
 from app.db.session import make_engine
+from app.llm.catalog import models_for
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

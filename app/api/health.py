@@ -13,8 +13,8 @@ from app.config import REPO_ROOT
 from app.db.models import Agent, Conversation, Merge, Run
 from app.executors.docker import docker_status
 from app.executors.host import shell_name, store_pwsh_note
-from app.model_client import ModelUnavailable, OpenAICompatClient, safe_url
-from app.providers import NotListed, allowed, list_providers
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
+from app.llm.providers import NotListed, allowed, list_providers
 from app.schemas import HealthOut, KeptCopyOut, StorageOut
 from app.toolbox import web
 

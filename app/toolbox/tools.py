@@ -7,8 +7,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.model_client import EFFORTS
-from app.providers import CLI_COMMANDS, TIERS
+from app.llm.model_client import EFFORTS
+from app.llm.providers import CLI_COMMANDS, TIERS
 from app.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range

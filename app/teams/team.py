@@ -10,12 +10,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app import catalog
 from app.api.usage import over_limit
 from app.db.models import Conversation, Provider, Role, UserPreferences
-from app.limits import plan_used
-from app.model_native import CopilotNativeClient
-from app.providers import (
+from app.llm import catalog
+from app.llm.limits import plan_used
+from app.llm.model_native import CopilotNativeClient
+from app.llm.providers import (
     CLI_NAMES,
     HTTP_KINDS,
     IMAGE_CLIS,

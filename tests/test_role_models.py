@@ -5,7 +5,7 @@ first choice fails before its first word moves to the next of the list."""
 import pytest
 
 from app.db.models import Role
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.teams.team import would_run
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text

@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Message
-from app.delivery import TAKEN, UNKNOWN
+from app.llm.delivery import TAKEN, UNKNOWN
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 

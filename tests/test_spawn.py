@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.checked.ledger import NO_CHANGE
-from app.model_client import ModelUnavailable, StepResult, ToolCallRequest
+from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.teams.roles import BUILTIN_ROLES, effective_tools
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.test_agent_writes import wait_status

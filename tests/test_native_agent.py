@@ -13,9 +13,9 @@ from alembic import command
 
 from app import copies
 from app.config import load_settings
+from app.llm.model_client import ToolCallRequest
+from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from app.model_client import ToolCallRequest
-from app.model_native import CodexNativeClient
 from app.teams.board import PUSHED
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -1322,7 +1322,7 @@ def test_native_codex_speaks_in_a_discussion_step_by_step_and_then_works_nativel
 
     class Both(CodexNativeClient):
         def talker(self):
-            from app.model_cli import CodexCliClient
+            from app.llm.model_cli import CodexCliClient
 
             return CodexCliClient(
                 launcher=STEP_FAKE, timeout=30, env={"FAKE_CLI_PLAN": str(step_plan)}
@@ -1405,7 +1405,7 @@ def test_native_codex_opens_a_discussion_and_speaks_in_it(
 
     class Both(CodexNativeClient):
         def talker(self):
-            from app.model_cli import CodexCliClient
+            from app.llm.model_cli import CodexCliClient
 
             return CodexCliClient(
                 launcher=STEP_FAKE, timeout=30, env={"FAKE_CLI_PLAN": str(step_plan)}

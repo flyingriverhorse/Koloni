@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import app.model_native
-from app.model_native import CopilotNativeClient, _hook_answer
+import app.llm.model_native
+from app.llm.model_native import CopilotNativeClient, _hook_answer
 from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_claude_native import nothing_was_asked
@@ -369,7 +369,7 @@ def test_a_tool_that_ran_past_kolonis_hook_stops_the_run(
 ):
     # The vacuity guard: were KOLONİ's hook to say nothing, Copilot would fail open (1.0.114 asks
     # nothing of a read-only command) - and the turn stops at what ran.
-    monkeypatch.setattr(app.model_native, "_hook_answer", lambda params, root: {})
+    monkeypatch.setattr(app.llm.model_native, "_hook_answer", lambda params, root: {})
     client, provider = p4(
         copilot_native, [{"shell": "Get-Content hello.py", "quiet": True, **ending}, {"say": "ok"}]
     )
@@ -398,7 +398,7 @@ def test_its_exit_code_is_read_from_its_shell_execution_when_it_has_no_trailer(
     assert ran["output"].strip() == "1 failed"
 
 
-ROOT = Path("C:/p") if app.model_native.sys.platform == "win32" else Path("/p")
+ROOT = Path("C:/p") if app.llm.model_native.sys.platform == "win32" else Path("/p")
 
 
 @pytest.mark.parametrize(
@@ -454,7 +454,7 @@ def test_a_file_tool_is_asked_as_the_request_it_would_have_made():
         edit = hooked("edit", old_str="-- a\nb", new_str="++ c")
         assert (edit["kind"], edit["fileName"]) == ("write", whole)
         # (no line a diff's header could be read as, a file it names)
-        assert not app.model_native._diff_paths(edit["diff"]) and "++ c" in edit["diff"]
+        assert not app.llm.model_native._diff_paths(edit["diff"]) and "++ c" in edit["diff"]
         assert hooked("create") == {
             "kind": "hook",
             "toolName": "create",
@@ -465,7 +465,7 @@ def test_a_file_tool_is_asked_as_the_request_it_would_have_made():
 
 def test_a_shell_asking_to_leave_its_sandbox_at_its_hook_says_so():
     root = ROOT
-    command = app.model_native._at_root(root) + "npm install"
+    command = app.llm.model_native._at_root(root) + "npm install"
     for key in ("requestSandboxBypass", "request_sandbox_bypass"):
         mapped, new_shell = CopilotNativeClient()._from_hook(
             {
@@ -523,7 +523,7 @@ def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
 ):
     # (Its own request, with no hook's before it: even a version whose shell was measured on the
     # older protocol is not known to start in the project here - only KOLONİ's prefix says so.)
-    monkeypatch.setattr(app.model_native, "_hook_answer", lambda params, root: {})
+    monkeypatch.setattr(app.llm.model_native, "_hook_answer", lambda params, root: {})
     scratch(project_dir)
     client, provider = copilot_native(
         [{"shell": SCRATCH_LINE}, {"say": "ok"}], protocol=4, version="1.0.105"
@@ -735,7 +735,7 @@ def test_a_record_that_never_ends_fails_the_run_with_why(
         return await kept(self, kind, item, *more)
 
     monkeypatch.setattr(CopilotNativeClient, "_heard", stuck)
-    monkeypatch.setattr(app.model_native, "RECORD_SECONDS", 1.0)
+    monkeypatch.setattr(app.llm.model_native, "RECORD_SECONDS", 1.0)
     client, provider = p4(copilot_native, [{"shell": "pytest -q"}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     try:

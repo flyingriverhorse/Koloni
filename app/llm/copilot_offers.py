@@ -19,7 +19,7 @@ stays off.
 
 import re
 
-from app.model_cli import _dict
+from app.llm.model_cli import _dict
 
 # Copilot's own names for its routed models (`model_session.ROUTINGS`).
 AUTO, FUSION = "auto", "fusion"

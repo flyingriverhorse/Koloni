@@ -16,7 +16,7 @@ from app import risk_judge
 from app.agent.ctx import Ctx
 from app.db.judge_models import JudgeAllowed
 from app.db.models import AllowedCommand, BacklogTask, Command, OwnRequest
-from app.model_native import DECLINED_WHY
+from app.llm.model_native import DECLINED_WHY
 from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script
 from tests.keyed import OWN
@@ -795,7 +795,7 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
 def test_a_secret_in_the_command_or_the_agents_program_is_masked_before_the_judge(
     judging, wait_run, project_dir
 ):
-    from app import raw
+    from app.llm import raw
     from tests.test_team import SECRET
 
     client, _lead, judge, _executor = judging(

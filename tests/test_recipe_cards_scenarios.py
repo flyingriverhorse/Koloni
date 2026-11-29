@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 import app.agent
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import case, func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app import injection, raw
+from app import injection
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -27,6 +27,7 @@ from app.db.models import (
     Topic,
     now,
 )
+from app.llm import raw
 from app.shell.commands import OutputMask, secret_values
 from app.teams.team import quoted
 from app.todo import topics

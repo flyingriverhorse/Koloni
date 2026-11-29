@@ -14,8 +14,8 @@ import pytest
 from app.agent import proof_mixin
 from app.agent.proof_mixin import PROOF_CALL, TESTS_FAILED_LEAD
 from app.checked import proof
-from app.model_anthropic import to_anthropic
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_anthropic import to_anthropic
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status, write

@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent, OwnRequest, Provider, Role
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from app.teams.roles import seed_builtin_roles
 from tests.test_board_scenarios import go, talk
 from tests.test_chat_flow import text
@@ -696,8 +696,8 @@ def test_of_the_real_clis_only_agy_still_has_its_own_tools_when_they_are_to_be_o
     """What `team.asked_how_hard` goes by, for the clients as they are built (none is
     started here): agy, however it is set to run, speaks as a CLI that reads where it
     likes; Codex, Claude Code and Copilot speak with none of their own tools."""
-    from app.model_agy import AgyClient
-    from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+    from app.llm.model_agy import AgyClient
+    from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 
     for agy in (AgyClient(reads=True), AgyClient(reads=False)):
         assert agy.native and agy.talker().native and agy.talker().reads
@@ -915,7 +915,7 @@ def test_a_tier_says_why_each_one_before_its_pick_was_passed_over_in_sentences()
 
 
 def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_default(make_client):
-    from app.providers import stand_in
+    from app.llm.providers import stand_in
     from app.teams.roles import find_role
     from app.teams.team import would_run
 

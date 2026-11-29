@@ -28,11 +28,11 @@ from pathlib import Path, PureWindowsPath
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import raw
 from app.db.models import Conversation, Project
-from app.model_cli import CMD_ACTS_ON, ERROR_CHARS, MAX_SHIM_LINE, CliStepClient, complaints
-from app.model_client import OwnStop
-from app.model_session import PREFIX, PROTOCOLS
+from app.llm import raw
+from app.llm.model_cli import CMD_ACTS_ON, ERROR_CHARS, MAX_SHIM_LINE, CliStepClient, complaints
+from app.llm.model_client import OwnStop
+from app.llm.model_session import PREFIX, PROTOCOLS
 from app.toolbox import web
 from app.workspace import far_or_device, never
 

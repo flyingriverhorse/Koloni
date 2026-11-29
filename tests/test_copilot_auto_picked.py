@@ -10,9 +10,9 @@ from sqlalchemy import select
 
 from app.config import load_settings
 from app.db.models import Agent, Provider, Role, Run
+from app.llm.model_native import CopilotNativeClient
+from app.llm.model_session import CopilotSessionClient, why_picked
 from app.main import create_app
-from app.model_native import CopilotNativeClient
-from app.model_session import CopilotSessionClient, why_picked
 from app.teams.team import Entry
 from app.todo import topics
 from tests.fakes import ScriptedModel

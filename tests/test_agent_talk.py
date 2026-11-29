@@ -6,7 +6,7 @@ import time
 
 from alembic import command
 
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config

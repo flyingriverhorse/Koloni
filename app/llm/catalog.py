@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from app import models_dev
 from app.config import REPO_ROOT, is_local
-from app.model_cli import CliStepClient, level_in_name
-from app.model_client import EFFORTS
-from app.providers import (
+from app.llm import models_dev
+from app.llm.model_cli import CliStepClient, level_in_name
+from app.llm.model_client import EFFORTS
+from app.llm.providers import (
     CLI_COMMANDS,
     CLI_NAMES,
     HTTP_KINDS,

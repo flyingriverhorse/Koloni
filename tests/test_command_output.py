@@ -13,9 +13,9 @@ import pytest
 
 from app import injection
 from app.config import load_settings
+from app.llm.model_client import StepResult, ToolCallRequest
+from app.llm.model_native import ClaudeNativeClient
 from app.main import create_app
-from app.model_client import StepResult, ToolCallRequest
-from app.model_native import ClaudeNativeClient
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import start_in_mode, text

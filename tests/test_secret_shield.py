@@ -22,8 +22,8 @@ from app.db.models import Project
 from app.executors import executor_for
 from app.executors.docker import DockerExecutor, docker_argv
 from app.executors.host import HostExecutor
-from app.model_agy import AgyClient
-from app.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.llm.model_agy import AgyClient
+from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd

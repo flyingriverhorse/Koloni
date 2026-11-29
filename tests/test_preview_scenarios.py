@@ -32,7 +32,7 @@ from app.db.models import (  # noqa: E402
     ToolCall,
 )
 from app.db.session import make_engine, make_session_factory, upgrade_db  # noqa: E402
-from app.model_client import StepResult, ToolCallRequest  # noqa: E402
+from app.llm.model_client import StepResult, ToolCallRequest  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402

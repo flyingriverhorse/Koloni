@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import away, away_branch, copies, git, judge, parked, raw
+from app import away, away_branch, copies, git, judge, parked
 from app.agent.context_mixin import git_prompt
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import said_in_turn
@@ -29,6 +29,7 @@ from app.agent.words import SECRET_IN_COPY
 from app.checked import checks_now
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Conversation, Merge, Project, Run, now
+from app.llm import raw
 from app.masking import masked
 from app.project_view import standing as standing_files
 from app.shell import secret_set

@@ -20,7 +20,7 @@ from app.agent.try_mixin import TryMixin
 from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
 from app.checked import proof
 from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
-from app.model_client import StepResult, ToolCallRequest
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write

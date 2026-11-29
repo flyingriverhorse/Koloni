@@ -10,10 +10,11 @@ from datetime import datetime
 import httpx2
 from alembic import command
 
-from app import injection, model_client, providers
+from app import injection
 from app.db.models import FileChange, Provider
-from app.model_client import OpenAICompatClient
-from app.providers import most_at_once
+from app.llm import model_client, providers
+from app.llm.model_client import OpenAICompatClient
+from app.llm.providers import most_at_once
 from app.schemas import ProviderOut
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text

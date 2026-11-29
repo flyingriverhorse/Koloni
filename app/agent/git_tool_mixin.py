@@ -29,10 +29,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app import git, injection, parked, raw
+from app import git, injection, parked
 from app.agent.away_mixin import branch_held
 from app.agent.ctx import Ctx
 from app.db.models import Command, Conversation, Project, now
+from app.llm import raw
 from app.project_view import standing as standing_files
 from app.shell import git_looks
 from app.shell.command_runner import refused_by_rule, rejected

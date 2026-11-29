@@ -35,12 +35,12 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.copilot_own_agents import copilot_tools, with_own_calls
 from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now, settings_of
-from app.delivery import UNKNOWN, Delivery
-from app.limits import CLI_HOMES
-from app.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
-from app.model_native import (
+from app.llm.copilot_own_agents import copilot_tools, with_own_calls
+from app.llm.delivery import UNKNOWN, Delivery
+from app.llm.limits import CLI_HOMES
+from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
+from app.llm.model_native import (
     COPILOT_SESSIONS,
     PATCH_MAY_RUN,
     SESSION_FULL,
@@ -55,7 +55,7 @@ from app.model_native import (
     forget_session,
     inside_name,
 )
-from app.model_session import SessionResult
+from app.llm.model_session import SessionResult
 from app.project_view import ProjectView
 from app.project_view import standing as standing_files
 from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name

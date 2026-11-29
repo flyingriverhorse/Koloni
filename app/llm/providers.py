@@ -12,17 +12,17 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
-from app.limits import CLI_HOMES, Limits, account, cli_home
-from app.model_agy import AgyClient, AgySearch
-from app.model_anthropic import AnthropicClient
-from app.model_cli import (
+from app.llm.limits import CLI_HOMES, Limits, account, cli_home
+from app.llm.model_agy import AgyClient, AgySearch
+from app.llm.model_anthropic import AnthropicClient
+from app.llm.model_cli import (
     SEARCH_SECONDS,
     ClaudeCliClient,
     ClaudeSearch,
     CliStepClient,
     CodexSearch,
 )
-from app.model_client import (
+from app.llm.model_client import (
     SLOTS,
     ModelClient,
     ModelInfo,
@@ -30,14 +30,14 @@ from app.model_client import (
     OwnStop,
     server_of,
 )
-from app.model_native import (
+from app.llm.model_native import (
     COPILOT_SESSIONS,
     ClaudeNativeClient,
     CodexNativeClient,
     CodexSessionClient,
     CopilotNativeClient,
 )
-from app.model_session import (
+from app.llm.model_session import (
     ROUTINGS,
     ClaudeSessionClient,
     CopilotSessionClient,
@@ -801,7 +801,7 @@ class Providers:
         # for a service whose levels and window are its catalogue's (`_build`), while the
         # catalogue read and the user's catalog.local.json stay the same: an update of either
         # reaches it at its next step, as on the Models page.
-        from app import catalog, models_dev
+        from app.llm import catalog, models_dev
 
         stamp, read = provider.updated_at, None
         if provider.kind == "openai_compat":
@@ -838,7 +838,7 @@ class Providers:
     def _build(self, provider: Provider, model_id: str | None) -> ModelClient:
         settings = self.settings
         if provider.kind == "openai_compat":
-            from app import catalog, models_dev  # (the catalogue reads this module's names)
+            from app.llm import catalog, models_dev  # (the catalogue reads this module's names)
 
             # A service's model takes the levels its catalogue (or the user's, catalog.local.json)
             # says: they are what is sent; and its window is the catalogue's, which its agents

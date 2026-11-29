@@ -139,7 +139,7 @@ def test_with_no_model_or_over_the_budget_it_says_why(make_client, project_dir, 
 def test_a_fast_model_that_does_not_answer_passes_it_to_the_leads(team, project_dir):  # noqa: F811
     """As "Or write it" (K-tarif-yaz): the next model is asked in the same press, the Lead's last;
     with none answering each one asked is named."""
-    from app.model_client import ModelUnavailable
+    from app.llm.model_client import ModelUnavailable
 
     down = ModelUnavailable("model server returned 500: overloaded")
     client, default, fast = team([text(json.dumps(TASKS))], [down, down])
@@ -164,8 +164,8 @@ def test_a_fast_model_that_does_not_answer_passes_it_to_the_leads(team, project_
 
 def test_the_po_draft_asks_the_model_of_the_chat_it_is_opened_from(team, project_dir):  # noqa: F811
     """k-tarif-model: the Hive keeper's draft follows the same chain - the chat's model."""
-    from app.model_client import ModelUnavailable
-    from app.providers import looked_down
+    from app.llm.model_client import ModelUnavailable
+    from app.llm.providers import looked_down
 
     client, default, fast = team([ModelUnavailable("never")], [text(json.dumps(TASKS))])
     pid, _ = setup(client, project_dir)

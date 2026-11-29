@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-import app.limits
+import app.llm.limits
 from app.db.models import LimitReading
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -96,7 +96,7 @@ def test_read_now_after_a_reading_with_more_used_takes_its_place(here, monkeypat
     async def claude_turn(executable, timeout, home=None):
         return {**info(0.05), "resetsAt": R}
 
-    monkeypatch.setattr(app.limits, "claude_turn", claude_turn)
+    monkeypatch.setattr(app.llm.limits, "claude_turn", claude_turn)
     told = client.post(f"/api/providers/{cc}/limits/check").json()
     assert told["source"] == "a short run to read it"
     assert shown(client, cc) == ("a short run to read it", {"seven_day": 5})
@@ -136,7 +136,7 @@ def test_each_provider_with_its_own_folder_is_read_there_and_the_users_session_i
         asked.append(home)
         return {**info(0.05), "resetsAt": R}
 
-    monkeypatch.setattr(app.limits, "claude_turn", claude_turn)
+    monkeypatch.setattr(app.llm.limits, "claude_turn", claude_turn)
     client.post(f"/api/providers/{work}/limits/check")
     assert asked == [client.app.state.settings.runtime_root / "cli-homes" / work]
     assert shown(client, work) == ("a short run to read it", {"seven_day": 5})

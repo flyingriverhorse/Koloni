@@ -1,5 +1,5 @@
 {
- "about": "What models.dev (app/models_dev.json) does not say: tiers by family, the CLIs' own names and levels, and hosts it has no address for (addresses: plans' own, offered beside models.dev's). Each CLI's levels as its --help says them (measured 20 Oct 2026; Codex's measured 3 Nov 2026, codex-cli 0.164.0, gpt-6-astra: xhigh and max taken, minimal refused - the server says the set per model). not_chat: words of a model's name (letters only) that say it cannot chat - a fill never proposes such a model, and no rule gives it a tier.",
+ "about": "What models.dev (app/llm/models_dev.json) does not say: tiers by family, the CLIs' own names and levels, and hosts it has no address for (addresses: plans' own, offered beside models.dev's). Each CLI's levels as its --help says them (measured 20 Oct 2026; Codex's measured 3 Nov 2026, codex-cli 0.164.0, gpt-6-astra: xhigh and max taken, minimal refused - the server says the set per model). not_chat: words of a model's name (letters only) that say it cannot chat - a fill never proposes such a model, and no rule gives it a tier.",
  "not_chat": ["image", "audio", "video", "speech", "tts", "asr", "realtime", "transcribe", "whisper", "embedding", "embed", "rerank", "moderation", "dall", "wan", "happyhorse"],
  "notes": {
   "strongest": "Among its strongest: for the hardest and longest work",

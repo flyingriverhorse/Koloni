@@ -9,13 +9,13 @@ import sys
 
 import pytest
 
-import app.limits
+import app.llm.limits
 from app.api.providers import NOT_SIGNED_IN
 from app.config import load_settings
-from app.limits import copilot_signed_in  # (the reader itself: conftest stands it in)
+from app.llm.limits import copilot_signed_in  # (the reader itself: conftest stands it in)
+from app.llm.model_native import CopilotNativeClient
+from app.llm.model_session import CopilotSessionClient
 from app.main import create_app
-from app.model_native import CopilotNativeClient
-from app.model_session import CopilotSessionClient
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_copilot_agent import FAKE, HEADLESS, start
@@ -110,7 +110,7 @@ def test_the_providers_check_says_whether_copilot_is_signed_in_and_never_as_whom
         return await copilot_signed_in(executable, token, timeout, launcher=HEADLESS)
 
     caplog.set_level(logging.DEBUG)
-    monkeypatch.setattr(app.limits, "copilot_signed_in", asked)
+    monkeypatch.setattr(app.llm.limits, "copilot_signed_in", asked)
     plan(tmp_path, monkeypatch)
     cli = CopilotSessionClient(None, None, timeout=30, launcher=FAKE, options={})
     app_ = create_app(

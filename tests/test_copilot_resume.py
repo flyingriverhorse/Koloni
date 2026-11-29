@@ -13,8 +13,7 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent
-from app.main import create_app
-from app.model_native import (
+from app.llm.model_native import (
     COPILOT_SESSIONS,
     COPILOT_TOOLS,
     NO_SANDBOX,
@@ -25,7 +24,8 @@ from app.model_native import (
     forget_session,
     sweep_copilot_homes,
 )
-from app.model_session import SessionResult, copilot_since
+from app.llm.model_session import SessionResult, copilot_since
+from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_copilot_agent import HEADLESS, PAGE, start

@@ -12,7 +12,7 @@ from dataclasses import replace
 from app.agent.words import LISTEN, STILL_AT_WORK
 from app.api import undo
 from app.db.models import Message, Run
-from app.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
