@@ -4,6 +4,7 @@ page only, checked as a project's were; every open chat is told; what migration 
 said until the user's OK."""
 
 import pytest
+from pydantic import ValidationError
 
 from app.db.settings_models import app_settings
 from tests.keyed import NO_ORIGIN, OWN
@@ -141,6 +142,34 @@ def test_the_merged_note_is_said_until_seen(client):
     # (a second OK keeps the first time; what was merged stays - going back needs it)
     again = client.post("/api/settings/merged/seen", headers=OWN).json()
     assert (again["merged_seen_at"], again["merged"]) == (seen, {"full_auto_judge": line})
+
+
+def test_a_real_migration_0200_recorded_is_said(client):
+    """2.5 in a project's switch was recorded as read: the answer carries it, and a PATCH too."""
+    line = {"kept": True, "why": "safer", "projects": {"a1": 2.5, "b2": False}}
+    with client.app.state.session_factory() as session:
+        app_settings(session).merged = {"full_auto_judge": line}
+        session.commit()
+    assert client.get("/api/settings").json()["merged"] == {"full_auto_judge": line}
+    saved = client.patch("/api/settings", json={"canary": False}, headers=OWN)
+    assert (saved.status_code, saved.json()["merged"]) == (200, {"full_auto_judge": line})
+
+
+@pytest.mark.parametrize("call", ["patch", "seen"])
+def test_an_answer_that_cannot_be_made_saves_nothing(client, call):
+    """The answer is made before the commit: where it cannot be (a `merged` not as 0200 writes
+    it), the change is not kept - never saved and then a failure."""
+    with client.app.state.session_factory() as session:
+        app_settings(session).merged = {"lead_work": {"kept": "itself", "why": "?", "projects": {}}}
+        session.commit()
+    with pytest.raises(ValidationError):
+        if call == "patch":
+            client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN)
+        else:
+            client.post("/api/settings/merged/seen", headers=OWN)
+    with client.app.state.session_factory() as session:
+        own = app_settings(session)
+        assert (own.lead_work, own.merged_seen_at) == ("delegates", None)
 
 
 @pytest.mark.parametrize(

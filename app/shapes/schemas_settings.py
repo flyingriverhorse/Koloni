@@ -18,7 +18,8 @@ from app.shapes.schemas import (
     WhenAway,
 )
 
-Kept = bool | int | str | None
+# (A real too: migration 0200 records a column's value before as it read it, 2.5 in a boolean too.)
+Kept = bool | int | float | str | None
 
 
 class MergedLine(BaseModel):

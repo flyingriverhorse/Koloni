@@ -41,8 +41,8 @@ async def patch_settings(
     for name, value in body.model_dump(exclude_none=True).items():
         changed |= getattr(own, name) != value
         setattr(own, name, value)
+    out = _out(session)  # (before the commit: an answer that cannot be made saves nothing)
     session.commit()
-    out = _out(session)
     if changed:
         _tell_chats(session, request.app.state.bus, out)
     return out
@@ -56,8 +56,9 @@ def merged_seen(session: Session = Depends(get_session)):
     first OK's time is kept; what was merged too (going back to 0199 gives it back)."""
     own = app_settings(session)
     own.merged_seen_at = own.merged_seen_at or now()
+    out = _out(session)  # (before the commit, as the PATCH's)
     session.commit()
-    return _out(session)
+    return out
 
 
 def _tell_chats(session: Session, bus, out: dict) -> None:

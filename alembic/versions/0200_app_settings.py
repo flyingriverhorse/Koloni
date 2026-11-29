@@ -20,15 +20,17 @@ all the same, that value, nothing said. Where they differ:
   project had it on; hide_secrets and canary on if any had them on; lead_work delegates > decides
   > itself; spawn_approval always > auto > never; when_away waits > lead. A value not known counts
   as the strictest (as 0147).
-- away_minutes and longest_command: the largest (`largest`); a value that is not a whole number
-  is left out.
+- away_minutes and longest_command: the largest (`largest`), each clamped to the range the API
+  takes (`RANGES`); a value that is not a whole number is left out.
 - a preference (suggest_tasks, suggest_tier, judge_risky): a value unlike the default is the
   user's and beats the default; where such values differ, the project used last wins - its newest
   chat's updated_at (archived chats too), else its created_at, ties by the greater id (`set` where
   they agree, `last used` where not). A value not known is the default.
 Each such setting - or one the projects' rows differ in as read (a box under a judge that was off, a
 value not known) - goes into `merged`: {"kept", "why", "projects": {id: its value before}} -
-Settings says it once (`merged_seen_at`); it stays after, for going back.
+Settings says it once (`merged_seen_at`); it stays after, for going back. A value `merged` could
+not keep (a BLOB, a real that is not finite) is not recorded. Everything is read and merged before
+the first change: a failure leaves 0199 as it was.
 
 The 14 columns leave `projects`; a chat's own copies of four of them leave `conversations`
 (spawn_approval, lead_work, when_away, away_minutes - a plain chat follows the app now; its
@@ -38,13 +40,15 @@ Going back puts the columns back: each project gets, of a setting the projects d
 own value from before the upgrade (`merged`; a change made since is lost), else the app's value
 now - a project made since too. A chat's four come back at their old defaults: its own copies
 are dropped on the way up (the page never set them, but at 0199 a chat with no folder could hold
-its own through the API - `settings_of` read them) and are not given back.
+its own through the API - `settings_of` read them) and are not given back. What of `merged` is not
+as this migration wrote it is passed over, read before the columns come back (`_going_back`).
 
 Revision ID: 0200
 Revises: 0199
 """
 
 import json
+import math
 
 import sqlalchemy as sa
 from alembic import op
@@ -93,6 +97,9 @@ PROTECTIVE = {
     "canary": (False, True),
 }
 LARGEST = ("away_minutes", "longest_command")
+# The minutes' ranges `AppSettingsPatch` takes at 0200 - copied, not imported: a migration stays as
+# it was when the app's code moves on.
+RANGES = {"away_minutes": (0, 1440), "longest_command": (10, 60)}
 # The preferences: their values, the default first.
 PREFERENCES = {
     "suggest_tasks": (True, False),
@@ -120,6 +127,9 @@ DEFAULTS = {
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    # (Read and merged before anything changes: SQLite's DDL is not undone by a failure after it.)
+    row = _row(bind)
     op.create_table(
         "app_settings",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -130,7 +140,13 @@ def upgrade() -> None:
         sa.Column("merged", sa.JSON(), nullable=False, server_default="{}"),
         sa.Column("merged_seen_at", sa.DateTime(), nullable=True),
     )
-    _seed(op.get_bind())
+    bind.execute(
+        sa.text(
+            f"INSERT INTO app_settings (id, {', '.join(NAMES)}, merged, merged_seen_at) "
+            f"VALUES (1, {', '.join(':' + name for name in NAMES)}, :merged, NULL)"
+        ),
+        row,
+    )
     with op.batch_alter_table("projects") as batch:
         for name in NAMES:
             batch.drop_column(name)
@@ -144,11 +160,19 @@ def _plain(name: str, value):
     return bool(value) if name in BOOLEANS and value in (0, 1) else value
 
 
+def _readable(value) -> bool:
+    """Whether `merged` can keep a value and going back write it again: not a BLOB, a null, a
+    list or a real that is not finite."""
+    return type(value) in (bool, int, str) or type(value) is float and math.isfinite(value)
+
+
 def _known(name: str, value):
     """A value as the merge reads it: one not known is the strictest of a protective setting,
-    the default of a preference; None for minutes that are not a whole number (left out)."""
+    the default of a preference; minutes clamped to the API's range, None where they are not a
+    whole number (left out)."""
     if name in LARGEST:
-        return value if type(value) is int else None
+        low, high = RANGES[name]
+        return min(max(value, low), high) if type(value) is int else None
     allowed = PROTECTIVE.get(name) or PREFERENCES[name]
     plain = _plain(name, value)
     if type(plain) is not type(allowed[0]) or plain not in allowed:
@@ -170,6 +194,8 @@ def _merge(projects: list[dict], used: dict[str, str]) -> tuple[dict, dict]:
     for name in NAMES:
         values[name], why = _kept(name, known[name], [p["id"] for p in last])
         before = {p["id"]: _plain(name, p[name]) for p in projects}
+        # (One that cannot be kept is not recorded: going back gives that project the app's.)
+        before = {pid: value for pid, value in before.items() if _readable(value)}
         # (as read too: a box under a judge that was off, a value not known - each gets its own back)
         if (
             len({v for v in known[name].values() if v is not None}) > 1
@@ -192,7 +218,8 @@ def _kept(name: str, known: dict, last: list[str]):
     return users[-1], "set" if len(set(users)) == 1 else "last used"
 
 
-def _seed(bind) -> None:
+def _row(bind) -> dict:
+    """The app's row, as `app_settings` takes it, from the projects' values."""
     rows = bind.execute(sa.text(f"SELECT id, created_at, {', '.join(NAMES)} FROM projects"))
     projects = [dict(row) for row in rows.mappings()]
     # (Archived chats too: one is a chat the user had.)
@@ -205,34 +232,48 @@ def _seed(bind) -> None:
         ).all()
     )
     values, merged = _merge(projects, used)
-    bind.execute(
-        sa.text(
-            f"INSERT INTO app_settings (id, {', '.join(NAMES)}, merged, merged_seen_at) "
-            f"VALUES (1, {', '.join(':' + name for name in NAMES)}, :merged, NULL)"
-        ),
-        {**values, "merged": json.dumps(merged)},
-    )
+    return {**values, "merged": json.dumps(merged, allow_nan=False)}
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    # (Read before the columns come back: nothing of it can fail half way.)
+    now, back = _going_back(bind)
     with op.batch_alter_table("conversations") as batch:
         for name, kind, default in CHAT:
             batch.add_column(sa.Column(name, kind, nullable=False, server_default=default))
     with op.batch_alter_table("projects") as batch:
         for name, kind, default in COLUMNS:
             batch.add_column(sa.Column(name, kind, nullable=False, server_default=default))
-    bind = op.get_bind()
-    row = bind.execute(sa.text(f"SELECT {', '.join(NAMES)}, merged FROM app_settings")).mappings()
-    now = dict(row.one())
-    merged = json.loads(now.pop("merged") or "{}")
     bind.execute(
         sa.text(f"UPDATE projects SET {', '.join(f'{name} = :{name}' for name in NAMES)}"), now
     )
+    for name, pid, value in back:
+        bind.execute(
+            sa.text(f"UPDATE projects SET {name} = :value WHERE id = :pid"),
+            {"value": value, "pid": pid},
+        )
+    op.drop_table("app_settings")
+
+
+def _going_back(bind) -> tuple[dict, list[tuple[str, str, object]]]:
+    """The app's values now (its row 1; none, the defaults), and each project's own value from
+    before, as `merged` keeps it: (setting, project, value). What is not as this migration wrote
+    it - `merged` not JSON or not an object, an entry or its projects not one, a value
+    `_readable` refuses - is passed over: that project gets the app's value."""
+    row = bind.execute(
+        sa.text(f"SELECT {', '.join(NAMES)}, merged FROM app_settings WHERE id = 1")
+    ).mappings()
+    now = dict(row.first() or {**DEFAULTS, "merged": "{}"})
+    try:
+        merged = json.loads(now.pop("merged") or "{}")
+    except (TypeError, ValueError, RecursionError):
+        merged = {}
+    back = []
     # (This migration's own columns only: a later one's keys in `merged` are its own to undo.)
     for name in NAMES:
-        for pid, value in (merged.get(name) or {}).get("projects", {}).items():
-            bind.execute(
-                sa.text(f"UPDATE projects SET {name} = :value WHERE id = :pid"),
-                {"value": value, "pid": pid},
-            )
-    op.drop_table("app_settings")
+        line = merged.get(name) if isinstance(merged, dict) else None
+        projects = line.get("projects") if isinstance(line, dict) else None
+        if isinstance(projects, dict):
+            back += [(name, pid, value) for pid, value in projects.items() if _readable(value)]
+    return now, back

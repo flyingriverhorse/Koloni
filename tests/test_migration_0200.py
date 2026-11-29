@@ -8,15 +8,21 @@ The judge on where one project had it off is not stricter there for every line: 
 auto turns put to the judge the lines the list carded (a delete in the project, git's throw-away, a
 stop by name, a plain push of the feature branch), whose "fine" runs them with no card -
 `tests/test_full_auto_judge_list.py::test_fine_runs_it_unasked` and
-`tests/test_push_judge.py::test_a_plain_push_of_the_feature_branch_is_not_refused` pin that; the
-say-once box says so (`MergedNote.test.tsx`). On wins all the same: the user's decision."""
+`tests/test_push_judge.py::test_fine_pushes_the_feature_branch_unasked` pin that; the say-once
+box says so (`MergedNote.test.tsx`). On wins all the same: the user's decision."""
 
 import json
 import sqlite3
+import sys
+import traceback
 
 import pytest
 from alembic import command
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
+from app.db.settings_models import app_settings
+from app.shapes.schemas_settings import AppSettingsOut
 from tests.test_migration_0002 import _config
 
 AT = "2026-11-06 10:00:00"
@@ -330,3 +336,252 @@ def test_a_value_that_reads_the_same_merged_but_differs_as_kept_is_recorded_and_
         assert conn.execute(
             "SELECT id, full_auto_judge, judge_words, lead_work FROM projects ORDER BY id"
         ).fetchall() == [("a", 0, 1, "x"), ("b", 1, 0, "delegates")]
+
+
+# --- what the reviews found (security and correctness, 29 Nov) ---------------------------------
+
+STRICTEST = {"full_auto_judge": 1, "judge_words": 0, "disposable_deletes": 0, "hide_secrets": 1}
+
+
+@pytest.mark.parametrize("name", STRICTEST)
+@pytest.mark.parametrize("garbage", [2, 2.5, b"\x00\x01"], ids=["2", "real", "blob"])
+def test_garbage_in_a_protective_switch_counts_as_the_strictest(tmp_path, name, garbage):
+    """2, a real or a BLOB in a boolean column is no value known: the strictest - beside a project
+    with the loose one too. The BLOB, which `merged` cannot keep, is not recorded (going back
+    gives that project the app's value); never a failed upgrade."""
+    loose = 1 - STRICTEST[name]
+
+    def fill(conn):
+        _project(conn, "a", **{name: garbage})
+        _project(conn, "b", **{name: loose})
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert values == {**DEFAULTS, name: STRICTEST[name]}
+    recorded = {"b": bool(loose)} | ({} if isinstance(garbage, bytes) else {"a": garbage})
+    assert merged[name] == {"kept": bool(STRICTEST[name]), "why": "safer", "projects": recorded}
+
+
+@pytest.mark.parametrize(
+    ("name", "three", "kept"),
+    [
+        ("lead_work", ("decides", "itself", "decides"), "decides"),
+        ("lead_work", ("itself", "delegates", "decides"), "delegates"),
+        ("spawn_approval", ("auto", "never", "auto"), "auto"),
+        ("spawn_approval", ("never", "always", "auto"), "always"),
+        ("when_away", ("lead", "waits", "lead"), "waits"),
+        ("full_auto_check", ("judge", "ask", "judge"), "ask"),
+        ("full_auto_judge", (0, 1, 0), 1),
+        ("judge_words", (1, 0, 1), 0),
+        ("disposable_deletes", (1, 1, 0), 0),
+        ("hide_secrets", (0, 1, 0), 1),
+        ("canary", (0, 0, 1), 1),
+    ],
+)
+def test_of_three_projects_the_protective_value_wins_wherever_it_is(tmp_path, name, three, kept):
+    """Not the first, the last nor the one used last: the strictest of all of them."""
+
+    def fill(conn):
+        for pid, value in zip("abc", three, strict=True):
+            _project(conn, pid, **{name: value})
+        # (the loosest used last: it makes no difference to a protective setting)
+        _chat(conn, "ca", "a", "2026-11-28 10:00:00")
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert values == {**DEFAULTS, name: kept}
+    as_json = {0: False, 1: True} if name in STRICTEST or name == "canary" else {}
+    assert merged[name] == {
+        "kept": as_json.get(kept, kept),
+        "why": "safer",
+        "projects": {
+            pid: as_json.get(value, value) for pid, value in zip("abc", three, strict=True)
+        },
+    }
+
+
+def test_a_box_on_under_a_judge_on_beside_a_box_off_under_a_judge_off_is_off(tmp_path):
+    """The judge goes on everywhere; the box for your words was off in B: off for all (B's delete
+    or push asked before), and each gets its own back on the way down."""
+
+    def fill(conn):
+        _project(conn, "a", full_auto_judge=1, judge_words=1)
+        _project(conn, "b", full_auto_judge=0, judge_words=0)
+        _project(conn, "c", full_auto_judge=1, judge_words=1)
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert (values["full_auto_judge"], values["judge_words"]) == (1, 0)
+    assert merged["judge_words"] == {
+        "kept": False,
+        "why": "safer",
+        "projects": {"a": True, "b": False, "c": True},
+    }
+    command.downgrade(_config(tmp_path / "old.db"), "0199")
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        assert conn.execute(
+            "SELECT id, full_auto_judge, judge_words FROM projects ORDER BY id"
+        ).fetchall() == [("a", 1, 1), ("b", 0, 0), ("c", 1, 1)]
+
+
+def test_minutes_outside_the_apis_range_are_clamped_before_the_largest_is_taken(tmp_path):
+    """10**18 minutes would be every project's: the API's most (a day; an hour) is; a value under
+    its least is its least. Each project's own is recorded for going back."""
+
+    def fill(conn):
+        _project(conn, "a", away_minutes=10**18, longest_command=-3)
+        _project(conn, "b", away_minutes=-3, longest_command=10**18)
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert (values["away_minutes"], values["longest_command"]) == (1440, 60)
+    assert merged["away_minutes"]["projects"] == {"a": 10**18, "b": -3}
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    values, _merged = _upgraded(alone, lambda conn: _project(conn, "a", away_minutes=-3))
+    assert values["away_minutes"] == 0
+
+
+def test_a_project_deleted_between_the_upgrade_and_going_back_is_passed_over(tmp_path):
+    db = tmp_path / "old.db"
+    _upgraded(
+        tmp_path,
+        lambda conn: (_project(conn, "a", lead_work="itself"), _project(conn, "b")),
+    )
+    with sqlite3.connect(db) as conn:
+        conn.execute("DELETE FROM projects WHERE id = 'b'")
+    command.downgrade(_config(db), "0199")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT id, lead_work FROM projects").fetchall() == [("a", "itself")]
+
+
+def in_0200(real):
+    """`real` failing where 0200 calls it - an older migration calls it too, as it is loaded."""
+
+    def boom(*args, **kwargs):
+        if sys._getframe(1).f_code.co_filename.endswith("0200_app_settings.py"):
+            raise RuntimeError("half way")
+        return real(*args, **kwargs)
+
+    return boom
+
+
+def test_a_failure_while_merging_changes_nothing_and_the_upgrade_runs_again(tmp_path, monkeypatch):
+    """Everything is read and merged before the first change: SQLite's CREATE TABLE is not undone
+    when what follows it fails, and a retry would find app_settings there."""
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        _project(conn, "a", lead_work="itself")
+        _project(conn, "b")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(json, "dumps", in_0200(json.dumps))
+        with pytest.raises(RuntimeError, match="half way") as failed:
+            command.upgrade(cfg, "0200")
+    assert "0200_app_settings" in "".join(traceback.format_tb(failed.tb))
+    with sqlite3.connect(db) as conn:
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master")}
+        assert "app_settings" not in tables
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("0199",)]
+    command.upgrade(cfg, "0200")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT lead_work FROM app_settings").fetchall() == [("delegates",)]
+
+
+GARBLED = {
+    "not json": ("merged", "{not json"),
+    "null": ("merged", "null"),
+    "a list": ("merged", "[1, 2]"),
+    "an entry a string": ("merged", '{"lead_work": "itself"}'),
+    "projects a list": ("merged", '{"lead_work": {"projects": ["a"]}}'),
+    "a null value": ("merged", '{"lead_work": {"projects": {"a": null}}}'),
+    "a list value": ("merged", '{"lead_work": {"projects": {"a": ["itself"]}}}'),
+    "two rows": ("row", None),
+}
+
+
+@pytest.mark.parametrize("garbled", GARBLED)
+def test_going_back_passes_over_what_is_not_as_written_and_runs_again(tmp_path, garbled):
+    """Read before the columns come back: what of `merged` is not as 0200 wrote it is passed over
+    (that project gets the app's value now), a second row is not the app's - never a raise after
+    the chat's columns are back, which a retry would find there ("duplicate column name")."""
+    db = tmp_path / "old.db"
+    _upgraded(
+        tmp_path,
+        lambda conn: (_project(conn, "a", lead_work="itself"), _project(conn, "b")),
+    )
+    what, merged = GARBLED[garbled]
+    with sqlite3.connect(db) as conn:
+        if what == "merged":
+            conn.execute("UPDATE app_settings SET merged = ?", (merged,))
+        else:
+            conn.execute("INSERT INTO app_settings (id, lead_work) VALUES (2, 'itself')")
+    cfg = _config(db)
+    command.downgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        own = "itself" if what == "row" else "delegates"
+        assert conn.execute("SELECT id, lead_work FROM projects ORDER BY id").fetchall() == [
+            ("a", own),
+            ("b", "delegates"),
+        ]
+    command.upgrade(cfg, "0200")
+    command.downgrade(cfg, "0199")
+
+
+def test_a_failure_reading_merged_changes_nothing_and_going_back_runs_again(tmp_path, monkeypatch):
+    db = tmp_path / "old.db"
+    _upgraded(tmp_path, lambda conn: _project(conn, "a", lead_work="itself"))
+
+    cfg = _config(db)
+    with monkeypatch.context() as patched:
+        patched.setattr(json, "loads", in_0200(json.loads))
+        with pytest.raises(RuntimeError, match="half way"):
+            command.downgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        chats = {row[1] for row in conn.execute("PRAGMA table_info(conversations)")}
+        assert not chats & {"spawn_approval", "lead_work", "when_away", "away_minutes"}
+    command.downgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT lead_work FROM projects").fetchall() == [("itself",)]
+
+
+def test_a_chat_with_no_folders_own_values_are_dropped_and_come_back_at_the_defaults(tmp_path):
+    """At 0199 a chat with no folder could hold its own four through the API (`settings_of` read
+    them): they leave with the columns - the app's row is the projects' alone - and going back
+    gives the old defaults, not what it held."""
+    db = tmp_path / "old.db"
+
+    def fill(conn):
+        _project(conn, "a")
+        _chat(conn, "plain", None, AT)
+        conn.execute(
+            "UPDATE conversations SET spawn_approval = 'never', lead_work = 'itself', "
+            "when_away = 'lead', away_minutes = 0 WHERE id = 'plain'"
+        )
+
+    values, merged = _upgraded(tmp_path, fill)
+    assert (values, merged) == (DEFAULTS, {})
+    command.downgrade(_config(db), "0199")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute(
+            "SELECT spawn_approval, lead_work, when_away, away_minutes FROM conversations"
+        ).fetchall() == [("auto", "delegates", "waits", 10)]
+
+
+def test_the_apps_answer_is_made_over_a_row_of_odd_values(tmp_path):
+    """`GET /api/settings`'s answer (`AppSettingsOut`, as the route makes it) over what 0200
+    recorded of odd values: a real, a word in a switch, minutes past the API's range."""
+
+    def fill(conn):
+        _project(conn, "a", full_auto_judge=2.5, hide_secrets="yes", away_minutes=10**18)
+        _project(conn, "b", full_auto_judge=0, hide_secrets=0, away_minutes=5)
+
+    _upgraded(tmp_path, fill)
+    engine = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    try:
+        with Session(engine) as session:
+            out = AppSettingsOut.model_validate(app_settings(session)).model_dump(mode="json")
+    finally:
+        engine.dispose()
+    assert (out["full_auto_judge"], out["hide_secrets"], out["away_minutes"]) == (True, True, 1440)
+    assert out["merged"]["full_auto_judge"]["projects"] == {"a": 2.5, "b": False}
+    assert out["merged"]["hide_secrets"]["projects"] == {"a": "yes", "b": False}
+    assert out["merged"]["away_minutes"]["projects"] == {"a": 10**18, "b": 5}
