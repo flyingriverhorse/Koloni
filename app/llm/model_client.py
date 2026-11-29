@@ -724,6 +724,7 @@ def _describe(exc: httpx2.HTTPError) -> str:
 def safe_url(url: str) -> str:
     """A URL as it may be shown: without its user name and password, its query and its fragment,
     any of which can hold a secret (`https://user:key@host/v1?key=...`)."""
+    url = _URL.sub(lambda m: m["scheme"] + m["rest"], url)  # (one `urlsplit` misreads: `tok/en@`)
     try:
         parts = urlsplit(url)
         host = parts.hostname or ""
@@ -737,15 +738,20 @@ def safe_url(url: str) -> str:
     return urlunsplit((parts.scheme, f"{netloc}:{port}" if port else netloc, parts.path, "", ""))
 
 
-# A URL. Its user name and password run to the last @ on its line before the next URL: a password
-# may hold what ends a URL (a quote, a blank) or parts it (/, :) unencoded. A name alone holds no
-# blank and no colon, so a word after a URL that has neither is never taken for one.
-# shortcut: an @ in a URL's path or query (`https://h/@scope`) is read as a password's end, and
-# so, after a URL with a colon (a port), is one later on its line - all before it is hidden; read
-# the host apart if that hides a word that is needed. And a blank in a user name (not a password)
-# still ends the URL there, as before: what follows stays in sight; take one if a name has one.
+# A URL, its user name and password apart: a token alone (a / in it, not last), or a name and a
+# colon that starts no port, then the password to the first @ on its line before the next URL - it
+# may hold what ends a URL (a quote, a blank) or parts it (/, :, ?) unencoded; `safe_url` takes
+# the rest (a second @). A host, a port and a word after the URL (an e-mail address) stay as is.
+# shortcut: still wrong - a password of digits then a / or a blank (read as a port: `host:8080 ...
+# a@b` and `user:8080 ... a@b` cannot be told apart), one holding both an @ and a blank, a blank in
+# a user name, an @ in a path's part (`https://registry/~u@x/pkg`); upgrade when an error text is
+# found that carries such a URL.
 _URL = re.compile(
-    r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:[^\s:@]*(?::(?:(?!://)[^\r\n])*)?@)?(?P<rest>[^\s'\"<>]+)",
+    r"(?P<scheme>[a-z][a-z0-9+.-]*://)(?:"
+    r"[^\s:@?#\[\]'\"<>]*[^\s:@?#\[\]'\"<>/]@"  # a token alone (a / in it, not last)
+    r"|[^\s:@/?#\[\]'\"<>]*:(?!\d*(?:[\s'\"<>]|$)|\d+[/?#])"  # a name, a colon no port's
+    r"(?:(?!://)[^\r\n])*?@"  # its password: to the first @ on its line (safe_url takes the rest)
+    r")?(?P<rest>[^\s'\"<>]+)",
     re.I,
 )
 

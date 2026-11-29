@@ -247,23 +247,50 @@ def test_safe_url_keeps_the_place_and_drops_what_can_be_a_secret():
     )
 
 
-def test_a_password_with_what_ends_or_parts_a_url_leaves_nothing_of_it_in_sight():
-    # (A quote, a blank or an apostrophe in it ended the URL there: its tail stayed in sight.)
-    for odd in ('pa"ss', "pa ss", "pa'ss", "pa/ss:x", "p@ss"):
-        said = redact_urls(f"failed: https://user:{odd}@host/v1?key=k end")
-        assert said == "failed: https://host/v1 end", odd
-    # A token with a slash in it, alone (so an @ after the first / is taken for one's end).
-    assert redact_urls("at https://tok/en@host/v1") == "at https://host/v1"
-    # No further than the URL: the next URL, a line's end, a word after a URL with no password.
-    assert (
-        redact_urls("https://a:b c@h1/x then https://d:e@h2/y") == "https://h1/x then https://h2/y"
-    )
-    for kept in (
-        "write to admin@example.com",
-        "at https://h1/x, write to admin@example.com",
-        "at https://h1/x\nwrite to admin@example.com",
-    ):
-        assert redact_urls(kept) == kept
+# What `redact_urls` hides of an address: its user name and password, whatever they hold.
+HIDDEN = [
+    *[
+        (f"failed: https://user:{odd}@host/v1?key=k end", "failed: https://host/v1 end")
+        for odd in ('pa"ss', "pa ss", "pa'ss", "pa/ss:x", "p@ss", "1234", "/pass", "pa?ss")
+    ],
+    ("failed: https://:pass@host/v1 end", "failed: https://host/v1 end"),
+    ("at https://tok/en@host/v1", "at https://host/v1"),  # (a token with a slash, alone)
+    ("https://a:b c@h1/x then https://d:e@h2/y", "https://h1/x then https://h2/y"),
+    ("https://user:p@ss@host:8443/v1?key=k", "https://host:8443/v1"),
+    ("https://user@host:8080/v1 for a@b.c", "https://host:8080/v1 for a@b.c"),
+    (
+        "https://user:pw@host/v1 failed, write admin@example.com",
+        "https://host/v1 failed, write admin@example.com",
+    ),
+    ("https://h/x?to=a@b.c", "https://h/x"),
+]
+# And what it keeps: the host as it is, a port, an e-mail address after it, the next line.
+KEPT = [
+    "write to admin@example.com",
+    "at https://h1/x, write to admin@example.com",
+    "at https://h1/x\nwrite to admin@example.com",
+    "https://localhost:8080/v1 failed for a@b.c",
+    "https://h1:8080/v1 mail admin@example.com",
+    "http://127.0.0.1:11434/api",
+    "http://127.0.0.1:11434/api: refused (a@b.c)",
+    "https://h/@scope/pkg",
+    "http://[::1]:8080/v1",
+    "http://[::1]:8080/v1 failed, ask a@b.c",
+    "https://host/v1: refused, ask admin@corp.com",
+    "'https://h1/x'a@b.c",
+]
+
+
+@pytest.mark.parametrize(("said", "shown"), [*HIDDEN, *((one, one) for one in KEPT)])
+def test_an_address_in_an_error_loses_its_user_name_and_password_whole_and_nothing_else(
+    said, shown
+):
+    assert redact_urls(said) == shown
+
+
+def test_an_address_shown_by_itself_loses_a_token_with_a_slash_too():
+    assert safe_url("https://tok/en@host/v1") == "https://host/v1"
+    assert safe_url("https://user:pa'ss@host:8443/v1?key=k") == "https://host:8443/v1"
 
 
 def test_reading_a_long_error_for_urls_takes_no_time(tmp_path):
