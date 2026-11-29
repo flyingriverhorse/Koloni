@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, projectSettings, rail, shot } from './helpers'
+import { OWN, openFreshConversation, appSettings, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -38,7 +38,7 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   const { spent } = await (await request.get('/api/budget')).json()
   expect(spent).toBeGreaterThan(0)
 
-  const settings = await projectSettings(page, /^Limits and money/)
+  const settings = await appSettings(page, 'Limits and money')
   await settings.getByLabel('Monthly budget').fill((spent / 0.85).toFixed(6))
   await settings.getByRole('button', { name: 'Save' }).click()
   const pill = page.getByRole('banner').getByRole('button', { name: /^Budget (over · )?\d+%$/ })
@@ -50,8 +50,10 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
 
   await pill.click()
-  // (all of KOLONİ's: shown with All projects - never as one project's share)
-  await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
+  // (all of KOLONİ's: the pill opens Usage on All projects - never shown as one project's share)
+  await expect(
+    page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects', pressed: true }),
+  ).toBeVisible()
   const section = page.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })
   await expect(section.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
   await expect(section.getByText(/USD/)).toBeVisible()

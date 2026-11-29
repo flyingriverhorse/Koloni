@@ -129,6 +129,9 @@ const APP_DEFAULTS = {
   // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
   // those chats; its own turns it on.)
   full_auto_judge: false,
+  // (as the app starts: 109 and 35 change them)
+  judge_risky: 'refuse',
+  hide_secrets: true,
 }
 
 /**
@@ -167,8 +170,8 @@ export async function openFreshConversation(page: Page, { leadWrites = true } = 
   return id
 }
 
-/** The app's settings put back as every spec starts with them (`APP_DEFAULTS`), the Lead writing itself: for a spec that
- *  changed one and opens no fresh chat after it (`test.afterEach`) - they outlive the spec, where a project's did not. */
+/** The app's settings put back as every spec starts with them (`APP_DEFAULTS`), the Lead writing itself: by each spec
+ *  that changes one (`test.afterAll`, or `afterEach`) - they outlive the spec, where a project's did not. */
 export async function putAppBack(request: APIRequestContext) {
   const back = await request.patch('/api/settings', { data: { ...APP_DEFAULTS, lead_work: 'itself' }, headers: OWN })
   expect(back.ok(), await back.text()).toBe(true)
@@ -222,18 +225,6 @@ export async function steps(chat: Locator) {
   for (const summary of await chat.locator('details.turn-steps:not([open]) > summary').all()) await summary.click()
 }
 
-/**
- * Opens More under the message box, where it is not open (slice 38b): the
- * sub-agents and what runs without asking are in it.
- */
-/** Settings › The app at one of the sections that were This project's until 0.1.11 (When the work is done, Limits and
- *  money, Memory and web, Notifications - the app's now), opened from ⚙ on the rail: its form. ⚙ again closes it. */
-export async function projectSettings(page: Page, section: RegExp = /^When the work is done/) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('navigation', { name: 'Settings levels' }).getByRole('button', { name: section }).click()
-  return page.getByRole('form', { name: section })
-}
-
 /** The open chat's Project page (0.1.11), opened from the folder button's panel: its form. Its ✕ or ⚙ closes it. */
 export async function projectPage(page: Page) {
   await page.getByRole('button', { name: /^Folder: / }).click()
@@ -250,7 +241,8 @@ export async function voiceSettings(page: Page) {
   return page.getByRole('region', { name: 'Voice' })
 }
 
-/** Settings › The app at a section, opened from ⚙ on the rail; what it shows. */
+/** Settings › The app at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form (0.1.11:
+ *  the four that were This project's - When the work is done to Notifications - are among them). ⚙ again closes it. */
 export async function appSettings(
   page: Page,
   section:
@@ -274,17 +266,19 @@ export async function appSettings(
   return page.locator('.settings-panel:not([hidden]) .role-editor > :not([hidden])')
 }
 
-/** A section of Settings saved (`form` its name; left out, the one shown), and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page, form?: string) {
-  const settings = form
-    ? page.getByRole('form', { name: form })
-    : page.getByRole('region', { name: 'Settings' }).getByRole('form')
+/** A section of Settings › The app saved (`form` its name), and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page, form: string) {
+  const settings = page.getByRole('form', { name: form })
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await expect(settings).toHaveCount(0)
 }
 
+/**
+ * Opens More under the message box, where it is not open (slice 38b): the
+ * sub-agents and what runs without asking are in it.
+ */
 export async function more(page: Page) {
   const button = page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'More', exact: true })
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()

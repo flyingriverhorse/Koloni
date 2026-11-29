@@ -1,8 +1,11 @@
 import { existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, settled, shot, setProject } from './helpers'
+import { OWN, contrasts, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // Slice 84b-2: a chat team runs its recipe. In Manual, Web app with a one-step recipe: the Lead opens the step's Coder,
 // whose work waits in the recipe's copy; on the canvas the team's frame (its step strip) and "Ready for you" meet,

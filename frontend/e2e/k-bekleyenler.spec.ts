@@ -2,8 +2,11 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot, setProject } from './helpers'
+import { OWN, contrasts, openFreshConversation, shot, setProject, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-bekleyenler, tek-ev §1: everything that waits for you is on Ready for you - the chat's line over it opens its
 // panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question, a decision (a command), then the recipe's copy ready

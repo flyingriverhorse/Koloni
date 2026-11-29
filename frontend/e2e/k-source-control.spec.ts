@@ -3,8 +3,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, level, LINK, OWN } from './helpers'
+import { contrasts, level, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

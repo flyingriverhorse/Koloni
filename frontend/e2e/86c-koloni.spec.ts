@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, contrasts, openFreshConversation, projectPage, projectSettings, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, projectPage, appSettings, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const KOLONI = path.join(PROJECT_DIR, '.koloni')
@@ -24,7 +24,7 @@ test('the search order is the app’s: saved in Settings, never into .koloni/, a
   request,
 }) => {
   await openFreshConversation(page)
-  const settings = await projectSettings(page, /^Memory and web/)
+  const settings = await appSettings(page, 'Memory and web')
   await settings.getByLabel('Otherwise search with').selectOption('cli')
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
@@ -34,6 +34,9 @@ test('the search order is the app’s: saved in Settings, never into .koloni/, a
   // A folder that says otherwise (from another machine, or before 0.1.11): not read, not asked about, left as it is.
   mkdirSync(KOLONI, { recursive: true })
   writeFileSync(path.join(KOLONI, 'settings.json'), '{"search_order": "builtin"}')
+  // (the folder read anew, with its file)
+  await page.reload()
+  await page.getByLabel('Message', { exact: true }).waitFor()
   const form = await projectPage(page)
   await expect(form).toBeVisible()
   await expect(page.getByText(/^This folder’s settings ask to/)).toHaveCount(0)

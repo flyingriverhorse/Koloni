@@ -1,12 +1,8 @@
 import { expect, test, type Page } from './fixtures'
-import {
-  openFreshConversation,
-  openAgentFold,
-  projectSettings,
-  saveSettings,
-  windowFromPanel,
-  appSettings,
-} from './helpers'
+import { openFreshConversation, openAgentFold, saveSettings, windowFromPanel, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 async function ask(page: Page, text: string) {
   await page.getByLabel('Message', { exact: true }).fill(text)

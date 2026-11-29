@@ -3,7 +3,10 @@
 // the code file to a Coder by its name, and the canvas puts both files beside the request, the
 // code file dashed to the Coder - a click opens what was attached. In both themes.
 import { expect, test, type Page } from './fixtures'
-import { clickCanvas, contrasts, OWN, openFreshConversation, settled, shot, setProject } from './helpers'
+import { clickCanvas, contrasts, OWN, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 1400 } })
 

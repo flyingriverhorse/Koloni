@@ -1,9 +1,9 @@
-// Full auto's judge (0.1.9) in the browser: the Judge model chosen in Settings › The app › Agents, the project's switch
+// Full auto's judge (0.1.9) in the browser: the Judge model chosen in Settings › The app › Agents, the app's switch
 // turned on in the level menu - a command the list does not stop is first sent to the stand-in judge, which finds one
 // with JUDGE-RISKY risky: as a project comes it is refused with no card, its row and Decided for you say why, and the
-// agent goes on; with Ask me chosen in Settings › This project it waits on a card that says so, with no Always run and
-// the box to keep its line. With the switch turned off, the same command runs with no card. Nothing leaves the machine:
-// the fake model is the judge.
+// agent goes on; with Ask me chosen in Settings › The app › When you’re asked it waits on a card that says so, with no
+// Always run and the box to keep its line. With the switch turned off, the same command runs with no card. Nothing
+// leaves the machine: the fake model is the judge.
 import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -15,7 +15,6 @@ import {
   level,
   OWN,
   openFreshConversation,
-  projectSettings,
   rail,
   saveSettings,
   setProject,

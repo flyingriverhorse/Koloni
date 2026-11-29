@@ -2,7 +2,10 @@
 // the turn at work and is off while none is; /coder hands the task to the Lead for a Coder,
 // whose sub-agent is still asked for as before; the menu and the chip read at 4.5 in both themes.
 import { expect, test, type Locator } from './fixtures'
-import { contrasts, openFreshConversation, shot, projectSettings, saveSettings, appSettings } from './helpers'
+import { contrasts, openFreshConversation, shot, saveSettings, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

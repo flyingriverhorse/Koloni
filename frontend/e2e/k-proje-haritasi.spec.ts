@@ -1,4 +1,4 @@
-// K-buyuk-proje, first slice, in the browser: Project settings → Project map lists the folder's parts found by their
+// K-buyuk-proje, first slice, in the browser: the Project page's Project map lists the folder's parts found by their
 // files, with a guessed test command; a test command typed in place is saved with Enter and stays after Refresh.
 // Both themes read at 4.5. The parts are made for this spec and removed again, with the command it saved.
 import { rmSync, writeFileSync, mkdirSync } from 'node:fs'

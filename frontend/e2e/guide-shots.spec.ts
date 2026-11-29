@@ -9,15 +9,18 @@ import {
   e2eProject,
   level,
   openFreshConversation,
-  projectSettings,
   rail,
   say,
   setProject,
   settled,
   story,
   todo,
+  putAppBack,
 } from './helpers'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
 // at 1280×800 (the Away panel at 1280×900) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
@@ -900,7 +903,7 @@ test.describe('proven finish (0.1.6)', () => {
     // The app › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
     // rounds, Then a stronger model (Check by kind of work is under its More, below; Found by KOLONİ is the Project
     // page's since 0.1.11).
-    const settings = await projectSettings(page, /^When the work is done/)
+    const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
     await expect(settings.getByLabel('Fix rounds')).toBeVisible()
     await picture(page, 'settings-checks')
