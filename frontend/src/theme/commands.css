@@ -6314,7 +6314,13 @@ fieldset.choice > label .choice-note,
   padding: 24px 32px;
 }
 
+/* A long folder path wraps under the title at a narrow window instead of shrinking to a letter-wide column. */
+.project-page .settings-head {
+  flex-wrap: wrap;
+}
+
 .project-page .settings-order {
+  flex: 1 1 12rem;
   overflow-wrap: anywhere;
 }
 
