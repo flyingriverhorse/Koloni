@@ -159,9 +159,9 @@ def left_out_file(name: str) -> bool:
 
 
 def one_case(rel: str) -> str:
-    """A path as NTFS compares it, or wider: upper-cased, then case-folded.
-    So "ı" and "i" both become "I", and names that could be one file on NTFS give the same
-    result."""
+    """A path as NTFS compares it, or wider: upper-cased first, then case-folded.
+    So "ı" and "i" (both "I" in upper case) come out alike, and names that could be one file on
+    NTFS give the same result."""
     return rel.upper().casefold()
 
 
@@ -344,8 +344,8 @@ def needs(text: str) -> dict[str, list[str]]:
 
 def lacking(found: dict[str, list[str]], tools: set[str], mcp: set[str]) -> list[str]:
     """What of `needs` an agent with these tools and MCP servers does not have.
-    It lists each group of which the agent has no tool, and each MCP server it has not (`MCP
-    server <name>`)."""
+    It lists each group of which the agent has no tool, and each MCP server it has not, as "MCP
+    server <name>"."""
     return [group for group in found["groups"] if not tools & set(GROUPS[group])] + [
         f"MCP server {server}" for server in found["mcp"] if server not in mcp
     ]

@@ -755,13 +755,13 @@ class Copy:
     def ends_kept(
         self, path: str, before: str | None, after: str | None, rows: Sequence
     ) -> tuple[str | None, str | None]:
-        """The project's text of a file and this branch copy's, as (before, after).
-        The copy's text (`after`), and its agent's records of it (`rows`, their after-texts), are
-        turned to the project's own line ends where the two hold one kind each and not the same,
-        and git stores the copy's text so turned as it is (`_stored_alike`: a worktree checked
-        out with `core.autocrlf=true`). So Take in never turns a whole file's line ends, nor
-        undoes an agent's own change of them where git records one. They are returned as they are
-        for a plain copy, made byte for byte, or a mixed file."""
+        """The project's text of a file (`before`) and this branch copy's (`after`), as a pair.
+        The copy's text, and its agent's records of it (`rows`, their after-texts), are turned to
+        the project's own line ends where the two hold one kind each and not the same, and git
+        stores the copy's text so turned as it is (`_stored_alike`: a worktree checked out with
+        `core.autocrlf=true`). So Take in never turns a whole file's line ends, nor undoes an
+        agent's own change of them where git records one. They are returned as they are for a
+        plain copy, made byte for byte, or a mixed file."""
         to, was = (_ends(before), _ends(after)) if self.branch else (None, None)
         if to is None or was is None or to == was:
             return before, after
@@ -1430,7 +1430,7 @@ def remove(runtime_root: Path, name: str) -> None:
 
 
 def _remove(copy: Path) -> None:
-    """Delete one copy's folder: its links first, as links; a link itself is removed as one."""
+    """Delete a copy's folder, its links first, as links; ValueError if its parent is a link."""
     held = copy.parent
     if _is_link(held):
         raise ValueError(f"{held} is a link: nothing is deleted through it")
@@ -1451,7 +1451,7 @@ def unlink(runtime_root: Path, name: str) -> None:
 
 
 def relink(copy: Copy) -> None:
-    """Give a kept copy back to its agent its links, which `unlink` took away.
+    """Make the links `unlink` took away again, for a kept copy given back to its agent.
     A place something else holds now is left as it is."""
     for path, target in copy.links.items():
         if not os.path.lexists(copy.root / path):

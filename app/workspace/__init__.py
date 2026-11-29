@@ -741,8 +741,8 @@ class Workspace:
         """KOLONİ's own places the project holds, as (compared path, why, path in the project).
         `_kept_out` lets a project hold them: the Desktop holding KOLONİ. A place the project is
         in itself (its e2e project, a working copy) is not listed. Each is compared as `_cased`,
-        with its path in the project in its own case: on macOS a search told to leave it out (`rg
-        -g '!name'`) matches case by case. (By parts, not letters: casefold makes "İ" two.)
+        with its path in the project in its own case: on macOS a search told to leave it out
+        (`rg -g '!name'`) matches case by case. (By parts, not letters: casefold makes "İ" two.)
         shortcut: "its own case" is the case KOLONİ's own path was given in (REPO_ROOT, the
         runtime root), not always the disk's; read the name off the disk if one is seen started
         from a path in another case."""

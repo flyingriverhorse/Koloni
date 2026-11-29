@@ -192,7 +192,8 @@ def write(
 
 
 def read(root: str, rel: str) -> str:
-    """A file of the shared folder, as the Files window reads one; Refused (422) if not text."""
+    """A file of the shared folder, as the Files window reads one.
+    Refused (422) if it is not text, or too large to read."""
     found = project_files.text_of(root, f"{PLACE}/{rel}")
     if found["text"] is None:
         raise Refused(422, f"{rel} is not text, or too large to read")

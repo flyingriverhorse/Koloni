@@ -184,9 +184,10 @@ def not_startable(argv: list[str]) -> str | None:
     On Windows an argument from a drive's own folder (`D:proj\\server.js`, or a NAME=value's
     value) is refused: the server would run the file on that drive's root, which `in_project`
     does not pin. A program that is a .cmd or .bat file is refused when a character the Windows
-    command interpreter would act on (`CMD_ACTS_ON`: % ! ^ & | < >) is in its path or in an
-    argument, or when its command line is too long for one on Windows (`MAX_SHIM_LINE`): the
-    interpreter runs it, reads the whole line itself first, and would act on some characters."""
+    command interpreter would act on (`CMD_ACTS_ON`: % ! ^ & | < > and line breaks) is in its
+    path or in an argument, or when its command line is too long for one on Windows
+    (`MAX_SHIM_LINE`): the interpreter runs it, reads the whole line itself first, and would act
+    on some characters."""
     if sys.platform == "win32" and any(
         DRIVE_RELATIVE.match(part)
         or (named := NAMED.fullmatch(part))

@@ -283,9 +283,9 @@ def _pdf_text(data: bytes, limits: dict | None = None) -> tuple[str, str]:
 
 def read(data: bytes, name: str) -> tuple[str, str, str, str | None]:
     """A file as KOLONİ keeps it: its kind, media type, what to say of it, and its text.
-    The text is None where none goes to a model: for a program or script, and for a secret file
-    (by its name, `secret_name`: what it holds is never sent unasked). A text that cannot be read
-    is told in the summary."""
+    The text is None where none goes to a model: for a program or script, for a secret file (by
+    its name, `secret_name`: what it holds is never sent unasked), for an image, a video, a photo
+    or file KOLONİ cannot read, and for a text that could not be read (the summary says so)."""
     kind, mime = kind_of(data, name)
     if kind == "executable":
         return kind, mime, "a program or script: only its name and size are kept", None

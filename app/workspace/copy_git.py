@@ -58,12 +58,13 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
     would fail in a copy (measured), and what such a repository's config could run (hooks,
     fsmonitor) is off here. In a ☾ Away job's worktree (`no_push`) there is also no push
     (`NO_PUSH`) and no prompt for a login. shortcut: that is no wall - measured with git 2.53, a
-    script of the job's own pushes all the same with `git send-pack`, its own `-c
-    url.<x>.pushInsteadOf=...`, a `remote.origin.pushurl` it sets first, or this environment
+    script of the job's own pushes all the same with `git send-pack`, its own
+    `-c url.<x>.pushInsteadOf=...`, a `remote.origin.pushurl` it sets first, or this environment
     replaced (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`); so does a pushurl or a longer
     pushInsteadOf of the user's. Each such line the agent types itself is refused or asked on a
-    card; what a script it runs does is not read. Another check says in the morning what moved
-    outside the branch, and the morning's push checks origin itself."""
+    card; what a script it runs does is not read. Another check (`app.nights.away_branch.moved`)
+    says in the morning what moved outside the branch, and the morning's push checks origin
+    itself."""
     # shortcut: an empty core.hooksPath stops the hooks git finds in a folder, not hooks set in its
     # config (`hook.<name>.command` / `.event`: git 2.53 ran none, probed 21 Nov); turn those off
     # here too once a git that runs them is seen.
