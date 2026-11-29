@@ -132,7 +132,7 @@ sight. **Named by the Orchestrator**, **Measure command** and **How a team's fin
 
 #### After a turn that changed code { #checks-and-git }
 
-![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model](images/settings-checks.png)
+![Settings, This project, When the work is done: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model - taken before 0.1.11, when these were under This project; they are under The app now](images/settings-checks.png)
 
 **Check by kind of work** is its row under **More**.
 

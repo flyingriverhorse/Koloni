@@ -69,14 +69,14 @@ None deletes anything of yours: 0200 and 0202 move thirty-two settings from each
   - of the limits - Stop the work on a message over this many tokens, A discussion's tokens, Agents at the same
     time, Sub-agent levels, Sub-agents per request -, the smallest any project had set; where none had set one,
     none (the sub-agent limits: 2, 2 and 6). A token limit of 0 counted as none, as it held nothing back. A limit
-    the page could not have saved - below 1, or with a fraction, written into the database by hand - holds back at
-    least as much as it did: below 1 it is 1, a fraction is rounded down.
+    the page could not have saved - below 1, or with a fraction, written into the database by hand - holds back as
+    much as the app can now say: below 1 it is 1, a fraction is rounded down.
   - **Monthly budget** and **At most this many agents at work** count all of KOLONİ now - every project and every
     chat with no folder together -, so the upgrade **added up** what your projects had set: budgets of 25 and 10
     are 35 for all of KOLONİ (agents: at most 1000). This is not stricter for everyone: one project may now spend
     the whole 35, where before it stopped at its own 10; and a project that had **no** budget or agent limit before,
     and every chat with no folder, now count toward the sum and are held by it. Where no project had set one there
-    is none. A budget of 0 counted as none, as it held nothing back (an agent limit of 0 too). The desktop's 80%
+    is none. A budget of 0 counted as none, as it held nothing back (an agent limit of 0 too); the one exception: a hand-set budget of 0 or less used to cap a ☾ Away night's money at nothing, and is no budget now (the page could never save such a value). The desktop's 80%
     notice comes once more this month, of the new sum. If the sum is more than you want KOLONİ to spend, lower it in
     Settings › The app › Limits and money.
   - **Prices in more than one currency.** The budgets were added up as numbers, whatever currency each project's
@@ -85,7 +85,7 @@ None deletes anything of yours: 0200 and 0202 move thirty-two settings from each
     against 35, never added together. Over it in any one currency, a new message asks before its work starts; the
     80% notice, the top bar's pill and Usage go by the currency nearest the budget, and say that each is held on its
     own. Before 0.1.11 a project whose month was spent in more than one currency was not held by its budget at all.
-    If one number is too much in one of your currencies, lower the budget, or price your models in one currency
+    Where any price of your own is not in USD, work on a model at the catalogue's (USD) price is counted as work with no price, so the budget does not hold it (Usage shows it as "ran on a model with no price"): give those models a price of your own if you want them held. If one number is too much in one of your currencies, lower the budget, or price your models in one currency
     (Usage › Prices).
   - of a preference - Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Note what the
     work found, the search address, Otherwise search with, desktop notifications and the day's summary time - the

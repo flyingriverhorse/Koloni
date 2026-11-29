@@ -5,7 +5,7 @@
 Open **Usage** on the left rail. Choose a period - **Today**, **7 days**, **This month**, **30 days** or
 **All** - and **This project** or **All projects**. **This month** is the calendar month, as the budget counts it.
 
-![The Usage page for this project this month: the summary sentence and its boxes, this month's budget as ten cells, the last 30 days in one strip, the table by provider and model and the chats that spent most](../images/usage.png)
+![The Usage page for this project this month: the summary sentence and its boxes, this month's budget as ten cells, the last 30 days in one strip, the table by provider and model and the chats that spent most - taken before 0.1.11; the budget shows under All projects now](../images/usage.png)
 
 *The Usage page, counted from the record: no model is asked.*
 
@@ -96,7 +96,7 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
 - Work on a model with no price is not counted.
 - If your prices are in more than one currency, the budget is held for each currency on its own (KOLONİ knows no
   exchange rate, and never adds one to another): over it in any one, a new message asks. The top bar's pill, the
-  80% note and Usage go by the currency nearest the budget, and say that each is held on its own.
+  80% note and Usage go by the currency nearest the budget, and say that each is held on its own. Where any price of your own is not in USD, work on a model at the catalogue's (USD) price counts as work with no price and is not held (Usage shows "ran on a model with no price"): give those models a price of your own to have them held.
 
 The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
 days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note open Usage there, on All
