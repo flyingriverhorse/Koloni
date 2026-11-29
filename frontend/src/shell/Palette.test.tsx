@@ -305,6 +305,7 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
   for (const [old, now] of [
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
+    ['commands and secrets', 'When you’re asked › Commands and secrets'],
     ['asking and away', 'When you’re asked'],
     ['checks and git', 'When the work is done'],
     ['slash commands', 'How agents work'],
@@ -333,8 +334,14 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   }
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
-  // (0.1.11: what moved onto the Project page is opened there, in Settings' frame)
-  await go('commands and secrets', 'Project › Commands and secrets')
+  // Commands and secrets, both its parts (0.1.11): what stayed, under When you’re asked › More...
+  await go('commands and secrets', 'When you’re asked › Commands and secrets')
+  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
+  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  // ...and, second, what moved onto the Project page, opened there in Settings' frame.
+  await userEvent.keyboard('{Control>}k{/Control}')
+  await userEvent.type(within(palette()!).getByRole('combobox'), 'commands and secrets')
+  await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
   expect(screen.getByLabelText(/^This machine/)).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
@@ -359,7 +366,24 @@ test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Sett
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
+})
+
+test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings on its first section', async () => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const go = async (words: string) => {
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await userEvent.click(within(palette()!).getAllByRole('option')[0])
+  }
+  await go('limits')
+  await go('project')
+  expect(screen.getByRole('region', { name: /^Project · / })).toBeVisible()
+  await go('settings')
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 
 test('“Search in messages” opens the memory’s search with the words, and searches them', async () => {

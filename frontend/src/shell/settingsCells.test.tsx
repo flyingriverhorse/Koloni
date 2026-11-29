@@ -179,10 +179,14 @@ test('the rarely changed settings are under a section’s More - a button that s
 
 test('a place named before 0.1.10 lands in the section that holds it now, with what it named open', async () => {
   vi.spyOn(api, 'get').mockImplementation(async () => [] as never)
-  // (0.1.11: Runs without asking, Commands and secrets and New chats start with are the Project page's places)
+  // (0.1.11: Runs without asking, New chats start with and where commands run are the Project page's places)
   const { rerender } = render(<ProjectSettings {...base} picked={{ section: 'own-commands', n: 2 }} onSave={vi.fn()} />)
   expect(screen.getByRole('button', { name: /^How agents work/ })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
+  // (what stayed of Commands and secrets: When you’re asked › More, open)
+  rerender(<ProjectSettings {...base} picked={{ section: 'commands', n: 3 }} onSave={vi.fn()} />)
+  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
   rerender(<ProjectSettings {...base} picked={{ section: 'more-limits', n: 4 }} onSave={vi.fn()} />)
   expect(screen.getByLabelText('Continue gives this many more steps')).toBeVisible()
   vi.restoreAllMocks()

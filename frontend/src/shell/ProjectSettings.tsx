@@ -103,6 +103,8 @@ interface Props {
   levels?: (sections: ReactNode) => ReactNode
   /** The app's step limit, from Limits and money. */
   toApp?: () => void
+  /** What the Project page's "Use them" took, each time with a new count: the fields here it set show it. */
+  taken?: { now: Project; n: number }
 }
 
 /** "Answer in"'s short list; any other language is typed. Auto: the agents answer in the language you write in. */
@@ -126,10 +128,11 @@ export const SECTIONS: [Section, string][] = [
 /**
  * The sections before 0.1.10 and what was folded into one now: the section that holds it, and what opens there - its
  * More. A link, Ctrl+K and the old names still find them. (0.1.11: New chats start with, Runs without asking and
- * Commands and secrets are places of the Project page: `PAGE_PLACES`.)
+ * where commands run are places of the Project page: `PAGE_PLACES`; what is left of Commands and secrets is here.)
  */
 const MOVED = {
   'own-commands': ['agents', 'more', 'Slash commands'],
+  commands: ['asking', 'more', 'Commands and secrets'],
   'more-limits': ['limits', 'more', ''],
 } as const satisfies Record<string, [Section, AskedFor['what'], string]>
 
@@ -139,7 +142,7 @@ export type ProjectPlace = Section | keyof typeof MOVED
 /** A section's names before 0.1.10, which Ctrl+K still finds it by. */
 export const OLD_NAMES: Partial<Record<Section, string[]>> = {
   agents: ['Agents', MOVED['own-commands'][2]],
-  asking: ['Asking and away'],
+  asking: ['Asking and away', MOVED.commands[2]],
   checks: ['Checks and git'],
 }
 
@@ -175,6 +178,7 @@ export function ProjectSettings({
   spend = null,
   levels = alone,
   toApp,
+  taken,
 }: Props) {
   const [first, firstOpening] = picked ? opened(picked) : (['agents', undefined] as const)
   const [section, setSection] = useState<Section>(first)
@@ -198,6 +202,7 @@ export function ProjectSettings({
     memory: useMemoryWeb(project),
     notifications: useNotifications(project, desktopAvailable),
   }
+  useTaken(taken, parts.memory.take)
   const shown = parts[section]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ section: Section; text: string } | null>(null)
@@ -210,9 +215,8 @@ export function ProjectSettings({
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    // Their own controls save; Enter in their fields sends nothing.
     // (Nothing changed: an Enter in a field sends nothing.)
-    if (shown.own || !shown.changed) return
+    if (!shown.changed) return
     // (Another section may be chosen while this one is saved: what comes back stays with this one.)
     const saving = section
     setBusy(true)
@@ -258,16 +262,24 @@ export function ProjectSettings({
             {error.text}
           </div>
         )}
-        {!shown.own && (
-          <SaveBar
-            changed={shown.changed}
-            valid={shown.valid}
-            busy={busy}
-            said={changes(project, shown.patch)}
-            saved={savedSaid(savedSection === section && !shown.changed, keptBefore, koloni)}
-          />
-        )}
+        <SaveBar
+          changed={shown.changed}
+          valid={shown.valid}
+          busy={busy}
+          said={changes(project, shown.patch)}
+          saved={savedSaid(savedSection === section && !shown.changed, keptBefore, koloni)}
+        />
       </div>
     </form>
   )
+}
+
+/** What the Project page's "Use them" took, each time with a new count (Settings keeps both mounted): `take` shows it -
+ *  Memory and web's search order, so that a Save here does not send the one it had before back. */
+function useTaken(taken: Props['taken'], take: Part['take']) {
+  const [took, setTook] = useState(taken?.n)
+  if (taken && taken.n !== took) {
+    setTook(taken.n)
+    take?.(taken.now)
+  }
 }

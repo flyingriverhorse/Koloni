@@ -18,12 +18,13 @@ const same = (a: FolderRow[], b: FolderRow[]) =>
 /**
  * The Project page › New chats here start with (0.1.11; Settings › This project › How agents work before): the teams
  * and the other folders a new chat of it starts with. A chat sets its own teams and folders; "Use for new chats" and
- * "Keep for this project" there put them here too.
+ * "Keep for this project" there put them here too - while the page is open: what is shown follows them where it was
+ * not changed here, so that the page's one Save does not send the lists it had before back.
  */
 export function useNewChats(project: Project) {
-  const [mode, setMode] = useState<TeamsMode>(project.teams_mode)
   const kept = rowsOf(project.also_in, project.read_in)
-  const [folders, setFolders] = useState(kept)
+  const [mode, setMode] = useFollowed<TeamsMode>(project.teams_mode, (a, b) => a === b)
+  const [folders, setFolders] = useFollowed(kept, same)
   const patch = {
     // (As a chat's "Use for new chats" sends it: the teams kept only with Manual.)
     ...(mode !== project.teams_mode && { teams_mode: mode, teams: mode === 'manual' ? project.teams : [] }),
@@ -59,6 +60,18 @@ export function useNewChats(project: Project) {
       </Row>
     </>,
   )
+}
+
+/** A value typed over what is saved: while it is not changed here it follows what is saved, changed elsewhere (a chat's
+ *  "Keep for this project"); changed here, it stays as typed - marked, as any change not saved. */
+function useFollowed<T>(saved: T, equal: (a: T, b: T) => boolean) {
+  const [value, setValue] = useState(saved)
+  const [seen, setSeen] = useState(saved)
+  if (!equal(seen, saved)) {
+    setSeen(saved)
+    if (equal(value, seen)) setValue(saved)
+  }
+  return [value, setValue] as const
 }
 
 /** Who picks a new chat's teams; with Manual, the teams a chat kept for it. */

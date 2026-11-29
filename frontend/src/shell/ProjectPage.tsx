@@ -15,13 +15,13 @@ import { folderSaid } from './sections/said'
 import { changes } from './sections/usual'
 
 /**
- * Where a link or Ctrl+K may open the Project page, and the group each brings into sight (null: the top). Named as the
- * places were in Settings › This project before 0.1.11, so that a link to one lands where it is now; `memory-links`
- * is the Memory page's "Also look in…".
+ * Where a link or Ctrl+K may open the Project page, and the group each brings into sight (null: the top). Named, where
+ * they can be, as the places were in Settings › This project before 0.1.11, so that a link to one lands where it is
+ * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here.
  */
 const PLACES = {
   project: null,
-  commands: 'project-commands',
+  'run-on': 'project-commands',
   'new-chats': 'project-new-chats',
   'memory-links': 'project-memory',
   rules: 'project-rules',
@@ -35,7 +35,7 @@ export const isPagePlace = (place: string): place is PagePlace => Object.hasOwn(
  *  its name before. */
 export const PAGE_PLACES: { place: PagePlace; name: string; also?: string[] }[] = [
   { place: 'project', name: 'Project', also: ['This folder'] },
-  { place: 'commands', name: 'Project › Commands and secrets' },
+  { place: 'run-on', name: 'Project › Commands and secrets' },
   { place: 'new-chats', name: 'Project › New chats start with' },
   { place: 'rules', name: 'Project › Runs without asking' },
 ]
@@ -55,6 +55,10 @@ interface Props {
   chat?: { id: string; title: string }
   /** A place asked for, each time with a new count. */
   asked?: { place: PagePlace; n: number }
+  /** What "Use them" took, for Settings, kept beside the page: its fields show it too. */
+  onTaken?: (now: Project) => void
+  /** Kept, but Settings shown (Settings keeps the page as it keeps its levels: what is typed stays). */
+  hidden?: boolean
   onClose: () => void
 }
 
@@ -74,6 +78,8 @@ export function ProjectPage({
   onUseKoloni,
   chat,
   asked,
+  onTaken,
+  hidden,
   onClose,
 }: Props) {
   const commands = useProjectCommands(project, { dockerAvailable, dockerError, shell, shellNote })
@@ -96,7 +102,7 @@ export function ProjectPage({
   }
 
   return (
-    <section className="settings-page project-page" aria-labelledby="project-page-title">
+    <section className="settings-page project-page" aria-labelledby="project-page-title" hidden={hidden}>
       <div className="settings-head">
         <h2 id="project-page-title" ref={title} tabIndex={-1}>
           Project · {project.name}
@@ -109,7 +115,15 @@ export function ProjectPage({
       <div className="project-page-body">
         <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
           <p className="set-said">{folderSaid(koloni)}</p>
-          <FolderNotes project={project} koloni={koloni} onUseKoloni={onUseKoloni} take={now => commands.take?.(now)} />
+          <FolderNotes
+            project={project}
+            koloni={koloni}
+            onUseKoloni={onUseKoloni}
+            take={now => {
+              commands.take?.(now)
+              onTaken?.(now)
+            }}
+          />
           <h3 id="project-commands">Commands</h3>
           {commands.view}
           <h3>Tests and git</h3>
@@ -118,9 +132,8 @@ export function ProjectPage({
           {chats.view}
           <h3 id="project-memory">Memory</h3>
           {memory.view}
-          <div id="project-rules">
-            <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
-          </div>
+          <h3 id="project-rules">Runs without asking</h3>
+          <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
           <FolderRules rules={koloni?.rules} />
           <Legend />
           {saving.error && (
@@ -168,12 +181,12 @@ function useSaving(koloni: Project['koloni'] | undefined, onSave: Props['onSave'
 }
 
 /** A place asked for, each time with a new count: its group brought into sight - and, where the focus was lost with
- *  what asked (Settings' link), the page's title takes it. */
+ *  what asked (Settings' link, hidden with Settings now), the page's title takes it. */
 function useBrought(asked: Props['asked']) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     const at = document.activeElement
-    if (!at || at === document.body) title.current?.focus({ preventScroll: true })
+    if (!at || at === document.body || at.closest('[hidden]')) title.current?.focus({ preventScroll: true })
     const id = asked && PLACES[asked.place]
     // (jsdom has no scrollIntoView.)
     if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'start' })

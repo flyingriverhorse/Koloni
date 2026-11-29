@@ -5992,6 +5992,11 @@ fieldset.choice > label .choice-note,
   min-height: 0;
 }
 
+/* (Settings and the Project page are kept side by side, one of them hidden.) */
+.settings-page[hidden] {
+  display: none;
+}
+
 .settings-head {
   display: flex;
   align-items: center;

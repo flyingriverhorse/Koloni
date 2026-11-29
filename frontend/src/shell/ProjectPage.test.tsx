@@ -90,7 +90,16 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     within(screen.getByRole('form', { name: 'Project page' }))
       .getAllByRole('heading', { level: 3 })
       .map(one => one.textContent),
-  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory'])
+  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
+  // (The rules' own headings come under Runs without asking, not under Memory.)
+  await userEvent.click(screen.getByRole('button', { name: 'Show the rules' }))
+  const outline = within(screen.getByRole('form', { name: 'Project page' }))
+    .getAllByRole('heading')
+    .map(one => `${one.tagName} ${one.textContent}`)
+  expect(
+    outline.slice(outline.indexOf('H3 Runs without asking') + 1, outline.indexOf('H3 Runs without asking') + 3),
+  ).toEqual(['H4 Sites agents open', 'H4 Commands and requests, by chat'])
+  await userEvent.click(screen.getByRole('button', { name: 'Hide the rules' }))
   expect(screen.getByLabelText('Measure command')).toBeInTheDocument()
   expect(screen.getByLabelText('New chats’ teams')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Show the rules' })).toBeInTheDocument()
@@ -571,4 +580,31 @@ test('Forget it is sent while there is something to forget: saved, the bar goes'
   expect(onSave).toHaveBeenCalledWith({ forget_tests_found: true })
   rerender(<ProjectPage {...base} project={{ ...project, tests_found: {} }} onSave={onSave} />)
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
+test('a chat’s “Keep for this project” while the page is open: what was not changed here follows it, and the one Save does not send the old lists back; what was changed here stays, marked', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const shown = () =>
+    within(screen.getByRole('list', { name: 'New chats’ other folders' }))
+      .queryAllByRole('listitem')
+      .map(li => li.textContent)
+  const lib = { ...project, also_in: ['D:/lib'] }
+  const { rerender, unmount } = render(<ProjectPage {...base} project={lib} onSave={onSave} />)
+  // Kept for the project from the folder button (and its teams from a chat): the store's project now has them.
+  const kept = { ...lib, read_in: ['D:/notes'], teams_mode: 'lead' as const }
+  rerender(<ProjectPage {...base} project={kept} onSave={onSave} />)
+  expect(shown()).toEqual(['D:/lib read and write', 'D:/notes read only'])
+  expect(screen.getByLabelText('New chats’ teams')).toHaveValue('lead')
+  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ measure_command: 'python measure.py' })
+  unmount()
+  // Changed here first (a folder taken off): kept as it is, and said as not saved.
+  const again = render(<ProjectPage {...base} project={lib} onSave={onSave} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Remove D:/lib from new chats' }))
+  again.rerender(<ProjectPage {...base} project={kept} onSave={onSave} />)
+  expect(shown()).toEqual([])
+  expect(screen.getAllByRole('status').at(-1)).toHaveTextContent(/not saved: .*Other folders/)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenLastCalledWith({ also_in: [], read_in: [] })
 })

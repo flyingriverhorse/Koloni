@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
@@ -562,17 +562,67 @@ test('the Project page opens from the foot of Settings’ list, in its frame, an
   expect(levels().getByText(/^demo has its own page:/)).toBeVisible()
   await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
   expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  // In place of the levels, never beside them; the focus, left with the link, is on its title.
+  // In place of the levels (kept, hidden); the focus, left on the link hidden with them, is on its title.
   expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Project · demo' })).toHaveFocus()
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
   expect(onClose).toHaveBeenCalled()
-  // Another chat's project, or none (the project deleted): Settings, as it was.
+  // Another chat's project, or none (the project deleted): Settings, as it was - and so when that project is back.
   rerender(<Settings {...base} project={{ ...project, id: 'o', name: 'other' }} onSave={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
   expect(level('This project')).toHaveAttribute('aria-current', 'true')
+  rerender(<Settings {...base} project={project} onSave={vi.fn()} />)
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   rerender(<Settings {...base} project={null} onSave={vi.fn()} />)
   expect(levels().queryByRole('button', { name: 'Project page →' })).toBeNull()
+})
+
+test('what is typed in Settings and on the Project page stays as one is left for the other and back, still not saved', async () => {
+  server()
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const { rerender } = render(<Settings {...base} project={project} onSave={onSave} />)
+  await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
+  await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
+  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  // Back to Settings, as Ctrl+K asks for a section of it: what was typed there is there, marked.
+  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 1 }} onSave={onSave} />)
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.getByLabelText('Stop the work on a message over this many tokens')).toHaveValue('5000')
+  expect(levels().getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
+  // And the Project page again: its own, there too, and its one Save sends it alone.
+  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
+  expect(screen.getAllByRole('status').at(-1)).toHaveTextContent('1 change not saved: Measure command')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ measure_command: 'python measure.py' })
+})
+
+test('“Use them” on the Project page shows in Settings too: the search order taken, and a Save there does not send the old one back', async () => {
+  server()
+  const asking = {
+    ...project,
+    koloni: { ...project.koloni, settings_kept: true, asks: { search_order: 'cli' as const } },
+  }
+  const used = { ...asking, search_order: 'cli' as const, koloni: { ...asking.koloni, asks: {} } }
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const onUseKoloni = vi.fn().mockResolvedValue(used)
+  const { rerender } = render(<Settings {...base} project={asking} onSave={onSave} onUseKoloni={onUseKoloni} />)
+  await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
+  expect(screen.getByLabelText('Otherwise search with')).toHaveValue('builtin')
+  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Use them' }))
+  await act(async () => {}) // (its answer is in)
+  expect(onUseKoloni).toHaveBeenCalledExactlyOnceWith({ search_order: 'cli' })
+  // (The project as the server saved it, as the store has it then; and back to Settings.)
+  rerender(<Settings {...base} project={used} onSave={onSave} onUseKoloni={onUseKoloni} />)
+  rerender(<Settings {...base} project={used} picked={{ section: 'memory', n: 1 }} onSave={onSave} />)
+  expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
+  expect(levels().getByRole('button', { name: /^Memory and web/ })).not.toHaveAccessibleDescription('not saved')
+  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ auto_notes: true })
 })
 
 test('Project › Runs without asking: the project’s sites first, then each chat’s commands by its title, each removed here; the open chat is there even with none', async () => {

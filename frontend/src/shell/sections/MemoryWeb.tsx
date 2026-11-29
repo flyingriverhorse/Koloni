@@ -49,6 +49,7 @@ export function useMemoryWeb(project: Project) {
       {web.view}
       <Legend />
     </>,
+    { take: web.take },
   )
 }
 
@@ -122,6 +123,8 @@ function useWeb(project: Project) {
   return {
     patch,
     now: { search_url: searchUrl, search_order: searchOrder },
+    // (The Project page's "Use them" may set it: Settings shows it, so its Save does not send the old one back.)
+    take: (now: Project) => setSearchOrder(now.search_order),
     view: (
       <>
         <h3>Web search</h3>

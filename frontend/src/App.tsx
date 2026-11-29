@@ -1179,11 +1179,8 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (As ⚙ does: a place asked for before - the Project page too - is not asked again.)
-        go: () => {
-          useApp.setState({ settingsAsked: null })
-          setSettingsOpen(true)
-        },
+        // (Asked for at its first section, as ⚙ opens it: over the Project page too, and never a place asked before.)
+        go: () => useApp.getState().askSettings(project ? 'agents' : 'app-agents'),
       },
       ...conversations.map(c => ({
         kind: 'Conversation',
