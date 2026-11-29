@@ -16,7 +16,7 @@ from app.agent.proof_mixin import PROOF_CALL, TESTS_FAILED_LEAD
 from app.checked import proof
 from app.llm.model_anthropic import to_anthropic
 from app.llm.model_client import StepResult, ToolCallRequest
-from tests.conftest import scaled, set_settings
+from tests.conftest import named, scaled, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status, write
 from tests.test_away_park import parked_rows
@@ -81,8 +81,6 @@ def told(model):
 
 
 PASS = Script(["....\n===== 4 passed in 0.1s =====\n"])
-# S1b: a guess that really ran tests is saved as the project's test command, and says so.
-SAVED = "Saved as this project's test command - change it in Settings"
 # A watched turn's wait where a test lets it run out: seconds, more on a CI runner.
 WAIT = round(scaled(3))
 
@@ -110,11 +108,10 @@ def test_a_turn_that_changed_code_runs_the_tests_and_says_so_under_the_answer(
     lead = next(a["id"] for a in snap["agents"] if a["depth"] == 0)
     assert call["agent_id"] == lead  # (on the Lead's answer, where the user sees it run)
     row = checked(snap)[0]
-    assert {key: row[key] for key in ("kind", "state", "command", "guessed")} == {
+    assert {key: row[key] for key in ("kind", "state", "command")} == {
         "kind": "tests",
         "state": "passed",
         "command": "python check.py",
-        "guessed": False,
     }
     assert row["text"] == "Tests passed: python check.py - 4 passed in 0.1s"
     note = next(m for m in snap["messages"] if m["role"] == "checked")
@@ -198,22 +195,6 @@ def test_a_fix_that_passes_ends_with_one_round_said(make_client, wait_run, proje
     ]
 
 
-def guess(monkeypatch, command="python check.py"):
-    """KOLONİ's guess from the project's files, whatever this machine has."""
-    monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: command)
-
-
-def test_a_guessed_command_is_said_guessed(make_client, wait_run, project_dir, monkeypatch):
-    guess(monkeypatch)
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
-    )
-    cid, run_id = begin(client, project_dir)
-    row = checked(wait_run(client, cid, run_id))[0]
-    assert row["guessed"] is True and row["state"] == "passed"
-    assert row["text"] == "Tests passed: python check.py (guessed) - 4 passed in 0.1s"
-
-
 def test_no_test_command_is_said_plainly(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([])
     client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
@@ -255,15 +236,15 @@ def test_a_turn_that_changed_nothing_gets_no_checked(make_client, wait_run, proj
     assert checked(wait_run(client, cid, run_id)) is None
 
 
-def test_a_guess_at_ask_waits_on_one_card_and_the_next_round_is_not_asked_again(
-    make_client, wait_run, project_dir, monkeypatch
+def test_a_named_line_at_ask_waits_on_one_card_and_the_next_round_is_not_asked_again(
+    make_client, wait_run, project_dir
 ):
-    guess(monkeypatch)
     executor = ScriptedExecutor([failing(), PASS])
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
         executor=executor,
     )
+    named(client, project_dir, "python check.py")
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
@@ -276,9 +257,7 @@ def test_a_guess_at_ask_waits_on_one_card_and_the_next_round_is_not_asked_again(
     )
     snap = wait_run(client, cid, run_id)  # (no second card: it would wait here)
     assert len(executor.started) == 2
-    # (S1b: its first run, failing, really ran tests - saved; the second runs as the project's.)
     assert texts(snap) == [
-        SAVED,
         "Tests passed: python check.py - 4 passed in 0.1s",
         "Sent back to fix: 1 of 2 rounds",
     ]
@@ -591,47 +570,19 @@ def test_an_away_job_checks_its_own_copy(make_client, project_dir):
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "ask"])
-def test_while_away_a_guessed_command_runs_with_no_card(
-    make_client, project_dir, monkeypatch, mode
-):
-    # (The user, 28 Nov: nobody is there to say yes to a guess - KOLONİ runs it itself, at any
-    # level, as at Full auto; the job finishes, never waits on a card for it. It ran tests: saved.)
-    guess(monkeypatch)
-    client, _pid, job = away_job(make_client, project_dir, mode)
-    snap, (rows,) = job_rows(client, job)
-    assert (job["state"], job["asks"]) == ("done", []), job
-    assert [(r["state"], r["guessed"]) for r in rows[:1]] == [("passed", True)], rows
-    assert rows[1]["text"] == SAVED, rows
-    (ran,) = [c for c in snap["commands"] if c["command"] == "python check.py"]
-    assert (ran["status"], ran["exit_code"]) == ("exited", 0), ran
-    assert parked_rows(client) == []  # (its job's checks: `test_proof_away_scenarios`)
-
-
-@pytest.mark.parametrize(("always", "check"), [(False, PASSES), (True, PASSES), (False, FAILS)])
-def test_while_away_a_saved_command_runs_as_the_users_own(make_client, project_dir, always, check):
-    # (The user, 28 Nov: a command KOLONİ saved runs while away at any level, an Always said on its
-    # card or not - its row is the tests' own.)
-    from app.db.models import Project
-
-    def saved(client, pid):
-        with client.app.state.session_factory() as session:
-            session.get(Project, pid).tests_found = {
-                ".": {
-                    "command": "python check.py",
-                    "from": "guess",
-                    "at": "x",
-                    **({"always": True} if always else {}),
-                }
-            }
-            session.commit()
-
-    client, _pid, job = away_job(make_client, project_dir, "ask", check=check, ready=saved)
+@pytest.mark.parametrize("check", [PASSES, FAILS])
+def test_while_away_your_own_command_runs_at_any_level(make_client, project_dir, check):
+    # (The user, 28 Nov: nobody is there for a card - your own command runs while away at Ask
+    # too; its row is the tests' own.)
+    client, _pid, job = away_job(
+        make_client, project_dir, "ask", check=check, check_command="python check.py"
+    )
     snap, (rows,) = job_rows(client, job)
     ran = [c for c in snap["commands"] if c["command"] == "python check.py"]
     state = "passed" if check == PASSES else "failed"
-    assert (rows[0]["state"], rows[0]["guessed"], job["asks"]) == (state, False, []), (rows, job)
+    assert (rows[0]["state"], job["asks"]) == (state, []), (rows, job)
     assert ran and all(one["status"] == "exited" for one in ran), ran
+    assert parked_rows(client) == []  # (its job's checks: `test_proof_away_scenarios`)
 
 
 def test_a_turn_that_fails_before_its_end_says_the_tests_were_not_run(
@@ -708,8 +659,7 @@ def test_an_away_jobs_tests_leave_nothing_of_their_own_in_its_copy(make_client, 
     assert job["files"] == ["hello.py"], job
 
 
-def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp_path, monkeypatch):
-    guess(monkeypatch)  # (the first project's: asked on a card at Auto-edit)
+def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp_path):
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 1\n", "w2"), text("done")],
@@ -718,6 +668,7 @@ def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp
     first, second = tmp_path / "one", tmp_path / "two"
     first.mkdir()
     second.mkdir()
+    named(client, first, "python check.py")  # (the first project's: asked on a card at Auto-edit)
     cid1, run1 = begin(client, first, mode="auto_edit")
     snap = wait_status(client, cid1, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
@@ -752,8 +703,8 @@ def test_a_watched_turn_waits_for_another_run_at_most_its_wait(
 
 
 def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_run, project_dir):
-    # (The user's own `npm test` at the root ran unasked; an agent's new web/package.json is a
-    # guess there, its text the same: asked on its card, never covered by the root's.)
+    # (The user's own `npm test` at the root ran unasked; the Orchestrator named the same text for
+    # the agent's new web/package.json: asked on its card, never covered by the root's.)
     (project_dir / "package.json").write_text(
         json.dumps({"scripts": {"test": "node t.js"}}), encoding="utf-8"
     )
@@ -763,6 +714,7 @@ def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_
         [write("web/package.json", web), write("web/a.js", "x\n", "w2"), text("done")],
         executor=executor,
     )
+    named(client, project_dir, "npm test", "web")
     cid, run_id = begin(client, project_dir, mode="auto_edit", parts={"./": "npm test"})
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
@@ -775,12 +727,7 @@ def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_
         == 200
     )
     rows = checked(wait_run(client, cid, run_id))
-    # (S1b: the web part's guess really ran tests - saved for it, said so.)
-    assert [(row["state"], row["guessed"]) for row in rows] == [
-        ("passed", False),
-        ("passed", True),
-        ("note", False),
-    ]
+    assert [(row["state"], row["command"]) for row in rows] == [("passed", "npm test")] * 2, rows
 
 
 def test_a_watched_turns_run_after_a_wait_gets_only_what_is_left(
@@ -1002,7 +949,7 @@ def test_a_branch_turn_keeps_its_checked_after_the_merge(make_client, wait_run, 
 
 
 def test_a_bugfix_still_failing_after_its_rounds_is_not_sent_round_again(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (R1's loop ran its 2 rounds; with the test still failing it is not taken in at Full auto
     # either - S11, decision 18. The end check reads the last Tester's run - no second run - and
@@ -1017,28 +964,25 @@ def test_a_bugfix_still_failing_after_its_rounds_is_not_sent_round_again(
         scripts,
     )
 
-    guess(monkeypatch, PYTEST)
     executor = ScriptedExecutor([REPRO, FAILED, FAILED, FAILED])  # (R4: its reproduction first)
     client, _model = make_client(
         scripts(ran_tests(), ran_tests(id="k2"), ran_tests(id="k3"), review=False),
         executor=executor,
     )
+    named(client, project_dir, PYTEST)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert row(snap)["status"] == "stopped" and len(executor.started) == 4
     assert proof_calls(snap) == []
     assert texts(snap) == [
-        f"Tests failed: {PYTEST} (guessed) - 1 failed, 3 passed",
-        SAVED,
+        f"Tests failed: {PYTEST} - 1 failed, 3 passed",
         "Still failing after the recipe's fix rounds: you decide (Fix it)",
         "Not taken in: the tests still fail after rounds by fake-model",
     ]
 
 
-def test_a_bugfix_that_passes_is_not_run_again_at_the_end(
-    make_client, wait_run, project_dir, monkeypatch
-):
+def test_a_bugfix_that_passes_is_not_run_again_at_the_end(make_client, wait_run, project_dir):
     # (Its Tester's run of the same command, on what was then taken in, stands: said once.)
     from tests.test_recipe_proof_scenarios import (
         PASSED,
@@ -1050,15 +994,15 @@ def test_a_bugfix_that_passes_is_not_run_again_at_the_end(
         scripts,
     )
 
-    guess(monkeypatch, PYTEST)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])  # (R4: its reproduction first)
     client, _model = make_client(scripts(ran_tests()), executor=executor)
+    named(client, project_dir, PYTEST)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert row(snap)["status"] == "in" and len(executor.started) == 3, executor.started
     assert proof_calls(snap) == []
-    assert texts(snap) == [f"Tests passed: {PYTEST} - run by Tester after the last change", SAVED]
+    assert texts(snap) == [f"Tests passed: {PYTEST} - run by Tester after the last change"]
 
 
 # --- fix round 2 ----------------------------------------------------------------------------
@@ -1094,7 +1038,7 @@ def test_a_read_only_command_after_the_pass_leaves_it_standing(make_client, wait
 
 
 def test_a_command_after_a_bugfix_testers_pass_runs_the_tests_again(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     from tests.test_agent_commands import cmd
     from tests.test_recipe_proof_scenarios import (
@@ -1106,38 +1050,36 @@ def test_a_command_after_a_bugfix_testers_pass_runs_the_tests_again(
         scripts,
     )
 
-    guess(monkeypatch, PYTEST)
     steps = scripts(ran_tests())
     steps["Lead"] = [*steps["Lead"][:-1], cmd("python fmt.py", "kf"), text("done")]
     # (and the Tester's new test at its Take in: its own tests only - 0.1.7)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED, Script(["formatted\n"]), PASSED])
     client, _model = make_client(steps, executor=executor)
+    named(client, project_dir, PYTEST)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (the Debugger's reproduction, the Tester's run, the formatter, KOLONİ's run - k-sira-016:
-    # Ready for you's checks saved the guess the Tester's run stood for; the end's pass, after the
-    # formatter, runs it as the project's - said in that order, as two passes are)
+    # (the Debugger's reproduction, the Tester's run, the formatter, KOLONİ's run: the end's pass,
+    # after the formatter, runs the named command again)
     assert len(executor.started) == 5 and len(proof_calls(snap)) == 1, executor.started
-    assert texts(snap) == [SAVED, f"Tests passed: {PYTEST} - 4 passed"]
+    assert texts(snap) == [f"Tests passed: {PYTEST} - 4 passed"]
 
 
-def test_a_to_do_turn_with_nobody_away_runs_a_guess_as_any_turn(
-    make_client, wait_run, project_dir, monkeypatch
+def test_a_to_do_turn_with_nobody_away_runs_a_named_line_as_any_turn(
+    make_client, wait_run, project_dir
 ):
     # (N3: away is an Away night of the project; a To-do turn the user runs from the screen is not.)
-    guess(monkeypatch)
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    pid = named(client, project_dir, "python check.py")
     set_settings(client, lead_work="itself")
     client.todo_mode = "full_auto"
     client.post(f"/api/projects/{pid}/backlog", json={"title": "greeting"}, headers=OWN)
     cid = run_todo(client, pid)["conversation_id"]
     run_id = client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"]
     row = checked(wait_run(client, cid, run_id))[0]
-    assert (row["state"], row["guessed"]) == ("passed", True), row
+    assert row["state"] == "passed", row
 
 
 # --- re-check of 6b3ec0b: a test tool on a chained line is no exemption -------------------------

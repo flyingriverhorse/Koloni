@@ -91,21 +91,6 @@ def test_a_monorepos_parts_with_their_languages_counts_and_test_guesses(tmp_path
     )
 
 
-def test_a_part_uses_its_own_venv_and_pytest_said_in_its_config(tmp_path):
-    root = _put(
-        tmp_path / "repo",
-        {
-            f".venv/{PYTHON.as_posix()}": "",
-            f"lib/.venv/{PYTHON.as_posix()}": "",
-            "lib/setup.py": "",
-            "lib/setup.cfg": "[tool:pytest]\n",
-            "other/requirements.txt": "",
-        },
-    )
-    parts = {part["path"]: part["guess"] for part in project_map.scan(str(root))["parts"]}
-    assert parts == {"lib/": f"{Path('.venv', PYTHON)} -m pytest", "other/": None}
-
-
 def test_a_single_project_is_one_part_at_its_root_and_no_brief(tmp_path):
     root = _put(
         tmp_path / "one",

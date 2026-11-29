@@ -678,15 +678,16 @@ def test_a_check_of_code_runs_tests(factory, command, code, output, checked):
         assert ledger.ran_check(s, "t", {"make check"}) is checked, command
 
 
-def test_the_test_lines_a_check_of_code_is_held_to(factory, tmp_path):
+def test_the_test_lines_a_check_of_code_is_held_to(factory):
     from app.db.models import FileChange, Project
 
     with factory() as s:
         project = s.get_one(Project, "p")
         assert ledger.test_lines(s, "r", project) is None  # (none known)
-        project.test_commands = {"./": "make check", "web/": ""}
-        project.tests_found = {"api": {"command": "go  test ./..."}}
-        assert ledger.test_lines(s, "r", project) == {"make check", "go test ./..."}
+        project.test_commands = {"./": "make  check", "web/": ""}
+        # (slice 3a: a line the Orchestrator named is none of them - its run counts by its count)
+        project.tests_found = {"api": {"command": "go test ./...", "from": "orchestrator"}}
+        assert ledger.test_lines(s, "r", project) == {"make check"}
         s.add(
             FileChange(
                 run_id="r",
@@ -701,22 +702,6 @@ def test_the_test_lines_a_check_of_code_is_held_to(factory, tmp_path):
         )
         s.commit()
         assert ledger.test_lines(s, "r", project) is None  # (only a document changed)
-        project.test_commands, project.tests_found = {}, {}
-        (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-        s.add(
-            FileChange(
-                run_id="r",
-                agent_id="t",
-                path="calc.py",
-                before_content="a",
-                after_content="b",
-                after_sha="0",
-                kind="edit",
-                status="applied",
-            )
-        )
-        s.commit()
-        assert ledger.test_lines(s, "r", project) == {"python -m pytest -q"}  # (its files name one)
 
 
 def test_a_declined_check_is_named(factory):

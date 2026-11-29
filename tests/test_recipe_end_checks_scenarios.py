@@ -316,20 +316,20 @@ def begin_at(client, project_dir, project, chat, content="fix it"):
 
 
 def test_a_ready_bugfix_checks_its_tests_in_a_project_at_nothing(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # (Its own Checks step, not the project's After a change - as the chat's switch never did.
     # T1: no Tester of its own - KOLONİ runs the tests.)
-    from tests.test_proof_end_scenarios import guess
+    from tests.conftest import named
     from tests.test_recipe_cost_scenarios import THIN, fixed
     from tests.test_recipe_proof_scenarios import PASSED, PYTEST, REPRO, REPRODUCES
 
-    guess(monkeypatch, PYTEST)
     # (and Take in's check of the Debugger's own test - 0.1.7)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
     client, _model = make_client(
         {"Lead": THIN, "Debugger": list(REPRODUCES), "Coder": fixed()}, executor=executor
     )
+    named(client, project_dir, PYTEST)
     backend = former(client, "Backend / API")["Backend / API"]  # (a ready team until 0.1.10)
     cid, run_id = begin_at(
         client,
@@ -345,19 +345,17 @@ def test_a_ready_bugfix_checks_its_tests_in_a_project_at_nothing(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     rows = texts(snap)
-    assert f"Tests passed: {PYTEST} (guessed) - 4 passed" in rows, rows
+    assert f"Tests passed: {PYTEST} - 4 passed" in rows, rows
     assert proof.NOT_CHECKED not in rows
 
 
-def test_fix_rounds_0_with_failing_tests_says_check_only(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (A test command found, not the user's check command: that one would hold Take in first.)
+def test_fix_rounds_0_with_failing_tests_says_check_only(make_client, wait_run, project_dir):
+    # (A test command the Orchestrator named, not the user's check command: that one would hold
+    # Take in first.)
+    from tests.conftest import named
     from tests.fakes import Script
-    from tests.test_proof_end_scenarios import guess
 
     pytest_q = "python -m pytest -q"
-    guess(monkeypatch, pytest_q)
     executor = ScriptedExecutor([Script(["1 failed, 3 passed\n"], exit_code=1)])
     client, model = make_client(
         {
@@ -366,6 +364,7 @@ def test_fix_rounds_0_with_failing_tests_says_check_only(
         },
         executor=executor,
     )
+    named(client, project_dir, pytest_q)
     recipe = made(
         client,
         "Build, check only",

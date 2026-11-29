@@ -17,7 +17,7 @@ from app.db.judge_models import JudgeAllowed
 from app.db.models import AllowedCommand, BacklogTask, Command, OwnRequest
 from app.judge import risk_judge
 from app.llm.model_native import DECLINED_WHY
-from tests.conftest import TERMINAL, scaled
+from tests.conftest import TERMINAL, named, scaled
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -782,8 +782,9 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
     client, _lead, judge, _executor = judging(
         [*steps, cmd(line), text("done")], [said("fine")] * 2, [Script([])] * 2
     )
+    named(client, project_dir, "npm test")
     _, cid, run_id = go(client, project_dir)
-    # (KOLONİ's own check after the change runs too - slice 3a: its guessed `npm test`, over a
+    # (KOLONİ's own check after the change runs too - slice 3a: the named `npm test`, over a
     # package.json an agent wrote, is judged after the agent's line; once a turn for one line)
     snap = wait_run(client, cid, run_id)
     (ran,) = [one for one in snap["commands"] if one["command"] == line]

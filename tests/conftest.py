@@ -76,6 +76,34 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
+def named(client, root, command: str, folder: str = ".") -> str:
+    """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
+    at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):
+    never the user's own. The project's id."""
+    from app.checked import test_found
+    from app.db.models import Project, now
+
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {**project.tests_found, test_found.folder_key(folder): entry}
+        session.commit()
+    return pid
+
+
+def naming(make_client, root, command: str, folder: str = "."):
+    """`make_client` for a helper that makes its own client: each made with `command` named for
+    the project at `root` (`named`)."""
+
+    def make(*args, **more):
+        made = make_client(*args, **more)
+        named(made[0], root, command, folder)
+        return made
+
+    return make
+
+
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)

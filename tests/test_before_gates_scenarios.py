@@ -63,17 +63,17 @@ class ByContent(ScriptedExecutor):
         return ScriptedCommand(failing(ONE) if held else passing(), self, command_id)
 
 
-@pytest.mark.parametrize("found", [False, True], ids=["check_command", "guessed"])
+@pytest.mark.parametrize("found", [False, True], ids=["check_command", "named"])
 def test_fix_it_on_work_held_for_its_tests_excuses_none_of_them_as_failing_before(
-    make_client, wait_run, project_dir, monkeypatch, found
+    make_client, wait_run, project_dir, found
 ):
     # (B3: the old code S7 runs a failure on is the project's - not the kept copy, which holds
     # the held work's own failure: that was never "failing before this turn". The failing line
-    # the project's check command, or one KOLONİ found - which no Take in runs again.)
+    # the project's check command, or one the Orchestrator named - which no Take in runs again.)
+    from tests.conftest import named
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_claim_scenarios import write
     from tests.test_parallel import until
-    from tests.test_proof_end_scenarios import guess
     from tests.test_recipe_run_scenarios import made
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
@@ -93,7 +93,7 @@ def test_fix_it_on_work_held_for_its_tests_excuses_none_of_them_as_failing_befor
     (project_dir / "tests" / "test_a.py").write_text("def test_x(): pass\n", encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     if found:
-        guess(monkeypatch, PYTEST)
+        named(client, project_dir, PYTEST)
     client.patch(
         f"/api/projects/{pid}",
         json={**({} if found else {"check_command": PYTEST}), "fix_rounds": 1},
