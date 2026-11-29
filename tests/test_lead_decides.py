@@ -92,14 +92,10 @@ def until_answered(client, cid):
 # --- the setting ----------------------------------------------------------------------------
 
 
-def test_a_new_chat_lets_the_lead_decide_after_5_minutes_and_the_user_changes_it(
-    client, project_dir
-):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    got = client.get(f"/api/conversations/{cid}").json()["conversation"]
+def test_the_lead_decides_after_5_minutes_until_the_user_changes_it(client):
+    got = client.get("/api/settings").json()
     assert (got["when_away"], got["away_minutes"]) == ("lead", 5)  # (☾ Away, 0158)
-    path = f"/api/conversations/{cid}"
+    path = "/api/settings"
     # (an agent's command against the app's address cannot turn it on)
     assert client.patch(path, json={"when_away": "lead"}).status_code == 403
     for wrong in (
@@ -1104,7 +1100,7 @@ def test_at_night_the_lead_answers_a_question_and_a_delete_the_web_and_a_secret_
     done = ended(client, pid)
     assert [job["state"] for job in done["jobs"]] == ["done", "waits", "waits", "waits"]
     first = client.get(f"/api/conversations/{done['jobs'][0]['conversation_id']}").json()
-    assert first["conversation"]["when_away"] == "lead"  # (as the chat the card was in)
+    assert client.get("/api/settings").json()["when_away"] == "lead"  # (the app's, every chat's)
     assert [(q["answer"], q["lead_why"]) for q in first["questions"]] == [
         ("by date", "The spec says newest first.")
     ]

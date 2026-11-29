@@ -38,7 +38,7 @@ def test_on_by_default_the_lead_cannot_change_files_and_is_told_to_hand_them_on(
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", content="write calc.html")
     snap = wait_run(client, cid, run_id)
-    assert snap["conversation"]["lead_hands_code"] is True
+    assert client.get("/api/settings").json()["lead_work"] == "delegates"
     assert not WRITERS & set(names(model.tool_args[0]))  # the Lead's
     assert TOLD in json.dumps(model.calls[0]).lower()
     assert set(names(model.tool_args[1])) >= WRITERS  # the Coder's: its own
@@ -70,7 +70,7 @@ def test_switched_off_the_lead_works_as_before(make_client, wait_run, project_di
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
     snap = wait_run(client, cid, run_id)
-    assert snap["conversation"]["lead_hands_code"] is False
+    assert client.get("/api/settings").json()["lead_work"] != "delegates"
     assert set(names(model.tool_args[0])) >= WRITERS
     assert TOLD not in json.dumps(model.calls[0]).lower()
     assert [c["path"] for c in snap["file_changes"]] == ["calc.html"]

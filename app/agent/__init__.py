@@ -1155,7 +1155,7 @@ class AgentRunner(
         session_factory,
         bus,
         providers: Providers,
-        executors: Callable[[str, Project], Executor] | None = None,
+        executors: Callable[[str, Project, bool], Executor] | None = None,
     ):
         self.settings = settings
         project_view.RUNTIME = settings.runtime_root  # (not walked for standing files)

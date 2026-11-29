@@ -141,3 +141,54 @@ def test_the_merged_note_is_said_until_seen(client):
     # (a second OK keeps the first time; what was merged stays - going back needs it)
     again = client.post("/api/settings/merged/seen", headers=OWN).json()
     assert (again["merged_seen_at"], again["merged"]) == (seen, {"full_auto_judge": line})
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
+    + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)],
+)
+def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
+    """Refused (422) - never a 200 that wrote nothing - from the app's own page too; and a
+    project's PATCH with one of them changes nothing else either."""
+    before = client.get("/api/settings").json()
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    chat = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    plain = client.post("/api/conversations", headers=OWN).json()["id"]
+    # (`request`: past keyed.py, which sends these where Settings sends them)
+    for url in (
+        f"/api/conversations/{chat}",
+        f"/api/conversations/{plain}",
+        f"/api/projects/{pid}",
+    ):
+        for headers in (OWN, None):
+            sent = client.request("PATCH", url, json={name: value, "title": "t"}, headers=headers)
+            assert sent.status_code == 422 and name in sent.text, (url, sent.text)
+    refused = client.request(
+        "PATCH", f"/api/projects/{pid}", json={name: value, "search_agy": True}, headers=OWN
+    )
+    assert refused.status_code == 422
+    assert client.get(f"/api/projects/{pid}").json()["search_agy"] is False
+    assert client.get(f"/api/conversations/{plain}").json()["conversation"]["title"] != "t"
+    assert client.get("/api/settings").json() == before
+
+
+def test_a_chat_with_no_folder_follows_the_app(make_client):
+    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says, and
+    the Orchestrator answers for the user after the app's minutes (it always waited before)."""
+    from tests.test_agent_writes import wait_status
+    from tests.test_chat_flow import text
+    from tests.test_lead_decides import CODER, held, lead_timers
+
+    client, _model = make_client([CODER, text("never reached")])
+    clock = held(client)
+    app = {"spawn_approval": "always", "when_away": "lead", "away_minutes": 10}
+    assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
+    cid = client.post("/api/conversations", headers=OWN).json()["id"]
+    level = {"permission_mode": "auto_edit"}
+    assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=OWN)
+    # (Always ask: opening the Coder waits for the user - at Auto-edit "Ask when it matters" would not)
+    wait_status(client, cid, "waiting_approval")
+    # (the Orchestrator may answer it once it waited the app's 10 minutes)
+    assert len(lead_timers(client.app.state.runner.call_later, 600.0)) == 1, clock.set

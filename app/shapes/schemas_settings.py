@@ -81,3 +81,16 @@ class AppSettingsPatch(BaseModel):
     )
     hide_secrets: bool | None = None
     canary: bool | None = None
+
+
+# What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their
+# read-only carrier; a chat, besides, its project's sub-agent limits and slice 48's old switch.
+_APPS = frozenset({*AppSettingsPatch.model_fields, "full_auto_check"})
+NOT_OWN = {
+    "project": _APPS,
+    "chat": _APPS
+    | {"lead_hands_code", "spawn_max_depth", "spawn_max_agents", "spawn_max_parallel"}
+    | {"discussion_budget"},
+    "said": "not set here - the same in every project and chat: Settings › The app (How agents "
+    "work, When you’re asked); a chat's sub-agent limits are its project's (Limits and money)",
+}

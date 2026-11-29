@@ -113,7 +113,7 @@ def test_settings_from_another_machine_wait_for_the_users_word(client, project_d
         True,
     )
     assert used["koloni"]["asks"] == {} and used["koloni"]["settings_kept"] is True
-    assert (used["hide_secrets"], used["pass_env"]) == (True, None)
+    assert (client.get("/api/settings").json()["hide_secrets"], used["pass_env"]) == (True, None)
     assert used["measure_command"] is None
 
 

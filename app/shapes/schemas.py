@@ -99,8 +99,18 @@ FinishWay = Literal["merge", "pull_request"]
 MAX_AWAY_MINUTES = 1440
 SpawnApproval = Literal["auto", "always", "never"]
 MAX_CHAT_TEAMS = 6
-# 0.1.8: a project's longest command, in minutes - the most the user may raise it to.
+# 0.1.8: the longest command, in minutes - the most the user may raise it to.
 LONGEST_COMMAND = (10, 60)
+
+
+def _refused(data, of: str):
+    """A project's or a chat's PATCH with what is not its own (`schemas_settings.NOT_OWN`): a
+    422 that names it, never a 200 that wrote nothing."""
+    from app.shapes.schemas_settings import NOT_OWN  # (it imports this module)
+
+    if isinstance(data, dict) and (sent := sorted(NOT_OWN[of] & data.keys())):
+        raise ValueError(f"{', '.join(sent)}: {NOT_OWN['said']}")
+    return data
 
 
 class ChatTeamIn(BaseModel):
@@ -211,8 +221,6 @@ class ProjectOut(Out):
     max_agents: int | None
     # K-devam-butce: the steps a stopped agent gets on top when told to go on with none left.
     continue_steps: int
-    # 0.1.8: the longest a command (KOLONİ's own test runs too) may take, in minutes.
-    longest_command: int
     # What this calendar month's turns may cost, in the prices' currency; None: no budget.
     monthly_budget: float | None
     # K-evrim: the command whose last line of output scores a candidate (0-100); None: none.
@@ -225,9 +233,6 @@ class ProjectOut(Out):
     auto_notes: bool
     # 22c: other projects whose memory and earlier turns `recall` also looks in (ids), read only.
     memory_links: list[str]
-    # Whether the Scout proposes follow-up tasks after a turn, and on which tier.
-    suggest_tasks: bool
-    suggest_tier: "Tier"
     # Folders outside the project its agents also work in (absolute paths).
     also_in: list[str]
     # Folders outside it its agents may read in; a change there is asked about every time.
@@ -237,19 +242,10 @@ class ProjectOut(Out):
     teams: list[ChatTeamIn]
     # The local time of day ("HH:MM") the day's summary is sent; None: never.
     day_note_at: str | None
-    # Whether its commands see its secret files as denied or empty (Copilot, Docker).
-    hide_secrets: bool
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
-    # 101: whether its turns' commands get a planted test key (`Project.canary`).
-    canary: bool
-    # Its chats' sub-agent settings, every chat's (tek-ev: `models.settings_of`): who changes
-    # the files, who answers while the user is away (K-cli-vekil), when opening a sub-agent
-    # asks, how far a turn's tree may grow, and a discussion's tokens (None: no limit).
-    lead_work: LeadWork
-    when_away: WhenAway
-    away_minutes: int
-    spawn_approval: SpawnApproval
+    # Its chats' sub-agent limits, every chat's (tek-ev: `models.settings_of`): how far a turn's
+    # tree may grow, and a discussion's tokens (None: no limit).
     spawn_max_depth: int
     spawn_max_agents: int
     spawn_max_parallel: int
@@ -277,17 +273,6 @@ class ProjectOut(Out):
     # K-buyuk-proje: the user's own test command by part of the project map ("./" the root part,
     # "sub/" another; "" their "no test" there) - run before what KOLONİ saved for that folder.
     test_commands: dict[str, str]
-    # K-yargic's old choice ("judge": the check of the user's words was on before 0.1.9) - read
-    # only: since §8 it lets that check go on unmeasured (`judge.words_on`); nothing writes it.
-    full_auto_check: FullAutoCheck
-    # Full auto's judge: a small model looks at each command the list does not stop first - and,
-    # with its box `judge_words` (§8), lets a harmful-looking one a line of the user's names run.
-    full_auto_judge: bool
-    judge_words: bool
-    judge_risky: JudgeRisky
-    # Coordination §4: whether a disposable delete goes without a card at Auto-edit and Full
-    # auto in a watched turn.
-    disposable_deletes: bool
 
     @computed_field
     @property
@@ -312,6 +297,13 @@ FolderPath = Annotated[str, Field(max_length=32767)]
 
 
 class ProjectPatch(BaseModel):
+    """0.1.11: an app setting (`PATCH /api/settings`) sent here is refused, not dropped unsaid."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def refused_here(cls, data):
+        return _refused(data, "project")
+
     exec_location: ExecLocation | None = None
     docker_image: str | None = Field(default=None, max_length=200)
     docker_network: bool | None = None
@@ -327,10 +319,6 @@ class ProjectPatch(BaseModel):
     max_agents: int | None = Field(default=None, gt=0, le=1000, strict=True)
     # Left out: kept as it is. A whole number from 1 to 200.
     continue_steps: int | None = Field(default=None, ge=1, le=200, strict=True)
-    # Left out: kept as it is. Minutes, 10 to 60 (the user, 24 Nov: at most an hour).
-    longest_command: int | None = Field(
-        default=None, ge=LONGEST_COMMAND[0], le=LONGEST_COMMAND[1], strict=True
-    )
     # The same: null takes it away. A number as such: not `true`, not "5".
     monthly_budget: float | None = Field(
         default=None, gt=0, le=2**53, allow_inf_nan=False, strict=True
@@ -344,8 +332,6 @@ class ProjectPatch(BaseModel):
     auto_notes: bool | None = None
     # 22c. Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
-    suggest_tasks: bool | None = None
-    suggest_tier: "Tier | None" = None
     # Left out: kept as it is. The whole list, as it is to be.
     also_in: list[FolderPath] | None = Field(default=None, max_length=50)
     read_in: list[FolderPath] | None = Field(default=None, max_length=50)
@@ -354,15 +340,9 @@ class ProjectPatch(BaseModel):
     teams: list[ChatTeamIn] | None = Field(default=None, max_length=MAX_CHAT_TEAMS)
     # "HH:MM" by the local clock; null: the day's summary is not sent.
     day_note_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    hide_secrets: bool | None = None
     # Left out: kept as it is. Empty: none.
     pass_env: str | None = Field(default=None, max_length=2000)
-    canary: bool | None = None
-    lead_work: LeadWork | None = None
-    when_away: WhenAway | None = None
-    away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
-    # Left out: kept as it is. As a chat's were (`ConversationPatch`).
-    spawn_approval: SpawnApproval | None = None
+    # Left out: kept as it is. As a chat's were.
     spawn_max_depth: int | None = Field(default=None, ge=1, le=4, strict=True)
     spawn_max_agents: int | None = Field(default=None, ge=1, le=20, strict=True)
     spawn_max_parallel: int | None = Field(default=None, ge=1, le=32, strict=True)
@@ -376,10 +356,6 @@ class ProjectPatch(BaseModel):
     check_kinds: dict[CheckKind, bool] | None = None
     # S1b: true forgets what KOLONİ found and saved as the project's test command, and its look.
     forget_tests_found: bool | None = None
-    full_auto_judge: bool | None = None
-    judge_words: bool | None = None
-    judge_risky: JudgeRisky | None = None
-    disposable_deletes: bool | None = None
 
 
 class NeverOut(BaseModel):
@@ -496,12 +472,6 @@ class ConversationOut(Out):
     project_id: str | None
     title: str
     permission_mode: PermissionMode
-    spawn_approval: SpawnApproval
-    spawn_max_depth: int
-    spawn_max_agents: int
-    spawn_max_parallel: int
-    # The most tokens the speakers of one discussion may report; None: no limit.
-    discussion_budget: int | None
     provider_id: str | None
     model_id: str | None
     # The lead's model is chosen each turn by how hard a fast model says the message is.
@@ -513,13 +483,6 @@ class ConversationOut(Out):
     # K-39-betik: a page shown in the Workspace runs its scripts without asking ("Always run in
     # this chat"); off, each page asks.
     page_scripts: bool
-    # Who changes the files; `lead_hands_code` is slice 48's word for "delegates": the Lead is
-    # not given write tools.
-    lead_work: LeadWork
-    lead_hands_code: bool
-    # While the user is away: everything waits, or the Lead answers what it safely can.
-    when_away: WhenAway
-    away_minutes: int
     # The Lead's reasoning level here; None: its role's.
     lead_effort: Effort | None
     # Folders outside the project it also works in: its folder's at its start, from the
@@ -594,16 +557,18 @@ class ProjectDeletePreviewOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
+    """0.1.11: who changes the files, when a sub-agent asks, while you're away (the app's) and the
+    sub-agent limits (its project's) are no chat's own: sent here, refused."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def refused_here(cls, data):
+        return _refused(data, "chat")
+
     title: str | None = Field(default=None, max_length=200)
     # Left out: kept as it is. Null: no folder - a plain chat (slice 86a).
     project_id: str | None = Field(default=None, max_length=32)
     permission_mode: PermissionMode | None = None
-    spawn_approval: SpawnApproval | None = None
-    spawn_max_depth: int | None = Field(default=None, ge=1, le=4)
-    spawn_max_agents: int | None = Field(default=None, ge=1, le=20)
-    spawn_max_parallel: int | None = Field(default=None, ge=1, le=32)
-    # Left out: kept as it is. Null: no limit.
-    discussion_budget: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     # Sent as null to go back to the default; left out to keep what is chosen.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
@@ -612,11 +577,6 @@ class ConversationPatch(BaseModel):
     # Left out: kept as it is. Null: the project's After a change (S10).
     after_change: ChatAfterChange | None = None
     page_scripts: bool | None = None
-    # Slice 48's switch: true is "delegates", false "itself". `lead_work` wins where both are.
-    lead_hands_code: bool | None = None
-    lead_work: LeadWork | None = None
-    when_away: WhenAway | None = None
-    away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
     # Sent as null to go back to the Lead role's level; left out to keep it.
     lead_effort: Effort | None = None
     # Left out: kept as it is. The whole list, as it is to be: one added only from the app's
@@ -1315,7 +1275,7 @@ AgentStatus = Literal[
 
 
 class ChatRulesOut(BaseModel):
-    """What runs without asking in one chat of a project (tek-ev: Settings › This project)."""
+    """What runs without asking in one chat of a project (the Project page's, 0.1.11)."""
 
     conversation_id: str
     title: str

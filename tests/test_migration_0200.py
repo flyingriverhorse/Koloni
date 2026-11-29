@@ -231,3 +231,61 @@ def test_a_tie_in_last_use_goes_to_the_greater_id(tmp_path):
     assert values["suggest_tier"] == "strongest"
     assert merged["suggest_tier"]["why"] == "last used"
     assert "judge_risky" not in merged
+
+
+def test_the_moved_columns_are_gone(tmp_path):
+    _upgraded(tmp_path, lambda conn: _project(conn, "a"))
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        projects = {row[1] for row in conn.execute("PRAGMA table_info(projects)")}
+        chats = {row[1] for row in conn.execute("PRAGMA table_info(conversations)")}
+    assert not projects & set(DEFAULTS)
+    assert not chats & {"spawn_approval", "lead_work", "when_away", "away_minutes"}
+    # (a chat's sub-agent limits stay until slice 3)
+    limits = {"spawn_max_depth", "spawn_max_agents", "spawn_max_parallel", "discussion_budget"}
+    assert limits <= chats and limits <= projects
+
+
+def test_going_back_gives_each_project_its_value_from_before(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        _project(conn, "a", full_auto_judge=0, lead_work="itself", longest_command=45)
+        _project(conn, "b", full_auto_judge=1, lead_work="delegates", longest_command=10)
+        _chat(conn, "ca", "a", AT)
+        _chat(conn, "plain", None, AT)
+    command.upgrade(cfg, "0200")
+    with sqlite3.connect(db) as conn:
+        # Changed since: one setting the projects differed in, one they did not; a project made
+        # since; and a key a later migration would add to `merged` - not this one's to undo.
+        merged = json.loads(conn.execute("SELECT merged FROM app_settings").fetchone()[0])
+        merged["after_change"] = {"kept": "check", "why": "safer", "projects": {"a": "nothing"}}
+        conn.execute(
+            "UPDATE app_settings SET full_auto_judge = 0, canary = 0, merged = ?",
+            (json.dumps(merged),),
+        )
+        _project(conn, "c")
+    command.downgrade(cfg, "0199")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute(
+            "SELECT id, full_auto_judge, lead_work, longest_command, canary, after_change "
+            "FROM projects ORDER BY id"
+        ).fetchall() == [
+            ("a", 0, "itself", 45, 0, "check"),
+            ("b", 1, "delegates", 10, 0, "check"),
+            ("c", 0, "delegates", 45, 0, "check"),
+        ]
+        assert conn.execute(
+            "SELECT id, spawn_approval, lead_work, when_away, away_minutes FROM conversations "
+            "ORDER BY id"
+        ).fetchall() == [("ca", "auto", "delegates", "waits", 10)] + [
+            ("plain", "auto", "delegates", "waits", 10)
+        ]
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master")}
+        assert "app_settings" not in tables
+    # ... and up again: the projects' values as they are now, merged once more.
+    command.upgrade(cfg, "0200")
+    with sqlite3.connect(db) as conn:
+        row = conn.execute("SELECT full_auto_judge, lead_work, merged FROM app_settings").fetchone()
+    assert row[:2] == (1, "delegates")
+    assert json.loads(row[2])["full_auto_judge"]["projects"] == {"a": False, "b": True, "c": False}

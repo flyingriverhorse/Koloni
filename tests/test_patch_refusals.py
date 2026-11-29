@@ -6,11 +6,10 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.db.models import SPAWN, Conversation
+from app.shapes.schemas_settings import NOT_OWN
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
-PROJECT_WIDE = (422, "set in Settings › This project: every chat of the project follows it")
 NATIVE = (
     409,
     "An agent is working with its own tools, which KOLONİ cannot stop to ask about. "
@@ -34,6 +33,12 @@ def answer(client, url: str, body: dict, own: bool = True) -> tuple[int, object]
     # (`request`: the test client's own `patch` sends a chat's project-wide fields elsewhere.)
     r = client.request("PATCH", url, json=body, headers=OWN if own else {})
     return r.status_code, r.json().get("detail") if r.status_code != 200 else r.json()
+
+
+def not_own(said: tuple[int, object], name: str) -> bool:
+    """Refused as no chat's or project's own (`schemas._refused`): 422, naming it."""
+    status, detail = said
+    return status == 422 and f"{name}: {NOT_OWN['said']}" in str(detail)
 
 
 @pytest.fixture
@@ -63,19 +68,11 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     sent = {
         "title": "  a   new \n name ",
         "permission_mode": "auto_edit",
-        "spawn_approval": "always",
-        "spawn_max_depth": 2,
-        "spawn_max_agents": 3,
-        "spawn_max_parallel": 4,
         "lead_auto": True,
         "plan_first": True,
         "page_scripts": True,
-        "lead_work": "itself",
-        "when_away": "lead",
-        "away_minutes": 7,
         "teams_mode": "none",
         "lead_effort": "low",
-        "discussion_budget": 9000,
         "also_in": [str(tmp_path / "other")],
         "part": ".",
         "archived": True,
@@ -90,29 +87,19 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     }
     del want["archived"]
     assert {name: out[name] for name in want} == want and out["archived_at"]
-    # (The switch of slice 48, where `lead_work` is not sent; and back out of the archive.)
-    status, out = answer(client, plain, {"lead_hands_code": True, "archived": False})
-    assert (status, out["lead_work"], out["archived_at"]) == (200, "delegates", None)
+    # (And back out of the archive.)
+    status, out = answer(client, plain, {"archived": False})
+    assert (status, out["archived_at"]) == (200, None)
 
 
 @pytest.mark.parametrize(
     "body",
     [
         {"permission_mode": "full_auto"},
-        {"spawn_approval": "never"},
-        {"spawn_max_depth": 2},
-        {"spawn_max_agents": 2},
-        {"spawn_max_parallel": 2},
         {"page_scripts": True},
-        {"lead_work": "itself"},
-        {"lead_work": "decides"},
-        {"lead_hands_code": False},
-        {"when_away": "lead"},
-        {"away_minutes": 5},
         {"teams_mode": "none"},
         {"teams": []},
         {"lead_effort": None},
-        {"discussion_budget": None},
         {"part": None},
         {"archived": True},
         {"archived": False},
@@ -137,8 +124,6 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
         {"lead_auto": True},
         {"plan_first": True},
         {"page_scripts": False},
-        {"lead_work": "delegates"},
-        {"lead_hands_code": True},
         {"also_in": []},
         {"provider_id": None},
     ):
@@ -148,19 +133,14 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     assert answer(client, plain, {"read_in": []}, own=False) == NO_ORIGIN
 
 
-@pytest.mark.parametrize(
-    ("name", "value"), [(name, 3) for name in SPAWN[1:]] + [("discussion_budget", 9000)]
-)
-def test_what_a_projects_chat_follows_is_never_its_own(client, plain, chat, pid, name, value):
+@pytest.mark.parametrize("name", sorted(NOT_OWN["chat"]))
+def test_what_a_chat_follows_is_never_its_own(client, plain, chat, pid, name):
     # (0.1.10: one PATCH moving a plain chat into a project wrote its own limit on its row - read by
-    # nothing then, its project's shown and followed: a silent second value)
-    assert answer(client, chat, {name: value}) == PROJECT_WIDE
-    assert answer(client, plain, {"project_id": pid, name: value}) == PROJECT_WIDE
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Conversation, plain.rsplit("/", 1)[1])
-        assert (row.project_id, getattr(row, name)) != (pid, value)
-    project = client.get(f"/api/projects/{pid}").json()
-    assert client.get(chat).json()["conversation"][name] == project[name]
+    # nothing then: a silent second value. 0.1.11: no chat has these - refused, never dropped.)
+    value = {"lead_work": "itself", "spawn_approval": "never", "when_away": "lead"}.get(name, 3)
+    for url, body in ((chat, {}), (plain, {}), (plain, {"project_id": pid})):
+        assert not_own(answer(client, url, {**body, name: value}), name)
+    assert client.get(plain).json()["conversation"]["project_id"] is None
 
 
 def test_a_chat_is_refused_for_the_first_rule_it_breaks(
@@ -172,8 +152,8 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.
-    assert answer(client, chat, {**empty, "spawn_max_depth": 2}) == PROJECT_WIDE
-    assert answer(client, chat, {"lead_hands_code": True}, own=False) == PROJECT_WIDE
+    assert not_own(answer(client, chat, {**empty, "spawn_max_depth": 2}), "spawn_max_depth")
+    assert not_own(answer(client, chat, {"lead_hands_code": True}, own=False), "lead_hands_code")
     assert answer(client, plain, empty) == (422, "title is empty")
     assert answer(client, plain, {**empty, "permission_mode": "full_auto"}, own=False) == (
         422,
@@ -219,27 +199,16 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         "finish_way": "pull_request",
         "auto_notes": True,
         "memory_links": [],
-        "suggest_tasks": True,
-        "suggest_tier": "fast",
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
         "teams_mode": "none",
         "day_note_at": "09:30",
-        "hide_secrets": False,
         "pass_env": " A_KEY ",
-        "canary": False,
-        "lead_work": "itself",
-        "when_away": "lead",
-        "away_minutes": 7,
-        "spawn_approval": "always",
         "spawn_max_depth": 2,
         "spawn_max_agents": 3,
         "spawn_max_parallel": 4,
         "discussion_budget": 9000,
         "after_change": "tests",
-        "judge_words": True,
-        "judge_risky": "ask",
-        "disposable_deletes": True,
     }
     status, out = answer(client, f"/api/projects/{pid}", sent)
     assert status == 200, out
@@ -292,17 +261,9 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {"git_commit": False},
         {"finish_way": "merge"},
         {"auto_notes": False},
-        {"suggest_tasks": False},
-        {"suggest_tier": "fast"},
-        {"hide_secrets": True},
         {"pass_env": ""},
-        {"canary": True},
-        {"lead_work": "delegates"},
         {"continue_steps": 5},
         {"memory_links": []},
-        {"when_away": "waits"},
-        {"away_minutes": 0},
-        {"spawn_approval": "auto"},
         {"spawn_max_depth": 1},
         {"spawn_max_agents": 1},
         {"spawn_max_parallel": 1},
@@ -316,9 +277,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {"teams": []},
         {"also_in": []},
         {"read_in": []},
-        {"judge_words": False},
-        {"judge_risky": "ask"},
-        {"disposable_deletes": False},
         {"forget_tests_found": True},
         {"fix_rounds": 3},
         {"check_kinds": {"slides": False}},

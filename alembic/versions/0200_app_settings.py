@@ -25,6 +25,14 @@ all the same, that value, nothing said. Where they differ:
 Each such setting goes into `merged`: {"kept", "why", "projects": {id: its value before}} -
 Settings says it once (`merged_seen_at`); it stays after, for going back.
 
+The 14 columns leave `projects`; a chat's own copies of four of them leave `conversations`
+(spawn_approval, lead_work, when_away, away_minutes - a plain chat follows the app now; its
+sub-agent limits stay until slice 3).
+
+Going back puts the columns back: each project gets, of a setting the projects differed in, its
+own value from before the upgrade (`merged`; a change made since is lost), else the app's value
+now - a project made since too. A chat's four come back at their old defaults (nothing set them).
+
 Revision ID: 0200
 Revises: 0199
 """
@@ -58,6 +66,13 @@ COLUMNS = (
     ("canary", sa.Boolean(), sa.true()),
 )
 NAMES = tuple(name for name, _kind, _default in COLUMNS)
+# A chat's own copies of four of them, with the defaults they had (a plain chat's).
+CHAT = (
+    ("spawn_approval", sa.String(8), "auto"),
+    ("lead_work", sa.String(9), "delegates"),
+    ("when_away", sa.String(5), "waits"),
+    ("away_minutes", sa.Integer(), "10"),
+)
 # The protective settings: their values from the loosest to the strictest.
 PROTECTIVE = {
     "lead_work": ("itself", "decides", "delegates"),
@@ -109,6 +124,12 @@ def upgrade() -> None:
         sa.Column("merged_seen_at", sa.DateTime(), nullable=True),
     )
     _seed(op.get_bind())
+    with op.batch_alter_table("projects") as batch:
+        for name in NAMES:
+            batch.drop_column(name)
+    with op.batch_alter_table("conversations") as batch:
+        for name, _kind, _default in CHAT:
+            batch.drop_column(name)
 
 
 def _plain(name: str, value):
@@ -183,4 +204,24 @@ def _seed(bind) -> None:
 
 
 def downgrade() -> None:
+    with op.batch_alter_table("conversations") as batch:
+        for name, kind, default in CHAT:
+            batch.add_column(sa.Column(name, kind, nullable=False, server_default=default))
+    with op.batch_alter_table("projects") as batch:
+        for name, kind, default in COLUMNS:
+            batch.add_column(sa.Column(name, kind, nullable=False, server_default=default))
+    bind = op.get_bind()
+    row = bind.execute(sa.text(f"SELECT {', '.join(NAMES)}, merged FROM app_settings")).mappings()
+    now = dict(row.one())
+    merged = json.loads(now.pop("merged") or "{}")
+    bind.execute(
+        sa.text(f"UPDATE projects SET {', '.join(f'{name} = :{name}' for name in NAMES)}"), now
+    )
+    # (This migration's own columns only: a later one's keys in `merged` are its own to undo.)
+    for name in NAMES:
+        for pid, value in (merged.get(name) or {}).get("projects", {}).items():
+            bind.execute(
+                sa.text(f"UPDATE projects SET {name} = :value WHERE id = :pid"),
+                {"value": value, "pid": pid},
+            )
     op.drop_table("app_settings")

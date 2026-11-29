@@ -420,7 +420,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     path, body = (
         (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
         if changed == "level"
-        else (f"/api/projects/{pid}", {"full_auto_judge": False})
+        else ("/api/settings", {"full_auto_judge": False})
     )
     assert client.patch(path, json=body, headers=OWN).is_success
     release.set()

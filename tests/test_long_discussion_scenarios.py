@@ -154,7 +154,8 @@ def test_the_budget_is_the_projects_setting_with_no_limit_by_default(make_client
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     made = client.post(f"/api/projects/{pid}/conversations").json()
-    assert made["discussion_budget"] is None  # (the user, 6 Nov: no limit by default)
+    budget = lambda: client.get(f"/api/projects/{pid}").json()["discussion_budget"]  # noqa: E731
+    assert budget() is None  # (the user, 6 Nov: no limit by default)
     # Settings › This project: every chat of it follows, one made before too (tek-ev).
     assert (
         client.patch(f"/api/projects/{pid}", json={"discussion_budget": 7000}).json()[
@@ -163,13 +164,10 @@ def test_the_budget_is_the_projects_setting_with_no_limit_by_default(make_client
         == 7000
     )
     change = f"/api/conversations/{made['id']}"
-    assert client.get(change).json()["conversation"]["discussion_budget"] == 7000
-    assert (
-        client.patch(change, json={"discussion_budget": None}).json()["discussion_budget"] is None
-    )
-    assert (
-        client.patch(change, json={"discussion_budget": 5000}).json()["discussion_budget"] == 5000
-    )
+    # (a chat's PATCH sends it to its project's, as Settings does: keyed.py)
+    assert client.patch(change, json={"discussion_budget": None}).status_code == 200
+    assert budget() is None
+    assert client.patch(change, json={"discussion_budget": 5000}).status_code == 200
     for bad in (0, -1, "many", 1.5):
         assert client.patch(change, json={"discussion_budget": bad}).status_code == 422
-    assert client.get(change).json()["conversation"]["discussion_budget"] == 5000
+    assert budget() == 5000

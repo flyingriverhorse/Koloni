@@ -937,7 +937,7 @@ def left(client, pid, cid, change):
         )
         if change == "level"
         else client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"judge_words" if change == "setting" else "full_auto_judge": False},
             headers=OWN,
         )

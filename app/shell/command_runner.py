@@ -617,7 +617,7 @@ class CommandRunner:
         self,
         session_factory,
         bus,
-        executors: Callable[[str, Project], Executor],
+        executors: Callable[[str, Project, bool], Executor],
         update_run: Callable[..., None],
     ):
         self._factory = session_factory

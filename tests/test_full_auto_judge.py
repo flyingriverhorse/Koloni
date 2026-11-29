@@ -155,7 +155,7 @@ def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, w
     statuses = command_statuses(client)
     pid, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert client.get(f"/api/projects/{pid}").json()["judge_risky"] == "refuse"
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and refused["ended_at"] and not refused["danger"]
@@ -691,7 +691,7 @@ def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
     pid, cid, run_id = go(client, project_dir, "do one and two while I sleep")
     # (the Orchestrator answers what it may for the user while they are away - never a command's
     # card: the judge's waits for them)
-    assert client.get(f"/api/projects/{pid}").json()["when_away"] == "lead"
+    assert client.get("/api/settings").json()["when_away"] == "lead"
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN

@@ -60,7 +60,7 @@ def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    assert snap["conversation"]["lead_hands_code"] is True
+    assert client.get("/api/settings").json()["lead_work"] == "delegates"
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("write_file", "succeeded")]
     assert "hand every change to files" not in model.calls[0][0]["content"].lower()
 
@@ -107,7 +107,7 @@ def test_a_codex_lead_that_hands_code_on_is_refused_its_own_patch(
     cid, run_id = lead_on(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert snap["conversation"]["lead_hands_code"] is True
+    assert client.get("/api/settings").json()["lead_work"] == "delegates"
     refused = [c for c in snap["tool_calls"] if c["name"] == "edit_file"]
     assert [c["status"] for c in refused] == ["denied", "denied"]
     assert "call spawn_agent" in refused[0]["result"]
@@ -274,7 +274,7 @@ def test_what_a_helpers_command_wrote_is_kept(native_app, wait_run, project_dir)
     cid, run_id = opens_a_codex(client, project_dir, provider, "Coder")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert snap["conversation"]["lead_hands_code"] is True
+    assert client.get("/api/settings").json()["lead_work"] == "delegates"
     assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "applied")]
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command\n"
     assert not [c for c in snap["tool_calls"] if c["status"] == "denied"]
@@ -390,8 +390,8 @@ def test_a_lead_that_decides_keeps_its_writes_and_is_told_when_to_hand_on(
     client, model = make_client([WRITE, text("done")])
     cid, run_id = begin(client, project_dir, mode="full_auto", lead_work="decides")
     snap = wait_run(client, cid, run_id)
-    assert snap["conversation"]["lead_work"] == "decides"
-    assert snap["conversation"]["lead_hands_code"] is False
+    assert client.get("/api/settings").json()["lead_work"] == "decides"
+    assert client.get("/api/settings").json()["lead_work"] != "delegates"
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("write_file", "succeeded")]
     told = model.calls[0][0]["content"].lower()
     assert DECIDES in told and "hand every change to files" not in told
@@ -403,7 +403,7 @@ def test_a_folders_default_is_its_new_chats_and_only_the_apps_own_page_sets_it(
     client, _model = make_client([])
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     before = client.post(f"/api/projects/{pid}/conversations").json()
-    assert before["lead_work"] == "delegates"
+    assert client.get("/api/settings").json()["lead_work"] == "delegates"
     # an agent's command against the app's address cannot give new Leads their write tools
     assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 403
     assert (

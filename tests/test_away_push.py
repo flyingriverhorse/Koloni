@@ -44,7 +44,6 @@ from app.db.models import (
     McpServer,
     Message,
     OwnRequest,
-    Project,
     Provider,
     Run,
     now,
@@ -775,10 +774,7 @@ def judged_by(*answers, on=True, then=None):
         assert made.status_code == 201, made.text
         client.judge = JudgeStandIn(list(answers), model_id="quick")
         client.app.state.providers.named["Fast"] = client.judge
-        with client.app.state.session_factory() as session:
-            for project in session.scalars(select(Project)):
-                project.full_auto_check, project.judge_words = "judge", on
-            session.commit()
+        project_is(full_auto_check="judge", judge_words=on)(client)
         if then is not None:
             then(client)
 
