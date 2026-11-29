@@ -479,7 +479,7 @@ class LimitsMixin:
 
     def _tell_stuck(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
         """B-413: the Orchestrator's card that it seems stuck, told as a night's end is
-        (`away.send`): on the desktop where the project has notices on (within `_toasts`).
+        (`away.send`): on the desktop where notices are on (within `_toasts`).
         Never fails the turn."""
         with contextlib.suppress(Exception):
             with self._factory() as session:
@@ -757,7 +757,7 @@ class LimitsMixin:
         on a card of its own with Continue on it (B-322: that ends at once and holds nobody up).
         Its role's step limit still holds: Continue gives at most what the role has left, and
         none is asked where it has none left. A go on by message (`_go_on_gate`) counts as its
-        once too. Over the project's month budget the Lead does not answer (`_lead_answers`).
+        once too. Over KOLONİ's month budget the Lead does not answer (`_lead_answers`).
         """
         if not await self._steps_card_offered(ctx):
             return False

@@ -477,7 +477,7 @@ class StrongerMixin:
         """The tiers above the first model's (an untiered one: the strongest alone), each with
         the model it gives the role now (`Would.pick`): one it really holds at that tier, not one
         that already had rounds, not a tier tried this turn - and none over its provider's limit,
-        nor any over the project's month budget or the turn's token limit (each said)."""
+        nor any over KOLONİ's month budget or the turn's token limit (each said)."""
         role_name, provider_name, model, at = first
         found: list[tuple[str, str, str]] = []
         said: list[Row] = []

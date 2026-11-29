@@ -38,7 +38,7 @@ export function TodayView({ currentId, noteAt, onLoad, onWords, onOpenTurn }: Pr
   const [words, setWords] = useState<DayWords | null>(null)
   const [wordsError, setWordsError] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
-  // The server's word that the project is over this month's budget: asked again only on the user's.
+  // The server's word that KOLONİ is over this month's budget: asked again only on the user's.
   const [over, setOver] = useState<string | null>(null)
   const sayButton = useRef<HTMLButtonElement>(null)
   const [notOpened, setNotOpened] = useState<string | null>(null)

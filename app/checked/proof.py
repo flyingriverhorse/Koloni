@@ -45,7 +45,7 @@ READ_ONLY_LOOKS = ("review", "diagnose")
 
 # Project.after_change, shown as Test and review ("check"), Tests only, Nothing.
 AFTER_CHANGE = ("check", "tests", "nothing")
-# Conversation.after_change (S10): None the project's; this chat's "off" or "on".
+# Conversation.after_change (S10): None the app's; this chat's "off" or "on".
 CHAT_AFTER_CHANGE = ("off", "on")
 
 # By the file's name, casefolded (a name wins over an extension).

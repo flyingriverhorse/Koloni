@@ -187,7 +187,7 @@ class SlotsMixin:
         return fits
 
     def _full(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether this agent would have to stand in line now: its project, or its
+        """Whether this agent would have to stand in line now: KOLONİ, or its
         provider, has as many agents at work as the user lets it - counting the room
         kept for those in line already. It never raises: limits that cannot be read are
         no room (`let_in` lets nobody in on a guess)."""

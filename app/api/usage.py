@@ -396,7 +396,7 @@ def _spent(session: Session, models: dict[tuple, _Sum]) -> dict:
     cost = _kept(session, "coster", lambda: _coster(session))
     own = _kept(session, "currencies", lambda: _currencies(session))
     # The catalogue's price is in USD: where the user prices in another currency, a model at
-    # the catalogue's price counts as unpriced rather than leave the budget unsummed.
+    # the catalogue's price counts as unpriced: each currency's budget is held on its own.
     priced = [
         (one, None if not found or (found.get("price_from") and own - {"USD"}) else found)
         for one in models.values()

@@ -171,7 +171,7 @@ export function Composer({
 }: Props) {
   const { projectId, key, draft, setDraft } = useDraft(scope)
   const [error, setError] = useState<string | null>(null)
-  // The server said the project is over this month's budget: the message waits for the user's word, kept in the box.
+  // The server said KOLONİ is over this month's budget: the message waits for the user's word, kept in the box.
   // (Kept by the draft's key: another conversation's message is not the one asked about.)
   // A comparison asked about is sent again by `again`; a message, by `send`, as the box holds it then.
   const [over, setOver] = useState<{ key: string; said: string; again?: () => Promise<void> } | null>(null)

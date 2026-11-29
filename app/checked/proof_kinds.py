@@ -53,7 +53,7 @@ from app.workspace import Outside, Workspace, WorkspaceError, secret_in_project,
 
 log = logging.getLogger(__name__)
 
-# The kinds a project switches (`Project.check_kinds`) checked with no browser, each as Settings
+# The kinds the app switches (`Project.check_kinds`) checked with no browser, each as Settings
 # says it; and S5b's pages (`check_pages`, "ui"), which need KOLONİ's own browser.
 KINDS = ("docs", "slides", "diagram", "data", "config", "scripts", "style")
 UI = "ui"

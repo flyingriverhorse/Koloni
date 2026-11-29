@@ -607,7 +607,7 @@ class CompareIn(BaseModel):
     # The topic it goes on with, as a message's (`MessageIn`).
     topic_id: str | None = None
     new_topic: bool = False
-    # The user's word to start both sides though the project is over this month's budget.
+    # The user's word to start both sides though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
@@ -634,12 +634,12 @@ class HeldFixIn(BaseModel):
 class PlanApproveIn(BaseModel):
     # The plan as the user edited it; left out or empty: as it was proposed.
     text: str | None = Field(default=None, max_length=20_000)
-    # The user's word to start the work though the project is over this month's budget.
+    # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
 class SendIn(BaseModel):
-    # The user's word to send it though the project is over this month's budget.
+    # The user's word to send it though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
@@ -4074,7 +4074,7 @@ class DayWordsIn(BaseModel):
     since: datetime
     # Whose model is asked.
     conversation_id: str
-    # The user's word to ask it though the project is over this month's budget.
+    # The user's word to ask it though KOLONİ is over this month's budget.
     over_budget: bool = False
 
 
