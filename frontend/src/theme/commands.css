@@ -3683,6 +3683,23 @@ fieldset.choice > label .choice-note,
   overflow-wrap: anywhere;
 }
 
+/* Talk (0.1.11): what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
+.channel-said {
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.channel-said-folded {
+  max-height: calc(12 * 1.5em);
+  overflow: hidden;
+}
+
+.channel-more {
+  align-self: flex-start;
+  font-size: var(--text-note);
+}
+
 .asked-by {
   margin-top: 4px;
   font-size: var(--text-meta);

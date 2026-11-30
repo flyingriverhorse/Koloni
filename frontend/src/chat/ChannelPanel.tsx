@@ -1,5 +1,55 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
+import { asData, DataFold } from './AgentSaid'
+import { DidBlock } from './DidBlock'
+import { DID } from './didLine'
+import { Markdown } from './Markdown'
+
+/**
+ * A message's words in markdown, as the chat draws an agent's: past about 12 lines (`.channel-said-folded`), its first
+ * lines with Show all; Show less folds it again. Whether it is cut is measured, at the width it has.
+ */
+function Folded({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [whole, setWhole] = useState(false)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current!
+    if (!whole) setCut(el.scrollHeight > el.clientHeight + 1)
+  }, [text, whole])
+  return (
+    <>
+      <div ref={box} className={`channel-said markdown${whole ? '' : ' channel-said-folded'}`}>
+        <Markdown written>{text}</Markdown>
+      </div>
+      {cut && (
+        <button type="button" className="link-btn channel-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+          {whole ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** What one agent said to another: its words; a part handed on as data folded, as in the chat; KOLONİ's record under. */
+function Body({ content }: { content: string }) {
+  const data = asData(content)
+  if (data)
+    return (
+      <>
+        <Folded text={data.said} />
+        <DataFold label={data.label} quoted={data.quoted} />
+      </>
+    )
+  const did = content.match(DID)?.[0]
+  return (
+    <>
+      <Folded text={did ? content.replace(DID, '').trim() : content} />
+      {did && <DidBlock line={did} />}
+    </>
+  )
+}
 
 /** What agents said to one another: tasks, reports, messages and their replies. Read-only. */
 export function ChannelPanel({ state }: { state: ConvState }) {
@@ -34,7 +84,7 @@ export function ChannelPanel({ state }: { state: ConvState }) {
               {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-          <div className="channel-body">{message.content}</div>
+          <Body content={message.content} />
         </div>
       ))}
     </div>
