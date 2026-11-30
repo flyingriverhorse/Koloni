@@ -3,7 +3,7 @@
 // the open chat's column (0.1.4), the nodes at work kept clear of both wherever it is. And (from
 // the user's report, 16 October) the message box and Send always inside the open chat, whatever the tab.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { level, openFreshConversation, OWN, say, settled, shot } from './helpers'
+import { appSettings, level, openFreshConversation, OWN, putAppBack, saveSettings, say, settled, shot } from './helpers'
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const viewOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
@@ -467,3 +467,26 @@ for (const width of [574])
       await answerElsewhere(page, other)
     }
   })
+
+test.describe('A new chat starts at Full auto (Settings, 0.1.11)', () => {
+  test.afterAll(async ({ request }) => putAppBack(request))
+
+  test('Full auto as a new chat’s level: Settings says commands run unasked, and a new chat carries the warning mark from its start', async ({
+    page,
+  }) => {
+    await openFreshConversation(page)
+    const form = await appSettings(page, 'How agents work')
+    await form
+      .getByRole('group', { name: 'A new chat starts with' })
+      .getByLabel('Permission level', { exact: true })
+      .selectOption('full_auto')
+    await expect(form.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
+    await saveSettings(page, 'How agents work')
+    const chat = chatOf(page)
+    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
+    await page.getByRole('button', { name: 'New chat', exact: true }).click()
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()
+    await expect(chat.locator('.composer-level-warn')).toBeVisible()
+  })
+})
