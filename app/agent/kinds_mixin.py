@@ -300,7 +300,8 @@ class KindsMixin:
 
     def _installs_written(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """What agents of any turn in this project wrote on record under an install folder
-        (`proof_style.INSTALLS`), each path's newest: (path, digest of what it wrote)."""
+        (`proof_style.INSTALLS`), every version of each path: (path, digest of what it wrote) -
+        its file holding any of them is the agent's (`proof_style.still_written`)."""
         with self._factory() as session:
             project_id = session.get_one(Conversation, ctx.cid).project_id
             found = session.execute(
@@ -320,10 +321,9 @@ class KindsMixin:
                 )
                 .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
             ).all()
-        newest = {path: digest for path, digest in found}
         return [
             (path, digest)
-            for path, digest in newest.items()
+            for path, digest in found
             if any(part.casefold() in proof_style.INSTALLS for part in Path(path).parts)
         ]
 
