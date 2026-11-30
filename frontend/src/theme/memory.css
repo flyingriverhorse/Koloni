@@ -834,6 +834,18 @@ a.btn {
   padding-left: 16px;
   font-size: var(--text-note);
 }
+/* Your word for tonight: its label, the box, the hint under it. */
+.away-word {
+  display: grid;
+  gap: 4px;
+}
+.away-word textarea {
+  resize: vertical;
+}
+.away-word-hint {
+  margin: 0;
+  font-size: var(--text-note);
+}
 .away-limits {
   display: flex;
   flex-wrap: wrap;

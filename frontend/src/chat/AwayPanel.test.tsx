@@ -7,6 +7,7 @@ import type { Away, AwayJob, BacklogTask } from '../api/types'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings, conversation, convState, run } from '../test-fixtures'
+import { WORD_HINT } from './AwayPanel'
 import { ComposerStatus } from './ComposerStatus'
 
 const at = { compact: false, running: false, onStop: vi.fn() }
@@ -213,4 +214,39 @@ test('while Settings are not on Test and review the panel suggests it; Use Test 
   render(<ComposerStatus {...at} conv={chat} />)
   await userEvent.click(screen.getByRole('button', { name: 'Away' }))
   expect(screen.queryByRole('button', { name: 'Use Test and review' })).toBeNull()
+})
+
+test('your word for tonight: a labelled box under the tasks, empty at open and after a night; it goes with Go away, 2000 characters at most', async () => {
+  const goAway = vi.fn(async () => {})
+  useApp.setState({ goAway, backlog: [task('t1')] })
+  render(<ComposerStatus {...at} conv={chat} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  let panel = screen.getByRole('dialog', { name: 'Away' })
+  const box = within(panel).getByRole('textbox', { name: 'Your word for tonight' })
+  expect(box).toHaveValue('')
+  expect(box).toHaveAccessibleDescription(WORD_HINT)
+  expect(WORD_HINT).toBe(
+    "Optional. In your own words: what you want of tonight's work - push it, open a pull request, leave it for the morning.",
+  )
+  // (under the tasks, above what is decided for you)
+  const tasks = within(panel).getByRole('region', { name: 'Then from To-do' })
+  expect(tasks.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(
+    box.compareDocumentPosition(within(panel).getByText('Decides for you')) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  // (2000 at most: it takes no more, and says so)
+  await userEvent.click(box)
+  await userEvent.paste('x'.repeat(2001))
+  expect((box as HTMLTextAreaElement).value).toHaveLength(2000)
+  expect(panel).toHaveTextContent('2000 at most.')
+  await userEvent.clear(box)
+  expect(panel).not.toHaveTextContent('2000 at most.')
+  await userEvent.type(box, "  Push it when it's done.  ")
+  await userEvent.click(within(panel).getByRole('button', { name: 'Go away' }))
+  expect(goAway).toHaveBeenCalledWith('c', expect.objectContaining({ word: "Push it when it's done." }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // (the next night's box is empty: last night's word is not tonight's)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  panel = screen.getByRole('dialog', { name: 'Away' })
+  expect(within(panel).getByRole('textbox', { name: 'Your word for tonight' })).toHaveValue('')
 })

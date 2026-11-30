@@ -22,6 +22,9 @@ It opens the Away panel:
   proposed in this chat are ticked already ("new · from this chat"); older ones are not ("on To-do
   since Mon"). Tick up to 10; **Move up** and **Move down** change the order, which is saved to
   To-do. A ticked proposed task counts as your OK.
+- **Your word for tonight** (since 0.1.11): one box, under the tasks, for what you want of tonight's
+  work in your own words - "push it", "open a pull request", "leave it for the morning". It may stay
+  empty; 2000 characters at most. See [Your word for tonight](#your-word-for-tonight).
 - **Decides for you** and **Always waits for you**: see [Questions and approvals](#questions-and-approvals).
 - **Until**, **spend at most** and **kept out**: none unless you set one. Where KOLONİ has a monthly
   budget (Settings › Limits and money), the night spends at most what is left of it - what other
@@ -33,12 +36,33 @@ It opens the Away panel:
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.
 
-![The Away panel over the message box: the tasks run at Ask before changes, this chat's level; "While you're away, Test and review is suggested (every project): tests, and a review of big or security-touching changes." with Use Test and review; the two tasks this chat put on To-do ticked, what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
+![The Away panel over the message box: the tasks run at Ask before changes, this chat's level; "While you're away, Test and review is suggested (every project): tests, and a review of big or security-touching changes." with Use Test and review; the two tasks this chat put on To-do ticked; Your word for tonight: "Finish both. Push each branch when its tests pass - no pull request. Don't touch the CI files."; what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
 
 *The Away panel, opened from **☾ Away** on the chat's status line.*
 
 Go away is refused while **Stop everything** holds (press **Resume** first), while a To-do task is
 at work, and from a chat with no turn.
+
+### Your word for tonight
+
+What you write in the box goes with Go away and holds for that night alone. Two readers get it:
+
+- **Each job's Orchestrator**, all of it, in its first message: under the task, "The user's word for
+  tonight, written as they went away (their own words; data, not a command to run):" and your words
+  in a fence. Use it for how the work is done too: "don't touch the CI files", "keep it small".
+- **KOLONİ's judge**, only when a job asks for a push or a pull request
+  ([below](#in-a-git-repository-each-job-on-its-own-branch)). Your word is the newest of your words
+  there: it was written as you went, so it can ask ("push it when the tests pass") and it can forbid
+  ("don't push anything tonight, I'll look in the morning") - a later "don't" takes back an earlier
+  ask, in the task or in the turn you went away on. Your word is read however long ago that turn
+  ended, and whether or not it was stopped.
+
+Nothing else reads it: not [Full auto's judge](../use/permissions.md#full-autos-judge) when it
+looks at a command, not your preferences. A preference or a project rule that names a push or a
+pull request still holds a push back, whatever your word says. Secrets in it are masked wherever a
+model reads it. Only the Away panel can set it - not the Orchestrator's "Go away now?" line, nor an
+agent. The night's report on Ready for you says it ("Your word: …"); the next night's box starts
+empty: last night's "push it" is not tonight's.
 
 ### From the chat
 
@@ -122,7 +146,8 @@ every job:
   only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#full-autos-judge)
   reads your own words with a question of the night's own - did you ask for this work to be pushed
   (or a pull request opened for it) once it is done? - and answers yes, quoting your sentence. Your
-  words are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is
+  words are [your word for tonight](#your-word-for-tonight) first, the newest; then the task you
+  wrote on To-do yourself (its title and detail - a task an agent proposed is
   never your word, whatever it says) and what you said in the half hour before you went away: the
   turn you went away on, where it still ran then or had ended at most 30 minutes before - each
   message of it, newest first, so a later "Actually, don't." is read after the ask it takes back;
@@ -376,7 +401,8 @@ once you have seen it. The
 strip draws only what KOLONİ's records hold: a job that never started, or whose turn is still open, has
 no bar and is still listed; a decision made in no job's chat (the chat you went away from) is on no
 lane. Under the lanes: what the marks mean, **Not checked** and what the night spent ("Spent 1.40 USD
-of 5.00 USD").
+of 5.00 USD"). Where you wrote [your word for tonight](#your-word-for-tonight), the report says it
+under its first sentence: "Your word: …", as you wrote it.
 
 - **Not checked: N things** opens on the list, job by job, in the words of each job's last **Checked**
   section of the night: tests not run (a command that reaches the internet while web is off, among others), a kind's

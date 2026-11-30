@@ -5746,6 +5746,8 @@ export interface components {
             task_ids: string[];
             /** Until */
             until?: string | null;
+            /** Word */
+            word?: string | null;
         };
         /**
          * AwayJobOut
@@ -5900,6 +5902,8 @@ export interface components {
             until: string | null;
             /** Why */
             why: string | null;
+            /** Word */
+            word?: string | null;
         };
         /** AwayTried */
         AwayTried: {

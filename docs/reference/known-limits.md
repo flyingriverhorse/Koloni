@@ -451,8 +451,9 @@ messages.
   not looked at. Codex's own ways of pointing it at another service - its settings, or a variable
   such as `OPENAI_BASE_URL`, which is not known to be honoured and is not looked at - are not known
   to KOLONİ: a Codex you set up to answer from elsewhere under one of those names is taken for the
-  model measured. What is read: the task you wrote yourself (title and detail, not its criteria)
-  and what you said in the half hour before you went away - the turn you went away on, where it
+  model measured. What is read: [your word for tonight](../automation/overnight.md#your-word-for-tonight)
+  first (since 0.1.11; read however old the turn you went away on is), the task you wrote yourself
+  (title and detail, not its criteria) and what you said in the half hour before you went away - the turn you went away on, where it
   still ran or had ended at most 30 minutes before, never an older one of the chat (a turn of it
   that was stopped or failed is read, but no yes rests on it alone: "the words that ask for it were
   said in a turn that was stopped or failed"). Words longer
@@ -470,7 +471,12 @@ messages.
   of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
   was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
   değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
-  be read wrongly, either way. Only those five are asked this question (and any model, in a project
+  be read wrongly, either way. Measured again on 29 Nov 2026 with ten more sentences, each with your
+  word for tonight as the newest of your words - a word that asks while the task is silent, a word
+  that forbids ("Don't push anything tonight", "leave it for the morning", "I'll push myself")
+  while the task asks, a word about something else, a condition the night cannot know ("push it if
+  Ayşe agrees"), a word that takes the turn's ask back: the same five models answered all forty
+  rightly, none said yes where no was right. Only those five are asked this question (and any model, in a project
   on the choice from before 0.1.9). Once sonnet put a line of its own after its answer: KOLONİ reads
   the answer's JSON alone, and an answer it cannot read so is no yes. The words it quotes must be found, letter for
   letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the
