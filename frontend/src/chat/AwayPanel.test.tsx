@@ -250,3 +250,17 @@ test('your word for tonight: a labelled box under the tasks, empty at open and a
   panel = screen.getByRole('dialog', { name: 'Away' })
   expect(within(panel).getByRole('textbox', { name: 'Your word for tonight' })).toHaveValue('')
 })
+
+test('a word typed for one chat does not go with another chat’s Go away: the chat changed under the open panel, its box is empty', async () => {
+  const goAway = vi.fn(async () => {})
+  useApp.setState({ goAway, backlog: [task('t1')] })
+  const { rerender } = render(<ComposerStatus {...at} conv={chat} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Your word for tonight' }), 'Push it.')
+  const other = convState({ conversation: { ...conversation, id: 'c2' }, runs: [run('r2', 'completed')] })
+  rerender(<ComposerStatus {...at} conv={other} />)
+  // (the panel stays open, on the new chat - with nothing of the old one's word)
+  expect(screen.getByRole('textbox', { name: 'Your word for tonight' })).toHaveValue('')
+  await userEvent.click(screen.getByRole('button', { name: 'Go away' }))
+  expect(goAway).toHaveBeenCalledWith('c2', expect.objectContaining({ word: undefined }))
+})

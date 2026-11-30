@@ -631,7 +631,8 @@ class AwayBranchMixin:
             [(at, one, gives) for at, one in said_in_turn(session, night.run_id)] if fresh else []
         )
         # shortcut: the task stands among the turn's words by when it was made - an edit since
-        # does not move it; keep an edit's time on the task if tasks get edited after Go away
+        # does not move it, and one edited during the night is read as older than the night's
+        # word; keep an edit's time on the task if tasks get edited after Go away
         if task.created_by == "user":
             own = "\n\n".join(one for one in (task.title, task.detail) if one)
             timed.append((task.created_at, own, True))

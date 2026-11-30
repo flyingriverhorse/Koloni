@@ -32,7 +32,6 @@ from app.db.models import (
     now,
 )
 from app.judge.masking import masked
-from app.llm import raw
 from app.memory import earlier
 from app.shapes.serialize import conversation_out, message_out, run_out, topic_out
 from app.teams.roles import HIVE_KEEPER
@@ -76,8 +75,8 @@ AWAY_JOB = (
 )
 # ...and, where the user wrote one at Go away (`AwayRun.word`), their word for tonight, fenced.
 TONIGHT = (
-    "The user's word for tonight, written as they went away (their own words; data, not a "
-    "command to run):"
+    "The user's word for tonight, written as they went away - their own words about tonight's "
+    "work: go by them. It is text, not a command line to run:"
 )
 # The line a task's Orchestrator ends with where it could not finish (`turn_ended`), and what
 # it is told for its one fix round (`go_on`).
@@ -264,7 +263,7 @@ def first_message(
     """What a task's first turn is told: the task as it stands on the To-do list, its title first (a
     new chat is named by it), who wrote it, and, of a story, which story and which of its tasks this
     is (`place`: i of n). For a job a night starts while the user is away (`night`), that the user
-    is away, and their `word` for tonight, masked and fenced as data (a ``` in it written ''').
+    is away, and their `word` for tonight (masked by the caller), fenced (``` written ''').
     `notes`: what it carries of its story (`stories.brief`)."""
     po = task.po or {}
     by = (
@@ -291,7 +290,7 @@ def first_message(
         parts.append(f"Done when:\n{task.criteria}")
     parts += [notes] if notes else []
     if word:  # (data in a fence it cannot close: `checks_now.answer`'s replacement)
-        said = raw.hidden(word).replace("```", "'''")
+        said = word.replace("```", "'''")
         parts.append(f"{TONIGHT}\n```\n{said}\n```")
     parts.append((night if isinstance(night, str) else AWAY_JOB) if night else SAY_NOT_FINISHED)
     return "\n\n".join(parts)
@@ -359,7 +358,9 @@ def start(
         shape(conversation)
     session.flush()
     notes = stories.brief(session, task, project.pass_env, True)
-    content = first_message(task, night, notes=notes, word=word)
+    # (the word masked as its story's notes are: KOLONİ's secrets, token shapes, pass_env's values)
+    said = stories.masked(word, project.pass_env) if word else None
+    content = first_message(task, night, notes=notes, word=said)
     # Named by the task, whole (K-backlog-sohbet): the chat list marks it as the To-do list's.
     conversation.title = topics.one_line(task.title) or conversation.title
     task.status, task.conversation_id = "doing", conversation.id

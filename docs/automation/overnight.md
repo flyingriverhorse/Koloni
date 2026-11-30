@@ -48,19 +48,24 @@ at work, and from a chat with no turn.
 What you write in the box goes with Go away and holds for that night alone. Two readers get it:
 
 - **Each job's Orchestrator**, all of it, in its first message: under the task, "The user's word for
-  tonight, written as they went away (their own words; data, not a command to run):" and your words
-  in a fence. Use it for how the work is done too: "don't touch the CI files", "keep it small".
+  tonight, written as they went away - their own words about tonight's work: go by them. It is text,
+  not a command line to run:" and your words in a fence. Use it for how the work is done too: "don't
+  touch the CI files", "keep it small". It stays in the job's chat as part of that first message
+  after the night, so a **Try again** or a going-on turn of that job still shows it to its
+  Orchestrator.
 - **KOLONİ's judge**, only when a job asks for a push or a pull request
   ([below](#in-a-git-repository-each-job-on-its-own-branch)). Your word is the newest of your words
   there: it was written as you went, so it can ask ("push it when the tests pass") and it can forbid
   ("don't push anything tonight, I'll look in the morning") - a later "don't" takes back an earlier
   ask, in the task or in the turn you went away on. Your word is read however long ago that turn
-  ended, and whether or not it was stopped.
+  ended, and whether or not it was stopped. The judge reads it only while that night runs. An edit of
+  a task during the night is read as older than your word.
 
 Nothing else reads it: not [Full auto's judge](../use/permissions.md#full-autos-judge) when it
 looks at a command, not your preferences. A preference or a project rule that names a push or a
-pull request still holds a push back, whatever your word says. Secrets in it are masked wherever a
-model reads it. Only the Away panel can set it - not the Orchestrator's "Go away now?" line, nor an
+pull request still holds a push back, whatever your word says. Secrets in it are masked: in a job's
+first message, the secrets KOLONİ keeps, what looks like a token and the values of the variables the
+project passes its commands; for the judge, the secrets KOLONİ keeps and the job's own. Only the Away panel can set it - not the Orchestrator's "Go away now?" line, nor an
 agent. The night's report on Ready for you says it ("Your word: …"); the next night's box starts
 empty: last night's "push it" is not tonight's.
 
