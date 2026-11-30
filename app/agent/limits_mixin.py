@@ -436,6 +436,15 @@ class LimitsMixin:
         self._counts.pop(ctx.agent_id, None)
         return None
 
+    def _said_counted(self: "AgentRunner", ctx: Ctx, text: str) -> None:
+        """0.1.11: an agent's message as it is kept - an API step's, a CLI session's as it closes
+        (`_Transcript.end`) - in its counts (`signs.Counts.said`): its sign on its record from
+        SIGN_AT; at STOP_AT the call that follows stops it as any loop does (`_stop_if_stuck`,
+        `_circled`) - a message with no call after it ends its work anyway."""
+        found = self._counts.setdefault(ctx.agent_id, signs.Counts()).said(text)
+        if found is not None:
+            self._set_agent(ctx.cid, ctx.agent_id, sign=found)
+
     def _told_once(self: "AgentRunner", ctx: Ctx, words: str) -> None:
         """A guard's one word to an agent before it is stopped (`_circling_told`): in what it sees
         from its next step on - a CLI session's with this call's result.

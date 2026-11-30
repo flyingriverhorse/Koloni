@@ -71,19 +71,25 @@ ask you.
 
 ### When an agent goes round in circles
 
-KOLONİ watches every agent's tool calls - the Orchestrator's and, since 0.1.11, each sub-agent's. It
-stops an agent when:
+KOLONİ watches every agent's tool calls and messages - the Orchestrator's and, since 0.1.11, each
+sub-agent's. It stops an agent when:
 
 - the same call fails the same way 5 times, with no change of its own and no command succeeding in
   between;
 - 10 calls in a row each repeat a call it had made, with the same result, since something last
-  moved.
+  moved;
+- it writes the same message 5 times in a row with nothing new between - no call that brought
+  something new, nothing moving. The words count however they are spaced; an empty message does
+  not count, and another message starts a count of its own. A CLI session's messages and the words
+  a step writes before its calls are counted. "Running the tests." before a test run after each
+  edit is no loop: each edit moves.
 
 Something moves when it changes a file itself (another agent's change starts none of its counts
 again), it opens an agent, or it sends a message to one it had not written to among its last three.
 A command that succeeds is judged by what it said, like any call. A call with other arguments, or one
 that gets a new result (a team's report), is new; the same call made several times in one step
-counts once. From the third repeat on, the agent is told what is repeating.
+counts once. From the third repeat of a call on, the agent is told with its result what is
+repeating; from the third same message, that is on the agent's record, where its opener reads it.
 
 A CLI working with its own tools (**Native**) is counted where its calls are on record, but stopped
 only where it calls one of KOLONİ's tools: between those KOLONİ cannot reach it.

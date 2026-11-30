@@ -494,12 +494,14 @@ def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes
 
 class Repeating(ScriptedModel):
     """A CLI session for every agent: the Lead opens a Coder, and once it is back answers with
-    what it heard of it; the Coder makes the same failing call up to 20 times."""
+    what it heard of it; the Coder makes the same call up to 20 times - a read of `path` (one
+    not there fails), each after the message `says` where there is one."""
 
     session = True
 
-    def __init__(self):
+    def __init__(self, says="", path="gone.py"):
         super().__init__([])
+        self.says, self.path = says, path
         self.coder: list[str] = []
         self.lead_heard = ""
 
@@ -517,7 +519,9 @@ class Repeating(ScriptedModel):
         done = SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
         if "Your name here is" in str(messages[0]["content"]):  # (the Coder)
             for _ in range(20):
-                _ok, said, _images = await call_tool("read_file", json.dumps({"path": "gone.py"}))
+                if self.says:
+                    await on_text(self.says)
+                _ok, said, _images = await call_tool("read_file", json.dumps({"path": self.path}))
                 self.coder.append(said)
             await on_text("never said")
             return done
@@ -547,6 +551,68 @@ def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
     assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
     assert "stopped going round in circles: read_file failed 5 times" in cli.lead_heard
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
+# --- the same message again and again (0.1.11) ---------------------------------------------------
+
+
+def test_the_same_message_counts_and_anything_new_starts_it_again():
+    counts = signs.Counts()
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    sign = counts.said("  Let me\n check. ")  # (the same words, however spaced)
+    assert sign is not None and (sign["count"], sign["text"]) == (
+        3,
+        "It wrote the same message 3 times with nothing new between.",
+    )
+    assert counts.going_round(None) is None
+    counts.heard("read_file", "{}", "something new")  # (a call heard as new: back to 0)
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    counts.moved()  # (something moved: back to 0)
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    assert [counts.said(empty) for empty in ("", "  \n")] == [None, None]  # (never counted)
+    assert counts.said("Something else.") is None  # (another message: a row of its own)
+    for _ in range(signs.STOP_AT - 1):
+        counts.said("Something else.")
+    assert counts.going_round(None) == "it wrote the same message 5 times with nothing new between."
+
+
+def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
+    settings_env, wait_run, project_dir
+):
+    cli = Repeating("Let me check the file.", "hello.py")
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        snap = wait_run(client, cid, run_id, timeout=30)
+    # (its first read is new: the five in a row are its 2nd to 6th messages; told with the 6th
+    # call's result, its counts start again, and the same comes once more: stopped at the 12th)
+    assert told("read_file") in cli.coder[5] and told("read_file") not in cli.coder[4], cli.coder
+    assert len(cli.coder) == 11, cli.coder
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["error"]) == (
+        "failed",
+        f"{signs.CIRCLING}it wrote the same message 5 times with nothing new between.",
+    ), coder
+    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
+def test_the_same_words_before_different_work_are_not_a_loop(make_client, wait_run, project_dir):
+    rounds = [
+        part
+        for i in range(6)
+        for part in (
+            step(write(f"a{i}.txt", str(i)), content="Editing."),
+            step(call("read_file", {"path": "hello.py"}, f"r{i}"), content="Running the tests."),
+        )
+    ]
+    client, _model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*rounds, text("all six")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["sign"]) == ("completed", None), coder
 
 
 # --- the review's findings ------------------------------------------------------------------------

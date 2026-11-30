@@ -230,6 +230,7 @@ class _Transcript:
         content = runner._live.pop(self._open)[1]
         payload = runner._save_message(self._open, content, "complete")
         runner.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
+        runner._said_counted(ctx, content)  # (0.1.11: the same message again is counted)
         self._said, self._open = self._open, None
 
     def take(self) -> str:
