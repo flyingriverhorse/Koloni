@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
+from app import judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof, proof_style
@@ -71,6 +72,15 @@ NO_MODEL = (
     "model the Fast tier"
 )
 NO_ROOM = "{name} has no room for it now"
+# 0.1.11: what the list's own card of a force push adds where the model that would answer was not
+# measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
+# be too; worded as the night's `JUDGE_NONE`.
+NOT_MEASURED = (
+    "Full auto's judge does not decide a force push with the model it would ask now: that needs a "
+    "model measured for it - Claude Code's haiku, or Codex's gpt-6-luna run as a session, on its "
+    "own service - as your Judge model (Settings › When you’re asked) or, none chosen, the Fast "
+    "tier's first, and that model able to answer."
+)
 OVER_LIMIT = "the turn is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
 # ...and said once a turn in the chat, as such cards may come one after another.
@@ -504,6 +514,30 @@ def _builds_and_runs(command: str) -> bool:
     return len(words) > 1 and (_program(words[0]), words[1].lower()) in _BUILDS_AND_RUNS
 
 
+def _measured_pick(session, picked, lock: frozenset[tuple[str, str]]) -> bool:
+    """Whether the judge model picked to answer (`judge_pick`'s) is one of `lock`'s, run as it was
+    measured (`judge.measured`: on its own service, a session or Claude Code natively, no setup or
+    environment of the user's that points it elsewhere) - and the user's own pick, or with none
+    made the Fast tier's first: never one asked as the chosen one could not be (`_judge_model`)."""
+    chosen = judge_chosen(session)
+    fallback = chosen is not None and (picked[0].provider_id, picked[1]) != chosen
+    provider = session.get_one(Provider, picked[0].provider_id)
+    return not fallback and judge.measured(provider, picked[1], lock)
+
+
+def _lock(command: str, pushes: bool) -> frozenset[tuple[str, str]] | None:
+    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's
+    (`push_judge.forced`), those measured for it; None - any - for K3's lines and a plain push."""
+    return risk_judge.MEASURED_FOR["force_push"] if pushes and push_judge.forced(command) else None
+
+
+def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str, dict | None]:
+    """The list's own card given back (`_risk_judged`), its sentence as it is - and where the judge
+    was not asked as its model was not measured for a force push, that said after it."""
+    unmeasured = (record or {}).get("why") == NOT_MEASURED
+    return (f"{found[0]} {NOT_MEASURED}" if unmeasured else found[0]), found[1]
+
+
 def _refused(judged: object) -> bool:
     """Whether a command's record of the judge is its refusal (Refuse and go on)."""
     return (
@@ -596,7 +630,9 @@ class RiskJudgeMixin:
         since 0.1.11 a plain push of the feature branch, `_push_takes`) is put to it too - its
         "risky" kept for the turn, never its "fine" nor a Run on its card -, and runs only on the
         model's own "fine"; any other answer but its "risky" (no verdict, not asked, the switch
-        off) gives the card back."""
+        off) gives the card back. 0.1.11: a force push of the feature branch too (`_push_takes`)
+        - asked only of a model measured for it (`_lock`, `_risk_asked`); on another its card
+        says so (`NOT_MEASURED`)."""
         if exempt:
             return found
         try:
@@ -612,9 +648,10 @@ class RiskJudgeMixin:
             watched = self._full_auto(ctx)
             if not (watched or self._away_full_auto(ctx)):
                 return found if takes else ("", None)  # (a level changed meanwhile: its card)
-            judged = await self._risk_judging(ctx, command, cwd, root, known, takes)
+            lock = _lock(command, pushes)
+            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock)
             if takes and not (judged[1] or {}).get("looked"):
-                return found
+                return _the_lists(found, judged[1])
             # (a push it calls risky: its card, never refused, nor counted among its refusals -
             # `_risk_refuses` - saying why as its own card does, `CARD` with its sentence masked;
             # K5's quoted one where you asked for the push)
@@ -692,8 +729,11 @@ class RiskJudgeMixin:
         card), the turn's secrets looked for in what it sends: what was looked at (the root, the
         branch, its commit - `push_judge.moved` compares them as it runs), None for its card.
         shortcut: the judge reads the line and what the agent did before it, not the branch a bare
-        push sends; add it to what it is shown if the measurement finds that it needs it."""
-        word = push_judge.shape(command)
+        push sends; add it to what it is shown if the measurement finds that it needs it.
+        0.1.11: a force push of the branch to origin too (`push_judge.forced`: K1's
+        `force_push`, on a model measured for it alone - `_lock`)."""
+        forced = push_judge.forced(command)
+        word = push_judge.shape(command) if forced is None else forced
         reason, record = found
         if (
             word is None
@@ -714,7 +754,9 @@ class RiskJudgeMixin:
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
-        why = await asyncio.to_thread(push_judge.refused, root, word, start, needles, seen)
+        why = await asyncio.to_thread(
+            push_judge.refused, root, word, start, needles, seen, forced is not None
+        )
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
         return None if why else seen
@@ -774,10 +816,12 @@ class RiskJudgeMixin:
         root: Path,
         known: bool,
         takes: bool = False,
+        lock: frozenset[tuple[str, str]] | None = None,
     ) -> tuple[str, dict | None]:
         """`_risk_judged`'s work, which may raise. `takes`: the list's card put to the judge (K3) -
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
-        turn did before it changes); its "risky" is, as any line's: not asked again and again."""
+        turn did before it changes); its "risky" is, as any line's: not asked again and again.
+        `lock`: the judge models measured for it (`_lock`, `_risk_asked`)."""
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
@@ -861,7 +905,7 @@ class RiskJudgeMixin:
         if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
             return CARD.format(why=why), {**record, "why": why}
         seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
-        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes)
+        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
 
     @staticmethod
     def _risk_earlier(session, ctx: Ctx) -> list[str]:
@@ -956,6 +1000,7 @@ class RiskJudgeMixin:
         record: dict,
         takes: bool = False,
         again: bool = False,
+        lock: frozenset[tuple[str, str]] | None = None,
     ) -> tuple[str, dict | None]:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, K3: its "fine" never kept) -, what it reads masked (`raw.hidden`); a
@@ -964,7 +1009,9 @@ class RiskJudgeMixin:
         once a turn in the chat. Nod a (0.1.11): a "fine" runs nothing where the user's words,
         gathered again once it answered, are not those it was shown (`_words_still`) - it is asked
         once more of the words now (`again`), and where they changed again, its card
-        (`WORDS_MOVED_RISK`)."""
+        (`WORDS_MOVED_RISK`). `lock` (0.1.11, a force push's): the model picked to answer is
+        asked only where it is one of these, run as measured (`_measured_pick`) - else its card,
+        not looked at (`NOT_MEASURED`), and nothing said in the chat."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
@@ -980,6 +1027,8 @@ class RiskJudgeMixin:
                 return ("" if found["verdict"] == "fine" else CARD.format(why=why)), found
             would = would_run(session, find_role(session, LEAD), conversation)
             picked = judge_pick(session, would, self.providers, judge_chosen(session))
+            if picked and lock is not None and not _measured_pick(session, picked, lock):
+                return CARD.format(why=NOT_MEASURED), {**record, "why": NOT_MEASURED}
             why = NO_MODEL if picked is None else self._risk_no_room(session, ctx, picked, project)
             if picked is None or why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
@@ -1006,7 +1055,9 @@ class RiskJudgeMixin:
         if got["verdict"] == "fine" and not self._words_still(ctx, digest):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
-            return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, again=True)
+            return await self._risk_asked(
+                ctx, command, cwd, seen, key, record, takes, again=True, lock=lock
+            )
         # ("looked": the model's own verdict on the line as it is - the one record a Run on its card
         # may keep the line for: `risk_judge.kept`)
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}

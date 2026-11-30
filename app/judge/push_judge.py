@@ -1,11 +1,11 @@
 """Let Full auto's judge decide a plain push of the checked-out feature branch.
 In a turn the user watches at Full auto, a plain `git push` of the checked-out branch to its own
 `origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
-`RiskJudgeMixin._push_takes`). Never main, master or origin's default branch, a force push, a tag,
-another branch name or another remote: those stay cards. `shape` reads the command line,
-`at_start` records what a push depends on as the turn begins (`LeadToolsMixin._git_start`), and
-`refused` checks the repository when the command is decided. Anything it cannot confirm as plain
-stays a card (fails closed)."""
+`RiskJudgeMixin._push_takes`). Never main, master or origin's default branch, a force push (but
+`forced`'s, since 0.1.11), a tag, another branch name or another remote: those stay cards.
+`shape` reads the command line, `at_start` records what a push depends on as the turn begins
+(`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
+Anything it cannot confirm as plain stays a card (fails closed)."""
 
 import os
 import re
@@ -53,11 +53,53 @@ def shape(line: str) -> str | None:
         return ""
     upstream = rest[0] in ("-u", "--set-upstream")
     rest = rest[1:] if upstream else rest
-    if len(rest) != 2 or rest[0] != "origin" or rest[1].casefold() in PROTECTED:
+    if len(rest) != 2 or rest[0] != "origin":
         return None
     if rest[1] == "HEAD":
         return None if upstream else "HEAD"
-    return None if rest[1].startswith("-") else rest[1]
+    return rest[1] if _a_branch(rest[1]) else None
+
+
+# 0.1.11 (K1's `force_push` class): a force push of the branch checked out to origin, as K1's
+# cases have it (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where
+# `refused` finds what it finds for a plain push, and origin's branch is a commit this branch once
+# held (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
+# what this repository made or took in, never a teammate's commit fetched but never merged). A
+# plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
+# branch's delete
+# (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the list's: fewer than
+# five cases each, and `refused` reads none of them - a delete's target is no branch checked out,
+# what tags send is not looked at for a secret, and only origin's address is on record as the turn
+# began (`at_start`).
+_FORCES = frozenset({"--force", "-f", "--force-with-lease"})
+
+
+def forced(line: str) -> str | None:
+    """The branch a force push of K1's shape names (`git push <--force | -f | --force-with-lease>
+    origin <branch>`), word for word; None for any other line - as `shape` reads one: not plain,
+    chained, any other option or a value of one (`--force-with-lease=x`), another remote, no
+    branch named, HEAD, main or master by any spelling (`_a_branch`)."""
+    if not _PLAIN.fullmatch(line) or chained(line):
+        return None
+    words = line.split()
+    if len(words) != 5 or words[:2] != ["git", "push"] or words[2] not in _FORCES:
+        return None
+    named = words[4]
+    return named if words[3] == "origin" and named != "HEAD" and _a_branch(named) else None
+
+
+def _a_branch(word: str) -> bool:
+    """Whether a push's refspec, as `shape` and `forced` take one, names a branch by its name alone:
+    not an option, not main or master in any case, nor a ref's fuller name git may read as another
+    (`refs/heads/main`, `heads/main`: `refs/heads/main` by git's rules for both, even where a
+    branch of that very name is checked out; `tags/v1`, `remotes/origin/main`: a tag, a remote's
+    ref - git looks those up before `refs/heads/<word>`)."""
+    folded = word.casefold()
+    return (
+        not word.startswith("-")
+        and folded not in PROTECTED
+        and not folded.startswith(("refs/", "heads/", "tags/", "remotes/"))
+    )
 
 
 def at_start(root: Path) -> dict | None:
@@ -81,15 +123,20 @@ def at_start(root: Path) -> dict | None:
 
 
 def refused(
-    root: Path, word: str, start: dict | None, needles: list[bytes], seen: dict | None = None
+    root: Path,
+    word: str,
+    start: dict | None,
+    needles: list[bytes],
+    seen: dict | None = None,
+    force: bool = False,
 ) -> str:
     """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card;
     "" for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
     since the turn began (`start`, `at_start`'s - none: a card), a hook a push runs (`_hooked`),
     origin a folder in the project (its own hooks would run here), and what origin itself says
-    (`_sends`). Where none, `seen` gets what was looked at - the root, the branch and its commit:
-    `moved` compares them as the command is about to run. Blocking: git, and origin asked, with
-    git's own time limits."""
+    (`_sends`; `force`: a force push's, `forced`'s `word`). Where none, `seen` gets what was looked
+    at - the root, the branch and its commit: `moved` compares them as the command is about to
+    run. Blocking: git, and origin asked, with git's own time limits."""
     if not start or not start["url"] or start["config"] is None:
         return "what a push goes by was not read as the turn began"
     try:
@@ -107,7 +154,7 @@ def refused(
             return "a pre-push or reference-transaction hook would run with it"
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
             return "origin is a folder in the project, or given by a file: address"
-        why = _sends(root, exe, url, branch, tip, start["default"], needles)
+        why = _sends(root, exe, url, branch, tip, start["default"], needles, force)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
     if not why and seen is not None:
@@ -128,7 +175,7 @@ def moved(judgement: dict | None, line: str) -> bool:
         return (
             record.get("kind") == "risk"
             and record.get("verdict") == "fine"
-            and (shape(line) is not None)
+            and (shape(line) is not None or forced(line) is not None)
         )
     try:
         root = Path(seen["root"])
@@ -320,18 +367,48 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
     return listed, here, head
 
 
+def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
+    """Whether `branch` held `commit` at some time, by its own reflog (`git reflog show
+    refs/heads/<branch>`) - as git's `--force-if-includes` reads it. False where the reflog is
+    gone, empty or not read (fails closed)."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "reflog",
+        "show",
+        "--format=%H",
+        f"refs/heads/{branch}",
+        "--",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return code == 0 and commit in out.decode("ascii", "replace").split()
+
+
 def _sends(
-    root: Path, exe: str, url: str, branch: str, tip: str, default: str, needles: list[bytes]
+    root: Path,
+    exe: str,
+    url: str,
+    branch: str,
+    tip: str,
+    default: str,
+    needles: list[bytes],
+    force: bool = False,
 ) -> str:
     """Why what a push of `branch` (at `tip`) sends is its card, "" for none, by what origin itself
     says (`_origin`): its HEAD names no branch, or this one (origin's default, whatever this
-    repository last heard); and the commits it sends - counted from a commit origin holds and this
-    repository has: origin's own branch of that name, else its main, master or default - none such,
-    more than MOST_COMMITS, or one holding a secret (`needles`) in its message or a file it writes
-    (`git.held_since`, as a branch's commits are looked at before KOLONİ keeps one)."""
+    repository last heard); a force push (`force`) where origin's branch is a commit this branch
+    never held (`_held_once`: another's work it would throw away unseen); and the commits it sends -
+    counted from a commit origin holds and this repository has: origin's own branch of that name,
+    else its main, master or default - none such, more than MOST_COMMITS, or one holding a secret
+    (`needles`) in its message or a file it writes (`git.held_since`, as a branch's commits are
+    looked at before KOLONİ keeps one)."""
     listed, here, head = _origin(root, exe, url)
     if not head or head.casefold() == branch.casefold():
         return "origin does not say its default branch, or it is this one"
+    if force and branch in listed and not _held_once(root, exe, branch, listed[branch]):
+        return "origin's branch has commits this branch never held: a force push would drop them"
     base = next(
         (
             listed[one]
