@@ -682,7 +682,7 @@ class ProofMixin:
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
         if not runs:  # (slice 3a: and where the Orchestrator is asked now, the question)
-            held.rows.append(self._no_runs_row(held))
+            held.rows += self._no_runs_row(held)
             asked = held.named_asked == "asked" and not held.asked_call
             return self._named_question(ctx) if asked else None
         failing = await self._all_tests(ctx, held, runs)  # (S6: related first, the rest later)
@@ -1005,6 +1005,7 @@ class ProofMixin:
         look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
         try:
             judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
+            await self._may_use(ctx, run, line, call_id)  # (slice 3b: its card asks "Use it?")
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,
@@ -1044,11 +1045,10 @@ class ProofMixin:
             result=said,
             ended_at=now(),
         )
-        self._always_kept(ctx, held, run, call_id)  # (option A: Always on its own card)
-        # (a named line said Always to on its card is the user's in this very pass too - slice 1)
-        run = run._replace(yours=run.yours or (run.command, run.cwd) in held.always)
+        turned = self._used(ctx, held, run, call_id)  # (Always / Use it, Not this: its own card)
+        run = run._replace(yours=run.yours or (run.command, run.cwd) in held.always)  # (slice 1)
         if ended in NOT_RAN or False in taken:  # (refused, parked: what its agent is told)
-            why = said if ended in NOT_RAN[1:] else "declined on its card"
+            why = said if ended in NOT_RAN[1:] else turned or "declined on its card"
             why = SLOT_BUSY if False in taken else why
             return proof.row("tests", "not_run", proof.NOT_RUN.format(why=why), run.command), ""
         longest = self._limit_of(ctx, call_id, given["seconds"])

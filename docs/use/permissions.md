@@ -117,6 +117,12 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   commands never get a rule; their card says "This command is asked every time." A rejected command
   ends that one action, not the task. If you reject a command that writes a file or applies a patch,
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
+- **"The Orchestrator says this project's tests run with `pytest -q`. Use it?"** - the card of a
+  test command the Orchestrator named, at the end of a turn you watch below **Full auto** - offers
+  **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
+  map): KOLONİ runs it after every change from now on, in every chat of the project, without
+  asking - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
+  again until the Orchestrator names another. See [Checked › Asking](checked.md#asking).
 - A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
   every project's since 0.1.11 (see [Disposable deletes](#disposable-deletes)).
 - **"Search the web?"** offers **Search once**, **Always allow searching in this conversation**

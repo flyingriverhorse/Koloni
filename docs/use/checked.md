@@ -255,17 +255,22 @@ characters". A line that names the turn's planted test key stops the turn, as su
 It never replaces your own command on the project map ("your own test command on the project map
 stands for that folder"), and it is never run as yours: below **Full auto** it waits on its card,
 at **Full auto** Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where
-KOLONİ reads a count of tests that ran. **Always** on its card (not on the judge's card, which
-offers none) makes it your own command on the project map, for a folder the map has as a part -
-from then on it runs with no card, and its exit code is enough; in a folder the map has no part
+KOLONİ reads a count of tests that ran. Its card asks "The Orchestrator says this project's tests
+run with `make test` (in `web/`). Use it?" ([Asking](#asking)): **Use it** makes it your own command
+on the project map - from then on it runs with no card, in every chat, and its exit code is enough;
+**Not this** turns it down until the Orchestrator names another command for that folder. Where its
+card is the ordinary one, **Always** on it (not on the judge's card, which offers none) makes it your
+own command on the project map, for a folder the map has as a part; in a folder the map has no part
 for, it stays the Orchestrator's, and the card's **Always run** rule lets it run without a card in
 that chat only. A count that drops when it names a narrower command than before is the turn's, as
 any drop is: "Tests went from 48 to 3 (45 removed)" goes back to be fixed unless its answer says
 why ([The last green state](#the-last-green-state)).
 
 The [Project page](project-page.md#tests-and-git) lists what it named under **Named by the
-Orchestrator** (the command, its folder, when), its "no tests" too; **Forget it** forgets them - and
-the last green runs of what it forgets, never of your own map commands -, and KOLONİ asks again.
+Orchestrator** (the command, its folder, when), its "no tests" too, and a line you turned down
+("turned down by you (Not this)"; the project map marks it "turned down"); **Forget it** forgets
+them - and the last green runs of what it forgets, never of your own map commands -, and KOLONİ asks
+again.
 
 ### What a pass counts
 
@@ -299,10 +304,31 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 - A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
   at **Ask before changes** or **Auto-edit files** waits on one command card a turn. Your yes holds
   for the rest of the turn, for that command in that folder only: the same command in another part
-  of the project is asked again. **Always** on it makes it your own command on the project map (for
-  a folder the map has as a part): from then on it runs without a card, in every chat. Only you
-  answer that card, from KOLONİ's own page. An **Always run** rule you gave another command's card
-  (`python -m pytest`) lets it run without a card in that chat only - it stays the Orchestrator's.
+  of the project is asked again. In a turn you watch, its card asks **"The Orchestrator says this
+  project's tests run with `pytest -q` (in `web/`). Use it?"** (no "in" at the root) - where the line
+  is one an **Always run** rule could cover and the project map has a part for its folder (the root
+  is one):
+    - **Use it**: it becomes your own command on the project map - KOLONİ runs it after every change
+      from now on, in every chat of the project, without asking, and the pass you said it in counts as
+      yours already. No rule is added to the chat. You change it on the project map.
+    - **Not this**: it is not run, and Checked says "Tests not run: you turned down pytest -q on its
+      card - the Orchestrator may name another; or set your own on the project map, or Forget it
+      (Project page › Tests and git)" - never green, never read as "no tests". No later turn runs it
+      or asks about it (nor the check before a sub-agent's work is added, `try_changes_together`, the
+      Reviewer or a job) until the Orchestrator names another command for that folder - then the card
+      comes once more; naming the same line again leaves it turned down, and its `run_checks` answer
+      says so - or you **Forget it** on the Project page.
+
+    ![The Use it? card at a turn's end: The Orchestrator says this project's tests run with python check.py. Use it? - what Use it means in a line under it, and the two buttons Use it and Not this](../images/use-it-card.png)
+
+    Elsewhere the card is the ordinary one (**Run once**, **Always run …**, **Reject**): a folder the
+    map has no part for, a line no rule could cover (`pytest -q && echo done`), one KOLONİ kept before
+    0.1.11, one run with KOLONİ's coverage flags, a job of **Away** (parked or not). **Always** on it
+    makes it your own command on the project map (for a folder the map has as a part): from then on
+    it runs without a card, in every chat. Only you answer either card, from KOLONİ's own page: a
+    card closed any other way - the turn stopped, you went away - turns nothing down. An **Always
+    run** rule you gave another command's card (`python -m pytest`) lets it run without a card in
+    that chat only - it stays the Orchestrator's.
 - At **Full auto**, a test line that is not your own - one the Orchestrator named - goes to [Full
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent

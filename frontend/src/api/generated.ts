@@ -6673,6 +6673,11 @@ export interface components {
             timeout_seconds: number;
             /** Tool Call Id */
             tool_call_id: string | null;
+            /**
+             * Use It
+             * @default false
+             */
+            use_it: boolean;
             /** Web Off */
             web_off: boolean;
         };

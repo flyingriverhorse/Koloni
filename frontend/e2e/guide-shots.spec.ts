@@ -540,6 +540,26 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
 })
 
+test('the “Use it?” card of a test command the Orchestrator named (k-use-it)', async ({ page }) => {
+  test.setTimeout(300_000)
+  await openFreshConversation(page)
+  await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })
+  await level(page, 'auto_edit')
+  await page.getByLabel('Message', { exact: true }).fill('write the file, k-use-it')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const card = chat.locator('.cmd-approval').filter({ hasText: 'Use it?' })
+  await expect(card).toBeVisible({ timeout: 120_000 })
+  await picture(card, 'use-it-card')
+  // (Not this: what was named is turned down - then forgotten, as the specs after it want no test command)
+  await card.getByRole('button', { name: 'Not this', exact: true }).click()
+  await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('you turned down', {
+    timeout: 120_000,
+  })
+  rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
+  await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
+})
+
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
   page,
 }) => {

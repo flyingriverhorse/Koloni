@@ -15,7 +15,7 @@ export function FoundTests({
   forget,
   setForget,
 }: {
-  found: Record<string, { command?: string; from?: string; at?: string }>
+  found: Record<string, { command?: string; from?: string; at?: string; refused?: boolean }>
   forget: boolean
   setForget: (on: boolean) => void
 }) {
@@ -29,6 +29,7 @@ export function FoundTests({
             {found[folder].command ? <code>{found[folder].command}</code> : 'No tests'} in{' '}
             <code>{folder === '.' ? './' : `${folder}/`}</code> -{' '}
             {found[folder].command ? whose(found[folder].from) : 'the Orchestrator says so'}
+            {found[folder].refused && ', turned down by you (Not this)'}
             {found[folder].at && `, ${found[folder].at.slice(0, 10)}`}.
           </span>
         ))}
@@ -37,9 +38,9 @@ export function FoundTests({
           <span>
             Forget it
             <span className="choice-note">
-              The Orchestrator named it, or said there are no tests - or KOLONİ kept it before 0.1.11. Yours wins: set a
-              part’s test command on the project map - the whole project’s too. Forgotten, the Orchestrator is asked
-              again at the next change.
+              The Orchestrator named it, or said there are no tests - or KOLONİ kept it before 0.1.11; one you turned
+              down is forgotten too. Yours wins: set a part’s test command on the project map - the whole project’s too.
+              Forgotten, the Orchestrator is asked again at the next change.
             </span>
           </span>
         </label>
