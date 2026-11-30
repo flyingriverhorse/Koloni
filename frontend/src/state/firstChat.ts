@@ -53,7 +53,8 @@ function set(id: string, picked: NewChat): Promise<Conversation> {
   const saved = (before?.catch(() => {}) ?? Promise.resolve()).then(() =>
     api.patch<Conversation>(`/conversations/${id}`, picked),
   )
-  const all = before ? before.then(() => saved) : saved
+  // (Until every pick in it is answered: one failing does not let a Send waiting on a later pick go before it.)
+  const all = before ? saved.finally(() => before) : saved
   asked.set(id, all)
   const done = () => void (asked.get(id) === all && asked.delete(id))
   all.then(done, done)

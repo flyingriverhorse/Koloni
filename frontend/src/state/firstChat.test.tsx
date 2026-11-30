@@ -638,6 +638,30 @@ test('X3: chat A at Ask, a Plan first pick in flight, Send pressed, another tab 
   expect(screen.getByLabelText('Message')).toHaveValue('do it')
 })
 
+// X2: a pick that failed does not let a Send waiting on a later pick in the same chat go before that pick is set.
+test('X2: chat A at Full auto, Plan first then Ask picked, Plan first fails while Ask is being set, Send pressed then: it waits for Ask, and is not sent', async () => {
+  chatAt('A', 'full_auto')
+  await open('A')
+  const planFirst = held()
+  const ask = held()
+  hold = (request, body) => {
+    if (!request.startsWith('PATCH ')) return undefined
+    return body && 'plan_first' in body ? planFirst.answer : ask.answer
+  }
+  render(<ChatPanel />)
+  await planFirstSwitch()
+  await pickLevel('ask')
+  planFirst.go(500)
+  await waitFor(() => expect(patched()).toHaveLength(2)) // (Ask asked for once Plan first was answered)
+  await write('do it')
+  ask.go(200)
+  await settled()
+  expect(posted).toEqual([])
+  expect(carried()).toEqual([])
+  expect(screen.getByText(/^Not sent: what you picked under the message box could not be set/)).toBeVisible()
+  expect(screen.getByLabelText('Message')).toHaveValue('do it')
+})
+
 test('a Send in a chat at Full auto carries Full auto', async () => {
   chatAt('A', 'full_auto')
   await open('A')
