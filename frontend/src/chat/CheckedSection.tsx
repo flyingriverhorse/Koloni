@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { CaretDown, CaretRight } from '@phosphor-icons/react'
+import { type ReactNode, useState } from 'react'
 import { useNow } from '../agents/useNow'
 import { api, errorText } from '../api/client'
 import type { Message } from '../api/types'
@@ -6,6 +7,7 @@ import { isKept } from '../changes/copies'
 import { chatOfRun, postShown } from '../state/firstChat'
 import { useApp } from '../state/store'
 import { FIX_HELD, fixOf, originUndone, runClock } from './checked'
+import { type Folded, type Shown, SUMMARY_FROM, sortChecked, summaryParts } from './checkedGroups'
 
 type Row = NonNullable<Message['checked']>[number]
 
@@ -29,11 +31,7 @@ export function CheckedSection({ message, over, latest }: { message?: Message; o
       title="From KOLONİ’s records, not the model’s words"
     >
       <span className="checked-head">Checked</span>
-      <ul className="checked-rows">
-        {rows.map((row, index) => (
-          <CheckedRow key={index} row={row} runId={message.run_id} />
-        ))}
-      </ul>
+      <CheckedRows rows={rows} runId={message.run_id} at={message.id} />
       {latest && <LatestActions rows={rows} runId={message.run_id} />}
       {message.run_id && rows.some(row => row.state === 'running') && <StopCheck runId={message.run_id} />}
     </section>
@@ -67,6 +65,91 @@ function useKept(row: Row | undefined): 'waits' | 'taken' | 'gone' {
   if (!merge) return 'waits'
   if (merge.status === 'applied' || merge.files.some(one => one.state === 'applied')) return 'taken'
   return isKept(merge) ? 'waits' : 'gone'
+}
+
+// The groups left open, by their section's message and group: kept while the page is open (a reload folds them again).
+const opened = new Set<string>()
+
+/**
+ * The rows: in sight, in the server's order, what ran or runs, what failed and what asks you (`sortChecked`); under them each
+ * kind of note one folded line that counts it. A long section opens on a summary: "4 ran · 1 running · 23 notes".
+ */
+function CheckedRows({ rows, runId, at }: { rows: Row[]; runId: string | null; at: string }) {
+  const [, redraw] = useState(0)
+  const { top, groups, counts } = sortChecked(rows)
+  const toggle = (key: string) => {
+    if (!opened.delete(key)) opened.add(key)
+    redraw(n => n + 1)
+  }
+  const item = (one: Shown | Folded, index: number) => {
+    if ('row' in one) return <CheckedRow key={index} row={one.row} runId={runId} />
+    const key = `${at}:${'links' in one ? 'links' : one.id}`
+    return 'links' in one ? (
+      <Fold key={index} open={opened.has(key)} onToggle={() => toggle(key)} rows={one.links} runId={runId} passed>
+        Links: {one.links.length} files, all found
+      </Fold>
+    ) : (
+      <Fold key={index} open={opened.has(key)} onToggle={() => toggle(key)} rows={one.rows} runId={runId}>
+        {one.label} · {one.count}
+      </Fold>
+    )
+  }
+  return (
+    <>
+      {rows.length >= SUMMARY_FROM && (
+        <span className="checked-summary">
+          {summaryParts(counts).map((part, index) => (
+            <span key={part.text} className={part.failed ? 'checked-failed' : undefined}>
+              {index > 0 && ' · '}
+              {part.text}
+            </span>
+          ))}
+        </span>
+      )}
+      <ul className="checked-rows">
+        {top.map(item)}
+        {groups.map((one, index) => item(one, top.length + index))}
+      </ul>
+    </>
+  )
+}
+
+/** A folded line: a real button that says what it holds and how many; opened, its rows as they are. */
+function Fold({
+  open,
+  onToggle,
+  rows,
+  runId,
+  passed = false,
+  children,
+}: {
+  open: boolean
+  onToggle: () => void
+  rows: Row[]
+  runId: string | null
+  passed?: boolean
+  children: ReactNode
+}) {
+  return (
+    <li className="checked-group">
+      <button type="button" className="checked-fold" aria-expanded={open} onClick={onToggle}>
+        <span className="checked-mark" aria-hidden>
+          {open ? <CaretDown size={11} /> : <CaretRight size={11} />}
+        </span>
+        <span>
+          {passed && <span className="checked-ok">✓ </span>}
+          {children}
+        </span>
+      </button>
+      {open && (
+        <ul className="checked-rows checked-group-rows">
+          {rows.map((row, index) => (
+            <CheckedRow key={index} row={row} runId={runId} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
 }
 
 function CheckedRow({ row, runId }: { row: Row; runId: string | null }) {
