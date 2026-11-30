@@ -178,17 +178,21 @@ def test_the_page_starts_a_chat_at_the_level_it_picked(client, project_dir, rout
     assert pick(made.json()) == (level, True, prov, "big", True)
 
 
-def test_the_page_starts_a_chat_with_each_pick_and_the_rest_as_settings_say(client, project_dir):
+@pytest.mark.parametrize("route", ["chats", "folder", "plain"])
+def test_the_page_starts_a_chat_with_each_pick_and_the_rest_as_settings_say(
+    client, project_dir, route
+):
+    """Its level not picked: Settings' (the app's own page's, as with no body)."""
     pid, prov = _project(client, project_dir), _provider(client)
     set_settings(
         client, new_chat_mode="full_auto", new_chat_plan_first=True, new_chat_lead_auto=True
     )
     picked = {"plan_first": False, "provider_id": prov, "model_id": " big ", "lead_auto": False}
-    made = _made(client, "chats", pid, OWN, **picked, lead_effort="high")
+    made = _made(client, route, pid, OWN, **picked, lead_effort="high")
     assert made.status_code == 201, made.text
     assert pick(made.json()) == ("full_auto", False, prov, "big", False)
     assert made.json()["lead_effort"] == "high"
-    first = _made(client, "folder", pid, OWN, provider_id=None)  # (the Models page's first)
+    first = _made(client, route, pid, OWN, provider_id=None)  # (the Models page's first)
     assert pick(first.json()) == ("full_auto", True, None, None, True)
 
 
