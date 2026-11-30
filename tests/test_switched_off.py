@@ -5,6 +5,7 @@ import sqlite3
 
 from alembic import command
 
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, role_id, spawn
@@ -58,7 +59,8 @@ def test_a_provider_switched_off_runs_no_chat_keeps_its_key_and_runs_again_when_
     rows = {r["role"]: r for r in client.get("/api/roles/models").json()}
     assert "Fast" not in rows["Coder"]["pick_from"]
     # An agent's request against the app's address does not switch it back on.
-    assert client.patch(f"/api/providers/{fast_id}", json={"enabled": True}).status_code == 403
+    switched = client.patch(f"/api/providers/{fast_id}", json={"enabled": True}, headers=NO_ORIGIN)
+    assert switched.status_code == 403
     switch(client, fast_id, enabled=True)
     assert say(client, wait_run, cid)["status"] == "completed" and len(fast.calls) == 1
 

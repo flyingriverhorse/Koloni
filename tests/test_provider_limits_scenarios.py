@@ -20,6 +20,7 @@ Contract:
 
 import pytest
 
+from tests.keyed import NO_ORIGIN
 from tests.test_budget_scenarios import PRICE, budget
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, began, turn, usage
@@ -34,7 +35,7 @@ def test_a_providers_limits_are_set_from_the_apps_own_page(make_client, project_
     pid = local(client)["id"]
     body = {"plan": False, "step_down_at": 80, "day_limit": 5, "month_limit": 50}
     del client.headers["Origin"]
-    assert client.patch(f"/api/providers/{pid}", json=body).status_code == 403
+    assert client.patch(f"/api/providers/{pid}", json=body, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
     saved = client.patch(f"/api/providers/{pid}", json=body)
     assert saved.status_code == 200, saved.text

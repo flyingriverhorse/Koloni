@@ -21,7 +21,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.llm.providers import Providers
 from app.main import create_app
 from tests.fakes import ScriptedModel
-from tests.keyed import TestClient
+from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_claude_native import FAKE as FAKE_NATIVE
 from tests.test_model_cli import FAKE, step
 from tests.test_session_agent import FAKE as FAKE_SESSION
@@ -273,10 +273,13 @@ def test_only_an_address_on_this_machine_or_the_lan_is_taken_and_never_a_key(cli
     by_command = client.post(
         "/api/providers",
         json={"name": f"{kind} by a command", "kind": kind, "base_url": "http://127.0.0.1:8180/v1"},
+        headers=NO_ORIGIN,
     )
     assert by_command.status_code == 403
     moved = client.patch(
-        f"/api/providers/{added.json()['id']}", json={"base_url": "http://192.168.1.9:8080/v1"}
+        f"/api/providers/{added.json()['id']}",
+        json={"base_url": "http://192.168.1.9:8080/v1"},
+        headers=NO_ORIGIN,
     )
     assert moved.status_code == 403
     # Taken off again: on the user's own sign-in.

@@ -18,7 +18,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git_run
 from tests.test_judge_scenarios import begin, carded
@@ -504,8 +504,8 @@ PUSH = ToolCallRequest("k1", "run_command", '{"command": "git push"}')
         ([step(call("read_file", {"path": "notes.md"}, "r1")), cmd("git push")], "Fix it.", {}),
         # a saved rule (a file in the folder says it too)
         ([cmd("git push")], "Fix the typo.", {"rules": "Push it."}),
-        # a message not sent from the app's own page
-        ([cmd("git push")], "Push it.", {"origin": {"Origin": ""}}),
+        # a message not the user's own (`begin`'s None: as one sent from no page made it)
+        ([cmd("git push")], "Push it.", {"origin": None}),
         # the user's own words, but not asking
         ([cmd("git push")], "Don't push.", {}),
         ([cmd("git push")], "Push after the review.", {}),
@@ -537,15 +537,15 @@ def test_a_sub_agents_task_that_says_the_user_asked_never_quotes(make_client, wa
 
 
 @needs_git
-def test_a_turn_the_user_did_not_start_from_the_page_quotes_no_earlier_message(
+def test_a_turn_the_user_did_not_start_from_the_page_quotes_neither_its_words_nor_theirs(
     make_client, wait_run, repo
 ):
+    # (Its own words ask for the push, as the user's did before: a turn of the user's own with
+    # them would be quoted - `test_only_the_message_that_started_the_turn_is_quoted`.)
     client, _ = make_client([text("ok"), cmd("git push"), text("left it")])
     _, cid, first = begin(client, repo, "Push it.", check="ask")
     wait_run(client, cid, first)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers={"Origin": ""}
-    ).json()["run"]["id"]
+    run_id = not_the_users(client, cid, "Push it.")
     asked = carded(client, cid, run_id, wait_run)
     assert asked["command"] == "git push" and asked["judged"] is None
 

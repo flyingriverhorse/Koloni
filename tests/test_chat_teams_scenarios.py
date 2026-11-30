@@ -22,6 +22,7 @@ Contract:
 - A project's `teams_mode` and `teams` (the same rows) are what its new chats start with.
 """
 
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, names, step
 from tests.test_tier_scenarios import ORIGIN
@@ -271,7 +272,7 @@ def test_a_projects_default_teams_are_a_new_chats(make_client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     docs, feature = teams_of(client)["Docs"], recipe(client, "Feature")
     body = {"teams_mode": "manual", "teams": [{"team_id": docs["id"], "recipe_id": feature["id"]}]}
-    assert client.patch(f"/api/projects/{pid}", json=body).status_code == 403
+    assert client.patch(f"/api/projects/{pid}", json=body, headers=NO_ORIGIN).status_code == 403
     saved = client.patch(f"/api/projects/{pid}", json=body, headers=OWN)
     assert saved.status_code == 200, saved.text
     assert saved.json()["teams_mode"] == "manual"

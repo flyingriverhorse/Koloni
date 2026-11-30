@@ -10,7 +10,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.api import knowledge_page
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import get_session, require_own_origin
 from app.api.providers import apply_choice
 from app.db.models import (
     Agent,
@@ -659,7 +659,10 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
         )
 
 
-@router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_origin)])
+# A role's words are its agents' instructions, its tools and model what they may use and run on:
+# the user's to change, from the app's own page - not a command's that an agent runs against
+# the app's address (0.1.11: the whole route, every field).
+@router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
 def patch_role(
     role_id: str, body: RolePatch, request: Request, session: Session = Depends(get_session)
 ):
