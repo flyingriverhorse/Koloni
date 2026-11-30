@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Provider } from '../api/types'
+import { NO_CHECKS_AT_FULL_AUTO } from '../chat/levels'
 import { useApp } from '../state/store'
 import { renderApp } from './appHarness'
 import { newChatModels, newChatSaid, usable } from './sections/NewChatStart'
@@ -92,6 +93,14 @@ test('each of the four is sent when changed, the model as its provider and name;
 test('Full auto says commands run on this machine without asking, in every chat you start', () => {
   renderApp(vi.fn(), { new_chat_mode: 'full_auto' })
   expect(screen.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
+  expect(screen.queryByText(NO_CHECKS_AT_FULL_AUTO)).toBeNull() // (After a change is not Nothing)
+})
+
+test('Full auto with After a change at Nothing says what the level menu says: nothing checks the changes', async () => {
+  renderApp(vi.fn(), { after_change: 'nothing' })
+  expect(screen.queryByText(NO_CHECKS_AT_FULL_AUTO)).toBeNull()
+  await userEvent.selectOptions(within(group()).getByLabelText('Permission level'), 'full_auto')
+  expect(within(group()).getByText(NO_CHECKS_AT_FULL_AUTO)).toBeVisible()
 })
 
 test('a model that cannot be used now stays chosen and says so; a new chat starts on the Models page’s first', () => {
