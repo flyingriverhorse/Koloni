@@ -1,7 +1,8 @@
 # Decisions
 
 Some things are decided for you while you are away, or at **Full auto**: the Orchestrator answers a
-question or opens a sub-agent, KOLONİ's judge refuses a risky command, and
+question or opens a sub-agent, KOLONİ's judge refuses a risky command (where you chose **Refuse and go
+on**), and
 [Check what I said first](permissions.md#check-what-i-said-first) runs a command on a line of yours.
 **Decided for you** on the [Ready for you](ready.md) page shows them in one list for the project: who
 decided what, and why - and what you can still do about each.

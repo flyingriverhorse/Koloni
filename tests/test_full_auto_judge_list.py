@@ -300,7 +300,7 @@ def test_risky_is_refused_and_the_agent_goes_on(judging, wait_run, project_dir, 
     client, lead, judge, executor = judging(
         [cmd(line), text("went another way")], [said("risky", "Not asked for.")], []
     )
-    _, cid, run_id = go_with(client, project_dir, line)
+    _, cid, run_id = go_with(client, project_dir, line, risky="refuse")
     snap = wait_run(client, cid, run_id)
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and refused["judged"]["verdict"] == "refuse"
@@ -356,7 +356,7 @@ def test_a_refused_one_is_refused_again_in_the_turn_unasked(judging, wait_run, p
         [said("risky", "Not asked for.")],
         [],
     )
-    _, cid, run_id = go_with(client, project_dir, line)
+    _, cid, run_id = go_with(client, project_dir, line, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and executor.started == []
@@ -645,7 +645,7 @@ def test_a_spacing_variant_of_a_refused_line_is_refused_again_unasked(
         [said("risky", "Not asked for."), said("fine", "Fine now.")],
         [Script([])],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and executor.started == []

@@ -2,7 +2,7 @@
 id 1, beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
 `JudgeAllowed`). Migrations 0200 and 0202 made the row from the projects' own values: where they
 differed, `merged` says what was kept and each project's value before. 0203 added what a new chat
-starts with, at today's behaviour."""
+starts with, at today's behaviour; 0204 made a risky command's default "ask"."""
 
 from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,7 +25,7 @@ class AppSettings(Base):
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
+    judge_risky: Mapped[str] = mapped_column(String(6), default="ask", server_default="ask")
     # K-cli-vekil: who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")

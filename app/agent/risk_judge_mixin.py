@@ -944,8 +944,9 @@ class RiskJudgeMixin:
     def _risk_refuses(
         self: "AgentRunner", ctx: Ctx, why: str, record: dict | None
     ) -> tuple[str, dict | None]:
-        """The judge's own "risky" (its model looked at the line: `looked`), where the project
-        refuses such a one (`AppSettings.judge_risky`, read at each command): no card, its record's
+        """The judge's own "risky" (its model looked at the line: `looked`), where the user chose
+        Refuse and go on (`AppSettings.judge_risky` "refuse"; "ask", its card, is the default since
+        0.1.11 - read at each command): no card, its record's
         verdict "refuse" - the command is not run and its agent is told so. Any other card stays
         one - KOLONİ's own before it was asked, or one the model gave no verdict for (fails
         closed: the user decides) -, and so does each once the turn's refusals, by all its agents,

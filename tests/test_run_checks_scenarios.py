@@ -894,6 +894,23 @@ def test_the_users_map_command_is_not_replaced_by_a_named_one(make_client, wait_
     assert found_of(client) == {} and executor.started[0][0] == "python check.py"
 
 
+def test_naming_the_very_command_that_is_yours_says_nothing(make_client, wait_run, project_dir):
+    # (after Use it, the Orchestrator named the user's own line again each turn, and Checked said
+    # "Not taken as a test command" each time: noise - the same line is no other command)
+    executor = ScriptedExecutor([PASS, PASS])
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), named([{"command": "python check.py"}]), text("done")],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    (out,) = answers(snap)
+    said = texts(snap)
+    assert "Not taken as a test command" not in out + str(said), (out, said)
+    assert found_mixin.NAMED_NOTHING not in out and found_mixin.NAMED_NONE not in out, out
+    assert found_of(client) == {} and executor.started[0][0] == "python check.py"
+
+
 def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([])
     client, _model = make_client(

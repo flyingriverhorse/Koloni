@@ -36,13 +36,16 @@ const SPAWN: Record<AppSettings['spawn_approval'], string> = {
   never: 'Sub-agents open without asking.',
 }
 
-/** What When you’re asked folds under More, as it stands. */
-export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'>
+/** What When you’re asked folds under More, as it stands - what the judge does with a risky command (said only while
+ *  the judge is on) left out where the sentence's own judge part says it (`judgeSaid`). */
+export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'> &
+  Partial<Pick<AppSettings, 'judge_risky' | 'full_auto_judge'>>
 
 /** What of When you’re asked's More is not its default, in words: its sentence says it, and More's button - so a
  *  folded value that lets more run, or shows more, is never unsaid. */
 export function askedMore(now: Folded): string[] {
   return [
+    now.full_auto_judge && now.judge_risky === 'refuse' && 'a command the judge finds risky is refused',
     now.disposable_deletes && 'agents delete what is disposable without asking',
     now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes`,
     !now.hide_secrets && 'secret files are not hidden from commands',

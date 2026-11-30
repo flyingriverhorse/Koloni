@@ -26,14 +26,15 @@ const WORDS_WHY =
 const JUDGE_SHOWN =
   'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.'
 const JUDGE_REST =
-  'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused, or waits for you on a card, as you choose below. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. One it cannot get an answer for - no model to ask among them - waits for you on a card, whichever you choose, and the chat says why. Off: Full auto as before.'
-/** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does, or a card. */
+  'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky waits for you on a card, or is refused where you chose Refuse and go on (under More). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. One it cannot get an answer for - no model to ask among them - waits for you on a card, whichever you choose, and the chat says why. Off: Full auto as before.'
+/** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does, or a card - the
+ *  default since 0.1.11, and the row under More. */
 const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
   ['refuse', 'Refuse and go on'],
   ['ask', 'Ask me'],
 ]
 const RISKY_WHY =
-  'Refuse and go on: the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, each risky one waits for you on a card for the rest of the turn. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read, no room to ask) waits at either.'
+  'Only while Full auto’s judge is on (above). Ask me (the default): it waits for you on a card, “KOLONİ’s judge: …”. Refuse and go on: the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, each risky one waits for you on a card for the rest of the turn. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read, no room to ask) waits at either.'
 
 /** What a link or Ctrl+K asked of the section, each time with a new count: More open. */
 export type AskedFor = { what: 'more'; n: number }
@@ -41,7 +42,8 @@ export type AskedFor = { what: 'more'; n: number }
 /**
  * Settings › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge and the
  * model it asks (kept as it is chosen; The app's Agents before); who answers while you are away and when a sub-agent
- * asks; under More, the deletes KOLONİ checks, how long a command may take and what of your secret files commands see.
+ * asks; under More, what the judge does with a command it finds risky, the deletes KOLONİ checks, how long a command
+ * may take and what of your secret files commands see.
  * Its Save sends what changed. (What runs without asking, where commands run and the secret variables they may see are
  * the Project page's.)
  */
@@ -78,7 +80,8 @@ export function useAsking(settings: AppSettings, more?: number) {
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
-      <More count={4} set={askedMore(settings)} bad={!commands.valid} asked={more}>
+      <More count={5} set={askedMore(settings)} bad={!commands.valid} asked={more}>
+        {judge.risky}
         {disposable.row}
         {commands.view}
       </More>
@@ -188,8 +191,9 @@ function useOpening(settings: AppSettings) {
 }
 
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
- *  under it what it does with a command it finds risky (refused unless you say Ask me; not while it is off), and its box
- *  for your words (§8), which may be ticked only once measured, and always unticked. */
+ *  under it its box for your words (§8), which may be ticked only once measured, and always unticked; and, for More
+ *  (`risky`, 0.1.11), what it does with a command it finds risky (a card unless you say Refuse and go on; not while it
+ *  is off). */
 function useFullAutoJudge(settings: AppSettings) {
   const [on, setOn] = useField(settings.full_auto_judge)
   const [words, setWords] = useField(settings.judge_words)
@@ -218,27 +222,6 @@ function useFullAutoJudge(settings: AppSettings) {
           </label>
         </Marked>
         <div className="set-sub">
-          <Row
-            label="When the judge finds a command risky"
-            htmlFor="judge-risky"
-            doc={GUIDE.fullAutoJudge}
-            why={RISKY_WHY}
-            from={fromOf(risky, settings.judge_risky, USUAL.judge_risky)}
-          >
-            <select
-              id="judge-risky"
-              className="input"
-              value={risky}
-              disabled={!on}
-              onChange={e => setRisky(e.target.value as AppSettings['judge_risky'])}
-            >
-              {JUDGE_RISKY.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Row>
           <Marked from={fromOf(words, settings.judge_words, USUAL.judge_words)}>
             <label className={`choice${locked ? ' choice-disabled' : ''}`}>
               <input type="checkbox" checked={words} disabled={locked} onChange={e => setWords(e.target.checked)} />
@@ -250,6 +233,29 @@ function useFullAutoJudge(settings: AppSettings) {
           </Marked>
         </div>
       </>
+    ),
+    risky: (
+      <Row
+        label="When the judge finds a command risky"
+        htmlFor="judge-risky"
+        doc={GUIDE.fullAutoJudge}
+        why={RISKY_WHY}
+        from={fromOf(risky, settings.judge_risky, USUAL.judge_risky)}
+      >
+        <select
+          id="judge-risky"
+          className="input"
+          value={risky}
+          disabled={!on}
+          onChange={e => setRisky(e.target.value as AppSettings['judge_risky'])}
+        >
+          {JUDGE_RISKY.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Row>
     ),
   }
 }

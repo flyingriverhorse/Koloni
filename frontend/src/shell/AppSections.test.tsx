@@ -141,25 +141,32 @@ test('Full auto’s judge is on as a project comes, says what it costs, and only
   expect(onSave).toHaveBeenCalledWith({ full_auto_judge: false })
 })
 
-test('a command the judge finds risky is refused until you choose Ask me; the choice waits while the judge is off', async () => {
+test('a command the judge finds risky asks you until you choose Refuse and go on - a choice under More, Ask me the default; it waits while the judge is off', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
+  // (0.1.11: under When you’re asked's More, folded until it is opened)
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  expect(screen.getByLabelText('When the judge finds a command risky')).not.toBeVisible()
   await choose(/^When you’re asked/)
   const risky = screen.getByRole('combobox', { name: 'When the judge finds a command risky' })
-  expect(risky).toHaveValue('refuse')
+  expect(risky).toHaveValue('ask')
+  expect(cellOf('When the judge finds a command risky')).toBe('the default')
   expect(
     within(risky)
       .getAllByRole('option')
       .map(o => o.textContent),
   ).toEqual(['Refuse and go on', 'Ask me'])
+  // (Under More, away from the judge's switch: its help says it holds only while the judge is on)
+  const about = within(risky.closest('.set-row') as HTMLElement).getByRole('button', { name: 'About this' })
+  expect(about).toHaveAccessibleDescription(/^Only while Full auto’s judge is on \(above\)\. Ask me \(the default\):/)
   const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
   await userEvent.click(judge)
   expect(risky).toBeDisabled()
   await userEvent.click(judge)
   expect(risky).toBeEnabled()
-  await userEvent.selectOptions(risky, 'ask')
+  await userEvent.selectOptions(risky, 'refuse')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask' })
+  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'refuse' })
 })
 
 test('disposable deletes are off until you allow them, and sent only when changed', async () => {
@@ -397,12 +404,12 @@ test('a section first reads itself in a sentence, made from its values as they s
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
-  expect(said()).toMatch(/^At Full auto a small model .* one it finds risky is refused and its agent goes another way/)
+  expect(said()).toMatch(/^At Full auto a small model .* one it finds risky waits for you on a card\./)
   expect(said()).toContain('Every card waits for you, while you’re away too.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
+  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'refuse')
   // The sentence changes with it, before anything is saved.
-  expect(said()).toContain('one it finds risky waits for you on a card')
+  expect(said()).toContain('one it finds risky is refused and its agent goes another way')
   expect(screen.getByText('1 change not saved: When the judge finds a command risky')).toBeInTheDocument()
   expect(cellOf('When the judge finds a command risky')).toBe('changed, not saved')
   expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAccessibleDescription('not saved')
@@ -412,7 +419,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   ).toBeInTheDocument()
   expect(said()).toContain('When a card has waited 10 minutes - at once while you’re away - the Orchestrator answers')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
+  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'refuse', when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
@@ -432,11 +439,12 @@ test('the rarely changed settings are under a section’s More - a button that s
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
   expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveAccessibleName('More · 4 settings, all at their defaults')
+  expect(more).toHaveAccessibleName('More · 5 settings, all at their defaults')
   expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
   for (const label of [
+    'When the judge finds a command risky', // (0.1.11)
     /^Agents may delete what is disposable without asking/,
     'Longest command (minutes)',
     /^Hide secret files from commands/,
@@ -473,21 +481,37 @@ test('the box for your words says nothing in the sentence until its measurement 
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
   judgeServer(true)
-  renderApp(vi.fn(), { disposable_deletes: true, hide_secrets: false, canary: false })
+  renderApp(vi.fn(), { judge_risky: 'refuse', disposable_deletes: true, hide_secrets: false, canary: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
   const folded =
     'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
-  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 4 settings, 3 yours: ${folded}`)
+  // (0.1.11: Refuse and go on, under More, is named on its button; the sentence says it with the judge's, not twice)
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
+    `More · 5 settings, 4 yours: a command the judge finds risky is refused, ${folded}`,
+  )
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
+  expect(said()).toContain('one it finds risky is refused and its agent goes another way')
+  expect(said()).not.toContain('a command the judge finds risky is refused')
+})
+
+test('Refuse and go on is named on More’s button only while Full auto’s judge is on - off, no judge looks at commands', async () => {
+  judgeServer(true)
+  renderApp(vi.fn(), { full_auto_judge: false, judge_risky: 'refuse' })
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
+    'More · 5 settings, all at their defaults',
+  )
+  expect(said()).toMatch(/^At Full auto no judge looks at commands/)
+  expect(said()).not.toContain('refused')
 })
 
 test('after Save the focus is on what says so, not lost with the bar; Enter with nothing changed sends nothing', async () => {
   judgeServer(true)
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
-  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
-  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
+  await choose(/^When you’re asked/)
+  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'refuse')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.getByRole('status')).toHaveFocus()

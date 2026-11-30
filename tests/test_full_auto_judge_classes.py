@@ -354,7 +354,8 @@ def test_a_force_push_the_judge_calls_risky_is_its_card(measured, wait_run, push
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("left it")], [said("risky", "Not asked for.")], []
     )
-    _, cid, run_id = go(client, pushed, risky="ask")
+    # (at Refuse and go on too: a push's "risky" is its card, never a refusal)
+    _, cid, run_id = go(client, pushed, risky="refuse")
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["judged"]["verdict"] == "risky" and executor.started == []
@@ -374,7 +375,7 @@ def test_a_force_push_with_no_judge_to_decide_is_the_lists_card(
         client.post("/api/projects", json={"root_path": str(pushed)})
         off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.status_code == 200
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")  # (no verdict: a card even there)
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None

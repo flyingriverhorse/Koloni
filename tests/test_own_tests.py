@@ -480,12 +480,13 @@ def test_your_own_command_runs_take_ins_check_by_itself_the_judge_not_asked(
 def test_a_named_line_the_judge_refuses_is_not_run_and_never_goes_back_as_failing(
     judging, wait_run, project_dir, gate
 ):
-    # (review of slice 3b: the judge's "Refuse and go on" - the default - ended the run "refused"
-    # with no exit code, read as a failed check, and at Full auto sent back as failing work)
+    # (review of slice 3b: the judge's "Refuse and go on" - the default before 0.1.11 - ended the
+    # run "refused" with no exit code, read as a failed check, and at Full auto sent back as failing
+    # work)
     from tests.test_take_in_scenarios import RUNS, card
 
     client, _pid, cid, run_id, _judge, executor = judged_take_in(
-        judging, project_dir, gate, RUNS, ["risky"]
+        judging, project_dir, gate, RUNS, ["risky"], {"judge_risky": "refuse"}
     )
     merge = card(client, cid)
     assert merge["check"]["state"] == "not_run", merge["check"]

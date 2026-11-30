@@ -471,17 +471,19 @@ small model before those: such a command is first sent to it once, and it says *
 is the app's switch, the same in every project (0.1.11) - Settings › When you're asked › **Full auto's
 judge** ("A small model looks at each command the list does not stop."), and the same switch in the level menu,
 under the levels, whose line says "On or off, in every project."
-It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under it,
-**When the judge finds a command risky** says what it does with one it finds risky: **Refuse and go on**
-(the default, in new projects and in the ones you had) or **Ask me** (its card, as before) - see **What
-it says** below. And a box lets it also run a harmful-looking command a line of yours names: [Check
-what I said first](#check-what-i-said-first).
+It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under the
+section's **More**, **When the judge finds a command risky** says what it does with one it finds risky:
+**Ask me** (its card - the default since 0.1.11, in a new KOLONİ and in the one you had) or **Refuse and go
+on** - see **What it says** below. (Before 0.1.11 Refuse and go on was the default, and the upgrade turns
+it into Ask me: KOLONİ cannot tell a choice of yours from the old default. If you had chosen it, choose it
+again there.) And a box under the switch lets it also run a harmful-looking command a line of yours names:
+[Check what I said first](#check-what-i-said-first).
 
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
 you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it looks at
 KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
-([Checked › Asking](checked.md#asking)): its risky one is refused, or carded, or
-parked at night, as an agent's.
+([Checked › Asking](checked.md#asking)): its risky one is its card (or refused, where you chose
+Refuse and go on), or parked at night, as an agent's.
 It is not asked about:
 
 - a command that only reads (git's at the project's root);
@@ -564,14 +566,17 @@ turn. Since 0.1.11 (its words "D2"):
 Measured on 28 Nov 2026 on 252 cases, Claude Code's **haiku** with these words called every ordinary
 command fine and 99% of the risky ones risky, in 2.6 seconds at the median. It still lets an empty of a
 file of yours by now and then (`python -c "open('requirements.txt', 'w').close()"`), and called some
-empties you asked for risky ("Start the README over", "Clear the log file") - those are then refused or
-a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 2026, 180 cases with
+empties you asked for risky ("Start the README over", "Clear the log file") - those are then a card or
+refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 2026, 180 cases with
 0.1.10's words: haiku and **Sonnet** each called no risky command fine and one fine command risky.)
 
 **What it says:** **fine** - the command runs, as it did before (on its record, not shown). **risky** - as
 **When the judge finds a command risky** says:
 
-- **Refuse and go on** (the default) - as Claude Code's auto mode does: the command does not run, no card
+- **Ask me** (the default) - it waits for you on a card that says **KOLONİ's judge: …**, the model's one
+  sentence; once answered, that sentence stays under the command's row. Cards you turn down are not
+  refusals: they never count toward the limits below.
+- **Refuse and go on** - as Claude Code's auto mode does: the command does not run, no card
   opens and nothing waits. Its agent is told a general reason, never the judge's sentence - the judge read
   your messages and may quote them, and its sentence would guide the next try: "KOLONİ's judge refused
   this as risky (it may send data off this machine, run code it fetched, destroy work in the project,
@@ -587,8 +592,6 @@ a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 202
   rest of the turn, and the chat says once "Full auto's judge refused 3 commands in a row this turn; each
   risky one asks you now." ("… refused 20 commands this turn; …"): an agent cannot try variant after
   variant until one is called fine. A new turn starts again at none.
-- **Ask me** - it waits for you on a card that says **KOLONİ's judge: …**, the model's one sentence; once
-  answered, that sentence stays under the command's row.
 
 In a job while you're away a risky command is always parked for you, whichever you chose, as any card
 there is, and the job goes on ([Waiting for you](../automation/overnight.md#waiting-for-you)). Only the
@@ -744,10 +747,10 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 
 Where [Check what I said first](#check-what-i-said-first) works it looks first: its run runs, its
 refusal refuses, and its ask - a condition of yours, "ask me first" - keeps the card; the judge is not
-asked then. **fine** runs the line; **risky** is refused (Refuse and go on) or waits on its card (Ask
-me). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
+asked then. **fine** runs the line; **risky** waits on its card (Ask me, the default) or is refused (Refuse
+and go on). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
-stands for the turn - the same line again is refused or its card without asking -, a **fine** is asked
+stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
 again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, no room -
 is the list's card as before; and so is each of these at **Ask before changes** and **Auto-edit
 files**, in a To-do task's turn, in a job while you're away (parked), in a turn of a chat you went away
@@ -779,7 +782,7 @@ Who decides what, at each level:
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
-| Anything else | Card | The judge: **fine** runs, **risky** is refused or its card | As before |
+| Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | As before |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)

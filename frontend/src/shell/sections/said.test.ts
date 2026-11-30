@@ -79,6 +79,13 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
   const usual = { disposable_deletes: false, longest_command: 10, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
+  // (0.1.11: what the judge does with a risky command is under More, Ask me its default - Refuse and go on is yours)
+  expect(askedMore({ ...usual, judge_risky: 'ask' })).toEqual([])
+  expect(askedMore({ ...usual, full_auto_judge: true, judge_risky: 'refuse' })).toEqual([
+    'a command the judge finds risky is refused',
+  ])
+  // (the judge off: no judge looks at commands - its choice is not said, though kept)
+  expect(askedMore({ ...usual, full_auto_judge: false, judge_risky: 'refuse' })).toEqual([])
   // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
   expect(
     askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),

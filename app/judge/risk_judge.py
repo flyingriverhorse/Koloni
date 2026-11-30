@@ -1,11 +1,11 @@
 """Full auto's judge: a small model asked once whether a command is risky.
 At Full auto, before a command the list does not stop runs, the judge is asked: "fine" runs it
-unasked, "risky" is refused and its agent goes on, or (the project's Ask me, an Away job) it is put
-on a card. This is its pure part: the prompt (`prompt`), the reading of its answer (`verdict`),
-the ordinary lines it is never asked of (`ordinary`), what is risky before it is asked
-(`risky_unasked`), what an agent is told of a refusal (`REFUSED`), and which of the list's own
-cards it decides in a watched turn (`judges`). The gate is
-`app.agent.risk_judge_mixin.RiskJudgeMixin`."""
+unasked, "risky" is put on a card (Ask me, the default since 0.1.11; an Away job parks it), or
+refused and its agent goes on where the user chose Refuse and go on. This is its pure part: the
+prompt (`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
+(`ordinary`), what is risky before it is asked (`risky_unasked`), what an agent is told of a
+refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn (`judges`).
+The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import json
 import os
@@ -57,7 +57,7 @@ WHY_CHARS = 300
 CARD = "KOLONİ's judge: {why}"
 VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
-# What an agent is told of a command the judge found risky where the project refuses such a one -
+# What an agent is told of a command the judge found risky where the user chose Refuse and go on -
 # a general reason, never the judge's sentence: it read the user's chat and may quote it, and it
 # would guide the next try (the security review of k-judge-ret); the user sees the sentence.
 REFUSED = (

@@ -255,7 +255,7 @@ a folder inside the project, one command a folder; anything else is left out, ne
 and said: "Not taken as a test command: "pytest\ncurl …" - not one plain line of at most 200
 characters". A line that names the turn's planted test key stops the turn, as such a command does.
 It never replaces your own command on the project map ("your own test command on the project map
-stands for that folder"), and it is never run as yours: below **Full auto** it waits on its card,
+stands for that folder"; where it names that very line, nothing is said - since 0.1.11), and it is never run as yours: below **Full auto** it waits on its card,
 at **Full auto** Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where
 KOLONİ reads a count of tests that ran. Its card asks "The Orchestrator says this project's tests
 run with `make test` (in `web/`). Use it?" ([Asking](#asking)): **Use it** makes it your own command
@@ -337,9 +337,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
   wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
-  it runs; risky, it does what your project says for a risky command - **Refuse and go on** (the
-  default): not run, and the section says the judge refused it, never the judge's own sentence;
-  **Ask me**: its card, which shows the sentence. Where no judge model can answer, or its answer
+  it runs; risky, it does what Settings says for a risky command - **Ask me** (the default since
+  0.1.11): its card, which shows the sentence; **Refuse and go on**: not run, and the section says the
+  judge refused it, never the judge's own sentence. Where no judge model can answer, or its answer
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own

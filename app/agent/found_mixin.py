@@ -445,8 +445,9 @@ class FoundMixin:
 
     def _name_one(self: "AgentRunner", ctx: Ctx, command: str, folder: str) -> list[Row]:
         """One named command kept for its folder ("": no tests there) in place of what KOLONİ
-        kept there, its Always too - but never over the user's own command on the map, and
-        nothing where it is kept already. The old command's last green run (`_green_of`) goes
+        kept there, its Always too - but never over the user's own command on the map (said; the
+        very line that is theirs there says nothing: 0.1.11), and nothing where it is kept
+        already. The old command's last green run (`_green_of`) goes
         with the change, marked carried (`BeforeMixin._green`: a drop against it is the turn's),
         in the same write. Its row ([]
         for "no tests": the tests' own row says it)."""
@@ -458,10 +459,12 @@ class FoundMixin:
             if project is None:
                 return []
             yours = {
-                test_found.folder_key(part.removeprefix("./").rstrip("/") or ".")
-                for part in (project.test_commands or {})
+                (test_found.folder_key(part.removeprefix("./").rstrip("/") or "."), line)
+                for part, line in (project.test_commands or {}).items()
             }
-            if key in yours:  # (the map's part, in whatever case it is written there)
+            if (key, command) in yours:  # (the very line that is theirs: nothing to say or keep)
+                return []
+            if key in {at for at, _line in yours}:  # (the map's part, in whatever case it is)
                 what = test_found.what_of(command) if command else "no tests"
                 return [
                     proof.row("found", "note", NAMED_LEFT_OUT.format(what=what, why=YOURS_HERE))

@@ -498,7 +498,7 @@ def test_risky_is_the_lists_push_card_never_a_refusal(judging, wait_run, pushed,
         [said("risky", "Not asked for.")],
         [Script([])] if word == "approve" else [],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")  # (at Refuse and go on too)
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -540,13 +540,14 @@ def test_the_judges_reason_on_the_push_card_is_masked(judging, wait_run, pushed,
 
 
 def test_another_risky_command_is_still_refused_beside_a_risky_push(judging, wait_run, pushed):
-    # (K3's delete the judge calls risky: refused, as before - the push after it: its card)
+    # (K3's delete the judge calls risky: refused, as before, where Refuse and go on is chosen -
+    # the push after it: its card)
     client, lead, judge, executor = judging(
         [cmd("rm -rf src", id="k1"), cmd("git push", id="k2"), text("left it")],
         [said("risky", "Not asked for."), said("risky", "Not asked for.")],
         [],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()

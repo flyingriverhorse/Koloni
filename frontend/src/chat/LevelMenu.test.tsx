@@ -96,13 +96,16 @@ test('the arrows move between the levels only; a level is chosen by a click, Ent
 
 test('Full auto’s judge: the app’s one switch under the levels (every project’s, said), on as it comes, its line on your words by its box; none without a project', async () => {
   const onJudge = vi.fn()
-  // (as the project says: Refuse and go on unless you chose Ask me - while you're away it is always parked)
+  // (as Settings says: Refuse and go on where you chose it - while you're away it is always parked; Ask me, the default
+  // since 0.1.11, below)
   const risk =
     'Before a command runs at Full auto or while you’re away, a small model looks at it first: one the list doesn’t stop is refused if it looks risky (while you’re away, it is parked for you)'
   const words = '; a harmful-looking one runs without a card only where a line of yours names it'
   // (0.1.11: the app's, so turning it here turns it in every project - said)
   const every = ' On or off, in every project.'
-  const { unmount } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} />)
+  const { unmount } = render(
+    <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} judgeRisky="refuse" />,
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const judge = screen.getByRole('switch', { name: 'Full auto’s judge' })
   expect(judge).toBeChecked()
@@ -118,14 +121,23 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
     ['on', `${risk}${words}.${every}`],
   ] as const) {
     const { unmount: gone } = render(
-      <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} judgeWords={state} />,
+      <LevelMenu
+        mode="full_auto"
+        onMode={vi.fn()}
+        planFirst={false}
+        judge
+        onJudge={vi.fn()}
+        judgeWords={state}
+        judgeRisky="refuse"
+      />,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
     expect(screen.getByRole('switch', { name: 'Full auto’s judge' })).toHaveAccessibleDescription(says)
     gone()
   }
+  // (Ask me: the default - also while Settings are not read yet)
   const { unmount: asks } = render(
-    <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} judgeRisky="ask" />,
+    <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} />,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.getByRole('switch', { name: 'Full auto’s judge' })).toHaveAccessibleDescription(
