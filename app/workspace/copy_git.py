@@ -37,9 +37,10 @@ NO_PUSH = "'url.koloni-no-push://.pushInsteadOf='"
 
 
 def no_push(tree: Path) -> None:
-    """Make whatever is started in `tree` (a ☾ Away job's worktree) push nothing.
-    `git_env` adds `NO_PUSH` there. This holds for this process only: it is set again wherever
-    such a tree is opened."""
+    """Make a plain `git push` from `tree` (a ☾ Away job's worktree) fail.
+    `git_env` adds `NO_PUSH` there. This is no wall: a job's own script can still push, and the
+    user's own config can (see the shortcut note on `git_env`). This holds for this process only:
+    it is set again wherever such a tree is opened."""
     _NO_PUSH.add(_tree_key(tree))
 
 
