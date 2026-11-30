@@ -137,8 +137,8 @@ The ready recipes come set: **Bugfix**, **Feature**, **Model change** and **Pipe
 their tests and a review, **Docs** its documents and a review, **Evolve** its tests; the others follow
 Settings. A recipe set for itself
 checks so even in a project at **Nothing** - set its Checks step to **Follow Settings** to leave it
-to Settings (a ready recipe cannot be changed: copy it, and set the copy's Checks step). Only a recipe you picked (**Teams for this chat**: Manual) can check less than the
-project does; one the Orchestrator picked (Orchestrator decides) only adds to the project's checks
+to Settings (a ready recipe cannot be changed: copy it, and set the copy's Checks step). Only a recipe you picked (**Teams for this chat**: Manual) can check less than
+Settings say; one the Orchestrator picked (Orchestrator decides) only adds to Settings' checks
 and takes the larger Fix rounds - it never turns them off. A recipe's turn follows its Checks step,
 never the chat's **Test and review changes** switch. Rounds never stack: where the recipe's own
 loop of test and fix ran out, the Checks step sends nothing back on top.
