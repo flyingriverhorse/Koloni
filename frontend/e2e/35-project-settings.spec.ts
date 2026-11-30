@@ -266,6 +266,16 @@ for (const theme of ['light', 'dark'] as const)
     const chats = page.locator('.conv-page')
     const heading = chats.getByRole('button', { name: 'Project page of project', exact: true })
     await expect(heading).toHaveAttribute('title', 'Project page of project')
+    // (At 420 px the heading's row wraps: the button in view, nothing of the page scrolls sideways.)
+    await page.setViewportSize({ width: 420, height: 900 })
+    await expect
+      .poll(async () => {
+        const box = (await heading.boundingBox())!
+        return box.x >= 0 && box.x + box.width <= 420
+      })
+      .toBe(true)
+    expect(await chats.evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true)
+    await page.setViewportSize({ width: 1440, height: 900 })
     await heading.click()
     await expect(form.getByLabel('Measure command')).toHaveValue('python measure.py')
     await expect(chats).toBeHidden()
