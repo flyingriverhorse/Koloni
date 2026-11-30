@@ -1,6 +1,6 @@
-"""What keeps a line a read, and what makes one that looks like a lone search or a look do more -
-beside `app.commands`, which is at its size limit. Claude Code's own exceptions to its read-only
-list among them (the comparison of the CLIs' rules, 27 Nov 2026)."""
+"""What keeps a line a read, and what makes one that looks like a lone search or a look do more.
+It sits beside `app.shell.commands`, which is at its size limit. Claude Code's own exceptions to
+its read-only list are among them."""
 
 import os
 import re
@@ -103,7 +103,7 @@ def bare(line: str, handed: bool = False) -> str:
 
 def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
     """`at.split(line)` - but a piece of it cut only inside a simple line's quotes (`bare`) is
-    one where it is `whole` (a lone search, `commands.only_searches`: `rg 'a|b' .github`, E12).
+    one where it is `whole` (a lone search, `commands.only_searches`: `rg 'a|b' .github`).
     A quoted word is a line again to a shell, a wrapper, `ssh` or `gdb -ex`, and cmd keeps no
     `'` quote: no other piece is kept whole, nor one of a line handed on (`commands._parts`)."""
     cuts = [0, *(end for found in at.finditer(bare(line)) for end in found.span()), len(line)]
