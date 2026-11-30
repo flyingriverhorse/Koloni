@@ -23,7 +23,7 @@ LINKS = (422, "a project to look in is another project of this KOLONİ")
 
 def answer(client, url: str, body: dict, own: bool = True) -> tuple[int, object]:
     # (`request`: the test client's own `patch` sends a chat's project-wide fields elsewhere.)
-    r = client.request("PATCH", url, json=body, headers=OWN if own else {})
+    r = client.request("PATCH", url, json=body, headers=OWN if own else {"Origin": None})
     return r.status_code, r.json().get("detail") if r.status_code != 200 else r.json()
 
 
@@ -113,16 +113,17 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     for body in (
         {"title": "named"},
         {"permission_mode": "ask"},
-        {"lead_auto": True},
         {"plan_first": True},
         {"page_scripts": False},
         {"also_in": []},
-        {"provider_id": None},
     ):
         assert answer(client, plain, body, own=False)[0] == 200, body
-    # (Planning switched off, and a folder to read in taken off, are leave given.)
+    # (Planning switched off, and a folder to read in taken off, are leave given; which model
+    # leads, its choice too - 0.1.11: where its words go.)
     assert answer(client, plain, {"plan_first": False}, own=False) == NO_ORIGIN
     assert answer(client, plain, {"read_in": []}, own=False) == NO_ORIGIN
+    for body in ({"lead_auto": True}, {"provider_id": None}):
+        assert answer(client, plain, body, own=False) == NO_ORIGIN, body
 
 
 @pytest.mark.parametrize("name", sorted(NOT_OWN["chat"]))
@@ -252,11 +253,11 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
         {"day_note_at": "09:00"},
     ):
         name = next(iter(app_wide))
-        assert not_own(answer(client, url, {**docker, **app_wide}, own=False), name)
+        assert answer(client, url, {**docker, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
         assert not_own(answer(client, url, {**pull, **app_wide}), name)
-    # Where its commands run is anybody's to say - and looked at before where the rest is from.
-    assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False)[0] == 200
-    assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == DOCKER
+    # Where its commands run is the user's to say too (0.1.11): asked before anything is looked at.
+    assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False) == NO_ORIGIN
+    assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == NO_ORIGIN
     assert answer(client, url, {**docker, **teams}) == DOCKER
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
