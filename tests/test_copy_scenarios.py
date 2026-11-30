@@ -20,6 +20,7 @@ from app.config import load_settings  # noqa: E402
 from app.db.models import Merge  # noqa: E402
 from app.workspace import copies  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import agent, calls, setup, two, waits, write  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
@@ -978,7 +979,8 @@ def test_continue_steps_is_the_projects_setting(make_client, project_dir):
             client.patch(f"/api/projects/{pid}", json={"continue_steps": wrong}).status_code == 422
         )
     del client.headers["Origin"]  # the user's to say, from the app's own page
-    assert client.patch(f"/api/projects/{pid}", json={"continue_steps": 30}).status_code == 403
+    refused = client.patch(f"/api/projects/{pid}", json={"continue_steps": 30}, headers=NO_ORIGIN)
+    assert refused.status_code == 403
 
 
 def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(

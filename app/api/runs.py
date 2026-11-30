@@ -242,6 +242,8 @@ async def approve_plan(
     work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
     conversation.updated_at = now()  # (activity, as a message is)
     session.commit()
+    if not run.by_user:  # (a plan for a message from no page: its work holds the level too)
+        request.app.state.from_no_page[work.id] = work.conversation_id
     bus = request.app.state.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))

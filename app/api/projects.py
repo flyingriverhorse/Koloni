@@ -79,7 +79,11 @@ def list_projects(session: Session = Depends(get_session)):
     return session.scalars(select(Project).order_by(Project.created_at)).all()
 
 
-@router.post("", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_origin)])
+# Any existing folder made a project - one its agents then work in: the user's to open, from the
+# app's own page (0.1.11).
+@router.post(
+    "", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_own_origin)]
+)
 def create_project(body: ProjectIn, response: Response, session: Session = Depends(get_session)):
     root = Path(body.root_path).expanduser()
     # (A share or a device is refused before it is looked at on disk: a share is dialled.)
@@ -694,8 +698,15 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-# On the event loop, as everything that reaches the runner is.
-@router.patch("/{project_id}", response_model=ProjectOut, dependencies=[Depends(require_origin)])
+# On the event loop, as everything that reaches the runner is. A project's settings - where its
+# commands run (Docker or this machine), the command that scores an agent's work, how a team's
+# branch reaches the user's, its secret variables, its folders and teams - are the user's to say,
+# from the app's own page: not a command's that an agent runs against the app's address (0.1.11:
+# the whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
+# all but that page too).
+@router.patch(
+    "/{project_id}", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
+)
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
@@ -704,22 +715,6 @@ async def patch_project(
         raise HTTPException(404, "project not found")
     before = {name: getattr(project, name) for name in koloni.SETTINGS}
     _change_docker(project, body)
-    users_own = (
-        "measure_command",
-        "finish_way",
-        "pass_env",
-        "continue_steps",
-        "memory_links",
-        "forget_tests_found",
-    )
-    if any(getattr(body, name) is not None for name in users_own):
-        # The command that scores an agent's work (KOLONİ runs it), how a team's finished branch
-        # reaches the user's (a push), which of its secret variables its commands see (a command
-        # must not hand itself one), the steps Continue gives, whose memory recall reads: the
-        # user's to say, from the app's own page - not a command's that an agent runs against the
-        # app's address. (The checks, the limits and the budget, the search and the
-        # notifications: the app's, `PATCH /api/settings`, which refuses all but that page.)
-        require_own_origin(request)
     _change_teams_and_folders(session, request, project, body)
     await _change_commands(project, body)
     _change_switches(project, body)
@@ -729,9 +724,8 @@ async def patch_project(
         for name in koloni.SETTINGS
         if getattr(project, name) != before[name]
     }
-    # Into the folder's .koloni/ (slice 86c) only from the app's own page: a command an agent
-    # runs against the app's address changes what is saved here, never a file of the repository.
-    if changed and request.headers.get("origin") in request.app.state.settings.allowed_origins:
+    # Into the folder's .koloni/ (slice 86c): the route is the app's own page's alone.
+    if changed:
         try:
             koloni.save_settings(project.root_path, changed)
         except project_files.Refused as refused:

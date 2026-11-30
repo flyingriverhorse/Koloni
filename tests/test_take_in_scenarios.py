@@ -21,6 +21,7 @@ from tests.conftest import (
     Gate,  # noqa: E402
     set_settings,
 )
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402
 from tests.test_copy_scenarios import seen  # noqa: E402
@@ -630,7 +631,7 @@ def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_clien
         ("/api/settings", {"git_commit": True}),
         (f"/api/projects/{pid}", {"measure_command": " python measure.py "}),
     ):  # (K-evrim: it is run, too)
-        assert client.patch(url, json=change).status_code == 403
+        assert client.patch(url, json=change, headers=NO_ORIGIN).status_code == 403
         evil = {"Origin": "http://evil.example"}
         assert client.patch(url, json=change, headers=evil).status_code == 403
         assert client.patch(url, json=change, headers={"Origin": ORIGIN}).status_code == 200

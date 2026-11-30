@@ -12,6 +12,7 @@ from app.llm import catalog
 from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers
+from tests.keyed import NO_ORIGIN
 from tests.test_copilot_agent import FAKE, HEADLESS
 from tests.test_copilot_signin import plan, run_once
 
@@ -136,13 +137,15 @@ def test_where_copilot_sends_its_key_is_set_only_from_the_apps_page(client):
     runs against the app's address, which says no origin, may point neither elsewhere."""
     server = {"base_url": "https://models.example/v1", "api_key": "ghp_secret"}
     unsaid = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **server}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", **server},
+        headers=NO_ORIGIN,
     )
     assert unsaid.status_code == 403
     body = made(client).json()  # on the GitHub account, from the page
     url = f"/api/providers/{body['id']}"
     for change in ({"base_url": server["base_url"]}, {"api_key": "ghp_other"}):
-        assert client.patch(url, json=change).status_code == 403
+        assert client.patch(url, json=change, headers=NO_ORIGIN).status_code == 403
         assert client.patch(url, headers=ORIGIN, json=change).status_code == 200
     # (Remote is allowed: a Copilot model server need not be on this machine.)
     assert made(client, name="Copilot 2", **server).status_code == 201

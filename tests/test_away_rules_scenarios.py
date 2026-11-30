@@ -443,6 +443,7 @@ def test_a_message_of_yours_ends_away_an_agents_does_not(make_client, wait_run, 
         make_client,
         project_dir,
         [gate.step(text("one done")), text("an agent's reply"), text("evening reply")],
+        mode="ask",  # (0.1.11: only a chat at Ask takes a message from no page)
     )
     wait_run(client, cid, run_id)
     start(client, cid)

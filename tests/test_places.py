@@ -32,7 +32,7 @@ from app.llm.model_client import ModelInfo
 from app.main import create_app
 from tests.conftest import TERMINAL, Gate
 from tests.fakes import Script, ScriptedExecutor
-from tests.keyed import TestClient
+from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
@@ -705,11 +705,13 @@ def test_changing_a_limit_lets_the_waiting_agents_in_on_the_event_loop(
 def test_a_new_providers_limit_is_the_users_to_set_from_the_apps_own_page(client):
     new = {"name": "mine", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"}
     limited_ = {**new, "max_running": 2}
-    assert client.post("/api/providers", json=limited_).status_code == 403
+    assert client.post("/api/providers", json=limited_, headers=NO_ORIGIN).status_code == 403
     made = client.post("/api/providers", json=limited_, headers={"Origin": ORIGIN})
     assert made.status_code == 201 and made.json()["max_running"] == 2
-    # Without a limit it is made as it always was.
-    assert client.post("/api/providers", json={**new, "name": "other"}).status_code == 201
+    # Without a limit too (0.1.11: a provider is the page's to add, every field of it).
+    other = {**new, "name": "other"}
+    assert client.post("/api/providers", json=other, headers=NO_ORIGIN).status_code == 403
+    assert client.post("/api/providers", json=other, headers={"Origin": ORIGIN}).status_code == 201
 
 
 def test_limits_that_cannot_be_read_do_not_break_the_turn_that_ends_nor_stop_the_line(

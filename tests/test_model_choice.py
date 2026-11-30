@@ -352,14 +352,14 @@ def test_a_roles_limit_is_the_users_to_change_from_the_apps_own_page(client):
     coder = role_id(client, "Coder")
     patch = lambda body, **more: client.patch(f"/api/roles/{coder}", json=body, **more)  # noqa: E731
     # a request that does not say where it is from - a command an agent runs - is not the user
-    assert patch({"max_steps": 3}).status_code == 403
+    assert patch({"max_steps": 3}, headers=NO_ORIGIN).status_code == 403
     assert patch({"max_tokens": 9000}, headers={"Origin": "http://evil.example"}).status_code == 403
     own = {"Origin": ORIGIN}
     saved = patch({"max_steps": 3, "max_tokens": 9000}, headers=own)
     assert (saved.json()["max_steps"], saved.json()["max_tokens"]) == (3, 9000)
-    # nothing of it changed: the rest of the role is saved as before, and the limit stays
-    assert patch({"description": "x", "max_steps": 3}).status_code == 200
-    assert patch({"max_steps": None}).status_code == 403  # nor is it taken away
+    # nor the rest of the role (0.1.11: every field), and the limit stays
+    assert patch({"description": "x", "max_steps": 3}, headers=NO_ORIGIN).status_code == 403
+    assert patch({"max_steps": None}, headers=NO_ORIGIN).status_code == 403  # nor taken away
     assert client.post(f"/api/roles/{coder}/reset", headers=NO_ORIGIN).status_code == 403
     for wrong in (0, -1, True, "5", 2.5):
         assert patch({"max_steps": wrong}, headers=own).status_code == 422, wrong
@@ -382,7 +382,10 @@ def test_a_limit_is_not_taken_away_by_deleting_its_role_and_making_it_again(clie
     assert client.delete(f"/api/roles/{made.json()['id']}", headers=NO_ORIGIN).status_code == 403
     # nor moved out of the way: a role is opened by its name
     assert (
-        client.patch(f"/api/roles/{made.json()['id']}", json={"name": "Aside"}).status_code == 403
+        client.patch(
+            f"/api/roles/{made.json()['id']}", json={"name": "Aside"}, headers=NO_ORIGIN
+        ).status_code
+        == 403
     )
     kept = client.get("/api/roles").json()[-1]
     assert (kept["name"], kept["max_steps"]) == ("Helper", 3)
