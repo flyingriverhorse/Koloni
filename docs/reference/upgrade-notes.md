@@ -177,8 +177,9 @@ None deletes anything of yours: 0200 and 0202 move thirty-two settings from each
   and so does a `git remote` that changes `origin` (`add`, `set-url`, `remove`, `rename`, `set-head`,
   `set-branches`). Where an agent did this unasked at Full auto, it now waits on a card (see [Files that
   steer later turns](../security/model.md#files-that-steer-later-turns)).
-- **For scripts that send messages through the API:** a message with no `Origin` header is refused (403) by a
-  chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
+- **For scripts that send messages through the API:** a message, or a file for one, with no `Origin` header is
+  refused (403) by a chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask
+  before changes** -,
   and while its turn waits or works the chat's level cannot be raised (409) (see [HTTP API](openapi.md#where-a-request-comes-from)).
 
 ### 0.1.10
