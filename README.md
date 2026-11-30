@@ -85,10 +85,10 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
   **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours. [What KOLONİ checked](docs/use/checked.md)
+  needs a count of tests that ran, unless the command is yours or an approved CI line. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
-  said first** finds a line of yours that allows it; at Full auto the judge decides a plain push of
+  said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of
   your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the

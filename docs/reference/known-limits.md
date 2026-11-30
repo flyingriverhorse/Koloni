@@ -38,7 +38,7 @@ messages.
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
 - On a card that asks your leave - an MCP server's start, an approval - a character that shows as nothing (a control
   or format character, a Hangul filler, a blank Braille letter, a variation selector) is written out as its code
-  (`ㅤ`). A space other than the plain one, and a private-use character, still show as they are.
+  (`\u3164`). A space other than the plain one, and a private-use character, still show as they are.
 
 ## CLIs
 

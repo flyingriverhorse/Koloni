@@ -192,8 +192,8 @@ adds what a new chat starts with; 0204 makes a risky command a card.
   with the model it would ask now: …". A send off this machine, a delete out of the project and the list's other
   classes stay cards (see [What the judge decides where its model was
   measured](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)).
-- **A sub-agent that goes round in circles, or moves nothing for 10 minutes, is stopped.** It is told once, then
-  stopped; its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
+- **A sub-agent that goes round in circles, or moves nothing for 10 minutes (in a job while you're away, Stuck
+  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
 - **A model name cannot start with `-`.** One already saved stays, but agents are not offered it and nothing starts
   with it: remove it on the Models page and add it under its right name (see
   [Providers](../models/providers.md)).

@@ -440,7 +440,7 @@ get a card, at any level. You decide once, when their work comes back:
   command narrowed to them ([Checked](checked.md#when-the-tests-fail)). Those tests are its own
   code. Your own command and your CI's test lines run them at every level. A line that is not
   yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - goes to Full auto's judge
-  at **Full auto**, and waits on its own card below it (**Run once** or **Reject**). Declined, or
+  at **Full auto** (unless it is ordinary work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
   refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
   button.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
@@ -951,8 +951,8 @@ the project, written as a plain line, goes on to the judge's own question, wheth
 ([which](#what-the-judge-decides-in-place-of-the-list)), and so does a plain push of your feature
 branch ([which](#a-push-of-your-feature-branch)); any other push or a send keeps its card -
 [quoted](#a-push-a-pull-request-or-a-merge-you-asked-for) where you asked for it. A force push or a
-branch deleted on the remote is never put to your words: a card at every level, whatever you said - but at Full auto
-a force push of your feature branch goes to the judge's own question where its model was measured for it
+branch deleted on the remote is never put to your words: a card at every level, whatever you said - but in a chat you
+watch at Full auto a force push of your feature branch goes to the judge's own question where its model was measured for it
 ([which](#what-the-judge-decides-where-its-model-was-measured)).
 
 At Full auto, in a chat you started, a command that sends something off this machine would wait for you

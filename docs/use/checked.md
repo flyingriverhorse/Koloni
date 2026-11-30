@@ -77,8 +77,8 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
   answer.
 
-**Settings › When the work is done › After a change** turns it on or off for every project and chat (one
-setting since 0.1.11):
+**Settings › When the work is done › After a change** turns it on or off for every project (one setting
+since 0.1.11; a chat with no folder checks nothing unless its own switch is on):
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
   looked over by a read-only Reviewer (see [The review](#the-review)).
@@ -200,7 +200,7 @@ It asks once a project: the section lists them - "CI commands found: ruff check 
 pytest -q - not run until you approve them once (Run these)" - and **Run these** approves exactly
 the lines that row shows.
 
-![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page); No review: a small change; Not checked: a test for the change switched off in Settings; with the Run these button under it](../images/checked-ci-offer.png)
+![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page: the whole project's row or a part's); No review: a small change; Not checked: a test for the change switched off in Settings; with the Run these button under it](../images/checked-ci-offer.png)
  If the workflow files changed since, or another turn offered other lines,
 nothing is approved and they are offered again after the next change. From the next change on they are the turn's test run, one line each, said "(from
 CI)". Until you approve them they are not run - at **Full auto** and while you're away too. A
