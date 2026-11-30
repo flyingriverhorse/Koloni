@@ -365,6 +365,22 @@ function nextStep(all, tools = [], model = '') {
     messages.some(m => m.role === 'user' && /\bk-dongu\b/.test(String(m.content)))
   )
     return loopedStep(messages, last)
+  // k-use-it (0.1.11): the Lead writes useit.py; asked at its turn's end which command runs the project's tests (KOLONİ
+  // knows none), it names `python check.py` by run_checks - whose card asks "Use it?".
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    messages.some(m => m.role === 'user' && /\bk-use-it\b/.test(String(m.content)))
+  ) {
+    const asked = String(messages.findLast(m => m.role === 'user')?.content).includes('KOLONİ knows no test command')
+    if (last.role === 'user' && asked)
+      return toolCall(`cui2-${messages.length}`, 'run_checks', { tests: [{ command: 'python check.py', folder: '.' }] })
+    if (last.role === 'user')
+      return toolCall(`cui1-${messages.length}`, 'write_file', {
+        path: 'useit.py',
+        content: `x = ${messages.length}\n`,
+      })
+    return say(asked ? 'Named python check.py.' : 'Wrote useit.py.')
+  }
   // S3: KOLONİ's Reviewer at a turn's end (a change that touches security, say): it lets it stand.
   if (
     messages.some(

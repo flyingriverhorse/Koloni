@@ -627,9 +627,9 @@ class CommandRunner:
         self._update_run = update_run
         # command id -> future resolved with "once", "always", "disposable" or "reject"
         self._decisions: dict[str, asyncio.Future[str]] = {}
-        # The commands whose own card the user answered "Always run" (the end check reads it:
-        # option A, a saved test command kept as the user's - `said_always`).
+        # The commands whose own card the user answered "Always run" or Use it (`said_always`).
         self._always: set[str] = set()
+        self.use_it: dict[str, bool] = {}  # (calls whose card may ask "Use it?": `FoundMixin`)
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs (slice 90)
@@ -821,6 +821,7 @@ class CommandRunner:
                     searched=bool(searched),
                     web_off=web_off,
                     keep_running=planned.keep_running,
+                    use_it=self.use_it.pop(call_id, False),
                 )
                 if asks and not forbidden
                 else None,
@@ -1383,12 +1384,11 @@ class CommandRunner:
         return decision
 
     def said_always(self, command_id: str) -> bool:
-        """Whether the user answered this command's own card "Always run" (asked once: forgotten
-        as it is read)."""
-        if command_id not in self._always:
-            return False
+        """Whether the user answered this command's own card "Always run" or Use it (asked once:
+        forgotten as it is read)."""
+        said = command_id in self._always
         self._always.discard(command_id)
-        return True
+        return said
 
     def _add_rule(self, cid: str, prefix: str) -> None:
         """Add `prefix` to a chat's "Always run" rules in its folder, once; send the rules out."""

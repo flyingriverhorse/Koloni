@@ -9,6 +9,8 @@ type Run = Project['test_runs'][number]
 export const FINDS_ONE = 'the test command the Orchestrator names'
 /** Slice 3a: the Orchestrator said the project has no tests (Project page › Tests and git: Forget it takes it back). */
 export const NO_TESTS = 'no tests (the Orchestrator says the project has none)'
+/** Slice 3b: nothing else runs, and you turned down the command the Orchestrator named (Not this on its card). */
+export const TURNED_DOWN = 'no tests (you turned down the command the Orchestrator named)'
 
 /** Whose a run is, as Checked says it: yours unsaid, an approved CI line's, else who kept it. */
 const by = (run: Run) => (run.ci ? ' (from CI)' : run.yours ? '' : ` (${whose(run.named ? 'orchestrator' : '')})`)
@@ -24,6 +26,7 @@ export function testsRun(project: Testing, where = true): string {
     where ? `${run.command} in ${run.cwd === '.' ? './' : `${run.cwd}/`}${by(run)}` : run.command,
   )
   if (!runs.length && Object.values(project.tests_found ?? {}).some(one => !one.command)) return NO_TESTS
+  if (!runs.length && Object.values(project.tests_found ?? {}).some(one => one.refused)) return TURNED_DOWN
   return runs.length ? runs.join(', ') : FINDS_ONE
 }
 
@@ -54,8 +57,11 @@ export function afterChangeSaid(
       : '; no review'
   const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
   // (slice 3a review: no tests has no related tests, no suite and no wait to say)
-  if (testsRun(project) === NO_TESTS)
-    return `Runs no tests: the Orchestrator says the project has none (Project page › Tests and git: Forget it takes that back)${review}. ${back}`
+  const none = {
+    [NO_TESTS]: 'the Orchestrator says the project has none',
+    [TURNED_DOWN]: 'you turned down the command the Orchestrator named',
+  }[testsRun(project)]
+  if (none) return `Runs no tests: ${none} (Project page › Tests and git: Forget it takes that back)${review}. ${back}`
   return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
