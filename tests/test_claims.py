@@ -448,7 +448,7 @@ ENDINGS = {
     # how the holder's work ends -> (what it does after the gate, how it ends)
     "completed": ([text("A done")], "completed"),
     "failed": ([ModelUnavailable("the model is gone")], "failed"),
-    "step limit": ([read("hello.py", f"r{n}") for n in range(30)], "failed"),
+    "step limit": ([read(f"part{n}.py", f"r{n}") for n in range(30)], "failed"),  # (each another)
     "an exception in a tool": ([step(call("post_note", {"note": "x"}, "n"))], "failed"),
     "stopped": ([], "cancelled"),
 }

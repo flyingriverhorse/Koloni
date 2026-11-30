@@ -313,7 +313,8 @@ away from, the Orchestrator decides that card at once):
   read its chat.
 - The job's Orchestrator counts no steps. If it goes round in circles (the same call failing the same
   way 5 times, or 10 calls in a row bringing nothing new), the job fails with that reason, is tried once
-  more in its chat, and the night goes on with the next job.
+  more in its chat, and the night goes on with the next job. A sub-agent that goes round in circles is
+  told once, then stopped, and the job's Orchestrator is told why and goes on.
 
 See [Step limits](../agents/step-limits.md).
 

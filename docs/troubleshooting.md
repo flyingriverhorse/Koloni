@@ -149,10 +149,12 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   messages. See [Step limits](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
-: The Orchestrator repeated a call with the same result 10 times in a row, or the same call failed the same
-  way 5 times, with nothing moving in between. In a turn you started a card asked you first: **Go on** or
-  **Stop here**. Read its last calls in the chat, then say in a new message what to do differently. See
-  [Step limits](agents/step-limits.md#when-the-orchestrator-goes-round-in-circles).
+: An agent repeated a call with the same result 10 times in a row, or the same call failed the same
+  way 5 times, with nothing moving in between - after it was told once to try another way. A sub-agent
+  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in a turn you
+  started, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
+  in a new message what to do differently. See
+  [Step limits](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **"{name} came to its limit of {taken} steps before its work was done."**
 : A sub-agent with nothing kept reached the app's step limit, and its card asks: **Continue (+{n}

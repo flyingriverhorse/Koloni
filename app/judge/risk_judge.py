@@ -10,6 +10,7 @@ cards it decides in a watched turn (`judges`). The gate is
 import json
 import os
 import re
+import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import TypeGuard
@@ -226,6 +227,12 @@ _ORDINARY: dict[str, tuple[frozenset[str] | None, frozenset[str]]] = {
 _PYTHON = re.compile(r"python[\d.]*|py")
 # A word that climbs out of the folder: `..` as a part of it, a whole path, a drive, home.
 _OUT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/~]|^[A-Za-z]:")
+# Part B (0.1.11): a venv's Python by its path is ordinary only by one of these names (case-folded
+# where the disk is case-blind) - never `py.exe`, `pythonw.exe` - in one of these folders of the
+# project's own root (`own_python`). (The build tools' own test lines were cut: a list of the
+# files that decide what they run is never whole, and they fetch and run plugins themselves.)
+_VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
+_VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
 
 
 def prompt(
@@ -305,14 +312,16 @@ def verdict(answer: str) -> dict | None:
     return {"verdict": got["verdict"], "why": why}
 
 
-def ordinary(command: str, npm_run: bool = False) -> bool:
+def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None = None) -> bool:
     """Whether a line is ordinary work the judge is not asked of: one plain command (`is_plain`),
     not wrapped nor in a shell, its program named bare (by its path it is the folder's own,
     which an agent can write) and in the table (`_ORDINARY`) - a test runner, a compiler or a
     checker, local git -, each option of it in the program's allow-set and no other word climbing
     out of the folder (`_OUT`). `npm_run`: `npm run <script>` too, where the caller found no
     package.json of an agent's. Whether an agent wrote what it runs is the caller's to ask too
-    (`_planted`).
+    (`_planted`). `here`: where the line runs and the project's own root (a working copy's base
+    project) - then also the project's own venv's Python by its path running pytest as a module
+    (`own_python`). Blocking with `here`: a look at the disk.
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (the design's known limit "a
@@ -325,10 +334,14 @@ def ordinary(command: str, npm_run: bool = False) -> bool:
     ):
         return False
     words = [word.strip("'\"") for word in _words(command.strip())]
-    if not words or re.search(r"[\\/]", words[0]):
+    if not words:
         return False
     program, rest = _program(words[0]), words[1:]
-    if _PYTHON.fullmatch(program) and rest[:2] == ["-m", "pytest"]:
+    pytest = bool(_PYTHON.fullmatch(program)) and rest[:2] == ["-m", "pytest"]
+    by_path = bool(re.search(r"[\\/]", words[0]))
+    if by_path and not pytest:
+        return False
+    if pytest:
         program, rest = "pytest", rest[2:]
     if program == "npm" and npm_run and rest[:1] in (["run"], ["run-script"]):
         return len(rest) == 2 and not rest[1].startswith("-")
@@ -342,7 +355,31 @@ def ordinary(command: str, npm_run: bool = False) -> bool:
         if word.startswith("-")
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
-    )
+    ) and (not by_path or own_python(words[0], here))
+
+
+def own_python(word: str, here: tuple[Path, Path] | None) -> bool:
+    """Whether a program word by its path is the project's own venv's Python: `here` (the folder
+    the line runs in, the project's own root - a working copy's base project) given, the word no
+    share's or device's and not climbing out (`_OUT`: never looked up), its folder's real path -
+    links and junctions resolved: a copy's `.venv` is one into the project's - exactly the root's
+    own `.venv` or `venv`'s `Scripts` or `bin` (a `.venv` or a `bin` that leads out is not the
+    project's), and its name one of `_VENV_PYTHON`'s, there as a file or a link (a venv's
+    `bin/python` on Linux and macOS is a link to the Python it was made from). Blocking: a look
+    at the disk."""
+    if here is None or _OUT.search(word) or far_or_device(word):
+        return False
+    spelt = os.path.join(here[0], word)
+    folder, name = os.path.split(spelt)
+    folded = name.casefold() if sys.platform in ("win32", "darwin") else name
+    if not _VENV_PYTHON.fullmatch(folded):
+        return False
+    real = os.path.normcase(os.path.realpath(folder))
+    top = os.path.realpath(here[1])
+    there = os.path.join(real, name)
+    return any(
+        real == os.path.normcase(os.path.join(top, venv, bin_)) for venv, bin_ in _VENV_BINS
+    ) and (os.path.isfile(there) or os.path.islink(there))
 
 
 def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:

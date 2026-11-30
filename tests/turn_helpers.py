@@ -111,14 +111,18 @@ def zone_with_summer_time() -> ZoneInfo:
 class HeldClock:
     """Stands where the event loop's `call_later` is: what was set is kept, and happens
     when the test says so - no minute is ever waited for. `but`: clocks the test is not about
-    (K-yavas: a watched Orchestrator's, `NOT_SLOW`), left to the event loop."""
+    (K-yavas: a watched Orchestrator's, `NOT_SLOW`), left to the event loop - and so is each
+    sub-agent's own clock (0.1.11, `_agent_due`), unless `agents`: its 10 minutes are the very
+    delay other clocks here are found by."""
 
-    def __init__(self, but: tuple[float, ...] = ()):
+    def __init__(self, but: tuple[float, ...] = (), agents: bool = False):
         self.set: list[SimpleNamespace] = []
-        self.but = but
+        self.but, self.agents = but, agents
 
     def __call__(self, delay, callback, *args):
-        if delay in self.but:
+        if delay in self.but or (
+            not self.agents and getattr(callback, "__name__", "") == "_agent_due"
+        ):
             return asyncio.get_running_loop().call_later(delay, callback, *args)
         timer = SimpleNamespace(delay=delay, cancelled=False)
         timer.fire = lambda: callback(*args)

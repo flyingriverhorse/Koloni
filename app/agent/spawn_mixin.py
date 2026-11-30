@@ -586,6 +586,7 @@ class SpawnMixin:
         """A sub-agent's whole life, on its own model. Its failure is a result for its
         parent, not the end of the turn; only Stop (a cancellation) passes through."""
         try:
+            self._agent_moved(ctx, arm=True)  # (0.1.11: its own clock, from its work's start)
             self._still_allowed(ctx)
             if self._on_branch.get(ctx.agent_id, "").startswith(git.BRANCH_PREFIX):
                 # K-dal-takim: its branch opened again before its first step - what it reads is

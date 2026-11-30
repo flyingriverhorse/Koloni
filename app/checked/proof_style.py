@@ -486,14 +486,20 @@ def still_written(work: Path, records: Iterable[tuple[str, str]]) -> list[str]:
     """Of an earlier turn's writes under an install folder (`records`: path from the root, the
     digest of what the agent wrote), those whose file still holds it in the work's folder - a
     program planted then and run by a rule now (B1 across turns: an Always rule matches by its
-    text, in any folder). One the user's install wrote over since is theirs again."""
-    held = []
+    text, in any folder). One the user's install wrote over since is theirs again. A path may come
+    with several digests - each version an agent wrote -: its file holding any of them is the
+    agent's (one it wrote, committed and checked out again after a later write); each path read
+    once, said once."""
+    wrote: dict[str, set[str]] = {}
     for rel, digest in records:
+        wrote.setdefault(rel, set()).add(digest)
+    held = []
+    for rel, digests in wrote.items():
         try:
             text = (work / rel).read_bytes().decode("utf-8", "replace")
         except OSError:
             continue
-        if digest in (sha256_text(text), sha256_text(text.replace("\r\n", "\n"))):
+        if digests & {sha256_text(text), sha256_text(text.replace("\r\n", "\n"))}:
             held.append(rel)
     return held
 

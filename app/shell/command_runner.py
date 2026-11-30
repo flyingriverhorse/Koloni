@@ -506,7 +506,6 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    newest = {path: digest for path, digest in found}
     places, anywhere = reach.places, reach.anywhere
     # (the folders a Python imports from first, and whether only its `sitecustomize` counts)
     imported = [(cwd, False)] * own + [(one, reach.startup_only) for one in _COPY_PATH] * path
@@ -525,7 +524,8 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
             return PLANTED.format(place=found)
         return PLANTED_READ.format(place=read) if (read := setting(rel)) else None
 
-    held = proof_style.still_written(root, [one for one in newest.items() if plants(one[0])])
+    # (every version an agent wrote: its file holding any of them is the agent's)
+    held = proof_style.still_written(root, [one for one in found if plants(one[0])])
     said = [one for rel in held if (one := plants(rel))]
     # (a program an agent wrote is said first, whichever write came first: it is what runs)
     return next((one for one in said if one.startswith(PLANTED_SAYS[0])), next(iter(said), None))

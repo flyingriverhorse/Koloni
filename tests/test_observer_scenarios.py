@@ -4,8 +4,9 @@ the code.
 Nothing here is a score. The record is what was measured of the agents that ran, by role and
 model, and what is not on record is unknown. A sign is a count: the same call failing the same
 way, or a reading call returning the same, since anything last changed. The agent is told, the
-one who opened it is told, the user sees it - and where somebody is watching nothing is stopped
-for it. Only in a turn nobody watches does the fifth time end the agent's work.
+one who opened it is told, the user sees it. (0.1.11: at the fifth time the loop guard tells
+every agent to try another way, in a turn watched or not, and the next fifth stops it -
+`tests/test_b413.py`; before, only in a turn nobody watched did the fifth time end its work.)
 """
 
 from datetime import UTC, datetime, timedelta
@@ -17,6 +18,7 @@ from app.shapes.schemas import AgentOut
 if "sign" not in AgentOut.model_fields:  # written before the code
     pytest.skip("slice 33a is not built yet", allow_module_level=True)
 
+from app.agent.limits_mixin import AGENT_NUDGE  # noqa: E402
 from app.llm.model_client import ModelUnavailable, StepResult  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
@@ -62,7 +64,10 @@ def watched(make_client, wait_run, project_dir, steps, **more):
 def test_the_third_time_a_call_fails_the_same_way_the_agent_is_told_and_it_shows(
     make_client, wait_run, project_dir
 ):
-    # (a sub-agent: B-413's loop guard asks about the Orchestrator at the fifth)
+    # (a sub-agent. 0.1.11: the loop guard holds sub-agents too, in a turn somebody watches as
+    # well - at the fifth the agent is told to try another way (AGENT_NUDGE) and its counts start
+    # again; only the next fifth would stop it. Before, nothing was stopped for it, however often,
+    # and its sixth result said "6 times".)
     model, snap = watched(
         make_client,
         wait_run,
@@ -72,16 +77,21 @@ def test_the_third_time_a_call_fails_the_same_way_the_agent_is_told_and_it_shows
             "Coder": [*(miss(str(n)) for n in range(6)), text("I give up.")],
         },
     )
-    # somebody is watching: nothing is stopped for it, however often
+    # not stopped at six: its sixth call is its first since it was told; the turn completes
     assert snap["runs"][0]["status"] == "completed" and len(model.calls_of["Coder"]) == 7
-    first, second, third, *_more, sixth = told(model, "Coder")
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    first, second, third, _fourth, fifth, sixth = told(model, "Coder")
     assert "times" not in first and "times" not in second
     # what the call returned is there as it was, and after it what was counted - a fact
     assert third.startswith("error: 'missing.txt' does not exist")
-    assert SAME_FAILURE.format(n=3) in third and SAME_FAILURE.format(n=6) in sixth
-    sign = agent(snap, "Coder")["sign"]
-    assert (sign["kind"], sign["count"]) == ("same_failure", 6)
-    assert SAME_FAILURE.format(n=6) in sign["text"]
+    assert SAME_FAILURE.format(n=3) in third and SAME_FAILURE.format(n=5) in fifth
+    nudge = AGENT_NUDGE.format(tool="read_file")
+    seen = [str(m) for m in model.calls_of["Coder"]]
+    assert nudge in seen[5] and nudge not in seen[4]  # (told after its fifth, in its next step)
+    assert sixth.startswith("error: 'missing.txt' does not exist") and "times" not in sixth
+    sign = agent(snap, "Coder")["sign"]  # (what was counted stays on its record)
+    assert (sign["kind"], sign["count"]) == ("same_failure", 5)
+    assert SAME_FAILURE.format(n=5) in sign["text"]
 
 
 def test_a_command_that_fails_the_same_way_counts_whatever_the_clock_said(

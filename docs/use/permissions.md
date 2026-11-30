@@ -489,6 +489,13 @@ It is not asked about:
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
   `package.json`);
+- since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
+  -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
+  and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`
+  or `bin` of the project's own `.venv` or `venv` (in a working copy: the project's, which the copy's
+  `.venv` leads to), its name `python`, `python3`, `python3.N` or `python.exe`, and no write of an
+  agent's file tool under that venv still stands. A change a command made inside the venv (a `pip
+  install`, a rewritten `pyvenv.cfg`) is not seen, as it is not for a plain `python -m pytest`;
 - your own test command (the project map's) - but it is, where the line runs a program an agent wrote -,
   a skill's script you let run, and a delete KOLONİ found disposable where you allowed [such
   deletes](#disposable-deletes);
