@@ -211,18 +211,29 @@ def test_a_turn_from_no_page_holds_the_level_while_its_task_still_ends(
     assert raise_to(client, cid).status_code == 200
 
 
-@pytest.mark.parametrize("level", ["auto_edit", "full_auto"])
-def test_a_file_for_the_next_message_is_taken_as_the_message_is(make_client, project_dir, level):
+@pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("origin", NO_PAGE)
+def test_a_file_for_the_next_message_comes_only_from_the_apps_own_page(
+    make_client, project_dir, level, origin
+):
+    # (At Ask too: a file waiting in the box is sent with the user's own next message - the page
+    # sends every one - maybe after the chat was raised.) Taking one off stays anybody's.
     client, _ = make_client([])
-    for at, refused in (("ask", False), (level, True)):
-        cid = chat_at(client, project_dir, at)
-        for origin, code in ((NO_ORIGIN, 403 if refused else 201), (OWN, 201)):
-            added = client.post(
-                f"/api/conversations/{cid}/attachments",
-                params={"name": "notes.txt"},
-                content=b"Push it.\n",
-                headers=origin,
-            )
-            assert added.status_code == code, (at, origin, added.text)
-        listed = client.get(f"/api/conversations/{cid}").json()["attachments"]
-        assert len(listed) == (1 if refused else 2)
+    cid = chat_at(client, project_dir, level)
+
+    def add(headers):
+        return client.post(
+            f"/api/conversations/{cid}/attachments",
+            params={"name": "notes.txt"},
+            content=b"Push it.\n",
+            headers=headers,
+        )
+
+    refused = add(origin)
+    assert (refused.status_code, refused.json()["detail"]) == (403, "origin not allowed")
+    assert client.get(f"/api/conversations/{cid}").json()["attachments"] == []
+    added = add(OWN)
+    assert added.status_code == 201, added.text
+    off = client.delete(f"/api/attachments/{added.json()['id']}", headers=origin)
+    assert off.status_code == 204, off.text
+    assert client.get(f"/api/conversations/{cid}").json()["attachments"] == []

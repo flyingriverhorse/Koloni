@@ -22,10 +22,10 @@ The page says where each request that changes something comes from, in its `Orig
 you may do - answer a card, raise a chat's level, change the settings that guard agents - needs the
 page's own origin (403, "origin not allowed", otherwise).
 
-A message, `POST /api/conversations/{id}/messages`, or a file for the next one,
-`POST /api/conversations/{id}/attachments`, with no `Origin` (a script, a command an agent runs) is taken
-only by a chat at **Ask before changes**, never as yours; a chat at Auto-edit files or Full auto refuses
-it (403). While such a message's turn waits or works, raising that chat's level is refused (409). See
+A message, `POST /api/conversations/{id}/messages`, with no `Origin` (a script, a command an agent runs)
+is taken only by a chat at **Ask before changes**, never as yours; a chat at Auto-edit files or Full auto
+refuses it (403). A file for the next message, `POST /api/conversations/{id}/attachments`, needs the
+page's origin at every level. While such a message's turn waits or works, raising that chat's level is refused (409). See
 [Security model](../security/model.md#the-page-key).
 
 ## The schema

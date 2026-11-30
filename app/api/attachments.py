@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import git
-from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
+from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
 from app.judge import injection
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
@@ -34,7 +34,9 @@ def _attachment(session: Session, attachment_id: str) -> Attachment:
     "/conversations/{conversation_id}/attachments",
     response_model=AttachmentOut,
     status_code=201,
-    dependencies=[Depends(require_origin)],  # as a message is sent
+    # Only from the app's own page, at every level: the page sends each file waiting in the box
+    # with the user's own next message - maybe after the chat was raised (0.1.11).
+    dependencies=[Depends(require_own_origin)],
 )
 async def add_attachment(
     conversation_id: str,
@@ -46,10 +48,8 @@ async def add_attachment(
 ):
     """One file for the conversation's next message, or a frame the page took of a video
     of it: kept, and said what it is - by its bytes, not its name. With `size`: a video
-    larger than a file may be, by its first bytes - it goes as its frames alone. From no page
-    of the app, only a chat at Ask takes one, as a message (`from_own_page`)."""
-    if (chat := session.get(Conversation, conversation_id)) is not None:
-        from_own_page(request, chat.permission_mode)
+    larger than a file may be, by its first bytes - it goes as its frames alone. Only from
+    the app's own page."""
     shown = _room_for(session, conversation_id, name, frame_of)
     most = attachments.MAX_HEAD if size else attachments.MAX_BYTES
     data = bytearray()

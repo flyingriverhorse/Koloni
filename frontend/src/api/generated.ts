@@ -1239,8 +1239,8 @@ export interface paths {
          * Add Attachment
          * @description One file for the conversation's next message, or a frame the page took of a video
          *     of it: kept, and said what it is - by its bytes, not its name. With `size`: a video
-         *     larger than a file may be, by its first bytes - it goes as its frames alone. From no page
-         *     of the app, only a chat at Ask takes one, as a message (`from_own_page`).
+         *     larger than a file may be, by its first bytes - it goes as its frames alone. Only from
+         *     the app's own page.
          */
         post: operations["add_attachment_api_conversations__conversation_id__attachments_post"];
         delete?: never;
