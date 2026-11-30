@@ -28,9 +28,11 @@ from app.db.models import (
 )
 from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
 from app.llm.providers import (
+    DASHED,
     TIERS,
     NotListed,
     allowed,
+    dashed,
     list_providers,
 )
 from app.memory import knows
@@ -118,6 +120,8 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
                 (one.provider_id, one.model_id.strip()) for one in body.models or []
             )
         ]
+        if any(dashed(one["model_id"]) for one in listed):
+            raise HTTPException(422, DASHED)
         providers = {
             pid: session.get(Provider, pid) for pid in {one["provider_id"] for one in listed}
         }
@@ -127,7 +131,10 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
         # switched off is kept, not refused: passed over until it is switched on again.
         on = [p for p in providers.values() if p and p.enabled is not False]
         if len(team.guide(on)) < len(on):
-            raise HTTPException(422, "a provider of the list is not used for sub-agents")
+            raise HTTPException(
+                422,
+                "a provider of the list is not used for sub-agents, or has no model they can use",
+            )
         if any(not one["model_id"] or not one["model_id"].isprintable() for one in listed):
             raise HTTPException(422, "a model name is one line of printable text")
         role.models = listed or None

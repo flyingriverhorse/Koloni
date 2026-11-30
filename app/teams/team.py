@@ -25,6 +25,7 @@ from app.llm.providers import (
     Providers,
     Source,
     allowed,
+    dashed,
     down_now,
     is_on,
     list_providers,
@@ -141,7 +142,9 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
         # Only the models agents may use (slice 81a) and the user left on; a list of none of
         # them leaves it out, as one switched off is.
         mine = [
-            m for m in provider.models or [] if m.get("agents", True) and m.get("enabled", True)
+            m
+            for m in provider.models or []
+            if m.get("agents", True) and m.get("enabled", True) and not dashed(m["name"])
         ]
         if not provider.for_agents or provider.enabled is False or (provider.models and not mine):
             continue
@@ -173,6 +176,7 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                 and provider.default_model not in [name for name, _note in models]
             )
             or provider.default_model in off
+            or dashed(provider.default_model)  # (an old row: not offered, not run)
             or (
                 # (The Anthropic API has no default of its own: `allowed`.)
                 provider.kind == "anthropic" and not provider.default_model

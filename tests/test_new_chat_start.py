@@ -52,6 +52,7 @@ def test_the_new_chats_model_is_checked_as_a_chats(client):
     assert patch({"new_chat_provider_id": "nope"}).status_code == 422  # unknown provider
     assert patch({"new_chat_model_id": "big"}).status_code == 422  # no provider
     assert patch({"new_chat_provider_id": prov, "new_chat_model_id": "a\nb"}).status_code == 422
+    assert patch({"new_chat_provider_id": prov, "new_chat_model_id": "-x"}).status_code == 422
     assert patch({"new_chat_provider_id": None, "new_chat_model_id": "big"}).status_code == 422
     assert client.get("/api/settings").json() == before  # (refused: nothing of it saved)
     got = patch({"new_chat_provider_id": prov, "new_chat_model_id": " big "}).json()
