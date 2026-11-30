@@ -159,11 +159,17 @@ async def list_conversations(project_id: str, session: Session = Depends(get_ses
     return _listed(session, Conversation.project_id == project_id)
 
 
-def _made(session: Session, project_id: str | None) -> dict:
+def _made(request: Request, session: Session, project_id: str | None) -> dict:
+    """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
+    level only where the request is from the app's own page: one that says nothing of where it
+    is from (a command an agent runs against the app's address) is not the user's, and its chat
+    starts at Ask before changes (as `_back` and `_users_own_message`; raising a chat's level is
+    the user's alone, `patch_conversation`)."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
-    conversation = new_chat(session, project)
+    by_user = request.headers.get("origin") in request.app.state.settings.allowed_origins
+    conversation = new_chat(session, project, by_user)
     session.commit()
     return conversation_out(conversation)
 
@@ -174,9 +180,11 @@ def _made(session: Session, project_id: str | None) -> dict:
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_chat(body: ConversationIn | None = None, session: Session = Depends(get_session)):
+async def create_chat(
+    request: Request, body: ConversationIn | None = None, session: Session = Depends(get_session)
+):
     """A chat in a folder that is known, or with none: a plain chat (slice 86a)."""
-    return _made(session, body.project_id if body else None)
+    return _made(request, session, body.project_id if body else None)
 
 
 @router.post(
@@ -185,8 +193,10 @@ async def create_chat(body: ConversationIn | None = None, session: Session = Dep
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_conversation(project_id: str, session: Session = Depends(get_session)):
-    return _made(session, project_id)
+async def create_conversation(
+    project_id: str, request: Request, session: Session = Depends(get_session)
+):
+    return _made(request, session, project_id)
 
 
 def _waits_in(session: Session, runs: list[Run]) -> set[str]:

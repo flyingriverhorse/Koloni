@@ -662,9 +662,10 @@ _told_looked_at: set[str] = set()
 
 
 def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
-    """A job in a new chat: as the chat gone from - its model and its level (0.1.8: the chat's
-    rules hold tonight too; what nobody watching may do unasked is held to,
-    `AgentRunner._night_asks`) - with the teams the user picked there. Who changes the
+    """A job in a new chat: as the chat gone from - its model, Orchestrator model: automatic, Plan
+    first and its level (0.1.8: the chat's rules hold tonight too; what nobody watching may do
+    unasked is held to, `AgentRunner._night_asks`), none of Settings' A new chat starts with -
+    with the teams the user picked there. Who changes the
     files, when a sub-agent asks, who answers while you are away and the sub-agent limits are
     the app's (`app_settings`), as any chat's."""
     job = next(job for job in away.jobs if job.get("task_id") == task.id)
@@ -679,6 +680,7 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     def shape(chat: Conversation) -> None:
         chat.permission_mode = evening.permission_mode
         chat.provider_id, chat.model_id = evening.provider_id, evening.model_id
+        chat.lead_auto, chat.plan_first = evening.lead_auto, evening.plan_first
         if team is not None:
             chat.teams_mode = "manual"
             chat.teams = [

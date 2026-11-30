@@ -731,7 +731,7 @@ def resolved(
     """The provider and model for an agent, and where that comes from: (provider, model, source).
     It is its role's choice ("role"), else the conversation's ("conversation"), else the first
     provider ("default"). A choice whose provider is gone counts as no choice. With no conversation:
-    what a new one would give. Raises OwnStop where no provider is set up. (Between the role's own
+    the Models page's first. Raises OwnStop where no provider is set up. (Between the role's own
     model and the conversation's comes the role's tier, which is read off the team guide:
     `app.teams.team.would_run`, which is what everything that opens an agent asks.)"""
     choices: list[tuple[Source, str | None, str | None]] = [
