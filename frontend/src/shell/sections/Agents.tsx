@@ -6,6 +6,7 @@ import { OwnCommands } from '../OwnCommands'
 import { useAdvisorModel } from './AdvisorModel'
 import { type AppRows, useExperimental, WholeRow } from './AppRows'
 import { useFromWords } from './FromWords'
+import { useNewChatStart } from './NewChatStart'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, useField } from './part'
 import { agentsSaid, times } from './said'
 import { USUAL } from './usual'
@@ -50,7 +51,8 @@ const SUGGEST_TIERS: [value: AppSettings['suggest_tier'], label: string][] = [
 
 /**
  * Settings › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10, Answer in and the rest of
- * its More The app's Agents): who changes the files, the language agents write in and the follow-up tasks after a turn;
+ * its More The app's Agents): who changes the files, the language agents write in, what a new chat starts with
+ * (`useNewChatStart`) and the follow-up tasks after a turn;
  * under More, when a long context is summarised, the Advisor model, preferences from your words, experimental features
  * and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
  * the page's rows kept by their own endpoints (`useAppRows`). `more`: asked open (Ctrl+K's "Slash commands"), each time
@@ -64,12 +66,14 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
   const advisor = useAdvisorModel()
   const fromWords = useFromWords()
   const experimental = useExperimental()
+  const start = useNewChatStart(settings)
   // (Yours: what is saved - this project's own commands, not every project's.)
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === projectId).length
   const patch: AppSettingsPatch = {
     ...(leadWork !== settings.lead_work && { lead_work: leadWork }),
     ...(suggest !== settings.suggest_tasks && { suggest_tasks: suggest }),
     ...(suggestTier !== settings.suggest_tier && { suggest_tier: suggestTier }),
+    ...start.patch,
   }
   const now = { lead_work: leadWork, suggest_tasks: suggest, suggest_tier: suggestTier, answer_in: answerIn.now }
   const yours = [compaction.set, advisor.set, fromWords.set, experimental.set]
@@ -78,7 +82,9 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
     patch,
     true,
     <>
-      <Said title="How agents work">{agentsSaid(now)}</Said>
+      <Said title="How agents work">
+        {agentsSaid(now)} {start.said}
+      </Said>
       <p className="choice-note">Every chat follows these, the ones made before too.</p>
       <Row
         label="Who changes the files"
@@ -101,6 +107,7 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
         </select>
       </Row>
       {answerIn.row}
+      {start.view}
       <Marked from={fromOf(suggest, settings.suggest_tasks, USUAL.suggest_tasks)}>
         <label className="choice">
           <input type="checkbox" checked={suggest} onChange={e => setSuggest(e.target.checked)} />

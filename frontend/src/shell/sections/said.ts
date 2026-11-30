@@ -17,8 +17,8 @@ const LEAD: Record<AppSettings['lead_work'], string> = {
   decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
   itself: 'The Orchestrator changes the files itself.',
 }
-/** Settings › How agents work (0.1.11). (What a new chat starts with is the Project page's.) `answer_in`: the language
- *  agents write in, '' Auto - left out until read. */
+/** Settings › How agents work (0.1.11). (What a new chat starts with is said after it: `NewChatStart.newChatSaid`; its
+ *  teams and folders are the Project page's.) `answer_in`: the language agents write in, '' Auto - left out until read. */
 export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'> & { answer_in?: string }) {
   const language =
     now.answer_in === undefined

@@ -49,6 +49,11 @@ export const USUAL = {
   search_agy: false,
   notify_desktop: false,
   day_note_at: null,
+  new_chat_mode: 'ask',
+  new_chat_plan_first: false,
+  new_chat_provider_id: null,
+  new_chat_model_id: null,
+  new_chat_lead_auto: false,
 } as const satisfies Partial<Record<keyof Project | keyof AppSettings, unknown>>
 
 /** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */

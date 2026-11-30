@@ -131,14 +131,27 @@ the message box itself ([Chat and canvas](use/chat-and-canvas.md)).
 ## How agents work
 
 "Every chat follows these, the ones made before too." Its sentence: who changes the files, the language agents answer
-in, and the Scout's follow-up tasks. What a new chat starts with is on the
-[Project page](use/project-page.md#new-chats-here-start-with).
+in, the Scout's follow-up tasks, and what a new chat starts with. The teams and folders a new chat in a project starts
+with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
 | **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
 | **Suggest follow-up tasks after each turn** | On by default. After a turn that did something, the Scout - the role that looks for what is left - proposes at most three [follow-up tasks](automation/todo.md#follow-up-tasks) for the To-do list; they wait for your **Add to To-do**, **Edit** or **Not wanted**. One small model request per such turn, made once the turn is over, and at Full auto in a turn you started one more for the Orchestrator's decision. **Follow-up tasks from** picks the tier: **Fast tier** (the default), **Balanced tier** or **Strongest tier**. |
+
+### A new chat starts with
+
+What every chat you start begins with (0.1.11). A chat then keeps its own: change it under the message box
+([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs; changing a
+row here changes no chat that is already there. Until you change them, a new chat starts as it always did.
+
+| Setting | What it does |
+|---|---|
+| **Permission level** | **Ask before changes** (the default), **Auto-edit files** or **Full auto** - see [Permissions](use/permissions.md). At Full auto the row says "Commands run on this machine without asking. In every chat you start." A chat KOLONİ opens itself - To-do's **Do in chat** - starts at Ask before changes whatever this says; so does a chat asked for by a request that does not come from KOLONİ's own page (an agent's command against its address). A job while you're away takes the level of the chat you went away from ([While you're away](automation/overnight.md)). |
+| **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
+| **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, or that model switched off on the Models page - stays chosen and says so, and a new chat starts on the Models page's first. |
+| **Orchestrator model: automatic** | Off by default. On: the Orchestrator's model is chosen for each message by how hard it is - one more request for each message you send ([Orchestrator model: automatic](models/tiers.md#orchestrator-model-automatic)). With no model of that tier, nothing is asked, and the Orchestrator runs where it otherwise would. |
 
 ### More { #how-agents-work-more }
 
