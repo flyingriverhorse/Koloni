@@ -67,6 +67,13 @@ def test_the_users_lines_name_the_project_only_where_the_copy_is_not_linked(line
     assert copy_reason(command, False, PROJECT, RUNTIME, OWN, ".", [PROJECT]) == NAMED, command
 
 
+@pytest.mark.parametrize(
+    "line", ["{py} -m pytest -q; echo EXIT=$LASTEXITCODE", "{py} -m pytest -q 2>&1 | tail -5"]
+)
+def test_a_started_path_beside_an_exit_code_or_a_pipe_is_the_copys(line):
+    assert asked(line.format(py=FULL)) == "", line
+
+
 @pytest.mark.parametrize("line", STARTED_BY_VARIABLE)
 def test_a_variable_set_to_it_and_only_started_is_the_copys(line):
     assert asked(line.format(py=FULL)) == "", line
@@ -80,7 +87,7 @@ def test_a_variable_set_to_it_and_only_started_is_the_copys(line):
 def test_the_projects_venv_python_by_any_of_its_names_is_the_copys(venv, name):
     for bin_ in ("Scripts", "bin") if WINDOWS else ("bin",):
         full = SEP.join((PROJECT, venv, bin_, name))
-        for line in (f"{full} -m pytest -q", f"'{full}' -m pytest", f"(cd x; {full} -m pytest)"):
+        for line in (f"{full} -m pytest -q", f"'{full}' -m pytest", f"cd x; {full} -m pytest"):
             assert asked(line) == "", line
 
 
@@ -218,6 +225,18 @@ AS_A_VALUE = [
     "Set-Content x -Value @(\n{py}\n)",
     "echo hi |\n{py} -c x",
     '$PY="{py}"\n& $py -m pytest -q',
+    # (last read) a `;` in an open bracket is a list's: the path there is data
+    "for %i in (x;{py}) do del %i",
+    "for %i in (x;{py}) do copy evil %i",
+    "$a = @(1; {py}); Remove-Item $a[1]",
+    "$a = $(1; {py}); Remove-Item $a",
+    "if (1; {py}) {{ }}",
+    "(cd x; {py} -m pytest)",
+    # (last read) "the previous word" gives the started path back as a value
+    "{py}; cp evil $_",
+    "{py}; echo hi > $(dirname $(dirname $(dirname $_)))/src/x.py",
+    "{py} -V; Set-Content $$ hi",
+    "{py} -V; echo hi > !$/../../../src/x.py",
     # (a here-document on the same line, a here-string: no rewrite)
     "{py} -m pytest <<EOF\nx\nEOF",
     "{py} - <<< 'print(1)'",

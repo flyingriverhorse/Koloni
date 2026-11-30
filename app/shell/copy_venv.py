@@ -26,6 +26,9 @@ _SETS = re.compile(
 )
 # A use of the variable that only starts it: nothing glued after it, no assignment.
 _ENDS_USE = re.compile(r"(?![ \t]*[-+*/%?]*=)(?:[ \t\r\n;&|)]|$)")
+# "The previous word" - bash's `$_` (the last command's last word), `$$`, `$^`, a history
+# expansion (`!!`, `!$`, `!-2`, `!:1`, `!x`) - and PowerShell's `$_`, `$^`.
+_PREVIOUS = re.compile(r"\$[_$^](?!\w)|![!$:\w-]")
 # A quote, PowerShell's curly ones too, or an escape: before the path, a space may join words.
 _QUOTES = re.compile(r"['\"`‘-‟]")
 
@@ -44,7 +47,10 @@ def _found(project: str, names: str) -> re.Pattern:
 
 def _starts(command: str, at: int) -> bool:
     """Whether what stands at `at` is a program its part starts: after the line's start or a
-    part's end, maybe past `& ` or `. ` (by the end of the text before it alone)."""
+    part's end, maybe past `& ` or `. ` (by the end of the text before it alone) - never in a
+    bracket still open before it, where `;` is a list's (`for %i in (x;<path>)`, `@(1; <path>)`)."""
+    if command.count("(", 0, at) > command.count(")", 0, at):
+        return False
     head = at
     while head and command[head - 1] in " \t":
         head -= 1
@@ -72,17 +78,23 @@ def as_the_copys(command: str, project: str) -> str:
     words), and none in a line that holds `<<` (a here-document). Anywhere else - a value, a
     target, a path built on it - it is the project's path, and names the project; so it does by
     its resolved path or Git Bash's `/c/...`.
+    None either in a line that names "the previous word" (`$_`, `$$`, `$^`, `!!`, `!$`): there
+    the started path may come back as a value.
     shortcut: by the copy's links as a whole - a `.venv` the project made after the copy, so not
-    linked into it, is read as the copy's all the same; what the line does is read as ever."""
+    linked into it, is read as the copy's all the same; what the line does is read as ever.
+    shortcut: a path worked out at run time (from the line's own text, or from the copy's link:
+    `(Get-Item .venv).Target`) is not seen, as before this change: `NAMES_PROJECT` reads the path
+    written out; close it where `_copy_reason` learns to read built targets."""
     from app.judge.risk_judge import _VENV_PYTHON  # (it imports `app.shell.commands`)
 
-    if "<<" in command:  # (a here-document or here-string: what follows is data)
+    if "<<" in command or _PREVIOUS.search(command):  # (a here-document's data; a word again)
         return command
     quote = _QUOTES.search(command)
     first = quote.start() if quote else len(command)
 
     def read(one: re.Match) -> str:
-        if one.start() > first:
+        at = one.start()
+        if at > first or command.count("(", 0, at) > command.count(")", 0, at):
             return one[0]
         if _starts(command, one.start()):
             return one[1] + one[2] + one[1]
