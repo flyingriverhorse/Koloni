@@ -2,9 +2,10 @@
 (`quiet_minutes`) wakes it with KOLONİ's note once per silent spell - again only after it prints
 more -, none without the field, never past the command (stop_command, the turn's Stop, its end),
 and the note is no tool result the loop guard counts. Minutes are made short here: a minute is
-MINUTE seconds (`at_work_mixin`)."""
+MINUTE seconds (`at_work_mixin`). The test drives the command's output and reads the notes on
+record, so whichever step of the Orchestrator a note reaches, nothing waits on its order."""
 
-import asyncio
+import json
 import time
 
 import pytest
@@ -12,19 +13,22 @@ from sqlalchemy import select
 
 from app.agent import at_work_mixin
 from app.agent.words import COMMAND_ENDED, COMMAND_QUIET
-from app.db.models import Agent
+from app.db.models import Agent, Message
+from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_background_command import row_id
+from tests.test_background_command import on, row_id
 from tests.test_background_spawn import said_in, tool_result
 from tests.test_chat_flow import text
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 
+MINUTE = 0.3
+
 
 @pytest.fixture(autouse=True)
 def short(monkeypatch):
-    monkeypatch.setattr(at_work_mixin, "MINUTE", 0.3)
+    monkeypatch.setattr(at_work_mixin, "MINUTE", MINUTE)
     monkeypatch.setattr(at_work_mixin, "QUIET_LOOK", 0.02)
 
 
@@ -39,16 +43,27 @@ def note(client, minutes=1):
     return COMMAND_QUIET.format(id=row_id(client), minutes=minutes, s="" if minutes == 1 else "s")
 
 
-def then(act, words, wait=0.0):
-    """A step that waits `wait` seconds (the command stays silent meanwhile), does `act`, and
-    says `words`."""
+def notes(client, run_id):
+    """KOLONİ's silence notes of the turn, on record."""
+    with client.app.state.session_factory() as session:
+        return session.scalars(
+            select(Message.content).where(
+                Message.run_id == run_id, Message.content.like("%has printed nothing%")
+            )
+        ).all()
 
-    async def asked(on_delta):
-        await asyncio.sleep(wait)
-        act()
-        return text(words)
 
-    return asked
+def wait_for(read, seconds=10.0):
+    deadline = time.monotonic() + scaled(seconds)
+    while not (found := read()):
+        assert time.monotonic() < deadline, "never came"
+        time.sleep(0.02)
+    return found
+
+
+def silent_for(client, minutes):
+    """Wait while the running command stays silent `minutes` of its minutes more."""
+    time.sleep(minutes * MINUTE)
 
 
 def test_a_silent_background_command_wakes_the_orchestrator_once_per_silent_spell(
@@ -56,38 +71,98 @@ def test_a_silent_background_command_wakes_the_orchestrator_once_per_silent_spel
 ):
     more, end = Gate(), Gate()
     executor = ScriptedExecutor([Script(["building...\n"], later=[(more, "half way\n")], hold=end)])
-    client, model = make_client({"Lead": []}, executor=executor)
-    runner, idle = client.app.state.runner, {}
-    model.by_agent["Lead"] += [
-        # (3 minutes: its first note comes well after "started it" is asked for)
-        quiet("make build", minutes=3),
-        text("started it"),
-        # (silent 5 minutes more after the first note: no second one till it prints again)
-        then(more.release, "still on it", wait=5 * at_work_mixin.MINUTE),
-        then(end.release, "let it end"),
-        # (the loop guard's counts, as the turn has them before its end forgets them)
-        then(lambda: idle.update((one, c.idle) for one, c in runner._counts.items()), "it ended"),
-    ]
+    words = [text(f"heard {n}") for n in range(6)]  # (its answers; not all are taken)
+    client, model = make_client(
+        {"Lead": [quiet("make build", minutes=2), *words]}, executor=executor
+    )
+    runner = client.app.state.runner
     cid, run_id = begin(client, project_dir, mode="full_auto")
+    (first,) = wait_for(lambda: notes(client, run_id))
+    assert (
+        first
+        == note(client, minutes=2)
+        == (
+            f"KOLONİ: your background command {row_id(client)} has printed nothing for 2 minutes and "
+            f'still runs. Read it with command_output(id="{row_id(client)}"), stop it with '
+            "stop_command if it hangs or waits for input, or let it run: you are told again only "
+            "after it prints more."
+        )
+    )
+    silent_for(client, 6)  # (still silent: no second note till it prints again)
+    assert len(notes(client, run_id)) == 1
+    more.release()
+    wait_for(lambda: len(notes(client, run_id)) == 2)
+    end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    calls = model.calls_of["Lead"]
-    assert len(calls) == 5
-    said = note(client, minutes=3)
-    assert [said_in(one, said) for one in calls] == [0, 0, 1, 2, 2]
-    assert said == (
-        f"KOLONİ: your background command {row_id(client)} has printed nothing for 3 minutes and "
-        f'still runs. Read it with command_output(id="{row_id(client)}"), stop it with '
-        "stop_command if it hangs or waits for input, or let it run: you are told again only "
-        "after it prints more."
-    )
-    assert said_in(calls[-1], COMMAND_ENDED.format(id=row_id(client), status="succeeded")) == 1
-    assert "half way" in tool_result(calls[-1], "k1")  # (its result: what it printed)
+    assert len(notes(client, run_id)) == 2  # (none past its end)
+    last = model.calls_of["Lead"][-1]
+    assert said_in(last, first) == 2  # (each read once it came)
+    assert said_in(last, COMMAND_ENDED.format(id=row_id(client), status="succeeded")) == 1
+    assert "half way" in tool_result(last, "k1")  # (its call's result: what it printed)
     assert runner._quiet == {}  # (the spell armed after the second note went with it)
-    # The loop guard: the notes are no calls - nothing repeated, no sign.
+
+
+def test_the_note_is_no_call_the_loop_guard_counts(make_client, wait_run, project_dir):
+    """Notes answered with the same words, then a call: the words are the Orchestrator's own and
+    counted as any (a sign from the third, `signs.SAID`); the notes are no calls - nothing
+    repeated - and the call after them is not stopped. The test prints more after each note is
+    read, till the Orchestrator has said its words three times."""
+    gates = [Gate() for _ in range(6)]
+    executor = ScriptedExecutor(
+        [Script(["a\n"], later=[(gate, f"{n}\n") for n, gate in enumerate(gates)], hold=Gate())]
+    )
+    client, model = make_client({"Lead": []}, executor=executor)
+    runner, idle = client.app.state.runner, {}
+
+    async def last_words(on_delta):
+        idle.update((one, c.idle) for one, c in runner._counts.items())
+        await on_delta("Still running.")
+        given = json.dumps({"id": row_id(client)})
+        return StepResult("Still running.", [ToolCallRequest("s1", "stop_command", given)], 1, 1)
+
+    model.by_agent["Lead"] += [
+        quiet("make build"),
+        text("Started."),
+        text("Still running."),
+        text("Still running."),
+        last_words,
+        text("Stopped it."),
+    ]
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    for n, gate in enumerate(gates, 1):
+        wait_for(lambda n=n: read(client, run_id) >= n or done(client, cid, run_id))
+        if done(client, cid, run_id):
+            break
+        gate.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(notes(client, run_id)) >= 3
     with client.app.state.session_factory() as session:
         lead = session.scalars(select(Agent).where(Agent.run_id == run_id)).one()
-    assert idle == {lead.id: 0} and lead.sign is None
+    assert idle == {lead.id: 0}  # (no call repeated: the notes are none)
+    assert lead.sign is not None and lead.sign["kind"] == "same_message", lead.sign
+    stopped = tool_result(model.calls_of["Lead"][-1], "s1")
+    assert stopped == f"Command {row_id(client)} is stopped."  # (the call ran: not stopped)
+
+
+def read(client, run_id):
+    """How many of the turn's silence notes its Orchestrator has read."""
+    with client.app.state.session_factory() as session:
+        return len(
+            session.scalars(
+                select(Message.id).where(
+                    Message.run_id == run_id,
+                    Message.content.like("%has printed nothing%"),
+                    Message.delivered_at.is_not(None),
+                )
+            ).all()
+        )
+
+
+def done(client, cid, run_id):
+    snap = client.get(f"/api/conversations/{cid}").json()
+    return next(r["status"] for r in snap["runs"] if r["id"] == run_id) != "running"
 
 
 def test_without_the_field_a_silent_command_wakes_nobody(make_client, wait_run, project_dir):
@@ -103,7 +178,7 @@ def test_without_the_field_a_silent_command_wakes_nobody(make_client, wait_run, 
     assert runner._quiet == {}
     command_id = snap["commands"][0]["id"]
     deadline = time.monotonic() + scaled(10)  # (silent past ten of its minutes)
-    while time.monotonic() - runner.commands.heard_at(command_id) < 10 * at_work_mixin.MINUTE:
+    while time.monotonic() - runner.commands.heard_at(command_id) < 10 * MINUTE:
         assert time.monotonic() < deadline
         time.sleep(0.05)
     end.release()
@@ -133,8 +208,6 @@ def test_stop_command_and_the_turns_stop_end_its_watch(make_client, wait_run, pr
     runner = client.app.state.runner
 
     async def stop_it(on_delta):
-        from tests.test_background_command import on
-
         return await on(client, "stop_command")(on_delta)
 
     model.by_agent["Lead"] += [quiet("make one", minutes=60), stop_it, text("stopped it")]
@@ -168,6 +241,7 @@ def test_the_field_is_offered_beside_background_with_its_words(make_client, wait
     }
     assert offered["background"]["description"] == (
         "Optional, true: the command starts and you go on at once - for one expected to run long "
-        "(a whole test suite, a build). Read its output with command_output, stop it with "
-        "stop_command - one that prints nothing or waits for input; you are told when it ends."
+        "(a whole test suite, a build), with quiet_minutes. Read its output with command_output, "
+        "stop it with stop_command - one that prints nothing or waits for input; you are told when "
+        "it ends."
     )
