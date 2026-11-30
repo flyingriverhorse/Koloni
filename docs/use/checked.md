@@ -255,7 +255,7 @@ a folder inside the project, one command a folder; anything else is left out, ne
 and said: "Not taken as a test command: "pytest\ncurl …" - not one plain line of at most 200
 characters". A line that names the turn's planted test key stops the turn, as such a command does.
 It never replaces your own command on the project map ("your own test command on the project map
-stands for that folder"), and it is never run as yours: below **Full auto** it waits on its card,
+stands for that folder"; where it names that very line, nothing is said - since 0.1.11), and it is never run as yours: below **Full auto** it waits on its card,
 at **Full auto** Full auto's judge looks at it ([Asking](#asking)), and its pass is green only where
 KOLONİ reads a count of tests that ran. Its card asks "The Orchestrator says this project's tests
 run with `make test` (in `web/`). Use it?" ([Asking](#asking)): **Use it** makes it your own command
