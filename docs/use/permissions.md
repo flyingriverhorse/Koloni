@@ -519,6 +519,11 @@ It is not asked about:
   before, are the judge's since 0.1.10: see [What the judge decides in place of the
   list](#what-the-judge-decides-in-place-of-the-list).
 
+Wherever KOLONİ asks whether an agent wrote what a line runs - the program the judge is shown, an **Always
+run** rule, a yes given before, `npm test`'s `package.json`, a venv, a style tool - a file is the agent's where
+it holds any version an agent wrote of it, in any turn, not only the last one: checking out a branch again does
+not make it look like yours.
+
 **What it reads** - since 0.1.10 as Claude Code's auto mode's classifier: your words and what the agent
 did, never what came back to it. Your preferences, this project's rules as saved on the
 [Memory](../memory.md) page and your messages in the chat (in a job while you're away, in the chat you went
@@ -946,7 +951,9 @@ the project, written as a plain line, goes on to the judge's own question, wheth
 ([which](#what-the-judge-decides-in-place-of-the-list)), and so does a plain push of your feature
 branch ([which](#a-push-of-your-feature-branch)); any other push or a send keeps its card -
 [quoted](#a-push-a-pull-request-or-a-merge-you-asked-for) where you asked for it. A force push or a
-branch deleted on the remote is never asked: a card at every level, whatever you said.
+branch deleted on the remote is never put to your words: a card at every level, whatever you said - but at Full auto
+a force push of your feature branch goes to the judge's own question where its model was measured for it
+([which](#what-the-judge-decides-where-its-model-was-measured)).
 
 At Full auto, in a chat you started, a command that sends something off this machine would wait for you
 on a card - but a plain push of your feature branch goes to Full auto's judge -, and one that deletes in

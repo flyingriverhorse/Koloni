@@ -343,7 +343,8 @@ start."
 
 Under them: how much space KOLONİ's database, backups, working copies and logs take; the working
 copies kept for your word - how many, what they take, and each one's chat, agent and when it was
-kept, with **Discard**, which asks first and deletes that copy as its card's Discard does (KOLONİ
+kept, with **Discard**, which asks first and deletes that copy as its card's Discard does - or, where the copy's
+folder is a link or a junction, only the link (KOLONİ
 never deletes one unasked, so over 1 GB a line warns you); and
 **Always blocked**, the places no agent ever opens, in every project; the list is KOLONİ's own and
 cannot be changed here.

@@ -89,7 +89,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
   said first** finds a line of yours that allows it; at Full auto the judge decides a plain push of
-  your feature branch); below Full auto a delete asks too, unless you let
+  your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go

@@ -180,9 +180,23 @@ adds what a new chat starts with; 0204 makes a risky command a card.
 - **At Full auto the judge decides a plain push of your feature branch.** In a chat you watch at **Full
   auto** with the judge on, a plain push of the branch you have checked out to its own origin goes to the
   judge instead of a card: **fine** pushes it, **risky** gives its card - never a refusal. A push to
-  `main`, a force push and any other push keep their cards (see [A push of your feature
+  `main` or any other push keeps its card; a force push of your feature branch goes to the judge only where its
+  model was measured for it (below; see [A push of your feature
   branch](../use/permissions.md#a-push-of-your-feature-branch)). The judge reads new words, "D2" (see
   [Full auto's judge](../use/permissions.md#full-autos-judge)).
+- **At Full auto the judge decides a force push of your feature branch, with a measured model.** In a chat you
+  watch at **Full auto** with the judge on, `git push --force-with-lease origin <branch>` (or `-f`, `--force`) of
+  the branch checked out goes to the judge where your Judge model - or, none chosen, the Fast tier's first - is
+  **Claude Code haiku** or **Codex gpt-6-luna** run as a session, on its own service. **fine** pushes it; anything
+  else is its card as before. With any other model the card says "Full auto's judge does not decide a force push
+  with the model it would ask now: …". A send off this machine, a delete out of the project and the list's other
+  classes stay cards (see [What the judge decides where its model was
+  measured](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)).
+- **A sub-agent that goes round in circles, or moves nothing for 10 minutes, is stopped.** It is told once, then
+  stopped; its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
+- **A model name cannot start with `-`.** One already saved stays, but agents are not offered it and nothing starts
+  with it: remove it on the Models page and add it under its right name (see
+  [Providers](../models/providers.md)).
 - **More files ask at every level.** Writing `.devcontainer/` or `.devcontainer.json`, `.gitmodules`,
   `.cargo/`, `.mvn/`, Gradle's wrapper, `.bazelrc` or `.bazelversion` asks at every level, Full auto too,
   and so does a `git remote` that changes `origin` (`add`, `set-url`, `remove`, `rename`, `set-head`,

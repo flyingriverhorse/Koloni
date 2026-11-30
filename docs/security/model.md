@@ -18,7 +18,8 @@ way, and where that ends.
   also asks a small model about each command that list does not stop - since 0.1.10 a delete in the
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
-  its origin (never `main`, `master` or origin's default branch, never forced) - and puts one it
+  its origin (never `main`, `master` or origin's default branch; a force push of it only where the judge's
+  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)) - and puts one it
   finds risky on a card (since 0.1.11 the default), or refuses it where you chose **Refuse and go on**.
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
@@ -43,7 +44,7 @@ may still do only this - nothing that lets an agent do more:
 
 | It may | Where |
 | --- | --- |
-| Start a new chat (it starts at **Ask before changes**) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
+| Start a new chat (it starts at **Ask before changes**; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
 | Send a message into a chat at **Ask before changes** - never as yours | `POST /api/conversations/{id}/messages` |
 | Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
 | Rename a topic | `PATCH /api/topics/{id}` |
@@ -58,10 +59,13 @@ program KOLONİ starts, the server its agents' words and its key go to), a role 
 model), a project opened or its settings (where its commands run, Docker or this machine), the app's
 settings, teams and categories.
 
-A chat at Auto-edit files or Full auto refuses a message from elsewhere, so such a turn runs only as Ask
-before changes allows. While such a message waits in the queue or its turn is at work - or while a plan
+A chat at Auto-edit files or Full auto refuses a message from elsewhere ("This chat is above Ask before changes, so it
+takes a message only from KOLONİ's own page: send it from there, or set the chat to Ask before changes first."), so
+such a turn runs only as Ask before changes allows. While such a message waits in the queue or its turn is at work - or while a plan
 it wrote waits for you, or that plan's work runs once you approve it - the chat's level cannot be raised
-(409): stop it, turn the plan down, or let it end, first. (Not a wall either: a program on your machine
+(409): "The permission level cannot be raised yet: a message in this chat did not come from KOLONİ's own page, and
+what it started is not over - its turn, the plan it wrote, or that plan's work. Stop it, turn the plan down, or let it
+end; then raise the level." (Not a wall either: a program on your machine
 can say it comes from the page.)
 
 From the page, a message carries the level shown under the message box as you pressed Send, and a chat
@@ -223,6 +227,10 @@ of these is a wall: a script in the job reaches your repository as you could. Se
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
+- On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up: a CLI
+  run **Native** that reads, writes or searches one is refused at every level, and a command it says runs in one
+  waits on a card, Full auto too. Full auto's judge reads a line that runs a file by such a path by its words alone,
+  and a parked one says "Runs a file an agent wrote: maybe - KOLONİ could not read all of this line".
 
 ## Files that steer later turns
 
