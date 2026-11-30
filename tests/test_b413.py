@@ -562,7 +562,7 @@ def test_the_same_message_counts_and_anything_new_starts_it_again():
     sign = counts.said("  Let me\n check. ")  # (the same words, however spaced)
     assert sign is not None and (sign["count"], sign["text"]) == (
         3,
-        "It wrote the same message 3 times with nothing new between.",
+        "it wrote the same message 3 times with nothing new between.",
     )
     assert counts.going_round(None) is None
     counts.heard("read_file", "{}", "something new")  # (a call heard as new: back to 0)
@@ -595,6 +595,7 @@ def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
         "failed",
         f"{signs.CIRCLING}it wrote the same message 5 times with nothing new between.",
     ), coder
+    assert "Coder failed: stopped going round in circles: it wrote the same" in cli.lead_heard
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
 
 

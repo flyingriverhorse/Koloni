@@ -659,13 +659,17 @@ class LimitsMixin:
         starts again; `arm`: it starts its work (`_run_child`), and its clock with it. The clock
         is WATCHED_MINUTES in a turn the user can be asked in (`_attended`), else Settings'
         minutes; at their end `_agent_due`. Not an answer to a message (an exchange of messages
-        alone keeps nothing going), nor the Orchestrator, nor a speech: none is armed for them."""
+        alone keeps nothing going), nor the Orchestrator, nor a speech, nor a CLI working with its
+        own tools - whose own reads KOLONİ does not see, and which is stopped only where it calls
+        one of KOLONİ's tools (the loop guard): none is armed for them.
+        shortcut: a native CLI that `cli_surface` runs the older way after its start has none
+        either; arm it there if one is seen idle."""
         if not ctx.depth or ctx.answering:
             return
         self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
         if (timer := self._agent_clocks.pop(ctx.agent_id, None)) is not None:
             timer.cancel()
-        elif not arm or ctx.discussion:
+        elif not arm or ctx.discussion or getattr(ctx.model, "native", False):
             return
         later = self.call_later or asyncio.get_running_loop().call_later
         minutes = self._agent_minutes(ctx)
@@ -690,10 +694,12 @@ class LimitsMixin:
         its clock starts again; the next time KOLONİ stops it (`stop_agent`), failed with why
         (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes on.
         shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
-        spawn_agent, a turn on a message - is left to its step limit and the turn's clocks; its
-        clock ends here. Stop those too if one is seen idle."""
+        spawn_agent, a turn on a message - is told, then left to its step limit and the turn's
+        clocks; its clock ends here. Stop those too if one is seen idle."""
         self._agent_clocks.pop(ctx.agent_id, None)
         ctx = self._ctxs.get(ctx.agent_id, ctx)  # (as it runs now: its model may have changed)
+        if getattr(ctx.model, "native", False):  # (none for it: `_agent_moved`)
+            return
         minutes = self._agent_minutes(ctx)
         with self._factory() as session:
             busy = self._agent_busy(session, ctx.agent_id, now() - timedelta(minutes=minutes))
@@ -704,7 +710,6 @@ class LimitsMixin:
                 self._told_once(ctx, AGENT_IDLE_NUDGE.format(minutes=minutes))
             self._agent_moved(ctx, arm=True)
             return
-        self._stopped_by_koloni(ctx)
         stopping = asyncio.ensure_future(
             self.stop_agent(ctx.agent_id, failed=AGENT_IDLE.format(minutes=minutes))
         )

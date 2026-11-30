@@ -376,7 +376,9 @@ class AtWorkMixin:
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
         self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
         work.cancel()
-        if by is None and failed is None:
+        if failed is not None:  # (on record as KOLONİ's own stop: `_stopped_by_koloni`)
+            self._set_agent(cid, agent_id, stopped_by_koloni=True)
+        elif by is None:
             self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
             if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)

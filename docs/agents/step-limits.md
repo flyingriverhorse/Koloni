@@ -159,17 +159,19 @@ The clock does not run out while something of it is under way or waits for someo
 it is open (a command, a card waiting for you, a reply it waits for), a command of it runs, its model
 is writing, a card of it waits for you, an agent it opened is at work, or it waits for its place or
 for a file another agent holds. A file of its own that changed within the minutes counts as a move
-too - a CLI working with its own tools has its edits seen as it makes them.
+too.
 
 The Orchestrator has no such clock: in a turn you started you are there, and in a To-do task's turn
-or a job while you're away the turn's own minutes hold it (above).
+or a job while you're away the turn's own minutes hold it (above). An agent answering a message and
+a speaker in a discussion have none; an agent at a step of a team's recipe is told, but not stopped
+by it.
 
 What neither the loop guard nor this clock sees:
 
-- **A CLI working with its own tools (Native)**: its own reads are not seen, so only its own
-  commands, its edits and its calls of KOLONİ's tools move it; a CLI that thinks for a long time
-  without writing a word is not seen as at work either. The loop guard stops it only where it calls
-  one of KOLONİ's tools.
+- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see its own reads,
+  nor a long think without a word, so it could not tell honest work from none. The loop guard stops
+  it only where it calls one of KOLONİ's tools; its step limit does not hold it either. A CLI run as
+  one session per agent that thinks for long without writing a word looks idle to the clock.
 - **A model that goes round with small differences**: a call is the same only with the same
   arguments and the same result. One that searches another file each time, or edits a line back and
   forth, brings something new at every call: neither stops it. Its step limit, the token and money

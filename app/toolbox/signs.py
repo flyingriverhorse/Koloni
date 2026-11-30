@@ -64,8 +64,8 @@ def sign(kind: str, tool: str, count: int) -> dict:
     """The sign of a count that reached `SIGN_AT`: its kind, how often, and what is said of it.
     "same_message" (no `tool`) is on record as "same_result", a kind the page knows
     (`SignOut`): what is said of it tells them apart."""
-    if kind == "same_message":
-        return {"kind": "same_result", "count": count, "text": f"It {SAID.format(count=count)}."}
+    if kind == "same_message":  # (said as its stop says it: `going_round`)
+        return {"kind": "same_result", "count": count, "text": f"it {SAID.format(count=count)}."}
     said = (FAILED if kind == "same_failure" else SAME).format(count=count)
     return {
         "kind": kind,
@@ -184,7 +184,8 @@ class Counts:
             return found["text"]
         if self.idle >= IDLE_STOP:
             return IDLE.format(count=self.idle)
-        return f"it {SAID.format(count=self._said[1])}." if self._said[1] >= STOP_AT else None
+        count = self._said[1]
+        return sign("same_message", "", count)["text"] if count >= STOP_AT else None
 
     def missed_edit(self, arguments: str) -> str:
         """An edit_file that failed, counted by its file: from the third, what to do
