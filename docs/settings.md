@@ -94,7 +94,7 @@ mean:
 A row read from a setting of its own has no cell until it is read.
 
 The settings few change are under a section's **More** (**More limits** in Limits and money), closed until you open
-it. Its button says how many settings it holds and names those that are yours - "· 4 settings, 1 yours: secret files
+it. Its button says how many settings it holds and names those that are yours - "· 5 settings, 1 yours: secret files
 are not hidden from commands" - so a closed one never hides a setting of yours unsaid (When you're asked's sentence
 says them too, "Under More: …"). It stays open, and says so, while one of them holds a value that cannot be saved.
 

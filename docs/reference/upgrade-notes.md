@@ -31,8 +31,8 @@ adds what a new chat starts with; 0204 makes a risky command a card.
 | 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
 | 0201 | KOLONİ no longer guesses a test command: each project's guessed or looked-up test command stays where it was kept, as KOLONİ's own (never yours); a root command you said **Always** to on its card becomes your own on the project map, where you set none there; a command for a part's folder you had said **Always** to stays KOLONİ's own and asks once more on its card, where **Always** makes it yours on the map; an entry with no command in it is left out; the Fast-tier model's look for one is dropped. Going back gives that look back empty and leaves the commands as they are now. |
 | 0202 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
-| 0204 | **When the judge finds a command risky** is **Ask me** by default, and where it said **Refuse and go on** it says Ask me now - KOLONİ cannot tell your choice from the old default. If you had chosen Refuse and go on, choose it again in Settings › When you're asked › **More**. Going back puts the old default back for a new KOLONİ and leaves your value as it is. |
 | 0203 | What a new chat starts with (Settings › How agents work › **A new chat starts with**: its permission level, Plan first, model and Orchestrator model: automatic) joins `app_settings`, at today's behaviour - Ask before changes, no Plan first, the Models page's first, not automatic: nothing changes until you set it. No chat's own level, Plan first or model is touched. Going back drops these five columns: what you chose there is lost; every chat keeps its own. |
+| 0204 | **When the judge finds a command risky** is **Ask me** by default, and where it said **Refuse and go on** it says Ask me now - KOLONİ cannot tell your choice from the old default. If you had chosen Refuse and go on, choose it again in Settings › When you're asked › **More**. Going back puts the old default back for a new KOLONİ and leaves your value as it is. |
 
 - **Settings is one list.** It has no levels any more - This chat, This project and The app are gone: its sections
   are How agents work, When you're asked, When the work is done, Limits and money, Memory and web, Notifications,
@@ -61,14 +61,14 @@ adds what a new chat starts with; 0204 makes a risky command a card.
   - of a preference (the follow-up tasks and their tier, When the judge finds a command risky), the value you
     had set over the default - from the project you used last where you had set different ones (then 0204 turns a
     Refuse and go on into Ask me, below).
+
+  KOLONİ shows nothing of this in the app - Settings shows the one set as it is now, not which project had which
+  value before - so this page is where it is written. See [Settings](../settings.md#one-set-for-every-project-0111).
 - **A command Full auto's judge finds risky asks you.** In a chat you watch at Full auto it waits for you on its card,
   "KOLONİ's judge: …", instead of being refused - the default now, and the upgrade (0204) turns your **Refuse and go
   on** into **Ask me** too, as it cannot tell a choice of yours from the old default. If you want the old way, choose
   **Refuse and go on** again in Settings › When you're asked › **More**. While you're away nothing changes: a risky
   command was parked for you, and still is.
-
-  KOLONİ shows nothing of this in the app - Settings shows the one set as it is now, not which project had which
-  value before - so this page is where it is written. See [Settings](../settings.md#one-set-for-every-project-0111).
 - **When the work is done, Limits and money, Memory and web and Notifications are the same in every
   project.** After a change, Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Check by
   kind of work, the monthly budget, Stop the work on a message over this many tokens, At most this many agents at

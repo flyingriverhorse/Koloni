@@ -138,6 +138,25 @@ def test_at_its_default_each_risky_command_is_its_card_and_none_is_refused(
         assert {session.get_one(Command, one["id"]).asked_reason for one in asked} == {"judge"}
 
 
+def test_a_card_turned_down_is_no_refusal_toward_three_in_a_row(judging, wait_run, project_dir):
+    # (0.1.11, command gate slice 4: with Refuse and go on chosen only its refusals count - a card
+    # the judge gave no verdict for, turned down, neither counts nor ends a row: the fourth command
+    # is the third refusal, the fifth the card of "asks you now")
+    client, _lead, _judge, executor = judging(
+        [*(cmd(f"python v{n}.py", id=f"k{n}") for n in range(1, 6)), text("left it")],
+        [MAILS, text("I think it is fine"), MAILS, MAILS, MAILS],
+        [],
+    )
+    _, cid, run_id = go(client, project_dir, risky="refuse")
+    unread = card(client, cid)
+    capped = card(client, cid)
+    snap = wait_run(client, cid, run_id)
+    assert (unread["command"], capped["command"]) == ("python v2.py", "python v5.py")
+    statuses = [one["status"] for one in snap["commands"]]
+    assert statuses == ["refused", "rejected", "refused", "refused", "rejected"], statuses
+    assert koloni_lines(client, cid) == [CAPPED] and executor.started == []
+
+
 def rule(client, pid, cid, prefix):
     """An "Always run" rule of the chat's, as one kept from a card or written by hand."""
     with client.app.state.session_factory() as session:
