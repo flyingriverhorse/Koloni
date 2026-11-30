@@ -114,15 +114,10 @@ function CardNotes({ command, rememberable, offers }: { command: Command; rememb
   )
 }
 
-/** Asks before a command runs: what, where, and whether to remember the answer. */
-export function CommandApproval({ command, why, onDecide }: Props) {
+/** A card's answer sent: its buttons held while it goes, and what went wrong said. */
+function useDecide(onDecide: Props['onDecide']) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [keep, setKeep] = useState(false)
-  // The server offers a rule only for commands a rule can safely cover: none for one asked because web is off (K-web-komut).
-  const rememberable = command.suggested_prefix !== ''
-  const offers = useOffersDisposable(command)
-  const words = wording(command)
 
   async function decide(decision: CommandDecision) {
     setBusy(true)
@@ -135,6 +130,64 @@ export function CommandApproval({ command, why, onDecide }: Props) {
       setBusy(false)
     }
   }
+
+  return { busy, error, decide }
+}
+
+/** Slice 3b: the card of a test command the Orchestrator named, where Run once · Always run · Reject would be asked
+ *  (`use_it`, the server's word): Use it makes it the project's own test command - no rule of the chat's -, Not this turns
+ *  it down until the Orchestrator names another. Both are this card's own, sent as Always run and Reject are. */
+function UseIt({ command, onDecide }: Props) {
+  const { busy, error, decide } = useDecide(onDecide)
+  const folder = command.cwd && command.cwd !== '.' ? command.cwd : null
+  return (
+    <div className="cmd-approval">
+      <div className="kicker cmd-approval-kicker">
+        The Orchestrator says this project’s tests run with <code>{command.command}</code>
+        {folder && (
+          <>
+            {' '}
+            (in <code>{folder}/</code>)
+          </>
+        )}
+        . Use it?
+      </div>
+      <p className="card-said">
+        Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can
+        change that on the Project page.
+      </p>
+      <div className="change-actions">
+        <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('always')}>
+          <Check size={13} />
+          Use it
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
+          <X size={13} />
+          Not this
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Asks before a command runs: what, where, and whether to remember the answer - or, for a test command the
+ *  Orchestrator named, whether to use it (`UseIt`). */
+export function CommandApproval(props: Props) {
+  return props.command.use_it ? <UseIt {...props} /> : <Ask {...props} />
+}
+
+function Ask({ command, why, onDecide }: Props) {
+  const { busy, error, decide } = useDecide(onDecide)
+  const [keep, setKeep] = useState(false)
+  // The server offers a rule only for commands a rule can safely cover: none for one asked because web is off (K-web-komut).
+  const rememberable = command.suggested_prefix !== ''
+  const offers = useOffersDisposable(command)
+  const words = wording(command)
 
   return (
     <div className="cmd-approval">

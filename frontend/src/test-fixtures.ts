@@ -246,6 +246,7 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     keep_running: false,
     preview_url: null,
     keeps_line: false,
+    use_it: false,
     created_at: '2026-10-05T10:00:02Z',
     started_at: '2026-10-05T10:00:03Z',
     ended_at: '2026-10-05T10:00:05Z',

@@ -17,7 +17,8 @@ from app.checked import ci_commands, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Message, Project, now
 from app.judge import risk_judge
-from app.shell.commands import sends_canary
+from app.shell.cards import USE_IT
+from app.shell.commands import sends_canary, suggest_prefix
 from app.workspace import project_map
 
 if TYPE_CHECKING:
@@ -63,6 +64,15 @@ NAME_PARTS = (
     "with an empty command."
 )
 NOT_A_PART = "an empty command only for a part of the project map"
+# Slice 3b: a named line the user turned down on its "Use it?" card (Not this) - run by no reader,
+# asked about no more, until the Orchestrator names another for its folder.
+TURNED_DOWN = (
+    "you turned down {command}{where} on its card - the Orchestrator may name another; or set "
+    "your own on the project map, or Forget it (Project page › Tests and git)"
+)
+# ...and the same line named again: it stays turned down, the Orchestrator told so (its "no tests"
+# never replaces it either: NONE_KEPT - Forget it is the way).
+NAMED_TURNED_DOWN = "the user turned it down on its card (Not this): name another"
 
 
 class FoundMixin:
@@ -72,7 +82,9 @@ class FoundMixin:
         """The test runs of this pass, in the order above. With none known, the Orchestrator is
         asked which command runs the tests (`_ask_named`); its answer is read at the next pass,
         before anything else. A run's folder is the map part's own spelling (`test_found.saved`).
-        Map parts none of the runs is for, where some run: said, and kept for `_proof_parts`."""
+        Map parts none of the runs is for, where some run: said, and kept for `_proof_parts`.
+        Slice 3b: a line the user turned down on its card, where nothing of theirs runs: one
+        "not run" row of why and how to change it - never green, nor asked about."""
         held.named_parts = []
         if held.named_asked == "asked" and not held.asked_call:
             held.named_asked = "read"
@@ -83,12 +95,21 @@ class FoundMixin:
                 return []
             off = proof.root_off(project)  # (the user's "no test" for the whole project)
             root, yours = project.root_path, set(project.test_commands or {})
+            turned = test_found.saved(project.tests_found, off, found, refused=True)
         paths = [one.path for one in held.changes]
         runs = await asyncio.to_thread(self._test_runs, ctx, found, paths, "empty")
         await self._ci_runs(ctx, held, root)  # (S8: what of the project's CI is said)
         if any(run.ci for run in runs):
             return runs
         ran = {test_found.folder_key(run.cwd) for run in runs}  # (a part's "no tests" too)
+        turned = {
+            at: one["command"] for at, one in turned.items() if test_found.folder_key(at) not in ran
+        }
+        held.rows += [
+            proof.row("tests", "not_run", proof.NOT_RUN.format(why=_turned(at, line)), line)
+            for at, line in turned.items()
+        ]
+        ran |= {test_found.folder_key(at) for at in turned}
         # (the Orchestrator said the project has no tests: its root's empty command)
         none = any(not run.command and test_found.folder_key(run.cwd) == "." for run in runs)
         if none or held.named_asked == "none":
@@ -96,7 +117,9 @@ class FoundMixin:
         runs = [run for run in runs if run.command]
         if none and runs:  # (its "no tests" said where a part's tests run: never green on those)
             held.rows.append(proof.row("tests", "not_run", NAMED_NONE))
-        if runs:  # (a map part none runs for, not set by the user, its "" too: said, as a note)
+        # (a map part none runs for, not set by the user, its "" too: said, as a note - where one
+        # runs, or a part was turned down: `ran` holds that one, never asked about itself)
+        if runs or turned:
             held.named_parts = [
                 part["path"]
                 for part in (found or {}).get("parts", [])
@@ -108,7 +131,7 @@ class FoundMixin:
                 proof.row("tests", "note", NO_PART_COMMAND.format(part=one))
                 for one in held.named_parts
             ]
-        if not runs and not off and not none:
+        if not runs and not off and not none and not turned:
             self._ask_named(held)
         return runs
 
@@ -298,37 +321,70 @@ class FoundMixin:
         reload: the page reads the project again."""
         self.bus.emit(ctx.cid, ctx.run_id, "project.changed", {"project_id": project_id})
 
-    def _always_kept(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, call_id: str
+    async def _may_use(
+        self: "AgentRunner", ctx: Ctx, run: TestRun, line: str, call_id: str
     ) -> None:
+        """Slice 3b: whether the card of `run` - the line the Orchestrator named, as this pass
+        runs it (`line`) - asks "Use it?" in place of Run once · Always run · Reject
+        (`cards.USE_IT`, where nothing but no rule asks it: `commands.run`): below Full auto, in a
+        turn the user watches (not an Away job's, parked or not: `_away_now`), the very line named
+        (none of S9's flags), one an Always run rule could cover (`suggest_prefix`), in a folder
+        the map has a part for (the root is one). Else its card is today's.
+        shortcut: a line run with S9's coverage flags (pytest-cov or Vitest's coverage named in
+        the project: `coverage.tool_of`) keeps today's card, which names the flagged line; run
+        that pass without the flags if such projects are seen to miss the card."""
+        if not run.named or line != run.command or not suggest_prefix(line):
+            return
+        if self._away_now(ctx) or self._full_auto(ctx):
+            return
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            root = project.root_path if project is not None else None
+        key = test_found.folder_key(run.cwd)
+        if root is not None and await asyncio.to_thread(_part, root, key) is not None:
+            self.commands.use_it[call_id] = True
+
+    def _used(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, call_id: str) -> str:
         """Option A: where the user answered this run's own card Always (`said_always`), the line
         is theirs in this very pass (`held.always`), and the command the Orchestrator named
         becomes their own command on the map (`_named_yours`, slice 3a) - any chat's end check,
         and an Away job's, run it unasked from then on. A wider rule of a chat's (`python -m
-        pytest`) lets it run without a card in that chat alone, and keeps nothing."""
+        pytest`) lets it run without a card in that chat alone, and keeps nothing. Slice 3b: on
+        its "Use it?" card (`cards.USE_IT`) Use it is that Always, with no rule (none offered);
+        Not this - the user's own click alone: `decided_at`, set only by the app's own page's
+        answer, never where KOLONİ closed the card - marks the entry "refused", while it still
+        names that very line: no reader runs it. Read after a Stop too. Then the row's why; else
+        ""."""
         key = test_found.folder_key(run.cwd)
         with self._factory() as session:
-            ran = session.scalar(
-                select(Command.id)
+            ran = session.execute(
+                select(Command.id, Command.asked_reason, Command.status, Command.decided_at)
                 .where(Command.tool_call_id == call_id)
                 .order_by(Command.created_at.desc())
                 .limit(1)
-            )
-        if ran is None or not self.commands.said_always(ran):
-            return
-        held.always.add((run.command, run.cwd))
-        if run.yours or '"' in key:
-            return
+            ).first()
+        said = ran is not None and self.commands.said_always(ran.id)
+        if said:
+            held.always.add((run.command, run.cwd))
+        no = ran is not None and (ran.asked_reason, ran.status) == (USE_IT, "rejected")
+        if run.yours or '"' in key or not (said or no and ran.decided_at):
+            return ""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
-                return
-            pid = project.id
+                return ""
+            pid, place = project.id, f'$."{key}"'
             _keys_normalized(session, project)
-            kept = self._named_yours(session, project, run, f'$."{key}"')
+            refused = func.json_set(Project.tests_found, f"{place}.refused", func.json("true"))
+            kept = (
+                self._named_yours(session, project, run, place)
+                if said
+                else _entry_set(session, pid, run.command, place, refused)
+            )
             session.commit()
         if kept:
             self._project_changed(ctx, pid)
+        return _turned(run.cwd, run.command) if kept and not said else ""
 
     @staticmethod
     def _named_yours(session, project: Project, run: TestRun, place: str) -> bool:
@@ -340,49 +396,22 @@ class FoundMixin:
         chat's Always rule alone covers it, as for any other line; add the part if that is met.
         And the map is read on the loop (`project_map.scan`: cached, a light walk of its markers'
         times) - once an Always; off it if a big project is seen to stall there."""
-        key = test_found.folder_key(run.cwd)
-        part = (
-            project_map.ROOT
-            if key == "."
-            else next(
-                (
-                    one["path"]
-                    for one in project_map.scan(project.root_path)["parts"]
-                    if test_found.folder_key(one["path"].removeprefix("./").rstrip("/") or ".")
-                    == key
-                ),
-                None,
-            )
-        )
-        moved = (
-            session.execute(
-                update(Project)
-                .where(
-                    Project.id == project.id,
-                    func.json_extract(Project.tests_found, f"{place}.command") == run.command,
-                )
-                .values(tests_found=func.json_remove(Project.tests_found, place))
-            ).rowcount
-            if part is not None
-            else 0
-        )
-        if moved == 1:
-            project.test_commands = {**(project.test_commands or {}), str(part): run.command}
-        return moved == 1
+        part = _part(project.root_path, test_found.folder_key(run.cwd))
+        gone = func.json_remove(Project.tests_found, place)
+        if part is None or not _entry_set(session, project.id, run.command, place, gone):
+            return False
+        project.test_commands = {**(project.test_commands or {}), part: run.command}
+        return True
 
     @staticmethod
-    def _no_runs_row(held: "Proof") -> Row:
+    def _no_runs_row(held: "Proof") -> list[Row]:
         """Where nothing was run: the Orchestrator asked and named none, it said there are none,
-        or no command."""
-        return proof.row(
-            "tests",
-            "not_run",
-            NAMED_NOTHING
-            if held.named_asked == "read"
-            else NAMED_NONE
-            if held.named_asked == "none"
-            else proof.NO_COMMAND,
-        )
+        or no command - none where a line the user turned down says why (`_runs_found`: then the
+        pass's only tests row, an earlier pass's gone)."""
+        asked = held.named_asked
+        said = NAMED_NOTHING if asked == "read" else NAMED_NONE if asked == "none" else None
+        none = [proof.row("tests", "not_run", said or proof.NO_COMMAND)]
+        return [] if any(one["kind"] == "tests" for one in held.rows) else none
 
     def _tests_named(self: "AgentRunner", ctx: Ctx, tests: object) -> list[Row]:
         """Slice 3a (spec §4.5): the test commands the Orchestrator named, as data
@@ -441,8 +470,11 @@ class FoundMixin:
                 test_found.folder_key(at): one for at, one in (project.tests_found or {}).items()
             }
             old = (was.get(key) or {}).get("command")
-            if old == command:
-                return []
+            if old == command:  # (slice 3b: one the user turned down on its card stays so - said)
+                said = NAMED_LEFT_OUT.format(
+                    what=test_found.what_of(command), why=NAMED_TURNED_DOWN
+                )
+                return [proof.row("found", "note", said)] if was[key].get("refused") else []
             if old and not command:  # (a kept command is no "no tests" of a word's: Forget it)
                 return [
                     proof.row(
@@ -490,6 +522,37 @@ def _green_of(green: dict, old: str | None, key: str) -> tuple[str, dict] | None
             found.append((str(run.get("at") or ""), cwd, run))
     newest = max(found, key=lambda one: one[0]) if found else None
     return (newest[1], newest[2]) if newest else None
+
+
+def _turned(at: str, command: str) -> str:
+    """Why a line the user turned down on its card is not run, with its folder (`at`)."""
+    key = test_found.folder_key(at)
+    return TURNED_DOWN.format(command=command, where="" if key == "." else f" in {at}/")
+
+
+def _part(root: str, key: str) -> str | None:
+    """The project map's part for the folder `key` (`folder_key`), by its path as the map has it
+    (`set_part_test`'s key) - the root's `project_map.ROOT`; None: the map has no part there."""
+    if key == ".":
+        return project_map.ROOT
+    return next(
+        (
+            one["path"]
+            for one in project_map.scan(root)["parts"]
+            if test_found.folder_key(one["path"].removeprefix("./").rstrip("/") or ".") == key
+        ),
+        None,
+    )
+
+
+def _entry_set(session, pid: str, command: str, place: str, found) -> bool:
+    """The project's kept entries set to `found` (made of them in SQL) - only while the one at
+    `place` still names that very line, `command`. Not committed."""
+    named = func.json_extract(Project.tests_found, f"{place}.command") == command
+    done = session.execute(
+        update(Project).where(Project.id == pid, named).values(tests_found=found)
+    )
+    return done.rowcount == 1
 
 
 def _keys_normalized(session, project: Project) -> None:

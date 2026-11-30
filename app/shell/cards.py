@@ -36,6 +36,9 @@ PLANTED_READ = (
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
 # Slice 3b: Take in's check on a line not the user's, below Full auto - its card offers no rule.
 CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
+# Slice 3b: the card of a test command the Orchestrator named, where it asks "Use it?" in place of
+# Run once · Always run · Reject (`FoundMixin._may_use`): Use it makes it the user's, no rule.
+USE_IT = "use_it"
 
 # The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
 REASONS = {
@@ -51,6 +54,7 @@ REASONS = {
     "server": "Starts a server",
     "rule": "No rule covers it",
     "judge": "Full auto's judge found it risky",
+    USE_IT: "A test command the Orchestrator named",
     "other": "Another reason",
 }
 # A reason's sentence (`harms`, `copy_reason`, `installs`, `runs_another`, `web_off_reason`, the
@@ -130,18 +134,20 @@ def card_reason(
     searched: bool = False,
     web_off: bool = False,
     keep_running: bool = False,
+    use_it: bool = False,
 ) -> str:
     """Why a card was asked (a `REASONS` key), as the gate saw it the moment it opened: the family
     of the sentence its card shows (the harm of `judged`, the command with its folder as `with_cwd`
     gives it; else `why`, the reason KOLONİ gave its call, `ToolCall.why_asked`, never a CLI's own
     words: `CLI_ASKED`; else the folder search); else a secret file, web off, a server, or no rule
-    covered it at the chat's level."""
+    covered it at the chat's level - where that is a named test line's card that may ask "Use
+    it?" (`use_it`), `USE_IT`: nothing else asks it."""
     said = harms(judged, instructions) or why or (SEARCHES_FOLDER if searched else "")
     if said:
         return family(said)
     if names_secret(judged):
         return "secret"
-    return "web" if web_off else "server" if keep_running else "rule"
+    return "web" if web_off else "server" if keep_running else USE_IT if use_it else "rule"
 
 
 def _targets(command: str, cwd: str | None) -> list[str] | None:

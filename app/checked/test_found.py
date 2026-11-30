@@ -357,12 +357,16 @@ def folder_key(folder: str) -> str:
     return key.casefold() if sys.platform in ("win32", "darwin") else key
 
 
-def saved(found: dict | None, off: bool, parts: dict | None = None) -> dict[str, dict]:
+def saved(
+    found: dict | None, off: bool, parts: dict | None = None, refused: bool = False
+) -> dict[str, dict]:
     """The test commands kept with the project (`Project.tests_found`: the Orchestrator's, and
     KOLONİ's own of before 0.1.11) by their folder - the map part's own spelling where one matches
     by its key (`parts`, the map: a run's files are found by it), else the key - but the root's
     where the user said the whole project has none (`off`), and one an older save kept for a
-    share's or a device's folder: never run nor looked up there (a share would be dialled)."""
+    share's or a device's folder: never run nor looked up there (a share would be dialled).
+    Slice 3b: never one the user turned down on its "Use it?" card ("refused", Not this) - no
+    reader runs it; those alone with `refused`."""
     spelt = {
         folder_key(at): at
         for at in (one["path"].removeprefix("./").rstrip("/") or "." for one in _parts(parts))
@@ -370,7 +374,9 @@ def saved(found: dict | None, off: bool, parts: dict | None = None) -> dict[str,
     return {
         spelt.get(folder_key(folder), folder_key(folder)): one
         for folder, one in (found or {}).items()
-        if not (off and folder_key(folder) == ".") and not far_or_device(folder)
+        if not (off and folder_key(folder) == ".")
+        and not far_or_device(folder)
+        and bool(one.get("refused")) == refused
     }
 
 
