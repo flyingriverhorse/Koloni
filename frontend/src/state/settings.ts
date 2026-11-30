@@ -70,8 +70,10 @@ export async function readyToSend(): Promise<void> {
   try {
     await loadSettings()
   } catch (err) {
+    // (a level picked then makes the chat and sets it: `store.setPermissionMode`)
     throw new Error(
-      `Not sent: the level a new chat starts at is not known - Settings could not be read (${errorText(err)}).`,
+      `Not sent: the level a new chat starts at is not known - Settings could not be read (${errorText(err)}). ` +
+        'Pick a level under the message box to start the chat at it, or reload the page.',
     )
   }
   const level = levelOf(useSettings.getState().settings?.new_chat_mode ?? null).name

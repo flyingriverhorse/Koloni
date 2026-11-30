@@ -798,3 +798,23 @@ for (const status of [500, 200])
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
   })
+
+test('Settings that could not be read: the box says what works - a level picked under it starts the chat at that level', async () => {
+  server(null)
+  const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
+  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
+  useSettings.setState({ settings: null })
+  render(<ChatPanel />)
+  await write('do it')
+  expect(
+    await screen.findByText(/Pick a level under the message box to start the chat at it, or reload the page\.$/),
+  ).toBeVisible()
+  expect(sent).toEqual([])
+  await userEvent.click(levelButton())
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
+  await waitFor(() => expect(newConversation).toHaveBeenCalledOnce())
+  // (the chat made at the level picked: its own box, written in and sent)
+  await userEvent.clear(screen.getByLabelText('Message'))
+  await write('do it')
+  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
+})

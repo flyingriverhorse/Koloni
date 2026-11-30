@@ -11,8 +11,9 @@ work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - 
 one KOLONİ opens itself (To-do's **Do in chat** and **Plan it in a chat**), or one asked for by a request that does
 not come from KOLONİ's own page, starts at Ask before changes. Changing a chat's level changes only that chat. Before
 the first chat the level shows what a new chat starts at; while Settings are not read yet it says "Not known yet", and
-a first message makes no chat until the level is shown - send it again then. Where a level you pick there cannot be
-set, the box says so and the next message is not sent.
+a first message makes no chat until the level is shown - send it again then. Where Settings cannot be read, pick a
+level there (the chat starts at it) or reload the page. Where a level you pick there cannot be set, the box says so and
+the next message is not sent.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
