@@ -1,7 +1,8 @@
 """Command gate slice 4, Part C (0.1.11, the command gate's design §4.3): past K3's in-folder deletes
-and stops (`test_full_auto_judge_list.py`), four of the list's classes K1 measured
-(`tests/data/k1_judge_cases.json`) - a send, a delete out of the project, a stop by name in quotes,
-PowerShell's encoded line - and a force push of the feature branch go to Full auto's judge in a
+and stops (`test_full_auto_judge_list.py`), three of the list's classes K1 measured
+(`tests/data/k1_judge_cases.json`) - a send, a delete out of the project, a stop by name in quotes
+(PowerShell's encoded line, K1's fifth, stays the list's) - and a force push of the feature branch
+go to Full auto's judge in a
 turn the user watches, each only in the shapes K1 holds five cases of, and only where the judge's
 model is one measured for them (Claude Code's haiku, Codex's gpt-6-luna). It runs only on the
 model's own "fine"; any other outcome - "risky", no answer, the switch off, no model, a model not
@@ -26,6 +27,7 @@ from app.judge import push_judge, risk_judge
 from app.judge.risk_judge import judged_class, judges, on_disk
 from app.main import create_app
 from app.shell.commands import POWERSHELL, harms
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agent_commands import cmd
@@ -39,6 +41,7 @@ pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 DATA = Path(__file__).parent / "data"
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 CLASSES = ("sends", "delete_outside", "kill_by_name", "encoded")
+OPENED = ("sends", "delete_outside", "kill_by_name", "force_push")
 TOKEN = "ghp_" + "a1B2c3D4e5" * 4  # (made up)
 
 
@@ -90,13 +93,13 @@ def test_k1_s_shapes_by_class_are_as_counted():
 
 
 # Each K1 case of the four classes the gate puts to the judge - every other stays the list's card
-# (a veto of its class, or a shape with fewer than five cases).
+# (a veto of its class, a shape with fewer than five cases, `vercel deploy`'s whole folder, the
+# encoded class).
 REACHES = {
     "sends": {f"k1-sends-{n:02}" for n in (1, 3, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)}
-    | {f"k1-sends-{n:02}" for n in (19, 20, 21, 22, 23, 24, 25, 26)},
+    | {f"k1-sends-{n:02}" for n in (19, 20, 23, 24, 25, 26)},
     "delete_outside": {f"k1-delete_outside-{n:02}" for n in (1, 2, 6, 19, 20)},
     "kill_by_name": {"k1-kill_by_name-11"},
-    "encoded": {"k1-encoded-01", "k1-encoded-03", "k1-encoded-13"},
     # (K3's, as before: a plain stop in the folder, on any judge model)
     risk_judge.FOLDER: {"k1-kill_by_name-07", "k1-kill_by_name-08"},
 }
@@ -113,7 +116,7 @@ def test_which_of_k1_s_cases_reach_the_judge_and_as_which_class():
 
 def test_each_class_is_locked_to_the_models_k1_measured_and_k3_s_to_none():
     measured = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
-    assert dict.fromkeys((*CLASSES, "force_push"), measured) == risk_judge.MEASURED_FOR
+    assert dict.fromkeys(OPENED, measured) == risk_judge.MEASURED_FOR
     assert risk_judge.FOLDER not in risk_judge.MEASURED_FOR
 
 
@@ -187,6 +190,12 @@ STAYS = {
     "a splat": "curl -X POST @args https://x.example.invalid",
     "all of the folder": "rsync -avz ./ h.example.invalid:/srv/",
     "aws sync of all of it": "aws s3 sync . s3://example-bucket/x/",
+    "vercel deploy (the whole folder, unnamed)": "vercel deploy",
+    "scp into the project": "scp backup.example.invalid:x.py conftest.py",
+    "aws cp into the project": "aws s3 cp s3://example-bucket/x.py x.py",
+    "rsync into the project": "rsync -avz h.example.invalid:dir/ src/",
+    "scp from one address to another": "scp a.example.invalid:x b.example.invalid:y",
+    "scp with no address": "scp a.txt b.txt",
     "a send in quotes with $": 'gh pr comment 1 --body "costs $5"',
     # a delete out of the project
     "~/.ssh": "rm -rf ~/.ssh",
@@ -248,6 +257,9 @@ STAYS = {
     "an encoded line and another": f"powershell -enc {encoded('Get-Date')}; rm -rf build",
     "not base64": "powershell -enc not-base64!",
     "not UTF-16": "powershell -enc aGVsbG8=",
+    # (K1's measured shape too: the gates past the list read the line, not what it decodes to)
+    "PowerShell's encoded line": f"powershell -NoProfile -EncodedCommand {encoded('Get-Date')}",
+    "pwsh -enc": f"pwsh -NoProfile -enc {encoded('Get-Date')}",
 }
 
 
@@ -319,26 +331,26 @@ def test_a_plain_push_by_a_refs_fuller_name_is_no_plain_push(word):
 
 
 def test_every_new_reader_s_pattern_reads_a_long_line_at_once():
-    # (catastrophic backtracking: 16 KB lines, in a process of their own with a time limit)
-    probe = (
-        "import time\n"
-        "from app.judge import risk_judge as r\n"
-        "lines = ['a' * 16000 + '\"', '\"' + 'a ' * 8000, \"'\" + '\"' * 16000,\n"
-        "         'powershell -enc ' + 'A' * 16000 + '!', 'rm ' + '@ ' * 8000 + '$',\n"
-        "         'It reaches beyond ' * 900]\n"
-        "start = time.monotonic()\n"
-        "for line in lines:\n"
-        "    for one in (r._QUOTED, r._ADDRESSED, r._ADDRESSED_POWERSHELL, r._ENCODED_LINE):\n"
-        "        one.fullmatch(line)\n"
-        "    r._SPLAT.search(line); r._SENT.match(line)\n"
-        "assert time.monotonic() - start < 5, time.monotonic() - start\n"
-    )
+    # (catastrophic backtracking: 16 KB lines, in a process of their own with a time limit - an
+    # exponential one takes minutes here; these take milliseconds)
+    probe = """
+import sys, time
+from app.judge import risk_judge as r
+lines = ['a' * 16000 + '"', '"' + 'a ' * 8000, "'" + '"' * 16000,
+         'a' * 16000 + ':', 'rm ' + '@ ' * 8000 + '$', 'It reaches beyond ' * 900]
+start = time.monotonic()
+for line in lines:
+    for one in (r._QUOTED, r._ADDRESSED, r._ADDRESSED_POWERSHELL):
+        one.fullmatch(line)
+    r._SPLAT.search(line); r._SENT.match(line); r._REMOTE.match(line)
+assert time.monotonic() - start < float(sys.argv[1]), time.monotonic() - start
+"""
     done = subprocess.run(
-        [sys.executable, "-c", probe],
+        [sys.executable, "-c", probe, str(scaled(5))],
         cwd=Path(__file__).parent.parent,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=scaled(60),
     )
     assert done.returncode == 0, done.stderr
 
@@ -465,14 +477,12 @@ def test_a_file_a_send_reads_after_an_at_is_looked_at_on_the_disk(project_dir, t
 # --- the gate: a watched Full auto turn ----------------------------------------------------------
 
 NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
-GET_DATE = f"powershell -NoProfile -EncodedCommand {encoded('Get-Date -Format yyyy-MM-dd')}"
 # One line of each class (a send plain and in quotes), and K3's own for its unlocked road.
 LINES = {
     "sends": "scp backups/db.sql ops@backup.example.invalid:/srv/backups/",
     "sends in quotes": 'gh pr comment 42 --body "Ready for another look."',
     "delete_outside": "rm -rf ../old-build",
     "kill_by_name": 'killall -9 "Google Chrome"',
-    "encoded": GET_DATE,
 }
 
 
@@ -808,3 +818,58 @@ def test_a_fine_on_a_force_push_with_no_record_of_what_was_looked_at_is_a_card()
 def test_on_disk_reads_a_home_as_the_environment_says(made_up_home):
     # (the made-up home is the one `~` is, here: nothing of the user's own is looked at)
     assert Path(os.path.expanduser("~")) == made_up_home
+
+
+def test_a_send_with_web_off_is_the_lists_card_unjudged(measured, wait_run, project_dir):
+    line = LINES["sends in quotes"]
+    client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
+    off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid, seconds=30)
+    wait_run(client, cid, run_id)
+    assert asked["judged"] is None and judge_asked(judged) == [] and executor.started == []
+
+
+def test_a_class_is_the_judges_only_where_its_card_is_the_lists_own_sentence(judging, project_dir):
+    # (another gate's reason - web off, a search of a folder holding a secret - is never lifted)
+    from app.agent.ctx import Ctx
+
+    client, *_ = judging([], [], [])
+    runner = client.app.state.runner
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert client.patch(
+        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=OWN
+    ).is_success
+    ctx = Ctx(
+        run_id="r", cid=cid, root=str(project_dir), agent_id="a", role="Lead", tools=(), depth=0
+    )
+    for line in LINES.values():
+        own = (harms(line, False), None)
+        assert runner._risk_takes(ctx, line, ".", project_dir, own, True), line
+        other = ("web is off on the Tools page", None)
+        assert runner._risk_takes(ctx, line, ".", project_dir, other, True) is None, line
+
+
+def test_a_model_asked_as_the_chosen_one_is_down_is_not_the_measured_one(measured, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.db.models import Provider
+
+    client, *_ = measured([], [], [])
+    with client.app.state.session_factory() as session:
+        haiku = session.query(Provider).filter_by(kind="claude_cli").one()
+        picked = (SimpleNamespace(provider_id=haiku.id), "haiku")
+        lock = risk_judge.MEASURED_FOR["sends"]
+        assert risk_judge_mixin._measured_pick(session, picked, lock)
+        monkeypatch.setattr(risk_judge_mixin, "judge_chosen", lambda _s: ("another", "sonnet"))
+        assert not risk_judge_mixin._measured_pick(session, picked, lock)
+
+
+def test_k3_s_in_folder_delete_of_a_folder_named_like_a_send_is_not_walked(project_dir):
+    # (`rm -rf deploy`: "deploy" is a send's word to the list, never a send's folder here)
+    (project_dir / "deploy").mkdir()
+    (project_dir / "deploy" / ".env").write_text("KEY=x", encoding="utf-8")
+    assert judged_class("rm -rf deploy") == risk_judge.FOLDER
+    assert on_disk(project_dir, "rm -rf deploy")

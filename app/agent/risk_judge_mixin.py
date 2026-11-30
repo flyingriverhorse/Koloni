@@ -696,8 +696,9 @@ class RiskJudgeMixin:
         user's words - its run runs, its refusal refuses and its ask, a condition of theirs or
         "ask me first", keeps the card) is Full auto's judge's to decide - its class, None for
         not: each harm of the line one it takes (`risk_judge.judged_class`: K3's `FOLDER`, or
-        since 0.1.11 one of K1's, the project's commands run on this machine - not in Docker,
-        where what is out of its folder is another's), where it runs a fact (`known`), in a turn
+        since 0.1.11 one of K1's where its reason is the list's own sentence of it, the project's
+        commands run on this machine - not in Docker, where what is out of its folder is
+        another's), where it runs a fact (`known`), in a turn
         the user watches at Full auto - not a job while they are away, a To-do task's, a side of a
         comparison, nor a turn of the chat they went away from (`away.gone_from`) -, and what it
         names on the disk where it is written (`risk_judge.on_disk`, under `root`). Ask,
@@ -714,14 +715,19 @@ class RiskJudgeMixin:
         ):
             return None
         kind = "push" if push else risk_judge.judged_class(line, shell)
-        if not (kind and self._full_auto(ctx) and (push or risk_judge.on_disk(root, line))):
+        # (one of K1's classes: only where the list's own sentence of it is the card's reason -
+        # never past another gate's, web off or a search of a folder holding a secret, say)
+        locked = kind in risk_judge.MEASURED_FOR
+        if not (kind and (not locked or reason == commands.harms(line, False))):
+            return None
+        if not (self._full_auto(ctx) and (push or risk_judge.on_disk(root, line))):
             return None
         with self._factory() as session:
             if away.gone_from(session, ctx.cid) is not None:
                 return None
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             on_host = project is not None and project.exec_location == "host"
-        return kind if on_host or kind not in risk_judge.MEASURED_FOR else None
+        return kind if on_host or not locked else None
 
     async def _push_takes(
         self: "AgentRunner",

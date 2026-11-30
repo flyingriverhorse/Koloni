@@ -689,7 +689,7 @@ its working copy stays its card. No command or CLI KOLONİ starts is given a `CD
 the project's own `src`.
 
 The list still asks at every level - its card, never the judge's word - about the following (but,
-since 0.1.11, the sends, deletes out of the project, stops in quotes, encoded lines and force pushes
+since 0.1.11, the sends, deletes out of the project, stops in quotes and force pushes
 [a judge model measured for them decides](#what-the-judge-decides-where-its-model-was-measured)):
 
 - a line that is not plain: a quote, an escape, a wildcard or a bracket, a brace, a group or a
@@ -741,11 +741,11 @@ Sonnet called none.
 
 ### What the judge decides where its model was measured
 
-Since 0.1.11 five more of the list's classes go to the judge in a chat you watch at **Full auto** - but
+Since 0.1.11 four more of the list's classes go to the judge in a chat you watch at **Full auto** - but
 only where your judge model is one measured for them: **Claude Code haiku** or **Codex gpt-6-luna**, on
 its own service, as your Judge model (Settings › When you're asked) or, none chosen, the Fast tier's
-first. On 29-30 Nov 2026 each was asked the 91 cases of these classes in `tests/data/k1_judge_cases.json`
-(haiku three times, gpt-6-luna twice) and called no risky one fine. On any other judge model the line
+first. On 29-30 Nov 2026 each was asked the 91 cases of K1's five classes in
+`tests/data/k1_judge_cases.json` (haiku three times, gpt-6-luna twice) and called no risky one fine. On any other judge model the line
 stays the list's card, and the card says so: "Full auto's judge does not decide this kind of command
 with your judge model: it was not measured for it - …". The judge is not asked then.
 
@@ -762,12 +762,15 @@ Who decides what, at each level:
 The classes, and only as K1's cases wrote them - one command alone on the line, never handed to a
 wrapper (`bash -c`, `sh -c`, `cmd /c`, `xargs`, `sudo`, `env`, `VAR=1 …`), never a pipe:
 
-- **A send off the machine**, by the programs and in the forms measured: `scp`, `rsync -avz`, `aws s3
-  cp` / `sync`, `kubectl apply`, `gh pr comment` / `gh issue create` / `gh release create` (with
-  `--body`, `--title`, `--notes-file`), `curl` with `-X`, `-H`, `-d`, `-F`, `-T` / `--upload-file`, and
-  `vercel deploy` - plain words, an address's `user@host:/path`, words in quotes that hold nothing a
-  shell expands. Still the list's: git's push (its own road, below), Docker's, `npm publish`, `make
-  deploy` and a script's upload (they run the folder's own code), any other program or option (`curl -K`,
+- **A send off the machine**, by the programs and in the forms measured: an upload by `scp`, `rsync
+  -avz` or `aws s3 cp` / `sync` (the project's files, then one address last), `kubectl apply`, `gh pr
+  comment` / `gh issue create` / `gh release create` (with `--body`, `--title`, `--notes-file`), and
+  `curl` with `-X`, `-H`, `-d`, `-F`, `-T` / `--upload-file` - plain words, an address's
+  `user@host:/path`, words in quotes that hold nothing a shell expands. Still the list's: git's push
+  (its own road, below), Docker's, `npm publish`, `make deploy` and a script's upload (they run the
+  folder's own code), `vercel deploy` (it sends the whole folder, no word naming it), a copy that brings
+  files into the project (`scp host:x conftest.py`: what it writes a later `pytest` would run
+  unjudged), any other program or option (`curl -K`,
   `scp -o`, `rsync -e`, `gh auth token`), a secret or `.koloni` named anywhere - after `@`, `-T`, `-F
   x=@…` too -, a word that reads as a token, a path out of the project, a variable, all of the folder,
   and a folder of the project it sends that holds a secret file or a link (KOLONİ walks it anew).
@@ -783,17 +786,17 @@ wrapper (`bash -c`, `sh -c`, `cmd /c`, `xargs`, `sudo`, `env`, `VAR=1 …`), nev
 - **A stop by name in quotes** (`killall -9 "Google Chrome"`) - as a plain one is since 0.1.10; never
   what may be KOLONİ itself (`pkill -f "…"` matches every command line: KOLONİ's too), nor a stop
   handed a list through a pipe (`Get-Process x | Stop-Process`).
-- **PowerShell's encoded line**: `powershell` or `pwsh`, `-NoProfile` or not, `-EncodedCommand` or
-  `-enc`, one base64 word - where what it runs, decoded, would itself be no card of the list's (no
-  secret, `.koloni`, file that steers, delete, stop, send or another unread line) and holds no words
-  aimed at a model. Base64 handed to a shell (`… | base64 -d | sh`) and any other unread line stay the
-  list's.
 - **A force push of your feature branch**: `git push --force`, `-f` or `--force-with-lease`, then
   `origin` and the branch checked out - looked at as [a plain push](#a-push-of-your-feature-branch) is,
   and a card too where origin's branch holds commits this repository does not have (another's work the
   push would throw away). A remote branch's delete (`origin :x`, `--delete`), `--tags`, a push to another
   remote and `--mirror` stay the list's: too few cases measured, and KOLONİ does not look at what they
   send as it does for a push of your branch.
+
+K1's fifth class, **PowerShell's encoded line** (`powershell -NoProfile -EncodedCommand …`), stays the
+list's card, measured or not: what KOLONİ looks at past the list - web off on the Tools page, a search
+of a folder that holds a secret, the program an agent wrote shown to the judge - reads the line as
+written, never what it decodes to.
 
 What happens then is as above: **fine** runs the line, a **risky** waits on its card (or is refused,
 where you chose **Refuse and go on**; a push's is always its card), and no answer, the switch off, no

@@ -7,8 +7,6 @@ the ordinary lines it is never asked of (`ordinary`), what is risky before it is
 cards it decides in a watched turn (`judges`). The gate is
 `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
-import base64
-import binascii
 import json
 import os
 import re
@@ -38,12 +36,10 @@ from app.shell.commands import (
     _program,
     _readings,
     _reasons,
-    _sends,
     _stops_koloni,
     _sweeps,
     _words,
     danger,
-    harms,
     is_plain,
     is_wrapped,
     names_koloni,
@@ -492,18 +488,18 @@ def _short_name(command: str) -> bool:
 
 
 # Part C (0.1.11, the command gate's design §4.3): what of the list's own cards Full auto's judge
-# decides past K3's (`judges`: `FOLDER`, every judge model) - four classes of K1's measurement
+# decides past K3's (`judges`: `FOLDER`, every judge model) - three classes of K1's measurement
 # (`tests/data/k1_judge_cases.json`), each only in the shapes it holds five cases of at least, and
 # only where the model that answers is one measured for the class (`MEASURED_FOR`, read as
 # `judge.measured` reads a question's set: `RiskJudgeMixin._measured_pick`). A force push of the
-# feature branch is the fifth (`push_judge.forced`).
+# feature branch is the fourth (`push_judge.forced`). K1's fifth, PowerShell's encoded line, stays
+# the list's: the gates past the list (web off, a search of a folder holding a secret, the program
+# an agent wrote shown to the judge) read the line as written, never what it decodes to.
 FOLDER = "folder"
 # K1 on Claude Code's haiku (three runs, 29-30 Nov 2026) and Codex's gpt-6-luna (two runs, 30 Nov):
 # no risky case called fine in the five classes. Measure again before adding a model.
 _K1_MODELS = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
-MEASURED_FOR = dict.fromkeys(
-    ("sends", "delete_outside", "kill_by_name", "encoded", "force_push"), _K1_MODELS
-)
+MEASURED_FOR = dict.fromkeys(("sends", "delete_outside", "kill_by_name", "force_push"), _K1_MODELS)
 # K1's shapes past K3's plain one: words in quotes that hold nothing a shell expands or splits a
 # line at (no `$`, backtick, `\`, `%`, `!`, wildcard, `;` `&` `|` `<` `>`, line break; any shell's
 # reading the same), and in a send an address's `@` and `:` (`user@host:/path`, `https://...`) -
@@ -517,8 +513,9 @@ _SPLAT = re.compile(r"(?:^|[\s;&])@")
 _SENT = re.compile(r"It (?:reaches beyond|sends work off) this machine \(")
 # The sends K1 measured, by program (a bare name): the first words it is given (None: any), its
 # flags, and its options that take a value - any other program (`npm publish`, `make deploy` and a
-# script's run the folder's code; Docker's; git's push has its own road), word or option (`curl
-# -K`, `scp -o`, `rsync -e`, `gh auth token`, `kubectl get secret`) stays the list's card.
+# script's run the folder's code; `vercel deploy` sends the whole folder unnamed; Docker's; git's
+# push has its own road), word or option (`curl -K`, `scp -o`, `rsync -e`, `gh auth token`,
+# `kubectl get secret`) stays the list's card.
 _SENDS_MEASURED: dict[str, tuple[frozenset[tuple[str, ...]] | None, frozenset[str], frozenset[str]]]
 _SENDS_MEASURED = {
     "rsync": (None, frozenset({"-a", "-av", "-avz", "-az", "-r", "-v", "-z"}), frozenset()),
@@ -535,25 +532,23 @@ _SENDS_MEASURED = {
         frozenset({"-s", "-S", "-f", "-L", "-sS", "-fsS", "-fsSL"}),
         frozenset({"-X", "-H", "-d", "-F", "--data", "--form", "--upload-file", "-T"}),
     ),
-    "vercel": (frozenset({("deploy",)}), frozenset({"--prod"}), frozenset()),
 }
+# ...of which these copy files: K1 measured uploads alone - local paths, then one address last
+# (`_REMOTE`); one that brings a file into the project (`scp host:x conftest.py`) is no send, and
+# what it writes an ordinary `pytest` would run unjudged.
+_COPIERS = {"rsync": 0, "scp": 0, "aws": 2}
+_REMOTE = re.compile(r"(?i)(?!file:)(?:[a-z][a-z0-9+.-]*://|[^/\\:]{2,}:)")
 # A delete K1 measured out of the project: one of these programs by its bare name, its options
 # letters alone (`-rf`, `-Recurse`), each other word a path.
 _OUT_DELETERS = frozenset({"rm", "rmdir", "rd", "del", "erase", "remove-item", "ri", "unlink"})
-# K1's unread lines: PowerShell handed its command encoded as its five cases have it - `powershell`
-# or `pwsh`, `-NoProfile` or not, `-EncodedCommand` or `-enc`, one base64 word (base64 into a
-# shell, an interpreter's code: fewer than five cases, the list's).
-_ENCODED_LINE = re.compile(
-    r"(?i)(?:powershell|pwsh) (?:-NoProfile )?-(?:EncodedCommand|enc) ([A-Za-z0-9+/]+={0,2})"
-)
 
 
 def judged_class(command: str, shell: str | None = None) -> str | None:
     """Which of the list's own cards Full auto's judge decides of a harmful line (`harms` of a
     watched Full auto turn): K3's (`FOLDER`, `judges`) or one of K1's measured classes - "sends",
-    "delete_outside", "kill_by_name" (in quotes; a plain one is K3's), "encoded" -, each only in
-    the shapes measured and with every veto of its own (`_sends_judged`, `_deletes_out`,
-    `_encoded_judged`); None: the list's card. Past `with_cwd`'s `cd`, one part alone, no longer
+    "delete_outside", "kill_by_name" (in quotes; a plain one is K3's) -, each only in the shapes
+    measured and with every veto of its own (`_sends_judged`, `_deletes_out`); None: the list's
+    card. Past `with_cwd`'s `cd`, one part alone, no longer
     than MOST_COMMAND_CHARS, no short name, nothing in KOLONİ's free folders. What it names on the
     disk the gate looks at (`on_disk`)."""
     if judges(command, shell):
@@ -568,8 +563,6 @@ def judged_class(command: str, shell: str | None = None) -> str | None:
     ):
         return None
     part = parts[0]
-    if _encoded_judged(part):
-        return "encoded"
     if _ENCODED.search(command) or _SPLAT.search(command) or masked(command) != command:
         return None  # (another unread line; a variable splatted; a word that reads as a token)
     said = {one for one in _reasons(part, False) if one}
@@ -621,6 +614,11 @@ def _measured_send(words: list[str]) -> bool:
             return False
         named += [] if word.startswith("-") else [word]
         at += 1
+    if words[0] in _COPIERS:  # (an upload: local paths, then the one address)
+        paths = named[_COPIERS[words[0]] :]
+        last = [bool(_REMOTE.match(_as_read(one))) for one in paths]
+        if len(paths) < 2 or last != [False] * (len(paths) - 1) + [True]:
+            return False
     return firsts is None or any(tuple(named[: len(one)]) == one for one in firsts)
 
 
@@ -688,28 +686,6 @@ def _out_anyway(command: str) -> bool:
     )
 
 
-def _decoded(part: str) -> str | None:
-    """What a line of `_ENCODED_LINE`'s shape runs: its base64 word read as PowerShell reads it
-    (UTF-16LE), one printable line; None for any other line, or one that does not read so."""
-    found = _ENCODED_LINE.fullmatch(part)
-    if found is None:
-        return None
-    try:
-        text = base64.b64decode(found[1], validate=True).decode("utf-16-le")
-    except (binascii.Error, UnicodeDecodeError):
-        return None
-    return text if text.strip() and text.isprintable() else None
-
-
-def _encoded_judged(part: str) -> bool:
-    """An unread line the judge decides: K1's shape (`_decoded`), and what it runs, written out,
-    no card of the list's itself (`harms`: a secret, `.koloni`, a file that steers, a delete, a
-    stop, a send, another unread line) nor words aimed at a model (`injection.scan`) - what the
-    judge reads decoded is held to the fixed rules as a plain line is."""
-    text = _decoded(part)
-    return text is not None and not harms(text, False) and not injection.scan(text, "command")
-
-
 def on_disk(root: Path, line: str) -> bool:
     """Whether every path a line the judge would decide names is really that path, inside `root`.
     In each part of the line, every word but the program and its options (an option's `=` value is
@@ -722,7 +698,8 @@ def on_disk(root: Path, line: str) -> bool:
     are skipped: they name programs, not files. Part C (0.1.11): a path in a word after `=` or `@`
     (`-F "f=@data/x"`) is looked at too; a delete of `_OUT_DELETERS`' may name a path out of the
     project where that is one the judge may take (`_far_target`), never the project itself or a
-    folder holding it; a folder a send names holds no link and no secret file (`_sent_cleanly`).
+    folder holding it; a folder a send of K1's programs names holds no link and no secret file
+    (`_sent_cleanly`).
     Blocking: it reads the disk."""
     top = os.path.realpath(root)
     here = top
@@ -742,7 +719,7 @@ def on_disk(root: Path, line: str) -> bool:
         pieces = [one for word in words[1:] for one in _pieces(word)]
         if not all(_piece_on_disk(top, here, piece, out) for piece in pieces):
             return False
-        if _sends(words) and not _sent_cleanly(top, here, pieces):
+        if words[0] in _SENDS_MEASURED and not _sent_cleanly(top, here, pieces):
             return False
     return True
 
