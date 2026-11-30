@@ -82,6 +82,10 @@ In a copy with those folders linked in, your project's own `.venv` Python writte
 command in the copy, and a card asked at every level offers no **Always run**, since no rule would
 let that command by.
 
+A listing searched through (`Get-ChildItem tests -Recurse -Filter *.py | Select-String …`) asks only
+where a secret file is somewhere in the folders it lists: its `-Filter` never narrows that, as it also
+matches Windows' short names (`env*` finds `.env`).
+
 A plain `git` command counts as read-only only when it runs at the top of the project and the
 project holds no secret file. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs

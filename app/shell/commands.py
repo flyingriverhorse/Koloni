@@ -4587,8 +4587,8 @@ Scope = tuple[list[str], list[str]] | None
 # compared as written (grep's `-T` is not `-t`); PowerShell's (`ps`) in any case, by the full name
 # or a listed alias only - an abbreviation is not read. Left out on purpose, so they ask: an option
 # whose value is a file read or a program run (`-f`, `--pre`, `--ignore-file`, `-O`), one that
-# follows links (`-L`, `-R`, `-FollowSymlink`), git's `--no-index`, and gci's `-Filter` (it matches
-# 8.3 short names: `env*` is `.env`'s ENV~1).
+# follows links (`-L`, `-R`, `-FollowSymlink`), git's `--no-index`. gci's `-Filter` narrows nothing
+# (8.3 names: `env*` is `.env`'s ENV~1) - its folders are searched whole; one not a name: no scope.
 _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
     "rg": (
         frozenset(
@@ -4928,7 +4928,7 @@ _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
                 "-ah",
             }
         ),
-        frozenset({"-path", "-literalpath", "-lp", "-include", "-exclude", "-depth"}),
+        frozenset({"-path", "-literalpath", "-lp", "-include", "-exclude", "-depth", "-filter"}),
         True,
     ),
 }
@@ -5090,7 +5090,8 @@ def _scope(  # noqa: C901
         return None
     if kind == "lister":
         paths = [value for name, value in values if name in ("-path", "-literalpath", "-lp")]
-        if len(plain) > 1:  # (its second plain word is a -Filter)
+        filters = " ".join(_unquoted(value) for name, value in values if name == "-filter")
+        if len(plain) > 1 or re.search(r"[\\/$`\[\](){}%@]|\.\.", filters):  # (2nd: a -Filter)
             return None
         paths += plain
         globs = [_unquoted(v) for name, v in values if name == "-include"]
@@ -5142,8 +5143,7 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
     base, lost = (root / cwd if root is not None else None), far_or_device(cwd)  # (a share)
     pieces = re.split(f"({_PARTS.pattern})", seen)
     raws = re.split(f"({_PARTS.pattern})", raw)
-    # (A `cd` anywhere but at the start of a part of the line - in a block, a loop - is not
-    # followed: then no scope is read.)
+    # (A `cd` not at a part's start - in a block, a loop - is not followed: then no scope is read.)
     lost = lost or any(
         _program(word.strip("{(")) in _CD for part in raws[::2] for word in _words(part.strip())[1:]
     )
