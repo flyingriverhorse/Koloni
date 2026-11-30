@@ -1,6 +1,7 @@
-"""Agents talking to each other: message_agent and its delivery (into a CLI's turn too), what
-an agent may reach and who its team is, offers and hand-ons of notes and files, report_git,
-command_output / stop_command, and the shared notebook (post_note / read_notes) - `TalkMixin`.
+"""How agents talk to each other: message_agent and its delivery, into a CLI's turn too.
+`TalkMixin` also holds which agents an agent can reach and which team it works in, the tools an
+agent is offered at each step, the notes and files handed on with a message, report_git,
+command_output and stop_command, and the turn's shared notebook (post_note / read_notes).
 """
 
 import asyncio
@@ -122,8 +123,9 @@ _UNREAD: set[str] = set()
 
 
 def _counted(name: str, graph: dict) -> tuple[str, RecipeAgents | None] | None:
-    """A recipe as pick_teams lists it: its name and its agents (`agents_of`); None - left out,
-    logged once - where its stored drawing no longer reads: one old recipe fails no turn."""
+    """A recipe as pick_teams lists it: its name and its agents (`agents_of`). None where its
+    stored drawing no longer reads: it is left out and logged once, so one old recipe fails no
+    turn."""
     try:
         return name, agents_of(RecipeGraph.model_validate(graph))
     except Exception as exc:  # (a stored row is untrusted here: whatever it breaks)
@@ -134,17 +136,19 @@ def _counted(name: str, graph: dict) -> tuple[str, RecipeAgents | None] | None:
 
 
 class TalkMixin:
+    """The agent runner's part that lets agents message each other and share a notebook."""
+
     # --- agents talking to each other ----------------------------------------
 
     def _git_of(self: "AgentRunner", ctx: Ctx) -> dict | None:
-        """The project's git as the turn began, for an agent that is a CLI (slice 70): what
-        it is told of, and asked to report. None for any other agent, and with no git."""
+        """The project's git as the turn began, for an agent that is a CLI: what it is told of
+        and asked to report. None for any other agent, and with no git."""
         return self._git_at.get(ctx.run_id) if getattr(ctx.model, "command", "") else None
 
     def _reports_git(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a CLI is offered report_git: one that sees KOLONİ's tools, at its own
-        work. Not agy or Codex with tools of their own (as the design has it): what git
-        shows is all that is said of theirs."""
+        """Whether a CLI is offered report_git: one that sees KOLONİ's tools, at its own work
+        (not answering a message). Not agy or Codex working with tools of their own: for them,
+        what git shows is all that is said."""
         model = ctx.model
         return (
             bool(self._git_of(ctx))
@@ -157,10 +161,10 @@ class TalkMixin:
         )
 
     def _report_git(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """What a CLI says it did in git (report_git): kept for the turn's end, where it is
-        compared with what git shows (`git.turn_note`); its call's record is what the map
-        shows as said by it - text only, and no folder that is not to be looked at
-        (`git.reported`)."""
+        """report_git: keep what a CLI says it did in git for the turn's end, where it is
+        compared with what git shows (`git.turn_note`). Its call's record is what the git map
+        shows as said by the CLI: text only, and no folder that is not to be looked at
+        (`git.reported`; what that refuses is a ToolError)."""
         try:
             said = git.reported(args, Path(ctx.root or "."))
         except ValueError as exc:
@@ -172,10 +176,11 @@ class TalkMixin:
         )
 
     def _serving_not(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """Why command_output and stop_command are not this agent's (None: they are): only one
-        that may run commands, at its own work, in a turn the user watches - where keep_running
-        itself runs (a To-do task's turn too: its server's card was the user's). By its role's
-        tools: a CLI with tools of its own runs its commands with them, not with KOLONİ's."""
+        """Why command_output and stop_command are not this agent's; None when they are. They
+        are for an agent that may run commands, at its own work, in a turn the user watches:
+        where keep_running itself runs, a To-do task's turn too, since its server's card was the
+        user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
+        them, not with KOLONİ's."""
         if "run_command" not in ctx.tools or ctx.agent_id in self._read_only_agents:
             return f"not to the {ctx.role} role"
         if ctx.answering:
@@ -185,16 +190,16 @@ class TalkMixin:
         return None
 
     def _serving_offered(self: "AgentRunner", ctx: Ctx, tools) -> list[dict]:
-        """0.1.8: command_output and stop_command beside KOLONİ's run_command (`_serving_not`) -
-        whether or not anything keeps running now: the tools are the prompt cache's first part,
-        and a CLI session is given its tools once, before it starts any. A call while nothing runs
-        is refused."""
+        """The schemas of command_output and stop_command, offered beside KOLONİ's run_command
+        where `_serving_not` allows them; [] otherwise. They are offered whether or not anything
+        keeps running now: the tools are the prompt cache's first part, and a CLI session is
+        given its tools once, before it starts any. A call while nothing runs is refused."""
         if "run_command" not in tools or self._serving_not(ctx) is not None:
             return []
         return [COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
 
     async def _serving_call(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
-        """command_output or stop_command, held to what `_serving_offered` offers - a CLI keeps
+        """Run command_output or stop_command, held to what `_serving_offered` offers: a CLI keeps
         the tools it was given at its start, and a model may name one it was not given."""
         if (why := self._serving_not(ctx)) is not None:
             raise ToolError(f"{name} is not available: {why}")
@@ -400,7 +405,9 @@ class TalkMixin:
         step: tuple[frozenset[str], str],
         running: bool,
     ) -> None:
-        """`_offered`'s spawn_agent in a recipe's step (`Door.step`): told where the recipe is."""
+        """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
+        the roles refused in this turn that the step does not name, and, while the recipe runs,
+        its rules (`RECIPE_RULES`)."""
         # Where the chat's recipes are, read at every step as the roles are (slice 84b-2).
         # (R57: a Lead refused the Coder at the spec step asked for it first again.)
         refused = sorted(
@@ -422,7 +429,9 @@ class TalkMixin:
             )
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
-        """`_offered`'s schemas where the user attached files."""
+        """The schemas where the user attached files: spawn_agent and message_agent take
+        `attachments` (its unread form where read_attachment is switched off), and
+        read_attachment is added unless it is switched off."""
         # The files the user attached (slice 85b): read, and handed on by their names.
         for one in (
             s["function"]
@@ -437,11 +446,10 @@ class TalkMixin:
         return schemas
 
     def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:
-        """The agents of earlier turns of the topic that this agent can go on with: for
-        the lead, at its own work, the ones `topics.continuable` finds; for anyone else
-        none. Read off the record each time.
-        Going on with an agent is opening one: a lead whose role may not open agents
-        (no spawn_agent) is offered none and reaches none."""
+        """The agents of earlier turns of the topic that this agent can go on with, read off the
+        record each time: for the Orchestrator at its own work, the ones `topics.continuable`
+        finds; [] for anyone else. Going on with an agent is opening one: an Orchestrator whose
+        role may not open agents (no spawn_agent) is offered none and reaches none."""
         if ctx.depth != 0 or ctx.answering or "spawn_agent" not in ctx.tools:
             return []
         with self._factory() as session:
@@ -450,7 +458,8 @@ class TalkMixin:
     def _who(
         self: "AgentRunner", run_id: str
     ) -> dict[str, tuple[str | None, str | None, str, str | None]]:
-        """Where each agent of a turn runs, its state and its task, oldest first."""
+        """Each agent of a turn by id, oldest first: where it runs (provider, model), its state
+        and its task. One answering a message keeps, for everyone else, the state it had."""
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.provider_name, Agent.model_id, Agent.status, Agent.task)
@@ -554,10 +563,10 @@ class TalkMixin:
         return found
 
     async def _message(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """Give another agent a turn on a message, and return its reply. A name that no
-        agent of this turn has may be that of an agent of an earlier turn of the topic:
-        the lead goes on with it (`_go_on`), which is opening an agent. C1: `how` "leave" or
-        "now" - its sender goes on (`message_modes`)."""
+        """message_agent: give another agent a turn on a message, and return its reply. A name
+        that no agent of this turn has may be that of an agent of an earlier turn of the topic:
+        the Orchestrator goes on with it (`_go_on`), which is opening an agent. With `how`
+        "leave" or "now" the sender does not wait and goes on with its work (`message_modes`)."""
         to, body = args.get("to"), args.get("message")
         if not isinstance(to, str) or not to.strip():
             raise ToolError("missing required argument: to")
@@ -598,7 +607,9 @@ class TalkMixin:
         body: str,
         handed_files: list,
     ) -> tuple[str, str]:
-        """`_message` as a reply: past its reach and its limit."""
+        """Deliver a message whose sender waits for the reply, once its reach and the turn's
+        limit are checked: steered into a CLI's turn, left as a note for one at work, or taken
+        in a turn of the receiver's."""
         if kind == "steer":  # (its files only once its CLI took the message)
             return await self._steer_message(ctx, target, body, handed_files)
         # shortcut: not with an earlier turn's agent gone on with (`_go_on`); hand them there
@@ -619,8 +630,9 @@ class TalkMixin:
     async def _message_unknown(
         self: "AgentRunner", ctx: Ctx, call_id: str, to: str, body: str, reachable
     ) -> tuple[str, str]:
-        """`_message` to a name it cannot reach now: an earlier turn's agent goes on (its
-        reply), else why not, raised."""
+        """A message to a name the sender cannot reach now. An agent of an earlier turn of the
+        topic goes on with it, and its reply is returned; otherwise a ToolError says why not and
+        who can be reached."""
         known = next(
             (
                 c
@@ -646,7 +658,7 @@ class TalkMixin:
         raise ToolError(f"{known.name} cannot be messaged by you now: {why}. {can}")
 
     def _message_why_not(self: "AgentRunner", known: Ctx) -> str:
-        """`_message`: why an agent of this turn cannot be messaged now."""
+        """Why an agent of this turn cannot be messaged now, as its sender is told."""
         with self._factory() as session:
             state = session.get_one(Agent, known.agent_id).status
         if state in ("proposed", "rejected"):
@@ -675,7 +687,9 @@ class TalkMixin:
     async def _message_turn(
         self: "AgentRunner", ctx: Ctx, call_id: str, target: Ctx, body: str
     ) -> tuple[str, str]:
-        """`_message`: the receiver's turn on it - taken once it is the sender's to give."""
+        """The receiver's turn on a message, taken once it is the sender's to give. Its reach
+        and the limit are checked again after the wait: the receiver may now be at work (a
+        note), reached through its CLI's door, or out of reach (ToolError)."""
         async with self._handing_over(ctx), self._turn_of(target.agent_id):
             # Things may have moved while this waited its turn with the receiver.
             self._within_limit(ctx)
@@ -708,11 +722,11 @@ class TalkMixin:
     async def _steer_message(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, files: list
     ) -> tuple[str, str]:
-        """89d B: a message of the agent a CLI works for into the CLI's turn while it works
-        (`steer`, its CLI's door: `_reachable`) - as that agent's, `quoted()`, never as the
-        user's; on record in its conversation, with its `files`, once its CLI took it. C2: its
-        sender is told what came of it - in this result where it is known by now, else once it
-        is (`_message_went`); it is never sent again."""
+        """Write a message of the agent a CLI works for into the CLI's turn while it works (kind
+        "steer", through its CLI's door: `_reachable`). It is written as that agent's words,
+        `quoted()`, never as the user's, and is on record in the CLI's conversation, with its
+        `files`, once its CLI took it. Its sender is told what came of it: in this result where
+        that is known by now, else once it is (`_message_went`). It is never sent again."""
         said = AGENT_STEERED.format(
             message=self._from(target, "", ctx.agent_id, ctx.name, "above", quoted(body))
         )
@@ -735,10 +749,11 @@ class TalkMixin:
     def _message_went(
         self: "AgentRunner", sender_id: str, target: Ctx, body: str, note: str, outcome: str
     ) -> None:
-        """C2: what came of a message steered into a CLI's turn, once known - told to the agent
-        that sent it while it is at work (B: never left believing it was acted on). Taken is
-        only said from its next step on (`_nudge`): a note would wake it for a step of its own.
-        Not sent (its CLI's no after STEER_SECONDS): its `note` is put back (`_put_back`)."""
+        """Tell the agent that sent a message steered into a CLI's turn what came of it, once
+        known, while the sender is at work: it is never left believing the message was acted on.
+        Taken is only said from the sender's next step on (`_nudge`): a note would wake it for a
+        step of its own. Not sent (the CLI's no after STEER_SECONDS): the message's `note` is put
+        back (`_put_back`)."""
         if outcome == NOT_SENT:
             self._put_back(target, note)
         if (sender := self._ctxs.get(sender_id)) is None:
@@ -753,9 +768,9 @@ class TalkMixin:
 
     @staticmethod
     def _not_taken(ctx: Ctx, why: str, door: bool) -> str:
-        """Why `steer` did not reach it, as a message's sender is told: where it had a `door`
-        that did not take it, a turn that is ending (Claude Code's, Codex's) - not a CLI that
-        hears nothing."""
+        """Why a steered message did not reach the CLI, as its sender is told. Where it had a
+        `door` that did not take it, its turn is ending (a Claude Code's or Codex's): it is not a
+        CLI that hears nothing. Otherwise the reason `why`, without CANT_UNDO before it."""
         name = ctx.name or ctx.role
         ending = door and why == NOT_HEARD.format(name=name)
         return TURN_ENDING.format(name=name) if ending else why.removeprefix(CANT_UNDO)
@@ -763,15 +778,16 @@ class TalkMixin:
     def _reply_read(
         self: "AgentRunner", ctx: Ctx, call_id: str, status: str, result: str
     ) -> tuple[str, str]:
-        """Another agent's reply as the agent that messaged it reads it: after the note where
-        it reads like orders (93-A4) - not called for a reply of the agent it works for."""
+        """Another agent's reply as the agent that messaged it reads it: after the injection note
+        where it reads like orders. Not called for a reply of the agent the sender works for."""
         if self._orders(ctx, "agent", "another agent's reply", result, call_id):
             result = f"{injection.NOTE}\n{result}"
         return status, result
 
     def _within_limit(self: "AgentRunner", ctx: Ctx, room: int = 1) -> None:
-        """Refused where the turn's messages between agents leave no `room` (C1: a message left
-        takes two - its note and the turn it may start, counted while it is to come: `_left`)."""
+        """Refused (ToolError) where the turn's messages between agents leave no `room` under
+        MAX_MESSAGES_PER_TURN. A message left takes two, its note and the turn it may start; that
+        turn is counted while it is still to come (`_left`)."""
         with self._factory() as session:
             sent = session.scalar(
                 select(func.count())
@@ -790,10 +806,10 @@ class TalkMixin:
     def _send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, delivered: bool, koloni: bool = False
     ) -> str:
-        """Put a message from one agent into another's conversation; returns its id.
-        (The receiver's turn is where it goes: the two are of one turn, but for what
-        KOLONİ says of a file held by an agent of another conversation.) `koloni`: KOLONİ's
-        own word (from nobody), read as it is."""
+        """Put a message from one agent into another's conversation and return its id. It goes
+        into the receiver's turn: the two are of one turn, except where KOLONİ tells of a file
+        held by an agent of another conversation. With `koloni` it is KOLONİ's own word (from
+        nobody), read as it is."""
         with self._factory() as session:
             inbound = Message(
                 conversation_id=target.cid,
@@ -814,8 +830,8 @@ class TalkMixin:
         return inbound_id
 
     def _put_back(self: "AgentRunner", ctx: Ctx, note: str) -> None:
-        """C2: a message on its record as delivered that its CLI's turn said no to after
-        STEER_SECONDS: undelivered again - handed at its next step, or with its next KOLONİ
+        """Mark a message undelivered again: on its record as delivered, but its CLI's turn said
+        no to it after STEER_SECONDS. It is handed at the CLI's next step, or with its next KOLONİ
         tool result (`_deliver`)."""
         with self._factory() as session:
             session.get_one(Message, note).delivered_at = None
@@ -982,13 +998,13 @@ class TalkMixin:
     def _team_of(
         self: "AgentRunner", session, cid: str, run_id: str, agent_id: str
     ) -> tuple[str, str] | None:
-        """K-not-oda: the team an agent of a turn works in, (id, name), by the rule the canvas
-        frames its agents by: where a row of the chat's teams ran in the turn, the row whose
-        agents it is among; else (B-101's frames by roles) the team whose lead opened it or an
-        agent above it, the first of the chat's teams that has its role or is led by it, or else
-        the team of the agent that opened it (K-takimlar-arasi: a Coder Backend's lead opened,
-        and its helper, are Backend's, though the Web app comes first and has a Coder too).
-        None: the Lead, an agent of no team, a chat with no teams.
+        """The team an agent of a turn works in, as (id, name), by the rule the canvas frames its
+        agents by. Where a row of the chat's teams ran in the turn: the row whose agents it is
+        among. Otherwise by roles: the team whose lead opened it or an agent above it; else the
+        first of the chat's teams that has its role or is led by it; else the same for the agent
+        that opened it. So a Coder that Backend's lead opened, and its helper, are Backend's,
+        though the Web app team comes first and has a Coder too. None: the Orchestrator, an agent
+        of no team, a chat with no teams.
         shortcut: where a row ran, an agent in none (one kept beside a recipe) is of no team, and
         every team reads its notes; give it its opener's team if that is met."""
         rows = self._rows(session, cid)
@@ -1042,10 +1058,11 @@ class TalkMixin:
     def _between(
         self: "AgentRunner", session, ctx: Ctx, roles: list[str], agents: list[str]
     ) -> list[str]:
-        """K-not-oda: the teams a discussion's members come from - of these roles, and agents of
-        the turn - where no one of the chat's teams holds them all: a discussion between teams.
-        [] within one team, or in a chat with no teams. A role is of each team that has it or is
-        led by it; an agent of its team (`_team_of`); one of no team holds nobody back."""
+        """The names of the teams a discussion's members come from (these `roles`, and these
+        `agents` of the turn), where no one of the chat's teams holds them all: a discussion
+        between teams. [] within one team, or in a chat with no teams. A role is of each team
+        that has it or is led by it; an agent is of its team (`_team_of`); one of no team holds
+        nobody back."""
         rows = self._rows(session, ctx.cid)
         if not rows:
             return []
@@ -1130,9 +1147,9 @@ class TalkMixin:
     def _into_notebook(
         self: "AgentRunner", run_id: str, by: str, content: str, agent: bool = True
     ) -> str | None:
-        """0.1.10: a note for the whole turn (no team's, or for every team's) in a job's turn - a
-        story's, a To-do task's, a night's job's - goes into the job's notebook too
-        (`stories.from_board`); what its writer is told of that, None in a plain chat's turn."""
+        """Put a note for the whole turn (no team's, or for every team) into the job's notebook
+        too, in a job's turn: a story's, a To-do task's or a night job's (`stories.from_board`).
+        Returns what its writer is told of that; None in a plain chat's turn."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             said = stories.from_board(session, run, by, content, agent)
@@ -1146,7 +1163,7 @@ class TalkMixin:
 
     def _backlog(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """read_backlog, add_task, change_task or assess_task on the backlog of the
-        conversation's project (`app.backlog`, whose functions bear the tools' names)."""
+        conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
         with self._factory() as session:
             try:
                 project_id = backlog.project_of(session, ctx.cid)
@@ -1208,10 +1225,10 @@ class TalkMixin:
     async def _record_made(
         self: "AgentRunner", ctx: Ctx, root: Path, paths: Collection[str], copy: copies.Copy | None
     ) -> None:
-        """R161: the files a command of this agent's made that no change record holds - a
-        docx, a pdf, a picture: written only by a command - are its outputs beside the chat,
-        as if it had shown them (`_show`): of a made kind (`views.made_here`), and only what
-        `show` would put there. In a copy, only what the copy itself changed: what it was made
+        """Put beside the chat, as this agent's outputs, the files one of its commands made that no
+        change record holds (a docx, a pdf, a picture: written only by a command), as if it had
+        shown them (`_show`): only of a made kind (`views.made_here`), and only what `show`
+        would put there. In a working copy, only what the copy itself changed: what it was made
         with, or another agent's work brought into it (`Copy.refresh`), is not this command's.
         shortcut: at most `views.MOST_MADE` an agent, the rest left out (a report a command
         writes again and again); and each path once a conversation - the agent that made it
@@ -1273,7 +1290,7 @@ class TalkMixin:
 
     def _show(self: "AgentRunner", ctx: Ctx, ws: Workspace, args: dict) -> str:
         """Put a file of the project - or of the agent's working copy - before the user, in
-        the view beside the chat (`app.views`). It only reads: nobody is asked."""
+        the view beside the chat (`app.workspace.views`). It only reads: nobody is asked."""
         path, note = args.get("path"), args.get("note")
         if not isinstance(path, str):
             raise ToolError("missing required argument: path")

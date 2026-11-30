@@ -1,6 +1,7 @@
-"""Who is at work: the places agents take to run (a model step or a tool), lent and taken back,
-queued on KOLONİ's and its providers' limits, let in when one is free, and the waits that give a
-place up (`_step_aside`, `_settle`) - `SlotsMixin`.
+"""Who is at work: the places agents hold while they run a model step or a tool.
+`SlotsMixin` takes and gives back these places, lends them and takes them back, keeps agents in
+line on KOLONİ's and their providers' limits, lets them in when there is room, and gives a place
+up while an agent waits (`_step_aside`, `_settle`).
 """
 
 import asyncio
@@ -26,6 +27,8 @@ LOOK_AGAIN = 1.0
 
 
 class SlotsMixin:
+    """The agent runner's part that decides which agents hold a place to work now."""
+
     # --- who is at work ------------------------------------------------------
 
     async def _take(
@@ -71,14 +74,15 @@ class SlotsMixin:
             raise
 
     def _give(self: "AgentRunner", ctx: Ctx) -> None:
+        """Give back the place this agent holds, if it holds one, and let the next ones in."""
         if ctx.agent_id in self._placed:
             self._placed.discard(ctx.agent_id)
             self._free_slot(ctx)
             self.let_in()
 
     def _free_slot(self: "AgentRunner", ctx: Ctx) -> None:
-        """The turn's place of an agent that gives up its place - none where it lent it already
-        (`_lend_slot`)."""
+        """Give back the turn's place of an agent that gives up its place; none where it lent
+        that place already (`_lend_slot`)."""
         if ctx.agent_id in self._slot_lent:
             self._slot_lent.discard(ctx.agent_id)
         else:
@@ -99,9 +103,10 @@ class SlotsMixin:
             self._slots[ctx.run_id].release()
 
     async def _take_slot_back(self: "AgentRunner", ctx: Ctx) -> None:
-        """The last of the sub-agents a CLI opener lent its turn's place to is back: it takes
-        that place again - only one free now, never waiting for one (no await before taking:
-        `acquire` on a free semaphore does not wait)."""
+        """Take back the turn's place a CLI opener lent to its sub-agents, once the last of them
+        is back. Only a place that is free now: it never waits for one (no await before taking:
+        `acquire` on a free semaphore does not wait). Not while a sub-agent it did not wait for
+        (`_later_work`) is still at work."""
         slots = self._slots.get(ctx.run_id)
         if (
             ctx.agent_id in self._slot_lent
@@ -116,10 +121,10 @@ class SlotsMixin:
             await slots.acquire()
 
     def _limits(self: "AgentRunner", ctxs: list[Ctx]) -> tuple[int | None, dict[str, int]]:
-        """How many agents the user lets work at once - in all of KOLONİ's chats together, with
-        a folder or none (Settings in one place, slice 3) - and on each of these agents'
-        providers. None: as many as come. A provider's is never None: unset, its kind's
-        (`most_at_once`). Read once for all of them."""
+        """How many agents the user lets work at once in all of KOLONİ's chats together, with a
+        folder or none, and on each of these agents' providers. None: as many as come. A
+        provider's is never None: unset, its kind's (`most_at_once`). Read once for all of
+        them."""
         providers = {ctx.provider_id for ctx in ctxs if ctx.provider_id}
         with self._factory() as session:
             most = app_settings(session).max_agents
@@ -136,9 +141,10 @@ class SlotsMixin:
         return most, each
 
     def _queued_on(self: "AgentRunner", ctx: Ctx) -> dict | None:
-        """What an agent let in by nobody waits for, where that is its provider: as many of
-        its agents at work in the whole app as it lets work at once (its node: "queued ·
-        Codex full (2/2)"). None: KOLONİ is full, or the room is kept for one before it.
+        """Why an agent in line waits, where its provider is the reason: that provider has as
+        many agents at work in the whole app as it lets work at once (its node: "queued ·
+        Codex full (2/2)"). None: KOLONİ is full, the room is kept for one before it, or the
+        limits cannot be read.
         shortcut: said once as it gets in line, not again while it waits - a limit changed
         meanwhile, or KOLONİ's limit becoming what holds it, leaves the line as it was; say it
         again in `let_in` if that is seen."""
@@ -231,6 +237,7 @@ class SlotsMixin:
                 came.set_result(None)
 
     def _let_in_again(self: "AgentRunner") -> None:
+        """Look at the line again, LOOK_AGAIN seconds after the limits could not be read."""
         self._look_again = None
         self.let_in()
 
@@ -239,8 +246,8 @@ class SlotsMixin:
         return sum(self._ctxs[agent].root == root for agent in self._placed if agent in self._ctxs)
 
     def asking(self: "AgentRunner", agent_id: str) -> bool:
-        """Whether this agent waits for the user's word on something now - also on a card asked
-        beside its work, which keeps its place (K-yavas)."""
+        """Whether this agent waits for the user's word on something now, also on a card asked
+        beside its work, which keeps its place."""
         return bool(self._asks.get(agent_id) or self._asks_aside.get(agent_id))
 
     def copy_folder(self: "AgentRunner", agent_id: str) -> Path | None:
@@ -341,18 +348,18 @@ class SlotsMixin:
         back: bool = True,
         tell: bool = True,
     ) -> str:
-        """Wait for the user's word on what an agent asked for - a decision, an answer.
+        """Wait for the user's word on what an agent asked for: a decision, an answer.
         Meanwhile the agent holds no place among the agents at work, as one that waits
         for a file holds none: the place is another's until the word is there.
 
-        `heard`: called with the word as soon as it is there, before anything is waited
-        for - a place, or the agent's turn - and with whether something has to be: what
-        the user said is on record at once, however long the agent then stands in line
-        ("waiting for a place" is what its record says in either case; shortcut: a turn
-        another agent holds is short, give it words of its own if that is ever seen
-        to last). `back`: False where the next wait
+        `heard`: called with the word as soon as it is there, before anything is waited for
+        (a place, or the agent's turn), and with whether something has to be: what the user
+        said is on record at once, however long the agent then stands in line. "waiting for a
+        place" is what its record says in either case. `back`: False where the next wait
         follows at once (a sub-agent the user said yes to): no place is taken between.
-        `tell`: False where what it waits on was told on the desktop already (`_tell_waits`)."""
+        `tell`: False where what it waits on was told on the desktop already (`_tell_waits`).
+        shortcut: a turn another agent holds is short; give it words of its own if that is
+        ever seen to last."""
         self._asks[ctx.agent_id] = self._asks.get(ctx.agent_id, 0) + 1
         if tell:
             self._tell_waits(ctx, asked)
@@ -405,11 +412,12 @@ class SlotsMixin:
         return word
 
     async def _back_to_listen(self: "AgentRunner", ctx: Ctx) -> None:
-        """D2: the Orchestrator answers a word of the user's and writes nothing: it waits for no
-        place among the turn's - its agents keep theirs - but for its turn, as `_settle` does
-        (one turn of an agent at a time: an answer it gives an agent meanwhile ends first). It
-        is counted at work in its project and on its provider (`_placed`, lent as `_lend_slot`
-        lends: none of the turn's places is taken), so who comes next waits for it there.
+        """Put the Orchestrator back to work while it answers a word of the user's and writes
+        nothing. It waits for no place among the turn's (its agents keep theirs), but for its
+        turn, as `_settle` does: one turn of an agent at a time, so an answer it gives an agent
+        meanwhile ends first. It is counted at work in its project and on its provider
+        (`_placed`, lent as `_lend_slot` lends: none of the turn's places is taken), so who
+        comes next waits for it there.
         shortcut: it does not wait for room in its project or on its provider - a provider let
         work at one at once gets one request more while it answers; it may then go on with its
         own work so too until its next wait, one over the chat's setting as `_lend_slot` says.
@@ -424,6 +432,7 @@ class SlotsMixin:
             self._set_agent(ctx.cid, ctx.agent_id, status="running")
 
     def _turn_of(self: "AgentRunner", agent_id: str) -> asyncio.Lock:
+        """The lock that lets one turn of this agent run at a time, made on first use."""
         return self._turns.setdefault(agent_id, asyncio.Lock())
 
     @contextlib.asynccontextmanager
@@ -455,6 +464,9 @@ class SlotsMixin:
             await self._back_to_work(ctx)
 
     async def _back_to_work(self: "AgentRunner", ctx: Ctx) -> None:
+        """One wait for others is over. Once the last is back and it waits for no file, the
+        agent takes a place again (`_settle`), or, while it listens, its turn
+        (`_back_to_listen`)."""
         self._out[ctx.agent_id] -= 1
         if self._out[ctx.agent_id] > 0:
             return
