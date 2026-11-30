@@ -41,9 +41,9 @@ export function AwayOffer({ conv, offer }: { conv: ConvState; offer: Away }) {
   const cid = conv.conversation.id
   if (changing) return <AwayPanel conv={conv} offer={offer} onClose={() => setChanging(false)} />
   // (Only what its Orchestrator put on To-do in that turn, still open: anything else is the panel's to tick.)
-  const mine = offer.jobs.filter(job =>
-    backlog?.some(t => t.id === job.task_id && (t.status === 'proposed' || t.status === 'todo')),
-  )
+  const mineIn = (tasks: typeof backlog) =>
+    offer.jobs.filter(job => tasks?.some(t => t.id === job.task_id && (t.status === 'proposed' || t.status === 'todo')))
+  const mine = mineIn(backlog)
   // (Each one it sends, named - at most ten: the line wraps. None of its own: ticked in Change.)
   const named = offer.jobs.length ? mine.map(job => job.title).join(', ') : 'Tick the tasks to take in Change'
   const said = [
@@ -52,16 +52,19 @@ export function AwayOffer({ conv, offer }: { conv: ConvState; offer: Away }) {
     offer.money != null && `at most ${amount(offer.money, offer.currency)}`,
     offer.kept_out.length > 0 && `kept out ${offer.kept_out.join(', ')}`,
   ]
+  // (To-do read again at the click: the line can be drawn before To-do is read after its turn, and a night would
+  // start with none of the tasks just added - "Away · nothing on To-do".)
   const go = () =>
-    void ask(() =>
-      useApp.getState().goAway(cid, {
-        task_ids: mine.map(job => job.task_id!),
+    void ask(async () => {
+      await useApp.getState().loadBacklog()
+      await useApp.getState().goAway(cid, {
+        task_ids: mineIn(useApp.getState().backlog).map(job => job.task_id!),
         order: [],
         until: clock(offer.until) || null,
         money: offer.money,
         kept_out: offer.kept_out,
-      }),
-    )
+      })
+    })
   return (
     <div className="away-offer" role="group" aria-label="Go away now?">
       <span aria-hidden>☾</span> <b>Go away now?</b> {said.filter(Boolean).join(' · ')}
