@@ -54,7 +54,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import and_, func, literal_column, or_, select, update
+from sqlalchemy import and_, func, literal_column, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
@@ -6174,12 +6174,13 @@ class AgentRunner(
         )
         name, arguments = request.name, request.arguments
         with self._factory() as session:
-            # Its own changes on record, in a copy or taken in - never a sibling's (0.1.11).
+            # The changes on record, in a copy or taken in: a sub-agent's own - never a
+            # sibling's (0.1.11) -, and the Orchestrator's turn's (a sub-agent's moves it).
             stamp = tuple(
                 session.execute(
                     select(func.count(), func.max(FileChange.decided_at)).where(
                         FileChange.run_id == ctx.run_id,
-                        FileChange.agent_id == ctx.agent_id,
+                        FileChange.agent_id == ctx.agent_id if ctx.depth else true(),
                         FileChange.status.in_(("applied", "in_copy")),
                     )
                 ).one()

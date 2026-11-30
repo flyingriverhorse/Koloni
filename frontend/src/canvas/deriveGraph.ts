@@ -111,7 +111,7 @@ export interface AgentData extends GroupData {
   kind: string | null
   /** What was counted of its own tool calls; null: nothing. */
   sign: Agent['sign']
-  /** Its work was ended for that count (a turn nobody watched): its error says so. */
+  /** Its work was ended for that count (KOLONİ's loop guard, in a turn watched or not): its error says so. */
   signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null

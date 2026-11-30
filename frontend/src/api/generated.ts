@@ -11403,8 +11403,8 @@ export interface components {
         };
         /**
          * SignOut
-         * @description A count, not a judgement: the same call failed the same way, or a reading call
-         *     returned the same, `count` times with nothing changed in between (`app.signs`).
+         * @description A count, not a judgement: the same call failed the same way, a reading call returned the
+         *     same, or (0.1.11) its message was the same, `count` times with nothing new between (`signs`).
          */
         SignOut: {
             /** Count */
@@ -11413,7 +11413,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "same_failure" | "same_result";
+            kind: "same_failure" | "same_result" | "same_message";
             /** Text */
             text: string;
         };

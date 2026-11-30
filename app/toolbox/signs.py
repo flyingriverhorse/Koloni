@@ -61,11 +61,10 @@ def same_error(error: str) -> str:
 
 
 def sign(kind: str, tool: str, count: int) -> dict:
-    """The sign of a count that reached `SIGN_AT`: its kind, how often, and what is said of it.
-    "same_message" (no `tool`) is on record as "same_result", a kind the page knows
-    (`SignOut`): what is said of it tells them apart."""
-    if kind == "same_message":  # (said as its stop says it: `going_round`)
-        return {"kind": "same_result", "count": count, "text": f"it {SAID.format(count=count)}."}
+    """The sign of a count that reached `SIGN_AT`: its kind, how often, and what is said of it -
+    "same_message" (no `tool`) as its stop says it (`going_round`)."""
+    if kind == "same_message":
+        return {"kind": kind, "count": count, "text": f"it {SAID.format(count=count)}."}
     said = (FAILED if kind == "same_failure" else SAME).format(count=count)
     return {
         "kind": kind,
@@ -186,6 +185,10 @@ class Counts:
             return IDLE.format(count=self.idle)
         count = self._said[1]
         return sign("same_message", "", count)["text"] if count >= STOP_AT else None
+
+    def same_failure(self) -> bool:
+        """Whether a call failed the same way STOP_AT times since its count last started."""
+        return any(k[0] == "same_failure" and n >= STOP_AT for k, (_s, n) in self._seen.items())
 
     def missed_edit(self, arguments: str) -> str:
         """An edit_file that failed, counted by its file: from the third, what to do

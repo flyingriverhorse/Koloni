@@ -1051,6 +1051,113 @@ def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
             wait_run(client, cid, run_id, timeout=20)
 
 
+@pytest.mark.parametrize("how", ["only busy", "new calls"])
+def test_a_sub_agents_own_clock_keeps_no_unattended_turn_alive(
+    settings_env, project_dir, wait_run, how
+):
+    # (the two clocks together: its own, 10 minutes in a To-do turn, comes before the turn's 30)
+    from datetime import timedelta
+
+    from app.agent.limits_mixin import NO_PROGRESS
+    from app.db.models import Agent, now
+
+    model = Round(False, more=0 if how == "only busy" else 2)
+    with TestClient(
+        create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
+    ) as client:
+        clock = client.app.state.runner.call_later = HeldClock(agents=True)
+        pid, _ = backlog_setup(client, project_dir, "one")
+        assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
+        auto(client, pid, True)
+        assert model.first.wait(scaled(20)), "the Coder never made its first call"
+        cid, run_id = first_run(client, pid)
+        runner = client.app.state.runner
+        coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
+        if how == "only busy":  # (an agent it opened is at work, and moves nothing)
+            with runner._factory() as session:
+                session.add(
+                    Agent(
+                        run_id=run_id,
+                        role_name="Tester",
+                        name="Tester",
+                        parent_agent_id=coder,
+                        depth=2,
+                        tools=[],
+                    )
+                )
+                session.commit()
+        client.portal.call(
+            lambda: runner._worked_below.__setitem__(run_id, now() - timedelta(minutes=31))
+        )
+        model.go.set()
+        assert model.done.wait(scaled(20)), "the Coder never made its calls"
+        fire(client, runner._agent_clocks[coder])  # (its own minutes: busy, or told)
+        fire(client, lead_timers(clock, 30 * 60.0)[-1])  # (then the turn's)
+        if how == "only busy":
+            run = next(
+                r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
+            )
+            assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+        else:  # (its new calls moved: the turn goes on)
+            run = next(
+                r
+                for r in client.get(f"/api/conversations/{cid}").json()["runs"]
+                if r["id"] == run_id
+            )
+            assert run["status"] == "running", run
+            client.post(f"/api/runs/{run_id}/cancel")
+            wait_run(client, cid, run_id, timeout=20)
+
+
+def test_a_sub_agents_change_still_starts_the_orchestrators_counts_again(
+    make_client, wait_run, project_dir
+):
+    # (the Orchestrator's guard as it was: a change of its turn is a move for it - the review's P2)
+    from app.db.models import Agent, FileChange
+    from app.llm.model_client import ToolCallRequest
+
+    client, _model = make_client([text("hi")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+    lead = client.get(f"/api/conversations/{cid}").json()["agents"][0]["id"]
+    with runner._factory() as session:
+        kid = Agent(run_id=run_id, role_name="Coder", name="Coder", depth=1, tools=[])
+        session.add(kid)
+        session.commit()
+        kid_id = kid.id
+    ctx = SimpleNamespace(agent_id=lead, run_id=run_id, cid=cid, depth=0, answering=False)
+    look = ToolCallRequest("x", "read_file", '{"path": "gone.py"}')
+    for n in range(signs.STOP_AT):
+        with runner._factory() as session:  # (its Coder's change lands between each)
+            session.add(
+                FileChange(
+                    run_id=run_id,
+                    agent_id=kid_id,
+                    path=f"a{n}.py",
+                    kind="create",
+                    after_content="x",
+                    after_sha="0" * 64,
+                    status="applied",
+                )
+            )
+            session.commit()
+        runner._counted(ctx, "x", look, "failed", "no such file: gone.py")
+    assert lead not in runner._stuck, runner._stuck
+
+
+def test_a_speech_or_an_answer_has_no_message_counted(client):
+    # (a speaker makes no call: nothing would set its count back)
+    runner = client.app.state.runner
+    for n, one in enumerate(({"answering": True}, {"discussion": "d1"})):
+        ctx = SimpleNamespace(
+            agent_id=f"a{n}", cid="c", run_id="r", **{"answering": False, "discussion": None, **one}
+        )
+        for _ in range(signs.STOP_AT):
+            runner._said_counted(ctx, "I agree.")
+    assert runner._counts == {}
+
+
 def test_an_answer_to_a_message_is_no_step_of_work_for_the_clock(
     make_client, wait_run, project_dir
 ):

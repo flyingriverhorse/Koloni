@@ -121,7 +121,20 @@ test('the panel says its work was stopped only where it was', () => {
   expect(screen.getByText(/Nothing was stopped for it\./)).toBeInTheDocument()
   rerender(<SignChip agentId="a1" sign={sign} stopped />)
   expect(screen.queryByText(/Nothing was stopped/)).toBeNull()
-  expect(screen.getByText(/Its work was stopped for it: nobody watched this turn\./)).toBeInTheDocument()
+  // (0.1.11: a sub-agent is stopped in a turn the user watches too - the words hold in both)
+  expect(screen.getByText(/Its work was stopped for it: it went round in circles\./)).toBeInTheDocument()
+  expect(screen.queryByText(/nobody watched/)).toBeNull()
+})
+
+test('the same message again is said as such, counted from its own messages', () => {
+  const said: Sign = {
+    kind: 'same_message',
+    count: 4,
+    text: 'it wrote the same message 4 times with nothing new between.',
+  }
+  render(<SignChip agentId="a1" sign={said} />)
+  expect(screen.getByRole('button', { name: '4× same message' })).toHaveAttribute('title', said.text)
+  expect(screen.getByText(/Counted from its own messages\./)).toBeInTheDocument()
 })
 
 test('after an answer, focus goes to the row the sign was on', () => {

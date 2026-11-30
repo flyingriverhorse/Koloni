@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 
 from app.agent.cards import _goes_on, _steps_of_chain
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow
@@ -437,8 +437,15 @@ class LimitsMixin:
         never a line in the chat. The first time it is told to try another way or end
         (AGENT_NUDGE), its counts start again, and it goes on (None); the next time KOLONİ stops
         it, failed with why: its opener hears it as of any agent that failed
-        (`_see_through_failed`), and the turn goes on."""
+        (`_see_through_failed`), and the turn goes on. Not one that waits on its own work - a
+        command of it that still runs, an agent it opened still at work - whose polls of it say
+        the same each time: its counts are dropped and it goes on (told once already); the same
+        failure STOP_AT times stops it all the same."""
         if ctx.agent_id in self._circling_told:
+            counts = self._counts.get(ctx.agent_id)
+            if not (counts and counts.same_failure()) and self._waits_on_its_own(ctx.agent_id):
+                self._counts.pop(ctx.agent_id, None)
+                return None
             self._stopped_by_koloni(ctx)
             return "failed", why
         with self._factory() as session:
@@ -447,20 +454,43 @@ class LimitsMixin:
         self._counts.pop(ctx.agent_id, None)
         return None
 
+    def _waits_on_its_own(self: "AgentRunner", agent_id: str) -> bool:
+        """`_sub_circled`: whether a command of the agent's still runs (a service too) or an agent
+        it opened is still at work."""
+        with self._factory() as session:
+            return any(
+                session.scalar(query.limit(1)) is not None
+                for query in (
+                    select(Command.id).where(
+                        Command.agent_id == agent_id, Command.status == "running"
+                    ),
+                    select(Agent.id).where(
+                        Agent.parent_agent_id == agent_id, Agent.status.not_in(AGENT_TERMINAL)
+                    ),
+                )
+            )
+
     def _said_counted(self: "AgentRunner", ctx: Ctx, text: str) -> None:
         """0.1.11: an agent's message as it is kept - an API step's, a CLI session's as it closes
         (`_Transcript.end`) - in its counts (`signs.Counts.said`): its sign on its record from
         SIGN_AT; at STOP_AT the call that follows stops it as any loop does (`_stop_if_stuck`,
-        `_circled`) - a message with no call after it ends its work anyway."""
+        `_circled`) - a message with no call after it ends its work anyway. Not a speech in a
+        discussion nor an answer to a message: a speaker calls nothing that would set it back."""
+        if ctx.answering or ctx.discussion:
+            return
         found = self._counts.setdefault(ctx.agent_id, signs.Counts()).said(text)
         if found is not None:
             self._set_agent(ctx.cid, ctx.agent_id, sign=found)
 
     def _told_once(self: "AgentRunner", ctx: Ctx, words: str) -> None:
-        """A guard's one word to an agent before it is stopped (`_circling_told`): in what it sees
-        from its next step on - a CLI session's with this call's result.
-        shortcut: a native CLI hears it only on a run again (as `steer`)."""
+        """The loop guard's one word to an agent before it is stopped (`_circling_told`)."""
         self._circling_told.add(ctx.agent_id)
+        self._word_to(ctx, words)
+
+    def _word_to(self: "AgentRunner", ctx: Ctx, words: str) -> None:
+        """A guard's word to an agent (`_told_once`, `_agent_due`): in what it sees from its next
+        step on - a CLI session's with this call's result.
+        shortcut: a native CLI hears it only on a run again (as `steer`)."""
         self._nudge(ctx, words)
         if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
@@ -653,11 +683,13 @@ class LimitsMixin:
         self._progress(ctx.run_id)
         self._agent_moved(ctx)
 
-    def _agent_moved(self: "AgentRunner", ctx: Ctx, arm: bool = False) -> None:
+    def _agent_moved(self: "AgentRunner", ctx: Ctx, arm: bool = False, told: bool = False) -> None:
         """A sub-agent's work moved - `_moved`, or a call of it that brought something new
         (`signs.Counts.heard`) - so its turn sees it at work (`_worked_below`) and its own clock
-        starts again; `arm`: it starts its work (`_run_child`), and its clock with it. The clock
-        is WATCHED_MINUTES in a turn the user can be asked in (`_attended`), else Settings'
+        starts again, its word of being idle unsaid. `arm`: its clock is set and nothing moved -
+        it starts its work (`_run_child`: an agent opened moves its opener, not itself), or its
+        minutes ran out (`_agent_due`: `told`, whether it was told it was idle). The clock is
+        WATCHED_MINUTES in a turn the user can be asked in (`_attended`), else Settings'
         minutes; at their end `_agent_due`. Not an answer to a message (an exchange of messages
         alone keeps nothing going), nor the Orchestrator, nor a speech, nor a CLI working with its
         own tools - whose own reads KOLONİ does not see, and which is stopped only where it calls
@@ -666,14 +698,15 @@ class LimitsMixin:
         either; arm it there if one is seen idle."""
         if not ctx.depth or ctx.answering:
             return
-        self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
+        if not arm:
+            self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
         if (timer := self._agent_clocks.pop(ctx.agent_id, None)) is not None:
             timer.cancel()
         elif not arm or ctx.discussion or getattr(ctx.model, "native", False):
             return
         later = self.call_later or asyncio.get_running_loop().call_later
         minutes = self._agent_minutes(ctx)
-        self._agent_clocks[ctx.agent_id] = later(minutes * 60.0, self._agent_due, ctx)
+        self._agent_clocks[ctx.agent_id] = later(minutes * 60.0, self._agent_due, ctx, told)
 
     def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
         """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
@@ -687,12 +720,14 @@ class LimitsMixin:
         if (timer := self._agent_clocks.pop(agent_id, None)) is not None:
             timer.cancel()
 
-    def _agent_due(self: "AgentRunner", ctx: Ctx) -> None:
+    def _agent_due(self: "AgentRunner", ctx: Ctx, told: bool = False) -> None:
         """`_agent_moved`'s minutes are up. An agent whose work ended: nothing. One busy
-        (`_agent_busy`): its clock starts again. Else, the first time, it is told to try another
-        way or end (AGENT_IDLE_NUDGE - a guard's one word, as the loop guard's: `_told_once`) and
-        its clock starts again; the next time KOLONİ stops it (`stop_agent`), failed with why
-        (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes on.
+        (`_agent_busy`): its clock starts again. Else, where it was not `told` since it last
+        moved, it is told to try another way or end (AGENT_IDLE_NUDGE: its own word, not the loop
+        guard's) and its clock starts again; where it was, KOLONİ stops it (`stop_agent`), failed
+        with why (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes
+        on. A CLI session is busy while it is heard from (`last_event_at`: a word or a call),
+        which is all that shows of its model's time.
         shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
         spawn_agent, a turn on a message - is told, then left to its step limit and the turn's
         clocks; its clock ends here. Stop those too if one is seen idle."""
@@ -701,14 +736,17 @@ class LimitsMixin:
         if getattr(ctx.model, "native", False):  # (none for it: `_agent_moved`)
             return
         minutes = self._agent_minutes(ctx)
+        heard = getattr(ctx.model, "session", False)
         with self._factory() as session:
-            busy = self._agent_busy(session, ctx.agent_id, now() - timedelta(minutes=minutes))
+            busy = self._agent_busy(
+                session, ctx.agent_id, now() - timedelta(minutes=minutes), heard
+            )
         if busy is None:
             return
-        if busy or ctx.agent_id not in self._circling_told:
+        if busy or not told:
             if not busy:
-                self._told_once(ctx, AGENT_IDLE_NUDGE.format(minutes=minutes))
-            self._agent_moved(ctx, arm=True)
+                self._word_to(ctx, AGENT_IDLE_NUDGE.format(minutes=minutes))
+            self._agent_moved(ctx, arm=True, told=told or not busy)
             return
         stopping = asyncio.ensure_future(
             self.stop_agent(ctx.agent_id, failed=AGENT_IDLE.format(minutes=minutes))
@@ -717,19 +755,26 @@ class LimitsMixin:
         stopping.add_done_callback(self._telling.discard)
 
     @staticmethod
-    def _agent_busy(session, agent_id: str, since) -> bool | None:
+    def _agent_busy(session, agent_id: str, since, heard: bool = False) -> bool | None:
         """`_agent_due`: None where an agent's work ended; else whether something of it is under
         way, which has a time limit of its own or waits for someone else: it waits itself (for
         its place, a file another holds, an agent it opened), a call of it is open (a card, a
         command, a reply it waits for), a command of it runs, its model writes a message, a card
         of it waits for the user, or an agent it opened is at work - or a file of its own changed
-        `since` (a native CLI's own edits, on record as they are seen, and never counted)."""
+        `since` (a native CLI's own edits, on record as they are seen, and never counted).
+        `heard`: a CLI session, whose model's time shows only as a word or a call of it on record
+        (`last_event_at`) - it is under way where it was heard from `since`.
+        shortcut: its thinking, and a word of its own retry, write no record: a session that
+        thinks for the minutes without a word or a call is taken for idle; stamp them if seen."""
         agent = session.get(Agent, agent_id)
         if agent is None or agent.status in AGENT_TERMINAL:
             return None
         return agent.status != "running" or any(
             session.scalar(query.limit(1)) is not None
             for query in (
+                select(Agent.id).where(
+                    Agent.id == agent_id, (Agent.last_event_at >= since) if heard else false()
+                ),
                 select(ToolCall.id).where(
                     ToolCall.agent_id == agent_id, ToolCall.status.in_(("pending", "running"))
                 ),

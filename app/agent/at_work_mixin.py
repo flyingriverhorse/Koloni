@@ -349,7 +349,10 @@ class AtWorkMixin:
         and nothing of it reaches the project; its opener hears it ended, the rest of the turn
         goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is theirs. Why
         not, or None once stopped. `failed` (0.1.11, `_agent_due`): KOLONİ's own stop - it ends
-        failed with that why, which only its opener hears (its report), not cancelled."""
+        failed with that why, which only its opener hears (its report), not cancelled; of an idle
+        agent (no helper at work, no card), so not halted: its report keeps the advice, and it
+        may be told to go on as any agent that failed. One being stopped already is finished: the
+        first stop stands (the user's Stop and KOLONİ's at one moment)."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
@@ -367,18 +370,21 @@ class AtWorkMixin:
         ):
             return STOP_NOT_YOURS.format(name=agent.name)
         work = self._own_work.get(agent_id)
-        if agent.status in AGENT_TERMINAL or (work is not None and work.done()):
-            return STOP_FINISHED.format(name=agent.name)
+        if agent.status in AGENT_TERMINAL or (
+            work is not None and (work.done() or work.cancelling())
+        ):
+            return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
         if not mine:
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
             return STOP_ASKED.format(name=agent.name)
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
-        self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
-        work.cancel()
         if failed is not None:  # (on record as KOLONİ's own stop: `_stopped_by_koloni`)
             self._set_agent(cid, agent_id, stopped_by_koloni=True)
-        elif by is None:
+        else:
+            self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
+        work.cancel()
+        if by is None and failed is None:
             self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
             if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
