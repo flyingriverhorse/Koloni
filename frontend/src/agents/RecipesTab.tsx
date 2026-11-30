@@ -607,7 +607,7 @@ function ChecksPanel({
                 value={checks.fix_rounds ?? ''}
                 onChange={e => set({ ...checks, fix_rounds: roundsChosen(e.target.value) })}
               >
-                <option value="">the project’s</option>
+                <option value="">Settings’</option>
                 <option value="until">until it passes</option>
                 <option value="0">0 - check only</option>
                 {FIX_ROUNDS.map(n => (

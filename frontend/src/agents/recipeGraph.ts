@@ -554,22 +554,22 @@ export function setChecks(graph: RecipeGraph, checks: Checks | null): RecipeGrap
   return rest
 }
 
-/** The Checks step's line: "follows the project", or what it checks and its rounds ("Docs · Review · rounds 2", "nothing · check only"). */
+/** The Checks step's line: "follows Settings", or what it checks and its rounds ("Docs · Review · rounds 2", "nothing · check only"). */
 export function checksLine(checks: Checks | null | undefined): string {
-  if (!checks) return 'follows the project'
+  if (!checks) return 'follows Settings'
   const on = CHECK_PARTS.filter(([part]) => checks[part]).map(([, name]) => name)
   return `${on.join(' · ') || 'nothing'} · ${ROUNDS_SAID[String(checks.fix_rounds)] ?? `rounds ${checks.fix_rounds}`}`
 }
 
-/** The Checks step's Fix rounds, said: the project's (null), until it passes (k-canli-016), check only (0); else "rounds N". */
+/** The Checks step's Fix rounds, said: Settings' (null), until it passes (k-canli-016), check only (0); else "rounds N". */
 const ROUNDS_SAID: Record<string, string> = {
-  null: 'the project’s rounds',
-  undefined: 'the project’s rounds',
+  null: 'Settings’ rounds',
+  undefined: 'Settings’ rounds',
   until: 'until it passes',
   0: 'check only',
 }
 
-/** The recipe panel's Fix rounds as chosen: "" the project's (null), "until", else a number. */
+/** The recipe panel's Fix rounds as chosen: "" Settings' (null), "until", else a number. */
 export const roundsChosen = (value: string): Checks['fix_rounds'] =>
   value === '' ? null : value === 'until' ? 'until' : Number(value)
 

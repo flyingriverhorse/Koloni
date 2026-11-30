@@ -123,7 +123,7 @@ Click it to choose:
   read, never run) and **Code style and types** (the project's own ruff, eslint, tsc and mypy, asked
   before one runs unasked, as in [Checked](../use/checked.md#documents-diagrams-data-and-slides)),
   each on or off (Config, Scripts and Code style and types start on), and
-  **Fix rounds** - the project's, until it passes, 1 to 10, or **0 - check only** (a problem is said,
+  **Fix rounds** - Settings', until it passes, 1 to 10, or **0 - check only** (a problem is said,
   nothing goes back to be fixed). With **Review** on, a big change of screens is also tried by the
   Tester ([the live try](../use/checked.md#the-live-try)).
 
