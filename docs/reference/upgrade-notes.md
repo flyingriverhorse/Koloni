@@ -181,6 +181,11 @@ None deletes anything of yours: 0200 and 0202 move thirty-two settings from each
   chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
   and while its turn waits or works the chat's level cannot be raised (409); a file for a message
   (`POST /api/conversations/{id}/attachments`) is refused with no `Origin` at every level (see [HTTP API](openapi.md#where-a-request-comes-from)).
+- **For scripts that set KOLONİ up through the API:** these now need the app's own `Origin` header (403
+  otherwise): `POST /api/providers` and `PATCH /api/providers/{id}` (every field), `PATCH /api/roles/{id}`,
+  `POST /api/projects` and `PATCH /api/projects/{id}`, and a chat's `provider_id`, `model_id` and
+  `lead_auto` (`PATCH /api/conversations/{id}`). Make those changes on the page; what a script may still do
+  is listed in [What a request from elsewhere may still do](../security/model.md#what-a-request-from-elsewhere-may-still-do).
 
 ### 0.1.10
 
