@@ -64,4 +64,13 @@ test('your word for tonight goes with Go away: its job reads it in its brief, an
   await expect(brief).toContainText(WORD)
   await page.getByRole('button', { name: 'I’m back' }).first().click()
   await expect(page.getByRole('button', { name: 'I’m back' })).toHaveCount(0, { timeout: 10_000 })
+
+  // The ended night's report says it too - on screen, so the night is seen and the specs after this one are not taken
+  // to it; at a narrow width the line wraps inside its box.
+  await rail(page, 'Work').click()
+  const ended = page.getByRole('region', { name: /^Last night/ })
+  await expect(ended).toContainText(`Your word: ${WORD}`, { timeout: 10_000 })
+  await page.setViewportSize({ width: 480, height: 900 })
+  const line = ended.locator('.ready-word')
+  expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
