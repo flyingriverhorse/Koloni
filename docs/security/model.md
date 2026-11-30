@@ -47,7 +47,7 @@ may still do only this - nothing that lets an agent do more:
 | Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
 | Rename a topic | `PATCH /api/topics/{id}` |
 | Stop a turn, end a discussion, take a file off the next message | `POST /api/runs/{id}/cancel`, `POST /api/discussions/{id}/end`, `DELETE /api/attachments/{id}` |
-| Try a provider, or list its models, as you set it up (it may start the program you chose) | `POST /api/providers/{id}/test`, `GET /api/providers/{id}/availability`, `GET /api/providers/{id}/models` |
+| Try a provider, list its models, or read its plan's limits, as you set it up (it may start the program you chose) | `POST /api/providers/{id}/test`, `GET /api/providers/{id}/availability`, `GET /api/providers/{id}/models`, `GET /api/providers/{id}/limits` |
 | Read a project's map again | `POST /api/projects/{id}/map/refresh` |
 | Send Claude Code's status line its reading (with a key of its own) | `POST /api/limits/claude-session` |
 
