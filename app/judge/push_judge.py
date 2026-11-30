@@ -92,12 +92,13 @@ def _a_branch(word: str) -> bool:
     """Whether a push's refspec, as `shape` and `forced` take one, names a branch by its name alone:
     not an option, not main or master in any case, nor a ref's fuller name git may read as another
     (`refs/heads/main`, `heads/main`: `refs/heads/main` by git's rules for both, even where a
-    branch of that very name is checked out)."""
+    branch of that very name is checked out; `tags/v1`, `remotes/origin/main`: a tag, a remote's
+    ref - git looks those up before `refs/heads/<word>`)."""
     folded = word.casefold()
     return (
         not word.startswith("-")
         and folded not in PROTECTED
-        and not folded.startswith(("refs/", "heads/"))
+        and not folded.startswith(("refs/", "heads/", "tags/", "remotes/"))
     )
 
 

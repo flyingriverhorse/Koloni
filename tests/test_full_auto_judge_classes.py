@@ -156,6 +156,9 @@ def test_the_lock_reads_a_model_as_judge_measured_does(
         "git push origin --tags",
         "git push -f origin feature/x && git push origin main",
         'git push -f origin "feature/x"',
+        "git push -f origin tags/v1",  # (a tag, by git's ref lookup)
+        "git push -f origin remotes/origin/main",  # (a remote's ref)
+        "git push origin tags/v1",
     ],
 )
 def test_a_force_push_whose_target_may_be_main_or_another_kind_stays_the_lists(line):
@@ -175,7 +178,10 @@ def test_a_force_push_of_k1_s_shape_names_its_branch(line, word):
     assert push_judge.forced(line) == word
 
 
-@pytest.mark.parametrize("word", ["heads/main", "refs/heads/main", "Refs/Heads/x", "HEADS/x"])
+@pytest.mark.parametrize(
+    "word",
+    ["heads/main", "refs/heads/main", "Refs/Heads/x", "HEADS/x", "tags/v1", "Remotes/origin/x"],
+)
 def test_a_plain_push_by_a_refs_fuller_name_is_no_plain_push(word):
     # (git's rules may read `heads/main` as refs/heads/main - even with a branch of that name)
     assert push_judge.shape(f"git push origin {word}") is None
