@@ -511,6 +511,7 @@ def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run
     makefile(project_dir)
     pid, cid, run_id = named_here(client, project_dir, "make test", risky="ask")
     asked = waiting(client, cid)
+    assert asked["use_it"] is False, asked  # (slice 3b: Full auto's judge's card stays its own)
     path = f"/api/commands/{asked['id']}/approve"
     refused = client.post(path, json={"remember": True}, headers=OWN)
     assert refused.status_code == 409, refused.text

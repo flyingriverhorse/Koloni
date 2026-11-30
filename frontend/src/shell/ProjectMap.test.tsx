@@ -72,6 +72,18 @@ test('a command KOLONİ kept itself before 0.1.11 is marked kept, not named', as
   expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗kept$/)
 })
 
+test('a named command you turned down on its card (Not this) is marked so, not named', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(map as never)
+  const turned = {
+    ...project,
+    tests_found: { frontend: { command: 'npm test', from: 'orchestrator', at: 't', refused: true } },
+  }
+  render(<ProjectMap project={turned} />)
+  const box = await screen.findByLabelText('Test command for frontend/')
+  expect(box).toHaveAttribute('placeholder', 'npm test')
+  expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗turned down$/)
+})
+
 test('a test command is saved with Enter, taken back with Escape, and Refresh scans again', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(map as never)
   const edited = { ...map, parts: [map.parts[0], { ...map.parts[1], test: 'npm test', edited: true }] }

@@ -133,8 +133,9 @@ def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_ful
     )
     asked, why = waiting_card(client, cid)
     assert asked["command"].startswith(RUNS) and why == CHECK_ON_CARD, (asked, why)
-    # (no "Always run": a chat's rule would spare this card nothing, nor make the line yours)
-    assert asked["suggested_prefix"] == "", asked
+    # (no "Always run": a chat's rule would spare this card nothing, nor make the line yours -
+    # nor "Use it?", the end pass's card alone: slice 3b)
+    assert (asked["suggested_prefix"], asked["use_it"]) == ("", False), asked
     assert not marker.exists() and not (project_dir / "test_evil.py").exists()
     yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
     assert yes.status_code == 200, yes.text
