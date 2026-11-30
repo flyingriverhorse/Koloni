@@ -691,7 +691,7 @@ test('K-r152: a team whose lead failed at once is not "ready" in the line', () =
 
 test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ’s record under it; KOLONİ’s frame of it is not shown', async () => {
   const report =
-    'Docs lead finished.\n\n### Summary\n\nI wrote **setup.md** for new users. It has three parts.\n\n```\nnpm start\n```\n\nWhat it did, from KOLONİ\'s record: read 2 files, wrote 1 ("setup.md"), ran 0 commands'
+    'Docs lead finished.\n\n### Summary\n\nI wrote **setup.md** for new users. It has three parts.\n\n```\nnpm start\n```\n\nWhat it did, from KOLONİ\'s record: read 2 files, wrote 1 ("setup.md"), ran 0 commands, 0 web.'
   const frame =
     'KOLONİ, of your spawn_agent for Docs lead (failed): what came of it follows, as a message from Docs lead.'
   const said = (id: string, content: string, from: string | null): Message => ({
@@ -719,11 +719,11 @@ test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ�
   const head = screen.getByRole('button', { name: /Docs lead · done · I wrote setup\.md for new users\.$/ })
   expect(head).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('npm start')).toBeNull()
-  expect(screen.getByText(/^What it did, from KOLONİ's record: read 2 files/)).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })).toHaveTextContent(/^read 2 files/)
   await userEvent.click(head)
   expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument()
   expect(screen.getByText('npm start')).toBeInTheDocument()
-  expect(screen.getAllByText(/^What it did, from KOLONİ's record/)).toHaveLength(1)
+  expect(screen.getAllByRole('list', { name: /^What it did/ })).toHaveLength(1)
   // A short message is not folded: its markdown is drawn.
   expect(screen.getByText('file').tagName).toBe('STRONG')
 })

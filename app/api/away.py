@@ -1,7 +1,8 @@
-"""☾ Away (slice 106), for the user: Go away and I'm back only from the app's own page
-(`require_own_origin`), so that no agent, trigger or page of an agent's starts it; its state for
-the chat, the To-do page, the top bar and the morning's node; Stop all, and Try again for a job
-that could not be done. Waiting for you (§10): what the jobs parked for the user, decided only from
+"""Routes for Away, the user's leaving a project's To-do jobs to run on their own.
+Go away and I'm back work only from the app's own page (`require_own_origin`), so that no
+agent, trigger or page of an agent's starts Away. The module also gives its state for the
+chat, the To-do page, the top bar and the morning's node; Stop all; and Try again for a job
+that could not be done. Waiting for you: what the jobs parked for the user, decided only from
 the app's own page - Run, Reject, an answer, Stop this task."""
 
 import asyncio
@@ -28,8 +29,8 @@ OWN = [Depends(require_own_origin)]
 
 
 class WaitingOut(BaseModel):
-    """A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words alone,
-    and - not decided yet - why it cannot be now (`closed`; None: it can)."""
+    """A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words
+    alone, and - not decided yet - why it cannot be now (`closed`; None: it can)."""
 
     id: str
     kind: str  # `parked.KINDS`: "command", "question"...
@@ -59,6 +60,10 @@ class WaitingOut(BaseModel):
 
 
 class DecideIn(BaseModel):
+    """The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
+    push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
+    the notes its first Run answered with 409, which the user saw, sent with its second Run."""
+
     word: Literal["run", "reject", "answer"]
     answer: str | None = Field(default=None, max_length=4000)
     # A push's notes the user saw (its 409's): its second Run (0.1.9); the commit its row showed.
@@ -67,6 +72,7 @@ class DecideIn(BaseModel):
 
 
 def _away(session: Session, away_id: str) -> AwayRun:
+    """The Away card (`AwayRun`), or 404."""
     found = session.get(AwayRun, away_id)
     if found is None:
         raise HTTPException(404, "no such card")
@@ -74,6 +80,7 @@ def _away(session: Session, away_id: str) -> AwayRun:
 
 
 def _told(request: Request, project_id: str) -> None:
+    """Tell the project's page that its To-do list changed."""
     announce(
         request.app.state.session_factory, request.app.state.bus, project_id, "backlog.changed"
     )
@@ -83,9 +90,10 @@ def _told(request: Request, project_id: str) -> None:
 # decisions - in a worker thread, not on the event loop; the chat's reads every night it had.)
 @router.get("/projects/{project_id}/away", response_model=AwayOut | None)
 def read_night(project_id: str, session: Session = Depends(get_session)):
-    """The project's night that runs, else its last one; null: it never had one. With its strip
-    on Ready for you (Part B, `away_night`): read here alone - every decision of the night is
-    built, and a chat's snapshot, on the event loop, reads every night it had."""
+    """The project's night that runs, else its last one; null: it never had one; 404 for an
+    unknown project. Only this answer carries the night's strip on Ready for you
+    (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
+    the event loop, reads every night the chat had."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
     night = away.running(session, project_id) or session.scalar(
@@ -118,7 +126,10 @@ def read_cards(cid: str, session: Session = Depends(get_session)):
 async def go_away(
     cid: str, body: AwayGoIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's Go away from this chat: the only way Away begins."""
+    """The user's Go away from this chat: the only way Away begins. 409 where `away.go`
+    refuses. How its jobs work on the project (a copy, a branch, a branch pushed in the morning)
+    is read from the project's folder, and on a branch, what every job's push is compared with
+    is the repository as it is now."""
     conversation = session.get(Conversation, cid)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
@@ -222,7 +233,8 @@ async def try_again(
 
 @router.get("/away/{away_id}/waiting", response_model=list[WaitingOut])
 async def read_waiting(away_id: str, session: Session = Depends(get_session)):
-    """Waiting for you: what the card's jobs parked, its jobs in order, each in the order parked."""
+    """Waiting for you: what the card's jobs parked, its jobs in order, each in the order
+    parked."""
     return parked.waiting(session, _away(session, away_id))
 
 

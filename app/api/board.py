@@ -36,7 +36,7 @@ MOST_COUNTED = 200
 
 
 def _counted(session: Session, agent: Agent) -> dict:
-    """What the agent's own working copy changed so far (slice 70): files, lines added and
+    """What the agent's own working copy changed so far: files, lines added and
     removed. It diffs whole files: never on the event loop (`_copies_counted`)."""
     line = _line_on_record(session, agent.id)
     stamp = tuple(
@@ -85,6 +85,8 @@ async def board_everywhere(request: Request, session: Session = Depends(get_sess
 
 @router.get("/projects/{project_id}/board", response_model=BoardOut)
 async def board(project_id: str, request: Request, session: Session = Depends(get_session)):
+    """One project's board, with the count of what was decided for the user and waits for
+    their OK (`decided`); 404 for an unknown project."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -95,8 +97,8 @@ async def board(project_id: str, request: Request, session: Session = Depends(ge
 
 
 def unseen(talk: Conversation, turn: dict | None) -> bool:
-    """herdr's "done, not seen" (28 Nov 2026): its last turn ended - done, failed or stopped - after
-    its page last had it on screen (`Conversation.seen_at`, set by `/looking`)."""
+    """Whether a chat is "done, not seen": its last turn ended - done, failed or stopped -
+    after its page last had it on screen (`Conversation.seen_at`, set by `/looking`)."""
     ended = turn and turn["status"] in ("completed", "failed", "cancelled", "interrupted")
     end = turn["ended_at"] if turn else None
     return bool(ended and end and (talk.seen_at is None or end > talk.seen_at))
@@ -119,7 +121,7 @@ def waiting_in(conversation: dict) -> int:
 def board_of(
     session: Session, project: Project | None, runner, changed: dict | None = None
 ) -> dict:
-    """One project's board; None: every chat's, of every folder and of none (slice 86a)
+    """One project's board; None: every chat's, of every folder and of none
     - the same few queries either way, however many projects there are."""
     mine = Conversation.project_id == project.id if project else true()
     theirs = BacklogTask.project_id == project.id if project else true()

@@ -1,3 +1,7 @@
+"""Routes for an agent's changes waiting to be taken into the project (a Take in card): the
+user's approve, reject, resolve, continue and commit. Taking changes in is the user's to decide,
+on the app's own page: a request that does not say where it is from is not taken for the user."""
+
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -28,7 +32,7 @@ OLD_CARD = "Reload the page: this card is from before an update"
 
 
 def _some(merge: Merge, decision: str, only: list[str], card: dict[str, dict]) -> list[str]:
-    """T93-01: a Take in of some of a card's files - the open ones of it alone, never none, not of
+    """A Take in of some of a card's files - the open ones of it alone, never none, not of
     a branch (merged whole): 409 says why. The card's other open files, which stay on it."""
     open_ = [path for path, one in card.items() if one["state"] in OPEN]
     if decision != "approve" or merge.branch:
@@ -68,6 +72,8 @@ async def _decide_kept(
     only: list[str] | None = None,
 ) -> None:
     # A copy kept over a restart: no agent task waits, the decision is carried out here.
+    """Carry out a decision on a copy kept over a restart: no agent task waits, so it is
+    carried out here; 409 where nothing of it can be decided so."""
     try:
         done = await request.app.state.runner.decide_kept(merge.id, decision, choices, only)
     except git.Refused as exc:  # (some files of a branch's copy: its card does not say so)
@@ -80,6 +86,7 @@ async def _decide_kept(
 async def _acted(session: Session, merge: Merge, decided) -> None:
     # The agent task acts on the decision; answer once it has. (It may still be pending:
     # a file that changed since the card was shown is shown again, and nothing is taken.)
+    """Wait until the agent task has acted on the decision (`decided_at` moves) or 5 s pass."""
     deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
     while True:
         await asyncio.sleep(0.01)
@@ -95,6 +102,12 @@ async def _decide(
     session: Session,
     body: MergeChoices | None = None,
 ) -> dict:
+    """Pass the user's decision on a Take in card on. 409 for choices sent from a page that did
+    not say what its card showed (an old card: reload), for a file that is not as the card showed
+    it (nothing is taken in and it is shown again), for a decision with a clashing file whose
+    side is not chosen, for resolving where no agent can, while the card's check is still
+    running, and where the card is no longer waiting for a decision. Where the card was a
+    comparison's side, 409: choose there."""
     merge = _to_decide(session, merge_id, decision)
     choices: dict[str, str] = dict(body.choices) if body else {}
     if decision == "approve" and choices and body and body.shown is None:
@@ -163,6 +176,7 @@ async def _decide(
 
 
 def _taken(files: list[dict]) -> set[str]:
+    """The paths of the card's files that were taken in."""
     return {one["path"] for one in files if one["state"] == "applied"}
 
 
@@ -173,17 +187,19 @@ async def approve(
     body: MergeChoices | None = None,
     session: Session = Depends(get_session),
 ):
+    """Take the card's changes in, with the user's choices where files clash."""
     return await _decide(merge_id, "approve", request, session, body)
 
 
 @router.post("/{merge_id}/reject", response_model=MergeOut)
 async def reject(merge_id: str, request: Request, session: Session = Depends(get_session)):
+    """Throw the card's changes away."""
     return await _decide(merge_id, "reject", request, session)
 
 
 @router.post("/{merge_id}/continue", status_code=202)
 async def go_on(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """K-devam-butce: Continue on the kept card of an agent that stopped at a step limit - it
+    """Continue on the kept card of an agent that stopped at a step limit - it
     gets the project's `continue_steps` more and goes on in its kept copy; the card is
     withdrawn as it does (events say so). 409 with why it cannot."""
     if session.get(Merge, merge_id) is None:
@@ -194,7 +210,7 @@ async def go_on(merge_id: str, request: Request, session: Session = Depends(get_
 
 @router.post("/{merge_id}/resolve", response_model=MergeOut)
 async def resolve(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """K-dal-takim D2: an agent puts the files a branch clashes on together, in the branch's
+    """An agent puts the files a branch clashes on together, in the branch's
     worktree; the card asks again with what came of it."""
     return await _decide(merge_id, "resolve", request, session)
 

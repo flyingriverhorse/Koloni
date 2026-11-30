@@ -1,3 +1,7 @@
+"""Routes for one agent: its raw CLI lines, working copy, approvals, Tell, Stop and summary.
+Also the user's global agent settings (compaction, step limit, unattended limits, test load,
+experimental features, answer language) and the answers to an agent's tool-call cards."""
+
 import asyncio
 import os
 import subprocess
@@ -49,7 +53,7 @@ DECISION_TIMEOUT = 5.0
 
 
 async def _settled(session: Session, row, still_open: str) -> None:
-    """The agent task acts on the decision; answer once it has."""
+    """Wait until the agent task has acted on a decision (`row` leaves `still_open`), or 5 s."""
     deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
     while True:
         await asyncio.sleep(0.01)
@@ -59,6 +63,7 @@ async def _settled(session: Session, row, still_open: str) -> None:
 
 
 async def _decide_spawn(agent_id: str, decision: str, request: Request, session: Session) -> dict:
+    """Pass the user's approve or reject of a proposed sub-agent on; 409 if it is not waiting."""
     agent = session.get(Agent, agent_id)
     if agent is None:
         raise HTTPException(404, "agent not found")
@@ -86,7 +91,7 @@ async def raw_stream(
 
 @router.get("/agents/{agent_id}/handed", response_model=list[HandedOut])
 def handed(agent_id: str, session: Session = Depends(get_session)):
-    """B-366: the agents whose work its briefing carried (`handed_from`), in its order, each
+    """The agents whose work this agent's briefing carried (`handed_from`), in its order, each
     with its name and chat: the page holds only its own chat's agents. One no longer on
     record (its chat deleted) is left out."""
     agent = session.get(Agent, agent_id)
@@ -128,8 +133,8 @@ def _copy_of(session: Session, agent_id: str) -> Agent:
 
 @router.get("/agents/{agent_id}/copy", response_model=WorkingCopyOut)
 def working_copy(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """What the agent's working copy holds that the project does not, as its work goes on
-    (slice 70): each file once, with its diff. Only read."""
+    """What the agent's working copy holds that the project does not, as its work goes on:
+    each file once, with its diff. Only read."""
     owner = _copy_of(session, agent_id)
     folder = request.app.state.runner.copy_folder(owner.id)
     return {
@@ -170,6 +175,7 @@ def open_copy(agent_id: str, request: Request, session: Session = Depends(get_se
     dependencies=[Depends(require_own_origin)],
 )
 async def approve_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
+    """Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
     return await _decide_spawn(agent_id, "approve", request, session)
 
 
@@ -177,6 +183,7 @@ async def approve_agent(agent_id: str, request: Request, session: Session = Depe
     "/agents/{agent_id}/reject", response_model=AgentOut, dependencies=[Depends(require_own_origin)]
 )
 async def reject_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
+    """Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
     return await _decide_spawn(agent_id, "reject", request, session)
 
 
@@ -184,8 +191,9 @@ async def reject_agent(agent_id: str, request: Request, session: Session = Depen
 async def tell_agent(
     agent_id: str, body: TellIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's own word to an agent while it works, from its window on the app's own page
-    (89d C): into its CLI's turn, or its next step; 409 with why it cannot hear it."""
+    """The user's own word to an agent while it works, from its window on the app's own page:
+    into its CLI's turn, or its next step. 404 for an unknown agent, 422 for an empty word, 409
+    with why it cannot hear it."""
     if session.get(Agent, agent_id) is None:
         raise HTTPException(404, "agent not found")
     if not body.words.strip():
@@ -198,7 +206,7 @@ async def tell_agent(
 
 @router.post("/agents/{agent_id}/stop", status_code=204, dependencies=[Depends(require_own_origin)])
 async def stop_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """D3 (0.1.11): the user's Stop on one agent at work, from its box on the app's own page:
+    """The user's Stop on one agent at work, from its box on the app's own page:
     it alone stops, its work so far kept for Take in; 409 with why it is not one to stop so
     (async: its task is cancelled on the event loop)."""
     if session.get(Agent, agent_id) is None:
@@ -218,7 +226,8 @@ async def correct_summary(
     """The user corrects an agent's working state, from the app's own page: what its model
     is told of its earlier work. Its model is sent their words from its next step on, and
     a later turn's lead goes on from them; what is on record is not changed. No longer
-    than a quarter of its window (as a summary is written), and never 40 000 characters."""
+    than a quarter of its window (as a summary is written), and never more than 40 000
+    characters (422 past it)."""
     agent = session.get(Agent, agent_id)
     if agent is None:
         raise HTTPException(404, "agent not found")
@@ -258,6 +267,7 @@ async def correct_summary(
 
 @router.get("/compaction", response_model=Compaction)
 def compaction(session: Session = Depends(get_session)):
+    """The % of its window past which an agent KOLONİ compacts is summarised."""
     return {"compact_at": compact_at(session)}
 
 
@@ -277,12 +287,13 @@ def set_compaction(body: Compaction, session: Session = Depends(get_session)):
 
 @router.get("/steps", response_model=StepLimit)
 def steps(request: Request, session: Session = Depends(get_session)):
+    """The most steps one agent takes on a job: the user's setting, else the configured default."""
     return {"max_steps": app_steps(session, request.app.state.settings.max_steps)}
 
 
 @router.put("/steps", response_model=StepLimit, dependencies=[Depends(require_own_origin)])
 def set_steps(body: StepLimit, session: Session = Depends(get_session)):
-    """B-398: the most steps one agent takes on a job, in every project - the user's to say."""
+    """The most steps one agent takes on a job, in every project - the user's to say."""
     row = session.get(Flag, STEPS_FLAG)
     if row is None:
         session.add(Flag(name=STEPS_FLAG, value=str(body.max_steps)))
@@ -294,13 +305,14 @@ def set_steps(body: StepLimit, session: Session = Depends(get_session)):
 
 @router.get("/unattended", response_model=Unattended)
 def unattended_limits(session: Session = Depends(get_session)):
+    """How long a turn nobody watches may stand still, and how long such a turn works at most."""
     stuck, hours = away.unattended(session)
     return {"stuck_minutes": stuck, "turn_hours": hours}
 
 
 @router.put("/unattended", response_model=Unattended, dependencies=[Depends(require_own_origin)])
 def set_unattended(body: Unattended, session: Session = Depends(get_session)):
-    """B-413: how long a turn nobody watches may go with nothing moving, and how long a night's
+    """How long a turn nobody watches may go with nothing moving, and how long a night's
     job or a To-do task's turn works at most (null: no ceiling) - the user's to say."""
     if body.stuck_minutes is not None:
         session.merge(Flag(name=away.STUCK_FLAG, value=str(body.stuck_minutes)))
@@ -312,13 +324,14 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
 
 @router.get("/test-load", response_model=TestLoad)
 def read_test_load(session: Session = Depends(get_session)):
+    """How many of KOLONİ's own test runs go at once, and how many test processes each may start."""
     runs, workers = proof.load_of(session)
     return {"runs_at_once": runs, "workers": workers}
 
 
 @router.put("/test-load", response_model=TestLoad, dependencies=[Depends(require_own_origin)])
 def set_test_load(body: TestLoad, session: Session = Depends(get_session)):
-    """Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+    """How many of KOLONİ's own test runs go at once, and how many test
     processes each may start - the user's to say (the machine's load). A run already going keeps
     what it had."""
     if body.runs_at_once is not None:
@@ -331,6 +344,7 @@ def set_test_load(body: TestLoad, session: Session = Depends(get_session)):
 
 @router.get("/experimental-clis", response_model=ExperimentalClis)
 def experimental_clis(session: Session = Depends(get_session)):
+    """Whether experimental features are shown."""
     return {"show": session.get(Flag, EXPERIMENTAL_FLAG) is not None}
 
 
@@ -340,8 +354,8 @@ def experimental_clis(session: Session = Depends(get_session)):
     dependencies=[Depends(require_own_origin)],
 )
 def set_experimental_clis(body: ExperimentalClis, session: Session = Depends(get_session)):
-    """Show experimental features (Settings › How agents work; 0.1.8's Show experimental CLIs)
-    - the user's, from the app's own page."""
+    """Show experimental features (Settings › How agents work) - the user's, from the app's
+    own page."""
     session.execute(delete(Flag).where(Flag.name == EXPERIMENTAL_FLAG))
     if body.show:
         session.add(Flag(name=EXPERIMENTAL_FLAG, value="1"))
@@ -351,12 +365,13 @@ def set_experimental_clis(body: ExperimentalClis, session: Session = Depends(get
 
 @router.get("/answer-in", response_model=AnswerLanguage)
 def answer_in(session: Session = Depends(get_session)):
+    """The language every agent writes in; null is Auto."""
     return {"answer_in": kept.answer_in(session)}
 
 
 @router.put("/answer-in", response_model=AnswerLanguage, dependencies=[Depends(require_own_origin)])
 def set_answer_in(body: AnswerLanguage, session: Session = Depends(get_session)):
-    """K-cevap-dili: the language every agent writes in, in every project; null is Auto. From
+    """The language every agent writes in, in every project; null is Auto. From
     the app's own page only: it goes into every agent's brief."""
     session.execute(delete(Flag).where(Flag.name == kept.ANSWER_IN))
     if body.answer_in:
@@ -443,6 +458,7 @@ async def approve_call(
     body: ToolCallDecision | None = None,
     session: Session = Depends(get_session),
 ):
+    """Approve a tool call that waits on the user (new role, outside path, skill)."""
     return await _decide_role(call_id, body.scope if body else "approve", request, session)
 
 
@@ -452,6 +468,7 @@ async def approve_call(
     dependencies=[Depends(require_own_origin)],
 )
 async def reject_call(call_id: str, request: Request, session: Session = Depends(get_session)):
+    """Reject a tool call that waits on the user."""
     return await _decide_role(call_id, "reject", request, session)
 
 
@@ -463,7 +480,7 @@ async def reject_call(call_id: str, request: Request, session: Session = Depends
 async def give_secret(
     call_id: str, body: SecretIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's word on an agent's ask for a secret (slice 91), from the app's own page:
+    """The user's word on an agent's ask for a secret, from the app's own page:
     its value - kept in memory for that turn's commands, never on record - or null for no.
     The answer is the call, which says only given or denied."""
     call = session.get(ToolCall, call_id)

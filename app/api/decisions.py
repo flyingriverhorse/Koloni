@@ -1,6 +1,6 @@
-"""The decision log (karar defteri) of a project, for Today's Decisions: read only - there is no
+"""The decision log of a project, for Today's Decisions: read only - there is no
 way here to add, change or delete one of its rows (the Orchestrator's note_decision only adds one
-of its own). The user's OK and Change on a decision it noted (0.1.11) are theirs alone, from the
+of its own). The user's OK and Change on a decision it noted are theirs alone, from the
 app's own page."""
 
 from datetime import datetime
@@ -69,10 +69,13 @@ JOB_CHAT = "it was decided in a job's chat while you were away: write your chang
 
 
 class NotedChangeIn(BaseModel):
+    """The user's own words for a decision they change (1 to 1000 characters)."""
+
     words: str = Field(min_length=1, max_length=1000)
 
 
 def _noted(session: Session, decision_id: str) -> tuple[NotedDecision, Run]:
+    """The noted decision and the turn it was noted in, or 404."""
     row = session.get(NotedDecision, decision_id)
     if row is None:
         raise HTTPException(404, "the Orchestrator noted no decision by that id")

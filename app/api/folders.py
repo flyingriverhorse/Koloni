@@ -1,5 +1,5 @@
-"""The places KOLONİ never opens, said with why (slice 75), and the folder picker's listing
-(slice 86a). The folders a chat also works in are its own (slice 86b)."""
+"""The places KOLONİ never opens, said with why, and the folder picker's listing.
+The folders a chat also works in are its own."""
 
 import os
 import stat
@@ -21,6 +21,7 @@ _HIDDEN = stat.FILE_ATTRIBUTE_HIDDEN | stat.FILE_ATTRIBUTE_SYSTEM
 @router.get("", response_model=FoldersOut)
 def folders():
     # (A place by its name and by where it leads: the same one is said once.)
+    """The places KOLONİ never opens, each with why; one place is said once."""
     never = dict(_never_places())
     return FoldersOut(never=[{"path": str(place), "why": why} for place, why in never.items()])
 
@@ -56,6 +57,7 @@ def _entry(child: Path, attributes: int, link: bool) -> dict:
 
 
 def _shortcuts() -> list[dict]:
+    """The picker's shortcuts: home, Desktop and Documents where they exist, and the drives."""
     home = Path.home()
     # shortcut: Desktop and Documents as folders of home; one Windows moved elsewhere (OneDrive)
     # is not found - read the known folders from the shell if that is missed.

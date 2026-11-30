@@ -1,4 +1,4 @@
-"""The order in which each tier's models are tried (slice 81a): the user's, set on the Models
+"""The order in which each tier's models are tried: the user's, set on the Models
 page. The tier itself is set on the provider; each tiered model keeps its place as `order`
 in its provider's list (app.api.providers._guide)."""
 
@@ -47,6 +47,7 @@ def tiers(providers: list[Provider]) -> dict[str, list[dict]]:
 
 @router.get("", response_model=TiersOut)
 def get_tiers(session: Session = Depends(get_session)):
+    """Each tier's models in the user's order."""
     return tiers(list_providers(session))
 
 
