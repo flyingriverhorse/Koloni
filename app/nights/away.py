@@ -244,11 +244,12 @@ def go(
     base: dict | None = None,
 ) -> AwayRun:
     """The user's Go away from chat `conversation` - the only start: the tasks ticked (`given`
-    task_ids, in its order; a proposed one is approved and held for Away), the places kept out
-    and the limits; how its jobs work on the project (`mode`, `away_branch.mode_of`: in a copy, on
-    a branch, and pushed in the morning), and why not on a branch; on a branch, what each job's push
-    is compared with (`base`: the repository as it is now). The chat's turn finishes first
-    (`go_on`); the cards waiting are decided now (`AgentRunner.away_now`)."""
+    task_ids, in its order; a proposed one is approved and held for Away), the places kept out,
+    the limits and their word for tonight (`word`, stripped; "": none); how its jobs work on the
+    project (`mode`, `away_branch.mode_of`: in a copy, on a branch, and pushed in the morning),
+    and why not on a branch; on a branch, what each job's push is compared with (`base`: the
+    repository as it is now). The chat's turn finishes first (`go_on`); the cards waiting are
+    decided now (`AgentRunner.away_now`)."""
     project_id = conversation.project_id
     if project_id is None:
         raise Refused("a chat with no folder has nothing to work on while you're away")
@@ -285,6 +286,7 @@ def go(
         started_at=now(),
         money=most_money(session, money),
         spent_before=spend(session, alive)["spent"],
+        word=(given.get("word") or "").strip() or None,
     )
     session.add(night)
     session.flush()
@@ -1403,6 +1405,7 @@ def report(session: Session, away: AwayRun) -> dict:
         "decided": decided(session, away),
         "job_minutes": (None if (hours := unattended(session)[1]) is None else hours * 60),
         "on_plan": on_plan(session, away),
+        "word": away.word,
     }
 
 
