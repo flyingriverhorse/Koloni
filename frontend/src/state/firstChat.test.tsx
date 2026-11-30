@@ -139,30 +139,46 @@ test('Send pressed while this chat’s level is being set, another chat opened b
   expect(useApp.getState().drafts.A).toBe('do it')
 })
 
-test('Send pressed while the first chat is being made, another chat opened before it is ready: nothing is sent there, nor anywhere, and nothing is changed in it', async () => {
+test('Send pressed while the first chat is being made, another chat opened before it is open: nothing is sent there, nor anywhere, and nothing is changed in it', async () => {
   chatAt('B', 'full_auto')
   const made1 = held()
-  const listed = held()
+  const opened = held()
   hold = request =>
     request === 'POST /api/conversations'
       ? made1.answer
-      : request === 'GET /api/conversations'
-        ? listed.answer
+      : request === 'GET /api/conversations/c2'
+        ? opened.answer
         : undefined
   render(<ChatPanel />)
   await pickLevel('ask')
   await write('do it')
   made1.go(201)
-  // (the chat made and opened, the list of chats not read yet: the user opens B)
-  await waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('c2'))
+  // (the chat made, not open yet: the user opens B, and then it answers)
+  await waitFor(() => expect(asked.map(([request]) => request)).toContain('GET /api/conversations/c2'))
   await open('B')
-  listed.go(200)
+  opened.go(200)
   await settled()
   expect(posted).toEqual([])
   expect(screen.getByText(/^Not sent: another chat was opened/)).toBeVisible()
   expect(patched()).toEqual([])
   expect(made()).toHaveLength(1)
   expect(useApp.getState().drafts['new in p']).toBe('do it')
+})
+
+test('Send pressed while the first chat is being made, another chat opened before the server answers: nothing goes to that other chat', async () => {
+  chatAt('B', 'full_auto')
+  const made1 = held()
+  hold = request => (request === 'POST /api/conversations' ? made1.answer : undefined)
+  render(<ChatPanel />)
+  await pickLevel('ask')
+  await write('do it')
+  await open('B')
+  made1.go(201)
+  await settled()
+  // (the chat made is opened when the server answers, as any new chat is: the message goes there, at its level)
+  expect(posted).toEqual([{ chat: 'c2', content: 'do it', level: 'ask' }])
+  expect(made()).toHaveLength(1)
+  expect(patched()).toEqual([])
 })
 
 // I2: never into a chat at a level above the one the box showed - and I3: no chat left over.
@@ -202,12 +218,16 @@ test('the first chat cannot be made: no message, the words stay, the box says wh
   await pickLevel('ask')
   await write('do it')
   made1.go(500)
-  await settled()
+  // (the pick's failure and the message's are both said over the box, whichever last: each names the server's why)
+  const send = screen.getByRole('button', { name: 'Send' })
+  await waitFor(() => {
+    expect(send).toBeEnabled()
+    expect(screen.getByText(/POST \/api\/conversations failed/)).toBeVisible()
+  })
   expect(posted).toEqual([])
-  expect(screen.getByText(/^Not sent: the chat could not be started/)).toBeVisible()
   expect(screen.getByLabelText('Message')).toHaveValue('do it')
   expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await userEvent.click(send)
   await waitFor(() => expect(posted).toEqual([{ chat: 'c1', content: 'do it', level: 'full_auto' }]))
   expect(made()).toEqual([
     { project_id: 'p', permission_mode: 'ask' },
@@ -227,6 +247,27 @@ test('two levels picked quickly before the first chat (Ask, then Auto-edit), the
   expect(made()).toEqual([{ project_id: 'p', permission_mode: 'ask' }])
   expect(patched()).toEqual([['PATCH /api/conversations/c1', { permission_mode: 'auto_edit' }]])
   expect(chats.size).toBe(1)
+})
+
+test('Full auto then Ask picked while the first chat is being made, Send once it is open (its list of chats not read yet): the message goes at Ask', async () => {
+  settings = { ...appSettings, new_chat_mode: 'ask' }
+  useSettings.setState({ settings })
+  const made1 = held()
+  hold = request =>
+    request === 'POST /api/conversations'
+      ? made1.answer
+      : request === 'GET /api/conversations'
+        ? new Promise<number>(() => {}) // (a list read that never answers holds nothing back)
+        : undefined
+  render(<ChatPanel />)
+  await pickLevel('full_auto')
+  await pickLevel('ask')
+  made1.go(201)
+  await waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('c1'))
+  await write('do it')
+  await waitFor(() => expect(posted).toEqual([{ chat: 'c1', content: 'do it', level: 'ask' }]))
+  expect(made()).toEqual([{ project_id: 'p', permission_mode: 'full_auto' }])
+  expect(patched()).toEqual([['PATCH /api/conversations/c1', { permission_mode: 'ask' }]])
 })
 
 test('a level, Plan first and a model picked before the first chat, then Send: one chat with all three, the message in it', async () => {

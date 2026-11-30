@@ -14,15 +14,17 @@ import { useApp } from './store'
 
 /** A pick's request not answered yet, by its chat's id: the next pick there, and a message, go after it. */
 const asked = new Map<string, Promise<unknown>>()
-/** The chat being made for the box, and the level it is made at (null: Settings', which the box did not show). */
-let making: { id: Promise<string>; level: NewChat['permission_mode'] } | null = null
+/** The chat being made for the box: its id once the server made it, then once it is open; the level it is made at
+ *  (null: Settings', which the box did not show). */
+let making: { id: Promise<string>; opened: Promise<string>; level: NewChat['permission_mode'] } | null = null
 
 export function forgetFirstChat() {
   asked.clear()
   making = null
 }
 
-/** A pick in the box: set on the chat open, or the one being made, by its id; with neither, the chat is made with it. */
+/** A pick in the box: set on the chat open, or the one being made, by its id; with neither, the chat is made with it.
+ *  (One on the chat being made is asked for as soon as the server has made it - before it is open.) */
 export function pick(picked: NewChat): Promise<Conversation | void> {
   const open = useApp.getState().conv?.conversation.id
   if (open) return set(open, picked)
@@ -39,19 +41,25 @@ function set(id: string, picked: NewChat): Promise<Conversation> {
   return saved
 }
 
-/** The chat made for the box: with what was picked, at the level the box shows where no level was. */
+/** The chat made for the box, then opened: with what was picked, at the level the box shows where no level was. (Not
+ *  `newConversation`: its list read is waited for by nothing here, and a pick goes once the chat is made.) */
 function make(picked: NewChat = {}): Promise<string> {
   const level = picked.permission_mode ?? useSettings.getState().settings?.new_chat_mode ?? null
-  const id = useApp.getState().newConversation(undefined, { ...picked, ...(level && { permission_mode: level }) })
-  const now = (making = { id, level })
+  const body = { project_id: useApp.getState().projectId, ...picked, ...(level && { permission_mode: level }) }
+  const id = api.post<Conversation>('/conversations', body).then(made => made.id)
+  const opened = id.then(async made => {
+    await useApp.getState().openConversation(made) // (it reads the list of chats again, for one not in it)
+    return made
+  })
+  const now = (making = { id, opened, level })
   const done = () => void (making === now && (making = null))
-  id.then(done, done)
-  return id
+  opened.then(done, done)
+  return opened
 }
 
 /** The chat a file added in the box goes to: the one open, else the one being made, else one made now. */
 export const boxChat = (): Promise<string> =>
-  Promise.resolve(useApp.getState().conv?.conversation.id ?? making?.id ?? make())
+  Promise.resolve(useApp.getState().conv?.conversation.id ?? making?.opened ?? make())
 
 /**
  * The chat a message (or a comparison) sent now goes to - `to`, else the one open, else the one being made, else one
@@ -63,7 +71,7 @@ export async function chatFor(to?: string): Promise<string> {
   const open = to ?? useApp.getState().conv?.conversation.id
   const joined = making
   if (!open && !(joined ? joined.level : useSettings.getState().settings)) await unknown()
-  const id = open ?? (await (joined?.id ?? make()).catch(notStarted))
+  const id = open ?? (await (joined?.opened ?? make()).catch(notStarted))
   await asked.get(id)?.catch((err: unknown) => {
     throw new Error(
       `Not sent: what you picked under the message box could not be set (${errorText(err)}). ` +
