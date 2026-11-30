@@ -369,7 +369,9 @@ def _read_one(
     root: Path | None = None,
 ) -> None:
     """Read one workflow file's steps into `runs` (the lines kept, each line and folder once, at
-    most MOST_RUNS) and `said` (what is left out, and why)."""
+    most MOST_RUNS) and `said` (what is left out, and why). A step with a line that is no lint,
+    typecheck or test, where nothing else rules it out, is left out unsaid; so is every step once
+    MOST_RUNS lines are kept."""
     try:
         parsed = yaml.load(data.decode("utf-8"), Loader=NoAliases)  # noqa: S506 (SafeLoader's)
     except Alias:
@@ -416,7 +418,8 @@ def found(root: Path) -> Found:
     """The lint / typecheck / test lines of the project's workflows - each step whose every line
     is one, in its working directory (`defaults.run`'s where the step names none), once across
     jobs and the matrix, at most MOST_RUNS; what was left out and why (an e2e step, an expression
-    or secret, an install, another shell, a line not plain, a file not read); and the
+    or secret, an install, another shell, a line not plain, a file not read; a step with a
+    line that is none of those, or any step past MOST_RUNS, is left out unsaid); and the
     fingerprint of the very bytes read. `uses:` steps run no line of theirs."""
     files = list(_files(root))
     runs: list[CiRun] = []

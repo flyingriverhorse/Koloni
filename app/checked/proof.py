@@ -118,7 +118,7 @@ class TestRun(NamedTuple):
     """A test command, the folder it runs in (project-relative POSIX, "." the root), and whose it
     is. The user's own (`yours`): their command on the map, or a CI line they approved (`ci`). Else
     one kept with the project (`Project.tests_found`; KOLONİ guesses none), on a card below Full
-    auto: the Orchestrator's (`named`), or one an earlier KOLONİ kept."""
+    auto: the Orchestrator's (`named`), or one an earlier version of KOLONİ found itself."""
 
     command: str
     cwd: str
@@ -990,14 +990,14 @@ def recipe_checks(session: Session, run: Run | None) -> list[tuple[dict | None, 
 
 
 def checks_of(session: Session, conversation: Conversation, run: Run | None = None) -> Checks:
-    """What the end gate checks in this turn: Settings' After a change (Test and review: the tests,
-    the review and each kind its Check by kind of work leaves on; Tests only: the tests; Nothing /
-    off for the chat: nothing) and Fix rounds; or, in a recipe's turn whose Checks step is set for
-    the recipe, what it sets (never the chat's switch), where the user picked the recipe. One the
-    Orchestrator picked only adds to Settings'. Two recipes in one turn: what either checks, the
-    more rounds of the two.
+    """What the end gate checks in this turn: the After a change in force (`after_change_of`:
+    Settings', or the chat's switch; Test and review: the tests, the review and each kind its Check
+    by kind of work leaves on; Tests only: the tests; Nothing / off: nothing) and Settings' Fix
+    rounds; or, in a recipe's turn whose Checks step is set for the recipe, what it sets (never the
+    chat's switch), where the user picked the recipe. One the Orchestrator picked only adds to
+    Settings'. Two recipes in one turn: what either checks, the more rounds of the two.
     shortcut: a turn's recipe is known once it has started - the words its agents get before that
-    (`_checks_told`) follow Settings; tell them again if a recipe's own is missed."""
+    (`_checks_told`) follow `after_change_of`; tell them again if a recipe's own is missed."""
     setting = after_change_of(session, conversation, run)
     own = app_settings(session)
     rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})

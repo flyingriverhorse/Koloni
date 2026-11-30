@@ -397,9 +397,9 @@ def planted(work: Path, project: Path, run: Run, written: Iterable[str]) -> str 
     `node_modules` and `.venv` are links into the project, so both are its places); or a file the
     turn wrote (`written`, from the root) is that program, or in the folder it is installed in or a
     `node_modules` above it (`wrote_program`): a program planted by the turn, whatever case its
-    folder was written in (Windows' and macOS's file systems ignore it) and through any link; or a
-    `node.cmd`, a `python.exe` (a name a shim runs bare) is in the folder it runs in. By real paths,
-    casefolded on every system. A program on PATH (ruff's) is no file of the project's.
+    folder was written in (Windows' and macOS's file systems ignore it) and through any link; or the
+    turn wrote a `node.cmd`, a `python.exe` (a name a shim runs bare) in the folder it runs in. By
+    real paths, casefolded on every system. A program on PATH (ruff's) is no file of the project's.
     shortcut: what the turn wrote on record only - a file a command made unrecorded is not seen;
     `proof.unrecorded` says a turn had such a command."""
     written = list(written)

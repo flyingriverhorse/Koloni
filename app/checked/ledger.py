@@ -1096,9 +1096,10 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> dict[s
     """The project's test lines a check of this run must run one of (R3), each with whether its exit
     code is enough.
     They are the one list's lines that are the project's own (`proof.test_runs`, "own": the user's
-    map commands beside the CI's), each as one spaced line. The user's own and one an earlier KOLONİ
-    kept, yes; one the Orchestrator named, no, only what it counted (`_ran_tests`); a line that is
-    both is the user's (exit code enough). A CI line only where it is a test tool's (`test_line`).
+    map commands beside the CI's), each as one spaced line. The user's own and one an earlier
+    version of KOLONİ found itself, yes; one the Orchestrator named, no, only what it counted
+    (`_ran_tests`); a line that is both is the user's (exit code enough). A CI line only where it is
+    a test tool's (`test_line`).
     None where there is no such line, or where the run changed only documents, diagrams, data or
     slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
     from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
