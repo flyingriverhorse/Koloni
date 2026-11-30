@@ -252,8 +252,10 @@ async def do_in_chat(
 
 @router.get("/projects/{project_id}/backlog", response_model=list[BacklogTaskOut])
 async def read_backlog(project_id: str, session: Session = Depends(get_session)):
-    """The project's tasks in order, each with whether it is in no chat's queue (`not_in`),
-    whether it waits for another task (`waiting`) and its story's fields."""
+    """The project's tasks in order, each with `not_in` (a task in review whose chat holds work
+    not in the project yet: changes waiting for Take in, or a kept working copy), `waiting` (a
+    task being done whose turn waits for the user's word now) and its story's fields; 404 for an
+    unknown project."""
     tasks = backlog.ordered(session, _project(session, project_id).id)
     left, waits = backlog.not_in(session, tasks), backlog.waiting(session, tasks)
     told = stories.told(session, project_id)
@@ -278,7 +280,8 @@ async def read_backlog(project_id: str, session: Session = Depends(get_session))
 async def add_task(
     project_id: str, body: BacklogTaskIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Add a task of the user's own; 422 without a title or with a story of another project."""
+    """Add a task of the user's own; 422 for an empty title or a story of another project;
+    404 for an unknown project."""
     fields = body.model_dump()
     fields["title"] = fields["title"].strip()
     if not fields["title"]:
@@ -335,7 +338,7 @@ async def change_task(
 
 @router.delete("/backlog/{task_id}", status_code=204, dependencies=OWN)
 async def delete_task(task_id: str, request: Request, session: Session = Depends(get_session)):
-    """Delete a task; a proposal or to-do task that was never worked on counts as turned down."""
+    """Delete a task; a Scout's proposal that was never worked on counts as turned down."""
     task = _task(session, task_id)
     earlier.unindex_task(session, task.id)
     proposal = task.status == "proposed"

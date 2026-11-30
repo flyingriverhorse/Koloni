@@ -234,7 +234,8 @@ export interface paths {
         /**
          * Tell Agent
          * @description The user's own word to an agent while it works, from its window on the app's own page:
-         *     into its CLI's turn, or its next step; 409 with why it cannot hear it.
+         *     into its CLI's turn, or its next step. 404 for an unknown agent, 422 for an empty word, 409
+         *     with why it cannot hear it.
          */
         post: operations["tell_agent_api_agents__agent_id__tell_post"];
         delete?: never;
@@ -534,7 +535,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Task
-         * @description Delete a task; a proposal or to-do task that was never worked on counts as turned down.
+         * @description Delete a task; a Scout's proposal that was never worked on counts as turned down.
          */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
@@ -1246,9 +1247,11 @@ export interface paths {
         /**
          * Patch Conversation
          * @description Change a chat's title, folder, permission level, settings, archived mark or model.
-         *     Raising the permission level, and every setting that widens what agents may do unasked, needs
-         *     the app's own page; lowering the level while an agent works with its own tools is 409; a
-         *     raised level waits (409) while a turn started from no page of the app is open.
+         *     From a request that does not say it is from the app's own page only the title, a lower
+         *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
+         *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
+         *     own tools; a raised level is 409 while what a message from no page of the app started is
+         *     open (its turn, the plan it wrote, or that plan's work).
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
@@ -1378,9 +1381,10 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description The user's own, from the app's page: two models are set to work on their message.
-         *     422 for a side that cannot be one, 409 for a chat with no folder or over the month's budget
-         *     (unless the request says `over_budget`).
+         * @description The user's own, from the app's page: two models are set to work on their message. 422
+         *     for an empty message or a side that cannot be one; 409 where the chat is above the level the
+         *     box showed, for a chat with no folder, or where KOLONİ is over its monthly budget or a side's
+         *     provider over its limit (unless the request says `over_budget`).
          */
         post: operations["start_api_conversations__conversation_id__compare_post"];
         delete?: never;
@@ -1424,9 +1428,9 @@ export interface paths {
         put?: never;
         /**
          * Looking
-         * @description Whether the page `client` has the chat on screen now - a notice
-         *     that something waits, or that a background agent ended, is shown only where nobody does. On
-         *     screen, the chat is seen (`seen_at`: not "done · not seen").
+         * @description The page `client` says whether it has the chat on screen now - a notice that something
+         *     waits, or that a background agent ended, is shown only where nobody does. On screen, from a
+         *     page whose stream is open, the chat is seen (`seen_at`: not "done · not seen").
          */
         post: operations["looking_api_conversations__conversation_id__looking_post"];
         delete?: never;
@@ -1447,11 +1451,14 @@ export interface paths {
         /**
          * Post Message
          * @description The user's message: it starts a turn (running, or queued behind one still open), with the
-         *     files added to it. 422 for an empty message or a file that is not one added to this
-         *     conversation's next message; 409 over the budget unless `over_budget` is set (which needs
-         *     the app's own page), or for a level the box did not show. A message from no page of the app
-         *     holds the chat at Ask while its turn is open. With `now` (the app's own page only) it goes
-         *     into the turn at work where one takes it.
+         *     files added to it. A message that does not say it is from the app's own page is 403 in a
+         *     chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
+         *     the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+         *     a file that is not one added to this conversation's next message; 409 where the chat is
+         *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
+         *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
+         *     own page). With `now` (the app's own page only) it goes into the turn at work where one
+         *     takes it.
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -1978,7 +1985,12 @@ export interface paths {
         put?: never;
         /**
          * Learn
-         * @description Learn (again), in the background (202); the page reads how it went (`start_learning`).
+         * @description Learn (again), in the background (202): its sources read and its guide written in the
+         *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
+         *     The page reads how it went. 409 while it learns already, for Project notes, for one that
+         *     reads the web in a project whose Docker has no network, where no model can learn it or its
+         *     model is over its provider's limit, and where KOLONİ is over its monthly budget unless
+         *     `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -2171,13 +2183,14 @@ export interface paths {
         };
         /**
          * List Servers
-         * @description Every connected MCP server, oldest first, as clients see it (`shown`).
+         * @description Every connected MCP server, oldest first: of its variables only the names; one whose
+         *     kept tools cannot be shown comes without them and says why.
          */
         get: operations["list_servers_api_mcp_servers_get"];
         put?: never;
         /**
          * Create Server
-         * @description Connect a server: its name (a letter, then 1 to 16 of a-z, 0-9 and -), its command and
+         * @description Connect a server: its name (1 to 16 of a-z, 0-9 and -, a letter first), its command and
          *     its variables, checked; 409 for a name already taken, 422 for anything refused. Nothing is
          *     started.
          */
@@ -2569,7 +2582,10 @@ export interface paths {
         put?: never;
         /**
          * Create Command
-         * @description Save a command; 422 or 409 where `_check` refuses it.
+         * @description Save a command. 422 for a name that is not 1 to 40 characters without a space or /, the
+         *     message box's own command, an empty text, or an unknown project or role; 409 for a role's
+         *     name or a command of that name already there (a global one is compared with every other, a
+         *     project's with its project's).
          */
         post: operations["create_command_api_own_commands_post"];
         delete?: never;
@@ -2657,7 +2673,8 @@ export interface paths {
         };
         /**
          * Read From Words
-         * @description What the Orchestrator does with a preference the user states: add it at once, or ask.
+         * @description What the Orchestrator does with a preference the user states: add it at once (the
+         *     default), or ask.
          */
         get: operations["read_from_words_api_preferences_from_words_get"];
         /**
@@ -2739,8 +2756,9 @@ export interface paths {
         /**
          * Create Project
          * @description Open an existing folder as a project, one its agents then work in: the user's to open,
-         *     from the app's own page. 422 for a folder that does not exist, a share or device path, or one
-         *     KOLONİ cannot open; a folder already opened answers 200 with its project.
+         *     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
+         *     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
+         *     project.
          */
         post: operations["create_project_api_projects_post"];
         delete?: never;
@@ -2822,9 +2840,10 @@ export interface paths {
         };
         /**
          * Read Night
-         * @description The project's night that runs, else its last one; null: it never had one. With its strip
-         *     on Ready for you (`away_night`): read here alone - every decision of the night is
-         *     built, and a chat's snapshot, on the event loop, reads every night it had.
+         * @description The project's night that runs, else its last one; null: it never had one; 404 for an
+         *     unknown project. Only this answer carries the night's strip on Ready for you
+         *     (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
+         *     the event loop, reads every night the chat had.
          */
         get: operations["read_night_api_projects__project_id__away_get"];
         put?: never;
@@ -2844,14 +2863,17 @@ export interface paths {
         };
         /**
          * Read Backlog
-         * @description The project's tasks in order, each with whether it is in no chat's queue (`not_in`),
-         *     whether it waits for another task (`waiting`) and its story's fields.
+         * @description The project's tasks in order, each with `not_in` (a task in review whose chat holds work
+         *     not in the project yet: changes waiting for Take in, or a kept working copy), `waiting` (a
+         *     task being done whose turn waits for the user's word now) and its story's fields; 404 for an
+         *     unknown project.
          */
         get: operations["read_backlog_api_projects__project_id__backlog_get"];
         put?: never;
         /**
          * Add Task
-         * @description Add a task of the user's own; 422 without a title or with a story of another project.
+         * @description Add a task of the user's own; 422 for an empty title or a story of another project;
+         *     404 for an unknown project.
          */
         post: operations["add_task_api_projects__project_id__backlog_post"];
         delete?: never;
@@ -2981,7 +3003,8 @@ export interface paths {
          * Project Changes
          * @description What git says is changed, for the Changes tab (with `ref`, what that branch changed
          *     since it left the project's branch). null where the project shows no git: the tab lists
-         *     KOLONİ's own record then.
+         *     KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
+         *     and 404 where git refuses.
          */
         get: operations["project_changes_api_projects__project_id__changes_get"];
         put?: never;
@@ -3046,7 +3069,8 @@ export interface paths {
         };
         /**
          * Day
-         * @description A project's day since `since`, counted from the record (`count_day`).
+         * @description A project's day since `since`, counted from the record - no model is asked; 404 for an
+         *     unknown project.
          */
         get: operations["day_api_projects__project_id__day_get"];
         put?: never;
@@ -3070,9 +3094,10 @@ export interface paths {
          * Day Words
          * @description The day said in at most three plain sentences by a model asked once, on the user's
          *     click: the first fast model the Lead may pick, else the Lead's own model in this conversation.
-         *     It is given the day's numbers only. 404 for a conversation of another project; 409 over the
-         *     budget unless `over_budget` is set, or for a model that is not listed; 502 where the model is
-         *     not answering or says nothing (a provider's key is masked in the message).
+         *     It is given the day's numbers only. 404 for an unknown conversation or one of another
+         *     project; 409 where KOLONİ is over its budget or the asked provider over its limit, unless
+         *     `over_budget` is set, or for a model that is not listed; 502 where the model is not answering
+         *     or says nothing (a provider's key is masked in the message).
          */
         post: operations["day_words_api_projects__project_id__day_words_post"];
         delete?: never;
@@ -3156,8 +3181,10 @@ export interface paths {
         /**
          * Save Diagram Picture
          * @description The user's "Save as PNG / SVG" in the Workspace - their own write, no card: the
-         *     picture the viewer drew, beside the diagram, by its name. 404 for a path that is not a
-         *     diagram file; 422 for a picture that is not base64.
+         *     picture the viewer drew, beside the diagram, by its name, over an earlier one. 404 for a path
+         *     that is not a file; 422 for one that is not a diagram, a picture that is not base64 or not
+         *     of its format, one over 20 MB, or a picture whose name is a secret's or a file later turns
+         *     obey.
          */
         post: operations["save_diagram_picture_api_projects__project_id__diagram_picture_post"];
         delete?: never;
@@ -3260,8 +3287,8 @@ export interface paths {
         put?: never;
         /**
          * Git Commit
-         * @description Commit the staged changes as the user. While a turn of the project works or a Take in waits
-         *     it answers `busy` with why and does not commit, unless `anyway`.
+         * @description Commit the staged changes as the user. While a turn of the project is not over, a Take in
+         *     waits or a copy is kept it answers `busy` with why and does not commit, unless `anyway`.
          */
         post: operations["git_commit_api_projects__project_id__git_commit_post"];
         delete?: never;
@@ -3303,8 +3330,8 @@ export interface paths {
          * Git Discard
          * @description Throw changes away. Each file's bytes are on record before it is touched: a discard whose
          *     record was lost could not be brought back. The record stays wherever the file went, whatever
-         *     git said. 409 while a turn of the project works or a Take in waits; files whose bytes could not
-         *     be kept are not discarded unless `for_good` (`not_kept`).
+         *     git said. 409 while a turn of the project is not over, a Take in waits or a copy is kept;
+         *     files whose bytes could not be kept are not discarded unless `for_good` (`not_kept`).
          */
         post: operations["git_discard_api_projects__project_id__git_discard_post"];
         delete?: never;
@@ -3385,7 +3412,7 @@ export interface paths {
         };
         /**
          * Git Log
-         * @description The last `most` commits HEAD holds, read only.
+         * @description The last `most` commits HEAD holds, read only; null where git gives no answer.
          */
         get: operations["git_log_api_projects__project_id__git_log_get"];
         put?: never;
@@ -3408,7 +3435,7 @@ export interface paths {
         /**
          * Git Pull
          * @description Pull (with `rebase` where asked); it moves the files, so it waits at the project's way in
-         *     and is 409 while a turn of the project works.
+         *     and is 409 while a turn of the project is not over, a Take in waits or a copy is kept.
          */
         post: operations["git_pull_api_projects__project_id__git_pull_post"];
         delete?: never;
@@ -3452,7 +3479,9 @@ export interface paths {
         put?: never;
         /**
          * Git Stage
-         * @description Stage paths; answers with the paths it left out (`left_out`).
+         * @description Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
+         *     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
+         *     the paths left out are answered (`left_out`). 422 where git refuses.
          */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
@@ -3490,7 +3519,7 @@ export interface paths {
         };
         /**
          * Git Stashes
-         * @description What is set aside (never leaves the machine).
+         * @description What is set aside (it never leaves the machine); null where git gives no answer.
          */
         get: operations["git_stashes_api_projects__project_id__git_stashes_get"];
         put?: never;
@@ -3640,7 +3669,7 @@ export interface paths {
         put?: never;
         /**
          * Add Goal
-         * @description Add a goal of the user's own; 422 for an empty title.
+         * @description Add a goal of the user's own; 422 for a title nobody can see.
          */
         post: operations["add_goal_api_projects__project_id__goals_post"];
         delete?: never;
@@ -3747,9 +3776,11 @@ export interface paths {
         get?: never;
         /**
          * Set Part Test
-         * @description The user's test command for a part, from the app's own page only: it is to run
-         *     without asking at Full auto, so an agent's request must not set it. Empty: no test. A part
-         *     the map no longer has may still be changed where the user set one for it.
+         * @description The user's test command for a part, from the app's own page only: run to the letter in
+         *     its part's folder, it is asked at no level and Full auto's judge lets it run, so an agent's
+         *     request must not set it. Empty: no test. 422 for a path that is not a part of the map,
+         *     unless the user set a command for it before (a part the map no longer has may still be
+         *     changed).
          */
         put: operations["set_part_test_api_projects__project_id__map_test_put"];
         post?: never;
@@ -3838,8 +3869,10 @@ export interface paths {
         };
         /**
          * Others Instructions
-         * @description Said on the Project page (`project_files.others_instructions`). A walk of the folder that
-         *     may take its 2 s, so it runs in a thread.
+         * @description For the Project page: the agent instruction files of other projects below this one's
+         *     root (never the root's own) - the first `MOST_SHOWN` paths, how many more, and whether a cap
+         *     stopped the walk first. Names only: no file is read, no link followed. The walk may take its
+         *     2 s, so it runs in a thread.
          */
         get: operations["others_instructions_api_projects__project_id__others_instructions_get"];
         put?: never;
@@ -4174,8 +4207,9 @@ export interface paths {
         post?: never;
         /**
          * Delete Provider
-         * @description Delete a provider and everything that pointed at it (conversations, roles); 409 for the
-         *     last provider. Its own sign-in folder goes with it, where it has one.
+         * @description Delete a provider; conversations and roles that chose it go back to no choice, and no
+         *     role picks from it any more. 409 for the last provider. What was read of its plan goes with
+         *     the last provider on that account; its own sign-in folder goes with it, where it has one.
          */
         delete: operations["delete_provider_api_providers__provider_id__delete"];
         options?: never;
@@ -4184,7 +4218,7 @@ export interface paths {
          * Patch Provider
          * @description Change a provider's name, address, key, models, limits, mode, executable or switches.
          *     The user's, from the app's own page. 422 for anything refused, and for switching on a kind
-         *     KOLONİ no longer runs.
+         *     KOLONİ no longer runs; 409 for a name already taken.
          */
         patch: operations["patch_provider_api_providers__provider_id__patch"];
         trace?: never;
@@ -4426,8 +4460,9 @@ export interface paths {
         /**
          * Answer
          * @description The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
-         *     options as written and nothing else (422); 404 for an unknown question, 422 for an empty answer,
-         *     409 where the question is no longer waiting for an answer.
+         *     options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
+         *     takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
+         *     the question is no longer waiting for an answer.
          */
         post: operations["answer_api_questions__question_id__answer_post"];
         delete?: never;
@@ -4558,7 +4593,8 @@ export interface paths {
         get?: never;
         /**
          * Change Recipe
-         * @description Change a saved recipe; 409 for a ready one (save a copy) or a name already taken.
+         * @description Change a saved recipe; 409 for a ready one (save a copy) or a name already taken; 422
+         *     where it cannot run.
          */
         put: operations["change_recipe_api_recipes__recipe_id__put"];
         post?: never;
@@ -4607,7 +4643,8 @@ export interface paths {
         put?: never;
         /**
          * Create Role
-         * @description Add a role of the user's own, from the app's own page.
+         * @description Add a role of the user's own, from the app's own page. 409 for a name already taken;
+         *     422 for anything refused.
          */
         post: operations["create_role_api_roles_post"];
         delete?: never;
@@ -4625,9 +4662,9 @@ export interface paths {
         };
         /**
          * Activity
-         * @description What the Agents page draws from the record, by role name: each role's latest agent that
-         *     was opened (`last`; not one proposed or turned down) and how many of its agents are at
-         *     work now (`running`).
+         * @description What the Agents page draws from the record, by role name: the provider, model and tier
+         *     of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
+         *     many of its agents are at work now (`running`).
          */
         get: operations["activity_api_roles_activity_get"];
         put?: never;
@@ -5147,7 +5184,8 @@ export interface paths {
         head?: never;
         /**
          * Patch Skill
-         * @description Give a skill's scripts leave to run unasked, or switch it on or off.
+         * @description Give a skill's scripts leave to run unasked, or take it back, or switch the skill on or
+         *     off.
          */
         patch: operations["patch_skill_api_skills__skill_id__patch"];
         trace?: never;
@@ -5218,9 +5256,11 @@ export interface paths {
         /**
          * Change Story
          * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
-         *     reopen it. A story is closed once each of its tasks is done (409); where its work waits on a
-         *     git branch, closing it starts a turn in its chat that merges the branch or opens a pull
-         *     request, and the story is done once that went in.
+         *     reopen it. 422 for a title nobody can see or one another story of the project has, or
+         *     another project's goal. A story is closed only once each of its tasks is done (409); where
+         *     its work waits on a git branch, closing it starts a turn in that branch's chat that merges
+         *     the branch or opens a pull request (409 while that chat is at work), and the story is done
+         *     once that went in.
          */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
@@ -5269,8 +5309,9 @@ export interface paths {
         head?: never;
         /**
          * Change Team
-         * @description Rename a team (its lead is renamed with it), switch its lead, or set its default recipe
-         *     (null takes it away; 422 for a recipe that is not one of KOLONİ's).
+         * @description Rename a team (its lead is renamed with it; 409 for a name already taken), switch its
+         *     lead on or off (`lead_on`), set whether its lead may pick (`lead_may_pick`), or set its default
+         *     recipe (null takes it away; 422 for a recipe that is not one of KOLONİ's).
          */
         patch: operations["change_team_api_teams__team_id__patch"];
         trace?: never;
@@ -5338,7 +5379,8 @@ export interface paths {
         head?: never;
         /**
          * Change Stage
-         * @description Rename a stage, or set whether its roles work together.
+         * @description Rename a stage, or set whether its roles work at once, side by side, or one after
+         *     another.
          */
         patch: operations["change_stage_api_teams__team_id__stages__stage_id__patch"];
         trace?: never;
@@ -5516,7 +5558,8 @@ export interface paths {
          *     (`OwnRequest`) is counted like one more agent, under the provider and model that were
          *     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
          *     in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
-         *     Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat.
+         *     Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat; 422
+         *     for a `since` or `until` out of range.
          */
         get: operations["usage_api_usage_get"];
         put?: never;
@@ -7670,9 +7713,9 @@ export interface components {
         };
         /**
          * DecideIn
-         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer).
-         *     `seen` and `tip` are the notes a push's first Run answered with 409 that the user saw, and
-         *     the commit its row showed, sent back with its second Run.
+         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
+         *     push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
+         *     the notes its first Run answered with 409, which the user saw, sent with its second Run.
          */
         DecideIn: {
             /** Answer */

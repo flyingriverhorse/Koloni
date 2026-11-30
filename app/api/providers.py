@@ -187,8 +187,9 @@ def _nearby(url: str) -> bool:
 
 
 def _address(kind: str, base_url: str | None) -> str | None:
-    """A provider's address for its kind, checked (422 for a missing or malformed one); None
-    where the kind has none or runs on the user's own sign-in."""
+    """A provider's address for its kind, checked: 422 for a missing one, one not http(s), or a
+    model server's that is not on this machine or the local network by its IP; None where the
+    kind has none or runs on the user's own sign-in."""
     if kind not in (*SERVED, *SERVER_CLIS):
         return None
     url = (_text(base_url) or (ANTHROPIC_URL if kind == "anthropic" else "")).rstrip("/")
@@ -578,7 +579,7 @@ async def patch_provider(
 ):
     """Change a provider's name, address, key, models, limits, mode, executable or switches.
     The user's, from the app's own page. 422 for anything refused, and for switching on a kind
-    KOLONİ no longer runs."""
+    KOLONİ no longer runs; 409 for a name already taken."""
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
@@ -618,8 +619,9 @@ async def patch_provider(
 
 @router.delete("/{provider_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 def delete_provider(provider_id: str, request: Request, session: Session = Depends(get_session)):
-    """Delete a provider and everything that pointed at it (conversations, roles); 409 for the
-    last provider. Its own sign-in folder goes with it, where it has one."""
+    """Delete a provider; conversations and roles that chose it go back to no choice, and no
+    role picks from it any more. 409 for the last provider. What was read of its plan goes with
+    the last provider on that account; its own sign-in folder goes with it, where it has one."""
     provider = _provider(session, provider_id)
     providers = list_providers(session)
     if len(providers) == 1:

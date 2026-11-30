@@ -99,7 +99,10 @@ def list_commands(project_id: str | None = None, session: Session = Depends(get_
 @router.post("", response_model=OwnCommandOut, status_code=201, dependencies=OWN)
 def create_command(body: OwnCommandIn, session: Session = Depends(get_session)):
     # An id before the check, which leaves the command itself out.
-    """Save a command; 422 or 409 where `_check` refuses it."""
+    """Save a command. 422 for a name that is not 1 to 40 characters without a space or /, the
+    message box's own command, an empty text, or an unknown project or role; 409 for a role's
+    name or a command of that name already there (a global one is compared with every other, a
+    project's with its project's)."""
     command = OwnCommand(id=new_id(), **body.model_dump())
     _check(session, command)
     session.add(command)

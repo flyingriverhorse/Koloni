@@ -138,7 +138,8 @@ def _env(env: dict[str, str]) -> dict[str, str]:
 
 @router.get("", response_model=list[McpServerOut])
 def list_servers(session: Session = Depends(get_session)):
-    """Every connected MCP server, oldest first, as clients see it (`shown`)."""
+    """Every connected MCP server, oldest first: of its variables only the names; one whose
+    kept tools cannot be shown comes without them and says why."""
     servers = session.scalars(
         select(McpServer).order_by(McpServer.created_at, literal_column("mcp_servers.rowid"))
     )
@@ -147,7 +148,7 @@ def list_servers(session: Session = Depends(get_session)):
 
 @router.post("", response_model=McpServerOut, status_code=201, dependencies=OWN)
 def create_server(body: McpServerIn, session: Session = Depends(get_session)):
-    """Connect a server: its name (a letter, then 1 to 16 of a-z, 0-9 and -), its command and
+    """Connect a server: its name (1 to 16 of a-z, 0-9 and -, a letter first), its command and
     its variables, checked; 409 for a name already taken, 422 for anything refused. Nothing is
     started."""
     if not mcp_client.NAME.fullmatch(body.name):

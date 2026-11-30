@@ -115,7 +115,8 @@ def delete_skill(skill_id: str, request: Request, session: Session = Depends(get
 
 @router.patch("/{skill_id}", response_model=SkillOut, dependencies=OWN)
 def patch_skill(skill_id: str, body: SkillPatch, session: Session = Depends(get_session)):
-    """Give a skill's scripts leave to run unasked, or switch it on or off."""
+    """Give a skill's scripts leave to run unasked, or take it back, or switch the skill on or
+    off."""
     skill = session.get(Skill, skill_id)
     if skill is None:
         raise HTTPException(404, "skill not found")

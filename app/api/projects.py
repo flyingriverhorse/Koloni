@@ -1,6 +1,8 @@
 """Routes for projects: the folders KOLONİ works in. Opening, deleting and every setting
-of a project is the user's, from the app's own page; reading is open. Also a project's git
-state, Files window, Changes, shared folder, project map and its `.koloni/` settings."""
+of a project is the user's, from the app's own page; reading is open, except that listing a
+GitHub repository's issues reads GitHub as the user and is the app's own page's alone. Also a
+project's git state, Files window, Changes, shared folder, project map and its `.koloni/`
+settings."""
 
 import asyncio
 import base64
@@ -91,8 +93,9 @@ def list_projects(session: Session = Depends(get_session)):
 )
 def create_project(body: ProjectIn, response: Response, session: Session = Depends(get_session)):
     """Open an existing folder as a project, one its agents then work in: the user's to open,
-    from the app's own page. 422 for a folder that does not exist, a share or device path, or one
-    KOLONİ cannot open; a folder already opened answers 200 with its project."""
+    from the app's own page. 422 for a folder that does not exist or is not a full path, a share
+    or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
+    project."""
     root = Path(body.root_path).expanduser()
     # (A share or a device is refused before it is looked at on disk: a share is dialled.)
     if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
@@ -481,7 +484,8 @@ def project_changes(
 ):
     """What git says is changed, for the Changes tab (with `ref`, what that branch changed
     since it left the project's branch). null where the project shows no git: the tab lists
-    KOLONİ's own record then."""
+    KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
+    and 404 where git refuses."""
     root = _root(session, project_id)
     return _answer(project_files.changes_at, root, ref) if ref else git.changes(Path(root))
 
@@ -559,8 +563,10 @@ def save_diagram_picture(
     project_id: str, body: DiagramPictureIn, session: Session = Depends(get_session)
 ) -> SharedPathIn:
     """The user's "Save as PNG / SVG" in the Workspace - their own write, no card: the
-    picture the viewer drew, beside the diagram, by its name. 404 for a path that is not a
-    diagram file; 422 for a picture that is not base64."""
+    picture the viewer drew, beside the diagram, by its name, over an earlier one. 404 for a path
+    that is not a file; 422 for one that is not a diagram, a picture that is not base64 or not
+    of its format, one over 20 MB, or a picture whose name is a secret's or a file later turns
+    obey."""
     root = Path(_root(session, project_id)).resolve()
     # (Vetted as a file the Workspace reads - and there: no picture of a diagram that is not.)
     if not _answer(project_files._where, root, body.path).is_file():
@@ -583,8 +589,10 @@ def save_diagram_picture(
     dependencies=[Depends(require_origin)],
 )
 def others_instructions(project_id: str, session: Session = Depends(get_session)):
-    """Said on the Project page (`project_files.others_instructions`). A walk of the folder that
-    may take its 2 s, so it runs in a thread."""
+    """For the Project page: the agent instruction files of other projects below this one's
+    root (never the root's own) - the first `MOST_SHOWN` paths, how many more, and whether a cap
+    stopped the walk first. Names only: no file is read, no link followed. The walk may take its
+    2 s, so it runs in a thread."""
     return project_files.others_instructions(_root(session, project_id))
 
 
@@ -627,9 +635,11 @@ def refresh_map(project_id: str, session: Session = Depends(get_session)):
     dependencies=[Depends(require_own_origin)],
 )
 def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(get_session)):
-    """The user's test command for a part, from the app's own page only: it is to run
-    without asking at Full auto, so an agent's request must not set it. Empty: no test. A part
-    the map no longer has may still be changed where the user set one for it."""
+    """The user's test command for a part, from the app's own page only: run to the letter in
+    its part's folder, it is asked at no level and Full auto's judge lets it run, so an agent's
+    request must not set it. Empty: no test. 422 for a path that is not a part of the map,
+    unless the user set a command for it before (a part the map no longer has may still be
+    changed)."""
     project = _project(session, project_id)
     # (the root is always one: its test runs on the whole project - `project_map.edited`)
     if body.path not in (*project.test_commands, project_map.ROOT) and body.path not in {
@@ -663,7 +673,8 @@ def project_raw(
     project_id: str, path: str, request: Request, session: Session = Depends(get_session)
 ):
     """A page, a drawing or a picture of the project, as a frame previews it. No origin is
-    asked for: the frame's own requests come from an origin of their own ("null")."""
+    asked for: the frame's own requests come from an origin of their own ("null"). A document no
+    frame loads is 401 without the page key."""
     data, kind = _answer(project_files.raw, _root(session, project_id), path)
     keyed_if_read_by_the_app(request, kind)
     return Response(data, media_type=kind, headers=views.headers_of(kind))

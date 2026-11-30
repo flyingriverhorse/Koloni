@@ -70,9 +70,9 @@ async def looking(
     request: Request,
     session: Session = Depends(get_session),
 ) -> None:
-    """Whether the page `client` has the chat on screen now - a notice
-    that something waits, or that a background agent ended, is shown only where nobody does. On
-    screen, the chat is seen (`seen_at`: not "done · not seen")."""
+    """The page `client` says whether it has the chat on screen now - a notice that something
+    waits, or that a background agent ended, is shown only where nobody does. On screen, from a
+    page whose stream is open, the chat is seen (`seen_at`: not "done · not seen")."""
     held = request.app.state.bus.look(conversation_id, body.client, body.looking)
     # (Seen only by a page that has its stream open: it says so again as the stream opens.)
     if held and body.looking and (chat := session.get(Conversation, conversation_id)) is not None:

@@ -232,9 +232,9 @@ DAYS = 30
 
 @router.get("/activity", response_model=RolesActivityOut)
 def activity(session: Session = Depends(get_session)):
-    """What the Agents page draws from the record, by role name: each role's latest agent that
-    was opened (`last`; not one proposed or turned down) and how many of its agents are at
-    work now (`running`)."""
+    """What the Agents page draws from the record, by role name: the provider, model and tier
+    of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
+    many of its agents are at work now (`running`)."""
     ran = Agent.status.not_in(NEVER_RAN)
     latest = (
         select(
@@ -584,7 +584,8 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
     "", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
 def create_role(body: RoleIn, request: Request, session: Session = Depends(get_session)):
-    """Add a role of the user's own, from the app's own page."""
+    """Add a role of the user's own, from the app's own page. 409 for a name already taken;
+    422 for anything refused."""
     role = new_role(session, request, body)
     session.commit()
     return role

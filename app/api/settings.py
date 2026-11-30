@@ -90,7 +90,7 @@ def _new_chat_model(session: Session, own: AppSettings, sent: dict) -> None:
 
 def _address(sent: str | None) -> str | None:
     """The search address, trimmed; None where empty; 422 unless it is an http or https address
-    without a user name or password."""
+    with a host and no user name or password, at most 500 characters."""
     address = (sent or "").strip()
     if address and not web.settable(address):
         raise HTTPException(

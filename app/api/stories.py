@@ -78,7 +78,8 @@ def _title(title: str) -> str:
 
 
 def _seen_title(title: str, no_name: str = stories.NO_NAME) -> str:
-    """A story's or a goal's title, refused where it is of what nobody sees alone."""
+    """A story's or a goal's title, trimmed; 422 (`no_name`) where it is empty or made only of
+    characters nobody sees."""
     if not stories.name_key(title := _title(title)):
         raise HTTPException(422, no_name)
     return title
@@ -101,7 +102,7 @@ async def read_tree(project_id: str, session: Session = Depends(get_session)):
 async def add_goal(
     project_id: str, body: GoalIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Add a goal of the user's own; 422 for an empty title."""
+    """Add a goal of the user's own; 422 for a title nobody can see."""
     title = _seen_title(body.title, stories.NO_GOAL_NAME)
     goal = stories.add_goal(session, _project(session, project_id).id, title, "user")
     session.commit()
@@ -162,9 +163,11 @@ async def change_story(
     story_id: str, body: StoryPatch, request: Request, session: Session = Depends(get_session)
 ):
     """Change a story: its title, goal (null takes it out of its goal), position, or close and
-    reopen it. A story is closed once each of its tasks is done (409); where its work waits on a
-    git branch, closing it starts a turn in its chat that merges the branch or opens a pull
-    request, and the story is done once that went in."""
+    reopen it. 422 for a title nobody can see or one another story of the project has, or
+    another project's goal. A story is closed only once each of its tasks is done (409); where
+    its work waits on a git branch, closing it starts a turn in that branch's chat that merges
+    the branch or opens a pull request (409 while that chat is at work), and the story is done
+    once that went in."""
     story = _story(session, story_id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("title") is not None:

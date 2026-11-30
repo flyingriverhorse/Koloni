@@ -279,7 +279,8 @@ class FromWordsOut(BaseModel):
 
 @router.get("/preferences/from-words", response_model=FromWordsOut)
 def read_from_words(session: Session = Depends(get_session)):
-    """What the Orchestrator does with a preference the user states: add it at once, or ask."""
+    """What the Orchestrator does with a preference the user states: add it at once (the
+    default), or ask."""
     return {"mode": preference_words.mode(session)}
 
 

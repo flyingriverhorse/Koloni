@@ -176,9 +176,10 @@ async def start(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """The user's own, from the app's page: two models are set to work on their message.
-    422 for a side that cannot be one, 409 for a chat with no folder or over the month's budget
-    (unless the request says `over_budget`)."""
+    """The user's own, from the app's page: two models are set to work on their message. 422
+    for an empty message or a side that cannot be one; 409 where the chat is above the level the
+    box showed, for a chat with no folder, or where KOLONİ is over its monthly budget or a side's
+    provider over its limit (unless the request says `over_budget`)."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")

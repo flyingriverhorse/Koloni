@@ -60,9 +60,9 @@ class WaitingOut(BaseModel):
 
 
 class DecideIn(BaseModel):
-    """The user's word on a parked row: run, reject or answer (`answer` for an answer).
-    `seen` and `tip` are the notes a push's first Run answered with 409 that the user saw, and
-    the commit its row showed, sent back with its second Run."""
+    """The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
+    push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
+    the notes its first Run answered with 409, which the user saw, sent with its second Run."""
 
     word: Literal["run", "reject", "answer"]
     answer: str | None = Field(default=None, max_length=4000)
@@ -90,9 +90,10 @@ def _told(request: Request, project_id: str) -> None:
 # decisions - in a worker thread, not on the event loop; the chat's reads every night it had.)
 @router.get("/projects/{project_id}/away", response_model=AwayOut | None)
 def read_night(project_id: str, session: Session = Depends(get_session)):
-    """The project's night that runs, else its last one; null: it never had one. With its strip
-    on Ready for you (`away_night`): read here alone - every decision of the night is
-    built, and a chat's snapshot, on the event loop, reads every night it had."""
+    """The project's night that runs, else its last one; null: it never had one; 404 for an
+    unknown project. Only this answer carries the night's strip on Ready for you
+    (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
+    the event loop, reads every night the chat had."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
     night = away.running(session, project_id) or session.scalar(

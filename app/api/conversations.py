@@ -1,7 +1,7 @@
 """Routes for chats (conversations): listing, creating, reading a snapshot, changing a chat's
 settings, deleting archived chats, and sending a message, which starts a turn.
-Raising what an agent may do unasked, and every setting that widens where agents go, is
-taken only from the app's own page."""
+Raising a chat's level and most of its settings are taken only from the app's own page; a
+message from elsewhere is taken only in a chat at Ask."""
 
 import asyncio
 import contextlib
@@ -752,8 +752,9 @@ def _remove(session: Session, table, where) -> None:
 
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
-    """Apply the Lead model switch, Plan first, After change and page scripts of a patch;
-    each that widens what happens unasked needs the app's own page."""
+    """Apply the Lead model switch, Plan first, After change and page scripts of a patch. The
+    Lead model switch and After change need the app's own page either way; Plan first only to
+    turn it off, page scripts only to turn them on."""
     if body.lead_auto is not None:
         # Which model leads each turn, as the chat's model: the user's, from the app's own page.
         require_own_origin(request)
@@ -914,9 +915,11 @@ async def patch_conversation(
     session: Session = Depends(get_session),
 ):
     """Change a chat's title, folder, permission level, settings, archived mark or model.
-    Raising the permission level, and every setting that widens what agents may do unasked, needs
-    the app's own page; lowering the level while an agent works with its own tools is 409; a
-    raised level waits (409) while a turn started from no page of the app is open."""
+    From a request that does not say it is from the app's own page only the title, a lower
+    level, Plan first on, page scripts off and fewer folders to write in are taken; any other
+    change is 403 from there. A level other than Full auto is 409 while an agent works with its
+    own tools; a raised level is 409 while what a message from no page of the app started is
+    open (its turn, the plan it wrote, or that plan's work)."""
     conversation = _conversation(session, conversation_id)
     was = conversation.permission_mode
     if body.title is not None:
@@ -1117,8 +1120,8 @@ def _users_own_message(
 ) -> None:
     # (A request that says nothing of where it is from is not taken for the user: `own`, see
     # `from_own_page`.)
-    """For a message from the user's own page: folders it names are read in from now on, the
-    chat is no longer archived and its turn counts as the user's."""
+    """For a message from the user's own page: in a chat with a folder, folders it names are read
+    in from now on; the chat is no longer archived and its turn counts as the user's."""
     if own:
         # A folder the user names in their own message is one this conversation reads in
         # from here on, with no card. (What anybody else names opens nothing.) A name in a
@@ -1234,11 +1237,14 @@ async def post_message(
     session: Session = Depends(get_session),
 ):
     """The user's message: it starts a turn (running, or queued behind one still open), with the
-    files added to it. 422 for an empty message or a file that is not one added to this
-    conversation's next message; 409 over the budget unless `over_budget` is set (which needs
-    the app's own page), or for a level the box did not show. A message from no page of the app
-    holds the chat at Ask while its turn is open. With `now` (the app's own page only) it goes
-    into the turn at work where one takes it."""
+    files added to it. A message that does not say it is from the app's own page is 403 in a
+    chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
+    the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+    a file that is not one added to this conversation's next message; 409 where the chat is
+    above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
+    or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
+    own page). With `now` (the app's own page only) it goes into the turn at work where one
+    takes it."""
     conversation = _conversation(session, conversation_id)
     own = from_own_page(request, conversation.permission_mode)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)

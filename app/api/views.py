@@ -47,7 +47,7 @@ def view_file(
     session: Session = Depends(get_session),
 ):
     """A file of a view, for its frame. No origin is asked for: the frame's own requests come
-    from an origin of their own ("null")."""
+    from an origin of their own ("null"). A document no frame loads is 401 without the page key."""
     try:
         data, kind = views.serve(
             session,

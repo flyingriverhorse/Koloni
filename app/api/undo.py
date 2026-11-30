@@ -88,7 +88,7 @@ def _asked(session: Session, run_id: str) -> str:
 
 
 def _latest(session: Session, cid: str) -> str | None:
-    """The id of the conversation's newest turn."""
+    """The id of the conversation's newest turn; None for a chat with no turn."""
     return session.scalar(
         select(Run.id)
         .where(Run.conversation_id == cid)

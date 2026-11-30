@@ -102,9 +102,12 @@ async def _decide(
     session: Session,
     body: MergeChoices | None = None,
 ) -> dict:
-    """Pass the user's decision on a Take in card on. A file that is not as the card showed it
-    takes nothing in and is shown again (409); so does a decision with a clashing file whose side
-    is not chosen (409). Where the card was a comparison's side, 409: choose there."""
+    """Pass the user's decision on a Take in card on. 409 for choices sent from a page that did
+    not say what its card showed (an old card: reload), for a file that is not as the card showed
+    it (nothing is taken in and it is shown again), for a decision with a clashing file whose
+    side is not chosen, for resolving where no agent can, while the card's check is still
+    running, and where the card is no longer waiting for a decision. Where the card was a
+    comparison's side, 409: choose there."""
     merge = _to_decide(session, merge_id, decision)
     choices: dict[str, str] = dict(body.choices) if body else {}
     if decision == "approve" and choices and body and body.shown is None:

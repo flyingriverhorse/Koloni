@@ -59,7 +59,8 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def _busy(session: Session, project: Project) -> str | None:
-    """Why the project's files may not be moved now (an agent holds its branch), or None."""
+    """Why the project's files may not be moved now (a turn of the project not over, a Take in
+    that waits, or a kept copy), or None."""
     held = branch_held(session, project.id)
     return held[1] if held else None
 
@@ -104,7 +105,9 @@ def git_state(project_id: str, session: Session = Depends(get_session)):
 async def git_stage(
     project_id: str, body: GitStageIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Stage paths; answers with the paths it left out (`left_out`)."""
+    """Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
+    name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
+    the paths left out are answered (`left_out`). 422 where git refuses."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         left = await _done(git.stage, Path(project.root_path), body.paths, body.secrets_too)
@@ -162,8 +165,8 @@ async def git_discard(
 ):
     """Throw changes away. Each file's bytes are on record before it is touched: a discard whose
     record was lost could not be brought back. The record stays wherever the file went, whatever
-    git said. 409 while a turn of the project works or a Take in waits; files whose bytes could not
-    be kept are not discarded unless `for_good` (`not_kept`)."""
+    git said. 409 while a turn of the project is not over, a Take in waits or a copy is kept;
+    files whose bytes could not be kept are not discarded unless `for_good` (`not_kept`)."""
     project = _project(session, project_id)
     root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
@@ -241,8 +244,8 @@ async def git_discard_undo(
 async def git_commit(
     project_id: str, body: GitCommitIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Commit the staged changes as the user. While a turn of the project works or a Take in waits
-    it answers `busy` with why and does not commit, unless `anyway`."""
+    """Commit the staged changes as the user. While a turn of the project is not over, a Take in
+    waits or a copy is kept it answers `busy` with why and does not commit, unless `anyway`."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if (why := _busy(session, project)) and not body.anyway:
@@ -292,7 +295,7 @@ async def git_pull(
     project_id: str, body: GitPullIn, request: Request, session: Session = Depends(get_session)
 ):
     """Pull (with `rebase` where asked); it moves the files, so it waits at the project's way in
-    and is 409 while a turn of the project works."""
+    and is 409 while a turn of the project is not over, a Take in waits or a copy is kept."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if why := _busy(session, project):
@@ -324,7 +327,7 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     "/stashes", response_model=list[GitStashOut] | None, dependencies=[Depends(require_origin)]
 )
 def git_stashes(project_id: str, session: Session = Depends(get_session)):
-    """What is set aside (never leaves the machine)."""
+    """What is set aside (it never leaves the machine); null where git gives no answer."""
     return git.stashes(Path(_project(session, project_id).root_path))
 
 
@@ -373,5 +376,5 @@ async def git_stash_drop(
     "/log", response_model=list[GitCommitRowOut] | None, dependencies=[Depends(require_origin)]
 )
 def git_log(project_id: str, most: int = 50, session: Session = Depends(get_session)):
-    """The last `most` commits HEAD holds, read only."""
+    """The last `most` commits HEAD holds, read only; null where git gives no answer."""
     return git.log(Path(_project(session, project_id).root_path), most)

@@ -28,8 +28,9 @@ async def answer(
     question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
 ):
     """The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
-    options as written and nothing else (422); 404 for an unknown question, 422 for an empty answer,
-    409 where the question is no longer waiting for an answer."""
+    options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
+    takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
+    the question is no longer waiting for an answer."""
     question = session.get(Question, question_id)
     if question is None:
         raise HTTPException(404, "question not found")

@@ -192,7 +192,8 @@ async def tell_agent(
     agent_id: str, body: TellIn, request: Request, session: Session = Depends(get_session)
 ):
     """The user's own word to an agent while it works, from its window on the app's own page:
-    into its CLI's turn, or its next step; 409 with why it cannot hear it."""
+    into its CLI's turn, or its next step. 404 for an unknown agent, 422 for an empty word, 409
+    with why it cannot hear it."""
     if session.get(Agent, agent_id) is None:
         raise HTTPException(404, "agent not found")
     if not body.words.strip():

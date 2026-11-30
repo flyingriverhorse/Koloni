@@ -194,7 +194,8 @@ async def day(  # on the event loop: the board's part reads the runner
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """A project's day since `since`, counted from the record (`count_day`)."""
+    """A project's day since `since`, counted from the record - no model is asked; 404 for an
+    unknown project."""
     return count_day(session, _project(session, project_id), since, request.app.state.runner)
 
 
@@ -218,9 +219,10 @@ async def day_words(
 ):
     """The day said in at most three plain sentences by a model asked once, on the user's
     click: the first fast model the Lead may pick, else the Lead's own model in this conversation.
-    It is given the day's numbers only. 404 for a conversation of another project; 409 over the
-    budget unless `over_budget` is set, or for a model that is not listed; 502 where the model is
-    not answering or says nothing (a provider's key is masked in the message)."""
+    It is given the day's numbers only. 404 for an unknown conversation or one of another
+    project; 409 where KOLONİ is over its budget or the asked provider over its limit, unless
+    `over_budget` is set, or for a model that is not listed; 502 where the model is not answering
+    or says nothing (a provider's key is masked in the message)."""
     project = _project(session, project_id)
     conversation = session.get(Conversation, body.conversation_id)
     if conversation is None or conversation.project_id != project.id:

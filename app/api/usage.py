@@ -160,7 +160,8 @@ def usage(
     (`OwnRequest`) is counted like one more agent, under the provider and model that were
     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
     in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
-    Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat."""
+    Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat; 422
+    for a `since` or `until` out of range."""
     turns = []  # what narrows the turns asked about
     own: list | None = []  # and KOLONİ's own requests with no turn
     if project_id:

@@ -509,7 +509,12 @@ def scanning(root: str, known: dict) -> KnowledgeStateOut:
 async def learn(
     knowledge_id: str, body: LearnIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Learn (again), in the background (202); the page reads how it went (`start_learning`)."""
+    """Learn (again), in the background (202): its sources read and its guide written in the
+    project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
+    The page reads how it went. 409 while it learns already, for Project notes, for one that
+    reads the web in a project whose Docker has no network, where no model can learn it or its
+    model is over its provider's limit, and where KOLONİ is over its monthly budget unless
+    `over_budget` is set."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     start_learning(request, session, row, project, body.over_budget)
@@ -572,8 +577,10 @@ def copy_knowledge(
 def _roles_follow(
     session: Session, row: ProjectKnowledge, target: ProjectKnowledge, to: Project
 ) -> None:
-    """Make the roles that use `row` use `target` too, where `target` is another row; an expert
-    there stays a map reader where the role is an expert of something else in that project."""
+    """Make the roles that use `row` use `target` too, in the same way, where `target` is
+    another row and a role does not use it yet. A role that uses `row` in full but is already
+    an expert of another knowledge in the project `to` uses `target` as a map: a copy does not
+    change what a role is an expert in there."""
     if target is not row:  # (its roles know it there too, as an expert's guide followed it)
         there_already = {role.id for role, _mode in users(session, target)}
         for role, mode in users(session, row):

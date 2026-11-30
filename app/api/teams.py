@@ -172,8 +172,9 @@ def create_team(body: TeamIn, session: Session = Depends(get_session)):
 
 @router.patch("/{team_id}", response_model=TeamOut, dependencies=[Depends(require_own_origin)])
 def change_team(team_id: str, body: TeamPatch, session: Session = Depends(get_session)):
-    """Rename a team (its lead is renamed with it), switch its lead, or set its default recipe
-    (null takes it away; 422 for a recipe that is not one of KOLONİ's)."""
+    """Rename a team (its lead is renamed with it; 409 for a name already taken), switch its
+    lead on or off (`lead_on`), set whether its lead may pick (`lead_may_pick`), or set its default
+    recipe (null takes it away; 422 for a recipe that is not one of KOLONİ's)."""
     team = _team(session, team_id)
     if body.name is not None and body.name != team.name:
         _free(session, body.name, team)
@@ -247,7 +248,8 @@ def change_stage(
     body: StagePatch,
     session: Session = Depends(get_session),
 ):
-    """Rename a stage, or set whether its roles work together."""
+    """Rename a stage, or set whether its roles work at once, side by side, or one after
+    another."""
     team = _team(session, team_id)
     stage = _stage(team, stage_id)
     if body.name is not None:

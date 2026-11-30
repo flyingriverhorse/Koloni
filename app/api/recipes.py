@@ -379,7 +379,8 @@ def create_recipe(body: RecipeIn, request: Request, session: Session = Depends(g
 def change_recipe(
     recipe_id: str, body: RecipeIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a saved recipe; 409 for a ready one (save a copy) or a name already taken."""
+    """Change a saved recipe; 409 for a ready one (save a copy) or a name already taken; 422
+    where it cannot run."""
     recipe = _recipe(session, recipe_id)
     _free(session, body.name, recipe)
     graph = _checked(session, body, request)
