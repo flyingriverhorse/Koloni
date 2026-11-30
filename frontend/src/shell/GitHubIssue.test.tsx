@@ -29,6 +29,7 @@ async function opened(listed: unknown, kept: () => Promise<unknown> = async () =
     )
   const made = vi.spyOn(useApp.getState(), 'newConversation').mockImplementation(async () => {
     useApp.setState({ conv: convState({ conversation: { ...conversation, id: 'c9' } }) })
+    return 'c9'
   })
   const started = vi.fn()
   render(<GitHubIssue onStarted={started} />)

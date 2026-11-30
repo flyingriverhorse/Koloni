@@ -494,6 +494,37 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   expect(opened()).toBe(before)
 })
 
+test('two Project page clicks on Chats: only the last one’s page is asked for - not the first one’s, whose chat opened late', async () => {
+  const other = { ...project, id: 'q', name: 'other', root_path: 'C:/other' }
+  const last = { ...chat, id: 'd', project_id: 'q', title: 'Other work', updated_at: '2026-10-04T10:00:00Z' }
+  let land = () => {}
+  const late = new Promise<void>(go => (land = go))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.startsWith('/api/conversations/d?')) await late
+      return url.split('?')[0].endsWith('/map')
+        ? new Response('{"detail": "no map"}', { status: 404 })
+        : answer(url, {
+            '/api/projects': [project, other],
+            '/api/conversations': [chat, last],
+            '/api/conversations/d': { ...snapshot, conversation: last },
+            '/api/projects/q/board': { limit: null, running: 0, conversations: [], conflicts: [] },
+          })
+    }),
+  )
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
+  expect(await screen.findByRole('region', { name: 'Project · demo' })).toBeVisible()
+  const asked = useApp.getState().settingsAsked
+  land()
+  await vi.waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('d'))
+  expect(useApp.getState().settingsAsked).toBe(asked)
+})
+
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {
   const job = { ...conversation, id: 'c2', title: 'A job of the night' }
   vi.stubGlobal(
@@ -1068,5 +1099,5 @@ test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
-  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', at_ask: true }])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'ask' }])
 })

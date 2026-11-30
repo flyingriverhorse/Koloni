@@ -38,8 +38,9 @@ interface Props {
   readChats?: string[]
   /** Now's way to Ready for you. */
   onReady?: () => void
-  /** A folder's Project page, from its heading: through this chat of it, opened first where it is not the open one. */
-  onProjectPage?: (chatId: string) => void
+  /** A folder's Project page, from its heading: through this chat of it, opened first where it is not the open one.
+   *  Its failure is said over the list. */
+  onProjectPage?: (chatId: string) => Promise<void> | void
 }
 
 /** A chat made or changed elsewhere (another window, the To-do list) shows up without a click. */
@@ -307,6 +308,15 @@ export function ConversationList({
   // B-395: the rows on screen - not those under a closed folder.
   const visible = [...rest.filter(c => isOpen(keyOf(c))), ...archived]
 
+  async function projectPage(id: string, name: string) {
+    setRefused(null)
+    try {
+      await onProjectPage?.(id)
+    } catch (err) {
+      setRefused(`${name}’s Project page could not be opened: ${errorText(err)}`)
+    }
+  }
+
   async function archive(c: ListedConversation, away: boolean) {
     setRefused(null)
     try {
@@ -476,7 +486,7 @@ export function ConversationList({
                           ? `Project page of ${nameOf(key)}`
                           : `Opens ${nameOf(key)}’s last chat and its Project page`
                       }
-                      onClick={() => onProjectPage(throughOf(key, list))}
+                      onClick={() => void projectPage(throughOf(key, list), nameOf(key))}
                     >
                       Project page
                     </button>

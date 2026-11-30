@@ -90,6 +90,8 @@ async function builtAnew(): Promise<boolean> {
 }
 // The events of the project's other conversations do not come here: what waits there is read again this often.
 const BOARD_POLL_MS = 5000
+/** The clicks on a Project page button on Chats: only the last one's page opens, once its chat is open. */
+let pageAsks = 0
 // The Agents page reads what each role would run on in a new conversation, with the levels each model takes: one function, read once per change of roles.
 const roleModelsNow = () => useApp.getState().roleModels(null, true)
 // The Models page reads what was used in every project: an API key's spend today, a model's last 30 days.
@@ -857,9 +859,9 @@ export function App() {
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
         onPlan={async message => {
-          // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself)
-          await useApp.getState().newConversation(project.id, true)
-          await useApp.getState().send(message)
+          // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself - and into it)
+          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'ask' })
+          await useApp.getState().send(message, {}, id)
           setView('canvas')
         }}
         onChange={useApp.getState().changeTask}
@@ -993,10 +995,13 @@ export function App() {
         void useApp.getState().openConversation(id)
         setView('canvas')
       }}
-      // (The Project page is the open chat's project's: a chat of that folder first - not where another open came after.)
+      // (The Project page is the open chat's project's: a chat of that folder first - the last click's, not where another
+      // open or click came after.)
       onProjectPage={async id => {
+        const mine = ++pageAsks
         if (id !== useApp.getState().conv?.conversation.id) await useApp.getState().openConversation(id)
-        if (useApp.getState().conv?.conversation.id === id) useApp.getState().askSettings('project')
+        if (mine === pageAsks && useApp.getState().conv?.conversation.id === id)
+          useApp.getState().askSettings('project')
       }}
       onNew={() => {
         void useApp.getState().newConversation()

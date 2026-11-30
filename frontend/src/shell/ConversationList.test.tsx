@@ -518,6 +518,28 @@ test('a folder’s heading has its Project page, through a chat of it: the open 
   expect(screen.getByRole('button', { name: 'oyun-projesi' })).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('a Project page whose chat could not be opened says so over the list, and a later click clears it', async () => {
+  const onProjectPage = vi.fn().mockRejectedValueOnce(new Error('conversation not found')).mockResolvedValue(undefined)
+  render(
+    <ConversationList
+      conversations={[inFolder('enemy AI', 'g', '2026-10-24T11:00:00Z')]}
+      projects={[folder('g', 'oyun-projesi')]}
+      currentId={null}
+      onOpen={() => {}}
+      onNew={() => {}}
+      onArchive={async () => {}}
+      onProjectPage={onProjectPage}
+    />,
+  )
+  const page = screen.getByRole('button', { name: 'Project page of oyun-projesi' })
+  await userEvent.click(page)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'oyun-projesi’s Project page could not be opened: conversation not found',
+  )
+  await userEvent.click(page)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 test('B-395: Select all shown picks only the rows on screen, not those under a closed folder', async () => {
   const conversations = [
     inFolder('login tests', 'a', '2026-10-24T10:00:00Z'),

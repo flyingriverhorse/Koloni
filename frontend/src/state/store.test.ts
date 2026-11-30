@@ -370,7 +370,7 @@ test('B-127: See the changes of a file new in a copy shows its diff, not the pro
   expect(useApp.getState().filesAt.key).toBe('config/app.yaml')
 })
 
-test('choosing a permission level before any conversation exists starts one and applies it', async () => {
+test('choosing a permission level before any conversation exists starts one at it, in one request', async () => {
   const calls: [string, string, string?][] = []
   vi.stubGlobal(
     'fetch',
@@ -384,13 +384,10 @@ test('choosing a permission level before any conversation exists starts one and 
   useApp.setState({ projectId: 'p', conv: null })
   await useApp.getState().setPermissionMode('full_auto')
   // (In the folder of the chat that was open; slice 86a.)
-  const made = calls.findIndex(
-    ([method, url, body]) => method === 'POST' && url === '/api/conversations' && body === '{"project_id":"p"}',
-  )
-  const patched = calls.findIndex(([method, url]) => method === 'PATCH' && url.endsWith('/conversations/c9'))
-  expect(made).toBeGreaterThanOrEqual(0)
-  expect(patched).toBeGreaterThan(made)
-  expect(JSON.parse(calls[patched][2] ?? '{}')).toEqual({ permission_mode: 'full_auto' })
+  expect(calls.filter(([method]) => method === 'POST')).toEqual([
+    ['POST', '/api/conversations', '{"project_id":"p","permission_mode":"full_auto"}'],
+  ])
+  expect(calls.filter(([method]) => method === 'PATCH')).toEqual([])
 })
 
 test('a new chat is made in the open chat’s folder, or the one asked for, or none; a first message with no chat makes a plain one', async () => {
@@ -414,7 +411,13 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   useApp.setState({ conv: null })
   useSettings.setState({ settings: appSettings }) // (read: the level a new chat starts at is known)
   await useApp.getState().send('hello')
-  expect(posted).toEqual(['{"project_id":"p"}', '{"project_id":"q"}', '{"project_id":null}', '{"project_id":null}'])
+  // (a message's own chat starts at the level the box shows: Settings', read)
+  expect(posted).toEqual([
+    '{"project_id":"p"}',
+    '{"project_id":"q"}',
+    '{"project_id":null}',
+    '{"project_id":null,"permission_mode":"ask"}',
+  ])
 })
 
 test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {

@@ -1,16 +1,15 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { AppSettings, PermissionMode, Provider, Role } from '../api/types'
-import { loadSettings, useSettings } from '../state/settings'
+import type { Provider, Role } from '../api/types'
+import { useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
 import {
   agent,
   appSettings,
   assistantMessage,
   command,
-  conversation,
   convState,
   question,
   run,
@@ -678,143 +677,4 @@ test('before its first chat, picking Ask where Settings say Full auto - or Plan 
   expect(setPlanFirst).toHaveBeenCalledWith(false)
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
   expect(setPermissionMode).toHaveBeenCalledWith('ask')
-})
-
-// What the box shows is what the chat gets: never a lower level than the one a new chat would start at.
-const made = (level: PermissionMode) =>
-  convState({ conversation: { ...conversation, id: 'c9', permission_mode: level } })
-const levelButton = () => screen.getByRole('button', { name: /^Permission level: / })
-
-/** The server, as these tests need it: Settings' GET as `settings` says (null: it fails); each PATCH answered with the
- *  next of `patched` (a promise: once it settles), then 200. */
-function server(settings: AppSettings | null, patched: (number | Promise<number>)[] = []) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
-      if (url === '/api/settings')
-        return settings ? new Response(JSON.stringify(settings)) : new Response('{"detail":"down"}', { status: 500 })
-      if (init?.method === 'PATCH')
-        return new Response('{"detail":"the level was not saved"}', { status: await (patched.shift() ?? 200) })
-      return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
-    }),
-  )
-}
-
-for (const how of ['not read yet', 'failed'] as const)
-  test(`before the first chat, Settings ${how}: the box does not say Ask, and a first Send makes no chat at a level it did not show`, async () => {
-    server(null)
-    if (how === 'failed') await loadSettings().catch(() => {})
-    const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
-    useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
-    useSettings.setState({ settings: null })
-    render(<ChatPanel />)
-    expect(levelButton()).toHaveAccessibleName('Permission level: Not known yet')
-    expect(levelButton()).not.toHaveTextContent('Ask')
-    await write('do it')
-    expect(await screen.findByText(/^Not sent: the level a new chat starts at is not known/)).toBeVisible()
-    // (read again, and now known: shown, and the message waits for the user's Send again)
-    server({ ...appSettings, new_chat_mode: 'full_auto' })
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByText(/^Not sent: a new chat starts at Full auto/)).toBeVisible()
-    expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
-    expect(newConversation).not.toHaveBeenCalled()
-    expect(sent).toEqual([])
-    expect(screen.getByLabelText('Message')).toHaveValue('do it')
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
-    expect(newConversation).toHaveBeenCalledOnce()
-  })
-
-test('after the first chat is made the box shows the level the server gave it, Ask before changes too', async () => {
-  server(null)
-  const newConversation = vi.fn(async () => useApp.setState({ conv: made('ask') }))
-  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
-  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
-  render(<ChatPanel />)
-  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
-  await write('do it')
-  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
-  expect(levelButton()).toHaveAccessibleName('Permission level: Ask before changes')
-})
-
-/** Before the first chat (Settings at Full auto), Ask picked in the box and not set: the chat is made, its PATCH fails. */
-async function pickThatFails() {
-  server(null, [500])
-  const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
-  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
-  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
-  render(<ChatPanel />)
-  await userEvent.click(levelButton())
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
-  expect(await screen.findByText('the level was not saved')).toBeVisible()
-}
-
-test('a level picked before the first chat that could not be set: the next message is not sent, stays in the box, and the box says why', async () => {
-  await pickThatFails()
-  // (the chat is made at Settings' level, and the box says so)
-  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
-  await write('do it')
-  expect(await screen.findByText(/^Not sent: the level you picked could not be set/)).toBeVisible()
-  expect(sent).toEqual([])
-  expect(screen.getByLabelText('Message')).toHaveValue('do it')
-})
-
-test('after a pick that was not set, the level picked again and set - or a message in another chat - goes', async () => {
-  await pickThatFails()
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' })) // (set this time)
-  await write('do it')
-  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
-  cleanup()
-  sent = []
-  await pickThatFails()
-  act(() => useApp.setState({ conv: convState({ conversation: { ...conversation, id: 'other' } }) }))
-  await write('and this')
-  await waitFor(() => expect(sent).toEqual([{ content: 'and this' }]))
-})
-
-// The review's sequence: Ask picked before the first chat, the chat made, Send pressed while its PATCH is on its way.
-for (const status of [500, 200])
-  test(`Send pressed while the level picked before the first chat is still being set, the PATCH answering ${status}: the message waits for it, and goes only where it was set`, async () => {
-    let answer = (_status: number) => {}
-    server(null, [new Promise<number>(go => (answer = go))])
-    const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
-    useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
-    useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
-    render(<ChatPanel />)
-    await userEvent.click(levelButton())
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
-    await waitFor(() => expect(newConversation).toHaveBeenCalledOnce())
-    await write('do it')
-    expect(sent).toEqual([]) // (its PATCH not answered yet)
-    answer(status)
-    if (status === 200) return void (await waitFor(() => expect(sent).toEqual([{ content: 'do it' }])))
-    expect(await screen.findByText(/^Not sent: the level you picked could not be set/)).toBeVisible()
-    expect(sent).toEqual([])
-    expect(screen.getByLabelText('Message')).toHaveValue('do it')
-    // (then set by a later pick: the next Send is not held back by the one that failed)
-    await userEvent.click(levelButton())
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
-  })
-
-test('Settings that could not be read: the box says what works - a level picked under it starts the chat at that level', async () => {
-  server(null)
-  const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
-  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
-  useSettings.setState({ settings: null })
-  render(<ChatPanel />)
-  await write('do it')
-  expect(
-    await screen.findByText(/Pick a level under the message box to start the chat at it, or reload the page\.$/),
-  ).toBeVisible()
-  expect(sent).toEqual([])
-  await userEvent.click(levelButton())
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
-  await waitFor(() => expect(newConversation).toHaveBeenCalledOnce())
-  // (the chat made at the level picked: its own box, written in and sent)
-  await userEvent.clear(screen.getByLabelText('Message'))
-  await write('do it')
-  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
 })
