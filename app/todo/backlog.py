@@ -569,13 +569,14 @@ def _queued_chats(session: Session, project_id: str) -> list[str]:
 
 
 def go_on(session: Session, project_id: str, bus, start_run: Callable[[str], object]) -> bool:
-    """The chats' queues of To-do tasks go on: in each chat of the project with a task queued or
-    a fix round due and no turn not over (the user's own message, queued behind a turn, went
-    first: `start_next`), the next one starts (`next_in_chat`) - one at a time in a chat. Nothing
-    while everything is held (Stop everything) or the project works while the user is away:
-    the queues wait, Resume or the end of Away goes on. Over the month's budget a chat's queue
-    stops (`stop_queue`). Whether anything changed. Never raises: where starting fails, that
-    chat's queue stops with why."""
+    """The chats' queues of To-do tasks go on: in each chat of the project with a task queued or a
+    fix round due and no turn not over (the user's own message, queued behind a turn, went first:
+    `start_next`), the next one starts (`next_in_chat`), one at a time in a chat. Nothing while
+    everything is held (Stop everything) or the project works while the user is away: the queues
+    wait, Resume or the end of Away goes on. A chat's queue stops (`stop_queue`) where the chat is
+    archived, or KOLONİ's monthly budget or the limit of the provider its Lead opens on is reached
+    (`over_budget`). Whether anything changed. Never raises: where starting fails, that chat's queue
+    stops with why."""
     try:
         if held(session) or away(session, project_id):
             return False
@@ -771,8 +772,8 @@ def not_finished(session: Session, run: Run, status: str) -> str | None:
 
 
 def _limited(session: Session, run: Run, status: str) -> bool:
-    """Whether the turn was stopped by the project's limit on tokens, or its Orchestrator's
-    provider's limit was reached: a fix round would only meet the same limit."""
+    """Whether the turn was stopped by KOLONİ's limit on a turn's tokens (Settings), or its
+    Orchestrator's provider's limit was reached: a fix round would only meet the same limit."""
     return status == "failed" and (
         (run.error or "").startswith(OVER_LIMIT)
         or session.scalar(
@@ -919,9 +920,9 @@ def _list_of(value: object) -> list:
 def drafted(said: str) -> dict:
     """The stories and tasks in a model's answer (its one JSON object, in a code block or not; one
     of tasks alone too) as `BacklogDraftOut` holds them: at most DRAFT_STORIES stories and
-    DRAFT_MOST tasks, the stories' counted first; a story with no task left out, a story's notes cut
-    to NOTE_MOST; a goal it names is not taken (the goal level is hidden). Raises ValueError saying
-    why there are none."""
+    DRAFT_MOST tasks, the stories' counted first; a story with no task left out, a story's notes
+    masked and cut to NOTE_MOST, at most NOTEBOOK_MOST of them; a goal it names is not taken (the
+    goal level is hidden). Raises ValueError saying why there are none."""
     found = _object(said)
     room, shaped = DRAFT_MOST, []
     for one in _list_of(found.get("stories")):

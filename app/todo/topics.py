@@ -196,8 +196,8 @@ def for_message(
 
 
 def turns_before(session: Session, run: Run) -> list[str]:
-    """The turns of the run's topic that came before it and were started, oldest first.
-    None for a run that is in no topic."""
+    """The turns of the run's topic that came before it and were started, oldest first; [] for a run
+    that is in no topic."""
     if run.topic_id is None:
         return []
     rows = session.execute(

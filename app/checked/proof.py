@@ -917,9 +917,9 @@ def _rewritten_after(
 def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
     """The After a change in force for a turn of this chat: Settings' ("check", "tests", "nothing")
     unless the chat says otherwise - "off" (its switch off: nothing checked), or on: Settings', or
-    Test and review where that is Nothing. A recipe's turn (`run.teams`) follows the recipe, never
-    the chat's switch: Settings', unless its recipe's Checks step is set for the recipe
-    (`checks_of`). A chat with no folder: nothing (it has no tests)."""
+    Test and review where that is Nothing. A recipe's turn (`run.teams`) follows Settings, never the
+    chat's switch (`checks_of` reads its recipe's own). A chat with no folder counts as Nothing (it
+    has no tests): only its switch on gives it Test and review."""
     own = app_settings(session).after_change if conversation.project_id else "nothing"
     if run is not None and run.teams:
         return own
@@ -945,8 +945,8 @@ class Checks(NamedTuple):
     """What a turn's end gate checks: its parts `on`; its Fix rounds (0: check only; None: until it
     passes); the After a change in force (`after_change_of`); whether a recipe of the turn set its
     own (its Checks step's "Set for this recipe"); and whether a turn that changed code and no test
-    is asked for one (the project's A test for the change, where the tests are checked - a recipe's
-    step has no such box)."""
+    is asked for one (Settings' A test for the change, where the tests are checked - a recipe's step
+    has no such box)."""
 
     on: frozenset[str]
     rounds: int | None
@@ -967,14 +967,14 @@ def _more(*rounds: int | None) -> int | None:
 
 
 def _asked(asked: int | str | None, rounds: int | None) -> int | None:
-    """A recipe's Checks step's Fix rounds: None the project's, "until" until it passes."""
+    """A recipe's Checks step's Fix rounds: None Settings', "until" until it passes."""
     return rounds if asked is None else None if asked == "until" else int(asked)
 
 
 def recipe_checks(session: Session, run: Run | None) -> list[tuple[dict | None, str]]:
     """The Checks step of each recipe run in this turn, as its row's copy of the graph has it
-    (`RecipeGraph.checks`; None: it follows the project), and who picked the row ("user" in
-    Manual, "lead" where the Orchestrator decides)."""
+    (`RecipeGraph.checks`; None: it follows Settings), and who picked the row ("user" in Manual,
+    "lead" where the Orchestrator decides)."""
     if run is None or not run.teams:
         return []
     rows = session.execute(
@@ -990,14 +990,14 @@ def recipe_checks(session: Session, run: Run | None) -> list[tuple[dict | None, 
 
 
 def checks_of(session: Session, conversation: Conversation, run: Run | None = None) -> Checks:
-    """What the end gate checks in this turn: the project's After a change (Test and review: the
-    tests, the review and each kind its Check by kind of work leaves on; Tests only: the tests;
-    Nothing / off for the chat: nothing) and Fix rounds; or, in a recipe's turn whose Checks step is
-    set for the recipe, what it sets (never the chat's switch), where the user picked the recipe.
-    One the Orchestrator picked only adds to the project's. Two recipes in one turn: what either
-    checks, the more rounds of the two.
+    """What the end gate checks in this turn: Settings' After a change (Test and review: the tests,
+    the review and each kind its Check by kind of work leaves on; Tests only: the tests; Nothing /
+    off for the chat: nothing) and Fix rounds; or, in a recipe's turn whose Checks step is set for
+    the recipe, what it sets (never the chat's switch), where the user picked the recipe. One the
+    Orchestrator picked only adds to Settings'. Two recipes in one turn: what either checks, the
+    more rounds of the two.
     shortcut: a turn's recipe is known once it has started - the words its agents get before that
-    (`_checks_told`) follow the project; tell them again if a recipe's own is missed."""
+    (`_checks_told`) follow Settings; tell them again if a recipe's own is missed."""
     setting = after_change_of(session, conversation, run)
     own = app_settings(session)
     rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
@@ -1025,7 +1025,7 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
 
 def with_held(turn: Checks, held: Checks) -> Checks:
     """The checks of a turn Fix it started on held work (its kept copy): the held turn's own and
-    never fewer than the tests and the review, whatever the chat's switch or the project's After a
+    never fewer than the tests and the review, whatever the chat's switch or Settings' After a
     change say now, since the work goes in by this turn's end check alone. Its Fix rounds are the
     turn's."""
     on = turn.on | held.on | {"tests", "review"}

@@ -625,11 +625,11 @@ def _own_lines(said: str) -> Iterator[tuple[str, str]]:
 
 
 def note_lines(said: str) -> list[tuple[str, str]]:
-    """The STORY_NOTE lines of an Orchestrator's answer, at most NOTES_PER_TURN, as (kind, text):
-    `kind: text`, else a result, read a line at a time, in time linear in it. A line that starts
-    with it, as Markdown reads a line (`NOTE_LINE`), outside a code fence and an HTML comment: not a
-    quoted one, one in a table, in inline code, indented as code or a heading's (a setext one:
-    `SETEXT` under it). A file or a page it shows is not its word."""
+    """The STORY_NOTE (or TASK_NOTE) lines of an Orchestrator's answer, at most NOTES_PER_TURN, as
+    (kind, text): `kind: text`, else a result, read a line at a time, in time linear in it. A line
+    that starts with it, as Markdown reads a line (`NOTE_LINE`), outside a code fence and an HTML
+    comment: not a quoted one, one in a table, in inline code, indented as code or a heading's (a
+    setext one: `SETEXT` under it). A file or a page it shows is not its word."""
     found: list[tuple[str, str]] = []
     for one, after in _own_lines(said):
         if SETEXT.match(after) and not LIST_ITEM.match(one):  # (under a list's item: a rule)
@@ -715,8 +715,9 @@ def notebook_of_run(session: Session, run: Run) -> Book | None:
 def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> str | None:
     """A note for the whole turn on its shared notebook (`AgentRunner._write_note`), in a job's turn
     (`notebook_of_run`): put in the job's notebook too, a "note" by `by`; an agent's (`agent`) at
-    most NOTES_PER_TURN a turn, the user's always. Returns what its writer is told of it (not
-    committed); None: a plain chat's turn, whose notebook is the turn's alone."""
+    most NOTES_PER_TURN a turn, the user's with no count; one that reads like orders is left out.
+    Returns what its writer is told of it (not committed); None: a plain chat's turn, whose notebook
+    is the turn's alone."""
     book = notebook_of_run(session, run)
     if book is None:
         return None
