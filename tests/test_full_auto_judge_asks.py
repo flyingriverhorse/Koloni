@@ -541,7 +541,8 @@ def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(clie
 
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
     monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
-    ctx, flags = SimpleNamespace(cid="c", run_id="r"), " --cov=. --cov-report=json:out"
+    ctx = SimpleNamespace(cid="c", run_id="r", root=None)  # (no root: no venv to look at)
+    flags = " --cov=. --cov-report=json:out"
     for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
         run = TestRun(line, ".", False)
         client.portal.call(runner._tests_judged, ctx, run, line + flags, Path("."))

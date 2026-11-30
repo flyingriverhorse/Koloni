@@ -371,7 +371,11 @@ What is not framed:
   What it lets by runs as Full auto ran before it: a model's "fine" can be wrong; it reads the first
   4 KB of a program an agent wrote, not a file that program imports, a tool an agent changed without
   writing it, nor a file an agent made by copying (`cp x.txt x.py`); test runners and build tools run an agent's `conftest.py`, test files, plugins or
-  `build.rs` on an ordinary line it is not asked about; and for a CLI run **Native** it sees only the
+  `build.rs` on an ordinary line it is not asked about - it never sees inside a test script, and an
+  ordinary line (since 0.1.11 also the project's own venv's `python -m pytest` by its path) is not
+  judged at all: what protects there is only that the line is exactly that, its interpreter's folder
+  the project's own venv's, and that no write of an agent's file tool under the venv still stands (a
+  change a command made there, a `pip install`, is not seen); and for a CLI run **Native** it sees only the
   command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
   written to steer a model can still sway one.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked

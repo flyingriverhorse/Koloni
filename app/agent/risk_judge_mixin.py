@@ -438,9 +438,11 @@ def _only_fetches(program: str, words: list[str]) -> bool:
 
 
 def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
-    """Whether `path` (in `root`) is as an agent wrote it - its write on record, of any turn of
-    the project's, still stands (`proof_style.still_written`) - or, with `scratch`, in the agents'
-    scratch, theirs whoever wrote it there (`workspace.in_scratch`)."""
+    """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
+    turn of the project's, still stands (`proof_style.still_written`: not only the newest - E
+    written, committed on a branch, E2 written on another and the first checked out again is E,
+    the agent's) - or, with `scratch`, in the agents' scratch, theirs whoever wrote it there
+    (`workspace.in_scratch`)."""
     rel = path.relative_to(root.resolve()).as_posix()
     if scratch and in_scratch(rel):
         return True
@@ -457,8 +459,7 @@ def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> 
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    newest = dict(found)  # (the last write of each spelling)
-    return bool(proof_style.still_written(root, newest.items()))
+    return bool(proof_style.still_written(root, found))
 
 
 def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
@@ -543,7 +544,10 @@ class RiskJudgeMixin:
         program an agent wrote (`_risk_judging`)."""
         if run.yours or run.ci:
             return "", None, None
-        judged = run.command if risk_judge.ordinary(run.command, npm_run=True) else line
+        # (where it runs and the project's own root, as `_risk_line` reads it: its venv's Python)
+        here = (root / run.cwd, Path(ctx.root)) if ctx.root else None
+        plain = await asyncio.to_thread(risk_judge.ordinary, run.command, True, here)
+        judged = run.command if plain else line
         reason, record = await self._risk_judged(
             ctx, judged, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
         )
@@ -734,7 +738,10 @@ class RiskJudgeMixin:
         fetched page; text None) -; its digest whoever wrote it ("": no file found); and whether
         that file is all the line runs (`_Files.exact`). Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
-        ordinary = risk_judge.ordinary(command, npm_run=True) and not below
+        # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
+        # for the project's own venv's Python; not where `cwd` is no fact)
+        here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
+        ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
         plain = (
             (ordinary or ruled)
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
