@@ -5236,10 +5236,10 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
             # Get-Item to the listers if it is met.
             found.append(handed_list)
         if names or _lists_all(program, rest):
-            listed = True
-            lists = scope("lister") if program in _LISTERS else None
+            listed = True  # (a lister a pipe feeds may be handed its folder, `'..' | gci`: none)
+            lists = scope("lister") if program in _LISTERS and before != "|" else None
         elif program in _LISTERS:
-            lister, lists = True, scope("lister")
+            lister, lists = True, scope("lister") if before != "|" else None
         elif handed_names and (_sink(part) or program in _SHAPERS):
             # (a stage that only shapes the names - `gci | select -first 3 | gc` - hands them on)
             lister, lists = True, handed_list

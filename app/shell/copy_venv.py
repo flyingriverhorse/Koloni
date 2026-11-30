@@ -1,7 +1,8 @@
-"""A working copy's line that runs the project's own venv Python by its full path, read as the
+"""A working copy's line that starts the project's own venv Python by its full path, read as the
 copy's own: with the project's dependency folders linked in, the copy's `.venv` is the project's
 (`commands._copy_reason`). It sits beside `app.shell.commands`, which is at its size limit."""
 
+import functools
 import os
 import re
 import sys
@@ -9,28 +10,117 @@ import sys
 # Either slash on Windows; on Linux and macOS a backslash is part of a name.
 _SEP = r"[\\/]" if os.name == "nt" else "/"
 _FLAGS = re.IGNORECASE if sys.platform in ("win32", "darwin") else 0  # (as their disks)
+# A part's end (`; & | && ||`, a line break): what may come before a program a part starts - or
+# after it PowerShell's call operator or a dot-source (`& `, `. `), never a bracket (`_starts`).
+_PART_SEP = ";\r\n|&"
+# ...or what sets a variable to it, alone in its part: `$py = "<path>"`, `py=<path>`.
+_ASSIGNED = re.compile(r"[ \t]*(?:\$(\w+)[ \t]*=[ \t]*|([A-Za-z_]\w*)=)")
+_PART_ENDS = re.compile(r"[ \t]*(?:[;\r\n]|&&|\|\||$)")
+# What may set a variable another way: POSIX shells' (PowerShell's: `commands._SETS_VARIABLES`),
+# and a script dot-sourced into the line's own scope.
+_SETS = re.compile(
+    r"(?<![\w-])(?:read|export|declare|typeset|local|readonly|eval|unset|source|mapfile"
+    r"|readarray|let|getopts|printf)(?![\w-])|(?:^|[;\r\n|&])[ \t]*\.[ \t]"
+)
+# A use of the variable that only starts it: nothing glued after it, no assignment.
+_ENDS_USE = re.compile(r"(?![ \t]*[-+*/%?]*=)(?:[ \t\r\n;&|)]|$)")
+# A quote, PowerShell's curly ones too, or an escape: before the path, a space may join words.
+_QUOTES = re.compile(r"['\"`‘-‟]")
+
+
+@functools.cache
+def _found(project: str, names: str) -> re.Pattern:
+    """The project's own venv's Python by its full path, a whole word or quoted whole (1: the
+    quote, 2: the path from the venv on) - built once for each project."""
+    root = _SEP.join(map(re.escape, re.split(_SEP, project.rstrip("\\/"))))
+    return re.compile(
+        rf"(['\"]?){root}{_SEP}(\.?venv{_SEP}(?:Scripts|bin){_SEP}(?:{names}))\1"
+        r"(?=[ \t\r\n;&|)]|$)",
+        _FLAGS,
+    )
+
+
+def _starts(command: str, at: int) -> bool:
+    """Whether what stands at `at` is a program its part starts: after the line's start or a
+    part's end, maybe past `& ` or `. ` (by the end of the text before it alone)."""
+    head = at
+    while head and command[head - 1] in " \t":
+        head -= 1
+    if head and command[head - 1] in "&." and head < at:
+        call = head - 1
+        while call and command[call - 1] in " \t":
+            call -= 1
+        if not call or command[call - 1] in _PART_SEP:
+            return True
+    return not head or command[head - 1] in _PART_SEP
 
 
 def as_the_copys(command: str, project: str) -> str:
     """`command` with the project's own venv's Python by its full path - as
     `risk_judge.own_python` takes it: the root's `.venv` or `venv`, `Scripts` or `bin`, a name of
-    `_VENV_PYTHON`'s - written as the copy's (`.venv\\Scripts\\python.exe`): where it starts a word
-    (the line's start, a shell's own space, `; & | ( = < >`) and ends one (a space, `; & | )`, the
-    line's end), or is quoted whole, and no quote stands before it in the line (in one a space
-    joins words: the path would go on). By the project's path as given - not resolved, nor Git
-    Bash's `/c/...`: those still name the project.
+    `_VENV_PYTHON`'s - written as the copy's (`.venv\\Scripts\\python.exe`), only where a part
+    starts it (`_starts`), or sets a variable to it that the line only starts (`_set_to_start`),
+    with no quote before it in the line (in one a space joins words). Anywhere else - a value, a
+    target, a path built on it - it is the project's path, and names the project; so it does by
+    its resolved path or Git Bash's `/c/...`.
     shortcut: by the copy's links as a whole - a `.venv` the project made after the copy, so not
     linked into it, is read as the copy's all the same; what the line does is read as ever."""
     from app.judge.risk_judge import _VENV_PYTHON  # (it imports `app.shell.commands`)
 
-    root = _SEP.join(map(re.escape, re.split(_SEP, project.rstrip("\\/"))))
-    found = re.compile(
-        rf"(?:^|(?<=[ \t\r\n;&|(=<>]))(['\"]?){root}{_SEP}"
-        rf"(\.?venv{_SEP}(?:Scripts|bin){_SEP}(?:{_VENV_PYTHON.pattern}))\1(?=[ \t\r\n;&|)]|$)",
-        _FLAGS,
-    )
-    quote = re.search("['\"`]", command)
+    quote = _QUOTES.search(command)
     first = quote.start() if quote else len(command)
-    return found.sub(
-        lambda one: one[1] + one[2] + one[1] if one.start() <= first else one[0], command
-    )
+
+    def read(one: re.Match) -> str:
+        if one.start() > first:
+            return one[0]
+        if _starts(command, one.start()):
+            return one[1] + one[2] + one[1]
+        part = max(command.rfind(sep, 0, one.start()) for sep in ";\r\n") + 1
+        assigned = _ASSIGNED.fullmatch(command, part, one.start())
+        if assigned and _set_to_start(command, assigned, one.end()):
+            return one[1] + one[2] + one[1]
+        return one[0]
+
+    return _found(project, _VENV_PYTHON.pattern).sub(read, command)
+
+
+def _set_to_start(command: str, assigned: re.Match, end: int) -> bool:
+    """Whether a variable set to the interpreter (`assigned`, the value ending at `end`) is set
+    alone in its part and only there, and the line names it only to start it (`& $py ...`,
+    `"$p" x` at a part's start) - never `${p}`, `$p\\..`, `Split-Path $p`, `$($p)`, `$p.x`, nor
+    where anything may set a variable another way (`Set-Variable`, `read`, a dot-source) - each
+    use with its quotes paired before it (no escape, no curly quote)."""
+    from app.shell.commands import _SETS_VARIABLES  # (it imports this module)
+
+    name = re.escape(assigned[1] or assigned[2])
+    if (
+        not _PART_ENDS.match(command, end)
+        or _SETS_VARIABLES.search(command)
+        or _SETS.search(command)
+        # (by its bare name - POSIX's own, once; another anywhere)
+        or len(re.findall(rf"(?i)(?<![\w$@{{.\\/:-]){name}[ \t]*[-+*/%?]*=(?!=)", command))
+        != (0 if assigned[1] else 1)
+    ):
+        return False
+    at, quotes = 0, {"'": 0, '"': 0}
+    for use in re.finditer(rf"(?i)[$@]\{{?(?:\w+:)?{name}(?!\w)", command):
+        if use.start() < assigned.start():
+            return False
+        if use.end() <= end:
+            continue  # (its own `$py =`)
+        quote = command[use.start() - 1] if command[use.start() - 1] in "'\"" else ""
+        begins = use.start() - len(quote)
+        for mark in _QUOTES.findall(command, at, begins):
+            quotes[mark] = quotes.get(mark, 0) + 1
+        at = begins
+        if not (
+            re.fullmatch(rf"(?i)\${name}", use[0])
+            and command.startswith(quote, use.end())
+            and _ENDS_USE.match(command, use.end() + len(quote))
+            and _starts(command, begins)
+            and len(quotes) == 2  # (no escape, no curly quote)
+            and quotes['"'] % 2 == 0
+            and quotes["'"] % 2 == 0
+        ):
+            return False
+    return True

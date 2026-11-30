@@ -264,6 +264,21 @@ def test_a_filtered_listing_that_reaches_a_secret_or_is_not_read_still_asks(held
     assert "secret file" in commands.search_reason(line, held), line
 
 
+# The review of 30 Nov: a lister after a pipe may be handed its folder by it (`'..' | gci`) - then
+# no scope is read, `-Filter` or not (the last line was let by before `-Filter` was read too).
+@pytest.mark.parametrize(
+    ("line", "cwd"),
+    [
+        ("cd tests; '..' | gci -Recurse -Filter * | gc", "."),
+        ("'..' | gci -Recurse -Filter *.py | sls x", "tests"),
+        ("Get-Item .. | gci -Recurse -Filter *.py | sls KEY", "tests"),
+        ("'..' | gci -Recurse | gc", "tests"),
+    ],
+)
+def test_a_listing_handed_its_folder_by_a_pipe_still_asks(held, line, cwd):
+    assert "secret file" in commands.search_reason(line, held, cwd), line
+
+
 def test_select_string_of_a_secret_named_still_asks(held):
     assert commands.danger("Select-String -Path .env -Pattern x") == commands.SECRET_FILE
 
