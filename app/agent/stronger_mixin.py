@@ -253,9 +253,10 @@ class StrongerMixin:
     """The agent runner's part that hands failing work to a stronger model, or holds it back."""
 
     async def _stronger(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
-        """At the end check's end, with no step sending work back: where the rounds are spent
-        and the last pass's own failures stand, each stronger tier in turn (a diagnosis, then
-        its rounds) until the tests pass. Said in Checked; the turn's answer is not held for it."""
+        """Hand failing work to each stronger tier in turn (a diagnosis, then its rounds) until
+        the tests pass: at the end check's end, with no step sending work back, where the rounds
+        are spent and the last pass's own failures stand. Said in Checked; the turn's answer is
+        not held for it."""
         if (
             not held.left_failing
             and self._works_in(ctx) is not None
@@ -358,11 +359,11 @@ class StrongerMixin:
         await self._on_hold(ctx, held)  # (P: as at the gate's end - O's look may hold)
 
     async def _on_hold(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
-        """Work in a copy of the turn's own that a look of KOLONİ's still holds after its fix
-        rounds is never taken in by itself, at any level: it is kept, as failing work is ("Not
-        taken in: on hold"; Take in anyway or Fix it). A later look's MERGE lets it go: Ready for
-        you asks now, as after a stronger model's pass. Work taken in already (its copy gone) is
-        in the project: nothing to hold."""
+        """Hold back work in a copy of the turn's own that a look of KOLONİ's still holds after
+        its fix rounds: it is never taken in by itself, at any level, but kept, as failing work is
+        ("Not taken in: on hold"; Take in anyway or Fix it). A later look's MERGE lets it go:
+        Ready for you asks now, as after a stronger model's pass. Work taken in already (its
+        copy gone) is in the project: nothing to hold."""
         if self._copies.get(self._works_in(ctx) or "") is None:
             return
         if held.verdict == "HOLD" and not held.left_failing:
@@ -622,11 +623,11 @@ class StrongerMixin:
     def _stronger_halt(
         self: "AgentRunner", ctx: Ctx, held: "Proof", before: frozenset[str]
     ) -> str | None:
-        """Under "until it passes", a stronger model's rounds follow the same rule: no more where
-        its round left the same tests failing (the next tier may try), or, with no tier more,
-        where the turn's rounds, the first model's and the stronger ones', reach the ceiling
-        (`held.most`) or a limit is reached; None: one more. With numbered Fix rounds: None,
-        since their count bounds them."""
+        """Why a stronger model gets no more rounds under "until it passes"; None: one more. Its
+        rounds follow the same rule as the first model's: no more where its round left the same
+        tests failing (the next tier may try), or, with no tier more, where the turn's rounds,
+        the first model's and the stronger ones', reach the ceiling (`held.most`) or a limit is
+        reached. With numbered Fix rounds: None, since their count bounds them."""
         if not held.until_passes:
             return None
         if self._failing_tests(held, held.left_failing) == before:
@@ -703,8 +704,8 @@ class StrongerMixin:
         return kind, why
 
     async def _redo_in_copy(self: "AgentRunner", ctx: Ctx, held: "Proof", why: str) -> bool:
-        """approach-wrong: the copy's changes dropped - on record as discarded,
-        its folder gone (`_drop_copy`) - and a fresh copy made from the start state, the
+        """Start over for an approach-wrong verdict: the copy's changes dropped - on record as
+        discarded, its folder gone (`_drop_copy`) - and a fresh copy made from the start state, the
         project (nothing of the work went in). Said. False where it cannot be: the work in the
         project (KOLONİ never reverts it), on a branch of its own, or not copied again."""
         owner = self._works_in(ctx)

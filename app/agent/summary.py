@@ -88,7 +88,8 @@ FILE_CHARS = 6000
 
 def _size(message: dict) -> int:
     """How much of the window a message takes, in characters: its text, its calls' arguments,
-    FILE_CHARS for each file sent as it is, and its thinking blocks."""
+    FILE_CHARS for each file sent as it is, and, for an answer sent back as its API gave it,
+    those blocks as JSON (its thinking with them)."""
     # A file sent as it is counts as the text of about the tokens a picture takes (slice 85b).
     # shortcut: the same for every picture and video, whatever its size; measure by its
     # pixels if a step is seen to pass its window for them.

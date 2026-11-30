@@ -194,9 +194,11 @@ class TalkMixin:
         """The schemas of command_output and stop_command, offered beside KOLONİ's run_command
         where `_serving_not` allows them; [] otherwise. They are offered whether or not anything
         keeps running now: the tools are the prompt cache's first part, and a CLI session is
-        given its tools once, before it starts any. A call is refused where its id is no
-        command of this conversation that keeps running or did; command_output reads one that
-        ended, stop_command refuses it."""
+        given its tools once, before it starts any. A call is refused where its id names neither
+        a background command of this agent's turn (`_command_later_of`) nor a command of this
+        conversation that keeps running or did (`commands.server`). command_output reads one
+        that ended; stop_command refuses a server that ended, and says of a background command
+        that ended that there is nothing to stop."""
         if "run_command" not in tools or self._serving_not(ctx) is not None:
             return []
         return [COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
@@ -571,7 +573,9 @@ class TalkMixin:
         """message_agent: give another agent a turn on a message, and return its reply. A name
         that no agent of this turn has may be that of an agent of an earlier turn of the topic:
         the Orchestrator goes on with it (`_go_on`), which is opening an agent. With `how`
-        "leave" or "now" the sender does not wait and goes on with its work (`message_modes`)."""
+        "leave" or "now", where it is offered (`message_modes.how_of`: an Orchestrator on an API
+        model), the sender goes on with its work and the reply comes later as a note; elsewhere,
+        and for an earlier turn's agent, it is sent as a reply."""
         to, body = args.get("to"), args.get("message")
         if not isinstance(to, str) or not to.strip():
             raise ToolError("missing required argument: to")
@@ -612,9 +616,9 @@ class TalkMixin:
         body: str,
         handed_files: list,
     ) -> tuple[str, str]:
-        """Deliver a message whose sender waits for the reply, once its reach and the turn's
-        limit are checked: steered into a CLI's turn, left as a note for one at work, or taken
-        in a turn of the receiver's."""
+        """Deliver a message sent with `how` "reply", once its caller checked its reach and the
+        turn's limit: steered into a CLI's turn or left as a note for one at work (no reply is
+        waited for), else taken in a turn of the receiver's, whose reply is returned."""
         if kind == "steer":  # (its files only once its CLI took the message)
             return await self._steer_message(ctx, target, body, handed_files)
         # shortcut: not with an earlier turn's agent gone on with (`_go_on`); hand them there

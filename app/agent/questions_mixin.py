@@ -383,9 +383,9 @@ class QuestionsMixin:
         (`DECIDES`) is kept for Go away to decide now (`away_now`) whatever its time. `says` puts
         the Orchestrator's answer and why on record and gives the answer to whoever waits on
         `asked`. What it returns stands it down: the question was answered, or is no longer asked.
-        shortcut: the time is set as the question is asked, with the project's choice then -
-        turned on or other minutes count for the next question (Go away decides them all);
-        arm it again on a change if a question is seen to wait."""
+        shortcut: the time is set as the question is asked, with the app's away setting then
+        (`when_away`, `away_minutes`) - turned on or other minutes count for the next question
+        (Go away decides them all); arm it again on a change if a question is seen to wait."""
         if kind not in DECIDES | FULL_AUTO_CARDS:
             return lambda: None
         delay, night = self._when(ctx, kind)
@@ -425,8 +425,9 @@ class QuestionsMixin:
         """☾ Away's one "when": the seconds before the Orchestrator decides a card for the user;
         0 at once, None never. At once in a turn they watch at Full auto: the kinds of `DECIDES`
         and KOLONİ's own cards (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money.
-        Otherwise only a kind of `DECIDES`: at once while the project is away (`night`), after
-        the app's minutes where the user lets the Orchestrator (`when_away`). The kind is set by
+        Otherwise only a kind of `DECIDES`: at once while this chat is gone from (`night`: the
+        chat the user went away from, or a job of that Away), after the app's minutes where the
+        user lets the Orchestrator (`when_away`). The kind is set by
         KOLONİ where it asks, never read from what is asked: a command, a change, the web, a
         secret, a folder, another model never come here. The Orchestrator's own question
         (`OWN`): at once in a job whose night runs, else never."""
@@ -473,8 +474,9 @@ class QuestionsMixin:
         they are away or at Full auto (`_lead_may_answer`): the question and its options are
         data, quoted; what
         comes back is taken only as one of the options (any one short line where there are none)
-        with a reason. Anything else (the chat's choice taken back, no Orchestrator at work, the
-        turn's or the night's limit reached, a failure) and the question waits for the user; a
+        with a reason. Anything else (the user's choice taken back (the chat's Full auto, or the
+        app's away setting), no Orchestrator at work, the turn's or the night's limit reached,
+        a failure) and the question waits for the user; a
         failure, or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
         An Orchestrator on a CLI is asked by a one-shot run of its own CLI with its tools off
         (`ask_once`: its `talker`, or a session with none of KOLONİ's tools), never in its session

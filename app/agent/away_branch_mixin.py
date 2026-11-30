@@ -8,7 +8,8 @@ decisions) goes on in that worktree (`_as_away_branch`). The morning's push itse
 for it with the git tool (`_job_asks`), KOLONİ's judge finds the user's own words ask for it
 (`_words_ask`) and its checks are green (`_push_as_asked`). Never into the project: that is Take
 in's. Three guards: git started in the worktree is set so that a push fails (`copies.no_push`;
-no wall: a script of the job's own can still push, see `copies.git_env`); what moved in the
+no wall: a script of the job's own can still push, and so does git itself where the user's
+config has a pushurl or a longer pushInsteadOf - see `copies.git_env`); what moved in the
 repository outside the branch is looked at (`away_branch.refs`); and the push is held to what was
 checked."""
 
@@ -241,13 +242,14 @@ def _elsewhere(held: dict, state: dict) -> list[str]:
 
 
 class AwayBranchMixin:
-    """The agent runner's part that runs a ☾ Away job on its own branch and pushes it."""
+    """The agent runner's part that runs an Away job on its own branch and pushes it."""
 
     async def _away_on_branch(self: "AgentRunner", run_id: str, t: "_LeadTurn", ctx: Ctx) -> None:
         """Start a job's turn on its branch in a worktree, where its Go away found a git
         repository: its earlier try's worktree, kept (`_as_away_branch`), or a new one
-        (`_working_copy`). git started there is set so that a push fails (`copies.no_push`), and
-        the repository's refs and git's config go on its record. Where git will not now, the job
+        (`_working_copy`). git started there is set so that a push fails (`copies.no_push`; no
+        wall, see `copies.git_env`), and the repository's refs and git's config go on its
+        record. Where git will not now, the job
         works in a copy, is told why, and its card says so."""
         with self._factory() as session:
             task = away.job_of(session, ctx.cid)
@@ -357,11 +359,11 @@ class AwayBranchMixin:
     def _as_away_branch(
         self: "AgentRunner", session: Session, ctx: Ctx, merge: Merge, copy: copies.Copy
     ) -> copies.Copy:
-        """`_resume_held`'s kept copy where it is a job's branch and this turn is the job's (its
-        second try, its going-on turn): loaded as the branch it is, so its commits go on there,
-        and its record carried to this Orchestrator. git started there is set so that a push
-        fails (`copies.no_push`), in any turn. Any other turn (Fix it, a message of the user's)
-        has it as a plain copy: it never merges by itself."""
+        """Load the kept copy `_resume_held` opens as the job's branch, where it is one and this
+        turn is the job's (its second try, its going-on turn): so its commits go on there, and
+        its record is carried to this Orchestrator. git started there is set so that a push
+        fails (`copies.no_push`; no wall, see `copies.git_env`), in any turn. Any other turn
+        (Fix it, a message of the user's) has it as a plain copy: it never merges by itself."""
         record = session.get_one(Agent, merge.agent_id).copy or {}
         found = _kept_branch(session, merge.agent_id, copy.root.parent)
         if found is None or "away" not in record:
@@ -381,12 +383,12 @@ class AwayBranchMixin:
         return copy
 
     async def _away_branch_end(self: "AgentRunner", ctx: Ctx, status: str) -> None:
-        """A job's turn on its branch ends, before its worktree is kept (`_set_aside`): what its
-        agents left is committed there (`_commit_line`), a branch holding a secret given this turn
-        is dropped (`_secret_branch_gone`), and the branch goes on record for the morning - its
-        tip, its commits and files, its checks' verdict, what moved outside it - with its push
-        row where it has an origin and the turn completed. Never raises: what goes wrong is
-        logged, and the worktree is kept as a copy is."""
+        """Commit what a job's agents left on its branch and put the branch on record as its turn
+        ends, before its worktree is kept (`_set_aside`): the commit is `_commit_line`'s, a
+        branch holding a secret given this turn is dropped (`_secret_branch_gone`), and what goes
+        on record for the morning is its tip, its commits and files, its checks' verdict, what
+        moved outside it - with its push row where it has an origin and the turn completed.
+        Never raises: what goes wrong is logged, and the worktree is kept as a copy is."""
         try:
             await self._away_branch_ends(ctx, status)
         except Exception as exc:
@@ -825,10 +827,10 @@ class AwayBranchMixin:
         """Push a job's branch once its kept worktree is opened as the branch it is. "refused"
         where the branch is gone or off the tip on record, the project is on another branch than
         the one it goes into, origin does not answer what it holds (`away_branch.origin_checked`),
-        or what goes up holds a secret KOLONİ knows; "asks" with the notes not in `seen`
-        (`_push_notes`, and first where a push to origin goes elsewhere now). Else one commit is
-        pushed (`git.push_one`), and a pull request opened where the project's way is one
-        (`_push_pr`)."""
+        what goes up holds a secret KOLONİ knows, or git refuses the push (`ON_ORIGIN` where it
+        is rejected); "asks", with all of `_push_notes`'s notes, where any is not in `seen`
+        (first, alone, where a push to origin goes elsewhere now). Else one commit is pushed
+        (`git.push_one`), and a pull request opened where the project's way is one (`_push_pr`)."""
         look, name = await self._branch_look(copy), copy.branch or ""
         if look["tip"] is None:
             there = await asyncio.to_thread(branch_there, what["root"], name)

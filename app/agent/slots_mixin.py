@@ -35,9 +35,10 @@ class SlotsMixin:
         self: "AgentRunner", ctx: Ctx, queued: bool = False, shown: bool = True
     ) -> None:
         """Take one of the turn's places for agents at work, waiting for a free one -
-        and then for room in KOLONİ (all its chats together) and on its provider, where the
-        user has said how many agents may be at work there at once: until there is, it is `queued`,
-        the lead too, and its model is asked nothing. `shown`: False for a place taken
+        and then for room in KOLONİ (all its chats together, where the user has set how many
+        agents may be at work at once) and on its provider (the user's number, else its kind's:
+        `most_at_once`): until there is, it is `queued`, the lead too, and its model is asked
+        nothing. `shown`: False for a place taken
         after the agent's work is over (`_note_what_it_found`): the agent's record says
         how its work ended, and standing in line here does not change that."""
         if ctx.agent_id in self._placed:
@@ -89,13 +90,14 @@ class SlotsMixin:
             self._slots[ctx.run_id].release()
 
     def _lend_slot(self: "AgentRunner", ctx: Ctx) -> None:
-        """A CLI opener whose sub-agents work while its CLI goes on (`_run_from_cli`): it stays
-        at work in KOLONİ's count and on its provider (`_placed`: the processes that run), but its
-        place among the turn's agents at once (the chat's setting, `_slots`) is theirs - as
-        `_handing_over` gave it, without being `waiting`. Taken back when the last of them
-        is back, where the turn has a place free (`_take_slot_back`); else at its next `_give`.
+        """Lend the turn's place of a CLI opener whose sub-agents work while its CLI goes on
+        (`_run_from_cli`): it stays at work in KOLONİ's count and on its provider (`_placed`: the
+        processes that run), but its place among the turn's agents at once (the app's
+        `spawn_max_parallel`, `_slots`) is theirs - as `_handing_over` gave it, without being
+        `waiting`. Taken back when the last of them is back, where the turn has a place free
+        (`_take_slot_back`); else at its next `_give`.
         shortcut: where none was free then, each such opener - nested, or beside another - may
-        keep the turn one over the chat's setting until it next gives up its place (its turn
+        keep the turn one over that setting until it next gives up its place (its turn
         over, a wait); its provider's and KOLONİ's limits hold all the same. Wait for a
         place there if that is seen."""
         if ctx.agent_id in self._placed and ctx.agent_id not in self._slot_lent:
@@ -105,8 +107,9 @@ class SlotsMixin:
     async def _take_slot_back(self: "AgentRunner", ctx: Ctx) -> None:
         """Take back the turn's place a CLI opener lent to its sub-agents, once the last of them
         is back. Only a place that is free now: it never waits for one (no await before taking:
-        `acquire` on a free semaphore does not wait). Not while a sub-agent it did not wait for
-        (`_later_work`) is still at work."""
+        `acquire` on a free semaphore does not wait). Not while work it did not wait for
+        (`_later_work`: a sub-agent's, or an agent's turn on a message it left) is still
+        going."""
         slots = self._slots.get(ctx.run_id)
         if (
             ctx.agent_id in self._slot_lent
@@ -358,8 +361,9 @@ class SlotsMixin:
         place" is what its record says in either case. `back`: False where the next wait
         follows at once (a sub-agent the user said yes to): no place is taken between.
         `tell`: False where what it waits on was told on the desktop already (`_tell_waits`).
-        shortcut: a turn another agent holds is short; give it words of its own if that is
-        ever seen to last."""
+        shortcut: its record says "waiting for a place" also while it waits for a turn another
+        agent holds; that wait is short - give it words of its own if it is ever seen to
+        last."""
         self._asks[ctx.agent_id] = self._asks.get(ctx.agent_id, 0) + 1
         if tell:
             self._tell_waits(ctx, asked)
@@ -420,7 +424,8 @@ class SlotsMixin:
         for it there.
         shortcut: it does not wait for room in KOLONİ or on its provider - a provider let
         work at one at once gets one request more while it answers; it may then go on with its
-        own work so too until its next wait, one over the chat's setting as `_lend_slot` says.
+        own work so too until its next wait, one over the app's `spawn_max_parallel` as
+        `_lend_slot` says.
         Make it wait there if a local server is seen refusing it."""
         turn = contextlib.nullcontext() if ctx.in_turn else self._turn_of(ctx.agent_id)
         settling = self._settling.setdefault(ctx.agent_id, asyncio.Lock())

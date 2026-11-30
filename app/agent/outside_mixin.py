@@ -496,16 +496,17 @@ class OutsideMixin:
         name: str,
         server: McpServer,
     ) -> tuple[McpServer, str | None, dict | None]:
-        """A server that runs code from a folder agents write in (`mcp_client.in_project`) is
-        started only once the user says so, at every level, for a tool that runs without asking
-        too: an agent could have changed what it runs, and it runs as the user, outside every
-        agent's card. The yes holds for that code as it is now (`trusted_files`, kept by the
-        caller once it started); changed, it is asked about again. In one turn one such card of
-        a server is up at a time, and its answer stands for the rest of the turn: a no for that
-        server, a yes for that code as it was answered (not for code too big to hash: asked
-        every time). Returns the server as it stands, why it is not started (None: it is), and
-        what a yes was given to. Where nobody watches, `_ask_user` refuses; no server's tool is
-        offered there anyway (`_mcp`)."""
+        """Whether an MCP server may be started now: one that runs code from a folder agents
+        write in (`mcp_client.in_project`) is started only once the user says so, at every
+        level, for a tool that runs without asking too: an agent could have changed what it
+        runs, and it runs as the user, outside every agent's card. The yes holds for that code
+        as it is now (`trusted_files`, kept by the caller once it started); changed, it is
+        asked about again. In one turn one such card of a server is up at a time, and its
+        answer stands for the rest of the turn: a no for that server, a yes for that code as it
+        was answered (not for code too big to hash: asked every time). Returns the server as it
+        stands, why it is not started (None: it is), and what a yes was given to. In a job
+        while the user is away no server's tool is offered at all (`_mcp`), so this card is
+        never asked there."""
         said = self._mcp_said.setdefault(ctx.run_id, {})
         locks = self._mcp_asking.setdefault(ctx.run_id, {})
         async with locks.setdefault(server.id, asyncio.Lock()):

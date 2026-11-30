@@ -135,12 +135,13 @@ class ObserveMixin:
                 )
 
     async def seen_in_project(self: "AgentRunner", root: str, paths: set[str]) -> None:
-        """Files KOLONİ wrote in a project (for an agent, or taking a change back for the user)
-        are not the doing of a CLI at work in a copy of it: what the project holds now is what
-        a change the CLI makes there (`_changed_in_project`) is told apart from. Nor are they of
-        a native agent at work in the project, which is looked at first for a standing file
-        written unnamed (`_standing_look`): they stand. Nor are they of a test run of KOLONİ's
-        already under way (`_seen_writes`)."""
+        """Put on record files KOLONİ wrote in a project (for an agent, or taking a change back
+        for the user), so that none is put down to an agent at work there. They are not the
+        doing of a CLI at work in a copy of it: what the project holds now is what a change the
+        CLI makes there (`_changed_in_project`) is told apart from. Nor are they of a native
+        agent at work in the project, which is looked at first for a standing file written
+        unnamed (`_standing_look`): they stand. Nor are they of a test run of KOLONİ's already
+        under way (`_seen_writes`)."""
         when, at, folder = time.monotonic(), now(), Path(root).resolve()
         for rel in paths:  # (with what it holds now: it stands only while it holds that)
             held, known = None, True
@@ -811,8 +812,9 @@ class ObserveMixin:
         item: dict,
         kind,
     ) -> None:
-        """Record one use of a tool by its id: announced, refused before it acted, a sub-agent of
-        the CLI's own, or the end of one asked about; anything else goes to `_observe_done`."""
+        """Handle one use of a tool by its id: an announcement is noted, a use refused before it
+        acted is skipped (it did not happen), a sub-agent of the CLI's own or the end of one asked
+        about is recorded; anything else goes to `_observe_done`."""
         use_id = str(item.get("id") or "")
         if phase == "announced":
             watch.announced.add(use_id)

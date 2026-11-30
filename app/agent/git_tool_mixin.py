@@ -627,7 +627,9 @@ class GitToolMixin:
     def _git_push(
         self: "AgentRunner", root: Path, args: dict
     ) -> tuple[str, bool, Callable[[], str]]:
-        """Plan a push of the branch HEAD is on, where a plain `git push` sends it (`git.target`).
+        """Plan a push of the branch HEAD is on to where `git.target` says: its upstream, else a
+        branch of its name on origin (or the one remote), or the remote the repository names for
+        pushes.
         Refused where the branch or the remote is not a plain name, where a branch not on the
         remote yet is pushed without `publish`, and where its commits bring in a secret by its
         name. Asked about at every level for main, master or the default branch, and where the
