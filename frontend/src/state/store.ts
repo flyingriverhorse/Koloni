@@ -107,7 +107,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
-import { forgetFirstChat, pick, sendInto } from './firstChat'
+import { forgetFirstChat, pick, sendInto, shownFor } from './firstChat'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -1775,20 +1775,21 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async send(content, where = {}, to) {
-      // (what the box showed is what the chat gets)
-      const post = (id: string) => api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where })
+      // (what the box showed is what the chat gets: the level it showed goes with the message)
+      const post = (id: string, shown_level: PermissionMode) =>
+        api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where, shown_level })
       const sent = await sendInto(post, to)
       void refreshConversations()
       return sent.queued_why ?? null
     },
 
     async compare(content, second, where = {}) {
-      await sendInto(id => {
+      await sendInto((id, shown_level) => {
         const chat = get().conv?.conversation
         // The first side is what a message would run on now: the conversation's model, else the first provider.
         const first = chat?.provider_id ?? get().providers[0]?.id
         const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
-        return api.post(`/conversations/${id}/compare`, { content, sides, ...where })
+        return api.post(`/conversations/${id}/compare`, { content, sides, ...where, shown_level })
       })
       void refreshConversations()
     },
@@ -1836,6 +1837,7 @@ export const useApp = create<AppStore>()((set, get) => {
     async sendAgain(runId, overBudget = false) {
       const sent = await api.post<{ message: ConvState['messages'][number]; run: Run }>(`/runs/${runId}/send`, {
         over_budget: overBudget,
+        ...shownFor(runId),
       })
       // Its turn is the newest now: under the others, as the chat is read again (unless its events came first).
       set(s => {
@@ -1873,7 +1875,7 @@ export const useApp = create<AppStore>()((set, get) => {
     async decidePlan(runId, decision, text, overBudget) {
       await api.post(
         `/runs/${runId}/plan/${decision}`,
-        decision === 'approve' ? { text, over_budget: overBudget } : { why: text },
+        decision === 'approve' ? { text, over_budget: overBudget, ...shownFor(runId) } : { why: text },
       )
     },
 

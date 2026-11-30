@@ -4,12 +4,13 @@
  * a pick in a chat (or in the one being made) is set by that chat's id, after what was asked there before. A message
  * (or a comparison) is for the chat open as Send is pressed, else the one being made, else one made then: it waits only
  * for what was asked about that chat, and goes only where none of that failed meanwhile and that chat is still the one
- * open. The box is the truth: nothing is remembered of a pick that failed once it is said there. Beside the main store
+ * open. The box is the truth: nothing is remembered of a pick that failed once it is said there. A message carries the
+ * level the box showed as Send was pressed, and the server takes it into no chat above that (409). Beside the main store
  * (`state/store.ts` is at its size limit), as `settings.ts` is.
  */
-import { api, errorText } from '../api/client'
-import type { Conversation, NewChat } from '../api/types'
-import { levelOf } from '../chat/levels'
+import { api, ApiError, errorText } from '../api/client'
+import type { Conversation, NewChat, PermissionMode } from '../api/types'
+import { levelOf, startOf } from '../chat/levels'
 import { loadSettings, useSettings } from './settings'
 import { useApp } from './store'
 
@@ -25,8 +26,6 @@ interface Making {
   /** It opened; `shut`: opening it failed - it is opened again when next needed, and no other is made in its place. */
   opened?: Promise<string>
   shut?: boolean
-  /** The level it is made at (null: Settings', which the box did not show). */
-  level: NewChat['permission_mode']
   /** The draft of the box it was made from; whether a message is on its way into it (with its words). */
   from: string
   sent?: boolean
@@ -74,7 +73,7 @@ function make(picked: NewChat = {}): Making {
     ...picked,
   }
   const id = api.post<Conversation>('/conversations', body).then(made => made.id)
-  const now: Making = { id, level, from: `new in ${projectId ?? ''}` }
+  const now: Making = { id, from: `new in ${projectId ?? ''}` }
   id.then(
     id => void (now.made = id),
     () => void (making === now && (making = null)), // (none made: the next makes one)
@@ -118,27 +117,65 @@ export function boxChat(): Promise<string> {
 
 const NOT_HERE = 'Not sent: another chat was opened before it went. Its words are in the box of the chat they were for.'
 
+/** The level the box shows: the open chat's, else the one a new chat starts at (null: not known) - or, for chat `to`
+ *  sent into unshown, that chat's as this page has it. */
+export function shownLevel(to?: string): PermissionMode | null {
+  const { conv, conversations } = useApp.getState()
+  if (to && conv?.conversation.id !== to) return conversations.find(c => c.id === to)?.permission_mode ?? null
+  return startOf(conv?.conversation, useSettings.getState().settings).permission_mode
+}
+
+/** For a decision on turn `runId` (a plan approved, Fix it on held work, Send again): the level the box shows where
+ *  that turn is the open chat's; none where it is not (Ready for you) - the box does not show that chat's level. */
+export function shownFor(runId: string): { shown_level?: PermissionMode } {
+  const conv = useApp.getState().conv
+  return conv?.runs.some(run => run.id === runId) ? { shown_level: conv.conversation.permission_mode } : {}
+}
+
 /**
  * A message (or a comparison) sent now, by `post`, into the chat it is for - `to`, else the one open, else the one
  * being made, else one made at what the box shows - noted before any wait; once what was asked about it is answered.
- * Not sent (thrown, its words left in the box of the chat they were for) where the box did not show the level a new
- * chat starts at, the chat could not be made or opened - or had to be opened for it, the box not showing it - something
- * picked there failed meanwhile, or another chat was opened meanwhile.
+ * Not sent (thrown, its words left in the box of the chat they were for) where the box did not show a level, the chat
+ * could not be made or opened, something picked there failed meanwhile, or another chat was opened meanwhile - nor
+ * (the server's 409) where that chat is above the level the box showed.
  */
-export async function sendInto<T>(post: (id: string) => Promise<T>, to?: string): Promise<T> {
+export async function sendInto<T>(post: (id: string, shown: PermissionMode) => Promise<T>, to?: string): Promise<T> {
+  // "What the box showed" is the level it shows at this line: as Send is pressed, nothing awaited between the press and
+  // here, before any wait for picks or a chat being made. It goes with the message, never a level read after a wait:
+  // a pick still being set, a chat made at another level, another tab's change - each shows only after the press, and
+  // the server refuses the message where the chat is above this.
+  const shown = shownLevel(to)
   const open = to ?? useApp.getState().conv?.conversation.id
-  if (open) return post(await checked(open, !to))
-  if (making?.shut) return shownFirst(making)
-  if (!(making ? making.level : useSettings.getState().settings)) await unknown()
+  if (!shown) return open ? Promise.reject(new Error(NOT_HERE)) : making ? shownFirst(making) : unknown()
+  const go = (id: string) => post(id, shown).catch(refreshed(id, shown))
+  if (open) return go(await checked(open, !to))
   const m = making ?? make()
   m.sent = true
   const id = await opening(m).catch((err: unknown) => notStarted(err, m))
   return checked(id, true)
-    .then(post)
+    .then(go)
     .catch((err: unknown) => {
       carry(m)
       throw err
     })
+}
+
+/** How the server's refusal of a chat above the level shown begins (`app.api.conversations.ABOVE_SHOWN`). */
+const ABOVE = 'Not sent: this chat is at '
+
+/** The server's word that chat `id` is above the level the box showed (409): where this page's copy of it is not, it
+ *  is read again - the box then shows its level. */
+function refreshed(id: string, shown: PermissionMode) {
+  return (err: unknown): never => {
+    const chat = useApp.getState().conv?.conversation
+    const stale = chat?.id === id && levelOf(chat.permission_mode).cells <= levelOf(shown).cells
+    if (stale && err instanceof ApiError && err.status === 409 && err.detail.startsWith(ABOVE))
+      void useApp
+        .getState()
+        .openConversation(id)
+        .catch(() => {})
+    throw err
+  }
 }
 
 /** Chat `id` once what was asked about it is answered: not where any of that failed, nor (`here`) where another chat
@@ -154,8 +191,8 @@ async function checked(id: string, here: boolean): Promise<string> {
   return id
 }
 
-/** A chat made before whose opening failed: a message is for it, but the box was not showing it - it is opened, and
- *  that message not sent (the box shows its level now); the next goes. */
+/** A chat made before, a message for it, and the box showing no level (Settings not read): it is opened, and that
+ *  message not sent - the box shows its level now; the next goes. */
 async function shownFirst(m: Making): Promise<never> {
   await opening(m).catch((err: unknown) => notStarted(err, m))
   carry(m)

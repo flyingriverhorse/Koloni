@@ -3,6 +3,7 @@ import { useNow } from '../agents/useNow'
 import { api, errorText } from '../api/client'
 import type { Message } from '../api/types'
 import { isKept } from '../changes/copies'
+import { shownFor } from '../state/firstChat'
 import { useApp } from '../state/store'
 import { FIX_HELD, fixOf, originUndone, runClock } from './checked'
 
@@ -192,7 +193,7 @@ function Answer({
   const [reply, setReply] = useState('')
   const sent = () =>
     held
-      ? api.post(`/runs/${held.runId}/held/fix`, { merge_id: held.mergeId, reply })
+      ? api.post(`/runs/${held.runId}/held/fix`, { merge_id: held.mergeId, reply, ...shownFor(held.runId) })
       : useApp.getState().send(FIX_HELD(question, reply, reason))
   return (
     <form
