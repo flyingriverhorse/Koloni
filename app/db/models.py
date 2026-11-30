@@ -336,6 +336,10 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text, default="")
     # The line the lead wrote to be said aloud, off the end of `content` (slice 32a).
     spoken: Mapped[str | None] = mapped_column(Text, default=None)
+    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) on the report it hands an
+    # opener that went on (`_comes_later`): set by KOLONİ alone, never from an agent's words or a
+    # request. None for every other message.
+    record: Mapped[str | None] = mapped_column(Text, default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
     # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -802,6 +806,9 @@ class ChannelMessage(Base):
     to_agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"))
     kind: Mapped[str] = mapped_column(String(8))  # task, report, message, reply, note, findings
     content: Mapped[str] = mapped_column(Text)
+    # KOLONİ's record of what the sub-agent did (`ledger.did`'s line) on a report it appended it
+    # to (`_see_through_*`): set by KOLONİ alone; None for every other message.
+    record: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

@@ -6962,6 +6962,8 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            /** Record */
+            record?: string | null;
             /** Run Id */
             run_id: string;
             /** To Agent Id */
@@ -10001,6 +10003,8 @@ export interface components {
             id: string;
             /** Passes */
             passes?: components["schemas"]["CheckedPass"][] | null;
+            /** Record */
+            record?: string | null;
             /**
              * Role
              * @enum {string}

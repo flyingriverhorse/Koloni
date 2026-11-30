@@ -83,8 +83,9 @@ export function DataFold({ label, quoted }: { label: string; quoted: string }) {
 export function AgentSaid({ message, from, agent }: { message: Message; from: string; agent?: Agent }) {
   const [open, setOpen] = useState(false)
   const data = asData(message.content)
-  // KOLONİ's record, and the words without it (a line in its wording the agent wrote itself stays in them).
-  const record = recordOf(message.content)
+  // KOLONİ's record - the message's field, never its text - and the words without it (a line in its wording the agent
+  // wrote itself stays in them).
+  const record = recordOf(message.content, message.record)
   const words = record?.rest ?? message.content
   // A spawn's result opens with KOLONİ's "<its name> finished." / "failed: " / "stopped after …": the line says it.
   const own =

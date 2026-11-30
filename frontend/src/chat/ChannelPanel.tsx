@@ -57,7 +57,7 @@ function Folded({ text }: { text: string }) {
 }
 
 /** What one agent said to another: its words; a part handed on as data folded, as in the chat; KOLONİ's record under. */
-function Body({ content, kind }: { content: string; kind: string }) {
+function Body({ content, line }: { content: string; line?: string | null }) {
   const data = asData(content)
   if (data)
     return (
@@ -66,9 +66,9 @@ function Body({ content, kind }: { content: string; kind: string }) {
         <DataFold label={data.label} quoted={data.quoted} />
       </>
     )
-  // KOLONİ appends its record to a report only (spawn_mixin `_see_through_*`): in another message such a line is the
-  // agent's own words.
-  const record = kind === 'report' ? recordOf(content) : null
+  // KOLONİ's record is the message's field (spawn_mixin `_see_through_*`), never its text: a line in its wording with
+  // none is the agent's own words.
+  const record = recordOf(content, line)
   return (
     <>
       <Folded text={record?.rest ?? content} />
@@ -110,7 +110,7 @@ export function ChannelPanel({ state }: { state: ConvState }) {
               {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-          <Body content={message.content} kind={message.kind} />
+          <Body content={message.content} line={message.record} />
         </div>
       ))}
     </div>

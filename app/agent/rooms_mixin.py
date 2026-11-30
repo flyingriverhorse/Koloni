@@ -117,8 +117,16 @@ class RoomsMixin:
         return True
 
     def _channel(
-        self: "AgentRunner", ctx: Ctx, sender: str, receiver: str, kind: str, content: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        sender: str,
+        receiver: str,
+        kind: str,
+        content: str,
+        record: str | None = None,
     ) -> None:
+        """`record`: `ledger.did`'s line, where KOLONİ appended it to `content` - its own word,
+        drawn as its record (`ChannelMessage.record`); never an agent's."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -126,6 +134,7 @@ class RoomsMixin:
                 to_agent_id=receiver,
                 kind=kind,
                 content=content,
+                record=record,
             )
             session.add(message)
             session.commit()

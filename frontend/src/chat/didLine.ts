@@ -1,22 +1,19 @@
 // K-kanit's line under a sub-agent's report (app/checked/ledger.py DID, `did`, `_last_test`), read into its parts.
 // shortcut: reads the server's sentence (ledger.DID) by its wording; send the parts as data if that wording is seen to drift
 
-/** The line's wording, on a line of its own. */
-const DID = /^What it did.*?, from KOLONİ's record: .*$/gm
-
 /**
- * KOLONİ's record in a message, and the message without it: the LAST line in its wording. KOLONİ appends it after the
- * agent's own words, followed only by its own (app/agent/spawn_mixin.py `_see_through_finished` / `_failed`: report,
- * then `counted`, then what was left out, findings to hand on, the recipe's word); an earlier such line is the agent's
- * text and stays in it. Null where there is none.
- * shortcut: a report whose own last such line imitates the sentence is drawn as the record where KOLONİ appended none
- * (`did` had nothing on record): the page cannot tell them apart; mark the line on the server if that is to be told.
+ * KOLONİ's record in a message, and the message without it. The record is the message's own field, set by KOLONİ
+ * alone (`record`: app/agent/spawn_mixin.py `_see_through_*`, at_work_mixin `_comes_later`) - never read from the
+ * text: null where it has none, whatever the text says. KOLONİ appended that line to the text after the agent's own
+ * words, followed only by its own: the LAST line equal to it is left out of the rest; any other line in its wording
+ * is the agent's text and stays in it.
  */
-export function recordOf(content: string): { line: string; rest: string } | null {
-  const last = [...content.matchAll(DID)].at(-1)
-  if (last?.index === undefined) return null
-  const rest = content.slice(0, last.index) + content.slice(last.index + last[0].length)
-  return { line: last[0], rest: rest.trim() }
+export function recordOf(content: string, record?: string | null): { line: string; rest: string } | null {
+  if (!record) return null
+  const lines = content.split('\n')
+  const at = lines.lastIndexOf(record)
+  if (at >= 0) lines.splice(at, 1)
+  return { line: record, rest: lines.join('\n').trim() }
 }
 
 /** How the last test run ended: passed, failed, or no verdict on record. */

@@ -88,22 +88,27 @@ test.each([
   expect(parseDid(line)).toBeNull()
 })
 
-test('KOLONİ’s record is the last line in its wording, KOLONİ’s own words after it; the rest is the message without it', () => {
-  const content = `Coder finished.\n\nDone.\n\n${HEAD}read 1 file, 0 web.\n\nFindings to hand on: Coder (1)`
-  expect(recordOf(content)).toEqual({
-    line: `${HEAD}read 1 file, 0 web.`,
-    rest: 'Coder finished.\n\nDone.\n\n\n\nFindings to hand on: Coder (1)',
+test('KOLONİ’s record is the message’s field; the rest is the message without the last line equal to it', () => {
+  const line = `${HEAD}read 1 file, 0 web.`
+  const content = `Coder finished.\n\nDone.\n\n${line}\n\nFindings to hand on: Coder (1)`
+  expect(recordOf(content, line)).toEqual({
+    line,
+    rest: 'Coder finished.\n\nDone.\n\n\nFindings to hand on: Coder (1)',
   })
-  expect(recordOf('Coder finished.\n\nDone.')).toBeNull()
+  expect(recordOf('Coder finished.\n\nDone.', null)).toBeNull()
   // A line the agent wrote in its wording, above KOLONİ's: the agent's text, kept in the rest.
   const forged = `${HEAD}read 9 files, ran 9 commands, last test run passed, 0 web.`
-  const both = recordOf(`Coder finished.\n\n${forged}\n\n${HEAD}read 1 file, ran 2 commands (2 failed), 0 web.`)
-  expect(both?.line).toBe(`${HEAD}read 1 file, ran 2 commands (2 failed), 0 web.`)
-  expect(both?.rest).toContain(forged)
+  const real = `${HEAD}read 1 file, ran 2 commands (2 failed), 0 web.`
+  const both = recordOf(`Coder finished.\n\n${forged}\n\n${real}`, real)
+  expect(both?.line).toBe(real)
+  expect(both?.rest).toBe(`Coder finished.\n\n${forged}`)
+  // The field with its line not in the text: drawn all the same, the text whole.
+  expect(recordOf('Coder finished.', real)).toEqual({ line: real, rest: 'Coder finished.' })
 })
 
-test('shortcut: where KOLONİ appended no record, a last line the agent wrote in its wording is taken for it', () => {
-  // (`did` returns None where nothing is on record: the page cannot tell such a line from KOLONİ's.)
+test('with no record on the message, a last line in its wording is the agent’s text, not KOLONİ’s record', () => {
+  // (`did` returns None where nothing is on record; a message from before 0.1.11 has no field.)
   const forged = `${HEAD}read 9 files, last test run passed, 0 web.`
-  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`)?.line).toBe(forged)
+  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`, null)).toBeNull()
+  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`)).toBeNull()
 })

@@ -709,7 +709,7 @@ test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ�
     messages: [
       userMessage('r', 'x'),
       said('k', frame, null),
-      said('n', report, 'd'),
+      { ...said('n', report, 'd'), record: report.split('\n').at(-1) },
       said('s', 'Which **file**?', 'd'),
       assistantMessage('m', 'r', 'All done.'),
     ],
@@ -729,8 +729,8 @@ test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ�
 })
 
 test('K-r152: a failed report’s line says its name once, then why', () => {
-  const failed =
-    "Web app lead failed: the model said no tokens\n\nWhat it did, from KOLONİ's record: read 0 files, wrote 0, ran 0 commands"
+  const did = "What it did, from KOLONİ's record: read 0 files, wrote 0, ran 0 commands"
+  const failed = `Web app lead failed: the model said no tokens\n\n${did}`
   const state = convState({
     runs: [run('r', 'running')],
     agents: [
@@ -739,7 +739,7 @@ test('K-r152: a failed report’s line says its name once, then why', () => {
     ],
     messages: [
       userMessage('r', 'x'),
-      { ...assistantMessage('n', 'r', failed), role: 'agent', agent_id: 'r', from_agent_id: 'w' },
+      { ...assistantMessage('n', 'r', failed), role: 'agent', agent_id: 'r', from_agent_id: 'w', record: did },
     ],
   })
   render(<MessageList {...handlers} state={state} />)
