@@ -167,8 +167,8 @@ def askers(
     strongest); then the Lead's own in the chat the page is on (`writer`: that chat's model
     picker, so a chat that runs on another provider than the app's default is asked on that
     one, even where the default's server is not running); then the model the newest chat ran on.
-    Never a CLI that keeps its tools, nor one past its provider's limit. None: why nobody is
-    asked."""
+    Never a CLI that keeps its tools, nor one past its provider's limit. A string: why nobody
+    is asked."""
     try:
         would = would_run(session, find_role(session, LEAD), conversation)
     except ModelUnavailable:

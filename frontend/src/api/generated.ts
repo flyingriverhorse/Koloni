@@ -217,7 +217,8 @@ export interface paths {
          * @description The user corrects an agent's working state, from the app's own page: what its model
          *     is told of its earlier work. Its model is sent their words from its next step on, and
          *     a later turn's lead goes on from them; what is on record is not changed. No longer
-         *     than a quarter of its window (as a summary is written), and never 40 000 characters.
+         *     than a quarter of its window (as a summary is written), and never more than 40 000
+         *     characters (422 past it).
          */
         patch: operations["correct_summary_api_agents__agent_id__summary_patch"];
         trace?: never;
