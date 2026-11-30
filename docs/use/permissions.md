@@ -13,11 +13,11 @@ not come from KOLONİ's own page, starts at Ask before changes. Changing a chat'
 the first chat the level shows what a new chat starts at, and the first chat is made at it - or at the level you pick
 there, which makes the chat at once and takes what you wrote in the box with it; while Settings are not read yet it
 says "Not known yet", and a first message makes no chat until the level is shown - send it again then. Where Settings
-cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level you picked
-for its chat is still being set waits for it. Where a level you picked could not be set, no message goes into that
-chat until you pick a level there again and it is set (the same for Plan first and the model); nor does one go where
-you open another chat before it is sent. Either way its words stay in the box of the chat they were for, and the box
-says why.
+cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level, Plan first
+or model you picked for its chat is still being set waits for it, and is not sent if that could not be set; the box
+then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
+chat before it is sent, or where its chat was made but not open (it opens then - send again). Each time its words stay
+in the box of the chat they were for, and the box says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
