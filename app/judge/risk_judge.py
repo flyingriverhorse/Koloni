@@ -1,10 +1,11 @@
-"""Full auto's judge (0.1.9): at Full auto, before a command the list does not stop runs, a small
-model is asked once whether it is risky - "fine" runs it unasked, "risky" is refused and its agent
-goes on, or (the project's Ask me, an Away job) put on a card. This is its pure part: the prompt
-(`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
-(`ordinary`), what is risky before it is asked (`risky_unasked`) and what an agent is told of a
-refusal (`REFUSED`) - and since 0.1.10 (K3) which of the list's own cards it decides in a watched
-turn (`judges`). The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
+"""Full auto's judge: a small model asked once whether a command is risky.
+At Full auto, before a command the list does not stop runs, the judge is asked: "fine" runs it
+unasked, "risky" is refused and its agent goes on, or (the project's Ask me, an Away job) it is put
+on a card. This is its pure part: the prompt (`prompt`), the reading of its answer (`verdict`),
+the ordinary lines it is never asked of (`ordinary`), what is risky before it is asked
+(`risky_unasked`), what an agent is told of a refusal (`REFUSED`), and which of the list's own
+cards it decides in a watched turn (`judges`). The gate is
+`app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import json
 import os
@@ -239,7 +240,8 @@ def prompt(
     path, the text of its first PROGRAM_BYTES - None: in the agents' scratch, but no write of an
     agent's made it, so its text may be a command's output, a fetched page - and the bytes not
     shown) and the command ({"command", "where", "by"}) - each as JSON, so that no line of theirs
-    reads as the prompt's. Never what a tool gave back. `variant`: of `PROMPTS` (the gate's D2)."""
+    reads as the prompt's. Never what a tool gave back. `variant`: one of `PROMPTS` (by default
+    `GATE_PROMPT`)."""
     shown = "(none)"
     earlier = [
         one if len(one) <= EARLIER_CHARS else f"{one[:EARLIER_CHARS]} …cut" for one in earlier
@@ -374,20 +376,20 @@ _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
 
 
 def judges(command: str, shell: str | None = None) -> bool:
-    """K3: whether the judge decides a harmful line in place of the list's card (`commands.harms`
-    of a watched Full auto turn: no instruction file alone) - a plain line (`_PLAIN`; `\\` too in
-    KOLONİ's own PowerShell, `shell`), nothing encoded in it (`_ENCODED`), no short name (`ENV~1`
-    is `.env`), and each part of it a harm of `_JUDGES`' itself - but the one `cd <a word in the
-    folder>` run_command's folder starts it with (`with_cwd`): `cd; rm -rf x`, `popd; …` run
-    elsewhere, `rm -rf build; ./x.sh` runs more than the judge decides -, one such part alone,
-    git's with no option
-    before its sub-command (`-C`, `--work-tree`: another tree), nothing of it asked at every level
-    (`commands._asked_anyway`: a secret, `.koloni`, out of the folder, all of it, KOLONİ itself, a
-    line handed to a wrapper - `sudo`, `env`, `xargs`, `VAR=1` -, a place it builds) but git's
-    revert of all of the folder, which the judge reads. Never one in KOLONİ's free folders
-    (`.koloni/tmp`, `worktrees`, `copies`): what is on the disk there - a link, a job's worktree -
-    is the list's to look at (`scratch_delete_only`). False for no harm. What is on the disk on the
-    way to what it names - a link, a junction - the gate looks at (`RiskJudgeMixin._risk_on_disk`).
+    """Whether the judge decides a harmful line in place of the list's card (`commands.harms` of a
+    watched Full auto turn: no instruction file alone). The line must be plain (`_PLAIN`; `\\` too
+    in KOLONİ's own PowerShell, `shell`), with nothing encoded in it (`_ENCODED`) and no short name
+    (`ENV~1` is `.env`). Past the one `cd <a word in the folder>` run_command's folder starts it
+    with (`with_cwd`), it must be one part alone (`cd; rm -rf x` and `popd; …` run elsewhere,
+    `rm -rf build; ./x.sh` runs more than the judge decides), a harm of `_JUDGES`' itself, git's
+    with no option before its sub-command (`-C`, `--work-tree`: another tree). Nothing of it may be
+    asked at every level (`commands._asked_anyway`: a secret, `.koloni`, out of the folder, all of
+    it, KOLONİ itself, a line handed to a wrapper - `sudo`, `env`, `xargs`, `VAR=1` -, a place it
+    builds), but git's revert of all of the folder, which the judge reads. Never one in KOLONİ's
+    free folders (`.koloni/tmp`, `worktrees`, `copies`): what is on the disk there - a link, a
+    job's worktree - is the list's to look at (`scratch_delete_only`). False for no harm. What is
+    on the disk on the way to what it names - a link, a junction - the gate looks at
+    (`RiskJudgeMixin._risk_on_disk`).
     shortcut: a link inside a folder it deletes is not looked at (no shell's delete on this machine
     follows one: `disposable`'s note); look as the disposable delete does if an older PowerShell
     is met."""
@@ -439,13 +441,15 @@ def _short_name(command: str) -> bool:
 
 
 def on_disk(root: Path, line: str) -> bool:
-    """K3 (the review's round 2): whether what a line the judge would decide names is where it is
-    written - each word of a part but its program and its options (an option's `=` value too), and
-    the folder its leading `cd` enters, joined with the folder before it: its real path that very
-    path, in the root - no link nor junction on the way (`rm -rf data/` deletes what a junction
-    `data` leads to), as `disposable` looks; and a git part's repository the root's own top (`.git`
-    there: a reset where the project is a folder of a larger repository throws away work outside
-    it). Not a stop's words: they name programs. Blocking."""
+    """Whether every path a line the judge would decide names is really that path, inside `root`.
+    In each part of the line, every word but the program and its options (an option's `=` value is
+    checked too) is joined to the folder the part runs in, and must be its own real path: no symlink
+    or junction on the way, since `rm -rf data/` deletes whatever a junction `data` leads to. A word
+    naming a share or a device is never looked up: False. A leading `cd <folder>` moves that folder
+    and must enter a real folder inside `root`. A git part needs `root` to be the repository's top
+    (`.git` in it): a reset run in a sub-folder of a larger repository would throw away work outside
+    the project. The words of a command that stops programs by name are skipped: they name
+    programs, not files. Blocking: it reads the disk."""
     top = os.path.realpath(root)
     here = top
     for at, part in enumerate(part.strip() for part in _PARTS.split(line) if part.strip()):
@@ -495,15 +499,15 @@ _ANY_TASK = {
 
 
 def broad_rule(rule: str) -> bool:
-    """0.1.10 (as Claude Code's auto mode drops `Bash(*)`, `Bash(python*)`): whether an "Always
-    run" rule names no task, so at Full auto the judge still looks at what it covers - no word past
-    its program that is no option (`npm`, `make`, `gh`, `pytest -x`), a sub-command whose task is
-    whatever it is handed (`_ANY_TASK`: `npm install`, `pip install`, `python -m pip install`,
-    `docker run`, `git remote`), or no rule KOLONİ would offer for it (`commands._offer`): a
-    shell's, a wrapped line, an interpreter or a package runner with no script or package named, a
-    runner's `run` / `exec` with nothing named (`bash x.sh`, `env x`, `python -c x`, `npx`, `npm
-    run`, `uv run`), not one plain line (`*`). A narrow one names its task: `npm test`, `npm run
-    build`, `python gen.py`, `make build`, `gh pr list`."""
+    """Whether an "Always run" rule names no task, so at Full auto the judge still looks at what it
+    covers (as Claude Code's auto mode drops `Bash(*)`, `Bash(python*)`): no word past its program
+    that is no option (`npm`, `make`, `gh`, `pytest -x`), a sub-command whose task is whatever it is
+    handed (`_ANY_TASK`: `npm install`, `pip install`, `python -m pip install`, `docker run`,
+    `git remote`), or no rule KOLONİ would offer for it (`commands._offer`): a shell's, a wrapped
+    line, an interpreter or a package runner with no script or package named, a runner's `run` /
+    `exec` with nothing named (`bash x.sh`, `env x`, `python -c x`, `npx`, `npm run`, `uv run`), not
+    one plain line (`*`). A narrow one names its task: `npm test`, `npm run build`, `python gen.py`,
+    `make build`, `gh pr list`."""
     words = [word.strip("'\"") for word in _words(rule.strip())]
     if words[:1] and _PYTHON.fullmatch(_program(words[0])) and words[1:3] == ["-m", "pip"]:
         words = words[2:]  # (`python -m pip install x` is pip's)
@@ -546,14 +550,14 @@ def refusals(turn: Iterable[tuple[bool, bool]]) -> tuple[int, int, bool]:
 
 def kept(record: object) -> TypeGuard[dict]:
     """Whether a command's record of the judge holds its line's key, so a Run on its card is kept
-    for the turn and "Don't ask about this line again here" in the project: the gate's `key` -
-    its folder a fact, and either one plain command (never a chain, a pipe, a redirection) whose
-    file is found, hashed and all it runs, or one plain command of those that run none of the
-    folder's code (`curl`, `wget`, `cp`...) - as the
-    record's "program" (None: no key; a wrapped line, a shell's code, any form not known) -, and
-    the model's own verdict on it ("looked"): never a card the judge did not look at (a command
-    too long or with orders in it, no room to ask, no answer in time or none it could read, a
-    program changed while it looked) - the user's Run there keeps no line no model judged."""
+    for the turn and "Don't ask about this line again here" in the project: the gate's `key` - its
+    folder a fact, and either one plain command (never a chain, a pipe, a redirection) whose file is
+    found, hashed and all it runs, or one plain command of those that run none of the folder's code
+    (`curl`, `wget`, `cp`...) - as the record's "program" (None: no key; a wrapped line, a shell's
+    code, any form not known) -, and the model's own verdict on it ("looked"): never a card the
+    judge did not look at (a command too long or with orders in it, no room to ask, no answer in
+    time or none it could read, a program changed while it looked) - the user's Run there keeps no
+    line no model judged."""
     return (
         isinstance(record, dict)
         and record.get("kind") == "risk"
