@@ -40,6 +40,7 @@ import { kept, tabOf } from './shell/openTabs'
 import { type Place, Palette } from './shell/Palette'
 import { PageGuard } from './shell/PageGuard'
 import { HoldStatus } from './shell/HoldStatus'
+import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
@@ -213,13 +214,15 @@ export function App() {
   // its form anew; the memory keeps what is being written in it.
   const [pick, setPick] = useState<{ view: View; id: string; n: number } | null>(null)
   const picked = (where: View) => (pick?.view === where ? pick : undefined)
-  // A section of the settings asked for - from Ctrl+K, or a chat's "run without asking" link (the store's, so that the
-  // chat can ask): apart, so that the page hidden under them is not made anew. Each new ask opens Settings.
+  // A section of the settings asked for - from Ctrl+K, ⚙ beside the folder button or a link on a page (the store's,
+  // so that any page can ask): apart, so that the page hidden under them is not made anew. Each new ask opens Settings
+  // - or, a place of the Project page, its window over the chat (0.1.11).
   const section = useApp(s => s.settingsAsked)
   const [heard, setHeard] = useState(section)
+  const pageAsk = usePageAsk(projectId)
   if (section !== heard) {
     setHeard(section)
-    if (section) setSettingsOpen(true)
+    if (pageAsk.opensSettings(section)) setSettingsOpen(true)
   }
   // herdr's rule: the chat on screen now, looked at or not - a notice is shown only where nobody looks (looking.ts).
   useLooking(onScreen(view, settingsWanted, conv?.conversation.id))
@@ -597,7 +600,7 @@ export function App() {
           onNew={useApp.getState().newConversation}
           onOpenFolder={useApp.getState().openFolder}
           onBrowse={useApp.getState().browseFolders}
-          onProjectPage={() => useApp.getState().askSettings('project')}
+          onProjectPage={project || conv ? () => useApp.getState().askSettings('project') : undefined}
         />
       }
       git={project && <GitStatus projectId={project.id} />}
@@ -680,19 +683,8 @@ export function App() {
       <Settings
         project={project}
         picked={section ?? undefined}
-        chat={
-          conv && project && conv.conversation.project_id === project.id
-            ? { id: conv.conversation.id, title: conv.conversation.title }
-            : undefined
-        }
-        dockerAvailable={health?.docker_available ?? false}
-        dockerError={health?.docker_error ?? null}
         // Not known yet is not "none": the server refuses it where there is none.
         desktopAvailable={health?.desktop_available ?? true}
-        shell={health?.shell ?? null}
-        shellNote={health?.shell_note ?? null}
-        onSave={useApp.getState().saveProjectSettings}
-        onUseKoloni={useApp.getState().takeKoloniSettings}
         spend={budget}
         onClose={() => {
           setSettingsOpen(false)
@@ -700,6 +692,27 @@ export function App() {
         }}
       />
     )
+
+  /** The open chat's Project page - or a plain chat's runs without asking - in a window over whatever is shown. */
+  const projectWindow = () => (
+    <ProjectWindow
+      project={project}
+      asked={pageAsk.asked}
+      shown={pageAsk.shown}
+      onClose={pageAsk.close}
+      chat={
+        conv && project && conv.conversation.project_id === project.id
+          ? { id: conv.conversation.id, title: conv.conversation.title }
+          : undefined
+      }
+      dockerAvailable={health?.docker_available ?? false}
+      dockerError={health?.docker_error ?? null}
+      shell={health?.shell ?? null}
+      shellNote={health?.shell_note ?? null}
+      onSave={useApp.getState().saveProjectSettings}
+      onUseKoloni={useApp.getState().takeKoloniSettings}
+    />
+  )
 
   // The pages of the rail, each drawn as it is shown; a page of a folder, in a plain chat, says it has none.
   const agentsPage = () => (
@@ -1273,6 +1286,7 @@ export function App() {
       </div>
       {toasts()}
       {readyPanelOver()}
+      {projectWindow()}
       <AskAboutThis />
       {palette()}
     </div>

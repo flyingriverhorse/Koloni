@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, openFreshConversation, OWN, appSettings, projectPage, shot } from './helpers'
+import { closeProjectPage, level, openFreshConversation, OWN, appSettings, projectPage, shot } from './helpers'
 import { PROJECT_DIR, PYTHON } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -41,8 +41,8 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(settings.getByText(/run as every test line is: your command \(set on the map\)/)).toBeVisible()
   await expect(settings.getByLabel('Test before adding')).toHaveCount(0)
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).not.toBeChecked()
-  // The whole project's test command, on the project map - the Project page's, from the folder button's panel over
-  // Settings (0.1.11): what the check narrows to the tests the Coder writes.
+  // The whole project's test command, on the project map - the Project page's, its window opened by ⚙ beside the
+  // folder button over Settings (0.1.11): what the check narrows to the tests the Coder writes.
   const map = await projectPage(page)
   const command = map.getByRole('table', { name: 'Parts of this folder' }).getByLabel('Test command for ./')
   await command.fill(`${PYTHON} -m pytest -q`)
@@ -50,9 +50,10 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   // (the map's own status line, above the page's)
   await expect(map.getByRole('status').first()).toHaveText('Saved')
   await shot(map, '30-settings')
-  // (⚙ closes it.)
+  // (Its ✕ closes it; then the rail's ⚙, Settings under it.)
+  await closeProjectPage(page)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await expect(map).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Settings' })).toHaveCount(0)
 
   await level(page, 'ask')
   await page.getByLabel('Message', { exact: true }).fill('a clash in lines.txt')

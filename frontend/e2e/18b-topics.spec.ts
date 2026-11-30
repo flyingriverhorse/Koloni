@@ -101,7 +101,7 @@ async function twoTurns(page: Page) {
 /** Files are written without asking, so neither the Coder nor its change waits for a decision. */
 async function autoEdit(page: Page) {
   // (Once the new conversation is open: its own settings are on the page then.)
-  await expect(page.getByRole('button', { name: 'This chat’s settings' })).toBeAttached() // (⚙ Chat: there with a chat)
+  await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
   await level(page, 'auto_edit')
 }
 

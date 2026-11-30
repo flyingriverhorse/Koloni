@@ -40,11 +40,14 @@ adds what a new chat starts with; 0204 makes a risky command a card.
   Answer in is in How agents work, with Summarise a long context at, the Advisor model, New preferences from your
   words and Show experimental features under its **More**; the Judge model under Full auto's judge in When you're
   asked; KOLONİ's test runs under When the work is done › More; the step limit and the two unattended limits under
-  Limits and money › More limits; what knowledge reads under Memory and web › More. A chat's own choices stay where
-  they were: its permission level, Plan first and model under the message box, its teams, folders, page scripts and
-  what runs without asking in **Chat settings**. A project's own things - where its commands run, its map, tests and
-  git, what a new chat starts with, Continue's steps - are on its Project page: the folder button's panel, a folder's
-  heading on the Chats page and Ctrl+K open it. See
+  Limits and money › More limits; what knowledge reads under Memory and web › More. **Chat settings** under the
+  message box is gone: a chat's own choices are where they are used - its permission level, Plan first and model
+  under the message box, its teams on Teams for this chat over the canvas, its folders on the folder button, whether
+  a page's scripts run without asking over the page's preview, and what runs without asking on the Project page (a
+  chat with no folder: **Runs without asking in this chat**, from ⚙ beside the folder button). A project's own things - where its commands run, its
+  map, tests and git, what a new chat starts with, Continue's steps - are on its Project page, a window over the chat:
+  ⚙ beside the folder button, **Project page** beside a folder's heading or beside each of its chats on the Chats
+  page, and Ctrl+K open it. See
   [Settings](../settings.md#one-list).
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When

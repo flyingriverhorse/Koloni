@@ -2,10 +2,10 @@
 
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
 chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level, **Plan first** and model, under
-the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own teams,
-folders, page scripts and what runs without asking, in its sheet. What truly belongs to one project - where its
-commands run, its map, tests and git, the teams and folders a new chat in it starts with, the steps Continue gives - is
-on its own [Project page](use/project-page.md), which opens in the same frame.
+the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
+teams, folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
+its commands run, its map, tests and git, the teams and folders a new chat in it starts with, the steps Continue gives -
+is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
 ## Opening Settings
 
@@ -15,13 +15,11 @@ on its own [Project page](use/project-page.md), which opens in the same frame.
   section's name before finds it too: "Asking and away" finds **When you're asked**, "Agents" (The app's section
   before 0.1.11) **How agents work**; one folded into another is listed by its old name after the one it is in now -
   **How agents work › Slash commands**, **Limits and money › More limits** - and opens it there, its **More** shown.
-  **Project** opens the [Project page](use/project-page.md), and so do the old names of what moved there (**Project ›
+  **Project** opens the [Project page](use/project-page.md) in its window, and so do the old names of what moved there (**Project ›
   Runs without asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder")
   and **Project › Limits** (Continue's steps). "Commands and secrets" finds both its parts: **When you're asked ›
   Commands and secrets** opens its **More** here, where how long a command may take and what secret files it sees
   stayed.
-- Under the message box, **Chat settings** (**Settings** in a narrow chat) opens this chat's own sheet; its line
-  "Everything else is in **Settings**." opens Settings at How agents work.
 
 Opened from a link or Ctrl+K, the focus is on the section's name. Choosing another page on the rail closes Settings.
 The chat under it stays as it was, so a message you were typing is kept.
@@ -43,12 +41,13 @@ its sections, always in this order:
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
 The page says it at its top: "The same in every project and chat. A chat keeps only its own level, Plan first and
-model." What you type in one section is kept while you look at another, and on the Project page.
+model." What you type in one section is kept while you look at another.
 
-What belongs to one project is on its [Project page](use/project-page.md), which opens in Settings' frame, in place
-of the list: from **Project page →** in the folder button's panel, **Project page** beside a folder's name on the
-[Chats](use/chats.md#the-list) page, or Ctrl+K's **Project**. What you typed in Settings or on the page stays while you
-look at the other.
+What belongs to one project is on its [Project page](use/project-page.md), a window over whatever is shown: ⚙ beside
+the folder button at the top left, **Project page** beside a folder's name or beside each of its chats on the
+[Chats](use/chats.md#the-list) page, or Ctrl+K's **Project**. A note in Settings that names a part of the page (the step
+limit's "its Project page, under Limits") opens the window over Settings, and its own link back to Settings leaves
+what you typed in the window kept until you open it again.
 
 ### One set for every project (0.1.11)
 
@@ -72,7 +71,7 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | the Project page's **Limits** (0.1.11) |
 | The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), When the work is done › More (the test runs), Limits and money › More limits (the steps and the unattended limits), Memory and web › More (what knowledge reads) |
-| This chat (before 0.1.11) | the chat's own sheet, under the message box ([below](#this-chat)) |
+| This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
 
@@ -119,17 +118,15 @@ unless you typed in that field: a Save never sends an old value back over it.
 
 ## A chat's own settings { #this-chat }
 
-Under the message box, **Chat settings** opens the chat's own sheet:
+A chat has no settings page of its own (0.1.11): each of its own choices is set where it is used.
 
-| Setting | What it does |
+| Setting | Where |
 |---|---|
-| **Teams** | Who picks this chat's teams, and the ones picked. Set with the Teams button over the canvas. |
-| **Folders** | Where this chat's agents work, and its other folders. Set with the folder button. |
-| **Page scripts** | **Ask each time** or **Always run in this chat**, for a page an agent shows in the Workspace. Also offered over the page's preview. |
-| **Runs without asking** | A project's chat: how many rules it has, and a link to the [Project page](use/project-page.md#runs-without-asking), its rules shown. A chat with no folder keeps its own list here. |
-
-Then one line: "Everything else is in **Settings**." Its permission level, **Plan first** and its model stay under
-the message box itself ([Chat and canvas](use/chat-and-canvas.md)).
+| Permission level, **Plan first**, model | Under the message box ([Chat and canvas](use/chat-and-canvas.md#writing-a-message)). |
+| Teams | **Teams for this chat** over the canvas ([Teams](agents/teams.md#teams-for-a-chat)). |
+| Folders | The [folder button](use/chat-and-canvas.md#the-folder-button) at the top left. |
+| A page's scripts | Over the page's preview in the Workspace: **Run once**, **Always run in this chat** or **Don’t run**; **Ask each time** (or, over a page its agents never showed, **Turn off Always**) turns Always off ([A page's scripts](use/workspace.md#page-scripts)). |
+| Runs without asking | A chat with a folder: on the [Project page](use/project-page.md#runs-without-asking), by chat. A chat with no folder has no Project page: its ⚙ beside the folder button (**Runs without asking in this chat**) opens its list. |
 
 ## How agents work
 
