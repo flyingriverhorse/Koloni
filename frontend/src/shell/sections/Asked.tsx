@@ -288,7 +288,7 @@ function useDisposableDeletes(settings: AppSettings) {
  * Runs without asking, as a row (0.1.10; on the Project page since 0.1.11): what it is, and the project's sites and
  * each chat's commands and requests a click away, read once shown (a host half typed there goes when they are hidden).
  * Each is removed there at once, not by Save.
- * `asked`: shown (a chat's "run without asking" link), each time with a new count.
+ * `asked`: shown (Ctrl+K's Project › Runs without asking), each time with a new count.
  */
 export function Rules({
   projectId,
@@ -299,7 +299,7 @@ export function Rules({
   chat?: { id: string; title: string }
   asked?: number
 }) {
-  // The project's sites, counted into each chat's "run without asking" as the chat's own link counts them.
+  // The project's sites, counted into each chat's "run without asking" on the Project page.
   const [siteCount, setSiteCount] = useState(0)
   const [open, setOpen] = useState(asked !== undefined)
   const [seen, setSeen] = useState(asked)

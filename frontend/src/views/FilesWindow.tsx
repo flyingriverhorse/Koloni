@@ -784,6 +784,29 @@ interface OpenedProps {
   onDecide(action: ChangeAction): Promise<void>
 }
 
+/** "Always run in this chat", or - where the chat is at it - "Ask each time", which turns it off (the one place it is set). */
+function AlwaysChoice({ on, onChoose }: { on: boolean; onChoose: (on: boolean) => void }) {
+  return on ? (
+    <button
+      type="button"
+      className="view-run"
+      title="Each page asks again before its script runs"
+      onClick={() => onChoose(false)}
+    >
+      Ask each time
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="view-run"
+      title="The pages this chat’s agents show run their scripts without asking, in this chat only"
+      onClick={() => onChoose(true)}
+    >
+      Always run in this chat
+    </button>
+  )
+}
+
 /** What a file opened is: its kind, gone from disk, shown with a diff, and whether it switches between its preview and its code. */
 function openedOf({
   path,
@@ -832,6 +855,8 @@ function Opened({
 }: OpenedProps) {
   const [declined, setDeclined] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The chat's own choice, whatever this page is: a page it never made is asked about even while it is on (`always`).
+  const chatAlways = useApp(s => s.conv?.conversation.page_scripts ?? false)
   const runAlways = (on: boolean) => {
     setError(null)
     useApp
@@ -905,20 +930,19 @@ function Opened({
           className="muted"
           title="A page's script can reach outside KOLONİ: its first step out and a WebRTC connection are not stopped"
         >
-          {always ? 'Scripts run in this chat without asking.' : 'Its script runs only if you say.'}
+          {always
+            ? 'Scripts run in this chat without asking.'
+            : 'Its script runs only if you say: a script could send what is on the page out of KOLONİ.'}
         </p>
         {always ? (
-          <button type="button" className="view-run" onClick={() => runAlways(false)}>
-            Ask each time
-          </button>
+          <AlwaysChoice on onChoose={runAlways} />
         ) : (
           <>
             <button type="button" className="view-run" onClick={() => onRun(true)}>
               Run once
             </button>
-            <button type="button" className="view-run" onClick={() => runAlways(true)}>
-              Always run in this chat
-            </button>
+            {/* (On for the chat, a page it never made still asks: here too it can be turned off.) */}
+            <AlwaysChoice on={chatAlways} onChoose={runAlways} />
             <button type="button" className="view-run" onClick={() => setDeclined(true)}>
               Don’t run
             </button>

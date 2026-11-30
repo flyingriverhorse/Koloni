@@ -6,6 +6,7 @@ import type { ChatRules, JudgeOut, Project } from '../api/types'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings } from '../test-fixtures'
+import { OpenedSettings } from '../test-settings'
 import { MEASURED } from './sections/JudgeModel'
 import { Settings } from './Settings'
 
@@ -37,13 +38,12 @@ const project: Project = {
   held_env: [],
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
 }
-const base = { dockerAvailable: true, dockerError: null, desktopAvailable: true, onClose: vi.fn() }
+const base = { desktopAvailable: true, onClose: vi.fn() }
 
-/** Settings as the app opens it: a place a link asks of the store is the one shown. */
-function Opened({ folder = project as Project | null }) {
-  const picked = useApp(s => s.settingsAsked)
-  return <Settings {...base} project={folder} picked={picked ?? undefined} onSave={vi.fn()} />
-}
+/** Settings with the Project page's window, as the app opens them; the folder `project` unless said. */
+const Opened = ({ folder = project, ...rest }: Partial<Parameters<typeof OpenedSettings>[0]>) => (
+  <OpenedSettings folder={folder} {...rest} />
+)
 
 /** The More of the section shown: its button, and what it folds. */
 const shownMore = () => screen.getByRole('button', { name: /^More( limits)? ·/ })
@@ -118,7 +118,7 @@ const named = () =>
 
 test('Settings is one list of sections, in their order - no levels (0.1.11); it says it is the same in every project and chat; a chat with no folder has the same', async () => {
   server()
-  const { unmount } = render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  const { unmount } = render(<Settings {...base} project={project} />)
   // (it opens on its first section, How agents work - as ⚙ and Ctrl+K's Settings do)
   expect(levels().getByRole('button', { name: 'How agents work' })).toHaveAttribute('aria-current', 'true')
   expect(screen.queryByRole('form', { name: 'Project settings' })).toBeNull()
@@ -138,7 +138,7 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
     screen.getByText('The same in every project and chat. A chat keeps only its own level, Plan first and model.'),
   ).toBeVisible()
   unmount()
-  render(<Settings {...base} project={null} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} />)
   expect(named()).toHaveLength(8)
   await userEvent.click(levels().getByRole('button', { name: 'Your data' }))
   expect(screen.getByRole('region', { name: 'Your data' })).toBeVisible()
@@ -147,7 +147,7 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
 test('what is typed in a section stays, still not saved, as another section is shown and back', async () => {
   server()
   const patch = vi.spyOn(api, 'patch')
-  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  render(<Settings {...base} project={project} />)
   await userEvent.selectOptions(screen.getByLabelText('Who changes the files'), 'Orchestrator decides')
   await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
   await userEvent.click(screen.getByRole('checkbox', { name: /^Full auto’s judge/ }))
@@ -165,7 +165,7 @@ test('what is typed in a section stays, still not saved, as another section is s
 test('Show experimental features, ticked in How agents work › More, offers Let agy search too in Memory and web at once', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)
-  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
   expect(screen.queryByLabelText(/^Let agy search too/)).toBeNull()
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
@@ -191,7 +191,7 @@ test('When you’re asked: the Judge model, beside the judge (0.1.11), is the Fa
     const picked = JUDGE.choices.find(one => one.provider_id === provider_id && one.model_id === model_id)
     return { ...JUDGE, provider_id, model_id, now: picked ?? JUDGE.now } as never
   })
-  render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={ASKING} />)
   const judge = screen.getByLabelText('Judge model')
   await waitFor(() => expect(judge).toBeEnabled())
   // (under Commands, after the judge's own rows; whom it asks said in the section's sentence)
@@ -226,7 +226,7 @@ test('When you’re asked: the Judge model, beside the judge (0.1.11), is the Fa
 
 test('a chosen Judge model that cannot be asked now stays chosen and says so; with none to ask, each command asks', async () => {
   server([], { ...JUDGE, provider_id: 'gone', model_id: 'old' })
-  const { unmount } = render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
+  const { unmount } = render(<Settings {...base} project={null} picked={ASKING} />)
   const judge = screen.getByLabelText('Judge model')
   await waitFor(() => expect(judge).toHaveDisplayValue('old (cannot be asked now)'))
   expect(
@@ -237,7 +237,7 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
   unmount()
   vi.restoreAllMocks()
   server([], { ...JUDGE, now: null, choices: [] })
-  render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={ASKING} />)
   await waitFor(() => expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('Fast tier’s first (now: none)'))
   expect(
     screen.getByText(/^No model can be asked: each command Full auto’s judge would look at waits for you on a card/),
@@ -248,21 +248,19 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
 
 test('a place asked for lands on its section, each time it is asked, the focus on its heading', async () => {
   server()
-  const { rerender } = render(
-    <Settings {...base} project={project} picked={{ section: 'data', n: 1 }} onSave={vi.fn()} />,
-  )
+  const { rerender } = render(<Settings {...base} project={project} picked={{ section: 'data', n: 1 }} />)
   expect(levels().getByRole('button', { name: 'Your data' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('heading', { name: 'Your data' })).toHaveFocus()
-  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} onSave={vi.fn()} />)
+  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} />)
   expect(levels().getByRole('button', { name: /^Limits and money/ })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
   // (More limits, by its old place: open)
-  rerender(<Settings {...base} project={project} picked={{ section: 'more-limits', n: 3 }} onSave={vi.fn()} />)
+  rerender(<Settings {...base} project={project} picked={{ section: 'more-limits', n: 3 }} />)
   expect(screen.getByLabelText('At most this many agents at work')).toBeVisible()
   // the same place asked again, after a click elsewhere: it is shown again - a click in the list keeps the focus there
   await userEvent.click(levels().getByRole('button', { name: 'Voice' }))
   expect(levels().getByRole('button', { name: 'Voice' })).toHaveFocus()
-  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 4 }} onSave={vi.fn()} />)
+  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 4 }} />)
   expect(screen.getByLabelText('Monthly budget')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
 })
@@ -286,7 +284,7 @@ test('Your data: a backup, what KOLONİ’s data takes on this machine (“–�
                     ? JUDGE
                     : { answer_in: null }) as never,
   )
-  render(<Settings {...base} project={null} picked={{ section: 'data', n: 1 }} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={{ section: 'data', n: 1 }} />)
   expect(await screen.findByText('KOLONİ’s data: db 12.3 MB · backups 535 MB · copies – · logs 0.1 MB')).toBeVisible()
   expect(await screen.findByRole('list', { name: 'Always blocked' })).toHaveTextContent('C:/Users/me/.ssh - secrets')
 })
@@ -295,7 +293,7 @@ test('How agents work: Answer in, and Summarise a long context at under its More
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
   const patch = vi.spyOn(api, 'patch')
-  render(<Settings {...base} project={null} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} />)
   const language = await screen.findByLabelText('Answer in')
   await vi.waitFor(() => expect(language).toBeEnabled())
   expect(language).toHaveAttribute('placeholder', 'Auto')
@@ -328,7 +326,7 @@ test('How agents work: Answer in, and Summarise a long context at under its More
 test('Limits and money › More limits: Steps an agent may take (B-398) is read, held to 5-200 and sent only when changed', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} />)
   const steps = await screen.findByLabelText('Steps an agent may take')
   await vi.waitFor(() => expect(steps).toHaveValue('25'))
   await openMore()
@@ -346,7 +344,7 @@ test('Limits and money › More limits: Steps an agent may take (B-398) is read,
 test('Limits and money › More limits: when work nobody watches is stuck, and its ceiling (B-413), are read, held to their ranges and sent only when changed; an empty ceiling is none', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} />)
   const stuck = await screen.findByLabelText('Stuck after this many minutes with no progress')
   const ceiling = screen.getByLabelText('An unattended turn runs at most (hours)')
   await vi.waitFor(() => expect(stuck).toHaveValue('30'))
@@ -368,7 +366,7 @@ test('Limits and money › More limits: when work nobody watches is stuck, and i
 test('When the work is done › More: KOLONİ’s test runs at once and the test processes each may start save within their ranges (S6)', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={CHECKS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={CHECKS} />)
   const runs = await screen.findByLabelText('KOLONİ’s test runs at once')
   const workers = screen.getByLabelText('Test processes per run')
   await vi.waitFor(() => expect(runs).toHaveValue('1'))
@@ -388,7 +386,7 @@ test('When the work is done › More: KOLONİ’s test runs at once and the test
 test('Memory and web › More: what knowledge from a repository or a folder reads at most is read, held to its range and sent only when changed', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={MEMORY} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={MEMORY} />)
   const files = await screen.findByLabelText('Knowledge reads at most (files)')
   const mb = screen.getByLabelText('Knowledge reads at most (MB)')
   await vi.waitFor(() => expect(files).toHaveValue('50000'))
@@ -411,8 +409,7 @@ test('When you’re asked and Limits and money: every chat’s sub-agent setting
   const patch = vi
     .spyOn(api, 'patch')
     .mockImplementation(async (_path, body) => ({ ...useSettings.getState().settings, ...(body as object) }) as never)
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<Settings {...base} project={project} onSave={onSave} />)
+  render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByLabelText('Opening a sub-agent')).toHaveValue('auto')
   // Never asking is said in sight: it holds in every chat (0.1.11: the app's).
@@ -423,7 +420,6 @@ test('When you’re asked and Limits and money: every chat’s sub-agent setting
   await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Always ask')
   await userEvent.click(save())
   expect(patch).toHaveBeenLastCalledWith('/settings', { spawn_approval: 'always' })
-  expect(onSave).not.toHaveBeenCalled()
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   const depth = screen.getByLabelText('Sub-agent levels')
@@ -460,12 +456,11 @@ test('When you’re asked and Limits and money: every chat’s sub-agent setting
     spawn_max_agents: 4,
     discussion_budget: null,
   })
-  expect(onSave).not.toHaveBeenCalled()
 })
 
 test('Limits and money: the monthly budget and a job’s budget up front, every other limit under More limits - the step limit and the unattended ones too (0.1.11) - closed, and “yours” on it where one is not its default (the user, 26 Nov)', async () => {
   server()
-  const { unmount } = render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  const { unmount } = render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   const more = folded()
   expect(shownMore()).toHaveAttribute('aria-expanded', 'false')
@@ -488,14 +483,14 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
   expect(screen.getByLabelText('Agents at the same time')).not.toBeVisible()
   unmount()
   act(() => useSettings.setState({ settings: { ...appSettings, spawn_max_parallel: 4 } }))
-  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   expect(shownMore()).toHaveTextContent('More limits · 8 settings, 1 yours: Agents at the same time 4')
 })
 
 test('a value under More limits that cannot be saved keeps it open - the field that says why stays in sight while Save is off; fixed, it closes again (N7)', async () => {
   server()
-  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   expect(shownMore()).toHaveAttribute('aria-expanded', 'true')
@@ -517,7 +512,7 @@ test('a value under More limits that cannot be saved keeps it open - the field t
 
 test('Limits and money: a step limit that cannot be saved keeps its More limits open (N7)', async () => {
   server()
-  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} />)
   const steps = await screen.findByLabelText('Steps an agent may take')
   await vi.waitFor(() => expect(steps).toHaveValue('25'))
   await openMore()
@@ -530,7 +525,7 @@ test('Limits and money: a step limit that cannot be saved keeps its More limits 
 
 test('what The app’s Agents had (0.1.11) is in the section it belongs to, the rarely changed under its More: each found once, none gone', async () => {
   server()
-  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  render(<Settings {...base} project={project} />)
   const where: [string, (string | RegExp)[], (string | RegExp)[]][] = [
     [
       'How agents work',
@@ -572,17 +567,19 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
   expect(shownMore()).toHaveTextContent('More limits · 8 settings, all at their defaults')
 })
 
-test('the step limit’s note links to Continue’s extra steps on the Project page, where the open chat has a folder; a plain chat’s says where they are', async () => {
+test('the step limit’s note opens Continue’s extra steps in the Project page’s window, where the open chat has a folder; a plain chat’s says where they are', async () => {
   server()
   const { unmount } = render(<Opened />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   await userEvent.click(screen.getByRole('button', { name: 'its Project page, under Limits' }))
-  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
+  // Over Settings, which stays as it is under it.
+  expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
   expect(screen.getByLabelText('Continue gives this many more steps')).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
   // ...and back: its own note links to the step limit, Settings' More limits open, the focus on the section's heading.
   await userEvent.click(screen.getByRole('button', { name: 'Settings › Limits and money' }))
-  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
   expect(screen.getByLabelText('Steps an agent may take')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
   unmount()
@@ -595,27 +592,17 @@ test('the step limit’s note links to Continue’s extra steps on the Project p
   expect(screen.queryByRole('button', { name: 'its Project page, under Limits' })).toBeNull()
 })
 
-test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s old name opens it there, and How agents work has it no more', async () => {
+test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s old name opens its window there, and How agents work has it no more', async () => {
   server()
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(
-    <Settings {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />,
-  )
+  render(<Opened folder={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />)
   act(() => useSettings.setState({ settings: appSettings }))
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
   expect(screen.getByLabelText('Who changes the files')).toBeVisible()
   expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
   expect(screen.queryByRole('list', { name: 'New chats’ other folders' })).toBeNull()
-  rerender(
-    <Settings
-      {...base}
-      project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }}
-      picked={{ section: 'new-chats', n: 1 }}
-      onSave={onSave}
-    />,
-  )
-  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull()
+  act(() => useApp.getState().askSettings('new-chats'))
+  expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
   expect(screen.getByLabelText('New chats’ teams')).toHaveValue('none')
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' }))
@@ -628,52 +615,75 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
   expect(onSave).toHaveBeenLastCalledWith({ teams_mode: 'lead', teams: [], also_in: ['D:/lib'], read_in: [] })
 })
 
-test('the Project page, asked for, opens in Settings’ frame and goes with its project; Settings has no line of it, with a folder or without', async () => {
+test('the Project page, asked for, opens in a window of its own - modal, titled, the focus in it - and goes with its project; Settings has no line of it', async () => {
   server()
-  const onClose = vi.fn()
-  const { rerender } = render(<Settings {...base} project={project} onClose={onClose} onSave={vi.fn()} />)
-  // (The way there is the folder button's panel, the Chats page's folder heading and Ctrl+K - not Settings' list.)
+  const { rerender } = render(<Opened />)
+  // (The way there is ⚙ beside the folder button, the Chats page and Ctrl+K - not Settings' list.)
   expect(screen.queryByText(/has its own page/)).toBeNull()
   expect(levels().queryByRole('button', { name: /Project page/ })).toBeNull()
-  rerender(
-    <Settings {...base} project={project} picked={{ section: 'project', n: 1 }} onClose={onClose} onSave={vi.fn()} />,
-  )
-  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  // In place of the list (kept, hidden); the focus is on its title.
-  expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
-  expect(screen.getByRole('heading', { name: 'Project · demo' })).toHaveFocus()
+  act(() => useApp.getState().askSettings('project'))
+  const window = screen.getByRole('dialog', { name: 'Project · demo' })
+  expect(window).toHaveAttribute('aria-modal', 'true')
+  expect(window).toHaveFocus()
+  // Its ✕ closes it, nothing changed: nothing asked.
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
-  expect(onClose).toHaveBeenCalled()
-  // Another chat's project, or none (the project deleted): Settings, as it was - and so when that project is back.
-  rerender(<Settings {...base} project={{ ...project, id: 'o', name: 'other' }} onSave={vi.fn()} />)
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
+  // Esc closes it too; another chat's project, or none (the project deleted): it goes, and is not back with it.
+  act(() => useApp.getState().askSettings('project'))
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
+  act(() => useApp.getState().askSettings('project'))
+  rerender(<Opened folder={{ ...project, id: 'o', name: 'other' }} />)
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  rerender(<Opened />)
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
-  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(levels().getByRole('button', { name: 'How agents work' })).toHaveAttribute('aria-current', 'true')
-  rerender(<Settings {...base} project={project} onSave={vi.fn()} />)
-  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
-  rerender(<Settings {...base} project={null} onSave={vi.fn()} />)
-  expect(screen.queryByText(/has its own page/)).toBeNull()
-  expect(levels().queryByRole('button', { name: /Project page/ })).toBeNull()
 })
 
-test('what is typed in Settings and on the Project page stays as one is left for the other and back, still not saved', async () => {
+test('closing the Project page’s window with a change not saved asks first - ✕, Esc and a click beside it alike; Keep editing keeps it', async () => {
   server()
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(<Settings {...base} project={project} onSave={onSave} />)
+  render(<Opened onSave={onSave} />)
+  act(() => useApp.getState().askSettings('project'))
+  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  const asked = () => screen.getByRole('alertdialog', { name: 'Close without saving what you changed?' })
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  await userEvent.click(within(asked()).getByRole('button', { name: 'Keep editing' }))
+  await userEvent.keyboard('{Escape}')
+  expect(asked()).toBeInTheDocument()
+  // (Esc on the question is its no.)
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  await userEvent.pointer({ keys: '[MouseLeft]', target: document.querySelector('.modal-back')! })
+  expect(asked()).toBeInTheDocument()
+  await userEvent.click(within(asked()).getByRole('button', { name: 'Keep editing' }))
+  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  await userEvent.click(within(asked()).getByRole('button', { name: 'Close without saving' }))
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('what is typed in Settings and in the Project page’s window stays as one is left for the other and back, still not saved', async () => {
+  server()
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  render(<Opened onSave={onSave} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
-  rerender(<Settings {...base} project={project} picked={{ section: 'project', n: 1 }} onSave={onSave} />)
+  act(() => useApp.getState().askSettings('project'))
   await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
-  // Back to Settings, as Ctrl+K asks for a section of it: what was typed there is there, marked.
-  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} onSave={onSave} />)
-  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  // Back to Settings, as Ctrl+K or a link asks for a section of it: the window is kept, hidden; Settings as it was.
+  act(() => useApp.getState().askSettings('limits'))
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
   expect(screen.getByLabelText('Stop the work on a message over this many tokens')).toHaveValue('5000')
   expect(levels().getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
-  // And the Project page again: its own, there too, and its one Save sends it alone.
-  rerender(<Settings {...base} project={project} picked={{ section: 'project', n: 3 }} onSave={onSave} />)
+  // And the window again: its own, there too, and its one Save sends it alone.
+  act(() => useApp.getState().askSettings('project'))
   expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
   expect(screen.getAllByRole('status').at(-1)).toHaveTextContent('1 change not saved: Measure command')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: 'Project · demo' })).getByRole('button', { name: 'Save' }),
+  )
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ measure_command: 'python measure.py' })
 })
 
@@ -699,20 +709,13 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   server(rules)
   const remove = vi.spyOn(api, 'delete').mockResolvedValue(undefined as never)
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never)
-  render(
-    <Settings
-      {...base}
-      project={project}
-      picked={{ section: 'rules', n: 1 }}
-      chat={{ id: 'c9', title: 'Open one' }}
-      onSave={vi.fn()}
-    />,
-  )
+  render(<Opened chat={{ id: 'c9', title: 'Open one' }} />)
+  act(() => useApp.getState().askSettings('rules'))
   const sites = screen.getByRole('region', { name: 'Sites agents open' })
   const chats = screen.getByRole('region', { name: 'Commands and requests by chat' })
   expect(sites.compareDocumentPosition(chats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const login = await within(chats).findByRole('group', { name: 'Fix the login' })
-  // (counted as the chat's own link counts them: its commands and requests, and the project's sites - none here)
+  // (counted with the project's sites - none here)
   expect(login).toHaveTextContent('Fix the login · 2 run without asking')
   expect(within(chats).getByRole('group', { name: 'Open one' })).toBeInTheDocument()
   await userEvent.click(within(login).getByRole('button', { name: 'Remove rule npm test' }))
@@ -721,14 +724,16 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   expect(remove).toHaveBeenLastCalledWith('/allowed-web/w1')
   await userEvent.type(screen.getByLabelText('Allow GET to a host in Open one'), 'api.example.com{Enter}')
   expect(post).toHaveBeenCalledWith('/conversations/c9/allowed-web', { host: 'api.example.com' })
-  // (no Save: each is saved as it is done)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  // (no Save in its window: each is saved as it is done - Settings' own sections have theirs)
+  expect(
+    within(screen.getByRole('dialog', { name: 'Project · demo' })).queryByRole('button', { name: 'Save' }),
+  ).toBeNull()
 })
 
 test('How agents work: Answer in is sent tidied - spaces between words once; “auto” in any case is Auto, and nothing to save when that is what is kept', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} />)
   const language = await screen.findByLabelText('Answer in')
   await vi.waitFor(() => expect(language).toBeEnabled())
   await userEvent.clear(language)

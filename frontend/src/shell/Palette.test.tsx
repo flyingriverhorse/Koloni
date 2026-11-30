@@ -348,8 +348,8 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   // Commands and secrets, both its parts (0.1.11): what stayed, under When you’re asked › More...
   await go('commands and secrets', 'When you’re asked › Commands and secrets')
   expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
-  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  // ...and, second, what moved onto the Project page, opened there in Settings' frame.
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  // ...and, second, what moved onto the Project page, opened in its window.
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'commands and secrets')
   await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
@@ -361,7 +361,7 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   // ...and back: a section of Settings is Settings again.
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
-  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
 })
 
 test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {
@@ -376,7 +376,7 @@ test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Sett
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
-  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
   expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 
@@ -390,10 +390,10 @@ test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings
   }
   await go('limits')
   await go('project')
-  expect(screen.getByRole('region', { name: /^Project · / })).toBeVisible()
+  expect(screen.getByRole('dialog', { name: /^Project · / })).toBeVisible()
   await go('settings')
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
-  expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
   expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 

@@ -11,25 +11,30 @@ place where it is shown changed.
 
 ## Opening it
 
-The page opens in the same frame as Settings, in place of it, for the project of the open chat. A chat with no folder
-has no Project page.
+The page opens in a window over whatever is shown - the chat, the Chats page, Settings - for the project of the open
+chat; what is behind it stays as it was. A chat with no folder has no Project page: its ⚙ opens a smaller window,
+**Runs without asking in this chat**, with that chat's own list.
 
-- The folder button at the top left: its panel, **This chat's folders**, ends with **Project page →**.
+- **⚙** beside the folder button at the top left (its tooltip: "Project page").
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
   New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
   also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
 - The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). Another
   folder's opens that folder's last chat first, since the page is the open chat's project's; the open chat's folder's
-  leaves the chat open.
-- A chat's sheet (**Chat settings**): "**N run without asking →**" opens it with the rules shown.
+  leaves the chat open. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
+  first, then the page.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
+- Settings: the step limit's note, "its Project page, under Limits", opens it at **Limits**, over Settings.
 
-Its head says **Project ·** and the project's name, with its folder's path; the close button (or the gear on the rail)
-closes it. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
+Its head says **Project ·** and the project's name, with its folder's path. Its ✕, Esc or a click beside the window
+closes it, and the focus goes back to what opened it. With a change you have not saved, closing asks first: "Close
+without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
+click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
-Settings is kept beside the page, hidden while the page is shown, and the page beside Settings: what you typed and
-did not save on one is still there, marked **not saved**, when you come back to it - each is saved by its own **Save**.
-Ctrl+K's **Settings**, or a section of it, shows Settings again.
+A link in it to Settings (the Limits group's "Settings › Limits and money"), Ctrl+K's **Settings** or a section of it
+shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
+**not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete
+project…** the window closes with its project.
 
 ## When the folder's settings differ
 

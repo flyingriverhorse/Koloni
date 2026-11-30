@@ -2,7 +2,6 @@ import { X } from '@phosphor-icons/react'
 import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { AllowedCommand, AllowedWeb } from '../api/types'
-import { usePanel } from '../shell/usePanel'
 import { SiteForm } from './Sites'
 
 interface Props {
@@ -24,11 +23,10 @@ export const webRule = (rule: AllowedWeb) =>
   rule.kind === 'search' ? 'search the web' : rule.kind === 'page' ? `open ${rule.host}` : `GET ${rule.host}`
 
 /**
- * What this conversation does without asking - the commands it runs, and what it sends out
- * on the web; nothing is drawn when there is none and none can be added.
+ * What a chat with no folder does without asking - the commands it runs, and what it sends out on the web - in the
+ * window ⚙ beside the folder button opens for it (0.1.11); nothing is drawn when there is none and none can be added.
  */
 export function AllowList({ rules, web = [], onRemove, onRemoveWeb, onAllowHost, onAskFirst, onAllowSite }: Props) {
-  const { open, setOpen, close, button, panel } = usePanel()
   const [host, setHost] = useState('')
   const [error, setError] = useState<string | null>(null)
   const count = rules.length + web.length
@@ -62,80 +60,61 @@ export function AllowList({ rules, web = [], onRemove, onRemoveWeb, onAllowHost,
   }
 
   return (
-    <div className="allow-list">
-      <button
-        ref={button}
-        type="button"
-        className="btn btn-small"
-        aria-expanded={open}
-        title="Commands, searches and requests that go without asking in this conversation, and the sites agents open in the project"
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {count} {count === 1 ? 'rule' : 'rules'}
-      </button>
-      {open && (
-        <div ref={panel} tabIndex={-1} className="allow-list-panel" role="dialog" aria-label="Runs without asking">
-          <div className="kicker">Runs without asking</div>
-          {/* However many there are, the panel stays as tall: the rules scroll. */}
-          <div className="allow-list-rules">
-            {all.map(rule => (
-              <div key={rule.id} className="allow-list-rule">
-                <span className="mono">{rule.text}</span>
-                {/* (A rule kept from before slice 90 for a command that is asked every time now.) */}
-                {rule.danger && (
-                  <span className="muted" title={rule.danger}>
-                    covers nothing now - it deletes or names a secret
-                  </span>
-                )}
-                {/* (A site holds in every chat of the project; marked, it is asked every time, at every level.) */}
-                {rule.site && (
-                  <label
-                    className="muted"
-                    title="Every chat of this project opens it; marked, it is asked about every time, Full auto too"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={rule.site.ask_first}
-                      disabled={!onAskFirst}
-                      onChange={e => onAskFirst?.(rule.id, e.target.checked)}
-                    />{' '}
-                    Ask first
-                  </label>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Remove rule ${rule.text}`}
-                  onClick={rule.remove}
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
+    <section className="allow-list-inline" aria-label="Runs without asking">
+      {count === 0 && <p className="muted">Nothing runs without asking in this chat yet.</p>}
+      {/* However many there are, the list stays as tall: the rules scroll. */}
+      <div className="allow-list-rules">
+        {all.map(rule => (
+          <div key={rule.id} className="allow-list-rule">
+            <span className="mono">{rule.text}</span>
+            {/* (A rule kept from before slice 90 for a command that is asked every time now.) */}
+            {rule.danger && (
+              <span className="muted" title={rule.danger}>
+                covers nothing now - it deletes or names a secret
+              </span>
+            )}
+            {/* (A site holds in every chat of the project; marked, it is asked every time, at every level.) */}
+            {rule.site && (
+              <label
+                className="muted"
+                title="Every chat of this project opens it; marked, it is asked about every time, Full auto too"
+              >
+                <input
+                  type="checkbox"
+                  checked={rule.site.ask_first}
+                  disabled={!onAskFirst}
+                  onChange={e => onAskFirst?.(rule.id, e.target.checked)}
+                />{' '}
+                Ask first
+              </label>
+            )}
+            <button type="button" className="icon-btn" aria-label={`Remove rule ${rule.text}`} onClick={rule.remove}>
+              <X size={12} />
+            </button>
           </div>
-          {onAllowHost && (
-            <form className="allow-list-rule" onSubmit={allow}>
-              <input
-                className="input mono"
-                aria-label="Allow GET to a host"
-                placeholder="Allow GET to a host…"
-                value={host}
-                maxLength={500}
-                onChange={e => setHost(e.target.value)}
-              />
-              <button type="submit" className="btn btn-small" disabled={!host.trim()}>
-                Allow
-              </button>
-            </form>
-          )}
-          {error && (
-            <div role="alert" className="alert">
-              {error}
-            </div>
-          )}
-          {onAllowSite && <SiteForm onAdd={onAllowSite} />}
+        ))}
+      </div>
+      {onAllowHost && (
+        <form className="allow-list-rule" onSubmit={allow}>
+          <input
+            className="input mono"
+            aria-label="Allow GET to a host"
+            placeholder="Allow GET to a host…"
+            value={host}
+            maxLength={500}
+            onChange={e => setHost(e.target.value)}
+          />
+          <button type="submit" className="btn btn-small" disabled={!host.trim()}>
+            Allow
+          </button>
+        </form>
+      )}
+      {error && (
+        <div role="alert" className="alert">
+          {error}
         </div>
       )}
-    </div>
+      {onAllowSite && <SiteForm onAdd={onAllowSite} />}
+    </section>
   )
 }

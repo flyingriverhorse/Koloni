@@ -60,15 +60,17 @@ unread and how many things wait for you.
   lists the levels, each with a line on what it does, and the **Plan first** switch - see
   [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan first is on, the level
   reads, say, "Auto-edit · plan"), **Auto-read**, **Dictate** and **Send**.
-- Under the box, quiet words: **Workspace** with its number, **New topic**, **Chat settings**, **More**
-  (Compare) and, at the right, how many things wait elsewhere ("2 more wait elsewhere"),
-  which opens Ready for you.
-- **Chat settings** opens [this chat's own settings](../settings.md#this-chat): its teams and folders (each opens its
-  own panel), its page scripts and what runs without asking in it - then one line, "Everything else is in
-  **Settings**.", which opens Settings: the same in every chat (0.1.11).
+- Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (Compare) and, at the right,
+  how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
+- No settings under the box (0.1.11): each of a chat's own is set where it is used
+  ([a chat's own settings](../settings.md#this-chat)) - its teams with
+  [Teams for this chat](../agents/teams.md#teams-for-a-chat) over the canvas, its folders with the
+  [folder button](#the-folder-button), a page's scripts over the page's preview in the
+  [Workspace](workspace.md#page-scripts), what runs without asking on the [Project page](project-page.md) (⚙ beside the
+  folder button; in a chat with no folder, its own list there). The rest is [Settings](../settings.md), the same in
+  every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
-  row under the box has no room for all its words, **Chat settings** reads **Settings** and what waits reads
-  "2 wait"; at the narrowest **New topic** and **More** keep only their icon, **Settings** its word. The level always shows its name
+  row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
   ("Ask", "Auto-edit", "Full auto").
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/compare`, a role's
   name to hand it a task, and your own commands (Settings › How agents work › More).
@@ -148,8 +150,11 @@ has messages keeps its folder; picking another opens a new chat there.
 
 **Also in this chat** lists other folders the chat's agents may use, each **read** or **read & write**
 (click to switch). **+ Add a folder** adds one, read only at first. **Keep for this project** and **Save
-as this folder's default** keep the list. **Project page →**, at the foot of the panel, opens the main folder's
-[Project page](project-page.md).
+as this folder's default** keep the list.
+
+**⚙** right beside the folder button opens the main folder's [Project page](project-page.md) in a window over the
+chat (its tooltip: "Project page"); in a chat with no folder it opens **Runs without asking in this chat**, that chat's
+own list of what runs without asking.
 
 ## The canvas
 

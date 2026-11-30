@@ -68,7 +68,7 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
     shown.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      // A panel open inside this one (a list in ⚙ Chat's sheet) is the one Esc closes: one Esc, one panel.
+      // A panel open inside this one (Compare's, under More) is the one Esc closes: one Esc, one panel.
       if (shown.querySelector('.allow-list-panel')) return
       event.stopPropagation()
       if (asked.current?.() !== false) close()

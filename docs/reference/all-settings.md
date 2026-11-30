@@ -41,11 +41,11 @@ Where the sections were before (Ctrl+K finds them by either name):
 | Checks and git | When the work is done |
 | This folder | the Project page (0.1.11) |
 | The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), When the work is done › More (test runs), Limits and money › More limits (steps, unattended limits), Memory and web › More (knowledge) |
-| This chat (before 0.1.11) | the chat's own sheet, under the message box (below) |
+| This chat (before 0.1.11) | where each is used: under the message box, Teams for this chat, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
 
 ## The Project page
 
-The open chat's project's own page (0.1.11), in Settings' frame. See [The Project page](../use/project-page.md).
+The open chat's project's own page (0.1.11), in a window over the chat: ⚙ beside the folder button opens it. See [The Project page](../use/project-page.md).
 
 | Section | Settings |
 |---|---|
@@ -66,8 +66,9 @@ On the line over the box: the model button (**Provider**, **Model name**, **Thin
 Copilot's `auto` and `fusion` **Routing**, **Orchestrator model: automatic**) and **☾ Away** (a chat with
 a folder). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
 **Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
-topic**, **Chat settings** (this chat's sheet: **Teams**, **Folders**, **Page scripts**, **Runs without asking**, and
-"Everything else is in Settings.") and **More** (**Compare…**). See [Chat and canvas](../use/chat-and-canvas.md) and
+topic** and **More** (**Compare…**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
+**Runs without asking in this chat**). Over a web
+page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time**. See [Chat and canvas](../use/chat-and-canvas.md) and
 [a chat's own settings](../settings.md#this-chat).
 
 ## Models page

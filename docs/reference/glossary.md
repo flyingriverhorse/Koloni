@@ -160,8 +160,8 @@ KOLONİ's own words, as they appear on screen.
   as notes.
 
 **Project page**
-: A project's own page, opened in Settings' frame from the folder button's panel, Ctrl+K's **Project** or the foot
-  of Settings' list: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+: A project's own page, in a window over the chat, opened by ⚙ beside the folder button, the Chats page or
+  Ctrl+K's **Project**: what truly belongs to that project - where its commands run, its map, tests and git, what a new
   chat in it starts with, and Delete project. See [The Project page](../use/project-page.md).
 
 **Provider**

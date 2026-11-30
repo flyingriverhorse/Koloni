@@ -414,6 +414,10 @@ test('K-39-betik: a page’s script is asked about - Run once, Always run in thi
   useApp.setState({ conv: convState() })
   const id = useApp.getState().conv!.conversation.id
   panel({ views: [view('v1', 'a.html')] }, 'a.html')
+  // (what the choice is about, said where it is made: the preview is the one place it is set, 0.1.11)
+  expect(screen.getByRole('group', { name: 'Run its script?' })).toHaveTextContent(
+    'Its script runs only if you say: a script could send what is on the page out of KOLONİ.',
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Always run in this chat' }))
   expect(asked).toContain(`PATCH /api/conversations/${id}`)
   expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))).toEqual({ page_scripts: true })
@@ -435,7 +439,15 @@ test('K-39-betik: Always runs only this chat’s own pages - a page of the proje
   disk[''].push(entry('docs.html'))
   panel({}, 'docs.html')
   expect(document.querySelector('iframe')!.getAttribute('sandbox')).toBe('')
-  expect(screen.getByRole('group', { name: 'Run its script?' })).toBeInTheDocument()
+  const ask = screen.getByRole('group', { name: 'Run its script?' })
+  // (and the chat's Always can be turned off from here too: its preview is the one place it is set, 0.1.11)
+  expect(
+    within(ask)
+      .getAllByRole('button')
+      .map(b => b.textContent),
+  ).toEqual(['Run once', 'Ask each time', 'Don’t run'])
+  await userEvent.click(within(ask).getByRole('button', { name: 'Ask each time' }))
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))).toEqual({ page_scripts: false })
 })
 
 test('a drawing is framed too, never with its script; a picture is a picture, with nothing to switch to; one too large is not loaded', async () => {

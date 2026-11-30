@@ -490,7 +490,8 @@ test('a folder’s heading has its Project page, through a chat of it: the open 
       onProjectPage={onProjectPage}
     />,
   )
-  const pages = () => screen.getAllByRole('button', { name: /^Project page of / })
+  // (the headings' - each row of a folder has its own too, named by its chat: below)
+  const pages = () => screen.getAllByRole('button', { name: /^Project page of [^,]+$/ })
   expect(pages().map(b => b.textContent)).toEqual(['Project page', 'Project page'])
   expect(screen.queryByRole('button', { name: 'Project page of No folder' })).toBeNull()
   // (Beside the heading, not in it: the folder's heading still reads as its name and count.)
@@ -516,6 +517,38 @@ test('a folder’s heading has its Project page, through a chat of it: the open 
   await userEvent.keyboard('{Enter}')
   expect(onProjectPage).toHaveBeenCalledExactlyOnceWith('enemy AI')
   expect(screen.getByRole('button', { name: 'oyun-projesi' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('each chat with a folder has its Project page beside Archive, through that chat; a chat with no folder has none (0.1.11)', async () => {
+  const onOpen = vi.fn()
+  const onProjectPage = vi.fn()
+  render(
+    <ConversationList
+      conversations={[
+        inFolder('plain talk', null, '2026-10-24T12:00:00Z'),
+        inFolder('login tests', 'a', '2026-10-24T10:00:00Z'),
+        inFolder('mermaid', 'a', '2026-10-22T10:00:00Z'),
+      ]}
+      projects={[folder('a', 'Skyulf-Agent')]}
+      currentId="mermaid"
+      onOpen={onOpen}
+      onNew={() => {}}
+      onArchive={async () => {}}
+      onProjectPage={onProjectPage}
+    />,
+  )
+  const row = screen.getByRole('button', { name: 'Project page of Skyulf-Agent, from login tests' })
+  expect(row).toHaveTextContent('Project page')
+  expect(row).toHaveAttribute('title', 'Opens login tests and Skyulf-Agent’s Project page')
+  // (beside Archive, after the chat's own button)
+  expect(row.nextElementSibling).toBe(screen.getByRole('button', { name: 'Archive login tests' }))
+  expect(screen.getByRole('button', { name: 'Project page of Skyulf-Agent, from mermaid' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /from plain talk$/ })).toBeNull()
+  // Through this chat - not the open one, not the folder's last - and nothing else: not its row's open, not its tick.
+  await userEvent.click(row)
+  expect(onProjectPage).toHaveBeenCalledExactlyOnceWith('login tests')
+  expect(onOpen).not.toHaveBeenCalled()
+  expect(screen.getByRole('checkbox', { name: 'Select login tests' })).not.toBeChecked()
 })
 
 test('a Project page whose chat could not be opened says so over the list, and a later click clears it', async () => {

@@ -6005,8 +6005,8 @@ fieldset.choice > label .choice-note,
   min-height: 0;
 }
 
-/* (Settings and the Project page are kept side by side, one of them hidden.) */
-.settings-page[hidden] {
+/* Kept, not shown: the Project page's window while Settings is shown in its place. */
+.modal-back[hidden] {
   display: none;
 }
 
@@ -6028,22 +6028,6 @@ fieldset.choice > label .choice-note,
   flex: 1;
   padding-bottom: 12px;
   font-size: var(--text-note);
-}
-
-/* This chat's own settings (sample C's sheet, under ⚙ beside the message box). */
-.chat-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  white-space: normal;
-}
-
-.chat-sheet-panel {
-  width: 460px;
-}
-
-.chat-sheet-panel .set-row {
-  grid-template-columns: 120px minmax(0, 1fr);
 }
 
 /* Settings › Voice: the panel More had, as a section. */
@@ -6268,7 +6252,7 @@ fieldset.choice > label .choice-note,
   max-width: 320px;
 }
 
-/* The Project page (0.1.11): in Settings' frame, one column that scrolls, Delete project at its foot. */
+/* The Project page (0.1.11): in its window over the chat, one column that scrolls, Delete project at its foot. */
 .project-page-body {
   flex: 1;
   min-height: 0;
@@ -6297,6 +6281,57 @@ fieldset.choice > label .choice-note,
   color: var(--text-soft);
   font-size: var(--text-body);
   font-weight: var(--weight-title);
+}
+
+/* Its window (and a plain chat's runs without asking): wide, at most 90% of the window high, its body scrolling; at a
+   narrow window it fills the screen. */
+/* (Its back has no scrollbar of its own: a press on one would be a click beside the window.) */
+.modal-back {
+  padding: 5vh 24px;
+  overflow: hidden;
+}
+
+.modal.project-page {
+  flex: none;
+  width: min(960px, 100%);
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.modal.chat-runs {
+  width: min(600px, 100%);
+}
+
+.modal.project-page > .confirm-box {
+  margin: 8px 32px 0;
+}
+
+.allow-list-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .modal-back {
+    padding: 0;
+  }
+
+  .modal.project-page {
+    width: 100%;
+    height: 100vh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+/* ⚙ beside the folder button in the top bar: the Project page's window. */
+.folder-page-button {
+  flex: none;
 }
 
 .project-page .delete-project {

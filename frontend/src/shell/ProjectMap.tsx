@@ -155,6 +155,7 @@ export function ProjectMap({ project }: { project: Project }) {
                             e.preventDefault() // (not the settings' form)
                             if (changed && !busy) void save(part.path)
                           } else if (e.key === 'Escape') {
+                            e.stopPropagation() // (it forgets what is typed here; the window it is in stays)
                             forget(part.path)
                           }
                         }}
