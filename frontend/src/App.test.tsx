@@ -488,6 +488,7 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeVisible()
   const opened = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/conversations/d?')).length
   const before = opened()
+  expect(before).toBeGreaterThan(0) // (the first click's open was counted)
   await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
   expect(await screen.findByRole('region', { name: 'Project · other' })).toBeVisible()
   expect(opened()).toBe(before)
