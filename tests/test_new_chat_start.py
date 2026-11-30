@@ -159,27 +159,86 @@ def test_a_chat_starts_at_settings_level_only_from_the_apps_own_page(
 
 
 @pytest.mark.parametrize("route", ["chats", "folder", "plain"])
-@pytest.mark.parametrize("headers", [OWN, NO_ORIGIN])
-def test_a_chat_asked_to_start_at_ask_does_whatever_settings_say(
-    client, project_dir, route, headers
-):
-    """`at_ask`: a chat the page opens for KOLONİ's own words (To-do's Plan it in a chat) starts
-    at Ask before changes, as one KOLONİ opens itself; the rest of Settings' still. It can only
-    lower: no Origin is asked of it."""
+@pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
+def test_the_page_starts_a_chat_at_the_level_it_picked(client, project_dir, route, level):
+    """A chat is born with what the page picked for it: the level picked in the message box
+    before there was a chat, or To-do's Plan it in a chat's Ask before changes - above Settings'
+    too (raising a level is the page's to do); the rest as Settings say."""
     pid, prov = _project(client, project_dir), _provider(client)
     set_settings(
         client,
-        new_chat_mode="full_auto",
+        new_chat_mode="auto_edit",
         new_chat_plan_first=True,
         new_chat_provider_id=prov,
         new_chat_model_id="big",
         new_chat_lead_auto=True,
     )
-    made = _made(client, route, pid, headers, at_ask=True)
+    made = _made(client, route, pid, OWN, permission_mode=level)
     assert made.status_code == 201, made.text
-    assert pick(made.json()) == ("ask", True, prov, "big", True)
-    unasked = _made(client, route, pid, headers, at_ask=False)  # (as with none)
-    assert pick(unasked.json())[0] == ("full_auto" if headers == OWN else "ask")
+    assert pick(made.json()) == (level, True, prov, "big", True)
+
+
+def test_the_page_starts_a_chat_with_each_pick_and_the_rest_as_settings_say(client, project_dir):
+    pid, prov = _project(client, project_dir), _provider(client)
+    set_settings(
+        client, new_chat_mode="full_auto", new_chat_plan_first=True, new_chat_lead_auto=True
+    )
+    picked = {"plan_first": False, "provider_id": prov, "model_id": " big ", "lead_auto": False}
+    made = _made(client, "chats", pid, OWN, **picked, lead_effort="high")
+    assert made.status_code == 201, made.text
+    assert pick(made.json()) == ("full_auto", False, prov, "big", False)
+    assert made.json()["lead_effort"] == "high"
+    first = _made(client, "folder", pid, OWN, provider_id=None)  # (the Models page's first)
+    assert pick(first.json()) == ("full_auto", True, None, None, True)
+
+
+@pytest.mark.parametrize("route", ["chats", "folder", "plain"])
+@pytest.mark.parametrize("headers", [NO_ORIGIN, {"Origin": ""}])
+def test_a_chat_asked_for_from_elsewhere_takes_of_the_body_only_what_narrows(
+    client, project_dir, route, headers
+):
+    """A request that says nothing of where it is from (an agent's command against the app's
+    address) is not the user's: its chat is at Ask before changes whatever it asks, Plan first on
+    if it asks for it - never off, nor another model, automatic or reasoning level than Settings'."""
+    pid, prov = _project(client, project_dir), _provider(client)
+    set_settings(
+        client, new_chat_mode="full_auto", new_chat_plan_first=True, new_chat_lead_auto=True
+    )
+    before = _chats(client)
+    asked = {"permission_mode": "full_auto", "plan_first": False, "lead_auto": False}
+    made = _made(client, route, pid, headers, **asked, provider_id=prov, lead_effort="max")
+    assert made.status_code == 201, made.text
+    assert pick(made.json()) == ("ask", True, None, None, True)
+    assert made.json()["lead_effort"] is None
+    set_settings(client, new_chat_plan_first=False)
+    planned = _made(client, route, pid, headers, plan_first=True, permission_mode="auto_edit")
+    assert pick(planned.json())[:2] == ("ask", True)
+    assert _chats(client) == before + 2
+
+
+def test_a_pick_the_server_refuses_makes_no_chat_and_is_refused_as_a_chats_own(client, project_dir):
+    """The model picked before the chat is checked as a chat's own choice is (`apply_choice`):
+    what a chat's PATCH refuses, the creating request refuses - and no chat is made."""
+    pid, prov = _project(client, project_dir), _provider(client)
+    chat = _chat(client, pid)["id"]
+    for body in (
+        {"provider_id": "nope"},
+        {"provider_id": prov, "model_id": "a\nb"},
+        {"provider_id": prov, "model_id": "-x"},
+        {"provider_id": prov, "model_id": "big"},
+        {"model_id": "big"},
+    ):
+        patched = client.patch(f"/api/conversations/{chat}", json=body, headers=OWN)
+        before = _chats(client)
+        made = _made(client, "chats", pid, OWN, **body)
+        assert (made.status_code == 201) == (patched.status_code == 200), (body, made.text)
+        if made.status_code != 201:
+            assert made.status_code == patched.status_code == 422, (body, made.text)
+            assert _chats(client) == before
+    for level in ("yolo", "Ask"):
+        before = _chats(client)
+        assert _made(client, "folder", pid, OWN, permission_mode=level).status_code == 422
+        assert _chats(client) == before
 
 
 def test_a_chat_you_start_takes_what_settings_say_and_then_keeps_its_own(client, project_dir):

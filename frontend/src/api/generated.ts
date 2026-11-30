@@ -6799,13 +6799,20 @@ export interface components {
         };
         /** ConversationIn */
         ConversationIn: {
-            /**
-             * At Ask
-             * @default false
-             */
-            at_ask: boolean;
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
             /** Project Id */
             project_id?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
         };
         /**
          * ConversationListed
@@ -9569,13 +9576,25 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** NewChatIn */
+        /**
+         * NewChatIn
+         * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
+         *     a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+         *     elsewhere only what narrows is taken (`conversations._made`).
+         */
         NewChatIn: {
-            /**
-             * At Ask
-             * @default false
-             */
-            at_ask: boolean;
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
+            /** Provider Id */
+            provider_id?: string | null;
         };
         /** NotDeleted */
         NotDeleted: {

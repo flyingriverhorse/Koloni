@@ -448,9 +448,17 @@ class ConversationListed(ConversationOut):
 
 
 class NewChatIn(BaseModel):
-    # It starts at Ask before changes whatever Settings say: one the page opens for KOLONİ's own
-    # words (To-do's Plan it in a chat), as a chat KOLONİ opens itself does. It only lowers.
-    at_ask: bool = False
+    """What the page picked for a new chat before it was made (the message box; To-do's Plan it in
+    a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+    elsewhere only what narrows is taken (`conversations._made`)."""
+
+    permission_mode: PermissionMode | None = None
+    plan_first: bool | None = None
+    lead_auto: bool | None = None
+    # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
+    provider_id: str | None = None
+    model_id: str | None = Field(default=None, max_length=200)
+    lead_effort: Effort | None = None
 
 
 class ConversationIn(NewChatIn):

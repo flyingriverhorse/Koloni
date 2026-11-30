@@ -167,15 +167,31 @@ def _made(
     level only where the request is from the app's own page: one that says nothing of where it
     is from (a command an agent runs against the app's address) is not the user's, and its chat
     starts at Ask before changes (as `_back` and `_users_own_message`; raising a chat's level is
-    the user's alone, `patch_conversation`). So does one the page asks to start there
-    (`at_ask`: To-do's Plan it in a chat)."""
+    the user's alone, `patch_conversation`). What the page picked for it (`NewChatIn`) is taken
+    in place of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
     own = request.headers.get("origin") in request.app.state.settings.allowed_origins
-    conversation = new_chat(session, project, own and not (body and body.at_ask))
+    conversation = new_chat(session, project, own)
+    if body is not None:
+        _picked(session, conversation, body, own)
     session.commit()
     return conversation_out(conversation)
+
+
+def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: bool) -> None:
+    if body.plan_first is not None and (own or body.plan_first):
+        conversation.plan_first = body.plan_first
+    if not own:
+        return
+    if body.permission_mode is not None:
+        conversation.permission_mode = body.permission_mode
+    if body.lead_auto is not None:
+        conversation.lead_auto = body.lead_auto
+    if "lead_effort" in body.model_fields_set:
+        conversation.lead_effort = body.lead_effort
+    apply_choice(session, conversation, body)  # (refused as a chat's own choice is: no chat)
 
 
 @router.post(
