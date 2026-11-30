@@ -45,8 +45,10 @@ its sections, always in this order:
 The page says it at its top: "The same in every project and chat. A chat keeps only its own level, Plan first and
 model." What you type in one section is kept while you look at another, and on the Project page.
 
-Under the list, while the open chat has a folder, "*name* has its own page: **Project page →**" opens the
-[Project page](use/project-page.md) in place of Settings; what you typed in either stays while you look at the other.
+What belongs to one project is on its [Project page](use/project-page.md), which opens in Settings' frame, in place
+of the list: from **Project page →** in the folder button's panel, **Project page** beside a folder's name on the
+[Chats](use/chats.md#the-list) page, or Ctrl+K's **Project**. What you typed in Settings or on the page stays while you
+look at the other.
 
 ### One set for every project (0.1.11)
 

@@ -42,7 +42,8 @@ adds what a new chat starts with.
   Limits and money › More limits; what knowledge reads under Memory and web › More. A chat's own choices stay where
   they were: its permission level, Plan first and model under the message box, its teams, folders, page scripts and
   what runs without asking in **Chat settings**. A project's own things - where its commands run, its map, tests and
-  git, what a new chat starts with, Continue's steps - are on its Project page, at the foot of Settings' list. See
+  git, what a new chat starts with, Continue's steps - are on its Project page: the folder button's panel, a folder's
+  heading on the Chats page and Ctrl+K open it. See
   [Settings](../settings.md#one-list).
 - **How agents work and When you're asked are the same in every project.** Who changes the files, the
   follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When

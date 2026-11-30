@@ -993,6 +993,11 @@ export function App() {
         void useApp.getState().openConversation(id)
         setView('canvas')
       }}
+      // (The Project page is the open chat's project's: a chat of that folder first - not where another open came after.)
+      onProjectPage={async id => {
+        if (id !== useApp.getState().conv?.conversation.id) await useApp.getState().openConversation(id)
+        if (useApp.getState().conv?.conversation.id === id) useApp.getState().askSettings('project')
+      }}
       onNew={() => {
         void useApp.getState().newConversation()
         setView('canvas')

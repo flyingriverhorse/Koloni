@@ -114,16 +114,6 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend, ..
           <AppSections
             section={section}
             onSection={setSection}
-            foot={
-              project && (
-                <p className="muted settings-page-link">
-                  {project.name} has its own page:{' '}
-                  <button type="button" className="link-btn" onClick={() => go('project')}>
-                    Project page →
-                  </button>
-                </p>
-              )
-            }
             project={project}
             spend={spend}
             desktopAvailable={desktopAvailable}

@@ -48,8 +48,6 @@ export const APP_OLD_NAMES: Partial<Record<AppSection, string[]>> = {
 interface Props {
   section: AppSection
   onSection: (section: AppSection) => void
-  /** Under the list: the open chat's project's own page, where it has one. */
-  foot?: ReactNode
   /** The open chat's folder: its slash commands are listed under How agents work › More, its test commands named by
    *  After a change, its page a link away from the step limit; none for a plain chat. */
   project: Project | null
@@ -68,7 +66,7 @@ interface Props {
  * Your data. What is typed in one stays while another is shown, and a field changed elsewhere (the level menu, a card)
  * shows its new value unless it was typed in.
  */
-export function AppSections({ section, onSection, foot, children, ...rest }: Props) {
+export function AppSections({ section, onSection, children, ...rest }: Props) {
   const settings = useSettings(s => s.settings)
   const list = (changed: Partial<Record<Saved, boolean>>) => (
     <nav className="agents-list" aria-label="Settings sections">
@@ -89,7 +87,6 @@ export function AppSections({ section, onSection, foot, children, ...rest }: Pro
           )}
         </button>
       ))}
-      {foot}
     </nav>
   )
   if (!settings)
@@ -118,7 +115,7 @@ function Form({
   more,
   list,
   children,
-}: Omit<Props, 'onSection' | 'foot'> & {
+}: Omit<Props, 'onSection'> & {
   settings: AppSettings
   list: (changed: Partial<Record<Saved, boolean>>) => ReactNode
 }) {

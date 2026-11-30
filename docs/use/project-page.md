@@ -18,7 +18,9 @@ has no Project page.
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
   New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
   also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
-- Settings: under its list on the left, "*demo* has its own page: **Project page →**".
+- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). Another
+  folder's opens that folder's last chat first, since the page is the open chat's project's; the open chat's folder's
+  leaves the chat open.
 - A chat's sheet (**Chat settings**): "**N run without asking →**" opens it with the rules shown.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
 

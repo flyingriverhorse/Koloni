@@ -425,7 +425,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
-test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11); back in the folder’s chat, the Project page link is there again', async () => {
+test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
     'fetch',
@@ -442,14 +442,55 @@ test('Settings in a plain chat is the same one list as a folder’s chat has (0.
       .getAllByRole('button')
       .filter(b => b.classList.contains('conv-row'))
       .map(b => b.textContent)
-  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
+  // (Only the sections: the Project page's ways are the folder button's panel, Chats' folder heading and Ctrl+K.)
+  const none = () => {
+    expect(nav().getAllByRole('button')).toHaveLength(sections().length)
+    expect(screen.queryByText(/has its own page/)).toBeNull()
+  }
+  none()
   const folders = sections()
   await act(() => useApp.getState().openConversation('n'))
   expect(sections()).toEqual(folders)
   expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
-  expect(nav().queryByRole('button', { name: 'Project page →' })).toBeNull()
-  await act(() => useApp.getState().openConversation('c'))
-  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
+  none()
+})
+
+test('a folder’s heading on Chats opens that folder’s Project page - another folder’s through its last chat, the open chat’s folder’s without leaving the chat', async () => {
+  const other = { ...project, id: 'q', name: 'other', root_path: 'C:/other' }
+  const last = { ...chat, id: 'd', project_id: 'q', title: 'Other work', updated_at: '2026-10-04T10:00:00Z' }
+  const older = { ...last, id: 'e', title: 'Older work', updated_at: '2026-10-01T10:00:00Z' }
+  const fetch = vi.fn(async (url: string) =>
+    // (No project map: the Project page says it has none.)
+    url.split('?')[0].endsWith('/map')
+      ? new Response('{"detail": "no map"}', { status: 404 })
+      : answer(url, {
+          '/api/projects': [project, other],
+          '/api/conversations': [chat, last, older],
+          '/api/conversations/d': { ...snapshot, conversation: last },
+          '/api/projects/q/board': { limit: null, running: 0, conversations: [], conflicts: [] },
+          '/api/projects/q/others-instructions': { paths: [], more: 0, partial: false },
+          '/api/projects/q/decisions': { rows: [], judge_fine: 0, more: false },
+        }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Chats'))
+  // The open chat is demo's: other's page opens through other's last chat, and is other's.
+  const page = await screen.findByRole('button', { name: 'Project page of other' })
+  expect(page).toHaveAttribute('title', 'Opens other’s last chat and its Project page')
+  await userEvent.click(page)
+  expect(await screen.findByRole('region', { name: 'Project · other' })).toBeVisible()
+  expect(useApp.getState().conv?.conversation.id).toBe('d')
+  // Closed, Chats is there again; other is the open chat's folder now: its page without opening its chat again.
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeVisible()
+  const opened = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/conversations/d?')).length
+  const before = opened()
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
+  expect(await screen.findByRole('region', { name: 'Project · other' })).toBeVisible()
+  expect(opened()).toBe(before)
 })
 
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {
