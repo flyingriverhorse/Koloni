@@ -13,7 +13,7 @@ from app.db.models import AllowedCommand, Command, Project
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell import cards
 from app.shell.commands import suggest_prefix
-from tests.conftest import TERMINAL
+from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN, OWN
 from tests.test_agent_writes import write
@@ -198,6 +198,26 @@ def test_a_part_turned_down_beside_your_passing_command_keeps_the_checks_not_com
     assert len(model.calls) == 3 and not asked_ever(model)
 
 
+def test_a_part_turned_down_leaves_the_other_parts_asked_about(make_client, project_dir, asks):
+    # (review of 3b-C: with web/'s line turned down and nothing run, api/ - no command of any kind
+    # - was said and asked about no more; web/ itself is never asked about)
+    for part in ("web", "api"):
+        (project_dir / part).mkdir()
+        (project_dir / part / "package.json").write_text("{}", encoding="utf-8")
+    client, model = make_client([*TWO_TURNS[:2], text("I could not find one.")])
+    named_here(client, project_dir, "web", "npm test", refused=True)
+    cid = chat(client, project_dir)
+    run_id = say(client, cid)
+    rows = rows_of(through(client, cid, run_id), run_id)
+    turned = found_mixin.TURNED_DOWN.format(command="npm test", where=" in web/")
+    note = found_mixin.NO_PART_COMMAND.format(part="api/")
+    assert sorted(rows) == sorted([(proof.NOT_RUN.format(why=turned), "not_run"), (note, "note")])
+    told = [str(m["content"]) for one in model.calls for m in one if m["role"] == "user"]
+    asked = found_mixin.NAME_PARTS.format(parts="api/", how=found_mixin.HOW_TOOL)
+    assert asked in told and not asked_ever(model), told[-1]
+    assert len(model.calls) == 3, model.calls[-1]
+
+
 def test_the_same_line_named_again_stays_turned_down_and_another_asks_once_more(
     make_client, project_dir
 ):
@@ -219,7 +239,11 @@ def test_the_same_line_named_again_stays_turned_down_and_another_asks_once_more(
     first = say(client, cid)
     snap = through(client, cid, first)
     (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
-    assert found_mixin.NAMED_TURNED_DOWN in answer, answer
+    # (no "or none": the Orchestrator's "no tests" never replaces a line turned down - Forget it)
+    said = (
+        'Not taken as a test command: "python -m pytest -q" - the user turned it down on its card'
+    )
+    assert f"{said} (Not this): name another" in answer and "or none" not in answer, answer
     assert project(client, project_dir)["tests_found"]["."]["refused"] is True
     assert executor.started == [] and rows_of(snap, first) == [(TURNED, "not_run")]
     second = say(client, cid, "more")
@@ -247,15 +271,29 @@ def test_forget_it_forgets_a_refusal_and_the_orchestrator_is_asked_again(
     assert asked_ever(model)
 
 
+def used_seen(monkeypatch, runner) -> list[str]:
+    """The calls whose card `_used` read (what the user said on it), as it reads them."""
+    seen, real = [], runner._used
+
+    def used(ctx, held, run, call_id):
+        seen.append(call_id)
+        return real(ctx, held, run, call_id)
+
+    monkeypatch.setattr(runner, "_used", used)
+    return seen
+
+
 @pytest.mark.parametrize("how", ["stopped", "not_from_the_page", "away", "koloni_no"])
 def test_a_card_closed_any_other_way_than_the_users_click_marks_nothing(
-    make_client, wait_run, project_dir, how
+    make_client, wait_run, project_dir, monkeypatch, how
 ):
     # (Review Focus 5: no model answers this card - the turn stopped with it open, a request that
     # does not come from the app's own page (an agent's command against its address), the user
     # gone away - the Lead answers for them what it may: never a command's card -, a no of
-    # KOLONİ's own that reaches the end pass as the user's would)
+    # KOLONİ's own that reaches the end pass as the user's would. Each reaches `_used`, which
+    # reads the card - a stop too: there it keeps what the user did say)
     client, _model = make_client(TWO_TURNS[:2], executor=ScriptedExecutor([]))
+    seen = used_seen(monkeypatch, client.app.state.runner)
     named_here(client, project_dir)
     cid = chat(client, project_dir)
     run_id = say(client, cid)
@@ -279,9 +317,68 @@ def test_a_card_closed_any_other_way_than_the_users_click_marks_nothing(
     with client.app.state.session_factory() as session:
         row = session.get_one(Command, card["id"])
         assert (row.status, row.decided_at) == ("rejected", None)  # (KOLONİ's no, not yours)
-    seen = project(client, project_dir)
-    assert seen["tests_found"] == {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
-    assert seen["test_commands"] == {}
+    assert seen == [card["tool_call_id"]], seen
+    kept = project(client, project_dir)
+    assert kept["tests_found"] == {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+    assert kept["test_commands"] == {}
+
+
+@pytest.mark.parametrize("answer", ["approve", "reject"])
+def test_a_stop_after_the_users_answer_keeps_it(
+    make_client, wait_run, project_dir, monkeypatch, answer
+):
+    # (review of 3b-C: Use it, then Stop while its run goes on - or Not this, then a Stop before the
+    # pass read it: the answer was lost, and the card came back)
+    import asyncio
+    import threading
+
+    client, _model = make_client(TWO_TURNS[:2], executor=ScriptedExecutor([PASS]))
+    runner, reached = client.app.state.runner, threading.Event()
+    real = runner.commands.run
+
+    async def run_then_wait(*args, **more):
+        said = await real(*args, **more)
+        reached.set()
+        await asyncio.Event().wait()  # (the turn is stopped here, after the user's answer)
+        return said
+
+    monkeypatch.setattr(runner.commands, "run", run_then_wait)
+    named_here(client, project_dir)
+    cid = chat(client, project_dir)
+    run_id = say(client, cid)
+    card = the_card(client, cid)
+    body = {"remember": True} if answer == "approve" else None
+    sent = client.post(f"/api/commands/{card['id']}/{answer}", json=body, headers=OWN)
+    assert sent.status_code == 200, sent.text
+    assert reached.wait(scaled(20)), "the run never came back"
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    wait_run(client, cid, run_id)
+    kept = project(client, project_dir)
+    if answer == "approve":
+        assert (kept["test_commands"], kept["tests_found"]) == ({"./": PYTEST}, {}), kept
+    else:
+        assert kept["tests_found"]["."]["refused"] is True and kept["test_commands"] == {}, kept
+
+
+def test_a_run_refused_before_its_card_leaves_no_use_it_entry(
+    make_client, project_dir, monkeypatch
+):
+    # (review of 3b-C: `_run_in_copy` refused it before `commands.run` - a place kept out, say)
+    from app.agent.ctx import _GateRefused
+
+    client, _model = make_client(TWO_TURNS[:2], executor=ScriptedExecutor([]))
+    runner = client.app.state.runner
+
+    async def refused(*_args, **_more):
+        raise _GateRefused("a place you kept out")
+
+    monkeypatch.setattr(runner, "_run_in_copy", refused)
+    named_here(client, project_dir)
+    cid = chat(client, project_dir)
+    run_id = say(client, cid)
+    rows = rows_of(through(client, cid, run_id), run_id)
+    assert rows == [(proof.NOT_RUN.format(why="a place you kept out"), "not_run")], rows
+    assert runner.commands.use_it == {}
 
 
 # --- everywhere else: today's card --------------------------------------------------------------

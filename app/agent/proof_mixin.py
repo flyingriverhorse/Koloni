@@ -1027,13 +1027,15 @@ class ProofMixin:
             code, output, said, ended = None, "", f"error: {exc}", None
         except asyncio.CancelledError:
             # (Stopped - the turn, or the check alone, maybe after its turn: nothing of it is
-            # left open - a card turned down, its call over.)
+            # left open - a card turned down, its call over; what the user said on it is kept.)
             self.commands.close_open(ctx.run_id, ctx.cid, calls=[call_id])
             self._set_call(
                 ctx.cid, call_id, status="interrupted", result=proof.STOPPED, ended_at=now()
             )
+            self._used(ctx, held, run, call_id)
             raise
         finally:
+            self.commands.use_it.pop(call_id, None)  # (one refused before its card: none left)
             await self._window_close(copy, look)
             if True in taken:
                 slot.release()

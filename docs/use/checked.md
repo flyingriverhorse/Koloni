@@ -306,10 +306,12 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 - A command the Orchestrator named (see [Named by the Orchestrator](#named-by-the-orchestrator))
   at **Ask before changes** or **Auto-edit files** waits on one command card a turn. Your yes holds
   for the rest of the turn, for that command in that folder only: the same command in another part
-  of the project is asked again. In a turn you watch, its card asks **"The Orchestrator says this
-  project's tests run with `pytest -q` (in `web/`). Use it?"** (no "in" at the root) - where the line
-  is one an **Always run** rule could cover and the project map has a part for its folder (the root
-  is one):
+  of the project is asked again. Wherever KOLONİ itself runs that line in a turn you watch - its
+  checks at the turn's end (`run_checks`' too) and `try_changes_together`'s run - its card asks
+  **"The Orchestrator says this project's tests run with `pytest -q` (in `web/`). Use it?"** (no
+  "in" at the root), where the line is one an **Always run** rule could cover and the project map
+  has a part for its folder (the root is one). (A run again on the old code, when tests fail, never
+  asks a card; the check before a sub-agent's work is added keeps its own card.) Its two answers:
     - **Use it**: it becomes your own command on the project map - KOLONİ runs it after every change
       from now on, in every chat of the project, without asking, and the pass you said it in counts as
       yours already. No rule is added to the chat. You change it on the project map.

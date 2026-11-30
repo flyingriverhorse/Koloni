@@ -70,8 +70,9 @@ TURNED_DOWN = (
     "you turned down {command}{where} on its card - the Orchestrator may name another; or set "
     "your own on the project map, or Forget it (Project page › Tests and git)"
 )
-# ...and the same line named again: it stays turned down, the Orchestrator told so.
-NAMED_TURNED_DOWN = "the user turned it down on its card (Not this): name another, or none"
+# ...and the same line named again: it stays turned down, the Orchestrator told so (its "no tests"
+# never replaces it either: NONE_KEPT - Forget it is the way).
+NAMED_TURNED_DOWN = "the user turned it down on its card (Not this): name another"
 
 
 class FoundMixin:
@@ -116,7 +117,9 @@ class FoundMixin:
         runs = [run for run in runs if run.command]
         if none and runs:  # (its "no tests" said where a part's tests run: never green on those)
             held.rows.append(proof.row("tests", "not_run", NAMED_NONE))
-        if runs:  # (a map part none runs for, not set by the user, its "" too: said, as a note)
+        # (a map part none runs for, not set by the user, its "" too: said, as a note - where one
+        # runs, or a part was turned down: `ran` holds that one, never asked about itself)
+        if runs or turned:
             held.named_parts = [
                 part["path"]
                 for part in (found or {}).get("parts", [])
@@ -350,8 +353,8 @@ class FoundMixin:
         its "Use it?" card (`cards.USE_IT`) Use it is that Always, with no rule (none offered);
         Not this - the user's own click alone: `decided_at`, set only by the app's own page's
         answer, never where KOLONİ closed the card - marks the entry "refused", while it still
-        names that very line: no reader runs it. Then the row's why; else ""."""
-        self.commands.use_it.pop(call_id, None)
+        names that very line: no reader runs it. Read after a Stop too. Then the row's why; else
+        ""."""
         key = test_found.folder_key(run.cwd)
         with self._factory() as session:
             ran = session.execute(
