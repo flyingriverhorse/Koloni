@@ -101,6 +101,11 @@ export function timeLimit(command: Pick<Command, 'timeout_seconds'>): string {
   return command.timeout_seconds ? `${command.timeout_seconds}s` : 'none'
 }
 
+/** ...as its card says it. */
+export function stopsAfter(command: Pick<Command, 'timeout_seconds'>): string {
+  return command.timeout_seconds ? `stops after ${command.timeout_seconds}s` : 'no time limit'
+}
+
 export function placeLabel(command: Pick<Command, 'location' | 'image'>): string {
   return command.location === 'docker' ? `Docker · ${command.image ?? 'no image'}` : 'This machine'
 }

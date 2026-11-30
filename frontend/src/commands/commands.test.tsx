@@ -126,13 +126,13 @@ test('the approval card of a command whose folder is not known names no folder',
   const { container: root, unmount: rootGone } = render(
     <CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={vi.fn()} />,
   )
-  expect(root.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*time limit: 120s$/)
+  expect(root.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*stops after 120s$/)
   rootGone()
   // 0.1.11: 0 is no limit - never "stops after 0s"
   const { container: none } = render(
     <CommandApproval command={command('k', 'r', { status: 'proposed', timeout_seconds: 0 })} onDecide={vi.fn()} />,
   )
-  expect(none.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*time limit: none$/)
+  expect(none.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*no time limit$/)
 })
 
 test('a command the server offers no rule for cannot be remembered', () => {
