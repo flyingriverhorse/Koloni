@@ -51,11 +51,11 @@ interface Props {
  * What "Lead model: automatic" costs, and the rest of its note, which is folded under it.
  * Who is asked is the server's to say (the Lead role's own limits count too): not guessed here.
  */
-const AUTO_COSTS =
+export const AUTO_COSTS =
   'One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is.'
 /** In sight too: the one thing "A role with its own model keeps it", above it, does not hold for. */
-const AUTO_OVERRIDES = 'It overrides the Orchestrator role’s own model and tier.'
-const AUTO_REST =
+export const AUTO_OVERRIDES = 'It overrides the Orchestrator role’s own model and tier.'
+export const AUTO_REST =
   'The Orchestrator then runs on your first fast, balanced or strongest model, and shows the answer as that model’s guess. With no answer to go by, or no model of that tier, the Orchestrator runs where it otherwise would: its role’s model, else its tier, else the model above.'
 
 /**
@@ -140,7 +140,7 @@ function buttonWords(label: string, leadAuto: boolean, picked: Picked | null) {
 }
 
 /** What a turn would use right now - the choice, or the first provider - and the button's words for it. */
-function nowOf(providers: Provider[], providerId: string | null, modelId: string | null, leadAuto: boolean) {
+export function nowOf(providers: Provider[], providerId: string | null, modelId: string | null, leadAuto: boolean) {
   const used = providers.find(p => p.id === providerId) ?? providers[0]
   const usedModel = (providerId && modelId) || runsOn(used)
   // "Lead: automatic" first: it is what the Lead's model goes by, whatever the rest names. A CLI's own default is said (B-193).

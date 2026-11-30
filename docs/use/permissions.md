@@ -6,7 +6,27 @@ lists the levels, each with a line on what it does - Ask before changes: "Each f
 for your card"; Auto-edit files: "Writes files at once (revertible); commands still ask"; Full auto: "Changes
 and commands run; only harmful or risky actions ask" - **Plan first**, and in a project's chat **Test and
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
-level says "· no checks"). Each chat has its own level.
+level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
+work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Ask before changes unless you change it;
+one KOLONİ opens itself (To-do's **Do in chat** and **Plan it in a chat**), or one asked for by a request that does
+not come from KOLONİ's own page, starts at Ask before changes - so such a request's messages there still wait on your
+cards, and a chat you start above Ask takes none of them
+([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Changing a
+chat's level changes only that chat. Before
+the first chat the level shows what a new chat starts at, and the first chat is made at it - or at the level you pick
+there, which makes the chat at once and takes what you wrote in the box with it; while Settings are not read yet it
+says "Not known yet", and a first message makes no chat until the level is shown - send it again then. Where Settings
+cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level, Plan first
+or model you picked for its chat is still being set waits for it, and is not sent if that could not be set; the box
+then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
+chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
+not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. A plan you
+approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
+page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
+click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
+left behind, and a retry makes one. Each time its
+words stay in the box of the chat they were for, and the box says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
@@ -24,7 +44,7 @@ says it in a line of its own.
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
 
-[![Permission and approval flow: what asks at each level, the card, Always run rules, the harm check and who may answer a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![Permission and approval flow: what asks at each level, the card, Always run rules, the harm check, who may answer a card and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
 *The levels at a glance; the table below has every case.*
 

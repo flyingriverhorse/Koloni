@@ -628,14 +628,18 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
   expect(onSave).toHaveBeenLastCalledWith({ teams_mode: 'lead', teams: [], also_in: ['D:/lib'], read_in: [] })
 })
 
-test('the Project page opens from the foot of Settings’ list, in its frame, and goes with its project; a plain chat has none', async () => {
+test('the Project page, asked for, opens in Settings’ frame and goes with its project; Settings has no line of it, with a folder or without', async () => {
   server()
   const onClose = vi.fn()
   const { rerender } = render(<Settings {...base} project={project} onClose={onClose} onSave={vi.fn()} />)
-  expect(levels().getByText(/^demo has its own page:/)).toBeVisible()
-  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  // (The way there is the folder button's panel, the Chats page's folder heading and Ctrl+K - not Settings' list.)
+  expect(screen.queryByText(/has its own page/)).toBeNull()
+  expect(levels().queryByRole('button', { name: /Project page/ })).toBeNull()
+  rerender(
+    <Settings {...base} project={project} picked={{ section: 'project', n: 1 }} onClose={onClose} onSave={vi.fn()} />,
+  )
   expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  // In place of the list (kept, hidden); the focus, left on the link hidden with it, is on its title.
+  // In place of the list (kept, hidden); the focus is on its title.
   expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Project · demo' })).toHaveFocus()
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
@@ -648,7 +652,8 @@ test('the Project page opens from the foot of Settings’ list, in its frame, an
   rerender(<Settings {...base} project={project} onSave={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   rerender(<Settings {...base} project={null} onSave={vi.fn()} />)
-  expect(levels().queryByRole('button', { name: 'Project page →' })).toBeNull()
+  expect(screen.queryByText(/has its own page/)).toBeNull()
+  expect(levels().queryByRole('button', { name: /Project page/ })).toBeNull()
 })
 
 test('what is typed in Settings and on the Project page stays as one is left for the other and back, still not saved', async () => {
@@ -657,15 +662,15 @@ test('what is typed in Settings and on the Project page stays as one is left for
   const { rerender } = render(<Settings {...base} project={project} onSave={onSave} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
-  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  rerender(<Settings {...base} project={project} picked={{ section: 'project', n: 1 }} onSave={onSave} />)
   await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
   // Back to Settings, as Ctrl+K asks for a section of it: what was typed there is there, marked.
-  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 1 }} onSave={onSave} />)
+  rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} onSave={onSave} />)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.getByLabelText('Stop the work on a message over this many tokens')).toHaveValue('5000')
   expect(levels().getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
   // And the Project page again: its own, there too, and its one Save sends it alone.
-  await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
+  rerender(<Settings {...base} project={project} picked={{ section: 'project', n: 3 }} onSave={onSave} />)
   expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
   expect(screen.getAllByRole('status').at(-1)).toHaveTextContent('1 change not saved: Measure command')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -1,6 +1,7 @@
 import { type DragEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { ConvState } from '../state/applyEvent'
+import { boxChat } from '../state/firstChat'
 import { useApp } from '../state/store'
 import type { Pending } from './Attach'
 import { fromProject, MAX_BYTES, MAX_FILES, upload, VIDEO_HEAD } from './attachments'
@@ -35,13 +36,13 @@ export function useAttach({
   const [framing, setFraming] = useState(0)
   const going = pending.some(one => !one.error) || framing > 0
 
-  /** The conversation files are added to: this one, or - before there is one - a new one, the words written so far taken along. */
+  /** The conversation files are added to: this one, or - before there is one - the one the box makes (`boxChat`), the
+   *  words written so far taken along. */
   async function conversationFor(): Promise<string | null> {
     if (scope) return scope
     const written = draft
-    await useApp.getState().newConversation()
-    const made = useApp.getState().conv?.conversation.id ?? null
-    if (made && written) {
+    const made = await boxChat()
+    if (written) {
       useApp.getState().setDraft(made, written)
       useApp.getState().setDraft(draftKey, '')
     }

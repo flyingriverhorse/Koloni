@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { LINK, OWN, openFreshConversation, projectPage, shot } from './helpers'
+import { LINK, OWN, openFreshConversation, projectPage, rail, shot } from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 test('Delete project: counted, exported first if wished, deleted once its name is typed; another chat opens and the folder stays', async ({
@@ -55,18 +55,21 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   const missing: string[] = []
   page.on('response', r => void (r.status() === 404 && missing.push(r.url())))
   await remove.click()
-  // (Another chat opens, maybe of another project: Settings shows it, and this one has no page, nor a link to one, now.)
+  // (Another chat opens, maybe of another project: Settings shows it, and this one has no page now.)
   await expect(page.getByRole('region', { name: `Project · ${name}` })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible()
-  await expect(
-    page.getByRole('navigation', { name: 'Settings sections' }).getByText(`${name} has its own page:`),
-  ).toHaveCount(0)
   await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toHaveCount(0)
   const projects: { id: string }[] = await (await page.request.get('/api/projects')).json()
   expect(projects.map(p => p.id)).not.toContain(pid)
   expect((await page.request.get(`/api/conversations/${cid}`)).status()).toBe(404)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
+  // ...nor a way to one: the Chats page has no folder of it, where the e2e's project still has its Project page.
+  await rail(page, 'Chats').click()
+  const chats = page.locator('.conv-page')
+  await expect(chats.getByRole('button', { name: 'Project page of project', exact: true })).toBeVisible()
+  await expect(chats.getByRole('region', { name, exact: true })).toHaveCount(0)
+  await expect(chats.getByRole('button', { name: `Project page of ${name}` })).toHaveCount(0)
   expect(missing).toEqual([])
   expect(existsSync(path.join(root, 'hello.py'))).toBe(true)
   expect(existsSync(path.join(root, '.koloni', 'rules.md'))).toBe(true)

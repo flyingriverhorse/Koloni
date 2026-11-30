@@ -38,12 +38,17 @@ def keyed_if_read_by_the_app(request: Request, kind: str) -> None:
         raise HTTPException(401, "open KOLONİ from the link in its window")
 
 
+def is_own_page(request: Request) -> bool:
+    """Whether a request says it is from the app's own page (its Origin is one of the app's)."""
+    return request.headers.get("origin") in request.app.state.settings.allowed_origins
+
+
 def require_own_origin(request: Request) -> None:
     """For what only the user may do through the app's own page: the request has to say
     where it is from. A browser does, on everything that changes something; a command an
     agent runs against the app's address does not. (Not a wall - a program on the user's
     machine can say anything - but a request that says nothing is not taken for the user.)"""
-    if request.headers.get("origin") not in request.app.state.settings.allowed_origins:
+    if not is_own_page(request):
         raise HTTPException(403, "origin not allowed")
 
 
@@ -58,7 +63,7 @@ def from_own_page(request: Request, level: str) -> bool:
     """Whether a message comes from the app's own page. One that says
     nothing of where it is from (an agent's command, say) is never the user's word, and above
     Ask its turn would run with no card: only a chat at Ask (`level`) takes it (403)."""
-    own = request.headers.get("origin") in request.app.state.settings.allowed_origins
+    own = is_own_page(request)
     if level != "ask" and not own:
         raise HTTPException(403, FROM_NO_PAGE)
     return own

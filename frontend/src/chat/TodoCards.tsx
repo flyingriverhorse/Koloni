@@ -182,7 +182,7 @@ export function TodoTurnCards({ cid, runs, runId }: { cid: string; runs: Run[]; 
       {last(run => run.task_id === task.id) && task.status === 'blocked' && task.stuck && (
         <StuckCard
           task={task}
-          onFix={fixTask}
+          onFix={id => fixTask(id, cid)}
           onOpenTodo={id => window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: id }))}
         />
       )}

@@ -6,6 +6,7 @@
 export const GUIDE = {
   settingsAgents: 'settings/#how-agents-work',
   settingsAgentsMore: 'settings/#how-agents-work-more',
+  newChat: 'settings/#a-new-chat-starts-with',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
   settingsChecks: 'settings/#checks-and-git',

@@ -26,7 +26,7 @@ interface Props {
   /** The part of the main folder its agents work in (null: all of it). Throws ApiError with why not. */
   onPart: (part: string | null) => Promise<void>
   /** A new chat in this folder (null: none), opened. */
-  onNew: (projectId: string | null) => Promise<void>
+  onNew: (projectId: string | null) => Promise<unknown>
   /** A folder of the disk made a project. Throws ApiError with why not. */
   onOpenFolder: (path: string) => Promise<Project>
   onBrowse: (path: string | null) => Promise<FolderBrowse>

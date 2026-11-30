@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.agent import announce
+from app.api.conversations import refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.recipes import Asked, ask_in_turn, askers, chat_of
 from app.api.usage import over_budget, over_month
@@ -23,6 +24,7 @@ from app.shapes.schemas import (
     BacklogDrafter,
     BacklogDraftIn,
     BacklogDraftOut,
+    BacklogFixIn,
     BacklogTaskIn,
     BacklogTaskOut,
     BacklogTaskPatch,
@@ -126,11 +128,18 @@ async def unqueue(task_id: str, request: Request, session: Session = Depends(get
 
 
 @router.post("/backlog/{task_id}/fix", response_model=BacklogTaskOut, dependencies=OWN)
-async def fix_it(task_id: str, request: Request, session: Session = Depends(get_session)):
+async def fix_it(
+    task_id: str,
+    request: Request,
+    body: BacklogFixIn | None = None,
+    session: Session = Depends(get_session),
+):
     """Fix it, on a stuck task's card: one more fix round in its chat, in its topic, on why it
     is stuck - a turn the user pays for, by their click (`backlog.fix_again`). 409 with why
     where it is not stuck in a chat."""
     task = _task(session, task_id)
+    if body and task.conversation_id is not None:
+        refuse_above_shown(session.get_one(Conversation, task.conversation_id), body.shown_level)
     try:
         backlog.fix_again(session, task)
     except backlog.Refused as exc:
@@ -218,6 +227,7 @@ async def do_in_chat(
             raise HTTPException(404, "conversation not found")
         if chat.project_id != project.id:
             raise HTTPException(422, "the chat is not one of this folder")
+        refuse_above_shown(chat, body.shown_level)
     else:
         chat = new_chat(session, project)
         session.flush()

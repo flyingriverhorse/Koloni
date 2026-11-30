@@ -69,6 +69,6 @@ test('the store sends now: true and gives back why it was queued', async () => {
   expect(await useApp.getState().send('hi', { now: true })).toBe('the turn was ending')
   expect(posted).toHaveBeenCalledWith(
     '/api/conversations/c/messages',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true }) }),
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true, shown_level: 'ask' }) }),
   )
 })

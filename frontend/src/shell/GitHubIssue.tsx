@@ -77,12 +77,8 @@ function IssueDialog({
     setBusy(true)
     setError(null)
     try {
-      if (!made.current) {
-        await useApp.getState().newConversation(projectId)
-        made.current = useApp.getState().conv?.conversation.id ?? null
-      }
+      made.current ??= await useApp.getState().newConversation(projectId)
       const id = made.current
-      if (!id) return
       const kept = await api.post<Kept>(
         `/conversations/${id}/attachments/github-issue?${new URLSearchParams({ ref: issue })}`,
       )

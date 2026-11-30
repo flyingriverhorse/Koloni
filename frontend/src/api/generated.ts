@@ -4698,9 +4698,9 @@ export interface paths {
          * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
          *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
          *     your secrets commands see, what is checked after a change, the budget and the limits, the
-         *     search and the notifications - in every project and chat: the user's to say from the app's own
-         *     page, never a command's that an agent runs against the app's address. Every open chat is
-         *     told.
+         *     search and the notifications, what a new chat starts with - in every project and chat: the
+         *     user's to say from the app's own page, never a command's that an agent runs against the app's
+         *     address. Every open chat is told.
          */
         patch: operations["patch_settings_api_settings_patch"];
         trace?: never;
@@ -5428,6 +5428,19 @@ export interface components {
             max_agents: number | null;
             /** Monthly Budget */
             monthly_budget: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto: boolean;
+            /**
+             * New Chat Mode
+             * @enum {string}
+             */
+            new_chat_mode: "ask" | "auto_edit" | "full_auto";
+            /** New Chat Model Id */
+            new_chat_model_id: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first: boolean;
+            /** New Chat Provider Id */
+            new_chat_provider_id: string | null;
             /** Notify Desktop */
             notify_desktop: boolean;
             /**
@@ -5523,6 +5536,16 @@ export interface components {
             max_agents?: number | null;
             /** Monthly Budget */
             monthly_budget?: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto?: boolean | null;
+            /** New Chat Mode */
+            new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** New Chat Model Id */
+            new_chat_model_id?: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first?: boolean | null;
+            /** New Chat Provider Id */
+            new_chat_provider_id?: string | null;
             /** Notify Desktop */
             notify_desktop?: boolean | null;
             /** Search Agy */
@@ -5892,6 +5915,8 @@ export interface components {
         BacklogDoIn: {
             /** Conversation Id */
             conversation_id?: string | null;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Task Ids */
             task_ids: string[];
         };
@@ -5942,6 +5967,14 @@ export interface components {
             provider_id?: string | null;
             /** Why */
             why: string | null;
+        };
+        /**
+         * BacklogFixIn
+         * @description Fix it on a stuck task's card, in its chat.
+         */
+        BacklogFixIn: {
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /** BacklogPoOut */
         BacklogPoOut: {
@@ -6710,6 +6743,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Sides */
             sides: components["schemas"]["CompareSideIn"][];
             /** Topic Id */
@@ -6777,8 +6812,20 @@ export interface components {
         };
         /** ConversationIn */
         ConversationIn: {
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
             /** Project Id */
             project_id?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
         };
         /**
          * ConversationListed
@@ -8166,6 +8213,8 @@ export interface components {
             merge_id: string;
             /** Reply */
             reply: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * HistoryCount
@@ -8593,6 +8642,8 @@ export interface components {
             over_budget: boolean;
             /** Project Id */
             project_id: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9378,6 +9429,8 @@ export interface components {
              * @default false
              */
             save_to_project: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -9541,6 +9594,26 @@ export interface components {
             path: string;
             /** Why */
             why: string;
+        };
+        /**
+         * NewChatIn
+         * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
+         *     a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+         *     elsewhere only what narrows is taken (`conversations._made`).
+         */
+        NewChatIn: {
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
+            /** Provider Id */
+            provider_id?: string | null;
         };
         /** NotDeleted */
         NotDeleted: {
@@ -9856,6 +9929,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Text */
             text?: string | null;
         };
@@ -11383,6 +11458,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * SharedFileOut
@@ -13431,7 +13508,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BacklogFixIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -17603,7 +17684,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NewChatIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

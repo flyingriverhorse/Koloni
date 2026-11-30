@@ -4,7 +4,7 @@ what is asked of its spoken answer) and a word to one agent (`TellIn`) - moved h
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.shapes.schemas import MessageOut, RunOut
+from app.shapes.schemas import MessageOut, PermissionMode, RunOut
 
 
 class SpokenIn(BaseModel):
@@ -35,6 +35,8 @@ class MessageIn(BaseModel):
     # D2 (0.1.11), Send now: into the turn at work, its Orchestrator reads it in it - the
     # user's own word, from the app's own page; where that turn takes none, queued, with why.
     now: bool = False
+    # The level the page's box showed as Send was pressed: a chat above it takes nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class PostMessageOut(BaseModel):

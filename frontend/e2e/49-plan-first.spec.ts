@@ -1,9 +1,10 @@
 // Slice 49 in the browser: /plan turns Plan first on in the permission level's menu; a message
 // then gets a plan card - who planned it, Edit, Approve, Reject with why - and a Plan node at
 // the turn's start on the canvas. Approved as edited, the work turn carries the plan; turned
-// down, nothing more runs. The card reads at 4.5 in both themes.
-import { expect, test, type Locator } from './fixtures'
-import { contrasts, openFreshConversation, shot } from './helpers'
+// down, nothing more runs. The card reads at 4.5 in both themes. And (0.1.11) a new chat starts with
+// Plan first and the level Settings › How agents work › A new chat starts with says.
+import { expect, test, type Locator, type Page } from './fixtures'
+import { appSettings, contrasts, level, openFreshConversation, putAppBack, saveSettings, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -99,3 +100,34 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText('Plan rejected: not now')).toBeVisible()
     await expect(chat.getByText('Done, as the approved plan said.')).toHaveCount(1)
   })
+
+/** A new chat as the user starts one: Chats › New chat (in the open chat's folder), back on the canvas. */
+async function newChat(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+}
+
+test.describe('A new chat starts with (Settings, 0.1.11)', () => {
+  test.afterAll(async ({ request }) => putAppBack(request))
+
+  test('a new chat starts with Plan first and Auto-edit files as Settings say; the chat open before keeps its own, and a chat changes only itself', async ({
+    page,
+  }) => {
+    await openFreshConversation(page)
+    const form = await appSettings(page, 'How agents work')
+    const group = form.getByRole('group', { name: 'A new chat starts with' })
+    await group.getByLabel('Permission level', { exact: true }).selectOption('auto_edit')
+    await group.getByRole('checkbox', { name: /^Plan first/ }).check()
+    await saveSettings(page, 'How agents work')
+    const chat = page.getByRole('region', { name: 'Chat' })
+    // (made before: it keeps its own)
+    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await newChat(page)
+    const started = chat.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })
+    await expect(started).toBeVisible()
+    // (a chat's own change is that chat's: the next new chat starts as Settings say)
+    await level(page, 'ask')
+    await newChat(page)
+    await expect(started).toBeVisible()
+  })
+})

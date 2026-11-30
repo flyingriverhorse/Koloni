@@ -30,6 +30,14 @@ A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never ta
 Auto-edit files or Full auto refuses it (403). While such a message's turn waits or works, or a plan it
 wrote waits or its work runs, raising that chat's level is refused (409).
 
+The page sends a message with `shown_level`, the level its box showed as Send was pressed (`ask`,
+`auto_edit` or `full_auto`): a chat above it refuses the message (409, nothing written), and says both
+levels. A comparison (`POST /api/conversations/{id}/compare`), a plan approved
+(`POST /api/runs/{id}/plan/approve`), Fix it on held work (`POST /api/runs/{id}/held/fix`), a message
+sent again (`POST /api/runs/{id}/send`), a To-do task queued in a chat
+(`POST /api/projects/{id}/backlog/do-in-chat`) and a stuck task's Fix it (`POST /api/backlog/{id}/fix`)
+take it too. Left out, nothing is checked, as before.
+
 ## The schema
 
 KOLONİ does not serve API docs or its OpenAPI schema. To get the schema, run, from KOLONİ's folder:

@@ -51,6 +51,7 @@ import type {
   SkillPreview,
   SkillSource,
   McpServerChange,
+  NewChat,
   NewMcpServer,
   NewOwnCommand,
   OwnCommand,
@@ -106,6 +107,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
+import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -398,8 +400,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   openTab(tab: string): Promise<void>
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
-  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder. */
-  newConversation(projectId?: string | null): Promise<void>
+  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
+   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Ask before changes). Answers its id. */
+  newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
   /** Delete archived conversations for good (slice 76): the open one gives way to another. Throws ApiError. */
@@ -422,6 +425,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       save_to_project?: boolean
       now?: boolean
     },
+    /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
+    to?: string,
   ): Promise<string | null>
   /** A file added to the next message (slice 85b), shown at once: its event may come a moment later. */
   attached(attachment: Attachment): void
@@ -571,6 +576,7 @@ export function resetStoreForTests(): void {
   generation += 1
   opening = null
   readyRows.clear()
+  forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
 }
 
@@ -1073,7 +1079,7 @@ export const useApp = create<AppStore>()((set, get) => {
     async setFolder(projectId) {
       const conv = get().conv
       // A chat that has a turn stays in its folder (slice 86e): the other folder's tab, with a new chat in it.
-      if (!conv || conv.runs.length > 0) return get().newConversation(projectId)
+      if (!conv || conv.runs.length > 0) return void (await get().newConversation(projectId))
       const was = tabOf(conv.conversation.project_id)
       const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, { project_id: projectId })
       // Another chat was opened meanwhile: its folder is the one open.
@@ -1311,11 +1317,8 @@ export const useApp = create<AppStore>()((set, get) => {
     rawStream: (agentId, after, signal) => api.get<RawLines>(`/agents/${agentId}/raw?after=${after}`, signal),
 
     async setModelChoice(choice) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, choice)
-      set(s => (s.conv ? { conv: { ...s.conv, conversation: saved } } : s))
+      const saved = await pick(choice)
+      if (saved) set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
     async saveRole(roleId, values) {
@@ -1764,35 +1767,30 @@ export const useApp = create<AppStore>()((set, get) => {
       await refreshConversations()
     },
 
-    async newConversation(projectId = get().projectId) {
-      const conversation = await api.post<Conversation>('/conversations', { project_id: projectId })
+    async newConversation(projectId = get().projectId, picked = {}) {
+      const conversation = await api.post<Conversation>('/conversations', { project_id: projectId, ...picked })
       await get().openConversation(conversation.id)
       await refreshConversations()
+      return conversation.id
     },
 
-    async send(content, where = {}) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      const sent = await api.post<PostMessageOut>(`/conversations/${conv.conversation.id}/messages`, {
-        content,
-        ...where,
-      })
+    async send(content, where = {}, to) {
+      // (what the box showed is what the chat gets: the level it showed goes with the message)
+      const post = (id: string, shown_level: PermissionMode) =>
+        api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where, shown_level })
+      const sent = await sendInto(post, to)
       void refreshConversations()
       return sent.queued_why ?? null
     },
 
     async compare(content, second, where = {}) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      // The first side is what a message would run on now: the conversation's model, else the first provider.
-      const first = conv.conversation.provider_id ?? get().providers[0]?.id
-      const sides = [
-        { provider_id: first, model_id: conv.conversation.provider_id ? conv.conversation.model_id : null },
-        second,
-      ]
-      await api.post(`/conversations/${conv.conversation.id}/compare`, { content, sides, ...where })
+      await sendInto((id, shown_level) => {
+        const chat = get().conv?.conversation
+        // The first side is what a message would run on now: the conversation's model, else the first provider.
+        const first = chat?.provider_id ?? get().providers[0]?.id
+        const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
+        return api.post(`/conversations/${id}/compare`, { content, sides, ...where, shown_level })
+      })
       void refreshConversations()
     },
 
@@ -1837,9 +1835,11 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async sendAgain(runId, overBudget = false) {
-      const sent = await api.post<{ message: ConvState['messages'][number]; run: Run }>(`/runs/${runId}/send`, {
-        over_budget: overBudget,
-      })
+      const sent = await postShown<{ message: ConvState['messages'][number]; run: Run }>(
+        `/runs/${runId}/send`,
+        { over_budget: overBudget },
+        chatOfRun(runId),
+      )
       // Its turn is the newest now: under the others, as the chat is read again (unless its events came first).
       set(s => {
         if (s.conv?.conversation.id !== sent.run.conversation_id) return s
@@ -1851,17 +1851,12 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async setPermissionMode(mode) {
-      // The level belongs to a conversation: choosing one before the first message starts it.
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (conv) await api.patch(`/conversations/${conv.conversation.id}`, { permission_mode: mode })
+      // The level belongs to a conversation: choosing one before the first message starts it, at that level (`pick`).
+      await pick({ permission_mode: mode })
     },
 
     async setPlanFirst(on) {
-      // As the level: a setting of a conversation, which choosing it before the first message starts.
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (conv) await api.patch(`/conversations/${conv.conversation.id}`, { plan_first: on })
+      await pick({ plan_first: on })
     },
 
     async setAfterChange(value) {
@@ -1879,10 +1874,10 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async decidePlan(runId, decision, text, overBudget) {
-      await api.post(
-        `/runs/${runId}/plan/${decision}`,
-        decision === 'approve' ? { text, over_budget: overBudget } : { why: text },
-      )
+      const url = `/runs/${runId}/plan/${decision}`
+      await (decision === 'approve'
+        ? postShown(url, { text, over_budget: overBudget }, chatOfRun(runId))
+        : api.post(url, { why: text }))
     },
 
     async falseAlarm(warningId) {
