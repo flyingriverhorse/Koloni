@@ -171,7 +171,7 @@ RECALL_BOTH = {
 def one_look_up(schemas: list[dict]) -> list[dict]:
     """The tool `schemas` with recall and lookup made one look-up tool, `RECALL_BOTH`, where both
     are offered; lookup alone stays where there is no recall. Either name runs the same look-up
-    (`_look_up`)."""
+    (`AgentRunner._look_up`)."""
     names = {schema["function"]["name"] for schema in schemas}
     if not {"recall", LOOKUP} <= names:
         return schemas

@@ -8,9 +8,10 @@ Two tiers. The journal holds notes (`tier == "note"`): agents write them with `r
 (`note_by_itself`), signed as that model's and never in the place of an agent's own -
 and they are only ever found with `recall`. The core holds facts (`tier == "fact"`): what
 the user approved or wrote. A fact is given to an agent when it starts only if its work
-names the fact's subject (`briefing`); the rest of the core is found with `recall`. A third
-tier, "preference", holds lines suggested for the user's preferences (`suggest_preference`, by the
-summariser or the Orchestrator's suggest_preference tool): none is ever given to an agent.
+names the fact's subject (`briefing`); the rest of the core is found with `recall`. A third tier,
+"preference", holds lines suggested for the user's preferences (`suggest_preference`, by the
+summariser or the Orchestrator's suggest_preference tool): no such record is given to an agent,
+but a line added from one is in the user's preferences, which every agent is given (`briefing`).
 
 An agent says only the words, the subject and the file lines they rest on. Who noted it,
 in which turn, when, and the digest of those lines are written by KOLONİ. Whether a
@@ -1003,10 +1004,10 @@ def note_by_itself(
     kept, and, when none was, why. Of its answer only the first MAX_AUTO entries are looked at,
     and of each only the words, the subject and the file lines: nothing else in it is read, but
     an entry with a "preference" is kept as a suggestion for the user's preferences instead
-    (`suggest_preference`) and counted as noted. Each
-    is held to what an agent's `remember` is held to (`plan_remember`) and is never put forward
-    for the core. The lines it names are read here, now, for their digest; the model never read
-    them, and the note says so. Lines that cannot be read - no such file, a path out of the
+    (`suggest_preference`: not scanned for orders, never added by itself) and counted as noted.
+    Each note is held to what an agent's `remember` is held to (`plan_remember`) and is never put
+    forward for the core. The lines it names are read here, now, for their digest; the model never
+    read them, and the note says so. Lines that cannot be read - no such file, a path out of the
     project, no such lines, a file without its lines - leave the note without a source: none is
     made up, and the note is the model's word all the same."""
     notes = read_notes(answer)
@@ -1088,12 +1089,12 @@ def suggest_preference(
 ) -> Memory:
     """Keep a line suggested for the user's preferences as a record that waits ("proposed", tier
     "preference"): the user adds it or says not now. It comes from the summariser, or from the
-    Orchestrator's suggest_preference tool, whose caller marks it as its own and in "add" mode adds
-    it at once. Refused when the same words wait already, or are in the preferences. Not scanned
-    for orders like a note: a preference is an instruction by nature, and only the user lets it in.
-    One on a subject (`about`) takes the place of a suggestion on it that still waits: the newer
-    word, a correction, stands, and two on the same subject are never offered side by side.
-    Committed."""
+    Orchestrator's suggest_preference tool, which marks it as its own and, in "add" mode, adds the
+    user's own sentence at once where `preference_words.adds_alone` lets it. Refused when the same
+    words wait already, or are in the preferences. Not scanned for orders like a note: a preference
+    is an instruction by nature, and only the user, or their "add" setting, lets it in. One on a
+    subject (`about`) takes the place of a suggestion on it that still waits: the newer word, a
+    correction, stands (`restore` may put one back beside it). Committed."""
     said = check_text(text)
     key = text_key(said)
     about, about_key = check_about(about)
@@ -1134,7 +1135,7 @@ def suggest_preference(
 
 
 def add_preference(session: Session, record: Memory) -> Memory:
-    """Add a suggested line to the user's preferences, as one line within their size
+    """Append a suggested line to the user's preferences, as one line within their size
     (`check_rules`); the record is done with ("superseded", "added"). Committed."""
     if record.tier != "preference" or record.status != "proposed":
         raise Refused("this record is not a suggestion waiting for a decision", 409)
@@ -1498,14 +1499,14 @@ def briefing(
     """What the project's memory adds to the instructions of an agent that starts work.
     The user's preferences and the project's rules (`rules_in_effect`), always: the rules saved
     in KOLONİ as the user's, or the folder's `.koloni/rules.md`, where it is read and differs from
-    them, as one quoted string. Then the facts of the core whose subject the work names (`work`:
-    for the Orchestrator the user's message of the turn, for a sub-agent its task) - and of those
-    only the ones whose source still reads the same, the user's own words with no file behind
-    them, and those the user approved from an agent's working state (`_given_as`). Whatever of
-    the core is not given is spoken of in one line - how many, and that `recall` looks them up -
-    instead of the block when nothing is given, at its end when some is. An agent that is not
-    offered `recall` (`can_recall`) is not told so. Returns the text ("" when there is nothing)
-    and the ids of the facts in it."""
+    them, as one quoted string (an empty one: no rules at all). Then the facts of the core whose
+    subject the work names (`work`: for the Orchestrator the user's message of the turn, for a
+    sub-agent its task) - and of those only the ones whose source still reads the same, the user's
+    own words with no file behind them, and those the user approved from an agent's working state
+    (`_given_as`). Whatever of the core is not given is spoken of in one line - how many, and that
+    `recall` looks them up - instead of the block when nothing is given, at its end when some is. An
+    agent that is not offered `recall` (`can_recall`) is not told so. Returns the text ("" when
+    there is nothing) and the ids of the facts in it."""
     facts = list(
         session.scalars(
             select(Memory)
@@ -1571,10 +1572,10 @@ def withdrawn(
     (`looked_up`: each with how its source stood then). Neither stays true by default - another
     agent, or the agent itself, may have changed the file since. `root`: where the agent's files
     are, when that is its working copy and not the project folder. Nothing is said that is not
-    known. A record that was looked up is "removed" only when
-    the user took it out - a note an agent's newer note replaced was not; and its source
-    "changed" only when it was shown as unchanged - what was shown as changed, or has no
-    file behind it, was never something to rely on unread."""
+    known. A record that was looked up is "removed" only when the user took it out - a note an
+    agent's newer note replaced was not; and its source "changed" only when it was shown as
+    unchanged - what was shown as changed, or has no file behind it, was never something to rely
+    on unread."""
     looked_up = looked_up or {}
     root = root or project.root_path
     told = {}

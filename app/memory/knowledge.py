@@ -202,7 +202,7 @@ def local_folder(text: str, root: str | None = None) -> str:
     """A folder on this machine as it is learned: its real path, where it is no link, no place
     KOLONİ never opens (`workspace.never`: a drive's root, the home folder, this copy's runtime
     and checkout), no secret by its name (`.ssh`) nor another copy's runtime (its db), nothing
-    under a hidden folder of the home, its AppData or its Library, and - `root` - not the
+    under a hidden folder of the home, its AppData or, on macOS, its Library, and - `root` - not the
     project, a folder in it or one around it. ValueError says what is wrong."""
     given, named = Path(text.strip()), text.strip()[:200]
     if not given.is_absolute():
@@ -292,7 +292,8 @@ def reads_web(known: dict) -> bool:
 
 
 def web_tools(known: dict) -> set[str]:
-    """Web tools learning it needs: http_request where it reads the web; web_search to research."""
+    """The web tools an agent must hold to have it learned: http_request where learning reads the
+    web, web_search where it researches a topic."""
     needs = set()
     if reads_web(known):
         needs.add("http_request")
@@ -1235,7 +1236,7 @@ def _cloned(into: Path, url: str, until: float, most: tuple[int, int] | None = N
 
 
 def forget(root: str, known: dict) -> None:
-    """Remove what a knowledge kept in a project: a repository's code and pages go too, each
+    """When a knowledge is removed from a project: a repository's code and pages kept in it go, each
     where it is no link (its guide stays, as any knowledge's) - its code whatever its sources say
     now. OSError where they could not."""
     where = folder_of(known)
@@ -1287,13 +1288,13 @@ def _cloud_only(facts: object) -> bool:
 
 
 def _counted(top: Path, most: tuple[int, int] | None, until: float) -> set[str]:
-    """A local folder counted before anything of it is read or kept: past `most` (files, bytes:
-    `tree_limits`; `MAX_CLONE_FILES`, `MAX_CLONE_BYTES` where not given) LearnError, nothing read.
-    Walked in Python, in what is left of the reading time, never into a link, a junction or
-    another reparse point, `.git`, a hidden folder or one no agent reads (`UNREAD_FOLDERS`); a file
-    or folder in the cloud alone is passed by (`_cloud_only`), and a folder that cannot be listed
-    left out. Returns the paths it counted, by their paths in it: the only ones its learning goes
-    into or reads (`_read_repo`) - one made after is not."""
+    """A local folder counted before anything of it is read or kept: past `most` (files and folders
+    together, bytes: `tree_limits`; `MAX_CLONE_FILES`, `MAX_CLONE_BYTES` where not given)
+    LearnError, nothing read. Walked in Python, in what is left of the reading time, never into a
+    link, a junction or another reparse point, `.git`, a hidden folder or one no agent reads
+    (`UNREAD_FOLDERS`); a file or folder in the cloud alone is passed by (`_cloud_only`), and a
+    folder that cannot be listed left out. Returns the paths it counted, by their paths in it: the
+    only ones its learning goes into or reads (`_read_repo`) - one made after is not."""
     files, size = most or (MAX_CLONE_FILES, MAX_CLONE_BYTES)
     counted: set[str] = set()
     total, todo = 0, [(str(top), "")]
@@ -1426,9 +1427,9 @@ def _keep(
     knowledge's folder, line for line, each `FILES/<path>.md`: what read_file reads of its code.
     Written beside the last ones (`FILES.new`, in `KEPT`) and put in their place whole, so a
     learning that fails keeps the last; one that cannot be written (a path too long, a name both
-    a file's and a folder's) is left out and said. None under a hidden folder or one CLI agents
-    load by themselves (`.claude`, `.agents`), nor a path not of plain names. Returns those left
-    out, and why."""
+    a file's and a folder's) is left out and said. None that is hidden or under a hidden folder,
+    nor one CLI agents load by themselves or under one (`project_files.INSTRUCTIONS`: AGENTS.md,
+    `.agents`; and agent.md), nor a path not of plain names. Returns those left out, and why."""
     from app.memory import code_map  # (it imports this module)
 
     kept = _kept_of(root, folder_of(knowledge))
@@ -2174,8 +2175,8 @@ def _kept_texts(root: str, where: str, before: dict) -> dict[str, dict]:
 
 
 def _changed(before: dict, log: list[dict]) -> int | None:
-    """How many pages or files changed since the last learning - read now with another
-    text, or read then and not now. None where it is not known (none before, or no hashes)."""
+    """How many pages or files changed since the last learning - read now with another text, or read
+    then and not now. None where it is not known (none before, or a page of it with no hash)."""
     pages = before.get("pages")
     was = (
         {
@@ -2889,7 +2890,7 @@ def copy_to(root: str, to: str, knowledge: dict) -> bool:
     """Copy its guide and what its learning says of it into the project `to` - not the pages read
     (other people's, and big), and the pages its learning there kept are deleted: searching there
     finds none until it learns there. The library's version is that project's own. False: there
-    is no guide to copy. Refused: one could not be written."""
+    is no guide, or no learned.json, to copy. Refused: one could not be written."""
     text, record = guide(root, knowledge), learned(root, knowledge)
     if text is None or record is None:
         return False

@@ -4,8 +4,8 @@ Of every turn that is over, three things go into the index: what the user wrote,
 Orchestrator's last answer, and each sub-agent's report. Never what a tool returned, a command
 printed or a web page said - that is nobody's word here, and most of it is large - and
 never what was said in a discussion: what came of one is in the Orchestrator's answer. A
-backlog task the user closed goes in too: its title and detail, as the user's words of the
-moment it was closed, under the key `task:<id>` where a turn's id stands.
+backlog task the user closed goes in too: its title and detail as they stood when it was closed
+(the words may be an agent's the user kept), under the key `task:<id>` where a turn's id stands.
 
 The index is SQLite's own full-text search (the table `said_in_turns`, migration 0040).
 What it searches is the words as KOLONİ evened them out (`evened`): its tokenizer does
@@ -206,13 +206,14 @@ def index_run(session: Session, run_id: str) -> None:
 
 
 def index_task(session: Session, task: BacklogTask, at: datetime | None) -> None:
-    """A backlog task into the index as the user closed it - its title and detail are the
-    user's words of that moment ("done" is only ever the user's) - or out of it again when
-    it is not done any more, or gone. Whatever was there of it goes first, so an edit
-    re-indexes it once and keeps the moment it was closed; `at` is for a task that has
-    no row yet: now, or None for one closed before there was an index. The caller commits.
-    shortcut: its row goes with its chat when that is deleted (`conversations._delete_for_good`) and
-    comes back at the next start with no date; keep the row there if that is ever missed."""
+    """A backlog task into the index as the user closed it - its title and detail as they stood
+    then, under the user's name ("done" is only ever the user's; the words may be an agent's the
+    user kept) - or out of it again when it is not done any more, or gone. Whatever was there of it
+    goes first, so an edit re-indexes it once and keeps the moment it was closed; `at` is for a task
+    that has no row yet: now, or None for one closed before there was an index. The caller commits.
+    shortcut: its row goes with its chat when that is deleted
+    (`app.api.conversations._delete_for_good`) and comes back at the next start with no date; keep
+    the row there if that is ever missed."""
     was = unindex_task(session, task.id)
     if task.status != "done":
         return

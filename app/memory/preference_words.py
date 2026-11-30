@@ -1,8 +1,9 @@
 """New preferences taken from the user's own words, for suggest_preference.
 Which of the user's sentences a quote comes from: their own prose only, as the check of the user's
 words (`app.judge`) reads it, never a fenced, `>`-quoted, indented or backticked line (what they
-pasted: an agent's report, a file). Also the user's setting ("add": their sentence goes into Your
-preferences at once, with Undo; "ask": a card first) and Undo of a line that was added."""
+pasted: an agent's report, a file). Also the user's setting ("add": a plain rule in their own
+sentence goes into Your preferences at once, with Undo, anything else waits on a card
+(`adds_alone`); "ask": a card first) and Undo of a line that was added."""
 
 import re
 

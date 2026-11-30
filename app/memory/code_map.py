@@ -139,9 +139,9 @@ def _walk(root: str, within: Collection[str] | None = None) -> tuple[list[str], 
 
 
 def _python(text: str) -> dict | None:
-    """A Python file's facts: its top-level functions and classes and their methods, what it
-    imports (`module:name`, a relative one with its dots) and the names it calls, each with its
-    lines; None where it does not parse."""
+    """A Python file's facts: its top-level functions and classes and their methods, each with its
+    line; what it imports (`module:name`, a relative one with its dots); and the names it calls,
+    with their lines. None where it does not parse."""
     try:
         with warnings.catch_warnings():  # (an old file's "\d": not this scan's to say)
             warnings.simplefilter("ignore")
