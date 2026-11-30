@@ -90,6 +90,16 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
+# A message from anywhere but the app's own page, to a chat above Ask (`post_message`).
+FROM_NO_PAGE = (
+    "This chat is above Ask before changes, so it takes a message only from KOLONİ's own page: "
+    "send it from there, or set the chat to Ask before changes first."
+)
+# A level raised while such a message's turn is open (`_no_page_turn_open`).
+NO_PAGE_TURN_OPEN = (
+    "A message in this chat was not sent from KOLONİ's own page, and its turn is not over: "
+    "stop it, or let it end, before raising the permission level."
+)
 
 
 def _conversation(session: Session, conversation_id: str) -> Conversation:
@@ -781,6 +791,25 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
+def _no_page_turn_open(
+    session: Session, request: Request, conversation: Conversation, was: str
+) -> None:
+    """A level raised from `was` waits while a turn of a message sent from no page of the app is
+    open in the chat (`post_message`): taken at Ask, it would run above Ask - the level is read
+    at each command, not when a message comes. (Such a turn is open only in this process: a
+    restart interrupts it, and only the user's own is sent again.)"""
+    if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
+        return
+    marked = request.app.state.from_no_page
+    marked.intersection_update(  # (the ones over are forgotten)
+        session.scalars(select(Run.id).where(Run.id.in_(marked), Run.status.not_in(TERMINAL)))
+    )
+    if session.scalar(
+        select(Run.id).where(Run.id.in_(marked), Run.conversation_id == conversation.id).limit(1)
+    ):
+        raise HTTPException(409, NO_PAGE_TURN_OPEN)
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -793,6 +822,7 @@ async def patch_conversation(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
+    was = conversation.permission_mode
     if body.title is not None:
         title = " ".join(body.title.split())
         if not title:
@@ -827,6 +857,7 @@ async def patch_conversation(
             request.app.state.runner.commands.stop_all(conversation_id)
             request.app.state.runner.stop_later(conversation_id)
     apply_choice(session, conversation, body)
+    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     # Putting it away, or back, is no activity of its: its place by last activity stays.
     if body.model_fields_set - {"archived"}:
         conversation.updated_at = now()
@@ -981,6 +1012,16 @@ def _queues_go_on(request: Request, session: Session, project_id: str | None, ba
         backlog.go_on(session, project_id, state.bus, state.runner.start)
 
 
+def _from_own_page(request: Request, conversation: Conversation) -> bool:
+    """Whether a message comes from the app's own page. One that says nothing of where it is from
+    (an agent's command, say) is never the user's word, and above Ask its turn would run with no
+    card: only a chat at Ask takes it (403)."""
+    own = request.headers.get("origin") in request.app.state.settings.allowed_origins
+    if conversation.permission_mode != "ask" and not own:
+        raise HTTPException(403, FROM_NO_PAGE)
+    return own
+
+
 def _users_own_message(
     request: Request, project: Project | None, conversation: Conversation, run: Run, content: str
 ) -> None:
@@ -1092,6 +1133,7 @@ async def post_message(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
+    own = _from_own_page(request, conversation)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already (slice 85b).
     added = session.scalars(
@@ -1134,6 +1176,8 @@ async def post_message(
     _users_own_message(request, project, conversation, run, content)
     conversation.updated_at = now()
     session.commit()
+    if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
+        request.app.state.from_no_page.add(run.id)
 
     bus = request.app.state.bus
     run_payload, message_payload = run_out(run), message_out(message)

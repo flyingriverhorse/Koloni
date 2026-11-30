@@ -485,6 +485,9 @@ def create_app(
     app.state.bus = EventBus(factory)
     # Set by the server's exit signal (`ClosingServer`): the page's open streams end on it.
     app.state.closing = asyncio.Event()
+    # The turns of messages sent from no page of the app (`post_message`): their chat's level
+    # is not raised while one is open.
+    app.state.from_no_page = set()
     app.state.runner = AgentRunner(settings, factory, app.state.bus, app.state.providers, executors)
     app.state.clock = Clock(factory, app.state.bus, app.state.runner, day.day_note)
     app.state.local_server = LocalServer(
