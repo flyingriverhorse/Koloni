@@ -23,7 +23,7 @@ import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
-// at 1280×800 (the Away panel at 1280×900) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
+// at 1280×800 (the Away panel's test at 1280×900, its picture at 1280×1080) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
 test.skip(!process.env.KOLONI_SHOTS, 'the guide’s pictures are taken with KOLONI_SHOTS=1')
 test.use({ viewport: { width: 1280, height: 800 } })
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('koloni-theme', 'light')))
@@ -861,7 +861,13 @@ test('☾ Away: the Away panel, and the summary when you are back', async ({ pag
   await expect(panel.getByRole('checkbox', { name: 'Say hello twice' })).toBeChecked()
   await panel.getByLabel('Until').fill('08:00')
   await panel.getByLabel(/spend at most/).fill('2')
+  await panel
+    .getByRole('textbox', { name: 'Your word for tonight' })
+    .fill("Finish both. Push each branch when its tests pass - no pull request. Don't touch the CI files.")
+  // (Taller still for this one picture since 0.1.11's box: the panel whole, down to its Go away.)
+  await page.setViewportSize({ width: 1280, height: 1080 })
   await picture(page, 'away-panel')
+  await page.setViewportSize({ width: 1280, height: 900 })
   await panel.getByRole('button', { name: 'Go away' }).click()
   await expect(page.locator('.composer-status')).toContainText('Away · To-do 2 of 2 looked at', { timeout: 30_000 })
   await page.getByRole('button', { name: 'I’m back' }).first().click()

@@ -4504,6 +4504,7 @@ class AwayOut(BaseModel):
     proposed: list[BacklogTaskOut]
     # What the Orchestrator decided for the user meanwhile (`away.decided`), oldest first.
     decided: list[str] = []
+    word: str | None = None  # (Go away's "Your word for tonight"; an offer has none)
 
 
 SnapshotOut.model_rebuild()  # (its cards are defined above)

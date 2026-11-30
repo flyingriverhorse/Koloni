@@ -837,6 +837,13 @@ function nextStep(all, tools = [], model = '') {
         ['c106c', 'offer_away', { kept_out: ['secret106'] }],
       ])
     }
+    // Night mode slice 2 (k-gece-soz): one task on To-do and the offer - the user writes their word for tonight.
+    if (/going to sleep, gece-soz/i.test(last.content)) {
+      return toolCalls([
+        ['cgs1', 'add_task', { title: 'Tidy the footer, gece-soz' }],
+        ['cgs2', 'offer_away', {}],
+      ])
+    }
     if (/keep the backlog/i.test(last.content))
       return toolCall('c520', 'add_task', { title: 'Add a farewell', criteria: 'prints bye', priority: 'low' })
     // Slice 46's /<role>: the task handed to a sub-agent in the role the user named.

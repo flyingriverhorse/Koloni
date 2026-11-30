@@ -93,7 +93,8 @@ function AwayChip({ conv }: { conv: ConvState | null }) {
       </button>
       {open && (
         <div ref={panel} tabIndex={-1} role="dialog" aria-label="Away" className="allow-list-panel away-panel">
-          <AwayPanel conv={conv} onClose={close} />
+          {/* (one panel a chat: what was typed for one never goes with another's Go away) */}
+          <AwayPanel key={conv.conversation.id} conv={conv} onClose={close} />
         </div>
       )}
     </div>

@@ -18,6 +18,8 @@ class AwayGoIn(BaseModel):
     until: str | None = None  # HH:MM; null: no time limit
     money: float | None = Field(default=None, ge=0)  # null: no money limit
     kept_out: list[str] = Field(default=[], max_length=20)
+    # "Your word for tonight" (0.1.11): the user's own, read by each job and by the night's judge.
+    word: str | None = Field(default=None, max_length=2000)
 
 
 class AwayAsk(BaseModel):
