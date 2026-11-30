@@ -10,7 +10,7 @@ Going back puts the column's default back to 10 and leaves the row as it is: a 0
 user's own choice by then.
 
 Revision ID: 0206
-Revises: 0204
+Revises: 0205
 """
 
 import sqlalchemy as sa
@@ -18,7 +18,7 @@ from alembic import op
 
 revision = "0206"
 # (Written on the k-sure-siniri branch: re-chained after main's newest at its merge.)
-down_revision = "0204"
+down_revision = "0205"
 branch_labels = None
 depends_on = None
 

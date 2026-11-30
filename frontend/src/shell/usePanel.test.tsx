@@ -1,10 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Provider } from '../api/types'
-import { AllowList } from '../commands/AllowList'
 import { ModelPicker } from '../models/ModelPicker'
+import { Help } from './Help'
 import { usePanel } from './usePanel'
 
 const local: Provider = {
@@ -31,7 +31,8 @@ const local: Provider = {
   updated_at: 't',
 }
 
-/** The panels of the row under the message box: the button that opens each, what the panel is called, and what it is. */
+/** Panels opened from a button - the model's, under the message box; Help, of no row: the button that opens each, what
+ *  the panel is called, and what it is. */
 const PANELS: [button: string, panel: string, role: 'dialog' | 'form', draw: () => ReactNode][] = [
   [
     'Model: Local',
@@ -41,7 +42,7 @@ const PANELS: [button: string, panel: string, role: 'dialog' | 'form', draw: () 
       <ModelPicker providers={[local]} providerId={null} modelId={null} onSave={vi.fn().mockResolvedValue(undefined)} />
     ),
   ],
-  ['0 rules', 'Runs without asking', 'dialog', () => <AllowList rules={[]} onRemove={vi.fn()} onAllowHost={vi.fn()} />],
+  ['Help', 'Help', 'dialog', () => <Help onFirstSteps={vi.fn()} />],
 ]
 
 afterEach(() => vi.restoreAllMocks())
@@ -71,7 +72,7 @@ test.each(PANELS)(
 
     // a click in the panel is not a click anywhere else
     await userEvent.click(button)
-    await userEvent.click(within(panel()!).getByText(title))
+    await userEvent.click(panel()!)
     expect(panel()).toBeInTheDocument()
     // a click on nothing in particular: closed, and the focus is back on the button
     await userEvent.click(document.body)
@@ -100,10 +101,10 @@ test('one panel at a time: opening another closes the one that was open', async 
       {PANELS[0][3]()}
     </>,
   )
-  await userEvent.click(screen.getByRole('button', { name: '0 rules' }))
-  expect(screen.getByRole('dialog', { name: 'Runs without asking' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+  expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Model: Local' }))
-  expect(screen.queryByRole('dialog', { name: 'Runs without asking' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Help' })).not.toBeInTheDocument()
   expect(screen.getByRole('form', { name: 'Model for this conversation' })).toHaveFocus()
 })
 
@@ -163,8 +164,8 @@ test('a panel of the row under the message box stands over it even with the chat
 
   // (a button of no row: as Help and the legend are)
   render(PANELS[1][3]())
-  await userEvent.click(screen.getByRole('button', { name: '0 rules' }))
-  const panel = screen.getByRole('dialog', { name: 'Runs without asking' })
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+  const panel = screen.getByRole('dialog', { name: 'Help' })
   expect(panel.style.top).toBe('138px')
   expect(panel.style.bottom).toBe('')
   rowTop = 700
@@ -205,7 +206,7 @@ test("a panel opened from a button low at the window's right edge (the canvas's 
   expect(shown.style.bottom).toBe(`${window.innerHeight - 700 + 8}px`)
 })
 
-/** A panel that holds another (⚙ Chat's sheet, with a plain chat's list of what runs without asking). */
+/** A panel that holds another (as More holds Compare's). */
 function Outer() {
   const { open, setOpen, close, button, panel } = usePanel()
   return (
@@ -215,7 +216,7 @@ function Outer() {
       </button>
       {open && (
         <div ref={panel} tabIndex={-1} role="dialog" aria-label="Outer panel" className="allow-list-panel">
-          <AllowList rules={[]} onRemove={vi.fn()} onAllowHost={vi.fn()} />
+          <Help onFirstSteps={vi.fn()} />
         </div>
       )}
     </div>
@@ -225,12 +226,12 @@ function Outer() {
 test('Esc in a panel open inside another closes the inner one alone; the next Esc closes the outer one', async () => {
   render(<Outer />)
   await userEvent.click(screen.getByRole('button', { name: 'Outer' }))
-  await userEvent.click(screen.getByRole('button', { name: '0 rules' }))
-  expect(screen.getByRole('dialog', { name: 'Runs without asking' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+  expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog', { name: 'Runs without asking' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Outer panel' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '0 rules' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Help' })).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('dialog', { name: 'Outer panel' })).toBeNull()
 })

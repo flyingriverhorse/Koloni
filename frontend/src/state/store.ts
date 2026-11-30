@@ -177,7 +177,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   showReady(open: boolean, at?: string): void
   /** The Work page's tab shown (0.1.10): Ready for you or To-do - kept while you go to other pages, not over a reload. */
   readyTab: 'ready' | 'todo'
-  /** A place in Settings asked for (Ctrl+K, a chat's "run without asking" link, a page's link), each time with a new count: Settings opens on it. */
+  /** A place in Settings asked for (Ctrl+K, a page's link), each time with a new count: Settings opens on it. */
   settingsAsked: { section: SettingsPlace; n: number } | null
   askSettings(section: SettingsPlace): void
   /** The other chats where something waits, as the Board counts them, read whole: their cards on Ready for you. */

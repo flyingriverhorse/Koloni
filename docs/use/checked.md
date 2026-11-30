@@ -7,7 +7,28 @@ writes it from its own records, not from the model's words, and no model is aske
 
 It works the same for every model and CLI.
 
-![The Checked section under an answer: Tests passed: python check.py - 2 passed; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off in Settings](../images/checked-section.png)
+How the section reads:
+
+- **In sight, always**, in the order KOLONİ wrote them: what ran or runs now (✓ passed, ✗ failed,
+  … running with its clock), a test run that did not run ("Tests not run: …", "No test
+  command"), a review's findings beside its line, every line that failed, and every line
+  that waits for you - **CI commands found … (Run these)**, **Changed while …** with **Put back**,
+  **Not in this run: … waits in Ready for you**. Nothing that failed or needs you is folded.
+- **Folded under them**, one line each that says what it holds and how many - click it to open
+  it, again to close it: **CI steps not run** (the CI steps left out and why; the "and 12 more"
+  counted in), **How the test commands were chosen** ("Test command named by the
+  Orchestrator", "… changed by …", "Not taken as a test command"), **Not checked** (coverage not
+  measured, spelling, a style tool not run, "No review: …", a check that was not run) and
+  **Other notes** - every line is in one of them, word for word. A group of one line is not
+  folded: the line stands as it is. What you opened stays open while the page is open.
+- Several documents whose links were **all found**, one after another, are one line, **✓ Links:
+  3 files, all found**, that opens on the files. A link not found stays its own line - in sight
+  where the turn made it, under **Other notes** where it says "so before this turn".
+- **A long section** (seven lines or more) starts with a count, so whether it all ran is the
+  first thing you read: "4 ran · 1 running · 1 waits for you · 24 notes" - **failed** in red
+  where a line failed, **not run** where a test run did not.
+
+![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it the folded line Not checked · 2 (it holds No review: a small change and Not checked: a test for the change switched off in Settings)](../images/checked-section.png)
 
 [![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
@@ -193,14 +214,15 @@ taken. It never takes an e2e step, nor a step with a `${{ … }}` expression, a 
 in it, one whose `shell:` is another language, or one whose folder is outside the project. The
 workflow files are read with limits - at most 50 files, 256 KB each and 1 MB in all, no links, no
 YAML aliases; a file past them is not read. What was left out is said beside the lines it offers
-or runs ("e2e not run: …", "CI step Tests: not run: not a plain command", "CI file not read: …");
-where no line is taken, nothing of the CI is said.
+or runs ("e2e not run: …", "CI step Tests: not run: not a plain command", "CI file not read: …"),
+folded under **CI steps not run · N** where there are two or more; where no line is taken,
+nothing of the CI is said.
 
 It asks once a project: the section lists them - "CI commands found: ruff check app, python -m
 pytest -q - not run until you approve them once (Run these)" - and **Run these** approves exactly
 the lines that row shows.
 
-![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page: the whole project's row or a part's); No review: a small change; Not checked: a test for the change switched off in Settings; with the Run these button under it](../images/checked-ci-offer.png)
+![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); a change to a workflow asks again; No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page: the whole project's row or a part's); the folded line Not checked · 2; with the Run these button under it](../images/checked-ci-offer.png)
  If the workflow files changed since, or another turn offered other lines,
 nothing is approved and they are offered again after the next change. From the next change on they are the turn's test run, one line each, said "(from
 CI)". Until you approve them they are not run - at **Full auto** and while you're away too. A
@@ -1115,7 +1137,7 @@ level. The canvas's Checks node has it too, in its **⋯** menu, also while the 
 the related tests (see [On the canvas](#on-the-canvas)). Stopped while the answer still waits for
 them, the line says "Tests not run: you stopped the check".
 
-![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off in Settings](../images/checked-stopped.png)
+![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked, and under it the folded line Not checked · 2](../images/checked-stopped.png)
 
 - A newer turn that changes the same project and runs the same suite stops one still running in
   the background, as a new push stops a pull request's old CI run: "Tests not finished: the

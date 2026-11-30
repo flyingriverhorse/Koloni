@@ -35,8 +35,8 @@ SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
 GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
 # The Settings page and the section files it shows (one list since 0.1.11: Voice the voice
-# controls', the six with a Save AppSections'; a chat's own rows are the chat's sheet), and the
-# Project page (0.1.11), which opens in its frame.
+# controls', the six with a Save AppSections'; a plain chat's own runs window), and the
+# Project page (0.1.11), which opens in a window of its own.
 APP_SETTINGS = (
     "frontend/src/shell/Settings.tsx",
     "frontend/src/shell/AppSections.tsx",
@@ -46,7 +46,7 @@ APP_SETTINGS = (
         str(p.relative_to(ROOT).as_posix())
         for p in (ROOT / "frontend/src/shell/sections").glob("*.tsx")
     ),
-    "frontend/src/chat/ChatSheet.tsx",
+    "frontend/src/chat/ChatRuns.tsx",
     "frontend/src/voice/VoiceControls.tsx",
     "frontend/src/shell/Backup.tsx",
     "frontend/src/shell/DeleteProject.tsx",

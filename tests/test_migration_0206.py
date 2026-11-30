@@ -29,7 +29,7 @@ def _longest(db) -> int:
 def test_the_old_default_becomes_no_limit_and_going_back_leaves_the_row(tmp_path, before, after):
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0204")
+    command.upgrade(cfg, "0205")
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE app_settings SET longest_command = ?, lead_work = 'itself'", (before,))
     assert _default(db) == "'10'"
@@ -37,7 +37,7 @@ def test_the_old_default_becomes_no_limit_and_going_back_leaves_the_row(tmp_path
     assert (_longest(db), _default(db)) == (after, "'0'")
     with sqlite3.connect(db) as conn:  # (nothing else of the row moves)
         assert conn.execute("SELECT lead_work FROM app_settings").fetchone() == ("itself",)
-    command.downgrade(cfg, "0204")
+    command.downgrade(cfg, "0205")
     assert (_longest(db), _default(db)) == (after, "'10'")
     # (a row made after going back takes the old default)
     with sqlite3.connect(db) as conn:

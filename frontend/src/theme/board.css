@@ -619,6 +619,14 @@
   line-height: 1.35;
 }
 
+/* Your word for tonight, as you wrote it: its lines kept, a long one wrapped. */
+.ready-word {
+  margin: 0;
+  max-width: 72ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ready-jobs .away-job {
   padding: 4px 0;
   border: 0;

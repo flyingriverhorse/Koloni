@@ -414,6 +414,10 @@ test('K-39-betik: a page’s script is asked about - Run once, Always run in thi
   useApp.setState({ conv: convState() })
   const id = useApp.getState().conv!.conversation.id
   panel({ views: [view('v1', 'a.html')] }, 'a.html')
+  // (what the choice is about, said where it is made: the preview is the one place it is set, 0.1.11)
+  expect(screen.getByRole('group', { name: 'Run its script?' })).toHaveTextContent(
+    'Its script runs only if you say: a script could send what is on the page out of KOLONİ.',
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Always run in this chat' }))
   expect(asked).toContain(`PATCH /api/conversations/${id}`)
   expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))).toEqual({ page_scripts: true })
@@ -425,6 +429,12 @@ test('K-39-betik: a page’s script is asked about - Run once, Always run in thi
   expect(on).toHaveTextContent('Scripts run in this chat without asking.')
   await userEvent.click(within(on).getByRole('button', { name: 'Ask each time' }))
   expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))).toEqual({ page_scripts: false })
+  // Off as the server says: the page is drawn again without its script, and asked about.
+  act(() =>
+    useApp.setState(s => ({ conv: { ...s.conv!, conversation: { ...s.conv!.conversation, page_scripts: false } } })),
+  )
+  expect(frame().getAttribute('sandbox')).toBe('')
+  expect(screen.getByRole('group', { name: 'Run its script?' })).toBeInTheDocument()
 })
 
 test('K-39-betik: Always runs only this chat’s own pages - a page of the project it never made is asked about still', async () => {
@@ -435,7 +445,19 @@ test('K-39-betik: Always runs only this chat’s own pages - a page of the proje
   disk[''].push(entry('docs.html'))
   panel({}, 'docs.html')
   expect(document.querySelector('iframe')!.getAttribute('sandbox')).toBe('')
-  expect(screen.getByRole('group', { name: 'Run its script?' })).toBeInTheDocument()
+  const ask = screen.getByRole('group', { name: 'Run its script?' })
+  // It says Always is on and why this page asks; and Always is turned off from here too (a preview is the one place it
+  // is set, 0.1.11) - "Ask each time" stays the page's own word.
+  expect(ask).toHaveTextContent(
+    /^Always is on in this chat for the pages its agents show; this page is not one of them/,
+  )
+  expect(
+    within(ask)
+      .getAllByRole('button')
+      .map(b => b.textContent),
+  ).toEqual(['Run once', 'Turn off Always', 'Don’t run'])
+  await userEvent.click(within(ask).getByRole('button', { name: 'Turn off Always' }))
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]!.body))).toEqual({ page_scripts: false })
 })
 
 test('a drawing is framed too, never with its script; a picture is a picture, with nothing to switch to; one too large is not loaded', async () => {

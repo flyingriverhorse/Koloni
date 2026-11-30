@@ -48,7 +48,7 @@ afterEach(() => vi.restoreAllMocks())
 test('the page is the project’s: its name and folder, what its .koloni/ keeps, its groups in one column with one Save, and Delete project below it', async () => {
   const onClose = vi.fn()
   render(<ProjectPage {...base} onClose={onClose} onSave={vi.fn()} />)
-  const page = screen.getByRole('region', { name: 'Project · demo' })
+  const page = screen.getByRole('dialog', { name: 'Project · demo' })
   expect(page).toHaveTextContent('C:/demo')
   expect(page).toHaveTextContent('No setting of this project is kept in this folder.')
   expect(

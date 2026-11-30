@@ -245,14 +245,17 @@ export async function steps(chat: Locator) {
   for (const summary of await chat.locator('details.turn-steps:not([open]) > summary').all()) await summary.click()
 }
 
-/** The open chat's Project page (0.1.11), opened from the folder button's panel: its form. Its ✕ or ⚙ closes it. */
+/** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
+ *  Its ✕ (`closeProjectPage`) or Esc closes it. */
 export async function projectPage(page: Page) {
-  await page.getByRole('button', { name: /^Folder: / }).click()
-  await page
-    .getByRole('dialog', { name: 'This chat’s folders' })
-    .getByRole('button', { name: 'Project page →' })
-    .click()
-  return page.getByRole('form', { name: 'Project page' })
+  await page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true }).click()
+  return page.getByRole('dialog', { name: /^Project · / }).getByRole('form', { name: 'Project page' })
+}
+
+/** The Project page's window closed by its ✕ - nothing changed in it, so nothing is asked. */
+export async function closeProjectPage(page: Page) {
+  await page.getByRole('button', { name: 'Close the project page' }).click()
+  await expect(page.getByRole('dialog', { name: /^Project · / })).toHaveCount(0)
 }
 
 /** Settings › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
@@ -305,11 +308,11 @@ export async function more(page: Page) {
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
 }
 
-/** ⚙ Chat beside the level: this chat's own settings, opened where they are not open. */
-export async function chatSheet(page: Page) {
-  const button = page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'This chat’s settings' })
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
-  return page.getByRole('dialog', { name: 'This chat' })
+/** What runs without asking in the open chat with a folder: on its Project page (0.1.11), the rules shown. */
+export async function projectRules(page: Page) {
+  const form = await projectPage(page)
+  await form.getByRole('button', { name: 'Show the rules' }).click()
+  return form
 }
 
 /** Recent, opened from its button in the top bar where it is not open (slice 38b; 107). */

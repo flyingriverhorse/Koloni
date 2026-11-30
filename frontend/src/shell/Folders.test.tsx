@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Folders, Project } from '../api/types'
 import { useApp } from '../state/store'
-import { Settings } from './Settings'
+import { OpenedSettings } from '../test-settings'
 
 const project: Project = {
   id: 'p',
@@ -29,7 +29,6 @@ const project: Project = {
   koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
 }
 const shared: Folders = { never: [{ path: 'C:\\Users\\me\\.ssh', why: "it holds the user's settings and secrets" }] }
-const base = { project, dockerAvailable: true, dockerError: null, desktopAvailable: true, onClose: vi.fn() }
 
 beforeEach(() => {
   useApp.setState({ projects: [project] })
@@ -56,7 +55,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 test('the places never opened are The app’s, shown with why (Your data); a new chat’s other folders are This project’s, with what a CLI is given of them', async () => {
-  const { rerender } = render(<Settings {...base} picked={{ section: 'data', n: 1 }} onSave={vi.fn()} />)
+  render(<OpenedSettings folder={project} />)
+  act(() => useApp.getState().askSettings('data'))
   const never = await screen.findByRole('list', { name: 'Always blocked' })
   expect(within(never).getByRole('listitem')).toHaveTextContent(
     "C:\\Users\\me\\.ssh - it holds the user's settings and secrets",
@@ -65,8 +65,8 @@ test('the places never opened are The app’s, shown with why (Your data); a new
   const data = within(never.closest('.settings-panel') as HTMLElement)
   expect(data.queryByText('In every project')).not.toBeInTheDocument()
   expect(data.queryByText('In this project')).not.toBeInTheDocument()
-  // (New chats start with: on the Project page since 0.1.11, asked for as the folder button's panel asks)
-  rerender(<Settings {...base} picked={{ section: 'project', n: 2 }} onSave={vi.fn()} />)
+  // (New chats start with: on the Project page since 0.1.11, asked for as ⚙ beside the folder button asks)
+  act(() => useApp.getState().askSettings('project'))
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' })).getByRole('listitem'),
   ).toHaveTextContent('D:\\notes read only')

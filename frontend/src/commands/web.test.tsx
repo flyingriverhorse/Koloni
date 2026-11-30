@@ -158,7 +158,6 @@ test('the allow list holds what goes out without asking beside the commands, and
       onRemoveWeb={onRemoveWeb}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: '3 rules' }))
   expect(screen.getByText('pytest')).toBeInTheDocument()
   expect(screen.getByText('search the web')).toBeInTheDocument()
   expect(screen.getByText('GET example.com')).toBeInTheDocument()
@@ -261,7 +260,6 @@ test('K-tarayici-disari: a site on the list reads as one and has its Ask first m
       onAskFirst={onAskFirst}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: '2 rules' }))
   expect(screen.getByText('GET api.example.com')).toBeInTheDocument()
   expect(screen.getByText('open example.com')).toBeInTheDocument()
   // (a GET rule has no mark: only a site does)
@@ -275,9 +273,9 @@ test('with web rules alone the list is still there', () => {
   const { rerender } = render(
     <AllowList rules={[]} web={[rule('w1', 'search')]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />,
   )
-  expect(screen.getByRole('button', { name: '1 rule' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Runs without asking' })).toHaveTextContent('search the web')
   rerender(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />)
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByRole('region')).not.toBeInTheDocument()
 })
 
 test('a host is allowed by hand from the list, which is there for that while it is still empty', async () => {
@@ -286,7 +284,6 @@ test('a host is allowed by hand from the list, which is there for that while it 
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce({ detail: 'not reachable from here: localhost is on this machine' })
   render(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onAllowHost={onAllowHost} />)
-  await userEvent.click(screen.getByRole('button', { name: '0 rules' }))
   const host = screen.getByLabelText('Allow GET to a host')
   expect(host).toHaveAttribute('placeholder', 'Allow GET to a host…')
   expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled()

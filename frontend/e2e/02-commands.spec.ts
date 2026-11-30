@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { chatSheet, openFreshConversation, openTurns } from './helpers'
+import { openFreshConversation, openTurns, projectRules } from './helpers'
 
 async function ask(page: Page, text: string) {
   await page.getByLabel('Message', { exact: true }).fill(text)
@@ -31,8 +31,6 @@ test('"Always run" adds a rule, the next run does not ask, and the rule can be r
   await ask(page, 'run the tests')
   await chat.getByRole('button', { name: 'Always run python check.py' }).click()
   await expect(chat.getByText('The tests pass.')).toHaveCount(1)
-  await expect((await chatSheet(page)).getByRole('button', { name: '1 run without asking →' })).toBeVisible()
-  await page.keyboard.press('Escape') // (the sheet closed again)
 
   await ask(page, 'run the tests again')
   await expect(chat.getByText('The tests pass.')).toHaveCount(2)
@@ -53,11 +51,8 @@ test('"Always run" adds a rule, the next run does not ask, and the rule can be r
   await openTurns(page)
   await expect(turns.last()).toHaveAttribute('aria-current', 'true')
 
-  // Removed on the Project page › Runs without asking, under the chat's title (0.1.11); ⚙ Chat links there.
-  await (await chatSheet(page)).getByRole('button', { name: '1 run without asking →' }).click()
-  const rules = page
-    .getByRole('form', { name: 'Project page' })
-    .getByRole('region', { name: 'Commands and requests by chat' })
+  // Removed on the Project page › Runs without asking, under the chat's title (0.1.11).
+  const rules = (await projectRules(page)).getByRole('region', { name: 'Commands and requests by chat' })
   await rules.getByRole('button', { name: 'Remove rule python check.py' }).click()
   await expect(rules.getByRole('button', { name: 'Remove rule python check.py' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Close the project page' }).click()

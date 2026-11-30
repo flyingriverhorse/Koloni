@@ -611,7 +611,8 @@ class AwayBranchMixin:
         older turn's "push it" was said of other work). Each is its own item, newest first, as
         the night's question says of them (a word sent later takes one back). That turn's words
         are read however it ended, but give no leave where it was stopped or failed (`NO_LEAVE`);
-        the task, their own writing, always does."""
+        the task, their own writing, always does. First of all, their word for tonight
+        (`AwayRun.word`, written at Go away from the app's own page): newest, and always leave."""
         task, night = away.job_of(session, ctx.cid), away.night_of(session, ctx.cid)
         if task is None or night is None or night.started_at is None:
             return None
@@ -630,7 +631,8 @@ class AwayBranchMixin:
             [(at, one, gives) for at, one in said_in_turn(session, night.run_id)] if fresh else []
         )
         # shortcut: the task stands among the turn's words by when it was made - an edit since
-        # does not move it; keep an edit's time on the task if tasks get edited after Go away
+        # does not move it, and one edited during the night is read as older than the night's
+        # word; keep an edit's time on the task if tasks get edited after Go away
         if task.created_by == "user":
             own = "\n\n".join(one for one in (task.title, task.detail) if one)
             timed.append((task.created_at, own, True))
@@ -638,6 +640,8 @@ class AwayBranchMixin:
         # (the job's own secrets in the same pass as KOLONİ's: a quote of these words is shown)
         also = copy.every_secret() if (copy := self._copies.get(ctx.agent_id)) else ()
         ordered = [(raw.hidden(one, also), leave) for _at, one, leave in newest]
+        if night.word:  # (written as they went: newest, and leave however the turn did)
+            ordered.insert(0, (raw.hidden(night.word, also), True))
         return [one for one, _ in ordered], texts, [one for one, leave in ordered if leave]
 
     async def _judge_reads(

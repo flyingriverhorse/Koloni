@@ -51,12 +51,13 @@ function Nothing({ away, onReport }: { away: Away | null; onReport?: () => void 
   )
 }
 
-/** The report's words: its one sentence and a row per job - its cell, what came of it, its branch, what you can do
- *  about it. */
+/** The report's words: its one sentence, your word for tonight where you wrote one, and a row per job - its cell, what
+ *  came of it, its branch, what you can do about it. */
 function Body({ away, onOpen }: { away: Away; onOpen: (conversationId: string) => void }) {
   return (
     <>
       <p className="ready-lede">{nightLede(away)}</p>
+      {away.word && <p className="ready-word muted">Your word: {away.word}</p>}
       <ol className="away-jobs ready-jobs" aria-label="The night's jobs, as they came out">
         {away.jobs.map(job => (
           <JobRow

@@ -25,6 +25,22 @@ Git's own lists - what is staged and what is not - with stage, commit and discar
 [Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
 of its own: "calc.py (Staged)" or "calc.py (Changes)".
 
+### A page's scripts { #page-scripts }
+
+A web page (`.html`) opened in the Workspace is drawn with its scripts off: "Its script runs only if you say: a
+script could send what is on the page out of KOLONİ." Over its preview you choose:
+
+- **Run once**: this page runs its script while this chat stays open - another chat, a branch looked at or a reload
+  asks again.
+- **Always run in this chat**: the pages this chat's agents show run their scripts without asking, in this chat only
+  (a page none of this chat's agents showed still asks, however you open it). The line over a page then says "Scripts
+  run in this chat without asking." with **Ask each time**, which turns it off again. Over a page that still asks, the
+  line says "Always is on in this chat for the pages its agents show; this page is not one of them…", and **Turn off
+  Always** stands in place of **Always run in this chat**.
+- **Don’t run**: the page stays drawn without its script; "Script not run." with **Run once** stays over it.
+
+Moving the chat to another folder turns **Always run in this chat** off.
+
 ## Working copies
 
 Each sub-agent changes files in its own copy of the project (where it is, [below](#where-copies-and-worktrees-are)).

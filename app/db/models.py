@@ -1636,13 +1636,13 @@ class AwayRun(Base):
     started_at: Mapped[datetime | None] = mapped_column(default=None)
     ended_at: Mapped[datetime | None] = mapped_column(default=None)
     why: Mapped[str | None] = mapped_column(Text, default=None)
-    # When its report was first on the user's screen: KOLONİ opened after the night goes to
-    # it until then (the morning), and not again.
+    # Its report first on the user's screen (KOLONİ opened goes to it until then, not again).
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
-    # What tried a place kept out, refused: [{"task_id", "what"}].
-    tried: Mapped[list] = mapped_column(JSON, default=list)
+    tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
     # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
+    # Go away's "Your word for tonight", stripped; None: the box was empty, or it is an offer.
+    word: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

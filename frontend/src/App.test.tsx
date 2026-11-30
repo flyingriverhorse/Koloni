@@ -467,6 +467,7 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
           '/api/projects': [project, other],
           '/api/conversations': [chat, last, older],
           '/api/conversations/d': { ...snapshot, conversation: last },
+          '/api/conversations/e': { ...snapshot, conversation: older },
           '/api/projects/q/board': { limit: null, running: 0, conversations: [], conflicts: [] },
           '/api/projects/q/others-instructions': { paths: [], more: 0, partial: false },
           '/api/projects/q/decisions': { rows: [], judge_fine: 0, more: false },
@@ -481,7 +482,7 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   const page = await screen.findByRole('button', { name: 'Project page of other' })
   expect(page).toHaveAttribute('title', 'Opens other’s last chat and its Project page')
   await userEvent.click(page)
-  expect(await screen.findByRole('region', { name: 'Project · other' })).toBeVisible()
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
   expect(useApp.getState().conv?.conversation.id).toBe('d')
   // Closed, Chats is there again; other is the open chat's folder now: its page without opening its chat again.
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
@@ -490,8 +491,37 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   const before = opened()
   expect(before).toBeGreaterThan(0) // (the first click's open was counted)
   await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
-  expect(await screen.findByRole('region', { name: 'Project · other' })).toBeVisible()
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
   expect(opened()).toBe(before)
+  await userEvent.keyboard('{Escape}')
+  // A chat's own row (0.1.11): its Project page through that chat - not the folder's last one.
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of other, from Older work' }))
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
+  expect(useApp.getState().conv?.conversation.id).toBe('e')
+  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeInTheDocument()
+})
+
+test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page in a window over the chat; Esc closes it, the focus back on ⚙', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.split('?')[0].endsWith('/map')
+        ? new Response('{"detail": "no map"}', { status: 404 })
+        : // (all the page reads, so that nothing is a change not saved when it opens)
+          answer(url, { '/api/projects': [{ ...project, continue_steps: 25 }] }),
+    ),
+  )
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  const gear = screen.getByRole('button', { name: 'Project page' })
+  await userEvent.click(gear)
+  const window = await screen.findByRole('dialog', { name: 'Project · demo' })
+  expect(window).toHaveAttribute('aria-modal', 'true')
+  // (the chat stays as it is behind it)
+  expect(screen.getByLabelText('Message')).toBeInTheDocument()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
+  expect(gear).toHaveFocus()
 })
 
 test('two Project page clicks on Chats: only the last one’s page opens, and what is typed in it stays - the first one’s chat, opened late, is not opened', async () => {
@@ -519,7 +549,7 @@ test('two Project page clicks on Chats: only the last one’s page opens, and wh
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
   await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
-  const page = await screen.findByRole('region', { name: 'Project · demo' })
+  const page = await screen.findByRole('dialog', { name: 'Project · demo' })
   const field = within(page).getAllByRole('textbox')[0]
   await userEvent.type(field, 'kept')
   const asked = useApp.getState().settingsAsked
@@ -530,8 +560,8 @@ test('two Project page clicks on Chats: only the last one’s page opens, and wh
   await act(async () => {}) // (what the late open does with its answer, done)
   expect(useApp.getState().conv?.conversation.id).toBe('c')
   expect(useApp.getState().settingsAsked).toBe(asked)
-  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  expect(within(screen.getByRole('region', { name: 'Project · demo' })).getAllByRole('textbox')[0]).toHaveValue('kept')
+  expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
+  expect(within(screen.getByRole('dialog', { name: 'Project · demo' })).getAllByRole('textbox')[0]).toHaveValue('kept')
 })
 
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {

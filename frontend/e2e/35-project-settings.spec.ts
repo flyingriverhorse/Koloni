@@ -218,7 +218,7 @@ test('the Project page’s header reads at a narrow window: the title shows and 
   await page.setViewportSize({ width: 420, height: 800 })
   await openFreshConversation(page)
   await projectPage(page)
-  const region = page.getByRole('region', { name: /^Project · / })
+  const region = page.getByRole('dialog', { name: /^Project · / })
   const title = region.getByRole('heading', { level: 2 })
   await expect(title).toBeVisible()
   const path = region.locator('.settings-order')
@@ -229,15 +229,17 @@ test('the Project page’s header reads at a narrow window: the title shows and 
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the Project page opens from the folder button and from the Chats page’s folder heading, in Settings’ frame, and its one Save sends what changed (${theme})`, async ({
+  test(`the Project page opens in a window over the chat from ⚙ beside the folder button, the Chats page’s folder heading and a chat’s row, and its one Save sends what changed (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     const form = await projectPage(page)
-    const region = page.getByRole('region', { name: /^Project · / })
+    const region = page.getByRole('dialog', { name: /^Project · / })
     await expect(form).toBeVisible()
-    await expect(page.getByLabel('Message', { exact: true })).toBeHidden()
+    await expect(region).toHaveAttribute('aria-modal', 'true')
+    // (The chat stays as it is behind it; Settings is not opened.)
+    await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
     await expect(page.getByRole('form', { name: 'How agents work' })).toHaveCount(0)
     for (const group of [
       'Commands',
@@ -258,30 +260,38 @@ for (const theme of ['light', 'dark'] as const)
     await expect(form.getByRole('status').last()).toHaveText('Saved')
     await shot(page, `35-project-page-${theme}`)
     if (theme === 'dark') expect((await region.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await region.getByRole('button', { name: 'Close the project page' }).click()
+    // Esc closes it, the focus back on ⚙.
+    await page.keyboard.press('Escape')
     await expect(region).toHaveCount(0)
-    await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true })).toBeFocused()
     // From the Chats page: the open chat's folder's heading, the chat left open; Settings' list is not shown.
     await rail(page, 'Chats').click()
     const chats = page.locator('.conv-page')
     const heading = chats.getByRole('button', { name: 'Project page of project', exact: true })
     await expect(heading).toHaveAttribute('title', 'Project page of project')
-    // (At 420 px the heading's row wraps: the button in view, nothing of the page scrolls sideways.)
+    // Each chat of the folder has its own, beside Archive (0.1.11).
+    const row = chats.getByRole('button', { name: /^Project page of project, from / }).first()
+    // (At 420 px the heading's row wraps: its button and a chat's in view, nothing of the page scrolls sideways.)
     await page.setViewportSize({ width: 420, height: 900 })
-    await expect
-      .poll(async () => {
-        const box = (await heading.boundingBox())!
-        return box.x >= 0 && box.x + box.width <= 420
-      })
-      .toBe(true)
+    for (const button of [heading, row])
+      await expect
+        .poll(async () => {
+          const box = (await button.boundingBox())!
+          return box.x >= 0 && box.x + box.width <= 420
+        })
+        .toBe(true)
     expect(await chats.evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true)
     await page.setViewportSize({ width: 1440, height: 900 })
     await heading.click()
     await expect(form.getByLabel('Measure command')).toHaveValue('python measure.py')
-    await expect(chats).toBeHidden()
-    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
-    // ⚙ closes it: Chats again.
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    await expect(region).toHaveCount(0)
+    // (Over Chats, which stays as it is behind it.)
     await expect(chats).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
+    await region.getByRole('button', { name: 'Close the project page' }).click()
+    await expect(region).toHaveCount(0)
+    await row.click()
+    await expect(form).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(region).toHaveCount(0)
+    await expect(row).toBeFocused()
   })

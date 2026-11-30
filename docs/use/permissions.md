@@ -938,7 +938,7 @@ yours names it". It works only:
 The box, and its measurement, are this question's alone. A job's push while you're away is read by a
 question of the night's own, which has its own measurement and needs no box: since 0.1.11 Claude
 Code's **haiku** and **sonnet** and Codex's **gpt-6-luna**, **gpt-6-sol** and **gpt-6.1-sol** passed
-it (30 of 30 each, 28 Nov 2026), and where your Judge model is one of them, run as measured (on its
+it (30 of 30 each, 28 Nov 2026; 40 of 40 with your word for tonight among your words, 29 Nov), and where your Judge model is one of them, run as measured (on its
 own service, as a session - Claude Code natively too, not Codex run **Native**), a job's
 branch goes up on its yes on a sentence of yours in any project whose judge is on; where it is not,
 that push waits for you ([A job's own branch while you're away](#a-jobs-own-branch-while-youre-away)).
@@ -1144,10 +1144,13 @@ works on its own `koloni/<task>` branch in a worktree. Its git there - `status`,
 it is refused with no card. The push waits for your **Run** in the morning - unless the job's
 Orchestrator asked for it with its git tool, [Full auto's judge](#full-autos-judge) - its model one
 that passed the night's question's measurement ([which](#check-what-i-said-first)) - finds your own
-words ask for it (the task you wrote, or what you said in the turn you went away on, where it still
+words ask for it (your word for tonight, the task you wrote, or what you said in the turn you went away on, where it still
 ran then or had ended at most 30 minutes before - a stopped or failed one's words [give no leave](#a-turn-you-stopped)) and its checks are green: then KOLONİ pushes the branch itself as the job's turn ends, by
 the path your Run takes
-([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)). No level
+([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
+[Your word for tonight](../automation/overnight.md#your-word-for-tonight), from the Away panel, is
+read by this question alone and by each job's Orchestrator - never by Full auto's judge looking at a
+command. No level
 opens that: an agent's task, a model's ask alone, the judge off or not to be asked, a judge model not
 measured for that question, your words changed while it read them, a preference or
 a rule of yours that names a push or a pull request, checks that are not green or web switched off on the Tools page

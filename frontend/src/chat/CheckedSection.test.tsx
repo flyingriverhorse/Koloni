@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
@@ -415,4 +415,104 @@ test('a kind’s check the Fix rounds left failing: Fix it is offered, its sente
   expect(fixOf([page, { ...still, reason: null }])).toBeNull()
   // (kept out of the project in its copy: Fix it's answer says why, by the code)
   expect(FIX_HELD('Q?', 'a', 'kinds')).toContain("not taken in: KOLONİ's checks of what it wrote still found problems.")
+})
+
+test('a long section: a summary first, what ran and asks in sight, the notes folded a kind a line - each opens and closes', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
+  try {
+    const offer = row('note', 'CI commands found: ruff check src - not run until you approve them once (Run these)', {
+      kind: 'ci_offer',
+      offer: 'o'.repeat(64),
+    })
+    const running = row('running', 'Full tests running: npm test', { command: 'npm test', started_at: null })
+    const rows = [
+      row('note', 'CI step Install: not run: it installs', { kind: 'ci' }),
+      row('note', 'e2e not run: Browser tests', { kind: 'ci' }),
+      row('note', 'and 12 more CI steps left out', { kind: 'ci' }),
+      offer,
+      row('passed', 'Tests passed: pytest -q - 4 passed', { command: 'pytest -q' }),
+      FAILED,
+      running,
+      row('passed', 'notes/a.md: 5 links, all found', { kind: 'docs' }),
+      row('passed', 'notes/b.md: 2 links, all found', { kind: 'docs' }),
+      row('note', 'Coverage: not measured (no report)', { kind: 'coverage' }),
+      row('note', 'No review: a small change (60 lines, 3 files)', { kind: 'review' }),
+      row('note', 'New tests: tests/test_widget.py', { kind: 'test' }),
+    ]
+    render(<CheckedSection message={{ ...checked(rows), id: 'k-long' }} over latest />)
+    const section = screen.getByRole('region', { name: 'Checked' })
+    expect(section.querySelector('.checked-summary')?.textContent).toBe(
+      '4 ran · 1 failed · 1 running · 1 waits for you · 6 notes',
+    )
+    expect(section.querySelector('.checked-failed')).toHaveTextContent('1 failed')
+    // (in sight: what ran, runs and asks - in the server's order; the links one line)
+    const shown = Array.from(section.querySelectorAll(':scope > ul > li.checked-row')).map(li => li.textContent)
+    expect(shown).toEqual([
+      `–${offer.text}`,
+      '✓Tests passed: pytest -q - 4 passed',
+      `✗${FAILED.text}`,
+      `…${running.text}`,
+      '–New tests: tests/test_widget.py',
+    ])
+    const folds = within(section).getAllByRole('button', { expanded: false })
+    expect(folds.map(one => one.textContent)).toEqual([
+      '✓ Links: 2 files, all found',
+      'CI steps not run · 14',
+      'Not checked · 2',
+    ])
+    expect(section).not.toHaveTextContent('it installs')
+    // (a group of one is its row, as it is)
+    expect(section).toHaveTextContent('New tests: tests/test_widget.py')
+    await userEvent.click(folds[1])
+    expect(folds[1]).toHaveAttribute('aria-expanded', 'true')
+    const ci = Array.from(folds[1].closest('li')?.querySelectorAll('li') ?? []).map(li => li.textContent)
+    expect(ci).toEqual([
+      '–CI step Install: not run: it installs',
+      '–e2e not run: Browser tests',
+      '–and 12 more CI steps left out',
+    ])
+    await userEvent.click(folds[1])
+    expect(folds[1]).toHaveAttribute('aria-expanded', 'false')
+    expect(section).not.toHaveTextContent('it installs')
+    // (the buttons at its foot still work)
+    await userEvent.click(within(section).getByRole('button', { name: 'Run these' }))
+    expect(post).toHaveBeenCalledWith('/runs/r/ci/approve', { offer: 'o'.repeat(64) })
+    await userEvent.click(within(section).getByRole('button', { name: 'Stop this check' }))
+    expect(post).toHaveBeenCalledWith('/runs/r/check/stop')
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
+
+test('a short section has no summary line; an opened group stays open while the chat is open', async () => {
+  const rows = [
+    row('passed', 'Tests passed: pytest -q - 2 passed', { command: 'pytest -q' }),
+    row('note', 'No review: a small change (1 lines, 1 files)', { kind: 'review' }),
+    row('note', 'Not checked: a test for the change switched off in Settings', { kind: 'kinds' }),
+  ]
+  const message = { ...checked(rows), id: 'k-short' }
+  const { unmount } = render(<CheckedSection message={message} over latest={false} />)
+  expect(document.querySelector('.checked-summary')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Not checked · 2' }))
+  unmount()
+  render(<CheckedSection message={message} over latest={false} />)
+  expect(screen.getByRole('button', { name: 'Not checked · 2' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('No review: a small change')
+})
+
+test('two runs of green link checks apart are two Links lines, each opened on its own', async () => {
+  const docs = (text: string, state: Row['state'] = 'passed') => row(state, text, { kind: 'docs' })
+  const rows = [
+    docs('a.md: 1 link, all found'),
+    docs('b.md: 2 links, all found'),
+    docs('c.md: link to x.md not found', 'failed'),
+    docs('d.md: 3 links, all found'),
+    docs('e.md: 4 links, all found'),
+  ]
+  render(<CheckedSection message={{ ...checked(rows), id: 'k-links' }} over latest={false} />)
+  const [first, second] = screen.getAllByRole('button', { name: /Links: 2 files, all found/ })
+  await userEvent.click(first)
+  expect([first, second].map(one => one.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('b.md: 2 links, all found')
+  expect(screen.getByRole('region', { name: 'Checked' })).not.toHaveTextContent('d.md')
 })

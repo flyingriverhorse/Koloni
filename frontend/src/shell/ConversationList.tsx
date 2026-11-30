@@ -394,6 +394,19 @@ export function ConversationList({
             </span>
             <span className="mono muted conv-row-when">{when(lastAt(c, on.get(c.id)))}</span>
           </button>
+          {/* A chat with a folder: its folder's Project page, through this chat - opened first. (Named apart from the
+              heading's, which goes through the folder's last chat.) */}
+          {keyOf(c) !== 'none' && onProjectPage && (
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Project page of ${nameOf(keyOf(c))}, from ${c.title}`}
+              title={`Opens ${c.title} and ${nameOf(keyOf(c))}’s Project page`}
+              onClick={() => void projectPage(c.id, nameOf(keyOf(c)))}
+            >
+              Project page
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-small"
