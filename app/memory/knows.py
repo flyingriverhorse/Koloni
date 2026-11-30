@@ -1,9 +1,9 @@
-"""A project's knowledge (its Knowledge page) and the roles that use it.
+"""A project's knowledge (the Memory page's sources) and the roles that use it.
 A knowledge (`ProjectKnowledge`) is a topic, its sources and how it is learned; learning and
 reading it is `app.memory.knowledge`'s work, which takes it as a dict (`knowledge_of`). A role
-uses it by `Role.knows`, either in full (it is an expert in it: its whole guide at each step,
-`knowledge.brief`) or as a map (it is told where the guide is, `MAP`). A knowledge of no project
-is in every project."""
+uses it by `Role.knows`, either in full (it is an expert in it: its guide at each step, at most
+`knowledge.MAX_BRIEF` characters of it, `knowledge.brief`) or as a map (it is told where the
+guide is, `MAP`). A knowledge of no project is in every project."""
 
 from itertools import chain, zip_longest
 
@@ -184,8 +184,8 @@ def one_look_up(schemas: list[dict]) -> list[dict]:
 
 def look_tool(has: set[str], tools) -> str | None:
     """The look-up tool an agent offered `has` asks of its knowledge's pages (`one_look_up`):
-    recall where it holds lookup (`tools`) and is offered recall, else lookup where it is offered
-    lookup; else None."""
+    lookup where it is offered lookup; else recall where it holds lookup (`tools`) and is offered
+    recall; else None."""
     if LOOKUP in has:
         return LOOKUP
     return "recall" if LOOKUP in tools and "recall" in has else None

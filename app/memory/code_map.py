@@ -108,9 +108,9 @@ def _walk(root: str, within: Collection[str] | None = None) -> tuple[list[str], 
     """The project's code files, folder by folder, and how many were left past `MAX_FILES`.
     The project is seen as its file tools see it (`listing`: no secret, link or place KOLONİ never
     opens). The walk does not go into others' code or build output (`UNREAD_FOLDERS`), `.koloni/`
-    or Claude Code's worktrees (whole checkouts), skips minified files, and looks at no more than
-    `MAX_ENTRIES` entries. `within`: the only paths gone into (a local folder's, as
-    `knowledge._counted` counted it)."""
+    or Claude Code's worktrees (whole checkouts), skips minified files, and goes into no further
+    folder once `MAX_ENTRIES` entries were looked at. `within`: the only paths gone into (a local
+    folder's, as `knowledge._counted` counted it)."""
     files, todo, looked, left = [], [""], 0, 0
     while todo and looked < MAX_ENTRIES:
         rel = todo.pop(0)
@@ -532,7 +532,7 @@ def _read(root: str, where: str, _stamp: int) -> dict | None:
 
 def _code_like(word: str) -> bool:
     """Whether a word reads as code, not English: a name with _ or an inner capital, a call, a
-    dotted name, or a file of code."""
+    dotted name, or a path (any word with a /)."""
     return bool(
         "_" in word
         or word.endswith("()")

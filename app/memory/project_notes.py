@@ -1,8 +1,8 @@
 """A project's "Project notes": short lines KOLONİ keeps from what the user accepted on a card.
 The card under a turn ("Add to Project notes?", a `NotesOffer`) is answered whenever the user
 likes; it never holds the turn. It offers a finding a fixer answered `| fixed:` (a Reviewer's, a
-Debugger's or a Bugfix recipe's: every fixer answers so, `agent.FINDINGS_ANSWERED`) and a change
-to `docs/`. The notes are a box of Memory's Your words, under the project's rules
+Debugger's or a Bugfix recipe's: every fixer answers so, `spawn_mixin.FINDINGS_ANSWERED`) and a
+change to `docs/`. The notes are a box of Memory's Your words, under the project's rules
 (`Project.project_notes`, a line each, at most MOST_KEPT characters), given to the Orchestrator
 every turn (`told`); they are not a knowledge of their own. Lines once kept as pages in
 `.koloni/knowledge/project-notes/` were copied in by migration 0196.

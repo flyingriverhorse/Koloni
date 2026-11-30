@@ -211,7 +211,7 @@ def index_task(session: Session, task: BacklogTask, at: datetime | None) -> None
     it is not done any more, or gone. Whatever was there of it goes first, so an edit
     re-indexes it once and keeps the moment it was closed; `at` is for a task that has
     no row yet: now, or None for one closed before there was an index. The caller commits.
-    shortcut: its row goes with its chat when that is deleted (`conversations.delete`) and
+    shortcut: its row goes with its chat when that is deleted (`conversations._delete_for_good`) and
     comes back at the next start with no date; keep the row there if that is ever missed."""
     was = unindex_task(session, task.id)
     if task.status != "done":

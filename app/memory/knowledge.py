@@ -1,14 +1,14 @@
 """What an expert role knows: its sources, read once and kept, and a guide written from them.
-Its sources - an http(s) address, or a file or folder of the project - are read once (`learn`): the
-text is kept, in parts, under the project's `.koloni/knowledge/<topic>/pages/` and a model writes a
-short guide from it (`guide.md`), with what was read and skipped, and why, in `learned.json`.
-Everything under the path is read (at most `max_pages`, a safety cap); the money limit says how much
-of it is written into the guide. Pages over one request are written in slices of `MAX_GUIDE_INPUT`
-characters into sections (`guide/<hash>.md`), and `guide.md` is their map; a section whose slice is
-unchanged is not written again, so Learn again goes on where the last learning's money ended. The
-expert then answers from its guide (`brief`), reads the section a question needs, and searches its
-pages with the `search` and `read_file` every agent has: each part says its source on its first
-line, and its text is framed as data (`web.framed`), as a fetched page is.
+Its sources (an http(s) address, a path in the project, a topic to research, a repository, a folder
+on this machine or KOLONİ's guide) are read once (`learn`): the text is kept, in parts, under the
+project's `.koloni/knowledge/<topic>/pages/` and a model writes a short guide from it (`guide.md`),
+with what was read and skipped, and why, in `learned.json`. Everything under the path is read (at
+most `max_pages`, a safety cap); the money limit says how much of it is written into the guide.
+Pages over one request are written in slices of `MAX_GUIDE_INPUT` characters into sections
+(`guide/<hash>.md`), and `guide.md` is their map; a section whose slice is unchanged is not written
+again, so Learn again goes on where the last learning's money ended. The expert answers from its
+guide (`brief`), reads the section a question needs, asks its look-up tool (`lookup`) and reads on
+with `read_file`: each part names its source on its first line and is framed as data (`web.framed`).
 A site is read from the address given and only under its path, in this order: its own list
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
@@ -269,7 +269,7 @@ def is_koloni_guide(known: dict) -> bool:
 
 
 def learns_itself(known: dict) -> bool:
-    """Whether its expert is given `learn`: not the code's (scanned on the Knowledge page), the
+    """Whether its expert is given `learn`: not the code's (scanned on Memory's sources), the
     Project notes (written from the user's ticks), KOLONİ's guide (learned on the user's Learn
     alone: it costs model calls) nor a folder on this machine (read on the user's Learn alone)."""
     return not (
@@ -292,7 +292,7 @@ def reads_web(known: dict) -> bool:
 
 
 def web_tools(known: dict) -> set[str]:
-    """Web tools an agent needs to learn it: http_request, and web_search for a research topic."""
+    """Web tools learning it needs: http_request where it reads the web; web_search to research."""
     needs = set()
     if reads_web(known):
         needs.add("http_request")
@@ -348,10 +348,10 @@ def _checked_address_or_path(source: str) -> str:
 
 
 def checked(knowledge: dict, by_user: bool = False, root: str | None = None) -> dict:
-    """An expert's knowledge as it is kept: its topic has a folder's name, each source is a
-    public http(s) address or a path in the project. ValueError says what is wrong. `by_user`:
-    sent from the Knowledge page (an agent never adds a folder on this machine - told so before
-    the path is looked at, whatever it is), in the project at `root`."""
+    """An expert's knowledge as it is kept: its topic names a folder, each source a public http(s)
+    address, a project path or a `code:`, `koloni-guide:`, `repo:`, `folder:` or `research:` one;
+    ValueError says why not. `by_user`: sent from Memory's sources (an agent never adds a folder on
+    this machine - told so before the path is looked at, whatever it is). `root`: the project."""
     if not by_user and any(
         one.strip().casefold().startswith(LOCAL) for one in knowledge["sources"]
     ):
@@ -1502,7 +1502,7 @@ async def _research(
     source: str, most: int, tries: dict, search: Search | None, may: May, removed: Collection[str]
 ) -> tuple[list, list[dict], int]:
     """Research a topic: a web search finds its pages, each read as a site is from that page -
-    only on its own site and under its own path, along its links - its share of the pages each."""
+    only on its site and under its own path, along its links - its share of the page limit each."""
     query = source[len(RESEARCH) :].strip()
     try:
         if search is None:
@@ -1677,7 +1677,7 @@ def _major(version: str | None) -> str | None:
 
 
 def docs_version(read: list[str]) -> str | None:
-    """The major version most of the pages read are of, by their addresses (`/v2/`, `/v2.1/`)."""
+    """The major version most often named by the addresses of the pages read (`/v2/`, `/v2.1/`)."""
     said = [
         _major(part[1:])
         for url in read

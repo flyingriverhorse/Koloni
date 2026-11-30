@@ -8,7 +8,9 @@ Two tiers. The journal holds notes (`tier == "note"`): agents write them with `r
 (`note_by_itself`), signed as that model's and never in the place of an agent's own -
 and they are only ever found with `recall`. The core holds facts (`tier == "fact"`): what
 the user approved or wrote. A fact is given to an agent when it starts only if its work
-names the fact's subject (`briefing`); the rest of the core is found with `recall`.
+names the fact's subject (`briefing`); the rest of the core is found with `recall`. A third
+tier, "preference", holds lines suggested for the user's preferences (`suggest_preference`, by the
+summariser or the Orchestrator's suggest_preference tool): none is ever given to an agent.
 
 An agent says only the words, the subject and the file lines they rest on. Who noted it,
 in which turn, when, and the digest of those lines are written by KOLONİ. Whether a
@@ -660,8 +662,9 @@ def core_block(lines: list[str]) -> str:
 
 
 def rules_block(rules: str | None, head: str = RULES_HEAD) -> str:
-    """The user's rules as an agent is given them. These are the user's instructions,
-    kept apart from what was merely noted."""
+    """Rules as an agent is given them, under `head`: the user's rules or preferences, or the
+    folder's `.koloni/rules.md` (`FOLDER_RULES_HEAD`, passed in quotes, not as the user's words),
+    kept apart from what was merely noted; "" for none."""
     return f"{head}\n{rules}" if rules else ""
 
 
@@ -998,7 +1001,9 @@ def note_by_itself(
     """Keep what a fast model noted of a turn (`AgentRunner._note_what_it_found`).
     Returns {"noted", "skipped", "note"}: how many notes went into the journal, how many were not
     kept, and, when none was, why. Of its answer only the first MAX_AUTO entries are looked at,
-    and of each only the words, the subject and the file lines: nothing else in it is read. Each
+    and of each only the words, the subject and the file lines: nothing else in it is read, but
+    an entry with a "preference" is kept as a suggestion for the user's preferences instead
+    (`suggest_preference`) and counted as noted. Each
     is held to what an agent's `remember` is held to (`plan_remember`) and is never put forward
     for the core. The lines it names are read here, now, for their digest; the model never read
     them, and the note says so. Lines that cannot be read - no such file, a path out of the
@@ -1081,12 +1086,14 @@ def suggest_preference(
     noted_by: dict,
     about: object = None,
 ) -> Memory:
-    """Keep what the summariser suggested for the user's preferences as a record that waits
-    ("proposed", tier "preference"): the user adds it or says not now. Refused when the same
-    words wait already, or are in the preferences. Not scanned for orders like a note: a
-    preference is an instruction by nature, and only the user lets it in. One on a subject
-    (`about`) takes the place of a suggestion on it that still waits: the newer word, a
-    correction, stands, and two that contradict are never offered side by side. Committed."""
+    """Keep a line suggested for the user's preferences as a record that waits ("proposed", tier
+    "preference"): the user adds it or says not now. It comes from the summariser, or from the
+    Orchestrator's suggest_preference tool, whose caller marks it as its own and in "add" mode adds
+    it at once. Refused when the same words wait already, or are in the preferences. Not scanned
+    for orders like a note: a preference is an instruction by nature, and only the user lets it in.
+    One on a subject (`about`) takes the place of a suggestion on it that still waits: the newer
+    word, a correction, stands, and two on the same subject are never offered side by side.
+    Committed."""
     said = check_text(text)
     key = text_key(said)
     about, about_key = check_about(about)
@@ -1369,8 +1376,10 @@ def reject(session: Session, record: Memory) -> Memory:
 
 
 def restore(session: Session, record: Memory) -> Memory:
-    """The user takes a rejected or superseded record back. It never pushes another
-    record aside: where one stands on the subject, that one is rejected first."""
+    """The user takes a rejected or superseded record back. It never pushes another record
+    aside: a fact is Refused 409 where another fact stands on the subject (remove that one first);
+    a note waits for the user again where a fact stands, and is Refused 409 where a newer note
+    stands; a suggestion for the preferences waits again."""
     if record.status not in ("rejected", "superseded"):
         raise Refused("only a rejected or superseded record can be restored", 409)
     if _said_already(session, record.project_id, record.text, (record.tier,), but=record.id):
@@ -1487,13 +1496,16 @@ def briefing(
     can_recall: bool = True,
 ) -> tuple[str, list[str]]:
     """What the project's memory adds to the instructions of an agent that starts work.
-    The user's rules, always: they are the user's instructions. Then the facts of
-    the core whose subject the work names (`work`: for the Orchestrator the user's message of the
-    turn, for a sub-agent its task) - and of those only the ones whose source is unchanged, or
-    that the user wrote. Whatever of the core is not given is spoken of in one line - how many,
-    and that `recall` looks them up - instead of the block when nothing is given, at its end when
-    some is. An agent that is not offered `recall` (`can_recall`) is not told so. Returns the
-    text ("" when there is nothing) and the ids of the facts in it."""
+    The user's preferences and the project's rules (`rules_in_effect`), always: the rules saved
+    in KOLONİ as the user's, or the folder's `.koloni/rules.md`, where it is read and differs from
+    them, as one quoted string. Then the facts of the core whose subject the work names (`work`:
+    for the Orchestrator the user's message of the turn, for a sub-agent its task) - and of those
+    only the ones whose source still reads the same, the user's own words with no file behind
+    them, and those the user approved from an agent's working state (`_given_as`). Whatever of
+    the core is not given is spoken of in one line - how many, and that `recall` looks them up -
+    instead of the block when nothing is given, at its end when some is. An agent that is not
+    offered `recall` (`can_recall`) is not told so. Returns the text ("" when there is nothing)
+    and the ids of the facts in it."""
     facts = list(
         session.scalars(
             select(Memory)
@@ -1534,7 +1546,7 @@ def _given_as(root: str | Path, fact: Memory) -> State | None:
     """How a fact's source stands, if the fact may be given to an agent now; None if it
     may not. In doubt, not given: a fact goes out only while it is in the core, and only
     on lines that still read the same where they were noted - or as the user's own words
-    with no file behind them."""
+    with no file behind them, or as approved by the user from an agent's working state."""
     if fact.tier != "fact" or fact.status != "active":
         return None
     state = source_state(root, fact)
