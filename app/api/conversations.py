@@ -8,7 +8,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
 from app.api.stories import branch_of
@@ -90,11 +90,6 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
-# A message from anywhere but the app's own page, to a chat above Ask (`post_message`).
-FROM_NO_PAGE = (
-    "This chat is above Ask before changes, so it takes a message only from KOLONİ's own page: "
-    "send it from there, or set the chat to Ask before changes first."
-)
 # A level raised while such a message's turn is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (
     "A message in this chat was not sent from KOLONİ's own page, and its turn is not over: "
@@ -800,10 +795,12 @@ def _no_page_turn_open(
     restart interrupts it, and only the user's own is sent again.)"""
     if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
         return
-    marked = request.app.state.from_no_page
-    marked.intersection_update(  # (the ones over are forgotten)
-        session.scalars(select(Run.id).where(Run.id.in_(marked), Run.status.not_in(TERMINAL)))
+    marked, runner = request.app.state.from_no_page, request.app.state.runner
+    # (Open: on record so, or its task not done - what follows a turn's end reads the level too.)
+    on_record = session.scalars(
+        select(Run.id).where(Run.id.in_(marked), Run.status.not_in(TERMINAL))
     )
+    marked.intersection_update({*on_record, *filter(runner.is_active, marked)})
     if session.scalar(
         select(Run.id).where(Run.id.in_(marked), Run.conversation_id == conversation.id).limit(1)
     ):
@@ -844,6 +841,7 @@ async def patch_conversation(
                 "about. Stop the turn before lowering the permission level.",
             )
         conversation.permission_mode = body.permission_mode
+        _no_page_turn_open(session, request, conversation, was)
     _change_switches(request, conversation, body)
     _change_teams(session, request, conversation, body)
     _change_effort(request, conversation, body)
@@ -1012,16 +1010,6 @@ def _queues_go_on(request: Request, session: Session, project_id: str | None, ba
         backlog.go_on(session, project_id, state.bus, state.runner.start)
 
 
-def _from_own_page(request: Request, conversation: Conversation) -> bool:
-    """Whether a message comes from the app's own page. One that says nothing of where it is from
-    (an agent's command, say) is never the user's word, and above Ask its turn would run with no
-    card: only a chat at Ask takes it (403)."""
-    own = request.headers.get("origin") in request.app.state.settings.allowed_origins
-    if conversation.permission_mode != "ask" and not own:
-        raise HTTPException(403, FROM_NO_PAGE)
-    return own
-
-
 def _users_own_message(
     request: Request, project: Project | None, conversation: Conversation, run: Run, content: str
 ) -> None:
@@ -1133,7 +1121,7 @@ async def post_message(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
-    own = _from_own_page(request, conversation)
+    own = from_own_page(request, conversation.permission_mode)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already (slice 85b).
     added = session.scalars(

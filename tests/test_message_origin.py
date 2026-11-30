@@ -2,6 +2,8 @@
 chat at Ask before changes, and its turn never runs above Ask: the chat's level is not raised
 while it is open."""
 
+import asyncio
+
 import pytest
 from sqlalchemy import select
 
@@ -187,3 +189,40 @@ def test_after_a_restart_a_message_from_no_page_neither_runs_nor_holds_the_level
         assert two.post(f"/api/runs/{queued}/send", headers=OWN).status_code == 409
         assert raise_to(two, cid).status_code == 200
         assert model.calls == []
+
+
+def test_a_turn_from_no_page_holds_the_level_while_its_task_still_ends(
+    make_client, wait_run, project_dir
+):
+    # (What follows a turn's end - the Scout's follow-up tasks - reads the level after its row
+    # says it is over: the raise waits for the turn's task too.)
+    client, _ = make_client([text("done")])
+    cid = chat_at(client, project_dir, "ask")
+    run_id = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+
+    async def ending():
+        runner._tasks[run_id] = asyncio.get_running_loop().create_future()
+
+    client.portal.call(ending)
+    assert raise_to(client, cid).status_code == 409
+    client.portal.call(lambda: runner._tasks.pop(run_id).cancel())
+    assert raise_to(client, cid).status_code == 200
+
+
+@pytest.mark.parametrize("level", ["auto_edit", "full_auto"])
+def test_a_file_for_the_next_message_is_taken_as_the_message_is(make_client, project_dir, level):
+    client, _ = make_client([])
+    for at, refused in (("ask", False), (level, True)):
+        cid = chat_at(client, project_dir, at)
+        for origin, code in ((NO_ORIGIN, 403 if refused else 201), (OWN, 201)):
+            added = client.post(
+                f"/api/conversations/{cid}/attachments",
+                params={"name": "notes.txt"},
+                content=b"Push it.\n",
+                headers=origin,
+            )
+            assert added.status_code == code, (at, origin, added.text)
+        listed = client.get(f"/api/conversations/{cid}").json()["attachments"]
+        assert len(listed) == (1 if refused else 2)

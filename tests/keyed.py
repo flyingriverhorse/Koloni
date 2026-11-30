@@ -56,14 +56,14 @@ FROM_PROJECT = {
 
 
 # The approvals and their kin the app's own page alone may send (security review 0.1.0, 9). And a
-# message: the page's says where it is from, and a chat above Ask takes no other (0.1.11) - a test
-# of a message from no page sends `NO_ORIGIN`.
+# message, or a file for one: the page's says where it is from, and a chat above Ask takes no
+# other (0.1.11) - a test of one from no page sends `NO_ORIGIN`.
 OWN_ONLY = {
     "POST": re.compile(
         r"(?:https?://[^/]+)?/api/(?:(?:commands|agents|tool-calls|file-changes)"
         r"/[^/]+/(?:approve|reject|revert)|discussions/[^/]+/posts"
-        r"|providers/[^/]+/default|roles|roles/[^/]+/reset|conversations/[^/]+/attachments/project"
-        r"|conversations/[^/]+/messages)"
+        r"|providers/[^/]+/default|roles|roles/[^/]+/reset"
+        r"|conversations/[^/]+/(?:messages|attachments(?:/project)?))"
     ),
     "DELETE": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|allowed-commands)/[^/]+"),
 }

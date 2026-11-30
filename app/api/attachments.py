@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import git
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
 from app.judge import injection
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
@@ -46,7 +46,10 @@ async def add_attachment(
 ):
     """One file for the conversation's next message, or a frame the page took of a video
     of it: kept, and said what it is - by its bytes, not its name. With `size`: a video
-    larger than a file may be, by its first bytes - it goes as its frames alone."""
+    larger than a file may be, by its first bytes - it goes as its frames alone. From no page
+    of the app, only a chat at Ask takes one, as a message (`from_own_page`)."""
+    if (chat := session.get(Conversation, conversation_id)) is not None:
+        from_own_page(request, chat.permission_mode)
     shown = _room_for(session, conversation_id, name, frame_of)
     most = attachments.MAX_HEAD if size else attachments.MAX_BYTES
     data = bytearray()
