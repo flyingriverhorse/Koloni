@@ -2,6 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { AllowedWeb } from '../api/types'
+import { useDraft } from '../shell/Modal'
 
 /**
  * K-tarayici-disari A3: adds a site the project's agents' browsers open - its name, and whether
@@ -12,6 +13,8 @@ export function SiteForm({ onAdd }: { onAdd: (host: string, askFirst: boolean) =
   const [host, setHost] = useState('')
   const [askFirst, setAskFirst] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // (A site typed and not added: the window it is in asks before it closes.)
+  useDraft(host.trim() !== '')
 
   async function add() {
     if (!host.trim()) return

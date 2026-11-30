@@ -219,7 +219,6 @@ test('the allow list shows the rules and removes one', async () => {
     { id: 'b', conversation_id: 'c', prefix: 'git status', danger: '', created_at: 't' },
   ]
   render(<AllowList rules={rules} onRemove={onRemove} />)
-  await userEvent.click(screen.getByRole('button', { name: '2 rules' }))
   expect(screen.getByText('pytest')).toBeInTheDocument()
   expect(screen.queryByText(/covers nothing now/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule git status' }))
@@ -230,7 +229,6 @@ test('a rule kept for a command that deletes says it covers nothing now, and can
   const onRemove = vi.fn()
   const rules = [{ id: 'a', conversation_id: 'c', prefix: 'rm', danger: 'Deletes files or disks.', created_at: 't' }]
   render(<AllowList rules={rules} onRemove={onRemove} />)
-  await userEvent.click(screen.getByRole('button', { name: '1 rule' }))
   expect(screen.getByText('covers nothing now - it deletes or names a secret')).toHaveAttribute(
     'title',
     'Deletes files or disks.',

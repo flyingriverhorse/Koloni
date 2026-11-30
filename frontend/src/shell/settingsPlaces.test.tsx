@@ -9,7 +9,8 @@ import { useApp } from '../state/store'
 import { appSettings, convState } from '../test-fixtures'
 import { APP_MOVED, APP_OLD_NAMES } from './AppSections'
 import { PAGE_PLACES } from './ProjectPage'
-import { APP_SECTIONS, Settings } from './Settings'
+import { APP_SECTIONS } from './Settings'
+import { OpenedSettings } from '../test-settings'
 
 // 0.1.11, "Settings in one place": one list of sections - no levels. Where a link or Ctrl+K lands, the keyboard in the
 // list, and where every setting is now.
@@ -39,21 +40,8 @@ const project: Project = {
 }
 const other = { ...project, id: 'o', name: 'other' }
 
-/** Settings as the app opens it: a place asked of the store is the one shown. */
-function Opened({ folder = project as Project | null }) {
-  const picked = useApp(s => s.settingsAsked)
-  return (
-    <Settings
-      project={folder}
-      picked={picked ?? undefined}
-      dockerAvailable
-      dockerError={null}
-      desktopAvailable
-      onSave={vi.fn()}
-      onClose={vi.fn()}
-    />
-  )
-}
+/** Settings as the app opens it, with the Project page's window: a place asked of the store is the one shown. */
+const Opened = ({ folder = project as Project | null }) => <OpenedSettings folder={folder} />
 
 beforeEach(() => {
   useSettings.setState({ settings: appSettings })
@@ -99,8 +87,8 @@ test('one list, whatever chat is open - a folder’s, a plain one: no level to c
   expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
   expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
-  // (No line of the Project page under the list, with a folder or without: its ways are the folder button's panel,
-  // the Chats page's folder heading and Ctrl+K.)
+  // (No line of the Project page under the list, with a folder or without: its ways are ⚙ beside the folder button,
+  // the Chats page and Ctrl+K.)
   const only = () => {
     expect(
       nav()
@@ -136,7 +124,7 @@ test('the list is buttons in their order, reached by the keyboard; a section cho
   expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
 })
 
-test('each place a link or Ctrl+K asks for lands on its section - a place folded into one, its More open; a place of the Project page, that page', () => {
+test('each place a link or Ctrl+K asks for lands on its section - a place folded into one, its More open; a place of the Project page, its window over Settings', () => {
   render(<Opened />)
   for (const [key, name] of APP_SECTIONS) {
     act(() => useApp.getState().askSettings(key))
@@ -152,16 +140,16 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
   }
   for (const { place } of PAGE_PLACES) {
     act(() => useApp.getState().askSettings(place))
-    expect(screen.getByRole('region', { name: 'Project · demo' }), place).toBeVisible()
-    expect(screen.queryByRole('region', { name: 'Settings' }), place).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Project · demo' }), place).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Settings' }), place).toBeInTheDocument()
   }
 })
 
 /**
  * Every setting Settings and the Project page have a field for, by its field's name, and where it is since 0.1.11's one
  * list (its place before, after #). Each is found once, walking every section with its More open, then the Project
- * page. (The chat's level, Plan first and model stay under the message box; its teams, folders and page scripts are in
- * the chat's own sheet; the project map's test commands, slash commands and runs without asking are rows.)
+ * page. (The chat's level, Plan first and model stay under the message box; its teams and folders on their own buttons,
+ * its page scripts over a page's preview; the project map's test commands, slash commands and runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
   ['Who changes the files', 'How agents work'], // # This project › How agents work
@@ -236,9 +224,9 @@ const WHERE: [string | RegExp, string][] = [
 test('each setting is set in one place, the one it moved to: walking every section with its More open, then the Project page, each field is found exactly once', async () => {
   render(<Opened />)
   const seen = new Map<string | RegExp, string[]>(WHERE.map(([label]) => [label, []]))
-  const look = (where: string) => {
+  const look = (where: string, root = within(screen.getByRole('region', { name: 'Settings' }))) => {
     for (const [label] of WHERE) {
-      const found = screen
+      const found = root
         .queryAllByLabelText(label)
         .filter(field => field.matches('input, select, textarea') && !field.closest('[hidden]'))
       if (found.length) seen.get(label)!.push(`${where} ×${found.length}`)
@@ -253,7 +241,7 @@ test('each setting is set in one place, the one it moved to: walking every secti
     look(section)
   }
   act(() => useApp.getState().askSettings('project'))
-  look('Project page')
+  look('Project page', within(screen.getByRole('dialog', { name: 'Project · demo' })))
   for (const [label, where] of WHERE) expect(seen.get(label), String(label)).toEqual([`${where} ×1`])
 })
 

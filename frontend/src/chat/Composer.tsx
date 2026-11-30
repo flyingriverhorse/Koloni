@@ -1,11 +1,10 @@
-import { Article, CaretDown, DotsThree, GearSix, PaperPlaneRight } from '@phosphor-icons/react'
+import { Article, CaretDown, DotsThree, PaperPlaneRight } from '@phosphor-icons/react'
 import {
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -15,7 +14,6 @@ import {
 import { errorText, overWhat } from '../api/client'
 import type { PermissionMode, Provider } from '../api/types'
 import type { LoadModels } from '../models/ModelNameInput'
-import { CloseMore, usePanel } from '../shell/usePanel'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
@@ -89,8 +87,6 @@ interface Props {
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
-  /** This chat's own settings (sample C), behind ⚙ at the end of the model's line (under More in a narrow chat): its teams, folders, page scripts, what runs without asking. */
-  sheet?: ReactNode
   /** Send the message to two models side by side (slice 54): the conversation's (`first`) and one chosen under More. */
   compare?: {
     providers: Provider[]
@@ -162,7 +158,6 @@ export function Composer({
   location = 'host',
   model,
   unseen = null,
-  sheet,
   compare,
   workspace,
   waits,
@@ -442,7 +437,6 @@ export function Composer({
           fresh={fresh}
           onFresh={() => setFreshIn(fresh ? null : scope)}
           other={topic === 'new' || !fresh ? other : null}
-          sheet={sheet}
           waits={waits}
         >
           {compare && (
@@ -832,8 +826,9 @@ function ComposerBar(p: {
 }
 
 /**
- * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, Chat settings,
- * More - Work together and Compare -, and at the right what waits for you elsewhere.
+ * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, More - Work
+ * together and Compare -, and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
+ * where they are used, and ⚙ beside the folder button opens the Project page.)
  */
 function ComposerBelow(p: {
   hidden: boolean
@@ -842,7 +837,6 @@ function ComposerBelow(p: {
   fresh: boolean
   onFresh: () => void
   other: Props['other']
-  sheet?: ReactNode
   waits?: Props['waits']
   children: ReactNode
 }) {
@@ -874,7 +868,6 @@ function ComposerBelow(p: {
           {p.other.label}
         </button>
       )}
-      <Sheet sheet={p.sheet} />
       <More>{p.children}</More>
       <Waits waits={p.waits} />
     </div>
@@ -882,8 +875,7 @@ function ComposerBelow(p: {
 }
 
 /**
- * While the row under the box has no room for all its words, it is `data-tight`: "Chat settings" is "Settings" and what
- * waits "2 wait". Measured, not guessed from its width: after each render (what is in it may have changed) and as it is
+ * While the row under the box has no room for all its words, it is `data-tight`: what waits is "2 wait". Measured, not guessed from its width: after each render (what is in it may have changed) and as it is
  * resized. (Only the row is watched: its fewer words do not change its own size.)
  */
 function useTight() {
@@ -919,52 +911,6 @@ function Waits({ waits }: { waits?: Props['waits'] }) {
       <b>{waits.count}</b> <span className="composer-waits-long">more {verb} elsewhere</span>
       <span className="composer-waits-short">{verb}</span>
     </button>
-  )
-}
-
-/** ⚙ Chat settings: this chat's own settings in one panel over the row (sample C); what in it goes elsewhere closes it first. */
-function Sheet({ sheet }: { sheet: ReactNode }) {
-  const { open, setOpen, close, button, panel } = usePanel()
-  // Under More (a narrow row), what goes elsewhere folds More too.
-  const closeMore = useContext(CloseMore)
-  if (!sheet) return null
-  return (
-    <div className="allow-list chat-sheet-button">
-      <button
-        ref={button}
-        type="button"
-        className="btn btn-small"
-        aria-expanded={open}
-        aria-label="This chat’s settings"
-        title="This chat’s settings"
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        <GearSix size={14} className="composer-icon" aria-hidden />
-        <span className="composer-words">
-          <span className="sheet-long">Chat settings</span>
-          <span className="sheet-short">Settings</span>
-        </span>
-      </button>
-      {open && (
-        <div
-          ref={panel}
-          tabIndex={-1}
-          role="dialog"
-          aria-label="This chat"
-          className="allow-list-panel chat-sheet-panel"
-        >
-          <div className="kicker">This chat only</div>
-          <CloseMore.Provider
-            value={() => {
-              close()
-              closeMore()
-            }}
-          >
-            {sheet}
-          </CloseMore.Provider>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -1019,14 +965,7 @@ function More({ children }: { children: ReactNode }) {
         <CaretDown size={12} className="composer-words" />
       </button>
       <div id={id} className="composer-more-panel" hidden={!open}>
-        <CloseMore.Provider
-          value={() => {
-            setOpen(false)
-            button.current?.focus()
-          }}
-        >
-          {children}
-        </CloseMore.Provider>
+        {children}
       </div>
     </div>
   )

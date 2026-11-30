@@ -408,7 +408,6 @@ export function ChatTeams({
     <div className="chat-teams">
       <button
         ref={button}
-        id="chat-teams-button"
         type="button"
         className="btn btn-small"
         aria-expanded={open}
