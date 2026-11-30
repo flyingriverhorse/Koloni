@@ -319,6 +319,38 @@ def test_flags_that_failed_are_not_tried_each_turn_till_the_settings_change(
     assert "--cov" in executor.started[3][0], executor.started  # (they changed: tried again)
 
 
+def test_one_gone_on_after_the_answer_and_cut_at_the_limit_is_remembered_not_run_again(
+    make_client, wait_run, project_dir, gate, monkeypatch
+):
+    """In a turn you watch the suite goes on after the answer before a set limit can cut it (a
+    minute at least): cut, its flags are remembered as too slow - the next run goes without."""
+    from app.agent import proof_later_mixin
+    from app.shell import command_runner
+    from tests.test_proof_background_scenarios import rows_of, until
+
+    # (whole seconds: the next turn says "they ran past 0:01" of it - `proof.clock`)
+    monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 1)
+    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 2)
+    with_cov(project_dir)
+    executor = ScriptedExecutor([Script(["....\n"], hold=gate), PASS])
+    client, _model = make_client(
+        [write("a.py", THREE), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    wait_run(client, cid, run_id)
+    rows = until(lambda: [one for one in rows_of(client, cid, run_id) if one["kind"] == "coverage"])
+    assert [one["text"] for one in rows] == [
+        coverage_mixin.NOT_MEASURED.format(why=coverage_mixin.SLOW_LATER)
+    ]
+    assert rows_of(client, cid, run_id)[0]["state"] == "timed_out"
+    assert len(executor.started) == 1  # (not run again after the answer)
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
+    wait_run(client, cid, again["run"]["id"])
+    until(lambda: len(executor.started) == 2)
+    assert executor.started[1][0] == PYTEST  # (remembered: no flags)
+
+
 def test_only_a_run_cut_at_the_limit_is_the_flags_not_one_not_waited_for():
     from app.checked import proof
 
