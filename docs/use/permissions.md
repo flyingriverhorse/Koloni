@@ -9,7 +9,10 @@ review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat),
 level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
 work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Ask before changes unless you change it;
 one KOLONİ opens itself (To-do's **Do in chat** and **Plan it in a chat**), or one asked for by a request that does
-not come from KOLONİ's own page, starts at Ask before changes. Changing a chat's level changes only that chat. Before
+not come from KOLONİ's own page, starts at Ask before changes - so such a request's messages there still wait on your
+cards, and a chat you start above Ask takes none of them
+([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Changing a
+chat's level changes only that chat. Before
 the first chat the level shows what a new chat starts at, and the first chat is made at it - or at the level you pick
 there, which makes the chat at once and takes what you wrote in the box with it; while Settings are not read yet it
 says "Not known yet", and a first message makes no chat until the level is shown - send it again then. Where Settings
