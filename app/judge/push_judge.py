@@ -1,11 +1,11 @@
-"""A push of your feature branch to the judge (0.1.11, the user's 27 Nov: "main push edilmesin,
-açılan branch'in origin'ine push etme olabilir"): in a turn the user watches at Full auto, a plain
-`git push` of the checked-out branch to its own `origin` goes to Full auto's judge in place of the
-list's card - K3's way (`RiskJudgeMixin._push_takes`), as Claude Code's auto mode. Never main,
-master or origin's default branch, a force, a tag, another name or another remote. `shape` reads
-the line, `at_start` keeps what a push goes by as the turn begins (`LeadToolsMixin._git_start`) and
-`refused` looks at the repository as the command is decided: what it does not know as plain is the
-list's card (fails closed)."""
+"""Let Full auto's judge decide a plain push of the checked-out feature branch.
+In a turn the user watches at Full auto, a plain `git push` of the checked-out branch to its own
+`origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
+`RiskJudgeMixin._push_takes`). Never main, master or origin's default branch, a force push, a tag,
+another branch name or another remote: those stay cards. `shape` reads the command line,
+`at_start` records what a push depends on as the turn begins (`LeadToolsMixin._git_start`), and
+`refused` checks the repository when the command is decided. Anything it cannot confirm as plain
+stays a card (fails closed)."""
 
 import os
 import re

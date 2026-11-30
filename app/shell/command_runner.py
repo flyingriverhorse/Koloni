@@ -156,9 +156,9 @@ def refused_by_rule(judgement: dict) -> str:
 
 def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line: str) -> bool:
     """Whether what the check of the user's words said still holds: at Full auto with the project's
-    check on (`check`, §8) - else its card (the security review of K-yargic). Full auto's judge's
-    "risk" and K5's "said" have none - but a risk "fine" on a line the list asks of (`line`: K3's,
-    a push's): only at Full auto and `judge` (its switch on, `risk_judge.on_disk` as written)."""
+    check on (`check`), else its card. Full auto's judge's "risk" and a "said" hold at any level,
+    but a "risk", fine or risky, on a harmful line (`harms` of `line`: a harm the judge decides, a
+    push) holds only at Full auto with `judge` (its switch on, `risk_judge.on_disk` as written)."""
     kind = judgement.get("kind") if judgement is not None else None
     if kind == "risk" and harms(line, False):
         return mode == "full_auto" and judge
@@ -178,10 +178,10 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
 
 
 def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
-    """Coordination §4: whether a delete found disposable goes without the level's own card -
-    the caller found it so in a turn the user watches (`allowed`) and, read again as it is
-    decided, the app allows such deletes (`allows`) and the chat is at Auto-edit or Full
-    auto. What asks at every level is asked all the same."""
+    """Whether a delete found disposable goes without the level's own card: the caller found it so
+    in a turn the user watches (`allowed`) and, read again as it is decided, the app allows such
+    deletes (`allows`) and the chat is at Auto-edit or Full auto. What asks at every level is
+    asked all the same."""
     return (
         ask
         and disposable is not None
@@ -254,8 +254,8 @@ _NODE_EVERYWHERE = frozenset(
 
 
 def _node_setting(rel: str) -> str | None:
-    """W7c, W7d: the package.json, lock or runner setting (`.npmrc` / `x.npmrc`, `.yarnrc*`,
-    `.yarn/`, `_NODE_EVERYWHERE`) `rel` (from the root) is or is in; None: none."""
+    """The package.json, lock or runner setting (`.npmrc` / `x.npmrc`, `.yarnrc*`, `.yarn/`,
+    `_NODE_EVERYWHERE`) `rel` (from the root) is or is in; None: none."""
     parts = PurePosixPath(rel).parts
     for at, part in enumerate(part.casefold() for part in parts):
         if part in _NODE_EVERYWHERE or part.endswith(".npmrc") or part.startswith(".yarnrc"):
@@ -283,7 +283,7 @@ _PY_RUNNER_SETTINGS = {"pipenv": (".env",)}  # (loaded into its environment: PAT
 
 
 def _python_setting(rel: str, runner: str) -> str | None:
-    """F395: `rel` (from the root) where it is a Python runner's manifest, setting or lock
+    """`rel` (from the root) where it is a Python runner's manifest, setting or lock
     (`_PY_EVERYWHERE`, the runner's own `_PY_RUNNER_SETTINGS`) or requirements (`requirements*.txt`,
     `requirements/x.txt`); None: none.
     shortcut: by the tools' documents, not measured (no uv, poetry, pipenv, pdm or hatch runs
@@ -305,7 +305,7 @@ _COPY_PATH = (".", "src")  # (`host.copy_python_path`'s, from the copy's root)
 
 
 class _Reach(NamedTuple):
-    """W6: where a line's program comes from - folders and files from the root (None: its path,
+    """Where a line's program comes from - folders and files from the root (None: its path,
     `proof_style.wrote_program`), install folders it may take it from anywhere in the project -
     and, of a Python, whether it imports the modules of the folder it runs in first (`python
     -m`), whether it reads PYTHONPATH (a copy's root and `src`), and whether only
@@ -345,8 +345,7 @@ def _python_module(words: list[str]) -> tuple[str, str] | None:
 
 
 def _runner_places(words: list[str], cwd: str) -> _Reach | None:
-    """W6: where a package runner's or a Python's line (`words`) finds what it runs (`_Reach`);
-    None: neither."""
+    """Where a package runner's or a Python's line (`words`) finds what it runs; None: neither."""
     words = words[1:] if words and _program(words[0]) == "corepack" else words
     name = _program(words[0]) if words else ""
     above = [PurePosixPath(cwd), *PurePosixPath(cwd).parents]
@@ -381,7 +380,7 @@ def _runner_places(words: list[str], cwd: str) -> _Reach | None:
 
 def _program_word(words: list[str]) -> str:
     """The word naming what a line runs: its program, or the script an interpreter is handed
-    from an install folder (`node node_modules/typescript/bin/tsc`, W6)."""
+    from an install folder (`node node_modules/typescript/bin/tsc`)."""
     program = words[0] if words else ""
     script = next((word for word in words[1:] if not word.startswith("-")), "")
     parts = PurePosixPath(script.replace("\\", "/")).parts
@@ -394,7 +393,7 @@ def _program_word(words: list[str]) -> str:
 
 def _path_reach(parts: tuple[str, ...]) -> _Reach:
     """A program named by its path: a console script of a Python environment (`.venv/Scripts/x`,
-    `venv/bin/x`) reads PYTHONPATH as its Python does (W6)."""
+    `venv/bin/x`) reads PYTHONPATH as its Python does."""
     folded = [part.casefold() for part in parts]
     script = any(
         one in (".venv", "venv") and two in ("scripts", "bin")
@@ -405,10 +404,10 @@ def _path_reach(parts: tuple[str, ...]) -> _Reach:
 
 
 def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[str], bool] | None:
-    """W2, W6: where a line's program comes from (`_Reach`), the names of what a write there is
-    looked up by - and whether it runs tsc (W7: tsc's settings count too - but on Code style's own
-    line, word for word `proof_style.TSC_WORDS`, whose `--composite false --generateTrace null`
-    win over them: measured, 5.9); None: none of these."""
+    """Where a line's program comes from (`_Reach`), the names of what a write there is looked up
+    by - and whether it runs tsc (tsc's settings count too - but on Code style's own line, word for
+    word `proof_style.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
+    measured, 5.9); None: none of these."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     # (a runner first: `.venv/Scripts/python.exe -m x` is named by its path, and reads its folder)
     reach = _runner_places(words, cwd)
@@ -438,10 +437,10 @@ def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[st
 def _written_settings(
     reach: _Reach, root: Path, cwd: str, words: list[str], tsc: bool
 ) -> tuple[list[str], Callable[[str], str | None]]:
-    """W7, F395: the settings files anywhere in the project an agent's write of which stops a
-    rule of the line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`),
-    tsc's (`proof_style.tsc_setting`) -: the names a write's record is looked up by, and the test
-    of its path (the place said; None: not one)."""
+    """The settings files anywhere in the project an agent's write of which stops a rule of the
+    line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`), tsc's
+    (`proof_style.tsc_setting`): the names a write's record is looked up by, and the test of its
+    path (the place said; None: not one)."""
     names: list[str] = []
     tests: list[Callable[[str], str | None]] = []
     if reach.node_settings:
@@ -458,17 +457,16 @@ def _written_settings(
 
 
 def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | None:
-    """W2, W6: why a rule, a yes given before or a trigger's leave - each matches by the line's
-    text, in any folder - does not cover `command`: its program, named by its path, is one an
-    agent wrote on record - any turn's, as it still stands in `root` (`proof_style.
-    still_written`) -, or is in the install folder such a write is in (`proof_style.
-    wrote_program`); or a package runner's line (`_runner_places`) finds its program where such
-    a write is; or a Python imports a module such a write is (`proof_style.shadows`); or such a
-    write is a setting the line reads (`_written_settings`). None: no such write. In a thread:
-    the records are matched to the program's place first, and only those files are read, once
-    the session is closed.
-    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged
-    so; judge it too if a rule of one is seen to run one an agent wrote."""
+    """Why a rule, a yes given before or a trigger's leave - each matches by the line's text, in any
+    folder - does not cover `command`: its program, named by its path, is one an agent wrote on
+    record - any turn's, as it still stands in `root` (`proof_style.still_written`) -, or is in the
+    install folder such a write is in (`proof_style.wrote_program`); or a package runner's line
+    (`_runner_places`) finds its program where such a write is; or a Python imports a module such a
+    write is (`proof_style.shadows`); or such a write is a setting the line reads
+    (`_written_settings`). None: no such write. In a thread: the records are matched to the
+    program's place first, and only those files are read, once the session is closed.
+    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged so;
+    judge it too if a rule of one is seen to run one an agent wrote."""
     words = [word.strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     program = _program_word(words)
@@ -514,7 +512,7 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
     imported = [(cwd, False)] * own + [(one, reach.startup_only) for one in _COPY_PATH] * path
 
     def plants(rel: str) -> str | None:
-        """Why `rel` stops the line's rule: its program, or (N9) a file it may read or load."""
+        """Why `rel` stops the line's rule: its program, or a file it may read or load."""
         if places is None:
             found = proof_style.wrote_program(root, cwd, program, [rel])
         elif found := proof_style.planted_in(root, places, anywhere, rel):
@@ -543,7 +541,7 @@ BARE_NAME = (
 
 
 def _bare_name_hint(output: str, folder: Path) -> str:
-    """Y1: the hint for a bare name cmd.exe did not find (`NOT_RECOGNIZED`) that the run's
+    """The hint for a bare name cmd.exe did not find (`NOT_RECOGNIZED`) that the run's
     folder has, as it is or with a program's ending; "" for none."""
     output = output[-64 * 1024 :]  # (its last words: the line cmd.exe ended on is there)
     if NOT_RECOGNIZED not in output:
@@ -599,12 +597,13 @@ def preview_url(output: str, closed: set[int]) -> str | None:
 
 
 def longest_seconds(session) -> int:
-    """The longest a command may take (0.1.8: the app's `longest_command`), in seconds - an
-    agent's, and KOLONİ's own test runs'."""
+    """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
+    KOLONİ's own test runs'."""
     return app_settings(session).longest_command * 60
 
 
 def port_of(url: str | None) -> int | None:
+    """An address's port, or its scheme's own (80, 443); None for none, or one that is no port."""
     try:
         parts = urlsplit(url or "")
         return parts.port or {"http": 80, "https": 443}.get(parts.scheme)
@@ -613,6 +612,8 @@ def port_of(url: str | None) -> int | None:
 
 
 class CommandRunner:
+    """Records agents' commands and gets each decided; runs those of run_command to their end."""
+
     def __init__(
         self,
         session_factory,
@@ -665,6 +666,7 @@ class CommandRunner:
             return longest_seconds(session)
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
+        """The output so far of each command running in a conversation, by the command's id."""
         return {k: text for k, (cid, text) in self._live.items() if cid == conversation_id}
 
     async def run(
@@ -686,25 +688,24 @@ class CommandRunner:
         park: Callable[[str], Awaitable[str]] | None = None,
         held_into: list[str] | None = None,
     ) -> tuple[str, str]:
-        """Returns the tool call's final status and the result text for the model.
-        `ask` is False where the command has its leave already (a skill's script the user lets
-        run, the user's own Run): it runs, whatever the conversation says.
-        `ws` is where it runs: the project folder, or the agent's working copy.
-        `where`: asked once the command may run, for where it then runs - an agent's
-        working copy is made by its first command, and not for one that is refused.
-        `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that
-        is because web is off (`web_off_reason`): no rule is offered. `once`: commands the
-        user said yes to on a card, exactly as written, that the level alone does not ask again
-        (K-evrim's measure, for its run) - what asks at every level still does; a yes on this
-        one's card is added to it. `judgement`: what the check of the user's words said of it
-        (K-yargic, `AgentRunner._judged`) - not kept as a run where it is asked all the same; one
-        it refused (`_refuses`) goes on record ended, "refused", and is neither asked nor run.
-        `disposable`: what of it KOLONİ found disposable, {"what", "allowed"} (coordination §4):
-        `allowed` lifts the level's own ask only (`_free`), and its card offers "Allow such
-        deletes in every project" where it is asked. `env`: what its environment gets besides
-        (KOLONİ's own test runs: their processes, S6) - never an agent's command. `park` (☾ Away):
-        one asked is parked, not waited on - what it returns, the model is told. `held_into` (☾
-        Away's morning): the secrets held back go into it by name, not into the result (F411 P4)."""
+        """Returns the tool call's final status and the result text for the model. `ask` is False
+        where the command has its leave already (a skill's script the user lets run, the user's own
+        Run): it runs, whatever the conversation says. `ws` is where it runs: the project folder, or
+        the agent's working copy. `where`: asked once the command may run, for where it then runs -
+        an agent's working copy is made by its first command, and not for one that is refused.
+        `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that is
+        because web is off (`web_off_reason`): no rule is offered. `once`: commands the user said
+        yes to on a card, exactly as written, that the level alone does not ask again - what
+        asks at every level still does; a yes on this one's card is added to it.
+        `judgement`: what the check of the user's words said of it (`AgentRunner._judged`) - not
+        kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
+        ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
+        disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
+        card offers "Allow such deletes in every project" where it is asked. `env`: what its
+        environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
+        command. `park` (☾ Away): one asked is parked, not waited on - what it returns, the model is
+        told. `held_into` (☾ Away's morning): the secrets held back go into it by name, not into the
+        result."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -962,7 +963,7 @@ class CommandRunner:
         call_id: str | None = None,
     ) -> tuple[str, str]:
         """How a command ended, for the model: the tool call's status and its result - where
-        that is cut, with the id that gives the whole of it (K-gecmis-zengin).
+        that is cut, with the id that gives the whole of it.
         shortcut: not a server's (`_first_words`): it goes on printing; pass its id there if
         an agent is seen to need a server's whole output."""
         shown = for_model(output, call_id)
@@ -1137,9 +1138,8 @@ class CommandRunner:
 
     async def stop_own(self, command: Command, agent_id: str) -> str:
         """stop_command: a command that keeps running (`server`), stopped with what it started -
-        only one `agent_id` started itself (its card was its) - and waited for until it is on
-        record ended, so that it can be started again at once (its port free, MAX_SERVING not
-        reached)."""
+        only one `agent_id` started itself (its card was its) - and waited for until it is on record
+        ended, so that it can be started again at once (its port free, MAX_SERVING not reached)."""
         command_id = command.id
         if command.agent_id != agent_id:
             raise ToolError(NOT_YOURS.format(id=command_id))
@@ -1288,11 +1288,9 @@ class CommandRunner:
         return [kill for kill, at in self._ending.items() if at == root]
 
     async def _end(self, running, kill: bool, root: Path) -> bool:
-        """Kill (if asked) and release a command; returns whether Stop arrived meanwhile.
-
-        Bounded and shielded: a kill that hangs, fails or is interrupted never keeps
-        the caller from recording how the command ended. `root`: where it ran.
-        """
+        """Kill (if asked) and release a command; returns whether Stop arrived meanwhile. Bounded
+        and shielded: a kill that hangs, fails or is interrupted never keeps the caller from
+        recording how the command ended. `root`: where it ran."""
 
         async def end() -> None:
             if kill:
@@ -1318,11 +1316,10 @@ class CommandRunner:
     def close_open(
         self, run_id: str, cid: str, agent_id: str | None = None, calls: list[str] | None = None
     ) -> None:
-        """Settle whatever a run (or one of its agents, or these of its tool calls) leaves
-        behind: a command nobody decided on is rejected, one the user said yes to that never
-        started - its agent never got its place, or its start never came back - is
-        interrupted ("rejected" is the user's own no), and one still marked running (its task
-        was cut short) is killed."""
+        """Settle whatever a run (or one of its agents, or these of its tool calls) leaves behind: a
+        command nobody decided on is rejected, one the user said yes to that never started - its
+        agent never got its place, or its start never came back - is interrupted ("rejected" is the
+        user's own no), and one still marked running (its task was cut short) is killed."""
         with self._factory() as session:
             query = select(Command).where(
                 Command.run_id == run_id,
@@ -1394,6 +1391,7 @@ class CommandRunner:
         return True
 
     def _add_rule(self, cid: str, prefix: str) -> None:
+        """Add `prefix` to a chat's "Always run" rules in its folder, once; send the rules out."""
         if not prefix:
             return
         with self._factory() as session:
@@ -1406,6 +1404,7 @@ class CommandRunner:
         self.emit_rules(cid)
 
     def emit_rules(self, cid: str) -> None:
+        """Send the page a chat's "Always run" rules as they hold (`rules_here`), oldest first."""
         with self._factory() as session:
             rules = session.scalars(
                 rules_here(session.get_one(Conversation, cid)).order_by(AllowedCommand.created_at)
@@ -1465,6 +1464,7 @@ class CommandRunner:
     def _finish(
         self, cid: str, command_id: str, status: str, code: int | None, truncated: bool
     ) -> str:
+        """Record how a command ended, with its output (no longer live); returns that output."""
         output = self._live.pop(command_id, (cid, ""))[1]
         self._set(
             cid,

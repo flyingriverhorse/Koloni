@@ -1,5 +1,5 @@
-"""Coordination §4: what the checks of a disposable delete ask of the project's git
-(`app.disposable`), beside the `app.git` package, asking as it asks."""
+"""What the checks of a disposable delete (`app.shell.disposable`) ask of the project's git,
+beside the `app.git` package and asking as it asks."""
 
 import os
 from pathlib import Path
