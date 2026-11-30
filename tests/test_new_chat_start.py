@@ -11,7 +11,10 @@ from app.db.models import Conversation
 from app.db.settings_models import AppSettings
 from app.shapes.schemas_settings import AppSettingsPatch
 from tests.conftest import set_settings
+from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN, OWN
+from tests.test_agent_commands import cmd
+from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 
 # Where a request is from, and the level a new chat starts at with Settings at Full auto (or 403):
@@ -296,6 +299,33 @@ def test_a_chat_asked_for_from_elsewhere_stays_at_ask_moved_or_raised(client, pr
     raised = client.patch(url, json={"permission_mode": "full_auto"}, headers=NO_ORIGIN)
     assert raised.status_code == 403
     assert client.get(url).json()["conversation"]["permission_mode"] == "ask"
+
+
+def test_a_chat_from_no_page_is_at_ask_so_a_message_from_no_page_gets_a_card(
+    make_client, project_dir
+):
+    """The two rules meet: a chat the page starts at Settings' Full auto takes no message from no
+    page (403, 0.1.11); one started from no page is at Ask, so it does - and its command waits on
+    a card, never run unasked."""
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    client, model = make_client([cmd()], executor=executor)
+    pid = _project(client, project_dir)
+    set_settings(client, new_chat_mode="full_auto")
+    own = _made(client, "chats", pid, OWN).json()
+    assert own["permission_mode"] == "full_auto"
+    sent = client.post(
+        f"/api/conversations/{own['id']}/messages", json={"content": "go"}, headers=NO_ORIGIN
+    )
+    assert sent.status_code == 403, sent.text
+    assert model.calls == []
+    elsewhere = _made(client, "chats", pid, NO_ORIGIN).json()
+    assert elsewhere["permission_mode"] == "ask"
+    url = f"/api/conversations/{elsewhere['id']}/messages"
+    sent = client.post(url, json={"content": "run the tests"}, headers=NO_ORIGIN)
+    assert sent.status_code == 201, sent.text
+    snap = wait_status(client, elsewhere["id"], "waiting_approval")
+    assert [c["status"] for c in snap["commands"]] == ["proposed"], snap["commands"]
+    assert executor.started == []
 
 
 def test_a_model_that_cannot_be_used_is_no_choice(client, project_dir):

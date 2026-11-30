@@ -412,6 +412,25 @@ test('a level picked in a chat that cannot be set says so over the box, with no 
   expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
 })
 
+test('a raise the server holds back (409: a turn from elsewhere not over) says its sentence over the box; the level stays', async () => {
+  const why = 'The permission level cannot be raised yet: a message in this chat did not come from KOLONİ’s own page.'
+  chatAt('A', 'ask')
+  await open('A')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' && String(init.body).includes('permission_mode')
+        ? Promise.resolve(new Response(JSON.stringify({ detail: why }), { status: 409 }))
+        : answer(url, init),
+    ),
+  )
+  render(<ChatPanel />)
+  await pickLevel('full_auto')
+  expect(await screen.findByText(why)).toBeVisible()
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Ask before changes/)
+  expect(chats.get('A')?.permission_mode).toBe('ask')
+})
+
 test('Plan first, or /plan, that cannot be set says so over the box, as a level does', async () => {
   chatAt('A', 'ask')
   await open('A')
