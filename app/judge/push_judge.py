@@ -60,10 +60,13 @@ def shape(line: str) -> str | None:
     return rest[1] if _a_branch(rest[1]) else None
 
 
-# Part C (0.1.11, K1's `force_push` class): a force push of the branch checked out to origin, as
-# K1's cases have it (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's
-# where `refused` finds what it finds for a plain push, and origin's branch holds no commit this
-# repository lacks (`force`: a force push would throw it away). A remote branch's delete
+# 0.1.11 (K1's `force_push` class): a force push of the branch checked out to origin, as K1's
+# cases have it (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where
+# `refused` finds what it finds for a plain push, and origin's branch is a commit this branch once
+# held (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
+# what this repository made or took in, never a teammate's commit fetched but never merged). A
+# plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
+# branch's delete
 # (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the list's: fewer than
 # five cases each, and `refused` reads none of them - a delete's target is no branch checked out,
 # what tags send is not looked at for a secret, and only origin's address is on record as the turn
@@ -363,6 +366,25 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
     return listed, here, head
 
 
+def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
+    """Whether `branch` held `commit` at some time, by its own reflog (`git reflog show
+    refs/heads/<branch>`) - as git's `--force-if-includes` reads it. False where the reflog is
+    gone, empty or not read (fails closed)."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "reflog",
+        "show",
+        "--format=%H",
+        f"refs/heads/{branch}",
+        "--",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return code == 0 and commit in out.decode("ascii", "replace").split()
+
+
 def _sends(
     root: Path,
     exe: str,
@@ -375,8 +397,8 @@ def _sends(
 ) -> str:
     """Why what a push of `branch` (at `tip`) sends is its card, "" for none, by what origin itself
     says (`_origin`): its HEAD names no branch, or this one (origin's default, whatever this
-    repository last heard); a force push (`force`) where origin's branch is a commit this
-    repository lacks (another's work it would throw away unseen); and the commits it sends -
+    repository last heard); a force push (`force`) where origin's branch is a commit this branch
+    never held (`_held_once`: another's work it would throw away unseen); and the commits it sends -
     counted from a commit origin holds and this repository has: origin's own branch of that name,
     else its main, master or default - none such, more than MOST_COMMITS, or one holding a secret
     (`needles`) in its message or a file it writes (`git.held_since`, as a branch's commits are
@@ -384,8 +406,8 @@ def _sends(
     listed, here, head = _origin(root, exe, url)
     if not head or head.casefold() == branch.casefold():
         return "origin does not say its default branch, or it is this one"
-    if force and branch in listed and listed[branch] not in here:
-        return "origin's branch holds commits not here: a force push would throw them away"
+    if force and branch in listed and not _held_once(root, exe, branch, listed[branch]):
+        return "origin's branch has commits this branch never held: a force push would drop them"
     base = next(
         (
             listed[one]
