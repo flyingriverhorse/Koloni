@@ -60,8 +60,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
    UI designer, Security reviewer, …) and your own; teams with stages; recipes you draw.
 4. **Take it in.** Before an answer ends a turn that changed code, KOLONİ tests the work itself and
    says under it what was checked. A sub-agent's changes come back as a card with the diff; the tests it
-   wrote run in its copy first - by themselves at Full auto or with your own test command, else when
-   you click Run the test. Take in, discard, or ask for changes. At Auto-edit and Full auto, clean work lands by
+   wrote run in its copy first, before the card - with your own test command at every level, and with
+   one the Orchestrator named on its own card below Full auto. Take in, discard, or ask for changes. At Auto-edit and Full auto, clean work lands by
    itself; a git branch merges by itself only at Full auto.
 
 ## What is in the box

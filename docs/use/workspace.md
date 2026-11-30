@@ -89,7 +89,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   from the folders above it, and the copy's own as well: the same words, read twice.
 - Copies and worktrees made before 0.1.10 stay where they were made, and are found and decided there.
 
-[![A working copy's life: the copy is made, the agent works in it, a card in Ready for you, Run the test, then Take in, Merge or Open pull request, or Discard; clashes, commits, and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
+[![A working copy's life: the copy is made, the agent works in it, its own tests run before a card in Ready for you, then Take in, Merge or Open pull request, or Discard; clashes, commits, and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
 
 *A working copy's life, from the copy to your project; the "On a branch" lane is [Branches](#branches) below. ([full size](../diagrams/working-copy.svg))*
 
@@ -100,11 +100,14 @@ When a sub-agent finishes, its changes come back on a card: **Take in …'s work
 agent finished, nothing clashes and the tests it wrote passed. See [Permission levels](permissions.md#sub-agents).
 
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
-  side for each, or press **Let an agent resolve the conflicts**.
-- **Run the test** runs, on the copy, the tests the agent wrote or changed - only those, each part's test
-  command from the project map narrowed to them. They are its own code: a command the Orchestrator named
-  runs them by itself only at Full auto, so at Auto-edit the card waits for this click. One that wrote no test has none to
-  run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
+  side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
+  before you choose: **Take in** runs it on what you chose first.
+- **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
+  the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
+  level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
+  while you are away only where it is ordinary work. Where one is held, the card says why ("not run:
+  declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
+  to run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
   test." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you
   looked is shown again, not taken, and the API's Take in may name the files it takes (`files`). Those taken

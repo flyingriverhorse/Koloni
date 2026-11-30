@@ -25,7 +25,7 @@ from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import BEFORE_THE_WORK, CUT_SHORT, MAX_REVIEW_DIFF
 from app.agent.stronger_mixin import _cancelled_outside
 from app.agent.summary import _blocking, _findings, fence
-from app.checked import ci_commands, proof, test_found
+from app.checked import proof, test_found
 from app.checked.proof import Row
 from app.db.models import Agent, Message, now
 from app.db.settings_models import app_settings
@@ -41,7 +41,6 @@ from app.shell.commands import (
 )
 from app.teams.roles import BROWSER, READ, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
-from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -936,29 +935,11 @@ class ReviewMixin:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why=why))
 
     async def _approved_tests(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
-        """The project's approved test commands, (line, folder): the user's part tests on the
-        map (the whole project's too) and the CI lines the user approved while no workflow changed
-        since (`_ci_runs`) - never one the Orchestrator named (slice 3a)."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None:
-                return []
-            parts = dict(project.test_commands or {})
-            approved, root = (project.ci_commands or {}).get("approved"), project.root_path
-        runs = [
-            (line, part.removeprefix(project_map.ROOT).rstrip("/") or ".")
-            for part, line in parts.items()
-            if line
-        ]
-        if approved and approved.get("hash") == await asyncio.to_thread(
-            ci_commands.fingerprint, Path(root)
-        ):
-            runs += [
-                (one["command"], one["cwd"])
-                for one in approved.get("commands") or []
-                if ci_commands.kept(one["command"], Path(root) / one["cwd"])
-            ]
-        return runs
+        """The project's approved test commands, (line, folder): of its one list
+        (`proof.test_runs`, "own"), the user's own - their part tests on the map, and the CI lines
+        they approved beside them - never one the Orchestrator named (slice 3a)."""
+        runs = await asyncio.to_thread(self._test_runs, ctx, None, None, "own")
+        return [(run.command, run.cwd) for run in runs if run.yours]
 
     def _recipe_reviewer(self: "AgentRunner", ctx: Ctx, child: Ctx, role: str) -> None:
         """N4: a recipe step's Reviewer, kept for `_recipe_reviewed`."""

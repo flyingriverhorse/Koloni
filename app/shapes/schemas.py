@@ -20,6 +20,7 @@ from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_away import AwayJobOut, AwayTried
+from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
 from app.teams.roles import CORE
@@ -199,7 +200,7 @@ class ChatTeamOut(Out):
     state: ChatTeamState | None = None
 
 
-class ProjectOut(Out):
+class ProjectOut(RunsNowOut, Out):
     id: str
     name: str
     root_path: str
@@ -226,9 +227,6 @@ class ProjectOut(Out):
     pass_env: str | None
     # Slice 3a: the test command(s) the Orchestrator named, by folder - {"command", "from", "at"}.
     tests_found: dict[str, dict]
-    # K-buyuk-proje: the user's own test command by part of the project map ("./" the root part,
-    # "sub/" another; "" their "no test" there) - run before what the Orchestrator named there.
-    test_commands: dict[str, str]
 
     @computed_field
     @property

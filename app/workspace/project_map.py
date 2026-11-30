@@ -216,11 +216,19 @@ def _quoted(text: str) -> str:
     return json.dumps(text, ensure_ascii=False)  # (as `team.quoted`: the repository's words)
 
 
-def _test_said(part: dict | None) -> str:
-    """A part's test command (with `edited`) as an agent is told it."""
-    if part is None:
-        return "none known"
-    return _quoted(part["test"]) if part["test"] else "none" if part["edited"] else "none known"
+def _runs_in(part: dict | None, runs: list) -> list:
+    """Of the project's one list (`proof.test_runs`: a turn's map has it as "runs", `_map_made`),
+    the runs in `part`'s folder."""
+    folder = (part["path"].removeprefix("./").rstrip("/") or ".") if part else None
+    return [run for run in runs if run.cwd == folder]
+
+
+def _test_said(part: dict | None, runs: list) -> str:
+    """A part's test command (with `edited`) as an agent is told it: what the one list runs in its
+    folder (slice 3b), else the user's "no test" there, or none known."""
+    if here := _runs_in(part, runs):
+        return ", ".join(_quoted(run.command) for run in here)
+    return "none" if part is not None and part["edited"] and not part["test"] else "none known"
 
 
 def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
@@ -242,9 +250,10 @@ def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
 
 
 def brief(found: dict) -> str | None:
-    """The map for a Lead (with `edited`), short; None for a project that is one part at its
-    root, or none. The paths and commands are quoted: they come from the repository, or the user."""
-    parts = found["parts"]
+    """The map for a Lead (with `edited`, and the one list's "runs"), short; None for a project
+    that is one part at its root, or none. The paths and commands are quoted: they come from the
+    repository, or the user."""
+    parts, runs = found["parts"], found.get("runs") or []
     if not parts or [part["path"] for part in parts] == [ROOT]:
         return None
     lines = [
@@ -257,7 +266,7 @@ def brief(found: dict) -> str | None:
         lines.append(
             f"- {_quoted(part['path'])}: {part['language']}, {part['files']}"
             f"{'+' if part['more'] else ''} file{'' if part['files'] == 1 else 's'}, "
-            f"test: {_test_said(part)}, {'has' if part['agents_md'] else 'no'} AGENTS.md"
+            f"test: {_test_said(part, runs)}, {'has' if part['agents_md'] else 'no'} AGENTS.md"
         )
     if found["not_copied"]:
         lines.append(
@@ -324,20 +333,21 @@ def named(found: dict | None, text: str, part: str | None = None) -> str | None:
 
 
 def told(part: str, found: dict | None) -> str:
-    """What an agent working in a part is told of where it works, by the map (with `edited`;
-    None: not made yet). File paths stay from the project root, as for every agent: what it may
-    read and write is judged by them, and nothing of that changes in a part."""
+    """What an agent working in a part is told of where it works, by the map (with `edited` and
+    the one list's "runs"; None: not made yet). File paths stay from the project root, as for every
+    agent: what it may read and write is judged by them, and nothing of that changes in a part."""
     known = next((one for one in (found or {}).get("parts", ()) if one["path"] == part), None)
+    tests = (found or {}).get("runs") or []
     # (git runs unasked only at the root: `commands.reads_here`)
     runs = f'runs in {_quoted(part)} (for git, give cwd ".")'
-    unasked = (
+    unasked = (  # (`own_test`: the user's map command alone - never a CI or a named line)
         " (the user's own: run_command runs it there without a card, as it is)"
-        if known and known["edited"] and known["test"]
+        if any(run.yours and not run.ci for run in _runs_in(known, tests))
         else ""
     )
     return (
         f"You work in the project's part {_quoted(part)}; its test command is "
-        f"{_test_said(known)}, run in that folder{unasked}. Paths in your tools, a "
+        f"{_test_said(known, tests)}, run in that folder{unasked}. Paths in your tools, a "
         f"command's cwd too, are from the project root (as {_quoted(part + 'x.py')}). KOLONİ's "
         f"run_command given no cwd {runs}; a shell of your own starts at the project root: "
         f"go into {_quoted(part)} first."

@@ -20,7 +20,6 @@ interface Props {
   onDecide: (compareId: string, runId: string | null) => Promise<Compare>
   /** The chosen side's card, where files of it clash with the project as it is now. */
   onDecideMerge: (mergeId: string, decision: SpawnDecision, choices?: Choices, shown?: Shown) => Promise<void>
-  onCheckMerge: (mergeId: string, choices: Choices) => Promise<void>
   onCommitMerge: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
 }
 
@@ -61,16 +60,7 @@ const sideMeta = (side: CompareSide) => (
  * it changed in its own copy (with their diffs), its time, tokens and cost. Nothing of either is in
  * the project until you pick one; the other's work is thrown away.
  */
-export function CompareView({
-  compareId,
-  state,
-  providers,
-  onLoad,
-  onDecide,
-  onDecideMerge,
-  onCheckMerge,
-  onCommitMerge,
-}: Props) {
+export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge, onCommitMerge }: Props) {
   const [compare, setCompare] = useState<Compare | null>(null)
   const [busy, setBusy] = useState(false)
   const [undoing, setUndoing] = useState(false)
@@ -158,7 +148,6 @@ export function CompareView({
           merge={left}
           name={short(chosen)}
           onDecide={(decision, choices, shown) => onDecideMerge(left.id, decision, choices, shown)}
-          onCheck={choices => onCheckMerge(left.id, choices)}
           onCommit={(message, hooks) => onCommitMerge(left.id, message, hooks)}
         />
       </>

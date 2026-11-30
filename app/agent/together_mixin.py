@@ -34,9 +34,9 @@ from app.agent.ctx import Ctx, _through_stops
 from app.agent.merge import _as_branch, _kept_as, _kept_branch
 from app.agent.proof_mixin import TESTS_TAIL_CHARS, Proof
 from app.agent.words import AGENT_TERMINAL, TESTS_TAIL_LINES
-from app.checked import checks_now, failures, proof, test_found
-from app.checked.proof import Row, TestRun
-from app.db.models import Agent, Merge, Project
+from app.checked import checks_now, failures, proof
+from app.checked.proof import Row
+from app.db.models import Agent, Merge
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -75,8 +75,8 @@ class TogetherMixin:
     def _together_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether try_changes_together is this agent's now: the Orchestrator of an API model at its
         own work in a project, with commands, not a side of a comparison - while two or more of its
-        turn's agents' work waits for Take in and the project has a test command of its own (its
-        records alone are read: no map is made, no model asked)."""
+        turn's agents' work waits for Take in and the project's one list holds a test run
+        (`proof.test_runs`: no map is made, no model asked)."""
         if not (
             self._background_offered(ctx)
             and ctx.root
@@ -90,8 +90,7 @@ class TogetherMixin:
                 .join(Agent, Agent.id == Merge.agent_id)
                 .where(Merge.run_id == ctx.run_id, Agent.depth > 0, WAITING)
             )
-            project = self._project(session, ctx.cid)
-            return (waiting or 0) >= 2 and project is not None and _has_tests(project)
+        return (waiting or 0) >= 2 and bool(self._test_runs(ctx))
 
     async def _try_together(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """try_changes_together: the named agents' work tried together, and its answer. Refused
@@ -246,7 +245,7 @@ class TogetherMixin:
     async def _together_checks(
         self: "AgentRunner", ctx: Ctx, made: copies.Copy
     ) -> tuple[list[Row], list[tuple[str, str]]]:
-        """The project's own test commands (`_together_runs`) run in the temporary copy, each as
+        """The project's test runs (`proof.test_runs`) run in the temporary copy, each as
         run_checks runs it (`_tests_of`'s way, no run on record standing for it: the work is
         another's): to its own limit, a saved command no Always rule covers on its card below Full
         auto, none while the user is away (`_runs_unasked`) - on a pass of its own (`Proof.place`:
@@ -256,7 +255,8 @@ class TogetherMixin:
         held, rows, failed = Proof(place=made.workspace()), [], []
         self._together_held[ctx.run_id] = held
         try:
-            for run in await self._together_runs(ctx):
+            found = await self._map_made(ctx, ctx.root or "")  # (a kept line's folder, as spelt)
+            for run in await asyncio.to_thread(self._test_runs, ctx, found):
                 how = self._may_run_tests(ctx, run)
                 if held.stopped:
                     row, output = self._unrun(run)
@@ -271,31 +271,3 @@ class TogetherMixin:
         finally:
             self._together_held.pop(ctx.run_id, None)
         return rows, failed
-
-    async def _together_runs(self: "AgentRunner", ctx: Ctx) -> list[TestRun]:
-        """The project's own test commands, as `_runs_found` has them first: the one the user set
-        for each part of the map, else the one kept for that folder (`test_found.saved`) - never the
-        user's own. Not the CI's lines."""
-        found = await self._map_made(ctx, ctx.root or "")
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None:
-                return []
-            saved = test_found.saved(project.tests_found, proof.root_off(project), found)
-            yours = proof.test_runs(project, found)
-        ran = {test_found.folder_key(run.cwd) for run in yours}
-        return yours + [
-            TestRun(one["command"], folder, False)
-            for folder, one in saved.items()
-            if folder not in ran and one.get("command")  # (slice 3a: not a "no tests")
-        ]
-
-
-def _has_tests(project: Project) -> bool:
-    """Whether the project has a test command of its own on record: one the user set on its map,
-    or one kept with it (`test_found.saved`) - not where the user said the whole
-    project has none, nor its "no tests" (slice 3a)."""
-    saved = test_found.saved(project.tests_found, proof.root_off(project))
-    return any((project.test_commands or {}).values()) or any(
-        one.get("command") for one in saved.values()
-    )

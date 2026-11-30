@@ -729,6 +729,6 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
     settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run/),
   ).toBeVisible()
   await expect(settings.getByText(/^Before its work is added/)).toContainText(
-    /with one the Orchestrator named the card waits for your Run the test/,
+    /on its own card below it, and while you are away only where it is ordinary work/,
   )
 })
