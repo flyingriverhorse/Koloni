@@ -3,7 +3,8 @@ KOLONİ hands the fix to the next stronger tier on the Models page (fast, balanc
 the same role on that tier's model, for the same Fix rounds, each tier once a turn, always said.
 What is not this turn's was told apart already (flaky, failing before). The stronger model
 first says what is wrong, read-only, in a line of its own (fix-incomplete, test-wrong,
-approach-wrong), then fixes as that allows. Failing work is never taken in (`_not_taken`).
+approach-wrong), then fixes as that allows. Failing work is never taken in (`_held_back`, said
+in `_not_taken_row`).
 `StrongerMixin` does this; the module's functions read the diagnosis and which files steer the
 tests."""
 

@@ -350,7 +350,9 @@ class ObserveMixin:
     ) -> list[asyncio.Task]:
         """Put on record what `_put_back` took back of an agent's (`taken`), and the `.pth`
         files its install added that were `kept` (at Full auto). Each file taken back is a card
-        that offers to keep what the agent wrote (`_keep_or_not`, which it returns); with `ask`
+        that offers to keep what the agent wrote (`_keep_or_not`, which it returns), up to
+        KEEP_CARDS in one look; past them it stays taken back, refused, and a file whose card is
+        open already gets no other (its answer goes for what was written last). With `ask`
         False, its turn being over, it stays taken back, refused. One that could not be put back
         is said. `by`: who wrote it, where that is not the agent (KOLONİ's own test run)."""
         cards: list[asyncio.Task] = []
@@ -1030,7 +1032,8 @@ class ObserveMixin:
         self: "AgentRunner", ctx, transcript, watch: "_Watch", phase, item
     ) -> None:
         """Record a command the CLI ran with its own tool when it is first seen; once it completes,
-        its output (secrets hidden) and how it ended, and then a look at what it changed."""
+        its output (the environment's secret values hidden) and how it ended, and then a look at
+        what it changed."""
         cid, run_id = ctx.cid, ctx.run_id
         # Without an id a start and its end cannot be told to belong together.
         item_id = str(item.get("id") or f"anonymous-{phase}-{uuid.uuid4().hex}")

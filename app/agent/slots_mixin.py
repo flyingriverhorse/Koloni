@@ -35,8 +35,8 @@ class SlotsMixin:
         self: "AgentRunner", ctx: Ctx, queued: bool = False, shown: bool = True
     ) -> None:
         """Take one of the turn's places for agents at work, waiting for a free one -
-        and then for room in its project and on its provider, where the user has said
-        how many agents may be at work there at once: until there is, it is `queued`,
+        and then for room in KOLONİ (all its chats together) and on its provider, where the
+        user has said how many agents may be at work there at once: until there is, it is `queued`,
         the lead too, and its model is asked nothing. `shown`: False for a place taken
         after the agent's work is over (`_note_what_it_found`): the agent's record says
         how its work ended, and standing in line here does not change that."""
@@ -90,7 +90,7 @@ class SlotsMixin:
 
     def _lend_slot(self: "AgentRunner", ctx: Ctx) -> None:
         """A CLI opener whose sub-agents work while its CLI goes on (`_run_from_cli`): it stays
-        at work on its provider and in its project (`_placed`: the processes that run), but its
+        at work in KOLONİ's count and on its provider (`_placed`: the processes that run), but its
         place among the turn's agents at once (the chat's setting, `_slots`) is theirs - as
         `_handing_over` gave it, without being `waiting`. Taken back when the last of them
         is back, where the turn has a place free (`_take_slot_back`); else at its next `_give`.
@@ -415,10 +415,10 @@ class SlotsMixin:
         """Put the Orchestrator back to work while it answers a word of the user's and writes
         nothing. It waits for no place among the turn's (its agents keep theirs), but for its
         turn, as `_settle` does: one turn of an agent at a time, so an answer it gives an agent
-        meanwhile ends first. It is counted at work in its project and on its provider
-        (`_placed`, lent as `_lend_slot` lends: none of the turn's places is taken), so who
-        comes next waits for it there.
-        shortcut: it does not wait for room in its project or on its provider - a provider let
+        meanwhile ends first. It is counted at work in KOLONİ and on its provider (`_placed`,
+        lent as `_lend_slot` lends: none of the turn's places is taken), so who comes next waits
+        for it there.
+        shortcut: it does not wait for room in KOLONİ or on its provider - a provider let
         work at one at once gets one request more while it answers; it may then go on with its
         own work so too until its next wait, one over the chat's setting as `_lend_slot` says.
         Make it wait there if a local server is seen refusing it."""

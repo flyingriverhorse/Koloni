@@ -1,7 +1,8 @@
 """How agents talk to each other: message_agent and its delivery, into a CLI's turn too.
 `TalkMixin` also holds which agents an agent can reach and which team it works in, the tools an
 agent is offered at each step, the notes and files handed on with a message, report_git,
-command_output and stop_command, and the turn's shared notebook (post_note / read_notes).
+command_output and stop_command, and the turn's shared notebook (post_note; read_notes is
+`AttachmentsMixin`'s).
 """
 
 import asyncio
@@ -193,7 +194,9 @@ class TalkMixin:
         """The schemas of command_output and stop_command, offered beside KOLONİ's run_command
         where `_serving_not` allows them; [] otherwise. They are offered whether or not anything
         keeps running now: the tools are the prompt cache's first part, and a CLI session is
-        given its tools once, before it starts any. A call while nothing runs is refused."""
+        given its tools once, before it starts any. A call is refused where its id is no
+        command of this conversation that keeps running or did; command_output reads one that
+        ended, stop_command refuses it."""
         if "run_command" not in tools or self._serving_not(ctx) is not None:
             return []
         return [COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
@@ -514,8 +517,10 @@ class TalkMixin:
         return False
 
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
-        """The agents this one can message now, each with the kind of turn it would take:
-        "continue" (a finished agent below it works on) or "answer" (read-only)."""
+        """The agents this one can message now, each with how the message reaches it:
+        "continue" (a finished agent below it works on), "answer" (read-only), "note" (one at
+        work is handed it at its next step) or "steer" (written into the turn of a CLI below it
+        that has a door). [] while this agent answers a message."""
         if ctx.answering:
             return []
         with self._factory() as session:
@@ -631,8 +636,8 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, to: str, body: str, reachable
     ) -> tuple[str, str]:
         """A message to a name the sender cannot reach now. An agent of an earlier turn of the
-        topic goes on with it, and its reply is returned; otherwise a ToolError says why not and
-        who can be reached."""
+        topic goes on with it, and its reply is returned; otherwise a ToolError says why not
+        and, but for a lead not at work yet, who can be reached."""
         known = next(
             (
                 c
@@ -725,7 +730,8 @@ class TalkMixin:
         """Write a message of the agent a CLI works for into the CLI's turn while it works (kind
         "steer", through its CLI's door: `_reachable`). It is written as that agent's words,
         `quoted()`, never as the user's, and is on record in the CLI's conversation, with its
-        `files`, once its CLI took it. Its sender is told what came of it: in this result where
+        `files`, once the door wrote it into the CLI's turn, before it may be known whether the
+        CLI took it. Its sender is told what came of it: in this result where
         that is known by now, else once it is (`_message_went`). It is never sent again."""
         said = AGENT_STEERED.format(
             message=self._from(target, "", ctx.agent_id, ctx.name, "above", quoted(body))

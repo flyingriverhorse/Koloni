@@ -90,9 +90,12 @@ class OutsideMixin:
         """A web search, an HTTP request or a notification: refused, asked about or let
         through as the turn stands, then made. Returns the call's status and its text.
 
-        What is never reachable is refused first, before anybody is asked. A search and
-        a request are asked about unless the conversation runs at full auto or has a
-        rule for it; a notification is not - it goes only where the user said.
+        What is never reachable is refused first, before anybody is asked. A request is asked
+        about unless it is a bare GET or HEAD (no body, no header of the agent's own) at Full
+        auto, or a bare GET to a host the conversation has a rule for: a body, a header or
+        another verb is asked at Full auto too. A search is asked about below Full auto unless
+        the conversation has a search rule, and an expert's search below Full auto whatever the
+        rules. A notification is not asked about - it goes only where the user said.
         """
         cid = ctx.cid
         with self._factory() as session:
@@ -348,7 +351,8 @@ class OutsideMixin:
         tools (agy: `_native_work` says so); none in a project that runs its commands in Docker
         (the server would run on this machine, outside the container the user chose); none in a
         turn taken to answer somebody, where an agent only reads; none in a side of a
-        comparison, which changes nothing outside its copy before the user's choice."""
+        comparison, which changes nothing outside its copy before the user's choice; none in a
+        job while the user is away; none in a chat with no project."""
         if (
             not ctx.mcp
             or ctx.answering
@@ -593,7 +597,8 @@ class OutsideMixin:
         is refused by the tool itself, nobody asked. A write of an agent that works in a
         copy (a sub-agent) is asked about every time: the copy has none
         of these folders, and what is written there goes straight in. So is a command of
-        a side of a comparison: before the user's choice nothing of it goes outside its copy."""
+        a side of a comparison: before the user's choice nothing of it goes outside its copy;
+        and a command in a copy of a job while the user is away."""
         # A change - a command too - goes unasked only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
         apart = name in WRITE_TOOLS or (

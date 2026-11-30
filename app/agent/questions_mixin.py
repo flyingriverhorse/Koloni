@@ -171,8 +171,9 @@ class QuestionsMixin:
         call_id: str,
         args: dict,
     ) -> tuple[str, str]:
-        """An agent's own ask_user. The Orchestrator's always waits for the user; the
-        Orchestrator may answer its sub-agents'. The same words and options, answered twice in
+        """An agent's own ask_user. The Orchestrator's waits for the user, but in a job whose
+        night runs, where it decides its own (`OWN`); the Orchestrator may answer its
+        sub-agents'. The same words and options, answered twice in
         the turn, are not asked a third time: the agent is told the answer stands
         (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
         or not."""
@@ -225,8 +226,9 @@ class QuestionsMixin:
         """Put a question to the user and wait, however long, for the answer. `leave`:
         the question is KOLONİ's own - may a tool run - and not the agent's; the record
         says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
-        `kind`: one of `DELEGABLE` where the Lead may answer it while the user is away; None
-        (anything else) waits for the user. `tell`: False where the caller tells the desktop
+        `kind`: what KOLONİ marks the question as; the Orchestrator may answer a kind of
+        `DECIDES` or `FULL_AUTO_CARDS`, when `_decide_after` says; None, or any other, waits for
+        the user. `tell`: False where the caller tells the desktop
         itself (`_users_word`). `call_id` None: a card of the turn's own, under no call.
         `aside` False: asked beside the agent's work, which goes on and keeps its place (its
         model is slow), as `_spawn_word` waits for an opener that went on."""
@@ -468,15 +470,16 @@ class QuestionsMixin:
         decision: "_Decision | None" = None,
     ) -> None:
         """The Orchestrator's one answer, with no tools, to a question asked of the user while
-        they are away (`_lead_may_answer`): the question and its options are data, quoted; what
+        they are away or at Full auto (`_lead_may_answer`): the question and its options are
+        data, quoted; what
         comes back is taken only as one of the options (any one short line where there are none)
         with a reason. Anything else (the chat's choice taken back, no Orchestrator at work, the
         turn's or the night's limit reached, a failure) and the question waits for the user; a
         failure, or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
         An Orchestrator on a CLI is asked by a one-shot run of its own CLI with its tools off
         (`ask_once`: its `talker`, or a session with none of KOLONİ's tools), never in its session
-        at work, and only where the chat's away setting is on, or the project is away: it is a
-        request of the user's plan, and Full auto alone does not say it may be spent.
+        at work, and only where the app's away setting lets it, or this chat is under Go away:
+        it is a request of the user's plan, and Full auto alone does not say it may be spent.
         shortcut: a CLI's one-shot run has the summariser's `earlier.SUMMARISER_SECONDS` (90 s),
         not measured against a CLI's start; give it its own once one is seen to time out.
         A CLI that keeps tools of its own when asked to talk (agy: its reading, search and browser

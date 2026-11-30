@@ -56,7 +56,7 @@ def _answer(said: str) -> str:
 def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
     """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`):
     one of `options` as written there, or - with none - one short line; None for anything else,
-    or with no reason: the question waits for the user. The reason is kept masked (`raw.hidden`), as
+    or with no reason: the question waits for the user. The reason is kept masked (`masked`), as
     the judge's sentence is: Decided for you shows it."""
     try:
         got = json.loads(said[said.find("{") : said.rfind("}") + 1])

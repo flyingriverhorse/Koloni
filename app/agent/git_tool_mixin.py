@@ -1,5 +1,6 @@
 """The Orchestrator's `git` tool: the project's own repository through KOLONİ, one action a call -
-status, stage, unstage, commit, fetch, pull, push, and a pull request's comments.
+status, log, stage, unstage, commit, branch, fetch, pull, push, pull_request, stash, and a pull
+request's comments.
 
 Held as a command is. For each action that changes something KOLONİ writes the command line it
 stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that

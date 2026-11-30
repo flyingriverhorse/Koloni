@@ -7,9 +7,10 @@ decisions) goes on in that worktree (`_as_away_branch`). The morning's push itse
 `push_away_branch`. The same push also goes as the job's turn ends where its Orchestrator asked
 for it with the git tool (`_job_asks`), KOLONİ's judge finds the user's own words ask for it
 (`_words_ask`) and its checks are green (`_push_as_asked`). Never into the project: that is Take
-in's. Three guards: what runs in the worktree pushes nothing (`copies.no_push`); what moved in
-the repository outside the branch is looked at (`away_branch.refs`); and the push is held to what
-was checked."""
+in's. Three guards: git started in the worktree is set so that a push fails (`copies.no_push`;
+no wall: a script of the job's own can still push, see `copies.git_env`); what moved in the
+repository outside the branch is looked at (`away_branch.refs`); and the push is held to what was
+checked."""
 
 import asyncio
 import hashlib
@@ -245,8 +246,8 @@ class AwayBranchMixin:
     async def _away_on_branch(self: "AgentRunner", run_id: str, t: "_LeadTurn", ctx: Ctx) -> None:
         """Start a job's turn on its branch in a worktree, where its Go away found a git
         repository: its earlier try's worktree, kept (`_as_away_branch`), or a new one
-        (`_working_copy`). What runs there pushes nothing (`copies.no_push`), and the
-        repository's refs and git's config go on its record. Where git will not now, the job
+        (`_working_copy`). git started there is set so that a push fails (`copies.no_push`), and
+        the repository's refs and git's config go on its record. Where git will not now, the job
         works in a copy, is told why, and its card says so."""
         with self._factory() as session:
             task = away.job_of(session, ctx.cid)
@@ -322,9 +323,9 @@ class AwayBranchMixin:
         }
 
     def _no_push_if_away(self: "AgentRunner", merge: Merge, copy: copies.Copy) -> None:
-        """Where a kept copy opened again (a morning's Run line) is a job's branch, whatever runs
-        there pushes nothing (`copies.no_push`): after a restart too, which forgot this process's
-        trees."""
+        """Where a kept copy opened again (a morning's Run line) is a job's branch, git started
+        there is set so that a push fails (`copies.no_push`; no wall, see `copies.git_env`):
+        after a restart too, which forgot this process's trees."""
         with self._factory() as session:
             if "away" in (session.get_one(Agent, merge.agent_id).copy or {}):
                 copies.no_push(copy.root)
@@ -358,9 +359,9 @@ class AwayBranchMixin:
     ) -> copies.Copy:
         """`_resume_held`'s kept copy where it is a job's branch and this turn is the job's (its
         second try, its going-on turn): loaded as the branch it is, so its commits go on there,
-        and its record carried to this Orchestrator. What runs there pushes nothing
-        (`copies.no_push`), in any turn. Any other turn (Fix it, a message of the user's) has it
-        as a plain copy: it never merges by itself."""
+        and its record carried to this Orchestrator. git started there is set so that a push
+        fails (`copies.no_push`), in any turn. Any other turn (Fix it, a message of the user's)
+        has it as a plain copy: it never merges by itself."""
         record = session.get_one(Agent, merge.agent_id).copy or {}
         found = _kept_branch(session, merge.agent_id, copy.root.parent)
         if found is None or "away" not in record:
@@ -521,9 +522,10 @@ class AwayBranchMixin:
         is told (`ASKED`). The ask goes on the branch's record (`Agent.copy["away"]["asked"]`:
         "push", or "pull_request" once one was asked for). Nothing is done here, no card made,
         the project's own checkout never read: KOLONİ pushes the job's branch itself as the turn
-        ends (`_push_as_asked`), or the row waits. `ToolError` where the project has no origin,
-        and for any other action in such a job (`JOB_ONLY`: what the tool takes there); None for
-        any other turn in a copy (`IN_A_COPY`)."""
+        ends (`_push_as_asked`), or the row waits. `ToolError` for a push or a pull_request where
+        the project has no origin (`NO_ORIGIN`), and for any other action where it has one
+        (`JOB_ONLY`: what the tool takes there). None for any other action where it has none, and
+        for any other turn in a copy (`IN_A_COPY`)."""
         copy = self._copies.get(ctx.agent_id)
         if ctx.run_id not in self._away_jobs or copy is None or not copy.branch:
             return None
@@ -767,9 +769,10 @@ class AwayBranchMixin:
         secret KOLONİ knows in what goes up, and a second Run where git's config changed, the
         repository moved outside the branch, a place kept out was changed or the user's own work
         may go up (`notes`). Then ONE commit by KOLONİ is pushed to origin (`git.push_one`), and a
-        pull request opened where the project's `finish_way` says so. Its result ("pushed",
-        "pull_request", "rejected"; or "refused" with why, "asks" with notes: nothing pushed) is
-        kept on the branch's record."""
+        pull request opened where the project's `finish_way` says so. Returns its result
+        ("pushed", "pull_request", "rejected"; or "refused" with why, "asks" with notes: nothing
+        pushed). It is kept on the branch's record, but for "asks" and for a refusal before the
+        kept work is opened (taken in, decided or under way)."""
         with self._factory() as session:
             task = session.get(BacklogTask, task_id)
             cid = task.conversation_id if task is not None and task.away_run_id == away_id else None
@@ -925,8 +928,9 @@ class AwayBranchMixin:
         """What a push asks a second Run for: the user's own work that may go up with it
         (`_pr_asks`, first: origin's branches were checked against origin), where a push goes now
         if not where it went as the job began, git's config or hooks changed since then, what
-        moved outside its branch from the job's start to now (looked at again now), a place kept
-        out it changed. `state`: `git_state`'s, now."""
+        moved outside its branch from the job's start to now (looked at again now, or that it
+        cannot be told: `REFS_UNKNOWN`), a place kept out it changed, and a file on the branch
+        named as a secret (`PUSH_NAMED`). `state`: `git_state`'s, now."""
         now = await asyncio.to_thread(away_branch.refs, copy.project)
         with self._factory() as session:
             ours = self._night_branches(session, night, copy)
