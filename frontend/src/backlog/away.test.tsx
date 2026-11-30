@@ -575,6 +575,36 @@ test('the Go away line names every task it sends - only those its Orchestrator a
   useApp.setState({ backlog: null })
 })
 
+test('Go away clicked before To-do was read after its turn sends the task the Orchestrator just added, not an empty night', async () => {
+  // (Under load the line came first: To-do still held none of its tasks, and the night started with nothing.)
+  const sent: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url, 'http://x').pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+      if (path === '/api/conversations/c/away' && init?.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)))
+        return json(card({ conversation_id: 'c', status: 'running' }))
+      }
+      if (path === '/api/projects/p1/backlog') return json([task('t1')])
+      if (path === '/api/projects/p1/stories') return json({ stories: [] })
+      if (path === '/api/projects/p1/away') return json(null)
+      return json(path.endsWith('/drafter') ? {} : [])
+    }),
+  )
+  // (the store's own Go away and To-do read: a test above stubs Go away)
+  const { goAway, loadBacklog } = useApp.getInitialState()
+  useApp.setState({ goAway, loadBacklog, projectId: 'p1', backlog: [] })
+  const offer = card({ id: 'o3', conversation_id: 'c', jobs: [job({ title: 'Task t1', task_id: 't1' })] })
+  render(<AwayOffer conv={convState()} offer={offer} />)
+  const line = screen.getByRole('group', { name: 'Go away now?' })
+  await userEvent.click(within(line).getByRole('button', { name: 'Go away' }))
+  await vi.waitFor(() => expect(sent).toEqual([expect.objectContaining({ task_ids: ['t1'] })]))
+  vi.unstubAllGlobals()
+  useApp.setState({ backlog: null, projectId: null })
+})
+
 test('the summary: its span, done of n, what was decided, what waits with Allow and go on, what it spent; Ready and the canvas', async () => {
   const { answerAsk } = stub()
   const showReady = vi.fn()

@@ -566,9 +566,10 @@ for (const theme of ['light', 'dark'] as const)
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
       // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
       // 0.1.11: one list, no levels - the four that were This project's read here with How agents work and When you’re
-      // asked.)
+      // asked. Its list is the eight sections' names: the line under it, "… has its own page: Project page →", went
+      // with slice 4 - the Project page opens from the folder button, the Chats page and Ctrl+K.)
       const settings = page.locator('.settings-panel')
-      await check(settings.locator('.agents-list'), 10)
+      await check(settings.locator('.agents-list'), 8)
       let pieces = 0
       for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
