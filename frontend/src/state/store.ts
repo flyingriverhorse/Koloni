@@ -1856,8 +1856,12 @@ export const useApp = create<AppStore>()((set, get) => {
       // The level belongs to a conversation: choosing one before the first message starts it. A message waits for it,
       // and where the first failed that chat's next is not sent (`readyToSend`).
       const conv = get().conv
-      const then = () => get().conv && get().setPermissionMode(mode)
       const save = (id: string) => api.patch(`/conversations/${id}`, { permission_mode: mode })
+      // (the chat made, then its level: one promise, which a message waits for whole)
+      const then = () => {
+        const made = get().conv
+        return made && save(made.conversation.id)
+      }
       return levelPicked(conv ? save(conv.conversation.id) : get().newConversation().then(then), !conv)
     },
 

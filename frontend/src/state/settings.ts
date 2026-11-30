@@ -42,14 +42,16 @@ let unset: { chat: string | undefined; why: string } | null = null
 /** A level picked in the box (`store.setPermissionMode`) - `first`: before there was a chat, which it makes. Set, it
  *  holds nothing back; a first one that failed holds back that chat's next message. */
 export async function levelPicked(picked: Promise<unknown>, first: boolean): Promise<void> {
-  setting = picked
-  try {
-    await picked
-    unset = null
-  } catch (err) {
-    if (first) unset = { chat: useApp.getState().conv?.conversation.id, why: errorText(err) }
-    throw err
-  }
+  // (`setting` settles only once `unset` says how it went: a message waiting for it reads that, never the step before)
+  const done = picked.then(
+    () => void (unset = null),
+    (err: unknown) => {
+      if (first) unset = { chat: useApp.getState().conv?.conversation.id, why: errorText(err) }
+      throw err
+    },
+  )
+  setting = done
+  await done
 }
 
 /**
