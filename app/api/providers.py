@@ -31,6 +31,7 @@ from app.llm.providers import (
     CLAUDE_MODELS,
     CLI_COMMANDS,
     CLI_NAMES,
+    DASHED,
     HTTP_KINDS,
     KINDS,
     LIST_DOWN_SECONDS,
@@ -42,6 +43,7 @@ from app.llm.providers import (
     ask_own,
     check_guide,
     check_options,
+    dashed,
     find_provider,
     list_providers,
     looked_down,
@@ -114,11 +116,16 @@ def _text(value: str | None) -> str | None:
     return (value or "").strip() or None
 
 
-def _model(value: str | None) -> str | None:
+DEFAULT_HINT = ": change the default model"
+
+
+def _model(value: str | None, hint: str = "") -> str | None:
     """A model name: any printable text, on one line."""
     name = _text(value)
     if name and not name.isprintable():
         raise HTTPException(422, "a model name cannot contain line breaks or control characters")
+    if dashed(name):
+        raise HTTPException(422, DASHED + hint)
     return name
 
 
@@ -249,15 +256,19 @@ def _options(kind: str, options: dict | None, base_url: str | None) -> dict | No
         raise HTTPException(422, str(exc)) from None
 
 
-def _guide(provider: Provider, note: str | None, models: list | None) -> None:
-    """Set what agents are told about a provider; a 422 says what is wrong with it."""
+def _guide(provider: Provider, note: str | None, models: list | None, old: bool = False) -> None:
+    """Set what agents are told about a provider; a 422 says what is wrong with it. `old`: the
+    models are those already stored, not sent: an old name starting with "-" stays."""
     told = [
         model if isinstance(model, dict) else model.model_dump(exclude_unset=True)
         for model in models or []
     ]
     try:
         provider.note, listed = check_guide(
-            note, told, tiered=provider.kind == "copilot_cli" and not provider.base_url
+            note,
+            told,
+            tiered=provider.kind == "copilot_cli" and not provider.base_url,
+            kept=frozenset(m["name"] for m in provider.models or []) if old else frozenset(),
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
@@ -478,7 +489,7 @@ def create_provider(body: ProviderIn, request: Request, session: Session = Depen
         kind=body.kind,
         base_url=address,
         api_key=_key(body.api_key) if body.kind in SERVED else None,
-        default_model=_model(body.default_model),
+        default_model=_model(body.default_model, DEFAULT_HINT),
         executable=_text(body.executable) if body.kind not in HTTP_KINDS else None,
         mode=_mode(body.kind, body.mode),
         options=_options(body.kind, body.options, address),
@@ -575,7 +586,7 @@ async def patch_provider(
     _rename(session, provider, body)
     _change_server(provider, body)
     if "default_model" in sent:
-        provider.default_model = _model(body.default_model)
+        provider.default_model = _model(body.default_model, DEFAULT_HINT)
     if "executable" in sent and provider.kind not in HTTP_KINDS:
         provider.executable = _text(body.executable)
     if "mode" in sent and body.mode is not None:
@@ -587,6 +598,7 @@ async def patch_provider(
             provider,
             body.note if "note" in sent else provider.note,
             body.models if "models" in sent else provider.models,
+            old="models" not in sent,
         )
     _agents_follow(provider, body)
     if body.only_listed is not None:
@@ -681,6 +693,7 @@ async def provider_models(
         )
     ]
     listed, note, advice = await _own_list(provider, request.app.state.providers)
+    listed = [name for name in listed if not dashed(name)]
     if _offers(provider) is not None:  # (only what its account offers: not the catalogue's)
         known = [name for name in known if name in listed]
     # (Not one the user switched off: nobody may pick it.)
@@ -736,12 +749,18 @@ async def fill_from_catalogue(
     return CatalogueFillOut(models=models, left_out=left_out, note=note)
 
 
+def _kept(saved: list[dict]) -> int:
+    """How many of the saved rows a fill keeps (`catalog.fill` drops an old "-" name): where
+    nothing is to be added, that many rows are the proposal."""
+    return sum(not dashed(row["name"]) for row in saved)
+
+
 async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
     listed, _ = await _listed_by(provider, request.app.state.providers)
     copy = _copy(request)
     key, saved = catalog.catalogue_of(provider.kind, provider.base_url, copy), provider.models or []
     if listed == []:  # (its account's own list, read and empty: nothing is added)
-        return catalog.fill(key, saved, [], copy, provider.name)[0][: len(saved)], 0
+        return catalog.fill(key, saved, [], copy, provider.name)[0][: _kept(saved)], 0
     return catalog.fill(key, saved, listed or [], copy, provider.name)
 
 
@@ -768,7 +787,7 @@ async def fill_all(request: Request, session: Session = Depends(get_session)):
             if p.offers is None:  # its account did not say: GitHub's catalogue is not its own
                 return None
         if p.only_listed:
-            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: len(p.models or [])]
+            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: _kept(p.models or [])]
         return (await _fill(p, request))[0]
 
     async def on_plan(p: Provider) -> bool:  # (asked only where it can change the tick)
@@ -815,7 +834,13 @@ def save_fill_all(body: FillAllIn, session: Session = Depends(get_session)):
     for told in body.providers:
         provider = _provider(session, told.id)
         # (Whether a model is switched off is not the fill's to say: `_guide` keeps it.)
-        models = [model.model_dump(exclude={"enabled", "off_why"}) for model in told.models]
+        # (A stored name starting with "-" that the page sends back is dropped, not refused.)
+        old = {m["name"] for m in provider.models or [] if dashed(m["name"])}
+        models = [
+            model.model_dump(exclude={"enabled", "off_why"})
+            for model in told.models
+            if model.name not in old
+        ]
         if told.for_agents and models and not any(m["agents"] for m in models):
             # Ticked with every model switched off: the tick would do nothing, so they are on.
             models = [{**m, "agents": True} for m in models]
@@ -950,6 +975,7 @@ async def _listed_by(provider: Provider, providers) -> tuple[list[str] | None, s
     if provider.kind == "claude_cli" and not provider.base_url:
         return None, None
     listed, note, advice = await _own_list(provider, providers)
+    listed = [name for name in listed if not dashed(name)]
     if _offers(provider) is not None:
         return listed, None  # its account's own list: read, though it may be empty
     if note and provider.api_key:  # whatever the provider's error said, never the key
@@ -1257,7 +1283,7 @@ def forget_tried(
     """What KOLONİ learned sending a model files (slice 85b), taken away by the user: what
     models.dev or their own mark says counts again, and the next file is tried once more."""
     provider = _provider(session, provider_id)
-    name = catalog.model_key(provider, _model(model))
+    name = catalog.model_key(provider, _text(model))  # (an old name may be forgotten)
     provider.tried_inputs = {
         k: v for k, v in (provider.tried_inputs or {}).items() if k != name
     } or None
