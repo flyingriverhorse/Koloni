@@ -83,7 +83,7 @@ function CheckedRows({ rows, runId, at }: { rows: Row[]; runId: string | null; a
   }
   const item = (one: Shown | Folded, index: number) => {
     if ('row' in one) return <CheckedRow key={index} row={one.row} runId={runId} />
-    const key = `${at}:${'links' in one ? 'links' : one.id}`
+    const key = `${at}:${'links' in one ? `links:${one.links[0].text}` : one.id}`
     return 'links' in one ? (
       <Fold key={index} open={opened.has(key)} onToggle={() => toggle(key)} rows={one.links} runId={runId} passed>
         Links: {one.links.length} files, all found

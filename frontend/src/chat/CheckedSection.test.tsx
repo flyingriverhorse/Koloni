@@ -499,3 +499,20 @@ test('a short section has no summary line; an opened group stays open while the 
   expect(screen.getByRole('button', { name: 'Not checked · 2' })).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('No review: a small change')
 })
+
+test('two runs of green link checks apart are two Links lines, each opened on its own', async () => {
+  const docs = (text: string, state: Row['state'] = 'passed') => row(state, text, { kind: 'docs' })
+  const rows = [
+    docs('a.md: 1 link, all found'),
+    docs('b.md: 2 links, all found'),
+    docs('c.md: link to x.md not found', 'failed'),
+    docs('d.md: 3 links, all found'),
+    docs('e.md: 4 links, all found'),
+  ]
+  render(<CheckedSection message={{ ...checked(rows), id: 'k-links' }} over latest={false} />)
+  const [first, second] = screen.getAllByRole('button', { name: /Links: 2 files, all found/ })
+  await userEvent.click(first)
+  expect([first, second].map(one => one.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('b.md: 2 links, all found')
+  expect(screen.getByRole('region', { name: 'Checked' })).not.toHaveTextContent('d.md')
+})
