@@ -100,7 +100,7 @@ class Counts:
         self._heard: set[tuple[str, str, str]] = set()
         self.idle = 0
         self._step: object = None
-        self._in_step: set[tuple[str, str, str]] = set()
+        self._in_step: dict[tuple[str, str, str], bool] = {}
         self._wrote_to: list[str] = []
         # The commands (their arguments) that failed and have not passed since.
         self._failing: set[str] = set()
@@ -116,18 +116,20 @@ class Counts:
             return True
         return False
 
-    def heard(self, tool: str, arguments: str, said: str, step: object = None) -> None:
+    def heard(self, tool: str, arguments: str, said: str, step: object = None) -> bool:
         """A call's result: one that repeats a call and its result since something moved adds
         to `idle`; a call already heard in this `step` leaves it as it is; any other sets it back
-        to 0."""
+        to 0. Whether it was new - not heard since something moved; one heard in this `step`
+        already says what its first said."""
         key = (tool, _canonical(arguments), same_error(said))
         if step != self._step:
-            self._step, self._in_step = step, set()
+            self._step, self._in_step = step, {}
         if step is not None and key in self._in_step:
-            return
-        self._in_step.add(key)
-        self.idle = self.idle + 1 if key in self._heard else 0
+            return self._in_step[key]
+        new = self._in_step[key] = key not in self._heard
+        self.idle = 0 if new else self.idle + 1
         self._heard.add(key)
+        return new
 
     def moved(self) -> None:
         """Something moved: every call is new again."""

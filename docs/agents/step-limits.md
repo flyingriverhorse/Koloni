@@ -54,7 +54,9 @@ the project, so it has none. What stops it:
   it) - no file of the turn changed, no agent finished its work, no failing command passed. Each of
   those starts the minutes again, so honest work runs as long as it needs. They do not run out while
   a card waits for you, a command or a model step of the turn is under way, or an agent below the
-  Orchestrator is at work;
+  Orchestrator is at work - a call of its that brings something new; one that repeats a call it
+  made, with the result it had, is no work, so an agent going round in circles does not keep the
+  turn alive;
 - a last resort: a To-do task's turn and a job while you're away end after **An unattended turn runs
   at most (hours)** (8 unless you change it; empty: no limit), however they go. A night's stop time
   holds as before;
@@ -76,8 +78,8 @@ KOLONİ watches the Orchestrator's tool calls. It stops it when:
 - 10 calls in a row each repeat a call it had made, with the same result, since something last
   moved.
 
-Something moves when a file of the turn changes, it opens an agent, or it sends a message to one it
-had not written to among its last three. A command that succeeds is judged by what it said, like any
+Something moves when it changes a file itself (another agent's change starts none of its counts
+again), it opens an agent, or it sends a message to one it had not written to among its last three. A command that succeeds is judged by what it said, like any
 call. A call with other arguments, or one that gets a new result (a team's report), is new; the same
 call made several times in one step counts once. From the third repeat on, the Orchestrator is told what is repeating.
 

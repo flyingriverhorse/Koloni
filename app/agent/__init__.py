@@ -6172,12 +6172,12 @@ class AgentRunner(
         )
         name, arguments = request.name, request.arguments
         with self._factory() as session:
-            # The turn's changes as they stand on record - anybody's: its own, a
-            # sub-agent's in a copy, a copy taken in.
+            # Its own changes on record, in a copy or taken in - never a sibling's (0.1.11).
             stamp = tuple(
                 session.execute(
                     select(func.count(), func.max(FileChange.decided_at)).where(
                         FileChange.run_id == ctx.run_id,
+                        FileChange.agent_id == ctx.agent_id,
                         FileChange.status.in_(("applied", "in_copy")),
                     )
                 ).one()
@@ -6236,9 +6236,8 @@ class AgentRunner(
         one not written to of late, a move), and what of it is real progress in a turn nobody
         watches (`_progress`)."""
         name, arguments = request.name, request.arguments
-        if ctx.depth and not ctx.answering:  # (B-413: alive for `_progress_due`)
-            self._worked_below[ctx.run_id] = now()
-        counts.heard(name, arguments, output, step)
+        if counts.heard(name, arguments, output, step) and ctx.depth and not ctx.answering:
+            self._worked_below[ctx.run_id] = now()  # (B-413: a new call: `_progress_due`)
         if name == "run_command" and succeeded and counts.passed(arguments, failed):
             self._progress(ctx.run_id)  # (a command that failed passed)
         if name == "spawn_agent" and succeeded:
