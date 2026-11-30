@@ -18,6 +18,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import not_the_users, text
 
 NO_PAGE = [NO_ORIGIN, {"Origin": ""}]
@@ -38,6 +39,12 @@ def post(client, cid, content, headers):
     return client.post(
         f"/api/conversations/{cid}/messages", json={"content": content}, headers=headers
     )
+
+
+def over(client, run_id):
+    """Its task in the runner done too - its row may say it is over first, and the raise waits
+    for both (`_no_page_turn_open`)."""
+    until(lambda: not client.app.state.runner.is_active(run_id))
 
 
 def raise_to(client, cid, level="full_auto"):
@@ -147,6 +154,7 @@ def test_a_message_from_no_page_queued_at_ask_holds_the_level_until_its_turn_is_
     assert [c["status"] for c in snap["commands"]] == ["proposed"] and executor.started == []
     assert client.post(f"/api/runs/{queued.json()['run']['id']}/cancel").status_code == 202
     wait_run(client, cid, queued.json()["run"]["id"])
+    over(client, queued.json()["run"]["id"])
     assert raise_to(client, cid).status_code == 200  # (its turn is over)
 
 
@@ -160,6 +168,7 @@ def test_a_message_from_no_page_at_work_holds_the_level_until_its_turn_is_over(
     assert raise_to(client, cid, "auto_edit").status_code == 409
     gate.release()
     wait_run(client, cid, run_id)
+    over(client, run_id)
     assert raise_to(client, cid, "auto_edit").status_code == 200
 
 
@@ -205,6 +214,7 @@ def test_a_turn_from_no_page_holds_the_level_while_its_task_in_the_runner_is_not
     cid = chat_at(client, project_dir, "ask")
     run_id = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]
     wait_run(client, cid, run_id)
+    over(client, run_id)  # (its own task gone: the one planted below is not taken off by it)
     runner = client.app.state.runner
 
     async def ending():
@@ -253,6 +263,7 @@ def test_a_raise_reads_only_its_own_chats_marks_and_drops_those_of_ended_turns(
     cid = chat_at(client, project_dir, "ask")
     ended = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]
     wait_run(client, cid, ended)
+    over(client, ended)
     marks = client.app.state.from_no_page
     others = {f"{n:032x}": "another chat" for n in range(40_000)}
     marks.update(others)
@@ -304,6 +315,7 @@ def test_the_work_of_a_plan_from_no_page_holds_the_level_as_its_turn_did(
     asks_at_ask(client, cid, executor, gate)
     assert client.post(f"/api/runs/{work}/cancel").status_code == 202
     wait_run(client, cid, work)
+    over(client, work)
     assert raise_to(client, cid).status_code == 200  # (its work is over)
 
 
