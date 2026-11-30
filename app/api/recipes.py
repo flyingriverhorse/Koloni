@@ -1,4 +1,4 @@
-"""Recipes (slice 84a): KOLONİ's own, the three ready ones among them, and a folder's own in its
+"""Recipes: KOLONİ's own, the three ready ones among them, and a folder's own in its
 `.koloni/recipes/`. Each is saved only when it can run (`app.recipes.problems`), only from the
 app's own page; a ready one is copied, never changed. "Or write it" asks a balanced model (else
 the Lead's) once for a draft and saves nothing."""
@@ -60,6 +60,7 @@ def agents_of(graph: RecipeGraph) -> RecipeAgents | None:
 
 
 def _out(recipe: Recipe) -> RecipeOut:
+    """A saved recipe as the page is told of it."""
     graph = RecipeGraph.model_validate(recipe.graph)
     return RecipeOut(
         id=recipe.id, name=recipe.name, ready=recipe.ready, graph=graph, agents=agents_of(graph)
@@ -88,6 +89,7 @@ def _checked(session: Session, body: RecipeIn, request: Request) -> dict:
 
 
 def _recipe(session: Session, recipe_id: str) -> Recipe:
+    """The saved recipe row to change, or 404; 409 for a ready one: save a copy to change it."""
     recipe = session.get(Recipe, recipe_id)
     if recipe is None:
         raise HTTPException(404, "recipe not found")
@@ -97,12 +99,14 @@ def _recipe(session: Session, recipe_id: str) -> Recipe:
 
 
 def _free(session: Session, name: str, recipe: Recipe | None = None) -> None:
+    """409 where another recipe already has this name, compared case-insensitively."""
     other = session.scalar(select(Recipe).where(func.lower(Recipe.name) == name.lower()))
     if other is not None and other is not recipe:
         raise HTTPException(409, f"there is already a recipe named {other.name}")
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -122,7 +126,7 @@ NOT_RUNNING = "There is no model to ask: {names} {are} not running. {fix}"
 def chat_of(
     session: Session, conversation_id: str | None, project_id: str | None = None
 ) -> Conversation | None:
-    """The chat the page is open on (k-tarif-model): its Orchestrator's model is asked - the one
+    """The chat the page is open on: its Orchestrator's model is asked - the one
     its model picker chose. None - none given, gone, or not of the page's project: as before."""
     chat = session.get(Conversation, conversation_id) if conversation_id else None
     return chat if chat is not None and project_id in (None, chat.project_id) else None
@@ -161,9 +165,10 @@ def askers(
     KOLONİ's other small requests go (`askable`: not one whose provider looked down when last
     read - a local model server not running -), then the other tiers' (fast, balanced,
     strongest); then the Lead's own in the chat the page is on (`writer`: that chat's model
-    picker - k-tarif-model: the user's chats ran on another provider than the app's default,
-    whose server was not running); then the model the newest chat ran on. Never a CLI that keeps
-    its tools, nor one past its provider's limit. None: why nobody is asked."""
+    picker, so a chat that runs on another provider than the app's default is asked on that
+    one, even where the default's server is not running); then the model the newest chat ran on.
+    Never a CLI that keeps its tools, nor one past its provider's limit. None: why nobody is
+    asked."""
     try:
         would = would_run(session, find_role(session, LEAD), conversation)
     except ModelUnavailable:
@@ -209,7 +214,7 @@ def askers(
 def _talks(session: Session, providers, provider: Provider, model: str | None) -> bool:
     """`askable`'s rule for a model asked outside a tier: a CLI at work with its own tools speaks
     with them off - one that still has them then is passed over; and one that may not run at all
-    (`Refused`: switched off, or a kind no longer run - a Qoder of before 0.1.8) talks not."""
+    (`Refused`: switched off, or a kind no longer run) talks not."""
     client = providers.client(provider, model)
     if isinstance(client, RefusedClient):
         return False
@@ -324,7 +329,8 @@ def list_recipes(
     conversation_id: str | None = None,
     session: Session = Depends(get_session),
 ):
-    """KOLONİ's own, the ready ones first; with a project, its folder's own after them."""
+    """KOLONİ's own, the ready ones first; with a project, its folder's own after them. Also
+    whom "Or write it" asks (`writer`) and the recipes that could not be read (`broken`)."""
     kept = session.scalars(
         select(Recipe).order_by(
             Recipe.ready.desc(), Recipe.created_at, literal_column("recipes.rowid")
@@ -361,6 +367,7 @@ def list_recipes(
 
 @router.post("/api/recipes", response_model=RecipeOut, status_code=201, dependencies=OWN)
 def create_recipe(body: RecipeIn, request: Request, session: Session = Depends(get_session)):
+    """Save a recipe, once it can run (422 says where it cannot); 409 for a name already taken."""
     _free(session, body.name)
     recipe = Recipe(name=body.name, graph=_checked(session, body, request))
     session.add(recipe)
@@ -372,6 +379,7 @@ def create_recipe(body: RecipeIn, request: Request, session: Session = Depends(g
 def change_recipe(
     recipe_id: str, body: RecipeIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Change a saved recipe; 409 for a ready one (save a copy) or a name already taken."""
     recipe = _recipe(session, recipe_id)
     _free(session, body.name, recipe)
     graph = _checked(session, body, request)
@@ -382,6 +390,7 @@ def change_recipe(
 
 @router.delete("/api/recipes/{recipe_id}", status_code=204, dependencies=OWN)
 def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
+    """Delete a saved recipe; no team or chat keeps it as its recipe."""
     recipe = _recipe(session, recipe_id)
     # (As the foreign key would: said here too, whatever the connection's settings.)
     session.execute(
@@ -398,6 +407,7 @@ def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
 
 
 def _in_folder(project: Project, file: str, body: RecipeIn | None) -> None:
+    """Write (or, with None, delete) the folder's recipe file; its refusal is the HTTP error."""
     try:
         recipes.write_file(project.root_path, file, body)
     except Refused as refused:
@@ -405,6 +415,7 @@ def _in_folder(project: Project, file: str, body: RecipeIn | None) -> None:
 
 
 def _folder_out(project: Project, file: str, body: RecipeIn) -> RecipeOut:
+    """A folder's recipe as the page is told of it."""
     return RecipeOut(
         id=file,
         name=body.name,
@@ -419,6 +430,7 @@ def _folder_out(project: Project, file: str, body: RecipeIn) -> RecipeOut:
 def _there(project: Project, file: str) -> bool:
     # (A broken one's too: never written over by another recipe. `file` is letters, digits
     # and dashes alone, `File`.)
+    """Whether the folder has a recipe file by this name (a broken one too)."""
     return (FsPath(project.root_path) / recipes.FOLDER / f"{file}.json").exists()
 
 
@@ -477,6 +489,7 @@ def change_folder_recipe(
 def delete_folder_recipe(
     project_id: str, file: str = File, session: Session = Depends(get_session)
 ):
+    """Delete a recipe kept in the folder; 404 if it is not there."""
     project = _project(session, project_id)
     if not _there(project, file):
         raise HTTPException(404, "recipe not found")
@@ -495,7 +508,7 @@ async def draft_recipe(
     it.
     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
-    counts toward that provider's limits and KOLONİ's budget (K-56)."""
+    counts toward that provider's limits and KOLONİ's budget."""
     # The first balanced model: a recipe's graph is more than a line of words (B-69: it was
     # drawn by the strongest model) - the next where one does not answer, then the Lead's.
     can = askers(

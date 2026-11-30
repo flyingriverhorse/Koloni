@@ -1,3 +1,7 @@
+"""Routes for a run (a turn): Stop, the user's approval of CI commands, Stop this check and Put
+back, sending a message again, writing on the turn's notebook, approving or rejecting its plan,
+Fix it on held work, and what it spent."""
+
 import asyncio
 from pathlib import Path
 
@@ -32,6 +36,7 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 @router.post("/{run_id}/cancel", status_code=202, dependencies=[Depends(require_origin)])
 async def cancel_run(run_id: str, request: Request, session: Session = Depends(get_session)):
+    """Stop a turn that has not ended; 409 where it has already finished."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
@@ -43,7 +48,7 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 
 @router.post("/{run_id}/ci/approve", dependencies=[Depends(require_own_origin)])
 def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_session)):
-    """S8 (decision 3) "Run these": the CI lines this turn's row showed are approved - exactly
+    """ "Run these": the CI lines this turn's row showed are approved - exactly
     those, the user's own approval from the app's page; the end check runs them from the next
     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
     on this turn's row, be the project's offer still, and its workflow files be as they are now -
@@ -80,7 +85,7 @@ def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_se
 
 @router.post("/{run_id}/check/stop", dependencies=[Depends(require_own_origin)])
 async def stop_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """ "Stop this check" (kanıtlı bitiş S6): the turn's test run that runs now - its related
+    """ "Stop this check": the turn's test run that runs now - its related
     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
     finished stays. The user's, from the app's own page, at every level."""
     if session.get(Run, run_id) is None:
@@ -92,7 +97,7 @@ async def stop_check(run_id: str, request: Request, session: Session = Depends(g
 
 @router.post("/{run_id}/check/put-back", dependencies=[Depends(require_own_origin)])
 async def put_back_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """CL-329 Put back: the files that changed while KOLONİ's own run of this turn went on, as
+    """Put back: the files that changed while KOLONİ's own run of this turn went on, as
     they were when it started - each only where it is still as the run left it (the user's
     click; KOLONİ never puts one back by itself). What was put back, and what not with why."""
     if session.get(Run, run_id) is None:
@@ -206,6 +211,7 @@ APPROVED = "Go ahead: carry out the approved plan below.\n\nThe approved plan:\n
 
 
 def _proposed(session: Session, run_id: str) -> Run:
+    """The turn whose plan waits for a decision, or 404 / 409."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
@@ -260,7 +266,7 @@ async def approve_plan(
 async def fix_held(
     run_id: str, body: HeldFixIn, request: Request, session: Session = Depends(get_session)
 ):
-    """S11 (decision 18) Fix it on a "Not taken in" row: the user's answer to its question starts
+    """Fix it on a "Not taken in" row: the user's answer to its question starts
     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
     decided since - Take in anyway, then Fix it)."""
     run = session.get(Run, run_id)
@@ -327,7 +333,7 @@ async def reject_plan(
 
 @router.get("/{run_id}/spent", response_model=RunSpentOut)
 def run_spent(run_id: str, session: Session = Depends(get_session)):
-    """Task 6: what the turn cost so far, for the line over its chat (`usage.spend`): None where
+    """What the turn cost so far, for the line over its chat (`usage.spend`): None where
     nothing of it is priced - never a made-up zero; at least where a part of it is not."""
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")

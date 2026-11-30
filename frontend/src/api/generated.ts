@@ -2553,7 +2553,10 @@ export interface paths {
          */
         get: operations["list_commands_api_own_commands_get"];
         put?: never;
-        /** Create Command */
+        /**
+         * Create Command
+         * @description Save a command; 422 or 409 where `_check` refuses it.
+         */
         post: operations["create_command_api_own_commands_post"];
         delete?: never;
         options?: never;
@@ -2571,11 +2574,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Command */
+        /**
+         * Delete Command
+         * @description Remove a command.
+         */
         delete: operations["delete_command_api_own_commands__command_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Command */
+        /**
+         * Patch Command
+         * @description Change a command; name, description and template sent as null stay as they are.
+         */
         patch: operations["patch_command_api_own_commands__command_id__patch"];
         trace?: never;
     };
@@ -2701,10 +2710,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Projects */
+        /**
+         * List Projects
+         * @description Every project, oldest first.
+         */
         get: operations["list_projects_api_projects_get"];
         put?: never;
-        /** Create Project */
+        /**
+         * Create Project
+         * @description Open an existing folder as a project, one its agents then work in: the user's to open,
+         *     from the app's own page. 422 for a folder that does not exist, a share or device path, or one
+         *     KOLONİ cannot open; a folder already opened answers 200 with its project.
+         */
         post: operations["create_project_api_projects_post"];
         delete?: never;
         options?: never;
@@ -2719,7 +2736,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Project */
+        /**
+         * Get Project
+         * @description One project; 404 if it is not there.
+         */
         get: operations["get_project_api_projects__project_id__get"];
         put?: never;
         post?: never;
@@ -2728,8 +2748,8 @@ export interface paths {
          * @description KOLONİ's record of the project gone for good, in one transaction: its chats with all
          *     of their turns, its memory, knowledge, To-do, nights and usage. Not
          *     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
-         *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ (K-koloni-alan,
-         *     `copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
+         *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
+         *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
          *     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
          *     app's clock is.
          *     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
@@ -2739,7 +2759,14 @@ export interface paths {
         delete: operations["delete_project_api_projects__project_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Project */
+        /**
+         * Patch Project
+         * @description Change a project's settings - where its commands run (Docker or this machine), the
+         *     command that scores an agent's work, how a team's branch reaches the user's, its secret
+         *     variables, its folders and teams. Every field is the user's to say, from the app's own page: not
+         *     a command's that an agent runs against the app's address. What changed is saved into the
+         *     folder's .koloni/ too. On the event loop, as everything that reaches the runner is.
+         */
         patch: operations["patch_project_api_projects__project_id__patch"];
         trace?: never;
     };
@@ -2752,7 +2779,7 @@ export interface paths {
         };
         /**
          * Project Allowed
-         * @description What runs without asking in each chat of the project (the Project page, 0.1.11): its
+         * @description What runs without asking in each chat of the project (the Project page): its
          *     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
          *     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
          *     The sites, the project's, are `/sites`.
@@ -2932,7 +2959,9 @@ export interface paths {
         };
         /**
          * Project Changes
-         * @description null where the project shows no git: the tab lists KOLONİ's own record then.
+         * @description What git says is changed, for the Changes tab (with `ref`, what that branch changed
+         *     since it left the project's branch). null where the project shows no git: the tab lists
+         *     KOLONİ's own record then.
          */
         get: operations["project_changes_api_projects__project_id__changes_get"];
         put?: never;
@@ -2952,7 +2981,7 @@ export interface paths {
         };
         /**
          * Project Change Diff
-         * @description `side` (0.1.11, Source Control's two lists): what is staged of the file, or what is not
+         * @description One file's diff. `side`: what is staged of the file, or what is not
          *     staged yet; a branch (`ref`) has one side.
          */
         get: operations["project_change_diff_api_projects__project_id__changes_diff_get"];
@@ -3104,7 +3133,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save Diagram Picture */
+        /**
+         * Save Diagram Picture
+         * @description The user's "Save as PNG / SVG" in the Workspace - their own write, no card: the
+         *     picture the viewer drew, beside the diagram, by its name. 404 for a path that is not a
+         *     diagram file; 422 for a picture that is not base64.
+         */
         post: operations["save_diagram_picture_api_projects__project_id__diagram_picture_post"];
         delete?: never;
         options?: never;
@@ -3119,7 +3153,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project File */
+        /**
+         * Project File
+         * @description A file of the project, read only; with `ref`, as that branch has it.
+         */
         get: operations["project_file_api_projects__project_id__file_get"];
         put?: never;
         post?: never;
@@ -3136,7 +3173,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project File History */
+        /**
+         * Project File History
+         * @description The last works KOLONİ has on record of one file, for the line over it in the
+         *     Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said).
+         */
         get: operations["project_file_history_api_projects__project_id__file_history_get"];
         put?: never;
         post?: never;
@@ -3153,7 +3194,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project Files Of */
+        /**
+         * Project Files Of
+         * @description One level of the project's tree for the Files window; with `ref`, a branch's full name
+         *     from the git map, that branch is read from git instead - without switching to it.
+         */
         get: operations["project_files_of_api_projects__project_id__files_get"];
         put?: never;
         post?: never;
@@ -3172,7 +3217,7 @@ export interface paths {
         };
         /**
          * Project Git
-         * @description The project's git for the top bar and its map (slice 70), read with git only: null
+         * @description The project's git for the top bar and its map, read with git only: null
          *     where the project is not a repository's top folder, or git does not answer in time.
          */
         get: operations["project_git_api_projects__project_id__git_get"];
@@ -3509,7 +3554,7 @@ export interface paths {
         put?: never;
         /**
          * Switch Branch
-         * @description K-dallar: the git map's Switch to, or New branch from here - from the app's own page
+         * @description The git map's Switch to, or New branch from here - from the app's own page
          *     only (an agent's request must not move the project under another's work). Not while a
          *     turn of the project runs, a Take in or a kept copy waits, or the working tree holds what
          *     is not committed (409, why in words); a turn that starts meanwhile waits for it
@@ -3553,7 +3598,7 @@ export interface paths {
         put?: never;
         /**
          * Github Issues
-         * @description Item 57, "From a GitHub issue…": the open issues of the project's GitHub repository, read
+         * @description "From a GitHub issue…": the open issues of the project's GitHub repository, read
          *     with the user's own gh - or none, and why (gh not installed or logged in, no GitHub remote).
          *     A POST from the app's own page only: it reads GitHub as the user.
          */
@@ -3617,7 +3662,7 @@ export interface paths {
         put?: never;
         /**
          * Use Koloni
-         * @description The user's yes to the settings the folder's .koloni/settings.json asks for (slice 86c),
+         * @description The user's yes to the settings the folder's .koloni/settings.json asks for,
          *     which may come from another machine: where its commands run is the user's to say. Only
          *     to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
          *     the file since, and what it says now has not been seen.
@@ -3636,7 +3681,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project Map Of */
+        /**
+         * Project Map Of
+         * @description The project's map, in Settings (This folder), with the user's test commands.
+         */
         get: operations["project_map_of_api_projects__project_id__map_get"];
         put?: never;
         post?: never;
@@ -3655,7 +3703,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh Map */
+        /**
+         * Refresh Map
+         * @description The project's map, scanned afresh.
+         */
         post: operations["refresh_map_api_projects__project_id__map_refresh_post"];
         delete?: never;
         options?: never;
@@ -3673,7 +3724,7 @@ export interface paths {
         get?: never;
         /**
          * Set Part Test
-         * @description The user's test command for a part, from the app's own page only: a later slice runs it
+         * @description The user's test command for a part, from the app's own page only: it is to run
          *     without asking at Full auto, so an agent's request must not set it. Empty: no test. A part
          *     the map no longer has may still be changed where the user set one for it.
          */
@@ -3762,7 +3813,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Others Instructions */
+        /**
+         * Others Instructions
+         * @description Said on the Project page (`project_files.others_instructions`). A walk of the folder that
+         *     may take its 2 s, so it runs in a thread.
+         */
         get: operations["others_instructions_api_projects__project_id__others_instructions_get"];
         put?: never;
         post?: never;
@@ -3802,7 +3857,7 @@ export interface paths {
         };
         /**
          * Pull Request Ready
-         * @description D2, for the Project page: whether a finished branch can go as a pull request - null -
+         * @description For the Project page: whether a finished branch can go as a pull request - null -
          *     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push.
          */
         get: operations["pull_request_ready_api_projects__project_id__pull_request_get"];
@@ -3849,7 +3904,10 @@ export interface paths {
          */
         put: operations["change_folder_recipe_api_projects__project_id__recipes__file__put"];
         post?: never;
-        /** Delete Folder Recipe */
+        /**
+         * Delete Folder Recipe
+         * @description Delete a recipe kept in the folder; 404 if it is not there.
+         */
         delete: operations["delete_folder_recipe_api_projects__project_id__recipes__file__delete"];
         options?: never;
         head?: never;
@@ -3883,7 +3941,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shared Files */
+        /**
+         * Shared Files
+         * @description The files in the teams' shared folder, for the canvas.
+         */
         get: operations["shared_files_api_projects__project_id__shared_get"];
         put?: never;
         post?: never;
@@ -3902,7 +3963,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take Shared */
+        /**
+         * Take Shared
+         * @description Take a file of the shared folder into the project (the user's word: from the app's own
+         *     page only); answers with its path.
+         */
         post: operations["take_shared_api_projects__project_id__shared_take_post"];
         delete?: never;
         options?: never;
@@ -3919,7 +3984,7 @@ export interface paths {
         };
         /**
          * Project Sites
-         * @description The sites the project's agents' browsers open (K-tarayici-disari A3), oldest first: read
+         * @description The sites the project's agents' browsers open, oldest first: read
          *     as a chat's rules are, from anywhere; changed only from the app's own page (web_requests).
          */
         get: operations["project_sites_api_projects__project_id__sites_get"];
@@ -3961,10 +4026,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Providers */
+        /**
+         * Get Providers
+         * @description Every provider, in order: the first is what a conversation uses by default.
+         */
         get: operations["get_providers_api_providers_get"];
         put?: never;
-        /** Create Provider */
+        /**
+         * Create Provider
+         * @description Add a provider: the program KOLONİ starts, the server its agents' work and its key go
+         *     to. The user's, from the app's own page, every field. 422 for an unknown kind or anything
+         *     refused; 409 for a name already taken.
+         */
         post: operations["create_provider_api_providers_post"];
         delete?: never;
         options?: never;
@@ -4069,11 +4142,20 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Provider */
+        /**
+         * Delete Provider
+         * @description Delete a provider and everything that pointed at it (conversations, roles); 409 for the
+         *     last provider. Its own sign-in folder goes with it, where it has one.
+         */
         delete: operations["delete_provider_api_providers__provider_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Provider */
+        /**
+         * Patch Provider
+         * @description Change a provider's name, address, key, models, limits, mode, executable or switches.
+         *     The user's, from the app's own page. 422 for anything refused, and for switching on a kind
+         *     KOLONİ no longer runs.
+         */
         patch: operations["patch_provider_api_providers__provider_id__patch"];
         trace?: never;
     };
@@ -4293,7 +4375,7 @@ export interface paths {
         post?: never;
         /**
          * Forget Tried
-         * @description What KOLONİ learned sending a model files (slice 85b), taken away by the user: what
+         * @description What KOLONİ learned sending a model files, taken away by the user: what
          *     models.dev or their own mark says counts again, and the next file is tried once more.
          */
         delete: operations["forget_tried_api_providers__provider_id__tried_inputs_delete"];
@@ -4311,7 +4393,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer */
+        /**
+         * Answer
+         * @description The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
+         *     options as written and nothing else (422); 404 for an unknown question, 422 for an empty answer,
+         *     409 where the question is no longer waiting for an answer.
+         */
         post: operations["answer_api_questions__question_id__answer_post"];
         delete?: never;
         options?: never;
@@ -4349,7 +4436,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ok */
+        /**
+         * Ok
+         * @description The user's OK of what the Lead answered for them: it leaves "Decided for you".
+         */
         post: operations["ok_api_questions__question_id__ok_post"];
         delete?: never;
         options?: never;
@@ -4368,7 +4458,7 @@ export interface paths {
         put?: never;
         /**
          * Typing
-         * @description ☾ Away: the user types this question's answer - the Lead does not decide it for them
+         * @description Away: the user types this question's answer - the Lead does not decide it for them
          *     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing).
          */
         post: operations["typing_api_questions__question_id__typing_post"];
@@ -4387,11 +4477,15 @@ export interface paths {
         };
         /**
          * List Recipes
-         * @description KOLONİ's own, the ready ones first; with a project, its folder's own after them.
+         * @description KOLONİ's own, the ready ones first; with a project, its folder's own after them. Also
+         *     whom "Or write it" asks (`writer`) and the recipes that could not be read (`broken`).
          */
         get: operations["list_recipes_api_recipes_get"];
         put?: never;
-        /** Create Recipe */
+        /**
+         * Create Recipe
+         * @description Save a recipe, once it can run (422 says where it cannot); 409 for a name already taken.
+         */
         post: operations["create_recipe_api_recipes_post"];
         delete?: never;
         options?: never;
@@ -4415,7 +4509,7 @@ export interface paths {
          *     it.
          *     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
          *     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
-         *     counts toward that provider's limits and KOLONİ's budget (K-56).
+         *     counts toward that provider's limits and KOLONİ's budget.
          */
         post: operations["draft_recipe_api_recipes_draft_post"];
         delete?: never;
@@ -4432,10 +4526,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change Recipe */
+        /**
+         * Change Recipe
+         * @description Change a saved recipe; 409 for a ready one (save a copy) or a name already taken.
+         */
         put: operations["change_recipe_api_recipes__recipe_id__put"];
         post?: never;
-        /** Delete Recipe */
+        /**
+         * Delete Recipe
+         * @description Delete a saved recipe; no team or chat keeps it as its recipe.
+         */
         delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;
         head?: never;
@@ -4469,10 +4569,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Roles */
+        /**
+         * List Roles
+         * @description Every role.
+         */
         get: operations["list_roles_api_roles_get"];
         put?: never;
-        /** Create Role */
+        /**
+         * Create Role
+         * @description Add a role of the user's own, from the app's own page.
+         */
         post: operations["create_role_api_roles_post"];
         delete?: never;
         options?: never;
@@ -4513,7 +4619,7 @@ export interface paths {
         put?: never;
         /**
          * Create Expert
-         * @description K-bilgi: an expert at once - the role, its knowledge on the project's Knowledge page, and the
+         * @description An expert at once - the role, its knowledge on the project's Knowledge page, and the
          *     role using it in full; all or nothing (a name taken leaves no knowledge behind).
          */
         post: operations["create_expert_api_roles_experts_post"];
@@ -4580,11 +4686,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Role */
+        /**
+         * Delete Role
+         * @description Delete a role of the user's; 409 for a built-in role or a team's lead.
+         */
         delete: operations["delete_role_api_roles__role_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Role */
+        /**
+         * Patch Role
+         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, teams, MCP servers
+         *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
+         *     refused; 409 for a name already taken.
+         */
         patch: operations["patch_role_api_roles__role_id__patch"];
         trace?: never;
     };
@@ -4657,7 +4771,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset Role */
+        /**
+         * Reset Role
+         * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
+         *     limits, MCP server or skill of the user's; 409 for any other role.
+         */
         post: operations["reset_role_api_roles__role_id__reset_post"];
         delete?: never;
         options?: never;
@@ -4674,7 +4792,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Run */
+        /**
+         * Cancel Run
+         * @description Stop a turn that has not ended; 409 where it has already finished.
+         */
         post: operations["cancel_run_api_runs__run_id__cancel_post"];
         delete?: never;
         options?: never;
@@ -4693,7 +4814,7 @@ export interface paths {
         put?: never;
         /**
          * Put Back Check
-         * @description CL-329 Put back: the files that changed while KOLONİ's own run of this turn went on, as
+         * @description Put back: the files that changed while KOLONİ's own run of this turn went on, as
          *     they were when it started - each only where it is still as the run left it (the user's
          *     click; KOLONİ never puts one back by itself). What was put back, and what not with why.
          */
@@ -4715,7 +4836,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Check
-         * @description "Stop this check" (kanıtlı bitiş S6): the turn's test run that runs now - its related
+         * @description "Stop this check": the turn's test run that runs now - its related
          *     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
          *     finished stays. The user's, from the app's own page, at every level.
          */
@@ -4737,7 +4858,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Ci
-         * @description S8 (decision 3) "Run these": the CI lines this turn's row showed are approved - exactly
+         * @description "Run these": the CI lines this turn's row showed are approved - exactly
          *     those, the user's own approval from the app's page; the end check runs them from the next
          *     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
          *     on this turn's row, be the project's offer still, and its workflow files be as they are now -
@@ -4761,7 +4882,7 @@ export interface paths {
         put?: never;
         /**
          * Fix Held
-         * @description S11 (decision 18) Fix it on a "Not taken in" row: the user's answer to its question starts
+         * @description Fix it on a "Not taken in" row: the user's answer to its question starts
          *     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
          *     decided since - Take in anyway, then Fix it).
          */
@@ -4863,7 +4984,7 @@ export interface paths {
         };
         /**
          * Run Spent
-         * @description Task 6: what the turn cost so far, for the line over its chat (`usage.spend`): None where
+         * @description What the turn cost so far, for the line over its chat (`usage.spend`): None where
          *     nothing of it is priced - never a made-up zero; at least where a part of it is not.
          */
         get: operations["run_spent_api_runs__run_id__spent_get"];

@@ -1,3 +1,8 @@
+"""Routes for model providers: the programs KOLONİ starts and the servers its agents' work and
+keys go to. Adding, changing and deleting one is the user's, from the app's own page: not a
+command an agent runs against the app's address. Also a provider's plan limits, models and
+availability, the catalogue (models.dev) and the Claude Code session limits."""
+
 import asyncio
 import hmac
 import json
@@ -90,6 +95,7 @@ LIMITS = ("plan", "step_down_at", "day_limit", "month_limit")
 
 
 def _provider(session: Session, provider_id: str) -> Provider:
+    """The provider row, or 404."""
     provider = session.get(Provider, provider_id)
     if provider is None:
         raise HTTPException(404, "provider not found")
@@ -97,6 +103,7 @@ def _provider(session: Session, provider_id: str) -> Provider:
 
 
 def _name(session: Session, name: str, own_id: str | None = None) -> str:
+    """A provider's name, checked: plain, 1 to 60 characters, not another's (422, 409)."""
     try:
         name = plain_name(name, "a provider name")
     except ValueError as exc:
@@ -180,6 +187,8 @@ def _nearby(url: str) -> bool:
 
 
 def _address(kind: str, base_url: str | None) -> str | None:
+    """A provider's address for its kind, checked (422 for a missing or malformed one); None
+    where the kind has none or runs on the user's own sign-in."""
     if kind not in (*SERVED, *SERVER_CLIS):
         return None
     url = (_text(base_url) or (ANTHROPIC_URL if kind == "anthropic" else "")).rstrip("/")
@@ -245,6 +254,7 @@ def _login(kind: str, executable: str | None, home: Path) -> dict:
 
 
 def _options(kind: str, options: dict | None, base_url: str | None) -> dict | None:
+    """A provider's options for its kind, checked (422 says why not)."""
     try:
         return check_options(kind, options, bool(base_url))
     except ValueError as exc:
@@ -309,7 +319,7 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
 
 
 def _agents_follow(provider: Provider, body: ProviderIn | ProviderPatch) -> None:
-    """Whether agents may choose the provider follows its models (slice 81a), when the models
+    """Whether agents may choose the provider follows its models, when the models
     sent say it of themselves: on while one of them is agents', off when none is - unless the
     request said it itself (fill-all does). A request that does not speak of it leaves it.
     shortcut: a provider with no list keeps the flag it had (its default model is all an agent
@@ -371,6 +381,7 @@ def apply_choice(session: Session, target: Conversation | Role, body) -> None:
 
 @router.get("", response_model=list[ProviderOut])
 def get_providers(session: Session = Depends(get_session)):
+    """Every provider, in order: the first is what a conversation uses by default."""
     return list_providers(session)
 
 
@@ -477,6 +488,9 @@ def claude_session_setup(request: Request):
     "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
 def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
+    """Add a provider: the program KOLONİ starts, the server its agents' work and its key go
+    to. The user's, from the app's own page, every field. 422 for an unknown kind or anything
+    refused; 409 for a name already taken."""
     if body.kind not in KINDS:
         raise HTTPException(422, f"unknown kind: {body.kind}")
     address = _address(body.kind, body.base_url)
@@ -503,6 +517,7 @@ def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
 
 
 def _rename(session: Session, provider: Provider, body: ProviderPatch) -> None:
+    """Rename the provider; its records (agents and own requests) follow the new name."""
     if body.name is not None:
         name = _name(session, body.name, provider.id)
         if name != provider.name:
@@ -561,6 +576,9 @@ async def patch_provider(
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """Change a provider's name, address, key, models, limits, mode, executable or switches.
+    The user's, from the app's own page. 422 for anything refused, and for switching on a kind
+    KOLONİ no longer runs."""
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
@@ -600,6 +618,8 @@ async def patch_provider(
 
 @router.delete("/{provider_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 def delete_provider(provider_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a provider and everything that pointed at it (conversations, roles); 409 for the
+    last provider. Its own sign-in folder goes with it, where it has one."""
     provider = _provider(session, provider_id)
     providers = list_providers(session)
     if len(providers) == 1:
@@ -741,6 +761,8 @@ def _kept(saved: list[dict]) -> int:
 
 
 async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
+    """The proposal for a provider's models from the catalogue and the provider's own list, and
+    how many were left out."""
     listed, _ = await _listed_by(provider, request.app.state.providers)
     copy = _copy(request)
     key, saved = catalog.catalogue_of(provider.kind, provider.base_url, copy), provider.models or []
@@ -1265,7 +1287,7 @@ def forget_tried(
     model: str = Query("", max_length=MAX_MODEL_NAME),
     session: Session = Depends(get_session),
 ):
-    """What KOLONİ learned sending a model files (slice 85b), taken away by the user: what
+    """What KOLONİ learned sending a model files, taken away by the user: what
     models.dev or their own mark says counts again, and the next file is tried once more."""
     provider = _provider(session, provider_id)
     name = catalog.model_key(provider, _text(model))  # (an old name may be forgotten)
