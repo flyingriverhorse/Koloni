@@ -1099,8 +1099,7 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> dict[s
 
 
 def test_line(command: str) -> bool:
-    """Whether a line is a test tool's run (`_test_of`) - of the CI's lines, the ones that test:
-    never a lint, typecheck or build line (R3, Take in's check, what an agent is told)."""
+    """Whether a line is a test tool's run (`_test_of`): of the CI's, never a lint or build line."""
     return _test_of(command) is not None
 
 

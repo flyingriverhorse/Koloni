@@ -4316,9 +4316,8 @@ class AgentRunner(
         owns: list[proof_related.Own],
     ) -> bool:
         """Slice 3b: Take in on a check's result of an earlier state - or of none, sides chosen on
-        a clash - runs it again first, each line by its rule (`_check`): whether what it says now
-        lets the work be taken; else the card shows it (`_merge`), and a Take in then takes it.
-        A copy that cannot be read for it: not run, and why, as `_own_check` says it."""
+        a clash - runs it again first, each line by its rule (`_check`): whether it lets the work
+        be taken; else the card shows it (`_merge`). An unread copy: as `_own_check` says it."""
         if not (check and owns and (check.get("checked") is None or _is_stale(check, files))):
             return True
         try:
