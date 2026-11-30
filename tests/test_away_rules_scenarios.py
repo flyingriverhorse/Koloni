@@ -29,7 +29,7 @@ from tests.test_away_scenarios import (
     to_do,
 )
 from tests.test_backlog_auto import run_todo, tasks, until
-from tests.test_chat_flow import not_the_users, text
+from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
 from tests.test_spawn import call, step
@@ -443,13 +443,16 @@ def test_a_message_of_yours_ends_away_an_agents_does_not(make_client, wait_run, 
         make_client,
         project_dir,
         [gate.step(text("one done")), text("an agent's reply"), text("evening reply")],
+        mode="ask",  # (0.1.11: only a chat at Ask takes a message from no page)
     )
     wait_run(client, cid, run_id)
     start(client, cid)
     gate.wait_partial()
-    # a turn whose message is not the user's own (from 0.1.11 a chat above Ask takes a message
-    # from no page but the app's): still away
-    wait_run(client, cid, not_the_users(client, cid, "x"))
+    # a message that says nothing of where it is from (an agent's command): still away
+    other = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "x"}, headers={"Origin": ""}
+    ).json()
+    wait_run(client, cid, other["run"]["id"])
     assert night(client, pid)["status"] == "running"
     # the user's own: Away ends, its summary above their message; the job at work finishes
     later = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}).json()

@@ -191,11 +191,12 @@ def test_after_a_restart_a_message_from_no_page_neither_runs_nor_holds_the_level
         assert model.calls == []
 
 
-def test_a_turn_from_no_page_holds_the_level_while_its_task_still_ends(
+def test_a_turn_from_no_page_holds_the_level_while_its_task_in_the_runner_is_not_done(
     make_client, wait_run, project_dir
 ):
-    # (What follows a turn's end - the Scout's follow-up tasks - reads the level after its row
-    # says it is over: the raise waits for the turn's task too.)
+    # (Its row may say it is over before the runner's task for it is done: the raise waits for
+    # that task too. Not covered: the Scout's proposals, a task of their own after the turn's
+    # end - they only add to To-do, where nothing starts without the user.)
     client, _ = make_client([text("done")])
     cid = chat_at(client, project_dir, "ask")
     run_id = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]

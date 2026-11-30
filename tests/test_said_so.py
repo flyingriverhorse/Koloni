@@ -537,13 +537,15 @@ def test_a_sub_agents_task_that_says_the_user_asked_never_quotes(make_client, wa
 
 
 @needs_git
-def test_a_turn_the_user_did_not_start_from_the_page_quotes_no_earlier_message(
+def test_a_turn_the_user_did_not_start_from_the_page_quotes_neither_its_words_nor_theirs(
     make_client, wait_run, repo
 ):
+    # (Its own words ask for the push, as the user's did before: a turn of the user's own with
+    # them would be quoted - `test_only_the_message_that_started_the_turn_is_quoted`.)
     client, _ = make_client([text("ok"), cmd("git push"), text("left it")])
     _, cid, first = begin(client, repo, "Push it.", check="ask")
     wait_run(client, cid, first)
-    run_id = not_the_users(client, cid, "go on")
+    run_id = not_the_users(client, cid, "Push it.")
     asked = carded(client, cid, run_id, wait_run)
     assert asked["command"] == "git push" and asked["judged"] is None
 

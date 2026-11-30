@@ -986,12 +986,11 @@ def queue_or_start(session: Session, run: Run) -> None:
         run.status, run.started_at = "running", now()
 
 
-def _back(request: Request, session: Session, project: Project | None) -> bool:
-    """☾ Away: a message of the user's own (from the app's own page, not an agent's command)
-    ends the project's Away, its summary in the chat they went away from. Whether it did."""
-    if project is None or request.headers.get("origin") not in (
-        request.app.state.settings.allowed_origins
-    ):
+def _back(request: Request, session: Session, project: Project | None, own: bool) -> bool:
+    """☾ Away: a message of the user's own (from the app's own page, `own`: not an agent's
+    command) ends the project's Away, its summary in the chat they went away from. Whether it
+    did."""
+    if project is None or not own:
         return False
     if (said := away.back(session, project.id)) is None:
         return False
@@ -1011,11 +1010,11 @@ def _queues_go_on(request: Request, session: Session, project_id: str | None, ba
 
 
 def _users_own_message(
-    request: Request, project: Project | None, conversation: Conversation, run: Run, content: str
+    project: Project | None, conversation: Conversation, run: Run, content: str, own: bool
 ) -> None:
-    # (A request that says nothing of where it is from is not taken for the user - see
-    # `require_own_origin`.)
-    if request.headers.get("origin") in request.app.state.settings.allowed_origins:
+    # (A request that says nothing of where it is from is not taken for the user: `own`, see
+    # `from_own_page`.)
+    if own:
         # A folder the user names in their own message is one this conversation reads in
         # from here on, with no card. (What anybody else names opens nothing.) A name in a
         # message is no leave to change files there (B-52): a write is asked as anywhere outside.
@@ -1158,10 +1157,10 @@ async def post_message(
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    back = _back(request, session, project)  # (a message refused above ends nothing)
+    back = _back(request, session, project, own)  # (a message refused above ends nothing)
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
-    _users_own_message(request, project, conversation, run, content)
+    _users_own_message(project, conversation, run, content, own)
     conversation.updated_at = now()
     session.commit()
     if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
