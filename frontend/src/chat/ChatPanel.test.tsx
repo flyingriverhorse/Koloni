@@ -48,7 +48,12 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
+      if (init?.method === 'POST' && url.endsWith('/messages')) {
+        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's)
+        const { shown_level, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
+        expect(shown_level).toBe('ask')
+        sent.push(body)
+      }
       return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
     }),
   )

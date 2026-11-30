@@ -802,9 +802,9 @@ test('a message is sent to the topic it is said to go to, or as a new one; a top
   await useApp.getState().send('something else', { new_topic: true })
   await useApp.getState().send('hello')
   expect(sent).toEqual([
-    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1' }],
-    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true }],
-    ['POST', '/api/conversations/a/messages', { content: 'hello' }],
+    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'ask' }],
+    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'ask' }],
+    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'ask' }],
   ])
   await useApp.getState().renameTopic('t1', 'The greeting')
   expect(sent.at(-1)).toEqual(['PATCH', '/api/topics/t1', { title: 'The greeting' }])
@@ -834,7 +834,7 @@ test('a message sent again once KOLONİ restarted is the newest turn: last in th
   )
   await useApp.getState().openConversation('a')
   await useApp.getState().sendAgain('q')
-  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false }]])
+  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'ask' }]]) // (its turn in the open chat)
   const conv = useApp.getState().conv!
   expect(conv.runs.map(r => [r.id, r.status])).toEqual([
     ['b', 'completed'],
