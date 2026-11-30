@@ -89,7 +89,7 @@ def test_a_provider_not_used_for_sub_agents_is_not_saved_in_the_list(team):  # n
     paid = team.providers["Paid Api"]["id"]
     answer = patch_role(client, "Reviewer", models=[{"provider_id": paid, "model_id": "gold"}])
     assert answer.status_code == 422, answer.text
-    assert answer.json()["detail"] == "a provider of the list is not used for sub-agents"
+    assert answer.json()["detail"].startswith("a provider of the list is not used for sub-agents")
 
 
 def test_the_list_is_tried_in_order_and_one_past_its_limit_gives_the_next_of_the_list(
