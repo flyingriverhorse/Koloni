@@ -312,7 +312,9 @@ In a project that is a git repository, a story's tasks run on the story's own br
 it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks wrote: it passes, the branch
 is merged into yours, or sent as a pull request where the project's finished work goes so
 ([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
-is stuck with why - **Fix it** goes on on the branch, then close it again. It goes in by itself only at
+is stuck with why - **Fix it** goes on on the branch, then close it again. Close the story is your word to run that
+check at any level - but a test line that is not yours and that Full auto's judge finds risky still waits on its
+card. It goes in by itself only at
 **Full auto**, or where its check ran and passed; below that, a branch nothing tested waits on its **Merge**
 (or pull request) card in the chat, and **Discard** there keeps the branch and the story open. A branch
 holding a secret KOLONİ knows is held too, its last task stuck with why (KOLONİ looks at the files as the branch ends; a pull request sends its whole history, so a secret committed and removed on it still goes up). Where the branch cannot be opened -

@@ -21,8 +21,8 @@ or model you picked for its chat is still being set waits for it, and is not sen
 then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
-the message is not sent, and the box shows the chat's level; send again if that is the level you want. A plan you
-approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. A comparison,
+a plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
 page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
 click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
 left behind, and a retry makes one. Each time its
@@ -438,13 +438,16 @@ get a card, at any level. You decide once, when their work comes back:
 - At **Auto-edit files** and **Full auto**, the changes come in without a card when the sub-agent
   finished, its changes do not clash with yours, and the tests it wrote passed - each part's test
   command narrowed to them ([Checked](checked.md#when-the-tests-fail)). Those tests are its own
-  code: they run by themselves at Full auto, or where the part's command is yours (set on the
-  project map). With a command the Orchestrator named, at Auto-edit the card waits for your **Run
-  the test** first. Otherwise a card asks.
+  code. Your own command and your CI's test lines run them at every level. A line that is not
+  yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - goes to Full auto's judge
+  at **Full auto**, and waits on its own card below it (**Run once** or **Reject**). Declined, or
+  refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
+  button.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
   asks you.
-- While you are away, a command the Orchestrator named never runs a sub-agent's tests: the
-  work comes in as one with no test would, said "not run". Your own command runs there.
+- In the chat you went away from, your own command, your CI's lines, a line KOLONİ kept before
+  0.1.11 and a named line that is ordinary work run the test with no card; any other named line
+  waits on its card. At night nothing of a ☾ Away job goes into the project.
 
 Files that steer agents are held for your card at every level.
 

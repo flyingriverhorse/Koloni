@@ -77,8 +77,8 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
   answer.
 
-**Settings › When the work is done › After a change** turns it on or off for the
-project:
+**Settings › When the work is done › After a change** turns it on or off for every project and chat (one
+setting since 0.1.11):
 
 - **Test and review** (the default) runs the tests, and has a big or security-touching change
   looked over by a read-only Reviewer (see [The review](#the-review)).
@@ -112,11 +112,11 @@ answer says “Not checked”.", or "On for this chat · Settings say Nothing: r
 Settings say Nothing is Test and review for this chat). Its ⓘ leads here. Off, the level's button
 says "· no checks", no Checks node is drawn for its turns, the Checked section says "Not checked:
 off for this chat" and the Orchestrator's box "not checked · off for this chat". Other chats go
-on with the project's setting.
+on with Settings.
 
 It is free at every level. At **Full auto** with it off, the menu says so under it: "Full auto
 with no checks: nothing checks this chat's changes". A turn that runs a team's recipe follows
-the recipe's **Checks** step, not this switch: the project's setting, unless the recipe sets its own
+the recipe's **Checks** step, not this switch: Settings' **After a change**, unless the recipe sets its own
 - a recipe you picked may check less, one the Orchestrator picked only adds checks
 ([The Checks step](../agents/recipes.md#the-checks-step)).
 
@@ -1246,7 +1246,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Sent back to fix: round 3 (until it passes, 3 failing → 1) | Until it passes: the rounds sent back, and how many failed at the first and fail now. |
 | ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or KOLONİ's monthly budget. ("Still on hold after round 4: …" where a review's hold stood.) |
 | – `model`'s rounds stopped: no progress in two rounds | Until it passes, a stronger model's round left the same tests failing. |
-| – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of the project's Fix rounds; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
+| – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of **Fix rounds** in Settings; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
 | ✗ Still failing after 1 fix rounds: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
 | ✗ Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. |
 | – Tests went from 48 to 45 (3 removed) - not this turn's change | Fewer tests, or more skipped, than at the last green run, where nothing of the turn's could take them away (deleted by hand, a pull, a branch): said, the new counts the green state. |
@@ -1289,7 +1289,7 @@ the Orchestrator's window, whose record holds the runs.
 | – No new test: the Orchestrator said “`line`” | It was asked for a test and gave this reason instead (its first line). |
 | ✗ Test removed: `path` | The turn deleted a test file that was there before it. |
 | – Not in this run: `name`'s work waits in Ready for you | That work was not tested. It is still in its working copy. |
-| – Not checked: After a change is set to Nothing | The project's setting. |
+| – Not checked: After a change is set to Nothing | Settings' **After a change** (When the work is done). |
 | – Not checked: off for this chat | This chat's **Test and review changes** is off. |
 | – Handed to `model` (Strongest) after 2 rounds by `model` | The Fix rounds were spent with a test still failing: the next stronger tier tries. Its model's use counts. |
 | – `model` says fix-incomplete: `why` | The stronger model's diagnosis, before it changed anything (fix-incomplete, test-wrong, approach-wrong). |

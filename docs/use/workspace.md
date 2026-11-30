@@ -147,7 +147,9 @@ card by card, and the temporary copy is removed every time. See
 The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open
 pull request**, as you chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch
 reaches yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
-push the branch; it never merges one. **Keep this branch after merging** keeps the branch.
+push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks,
+the tests the team wrote run on the branch as before a sub-agent's work is added: your own command at every level,
+**Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.

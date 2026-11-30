@@ -48,8 +48,8 @@ Models page is left as it is.
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one, before each command, write and read).
   KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
-  To-do list, notes and memory, and **Notify you** (only where the project has its desktop notifications
-  on; at most 6 a minute for one chat, as for any agent).
+  To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
+  Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
 - **Reads with its own tools** (agy): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs

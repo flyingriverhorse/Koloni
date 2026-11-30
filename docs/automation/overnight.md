@@ -23,11 +23,12 @@ It opens the Away panel:
   since Mon"). Tick up to 10; **Move up** and **Move down** change the order, which is saved to
   To-do. A ticked proposed task counts as your OK.
 - **Decides for you** and **Always waits for you**: see [Questions and approvals](#questions-and-approvals).
-- **Until**, **spend at most** and **kept out**: none unless you set one. If the project has a
-  monthly budget, the work spends at most what is left of it. Name a file or folder of the project
+- **Until**, **spend at most** and **kept out**: none unless you set one. Where KOLONİ has a monthly
+  budget (Settings › Limits and money), the night spends at most what is left of it - what other
+  projects and chats spent this month leaves less. Name a file or folder of the project
   to keep out (up to 20): a pattern such as `src/*` or a place outside the project is refused.
-- Where the project is not on **Test and review**: "While you're away, Test and review is suggested:
-  tests, and a review of big or security-touching changes." **Use Test and review** sets every project
+- Where Settings' **After a change** is not **Test and review**: "While you're away, Test and review is
+  suggested (every project): tests, and a review of big or security-touching changes." **Use Test and review** sets every project
   to it (Settings › When the work is done › **After a change**) - while you are away, nobody
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.

@@ -83,7 +83,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
-  **Checked** under the answer says what passed and what did not. [What KOLONİ checked](docs/use/checked.md)
+  **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
+  lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
+  needs a count of tests that ran, unless the command is yours. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
   said first** finds a line of yours that allows it; at Full auto the judge decides a plain push of
