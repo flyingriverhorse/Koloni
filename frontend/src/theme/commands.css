@@ -571,6 +571,28 @@ fieldset.choice > label .choice-note,
   opacity: 0.6;
 }
 
+/* A path cut in its middle (MiddleCut): its start shrinks with an ellipsis, its last part stays. */
+.middle-cut {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.middle-cut-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.middle-cut-tail {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A fold (<details className="more">): in the note's own size and colour. Only the words that
    open it stand out. */
 .more > summary {
@@ -4245,6 +4267,66 @@ fieldset.choice > label .choice-note,
   padding: 2px 0 2px 10px;
   color: var(--muted);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* KOLONİ's record under a sub-agent's report (ledger.py `did`), in the chat and Talk: a quiet label, its counts on one
+   wrapping row, and under them the files it wrote and its test command. */
+.did {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-size: var(--text-note);
+  line-height: 1.45;
+}
+
+/* (Under a folded report in a turn: in line with its row's caret.) */
+.chat .turn .msg-from > .did {
+  padding-left: 11px;
+}
+
+.did-label {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.did-parts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+}
+
+.did-parts > li:not(.did-detail) + li:not(.did-detail)::before {
+  content: '·' / '';
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+.did-ok {
+  color: var(--ok);
+}
+
+.did-bad {
+  color: var(--del);
+}
+
+.did-detail {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.did-detail .mono {
+  font-size: var(--text-mono);
+  color: var(--text-soft);
+}
+
+.did-command {
   overflow-wrap: anywhere;
 }
 
