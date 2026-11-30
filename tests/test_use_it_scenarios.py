@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.agent import found_mixin
 from app.checked import proof, test_found
 from app.db.models import AllowedCommand, Command, Project
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell import cards
 from app.shell.commands import suggest_prefix
 from tests.conftest import TERMINAL
@@ -169,6 +170,32 @@ def test_not_this_turns_it_down_and_no_later_turn_runs_or_asks_it(make_client, p
     # (one row, never green, not the kept "no tests"; no card, no run, no question)
     assert rows_of(through(client, cid, second), second) == [(TURNED, "not_run")]
     assert executor.started == [] and len(model.calls) == 4 and not asked_ever(model)
+
+
+def test_a_part_turned_down_beside_your_passing_command_keeps_the_checks_not_complete(
+    make_client, project_dir, asks
+):
+    # (its folder is no part "none of the runs is for": no note, no question about it - and the
+    # turned-down row keeps the pass from green)
+    (project_dir / "web").mkdir()
+    (project_dir / "web" / "package.json").write_text("{}", encoding="utf-8")
+    checks = StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1)
+    executor = ScriptedExecutor([PASS, PASS])
+    client, model = make_client([TWO_TURNS[0], checks, text("done")], executor=executor)
+    pid = named_here(client, project_dir, "web", "npm test", refused=True)
+    mine = {"path": "./", "command": "python check.py"}
+    assert client.put(f"/api/projects/{pid}/map/test", json=mine, headers=OWN).status_code == 200
+    cid = chat(client, project_dir)
+    run_id = say(client, cid)
+    snap = through(client, cid, run_id)
+    turned = found_mixin.TURNED_DOWN.format(command="npm test", where=" in web/")
+    rows = rows_of(snap, run_id)
+    assert sorted(state for _text, state in rows) == ["not_run", "passed"], rows
+    assert (proof.NOT_RUN.format(why=turned), "not_run") in rows, rows  # (and no part's note)
+    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+    assert answer.startswith("CHECKS: not complete"), answer
+    assert [one for one, _cwd in executor.started] == ["python check.py"], executor.started
+    assert len(model.calls) == 3 and not asked_ever(model)
 
 
 def test_the_same_line_named_again_stays_turned_down_and_another_asks_once_more(

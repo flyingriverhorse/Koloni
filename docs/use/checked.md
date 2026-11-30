@@ -96,7 +96,9 @@ each round makes progress." It names what the end check runs, as the server's on
 ([Which tests](#which-tests)): the lines of your CI you approved ("ruff check . in ./ (from CI)"),
 alone where they stand; else each test command you set for a part on the project map ("npm test in
 web/"), then what the Orchestrator named for any other folder - and changes as you save one there.
-Before a test command is known it says the Orchestrator names one. Its ⓘ leads here.
+Before a test command is known it says the Orchestrator names one; where the only one is a line
+you turned down ([Asking](#asking)), "Runs no tests: you turned down the command the Orchestrator
+named". Its ⓘ leads here.
 
 ### For one chat
 

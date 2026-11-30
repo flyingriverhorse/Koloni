@@ -326,7 +326,10 @@ class FoundMixin:
         (`cards.USE_IT`, where nothing but no rule asks it: `commands.run`): below Full auto, in a
         turn the user watches (not an Away job's, parked or not: `_away_now`), the very line named
         (none of S9's flags), one an Always run rule could cover (`suggest_prefix`), in a folder
-        the map has a part for (the root is one). Else its card is today's."""
+        the map has a part for (the root is one). Else its card is today's.
+        shortcut: a line run with S9's coverage flags (pytest-cov or Vitest's coverage named in
+        the project: `coverage.tool_of`) keeps today's card, which names the flagged line; run
+        that pass without the flags if such projects are seen to miss the card."""
         if not run.named or line != run.command or not suggest_prefix(line):
             return
         if self._away_now(ctx) or self._full_auto(ctx):
