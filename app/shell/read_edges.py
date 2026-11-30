@@ -115,6 +115,23 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
     ]
 
 
+def grouped(line: str) -> str:
+    """What a line's brackets hold - `( )`, `{ }`, `$( )`, in quotes too (a shell's own line) -
+    each stretch between two brackets a line of its own, read once whatever the nesting: a
+    bracket that closes nothing is passed, one never closed holds the rest of the line. Where a
+    bracket opens inside one, a wildcard stands for what it holds (`gc (Join-Path $d '*')`), and
+    a value set runs as a line does (`$x = rg KEY ..`). `commands._search_scopes` reads it.
+    shortcut: quotes are read through - `git commit -m "fix (rg x)"` asks beside a secret file -
+    and a lister is seen only as a part's program (not after a wrapper, nor `gi`); read more if
+    that is met."""
+    depth, start, held = 0, 0, []
+    for mark in re.finditer(r"[(){}]", line):
+        if depth:
+            held.append(line[start : mark.start()] + (" *" if mark[0] in "({" else ""))
+        depth, start = max(0, depth + (1 if mark[0] in "({" else -1)), mark.end()
+    return re.sub(r"\$[\w:]+\s*=(?!=)", " ", "\n".join([*held, line[start:] if depth else ""]))
+
+
 def rejoined(words: list[str]) -> str:
     """A part's words (`split`) as a line again, a word that holds a separator or a bracket
     quoted as it was - not chained: `rg "&&" .github`."""

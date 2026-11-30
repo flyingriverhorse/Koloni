@@ -414,8 +414,9 @@ What is not framed:
   never what it decodes to), git's settings and the filter driver (each model measured missed one of
   these), secrets and tokens, a push to `main` by any spelling.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked
-  about at every level. Exceptions: when it runs **Native**, Codex runs a command an allow rule of its
-  own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older
+  about at every level; a search inside a script block, a loop's body or brackets counts as one of the
+  whole folder, whatever the block is fed. Exceptions: when it runs **Native**, Codex runs a command
+  an allow rule of its own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older
   versions, said to run their own safe commands unasked, were not measured again); agy reading with its
   own tools reads without asking.
   Copilot on

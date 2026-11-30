@@ -86,7 +86,10 @@ a card asked at every level offers no **Always run**, since no rule would let th
 A listing searched through (`Get-ChildItem tests -Recurse -Filter *.py | Select-String …`) asks only
 where a secret file is somewhere in the folders it lists: its `-Filter` never narrows that, as it also
 matches Windows' short names (`env*` finds `.env`); a listing handed its folder by a pipe
-(`'..' | gci -Recurse`) may reach any of them, and asks.
+(`'..' | gci -Recurse`) may reach any of them, and asks. So does a search inside a script block, a
+loop's or a condition's body or brackets (`'..' | % { gci $_ -Recurse | gc }`,
+`for d in ..; do grep -r KEY $d; done`, `if true; then rg KEY; fi`), or a listing there whose names a
+reader on the line opens: whatever the block is fed, it may reach any secret file of the folder.
 
 A plain `git` command counts as read-only only when it runs at the top of the project and the
 project holds no secret file. As in Claude Code, these are no read either: a line that sets `PATH` or

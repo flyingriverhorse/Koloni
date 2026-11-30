@@ -7,11 +7,15 @@ Found in a real run (slice 89e): native agy at Full auto ran
 """
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from app import workspace
 from app.shell import commands
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import approve, cmd
 from tests.test_chat_flow import start, start_in_mode, text
@@ -210,3 +214,104 @@ def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp
     (tmp_path / "config" / ".env").write_text("x", encoding="utf-8")
     workspace._held.clear()  # (the answer is kept a few seconds)
     assert ".env" in commands.search_reason("rg KEY", tmp_path.resolve())
+
+
+# A search, or a lister feeding a reader, inside a group of the line - a script block, a loop's or
+# a condition's body, `( )`, `$( )`, in a shell's quoted line too - reads no scope: it reaches every
+# secret file, run from a folder below too (1 Dec: each read the project's `.env` unasked from
+# `tests`). What the block is fed is not followed.
+IN_A_GROUP = [
+    "foreach ($d in '..') { gci $d -Recurse | gc }",
+    "'..' | % { gci $_ -Recurse | gc }",
+    "'..' | ForEach-Object { gci $_ -Recurse } | gc",
+    "'..' | % { gci $_ } | gc",
+    "1..3 | % { rg KEY .. }",
+    "gci | % { gc $_ }",
+    "gci -Recurse | % { gc $_.FullName }",
+    "gci -Recurse | Where-Object { $_.Name -like '*.env' } | gc",
+    "& { rg KEY }",
+    "Invoke-Command { gci -Recurse | gc }",
+    "if ($true) { rg KEY }",
+    "try { rg KEY } catch { }",
+    "function f { rg KEY }; f",
+    "for d in ..; do grep -r KEY $d; done",
+    'echo .. | while read d; do grep -r KEY "$d"; done',
+    "for f in $(ls -R ..); do cat $f; done",
+    "if true; then rg KEY; fi",
+    "if true; then rg KEY src; fi",
+    "( cd ..; rg KEY )",
+    "{ rg KEY; }",
+    'find . -type f | while read f; do cat "$f"; done',
+    "ls | xargs -I{} cat {}",
+    "x=$(rg KEY src)",
+    "pwsh -c \"foreach ($d in '..') { gci $d -Recurse | gc }\"",
+    "bash -c 'for d in ..; do grep -r KEY $d; done'",
+    # (and their kin: a bracket inside the block, a value set there, a case's branch, xargs's
+    # `{}` apart)
+    "foreach ($d in '..') { Get-Content (Join-Path $d '*') }",
+    "if ($true) { $x = rg KEY ..; $x }",
+    r"""foreach ($d in '..') { $c = Get-Content "$d\*"; $c }""",
+    "case x in *) grep -r KEY ..;; esac",
+    "ls | xargs -I {} cat {}",
+    "ls | xargs -I '{}' cat '{}'",
+]
+# ...but a group that searches nothing, and a search kept to a folder with no secret in it and in
+# no group, ask nothing (from the top: from `tests`, `src` names no folder there).
+NO_SEARCH_IN_A_GROUP = [
+    "gci tests -Recurse -Filter *.py | sls x",
+    "gci src | % { $_.Name }",
+    "git status | % { $_ }",
+    "1..3 | % { echo $_ }",
+    "if (Test-Path x) { echo y }",
+    "for f in a b; do echo $f; done",
+    "rg KEY src",
+    "if (Test-Path src) { cat README.md }",
+    'grep -n "{}" app.py',
+    "grep -c 'useState({})' x.tsx",
+]
+
+
+@pytest.fixture
+def top_secret(tmp_path):
+    root = tmp_path / "proj"
+    for folder in ("tests", "src"):
+        (root / folder).mkdir(parents=True)
+    (root / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    return root.resolve()
+
+
+@pytest.mark.parametrize("cwd", ["tests", "."])
+@pytest.mark.parametrize("line", IN_A_GROUP)
+def test_a_search_inside_a_group_asks_where_the_folder_holds_a_secret(top_secret, line, cwd):
+    assert "secret file" in commands.search_reason(line, top_secret, cwd)
+
+
+@pytest.mark.parametrize("line", NO_SEARCH_IN_A_GROUP)
+def test_a_group_that_searches_nothing_asks_nothing_beside_a_secret(top_secret, line):
+    assert commands.search_reason(line, top_secret) == ""
+
+
+@pytest.mark.parametrize("line", IN_A_GROUP + NO_SEARCH_IN_A_GROUP)
+def test_where_the_folder_holds_no_secret_a_group_asks_nothing(tmp_path, line):
+    (tmp_path / "tests").mkdir()
+    assert commands.search_reason(line, tmp_path.resolve(), "tests") == ""
+    assert commands.search_reason(line, tmp_path.resolve()) == ""
+
+
+def test_a_line_of_a_thousand_brackets_is_read_in_time():
+    # (each at most ~16 KB, in a process of its own: a reading that tried brackets every way
+    # would not end)
+    lines = ["{" * 1000 + " rg KEY " + "}" * 1000, "(" * 8000, ")" * 8000, "$(" * 1000 + "rg x"]
+    lines.append("{ gc $_ " * 1500)  # (a stretch of words in each)
+    code = (
+        "import sys; from app.shell import commands; "
+        f"print([commands.searches_folder(line) for line in {lines!r}])"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=scaled(30),
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert done.stdout.strip() == "[True, False, False, True, True]", done.stderr
