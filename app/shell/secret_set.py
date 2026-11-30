@@ -1,10 +1,11 @@
-"""MEDIUM-2: one set of the secrets KOLONİ looks for in what a branch commits, merges and pushes -
-and masks out of what goes up with it (a commit's message, a pull request's title and body): those
-given on a card in the turn, the values of this process's environment that are secrets by their
-name or their shape (`values`: a project's `pass_env` passes some of these), and those KOLONİ keeps
-(`raw.known`: its saved keys, an MCP server's secret variables, the page's key - none of those kept
-that reads as a word, `raw.WORDISH`: "not-needed") - and the token or password each holds alone
-(`parts`)."""
+"""The one set of secrets KOLONİ looks for in what a branch commits, merges and pushes.
+The same set is masked out of what goes up with it (a commit's message, a pull request's title
+and body). It holds the secrets given on a card in the turn; the values of this process's
+environment that are secrets by their name or their shape (`values`: a project's `pass_env`
+passes some of these); and those KOLONİ keeps (`raw.known`: its saved keys, an MCP server's
+secret variables, the page's key, but none of those that reads as a word, `raw.WORDISH`:
+"not-needed"). It also holds the token or password that an environment value or a kept secret
+holds alone (`parts`)."""
 
 import os
 from collections.abc import Iterable, Mapping
@@ -22,15 +23,15 @@ from app.shell.commands import (
 
 
 def shaped(value: str) -> bool:
-    """M-B: whether a value has a secret's shape, whatever its name holds - a token
+    """Whether a value has a secret's shape, whatever name holds it: a token
     (`commands._TOKENS`: `ghp_…`, `sk-…`) or a password in an address (`_ADDRESS_PASSWORD`)."""
     return bool(_TOKENS.search(value) or _ADDRESS_PASSWORD.search(value))
 
 
 def parts(value: str) -> list[str]:
-    """M-B: the secrets a value holds by their shape, alone - each token, an address's password as
-    written and unquoted (`DATABASE_URL`'s password in a settings.py) - none shorter than
-    MIN_SECRET, nor a word (`postgres://postgres:postgres@…` makes no "postgres" one)."""
+    """The secrets a value holds by their shape, each alone: each token, and an address's password
+    both as written and unquoted (`DATABASE_URL`'s password in a settings.py). None is shorter
+    than MIN_SECRET, nor a word (`postgres://postgres:postgres@…` gives no "postgres" one)."""
     found = [token.group() for token in _TOKENS.finditer(value)]
     for address in _ADDRESS_PASSWORD.finditer(value):
         password = value[address.end(1) : address.start(2)]
@@ -39,11 +40,12 @@ def parts(value: str) -> list[str]:
 
 
 def values(env: Mapping[str, str]) -> list[str]:
-    """The values of `env` that are secrets - and their `parts`: by their shape (`shaped`:
-    `GH_PAT=ghp_…`, a `DATABASE_URL` with a password), or by their variable's name as a command is
-    not given them (`commands._withheld`) - not a session's name, nor the file or program a secret
-    is in (`*_FILE`, `*_HELPER`, Google's credentials path), nor a handle's (`HANDLE`: a socket's
-    or a program's path) that no secret's name holds (M-A: `CLAUDE_CODE_OAUTH_TOKEN` is one)."""
+    """The values of `env` that are secrets, each with its `parts`; none shorter than MIN_SECRET.
+    A value counts by its shape (`shaped`: `GH_PAT=ghp_…`, a `DATABASE_URL` with a password), or
+    by its variable's name, as for a variable a command is not given (`commands._withheld`): not a
+    session's name, nor the file or program a secret is in (`*_FILE`, `*_HELPER`, Google's
+    credentials path), nor a handle's (`HANDLE`: a socket's or a program's path) whose name is
+    not also a secret's name (`CLAUDE_CODE_OAUTH_TOKEN` is one)."""
     whole = [
         value
         for name, value in env.items()
@@ -59,7 +61,9 @@ def values(env: Mapping[str, str]) -> list[str]:
 
 
 def checked(given: Iterable[str] = ()) -> list[str]:
-    """The set, as the secrets are looked for (`spellings_of`); `given`: the turn's, as they are."""
+    """The set to look for, without repeats or empty ones: `given` (the turn's secrets) as they
+    are; this process's environment's (`values`) and the `parts` of KOLONİ's kept ones, in each
+    spelling they are looked for in (`spellings_of`); and KOLONİ's kept ones (`raw.known`)."""
     known = raw.known()
     env = spellings_of([*values(os.environ), *(one for value in known for one in parts(value))])
     return list(dict.fromkeys(one for one in [*given, *env, *known] if one))
