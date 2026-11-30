@@ -57,7 +57,7 @@ from app.llm.model_native import (
 )
 from app.llm.model_session import SessionResult
 from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
-from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
+from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
 from app.workspace.project_view import ProjectView
@@ -250,6 +250,7 @@ class NativeMixin:
                 return {}
             door, named = self._door(session, ctx), self._names_past(session, ctx)
             closed_here = self._closed_here(ctx)
+            lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             for role in list_roles(session):
                 name = inside_name(role.name)
                 capped = [t for t in role.tools if t in ctx.tools]
@@ -272,7 +273,12 @@ class NativeMixin:
                 # (Nor any on Copilot: `OwnAgents`.)
                 model = (
                     role.model_id
-                    if role.provider_id and role.provider_id == ctx.provider_id and not copilot
+                    if role.provider_id
+                    and role.provider_id == ctx.provider_id
+                    and not copilot
+                    # (Held as everywhere: not one of "-x", outside "Only these models", off.)
+                    and lead is not None
+                    and not_listed(lead, role.model_id) is None
                     else None
                 )
                 if model is None and closed_here:
