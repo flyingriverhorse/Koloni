@@ -504,8 +504,8 @@ PUSH = ToolCallRequest("k1", "run_command", '{"command": "git push"}')
         ([step(call("read_file", {"path": "notes.md"}, "r1")), cmd("git push")], "Fix it.", {}),
         # a saved rule (a file in the folder says it too)
         ([cmd("git push")], "Fix the typo.", {"rules": "Push it."}),
-        # a message not sent from the app's own page
-        ([cmd("git push")], "Push it.", {"origin": {"Origin": ""}}),
+        # a message not the user's own (`begin`'s None: as one sent from no page made it)
+        ([cmd("git push")], "Push it.", {"origin": None}),
         # the user's own words, but not asking
         ([cmd("git push")], "Don't push.", {}),
         ([cmd("git push")], "Push after the review.", {}),
