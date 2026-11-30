@@ -321,3 +321,18 @@ test('a night folded into "nothing new" keeps the way to its whole report; the r
   )
   expect(screen.getByRole('region', { name: /^Last night, / })).toHaveTextContent('Its money limit was reached.')
 })
+
+test('the report says your word for tonight where the night had one - as you wrote it -, and nothing where it had none', () => {
+  const word = "Push it when it's done.\nNo pull request."
+  const { rerender } = render(<Report away={night(JOBS, { word })} parked={[]} onOpen={vi.fn()} />)
+  const said = screen.getByText(/^Your word: /)
+  expect(said.textContent).toBe(`Your word: ${word}`)
+  expect(within(screen.getByRole('region', { name: /^Last night, / })).getByText(/^Your word: /)).toBe(said)
+  rerender(<Report away={night(JOBS, { id: 'a2', word: null })} parked={[]} onOpen={vi.fn()} />)
+  expect(screen.queryByText(/^Your word: /)).toBeNull()
+  // (while it works too)
+  rerender(
+    <Report away={night(JOBS, { id: 'a3', word, status: 'running', ended_at: null })} parked={[]} onOpen={vi.fn()} />,
+  )
+  expect(screen.getByRole('region', { name: /^☾ While you're away, since / })).toHaveTextContent('Your word: ')
+})

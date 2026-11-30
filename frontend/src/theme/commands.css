@@ -5159,6 +5159,44 @@ fieldset.choice > label .choice-note,
   color: var(--del);
 }
 
+/* A long section's first line ("4 ran · 1 failed · 23 notes"), and its notes folded a kind a line (a real button). */
+.checked-failed {
+  color: var(--del);
+}
+
+.checked-ok {
+  color: var(--ok);
+}
+
+.checked-fold {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.checked-fold:hover {
+  color: var(--text);
+}
+
+.checked-fold .checked-mark {
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+
+.checked-group-rows {
+  margin-top: 2px;
+  padding-left: calc(1em + 6px);
+}
+
 /* Plan decision 12: KOLONİ's Checks node on the canvas, and the Orchestrator's one line of it. */
 .node-checks {
   border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
