@@ -30,13 +30,14 @@ const reread = (id: string) =>
   )
 
 /** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command kept for its
- *  folder (a part's "web/" is kept as "web", in one case) - the Orchestrator's ("named") or KOLONİ's of before 0.1.11
- *  ("kept") -, or that the Orchestrator is asked at the turn's end. */
+ *  folder (a part's "web/" is kept as "web", in one case) - the Orchestrator's ("named"; "turned down" where you said
+ *  Not this on its card: not run) or KOLONİ's of before 0.1.11 ("kept") -, or that the Orchestrator is asked at the
+ *  turn's end. */
 const hintOf = (project: Project, part: MapOf['parts'][number]) => {
   const folder = part.path === './' ? '.' : part.path.replace(/\/$/, '').toLowerCase()
   const one = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]
   const named = !part.edited && typeof one?.command === 'string' && one.command ? one.command : null
-  const label = one?.from === 'orchestrator' ? 'named' : 'kept'
+  const label = one?.refused ? 'turned down' : one?.from === 'orchestrator' ? 'named' : 'kept'
   return {
     placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator is asked at the turn’s end'),
     named,

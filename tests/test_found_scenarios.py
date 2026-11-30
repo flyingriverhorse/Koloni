@@ -6,11 +6,13 @@ import json
 import sys
 
 import pytest
+from sqlalchemy import select
 
 from app.agent import found_mixin
 from app.checked import proof, test_found
-from app.db.models import Project
+from app.db.models import Command, Project
 from app.llm.model_client import StepResult, ToolCallRequest
+from app.shell import cards
 from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
@@ -472,6 +474,10 @@ def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
     (row,) = [r for r in rows if r["kind"] == "tests"]
     assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
     assert 'run "python check.py"' in row["text"], rows
+    with client.app.state.session_factory() as session:  # (slice 3b: a job's card is today's)
+        line = select(Command.asked_reason).where(Command.command == "python check.py")
+        asked = set(session.scalars(line))
+    assert asked and cards.USE_IT not in asked, asked
 
 
 # --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------
@@ -529,14 +535,14 @@ def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
 
 
 def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
+    # (slice 3b: its card asks "Use it?" - Not this turns the line down: tests/test_use_it_*)
     executor = ScriptedExecutor([])
     client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
     named_project(client, project_dir)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     decided(client, cid, "reject")
-    assert texts(wait_run(client, cid, run_id)) == [
-        proof.NOT_RUN.format(why="declined on its card")
-    ]
+    why = found_mixin.TURNED_DOWN.format(command=PYTEST, where="")
+    assert texts(wait_run(client, cid, run_id)) == [proof.NOT_RUN.format(why=why)]
     assert executor.started == [] and project(client, project_dir)["tests_found"]["."]["command"]
 
 

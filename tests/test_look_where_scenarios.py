@@ -465,7 +465,7 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         "_set_call": lambda *_args, **_more: None,
         "_sources_now": nothing,
         "_changed_said": nothing,
-        "_always_kept": lambda *_args: None,
+        "_used": lambda *_args: "",
         "_timeout_on_record": lambda *_args: None,
         "_run_in_copy": run_in_copy,
     }.items():

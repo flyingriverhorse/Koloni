@@ -329,6 +329,8 @@ test('a test command the Orchestrator named is listed, its word that there are n
       web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
       // (one KOLONİ kept itself before 0.1.11 - its origin kept by the migration)
       api: { command: 'mvn test', from: 'guess', at: '2026-11-20T10:00:00' },
+      // (slice 3b: one you turned down on its card - not run; Forget it forgets it too)
+      lib: { command: 'make test', from: 'orchestrator', at: '2026-11-30T10:00:00', refused: true },
     },
   }
   const { unmount } = render(<ProjectPage {...base} project={named} onSave={onSave} />)
@@ -337,6 +339,10 @@ test('a test command the Orchestrator named is listed, its word that there are n
   expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
   expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
   expect(shown).toHaveTextContent('mvn test in api/ - kept by KOLONİ before 0.1.11, 2026-11-20.')
+  expect(shown).toHaveTextContent(
+    'make test in lib/ - named by the Orchestrator, turned down by you (Not this), 2026-11-30.',
+  )
+  expect(shown).toHaveTextContent('one you turned down is forgotten too')
   expect(shown).toHaveTextContent('Yours wins: set a part’s test command on the project map - the whole project’s too.')
   await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

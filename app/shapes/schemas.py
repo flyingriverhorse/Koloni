@@ -1075,8 +1075,7 @@ class CommandOut(BaseModel):
     run_id: str
     agent_id: str
     origin: Literal["koloni", "cli"]
-    # None: no agent's call asked for it - the project's check, run on a room's copy (before
-    # 0.1.10).
+    # None: no agent's call asked for it - the project's check, on a room's copy (before 0.1.10).
     tool_call_id: str | None
     command: str
     cwd: str | None
@@ -1107,8 +1106,9 @@ class CommandOut(BaseModel):
     # again here") - not where the judge did not look, nor where KOLONİ does not know all the line
     # runs: its folder, a wrapper, a shell's code, a file not found (`risk_judge.kept`).
     keeps_line: bool = False
-    # Coordination §4: what of it is disposable; None: nothing. Its own, not `judged`'s: no card
-    # of Decided for you.
+    # Slice 3b: the card of a test command the Orchestrator named asks "Use it?" (`cards.USE_IT`).
+    use_it: bool = False
+    # Coordination §4: what of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
     disposable: DisposableOut | None = None
     created_at: datetime
     started_at: datetime | None

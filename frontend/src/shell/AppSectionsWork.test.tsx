@@ -571,12 +571,19 @@ test('After a change names a command the Orchestrator named as its, and its word
     /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
   )
   unmount()
-  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
+  const none = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); a change over/,
   )
   expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
+  none.unmount()
+  // (slice 3b: the one it named, turned down on its card - nothing runs)
+  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': { ...named('make test'), refused: true } } } })
+  await choose(/^When the work is done/)
+  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
+    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); a change over/,
+  )
 })
 
 test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
