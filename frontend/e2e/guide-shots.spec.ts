@@ -197,6 +197,16 @@ async function withFastJudge(page: Page, then: () => Promise<void>) {
   }
 }
 
+/** A Settings section's More opened, `shown` in it: clicked again while it is not open (a click as the section is drawn
+ *  again was lost once). */
+async function openMore(form: Locator, shown: Locator) {
+  const more = form.getByRole('button', { name: /^More ·/ })
+  await expect(async () => {
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+    await expect(shown).toBeVisible({ timeout: 1000 })
+  }).toPass()
+}
+
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
   await rail(page, 'Models').click()
@@ -216,6 +226,10 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
+    // (More open: its first row, what the judge does with a risky command - Ask me, the default since 0.1.11.)
+    const risky = settings.getByLabel('When the judge finds a command risky')
+    await openMore(settings, risky)
+    await expect(risky).toHaveValue('ask')
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
@@ -531,7 +545,8 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
   const now = list.getByRole('complementary', { name: 'Now every folder' })
   await expect(now).toContainText('1 thing waits for your word')
-  await expect(now).toContainText('1 chat ended where you have not looked since.')
+  // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
+  await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
   // (Its "Done" toast gone first: not in the picture.)
   await expect(page.locator('.toast')).toHaveCount(0, { timeout: 20_000 })
   await picture(page, 'chats')
@@ -948,8 +963,8 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
       await sections.getByRole('button', { name: 'When the work is done', exact: true }).click()
       const checks = page.getByRole('form', { name: 'When the work is done' })
-      await checks.getByRole('button', { name: /^More ·/ }).click()
       const runs = checks.getByLabel('KOLONİ’s test runs at once')
+      await openMore(checks, runs)
       await runs.scrollIntoViewIfNeeded()
       await expect(runs).toBeInViewport()
       await expect(checks.getByLabel('Test processes per run')).toBeInViewport()
