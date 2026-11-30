@@ -87,6 +87,8 @@ FILE_CHARS = 6000
 
 
 def _size(message: dict) -> int:
+    """How much of the window a message takes, in characters: its text, its calls' arguments,
+    FILE_CHARS for each file sent as it is, and its thinking blocks."""
     # A file sent as it is counts as the text of about the tokens a picture takes (slice 85b).
     # shortcut: the same for every picture and video, whatever its size; measure by its
     # pixels if a step is seen to pass its window for them.
@@ -123,9 +125,9 @@ class _Summarised(dict):
 
 
 class _Record(dict):
-    """K-gecmis-zengin: KOLONİ's record of a turn that is over (`ledger.of_turn`), sent as a
-    user's message: never trimmed, but a summary takes in those of the part it summarises -
-    and it is no word of the user's there."""
+    """KOLONİ's record of a turn that is over (`ledger.of_turn`), sent as a user's message:
+    never trimmed, but a summary takes in those of the part it summarises, and it is no word of
+    the user's there."""
 
 
 def _theirs(message: dict) -> bool:
@@ -202,10 +204,11 @@ def _sections(state: str) -> dict[str, list[str]]:
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
 ) -> tuple[list[dict], bool, list[str]]:
-    """89p: what a report handed back in REPORT_SCHEMA says - its findings (as `_findings`
-    gives them, held to B-192's rules), whether it says what it checked, what was failing
-    before - read from its fields, not its words. Findings it wrote in its words all the same,
-    with none in `findings`, are read from there as from any report: fail closed."""
+    """What a report handed back in REPORT_SCHEMA says, read from its fields, not its words:
+    its findings (as `_findings` gives them: one of kind security, or one that says a failure,
+    is blocking whatever it is marked), whether it says what it checked, and what was failing
+    before. Findings it wrote in its words all the same, with none in `findings`, are read from
+    there as from any report: fail closed."""
     found = [
         {
             "what": " ".join(f["what"].split())[:MAX_WHAT],
@@ -272,7 +275,7 @@ def fence(line: str) -> bool:
 
 
 def _findings_section(report: str) -> tuple[list[str] | None, bool]:
-    """`_findings`: the lines of all of a report's Findings sections - each a `#… Findings`
+    """For `_findings`, the lines of all of a report's Findings sections - each a `#… Findings`
     heading or a "Findings:" line (what follows it on its line its first), to the next heading
     of its level or above (a `### Blocking` under `## Findings` is its own; after a "Findings:"
     line, any heading) - outside a fenced block: a fence's lines are not read, and the section
@@ -315,7 +318,8 @@ def _findings_section(report: str) -> tuple[list[str] | None, bool]:
 def _findings_read(
     said: list[str], roles: list[str], agents: dict[str, str] | None
 ) -> list[dict] | None:
-    """`_findings`: each line in the format as a finding (MAX_FINDINGS at most); None for none."""
+    """For `_findings`, each line in the format read as a finding (MAX_FINDINGS at most); None
+    for none."""
     found = []
     for line in said:
         if not re.search(r"\|\s*(?:kind|role)\s*:", line, re.IGNORECASE):
@@ -366,8 +370,8 @@ def _failing_before(report: str) -> list[str]:
 
 
 def _marked_before(line: str) -> str | None:
-    """B-387: what a finding line (its bullet off) marked as failing before the change says -
-    not one about security, nor one that says a failure besides its mark; None for any other."""
+    """What a finding line (its bullet off) marked as failing before the change says: not one
+    about security, nor one that says a failure besides its mark; None for any other."""
     what = line.split("|", 1)[0].strip(" `")
     kind = KIND.search(line)
     if (
@@ -410,10 +414,9 @@ def _agent_named(session, run_id: str, name: str) -> Agent | None:
 
 
 def _role_named(said: str, roles: list[str], agents: dict[str, str]) -> str | None:
-    """The role of `roles` a finding names, as spelled there; else None. B-364 (live): a
-    Reviewer named `role: Coder 2`, an agent's name - so an agent of the turn (`agents`, its
-    name casefolded to its role's) names its role, and a role numbered as agents are ("Coder
-    3") its own.
+    """The role of `roles` a finding names, as spelled there; else None. A Reviewer may name an
+    agent (`role: Coder 2`): so an agent of the turn (`agents`, its name casefolded to its
+    role's) names its role, and a role numbered as agents are ("Coder 3") its own.
     shortcut: a finding holds a role, not an agent - one for Coder 2 goes to whichever Coder is
     opened with findings_from, and the canvas says "Coder"; keep the agent if either must point
     at it."""
@@ -427,8 +430,8 @@ def _role_named(said: str, roles: list[str], agents: dict[str, str]) -> str | No
 
 
 def _blocking(findings: list[dict] | None) -> list[dict]:
-    """B-192: the findings that send work back - not a suggestion, left to the user. (One on
-    record from before B-192 has no mark: blocking.)"""
+    """The findings that send work back: not a suggestion, which is left to the user. One on
+    record with no mark is blocking."""
     return [f for f in findings or () if f.get("blocking", True)]
 
 
@@ -455,9 +458,9 @@ def _carried(
     """The blocking findings an agent of `role` is handed (`findings_from`), one line each,
     word for word: those for its role - and, the first role of a recipe's step (`step`, its
     roles casefolded in order), those for no role of it - or all of them where none is.
-    Suggestions stay the user's (B-192) - but `every`: a step of the turn's recipe handing on
-    to the step its arrow goes to (CL-345), its findings for `role` or for no role, suggestions
-    too, and no others (none: "")."""
+    Suggestions stay the user's - but with `every` (a step of the turn's recipe handing on to
+    the step its arrow goes to): its findings for `role` or for no role, suggestions too, and
+    no others (none: "")."""
     if every:
         mine = [f for f in findings if (f["role"] or "").casefold() in ("", role.casefold())]
     else:
@@ -568,8 +571,8 @@ def _without(history: list[dict], kind: str, why: str = "") -> list[dict]:
 
 
 def _lines_written_out(text: str) -> str:
-    """A model's text with its line breaks written out as `\\n` (B-352: a Lead's task read
-    "...before judging.\\n\\nYour job: ..." in Talk) given real ones. Only a text with no real
+    """A model's text with its line breaks written out as `\\n` given real ones, so that a task
+    does not read "...before judging.\\n\\nYour job: ..." in Talk. Only a text with no real
     break and a paragraph's `\\n\\n` in it; not one before a small letter or after a backslash,
     which is a path's (C:\\notes, C:\\\\node_modules). Likely from a CLI step's arguments, "a
     JSON object written as a string" (`model_cli`), escaped once too often.
