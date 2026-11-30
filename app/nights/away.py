@@ -706,7 +706,7 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     branch = git.BRANCH_PREFIX + git.task_branch(task.title, task.id)
     on_branch = job.get("mode") in ("branch", "push")
     night = away_branch.AWAY_BRANCH_JOB.format(branch=branch) if on_branch else True
-    backlog.start(session, task, runner.bus, runner.start, shape, night=night)
+    backlog.start(session, task, runner.bus, runner.start, shape, night=night, word=away.word)
 
 
 def job_of(session: Session, cid: str) -> BacklogTask | None:
