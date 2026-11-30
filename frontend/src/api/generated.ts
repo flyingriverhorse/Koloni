@@ -34,7 +34,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Agent */
+        /**
+         * Approve Agent
+         * @description Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
+         */
         post: operations["approve_agent_api_agents__agent_id__approve_post"];
         delete?: never;
         options?: never;
@@ -74,8 +77,8 @@ export interface paths {
         };
         /**
          * Working Copy
-         * @description What the agent's working copy holds that the project does not, as its work goes on
-         *     (slice 70): each file once, with its diff. Only read.
+         * @description What the agent's working copy holds that the project does not, as its work goes on:
+         *     each file once, with its diff. Only read.
          */
         get: operations["working_copy_api_agents__agent_id__copy_get"];
         put?: never;
@@ -116,7 +119,7 @@ export interface paths {
         };
         /**
          * Handed
-         * @description B-366: the agents whose work its briefing carried (`handed_from`), in its order, each
+         * @description The agents whose work this agent's briefing carried (`handed_from`), in its order, each
          *     with its name and chat: the page holds only its own chat's agents. One no longer on
          *     record (its chat deleted) is left out.
          */
@@ -160,7 +163,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject Agent */
+        /**
+         * Reject Agent
+         * @description Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
+         */
         post: operations["reject_agent_api_agents__agent_id__reject_post"];
         delete?: never;
         options?: never;
@@ -179,7 +185,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Agent
-         * @description D3 (0.1.11): the user's Stop on one agent at work, from its box on the app's own page:
+         * @description The user's Stop on one agent at work, from its box on the app's own page:
          *     it alone stops, its work so far kept for Take in; 409 with why it is not one to stop so
          *     (async: its task is cancelled on the event loop).
          */
@@ -224,8 +230,8 @@ export interface paths {
         put?: never;
         /**
          * Tell Agent
-         * @description The user's own word to an agent while it works, from its window on the app's own page
-         *     (89d C): into its CLI's turn, or its next step; 409 with why it cannot hear it.
+         * @description The user's own word to an agent while it works, from its window on the app's own page:
+         *     into its CLI's turn, or its next step; 409 with why it cannot hear it.
          */
         post: operations["tell_agent_api_agents__agent_id__tell_post"];
         delete?: never;
@@ -287,11 +293,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Answer In */
+        /**
+         * Answer In
+         * @description The language every agent writes in; null is Auto.
+         */
         get: operations["answer_in_api_answer_in_get"];
         /**
          * Set Answer In
-         * @description K-cevap-dili: the language every agent writes in, in every project; null is Auto. From
+         * @description The language every agent writes in, in every project; null is Auto. From
          *     the app's own page only: it goes into every agent's brief.
          */
         put: operations["set_answer_in_api_answer_in_put"];
@@ -478,7 +487,8 @@ export interface paths {
         };
         /**
          * Read Waiting
-         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order parked.
+         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order
+         *     parked.
          */
         get: operations["read_waiting_api_away__away_id__waiting_get"];
         put?: never;
@@ -519,11 +529,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Task */
+        /**
+         * Delete Task
+         * @description Delete a task; a proposal or to-do task that was never worked on counts as turned down.
+         */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
         head?: never;
-        /** Change Task */
+        /**
+         * Change Task
+         * @description Change a task: its fields, its position, or the task it waits for (`after`). Only
+         *     detail, criteria and story can be emptied with null; any other field sent as null stays as it
+         *     is. 422 for an empty title, another project's story or a refused wait.
+         */
         patch: operations["change_task_api_backlog__task_id__patch"];
         trace?: never;
     };
@@ -727,7 +745,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Builtin Tools */
+        /**
+         * Builtin Tools
+         * @description Each tool that can be switched here, and whether it is on.
+         */
         get: operations["builtin_tools_api_builtin_tools_get"];
         put?: never;
         post?: never;
@@ -745,7 +766,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Switch Tool */
+        /**
+         * Switch Tool
+         * @description Switch one of the tools on or off; 404 for a name that is not switched here.
+         *     Answers with every tool's state.
+         */
         put: operations["switch_tool_api_builtin_tools__name__put"];
         post?: never;
         delete?: never;
@@ -824,11 +849,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Categories */
+        /**
+         * Categories
+         * @description Every category, in order.
+         */
         get: operations["categories_api_categories_get"];
-        /** Order Categories */
+        /**
+         * Order Categories
+         * @description Set the order of the categories: `order` names every category, each once (else 422).
+         *     Answers with every category.
+         */
         put: operations["order_categories_api_categories_put"];
-        /** Add Category */
+        /**
+         * Add Category
+         * @description Add a category at the end; 409 for a name already taken or at 200 categories.
+         *     Answers with every category.
+         */
         post: operations["add_category_api_categories_post"];
         delete?: never;
         options?: never;
@@ -853,7 +889,11 @@ export interface paths {
         delete: operations["delete_category_api_categories__key__delete"];
         options?: never;
         head?: never;
-        /** Change Category */
+        /**
+         * Change Category
+         * @description Rename or recolour a category (a field left out stays); 409 for a name already
+         *     taken. Answers with every category.
+         */
         patch: operations["change_category_api_categories__key__patch"];
         trace?: never;
     };
@@ -866,7 +906,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Run a command that waits on the user's card: once, as an Always run rule (`remember`),
+         *     or as a delete KOLONİ found disposable (`disposable`); `remember_line` also keeps Full auto's
+         *     judge from asking about the line again in this project. 422 for `disposable` unless KOLONİ
+         *     found the delete disposable and no rule is asked for; 422 for `remember_line` unless the card
+         *     is Full auto's judge's and no rule or `disposable` is asked for; 409 for `remember` on a
+         *     judge's card: it keeps no rule (Run once, or Reject).
+         */
         post: operations["approve_api_commands__command_id__approve_post"];
         delete?: never;
         options?: never;
@@ -905,7 +953,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Reject a command that waits on the user's card.
+         */
         post: operations["reject_api_commands__command_id__reject_post"];
         delete?: never;
         options?: never;
@@ -924,7 +975,7 @@ export interface paths {
         put?: never;
         /**
          * Seen
-         * @description K-yargıç: the user's OK on a command the check of their words let run without a card, or
+         * @description The user's OK on a command the check of their words let run without a card, or
          *     did not run - it leaves Decided for you.
          */
         post: operations["seen_api_commands__command_id__seen_post"];
@@ -947,7 +998,7 @@ export interface paths {
          * Stop
          * @description Stop a command that keeps running (a dev server), with every process it started.
          *     The user's, from the app's own page: answered at once, "killed" follows on its record.
-         *     One a CLI runs with its own tool ends that CLI's turn (B-357).
+         *     One a CLI runs with its own tool ends that CLI's turn.
          */
         post: operations["stop_api_commands__command_id__stop_post"];
         delete?: never;
@@ -963,7 +1014,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compaction */
+        /**
+         * Compaction
+         * @description The % of its window past which an agent KOLONİ compacts is summarised.
+         */
         get: operations["compaction_api_compaction_get"];
         /**
          * Set Compaction
@@ -986,7 +1040,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Compare */
+        /**
+         * Get Compare
+         * @description A comparison, with each side.
+         */
         get: operations["get_compare_api_compares__compare_id__get"];
         put?: never;
         post?: never;
@@ -1009,7 +1066,7 @@ export interface paths {
          * Choose
          * @description Take the chosen side's changes into the project and throw the other's copy away.
          *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays, asking whose side is taken of each (19b).
+         *     for the user: that side's kept card stays, asking whose side is taken of each.
          */
         post: operations["choose_api_compares__compare_id__choose_post"];
         delete?: never;
@@ -1049,13 +1106,13 @@ export interface paths {
         };
         /**
          * List Every Conversation
-         * @description The chats of every folder, and those of none (slice 86a), the latest first.
+         * @description The chats of every folder, and those of none, the latest first.
          */
         get: operations["list_every_conversation_api_conversations_get"];
         put?: never;
         /**
          * Create Chat
-         * @description A chat in a folder that is known, or with none: a plain chat (slice 86a).
+         * @description A chat in a folder that is known, or with none: a plain chat.
          */
         post: operations["create_chat_api_conversations_post"];
         delete?: never;
@@ -1075,7 +1132,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Conversations
-         * @description Archived conversations deleted for good (slice 76): their turns and all that hangs off
+         * @description Archived conversations deleted for good: their turns and all that hangs off
          *     them - messages, agents, their calls, changes and notes, events, and recall's index of
          *     what was said. The project's files and git are not touched, nor its memory: a record of
          *     one only stops pointing at it. One that is not archived, has a turn at work, or has
@@ -1104,7 +1161,10 @@ export interface paths {
         put?: never;
         /**
          * Go Away
-         * @description The user's Go away from this chat: the only way Away begins.
+         * @description The user's Go away from this chat: the only way Away begins. 409 where `away.go`
+         *     refuses. How its jobs work on the project (a copy, a branch, a branch pushed in the morning)
+         *     is read from the project's folder, and on a branch, what every job's push is compared with
+         *     is the repository as it is now.
          */
         post: operations["go_away_api_conversations__cid__away_post"];
         delete?: never;
@@ -1175,7 +1235,13 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Patch Conversation */
+        /**
+         * Patch Conversation
+         * @description Change a chat's title, folder, permission level, settings, archived mark or model.
+         *     Raising the permission level, and every setting that widens what agents may do unasked, needs
+         *     the app's own page; lowering the level while an agent works with its own tools is 409; a
+         *     raised level waits (409) while a turn started from no page of the app is open.
+         */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
     };
@@ -1260,7 +1326,7 @@ export interface paths {
         put?: never;
         /**
          * Add Github Issue
-         * @description Item 57, "From a GitHub issue…": an issue - its number in the project's repository or its
+         * @description "From a GitHub issue…": an issue - its number in the project's repository or its
          *     address - read with the user's own gh, kept as a file of the next message. Anyone can write
          *     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
          *     reads like orders; its name holds its number alone, never its title.
@@ -1305,6 +1371,8 @@ export interface paths {
         /**
          * Start
          * @description The user's own, from the app's page: two models are set to work on their message.
+         *     422 for a side that cannot be one, 409 for a chat with no folder or over the month's budget
+         *     (unless the request says `over_budget`).
          */
         post: operations["start_api_conversations__conversation_id__compare_post"];
         delete?: never;
@@ -1368,7 +1436,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Message */
+        /**
+         * Post Message
+         * @description The user's message: it starts a turn (running, or queued behind one still open), with the
+         *     files added to it. 422 for an empty message or a file that is not one added to this
+         *     conversation's next message; 409 over the budget unless `over_budget` is set (which needs
+         *     the app's own page), or for a level the box did not show. A message from no page of the app
+         *     holds the chat at Ask while its turn is open. With `now` (the app's own page only) it goes
+         *     into the turn at work where one takes it.
+         */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
         options?: never;
@@ -1387,7 +1463,7 @@ export interface paths {
         put?: never;
         /**
          * Finish Team
-         * @description The user's Finish now on a chat team's running recipe (batch-17): its loop goes round no
+         * @description The user's Finish now on a chat team's running recipe: its loop goes round no
          *     more, and its work is at Ready for you with what was found so far.
          */
         post: operations["finish_team_api_conversations__conversation_id__teams__team_id__finish_post"];
@@ -1408,7 +1484,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Team
-         * @description The user's Stop on one of a chat's teams (slice 84b-2): its agents stop at their next
+         * @description The user's Stop on one of a chat's teams: its agents stop at their next
          *     step, its row says so; the other teams go on.
          */
         post: operations["stop_team_api_conversations__conversation_id__teams__team_id__stop_post"];
@@ -1446,7 +1522,7 @@ export interface paths {
         put?: never;
         /**
          * False Alarm
-         * @description The user's "False alarm" on a warning of text that read like orders (93-A4): counted
+         * @description The user's "False alarm" on a warning of text that read like orders: counted
          *     for its rule, once.
          */
         post: operations["false_alarm_api_conversations__conversation_id__warnings__warning_id__false_alarm_post"];
@@ -1545,12 +1621,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Experimental Clis */
+        /**
+         * Experimental Clis
+         * @description Whether experimental features are shown.
+         */
         get: operations["experimental_clis_api_experimental_clis_get"];
         /**
          * Set Experimental Clis
-         * @description Show experimental features (Settings › How agents work; 0.1.8's Show experimental CLIs)
-         *     - the user's, from the app's own page.
+         * @description Show experimental features (Settings › How agents work) - the user's, from the app's
+         *     own page.
          */
         put: operations["set_experimental_clis_api_experimental_clis_put"];
         post?: never;
@@ -2622,7 +2701,7 @@ export interface paths {
         /**
          * Read Night
          * @description The project's night that runs, else its last one; null: it never had one. With its strip
-         *     on Ready for you (Part B, `away_night`): read here alone - every decision of the night is
+         *     on Ready for you (`away_night`): read here alone - every decision of the night is
          *     built, and a chat's snapshot, on the event loop, reads every night it had.
          */
         get: operations["read_night_api_projects__project_id__away_get"];
@@ -2641,10 +2720,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Backlog */
+        /**
+         * Read Backlog
+         * @description The project's tasks in order, each with whether it is in no chat's queue (`not_in`),
+         *     whether it waits for another task (`waiting`) and its story's fields.
+         */
         get: operations["read_backlog_api_projects__project_id__backlog_get"];
         put?: never;
-        /** Add Task */
+        /**
+         * Add Task
+         * @description Add a task of the user's own; 422 without a title or with a story of another project.
+         */
         post: operations["add_task_api_projects__project_id__backlog_post"];
         delete?: never;
         options?: never;
@@ -2748,7 +2834,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Board */
+        /**
+         * Board
+         * @description One project's board, with the count of what was decided for the user and waits for
+         *     their OK (`decided`); 404 for an unknown project.
+         */
         get: operations["board_api_projects__project_id__board_get"];
         put?: never;
         post?: never;
@@ -2806,10 +2896,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Conversations */
+        /**
+         * List Conversations
+         * @description The chats of one folder, the latest first.
+         */
         get: operations["list_conversations_api_projects__project_id__conversations_get"];
         put?: never;
-        /** Create Conversation */
+        /**
+         * Create Conversation
+         * @description A chat in the folder `project_id`.
+         */
         post: operations["create_conversation_api_projects__project_id__conversations_post"];
         delete?: never;
         options?: never;
@@ -4769,11 +4865,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Steps */
+        /**
+         * Steps
+         * @description The most steps one agent takes on a job: the user's setting, else the configured default.
+         */
         get: operations["steps_api_steps_get"];
         /**
          * Set Steps
-         * @description B-398: the most steps one agent takes on a job, in every project - the user's to say.
+         * @description The most steps one agent takes on a job, in every project - the user's to say.
          */
         put: operations["set_steps_api_steps_put"];
         post?: never;
@@ -4924,11 +5023,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Test Load */
+        /**
+         * Read Test Load
+         * @description How many of KOLONİ's own test runs go at once, and how many test processes each may start.
+         */
         get: operations["read_test_load_api_test_load_get"];
         /**
          * Set Test Load
-         * @description Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+         * @description How many of KOLONİ's own test runs go at once, and how many test
          *     processes each may start - the user's to say (the machine's load). A run already going keeps
          *     what it had.
          */
@@ -4970,7 +5072,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Call */
+        /**
+         * Approve Call
+         * @description Approve a tool call that waits on the user (new role, outside path, skill).
+         */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
         options?: never;
@@ -4987,7 +5092,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject Call */
+        /**
+         * Reject Call
+         * @description Reject a tool call that waits on the user.
+         */
         post: operations["reject_call_api_tool_calls__call_id__reject_post"];
         delete?: never;
         options?: never;
@@ -5006,7 +5114,7 @@ export interface paths {
         put?: never;
         /**
          * Give Secret
-         * @description The user's word on an agent's ask for a secret (slice 91), from the app's own page:
+         * @description The user's word on an agent's ask for a secret, from the app's own page:
          *     its value - kept in memory for that turn's commands, never on record - or null for no.
          *     The answer is the call, which says only given or denied.
          */
@@ -5044,11 +5152,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Unattended Limits */
+        /**
+         * Unattended Limits
+         * @description How long a turn nobody watches may stand still, and how long such a turn works at most.
+         */
         get: operations["unattended_limits_api_unattended_get"];
         /**
          * Set Unattended
-         * @description B-413: how long a turn nobody watches may go with nothing moving, and how long a night's
+         * @description How long a turn nobody watches may go with nothing moving, and how long a night's
          *     job or a To-do task's turn works at most (null: no ceiling) - the user's to say.
          */
         put: operations["set_unattended_api_unattended_put"];
@@ -5573,7 +5684,15 @@ export interface components {
             /** When Away */
             when_away?: ("waits" | "lead") | null;
         };
-        /** ApproveIn */
+        /**
+         * ApproveIn
+         * @description The user's way of approving a command's card.
+         *     `remember` also adds the command's prefix to the conversation's allow list. `disposable` also
+         *     allows such deletes in every project from now on: only on a delete KOLONİ found disposable,
+         *     and with no rule. `remember_line` also never asks about this line again in this project
+         *     ("Don't ask about this line again here"): only on Full auto's judge's own card, and with no
+         *     rule.
+         */
         ApproveIn: {
             /**
              * Disposable
@@ -7199,7 +7318,12 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** DecideIn */
+        /**
+         * DecideIn
+         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer).
+         *     `seen` and `tip` are the notes a push's first Run answered with 409 that the user saw, and
+         *     the commit its row showed, sent back with its second Run.
+         */
         DecideIn: {
             /** Answer */
             answer?: string | null;
@@ -11272,7 +11396,10 @@ export interface components {
             /** Teams */
             teams: components["schemas"]["HistoryCount"][];
         };
-        /** RuleIn */
+        /**
+         * RuleIn
+         * @description A command to put on an allow list; tidied to one space between its words.
+         */
         RuleIn: {
             /** Prefix */
             prefix: string;
@@ -11962,8 +12089,9 @@ export interface components {
          * TaskDecideIn
          * @description The user's word on a task an agent proposed - and, from the decision log's Change, the
          *     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-         *     the To-do page and the chat, which decide what waits now. (Here, not beside the log's shapes
-         *     in `app.schemas_decisions`: those are in `AwayJobOut`, which `app.schemas` imports.)
+         *     the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
+         *     shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
+         *     imports.
          */
         TaskDecideIn: {
             /**
@@ -12390,8 +12518,8 @@ export interface components {
         };
         /**
          * WaitingOut
-         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words alone,
-         *     and - not decided yet - why it cannot be now (`closed`; None: it can).
+         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words
+         *     alone, and - not decided yet - why it cannot be now (`closed`; None: it can).
          */
         WaitingOut: {
             /** Answer */
