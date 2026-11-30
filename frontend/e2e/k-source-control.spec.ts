@@ -667,6 +667,98 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
   }
 })
 
+// A project last read as a git repository: the strip, and the bar left open, hold their place from the page's first
+// paint - before git answers - and nothing in the bar acts until its own read is in.
+const PAINT = `${REPO}-paint`
+
+test('Source Control holds its place from the first paint, before git answers; nothing in it acts before', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  rmSync(PAINT, { recursive: true, force: true })
+  mkdirSync(PAINT, { recursive: true })
+  writeFileSync(empty, '')
+  const paintGit = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: PAINT,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' },
+      stdio: 'pipe',
+    })
+  writeFileSync(path.join(PAINT, 'hello.py'), "print('hi')\n")
+  paintGit('init', '-q', '-b', 'main')
+  paintGit('config', 'user.name', 'e2e')
+  paintGit('config', 'user.email', 'e2e@example.com')
+  paintGit('config', 'commit.gpgsign', 'false')
+  paintGit('add', '-A')
+  paintGit('commit', '-q', '-m', 'first')
+  writeFileSync(path.join(PAINT, 'hello.py'), "print('hi there')\n")
+  const made = await page.request.post('/api/projects', { data: { root_path: PAINT }, headers: OWN })
+  expect(made.ok()).toBe(true)
+  const pid = (await made.json()).id
+  expect((await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })).ok()).toBe(true)
+
+  // Once, as it was: git read, the bar opened - and left open.
+  await page.goto('about:blank')
+  await page.goto(LINK)
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  const READ = { timeout: 15_000 }
+  const strip = page.getByRole('navigation', { name: 'Side bars' })
+  await expect(strip.getByRole('button', { name: 'Source Control, 1 changed' })).toBeVisible(READ)
+  if ((await strip.getByRole('button').getAttribute('aria-pressed')) !== 'true') await strip.getByRole('button').click()
+  const bar = page.getByRole('complementary', { name: 'Source control' })
+  const changes = bar.getByRole('region', { name: 'Changes' })
+  await expect(changes.getByRole('listitem')).toHaveText(['hello.pyM'], READ)
+
+  // The page opened again with git's two reads - the top bar's and the bar's own - held until the test lets them go.
+  const reads = new RegExp(`^/api/projects/${pid}/git(/state)?$`)
+  const asked = new Set<string>()
+  let release = () => {}
+  const released = new Promise<void>(resolve => (release = resolve))
+  await page.route(
+    url => reads.test(url.pathname),
+    async route => {
+      asked.add(new URL(route.request().url()).pathname)
+      await released
+      await route.continue()
+    },
+  )
+  /** Where the message box, the bar and the strip stand. */
+  const sides = () =>
+    page.evaluate(() => {
+      const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
+      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.scm-strip')]
+      return { scm: scm?.left, message: message?.right, strip: edge?.left }
+    })
+  await page.reload()
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  // At the first paint: the strip (no count read yet) and the bar's frame, reading - both reads asked at once, the
+  // bar's own not after the top bar's.
+  const before = await sides()
+  expect(before.strip).toBeDefined()
+  expect(before.scm).toBeDefined()
+  await expect(strip.getByRole('button', { name: 'Source Control', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(strip.locator('.scm-count')).toHaveCount(0)
+  await expect(bar.getByText('Reading git…')).toBeVisible()
+  await expect.poll(() => [...asked].sort()).toEqual([`/api/projects/${pid}/git`, `/api/projects/${pid}/git/state`])
+  // Nothing in it to press but its ✕: no file, no Commit, no Sync, no Stage or Discard on what was read before.
+  const live = () =>
+    bar
+      .getByRole('button')
+      .evaluateAll(all => all.filter(one => !(one as HTMLButtonElement).disabled).map(one => one.ariaLabel))
+  expect(await live()).toEqual(['Close Source Control'])
+  await expect(changes).toHaveCount(0)
+
+  // git answers: the lists and the count come in where the frame stood - the page does not narrow.
+  release()
+  await expect(changes.getByRole('listitem')).toHaveText(['hello.pyM'], READ)
+  await expect(strip.getByRole('button', { name: 'Source Control, 1 changed' })).toBeVisible()
+  await expect(bar.getByText('Reading git…')).toHaveCount(0)
+  expect(await sides()).toEqual(before)
+})
+
 // The Orchestrator's git tool, on a repository of its own beside the bar's.
 const TOOL_REPO = `${REPO}-tool`
 const toolGit = (...args: string[]) =>
