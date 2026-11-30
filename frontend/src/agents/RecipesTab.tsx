@@ -549,8 +549,8 @@ function whoShapes(step: RecipeStep | undefined) {
 }
 
 /**
- * S5c (plan decision 16): the recipe's Checks step - locked, always its last: what KOLONİ checks before its work is done. It follows the
- * project's After a change unless set for this recipe: each part on or off, and its Fix rounds (0: check only).
+ * S5c (plan decision 16): the recipe's Checks step - locked, always its last: what KOLONİ checks before its work is done. It follows
+ * Settings' After a change unless set for this recipe: each part on or off, and its Fix rounds (0: check only).
  */
 function ChecksPanel({
   graph,

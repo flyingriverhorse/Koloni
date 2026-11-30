@@ -531,7 +531,7 @@ export const CHECK_PARTS: [part: Exclude<keyof Checks, 'fix_rounds'>, name: stri
   ['scripts', 'Scripts', 'shell and PowerShell scripts parse - read, never run'],
   ['style', 'Code style and types', 'the project’s own ruff, eslint, tsc, mypy - asked before one runs unasked'],
 ]
-/** "Set for this recipe" as it starts: the project's usual Test and review for code. */
+/** "Set for this recipe" as it starts: Settings' usual Test and review for code. */
 export const ownChecks = (): Checks => ({
   tests: true,
   review: true,
@@ -546,7 +546,7 @@ export const ownChecks = (): Checks => ({
   fix_rounds: null,
 })
 
-/** The Checks step's choice: set for the recipe, or - null - following the project (no `checks` kept, as the server keeps it). */
+/** The Checks step's choice: set for the recipe, or - null - following Settings (no `checks` kept, as the server keeps it). */
 export function setChecks(graph: RecipeGraph, checks: Checks | null): RecipeGraph {
   if (checks) return { ...graph, checks }
   const rest = { ...graph }
