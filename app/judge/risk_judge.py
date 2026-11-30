@@ -7,16 +7,15 @@ the ordinary lines it is never asked of (`ordinary`), what is risky before it is
 cards it decides in a watched turn (`judges`). The gate is
 `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
-import fnmatch
 import json
 import os
 import re
+import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import TypeGuard
 
 from app import judge
-from app.checked.ci_commands import _installed
 from app.judge import injection
 from app.judge.masking import masked
 from app.shell.commands import (
@@ -228,26 +227,12 @@ _ORDINARY: dict[str, tuple[frozenset[str] | None, frozenset[str]]] = {
 _PYTHON = re.compile(r"python[\d.]*|py")
 # A word that climbs out of the folder: `..` as a part of it, a whole path, a drive, home.
 _OUT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/~]|^[A-Za-z]:")
-# Part B (0.1.11): the plain build tools' own test lines - these words, nothing before or after
-# them (a bare program by its name, `make.exe` too; the wrapper by its path as written) - and the
-# files that decide what each runs, as globs of a part of a path, case-folded: ordinary only while
-# no agent's write of one still stands (`RiskJudgeMixin._risk_line`, W7's twin). Measured: haiku
-# 24 / 24 twice (30 Nov). shortcut: no option is let by - add one only where it is shown harmless.
-_GRADLE = ("*.gradle", "*.gradle.kts", "gradle.properties", "gradlew*", "gradle", "buildsrc")
-BUILDS: dict[tuple[str, ...], tuple[str, ...]] = {
-    ("make", "test"): ("makefile", "gnumakefile", "*.mk"),
-    ("mvn", "test"): ("pom.xml", ".mvn"),
-    ("./gradlew", "test"): _GRADLE,
-    (".\\gradlew", "test"): _GRADLE,
-    ("gradlew", "test"): _GRADLE,  # (`gradlew.bat test`: found on PATH, as `make` is)
-    ("dotnet", "test"): (
-        *("*.csproj", "*.fsproj", "*.vbproj", "*.sln", "*.slnx", "*.props", "*.targets", "*.rsp"),
-        *("global.json", "nuget.config"),
-    ),
-    # (npx's own - package.json, a lock, `.npmrc`, node_modules - `_planted` looks at already)
-    ("npx", "vitest", "run"): ("vitest.config.*", "vite.config.*", "vitest.workspace.*"),
-    ("tox",): ("tox.ini", "tox.toml", "pyproject.toml", "setup.cfg", ".tox"),
-}
+# Part B (0.1.11): a venv's Python by its path is ordinary only by one of these names (case-folded
+# where the disk is case-blind) - never `py.exe`, `pythonw.exe` - in one of these folders of the
+# project's own root (`own_python`). (The build tools' own test lines were cut: a list of the
+# files that decide what they run is never whole, and they fetch and run plugins themselves.)
+_VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
+_VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
 
 
 def prompt(
@@ -332,13 +317,11 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     not wrapped nor in a shell, its program named bare (by its path it is the folder's own,
     which an agent can write) and in the table (`_ORDINARY`) - a test runner, a compiler or a
     checker, local git -, each option of it in the program's allow-set and no other word climbing
-    out of the folder (`_OUT`); or a build tool's own test line, word for word (`BUILDS`: `make
-    test`, `mvn test`, `./gradlew test`, `dotnet test`, `tox`). `npm_run`: `npm run <script>` too,
-    where the caller found no package.json of an agent's. Whether an agent wrote what it runs, or
-    a file that decides it (`decides`), is the caller's to ask too (`_planted`). `here`: where the
-    line runs and the project's own root (a working copy's base project) - then also the project's
-    own venv's Python running pytest as a module (`own_python`) and `npx vitest run` where vitest
-    is installed (npx downloads none: `ci_commands._installed`). Blocking with `here`: the disk.
+    out of the folder (`_OUT`). `npm_run`: `npm run <script>` too, where the caller found no
+    package.json of an agent's. Whether an agent wrote what it runs is the caller's to ask too
+    (`_planted`). `here`: where the line runs and the project's own root (a working copy's base
+    project) - then also the project's own venv's Python by its path running pytest as a module
+    (`own_python`). Blocking with `here`: a look at the disk.
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (the design's known limit "a
@@ -353,8 +336,6 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     words = [word.strip("'\"") for word in _words(command.strip())]
     if not words:
         return False
-    if built(command):
-        return _program(words[0]) != "npx" or bool(here and _installed(["npx", "vitest"], here[0]))
     program, rest = _program(words[0]), words[1:]
     pytest = bool(_PYTHON.fullmatch(program)) and rest[:2] == ["-m", "pytest"]
     by_path = bool(re.search(r"[\\/]", words[0]))
@@ -377,42 +358,28 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     ) and (not by_path or own_python(words[0], here))
 
 
-def built(command: str) -> tuple[str, ...]:
-    """The files that decide what a build tool's own test line runs (`BUILDS`), () for any other
-    line: its words as written but their quotes, a bare program by its name (`_program`), one by
-    its path lower-cased."""
-    words = [word.strip("'\"") for word in _words(command.strip())]
-    if not words:
-        return ()
-    first = words[0].lower() if re.search(r"[\\/]", words[0]) else _program(words[0])
-    return BUILDS.get((first, *words[1:]), ())
-
-
-def decides(rel: str, globs: Sequence[str]) -> bool:
-    """Whether a path in the project (from its root) is or is in a file that decides what a build
-    line runs: a part of it, case-folded, one of `globs` (`built`'s)."""
-    parts = [part.casefold() for part in re.split(r"[\\/]", rel) if part]
-    return any(fnmatch.fnmatchcase(part, glob) for part in parts for glob in globs)
-
-
 def own_python(word: str, here: tuple[Path, Path] | None) -> bool:
     """Whether a program word by its path is the project's own venv's Python: `here` (the folder
     the line runs in, the project's own root - a working copy's base project) given, the word no
-    share's or device's and not climbing out (`_OUT`: never looked up), a Python's name, and its
-    real path - links and junctions resolved: a copy's `.venv` is one into the project's - a file
-    in the root's own `.venv` or `venv` folder (that very folder: a `.venv` that leads elsewhere
-    is not the project's). On Linux and macOS a venv's `bin/python` is a link to the Python it was
-    made from by default (`python -m venv`, not `--copies`): not its own there - judged as before.
-    Blocking: a look at the disk."""
+    share's or device's and not climbing out (`_OUT`: never looked up), its folder's real path -
+    links and junctions resolved: a copy's `.venv` is one into the project's - exactly the root's
+    own `.venv` or `venv`'s `Scripts` or `bin` (a `.venv` or a `bin` that leads out is not the
+    project's), and its name one of `_VENV_PYTHON`'s, there as a file or a link (a venv's
+    `bin/python` on Linux and macOS is a link to the Python it was made from). Blocking: a look
+    at the disk."""
     if here is None or _OUT.search(word) or far_or_device(word):
         return False
-    if not _PYTHON.fullmatch(_program(word)):
+    spelt = os.path.join(here[0], word)
+    folder, name = os.path.split(spelt)
+    folded = name.casefold() if sys.platform in ("win32", "darwin") else name
+    if not _VENV_PYTHON.fullmatch(folded):
         return False
-    real = os.path.normcase(os.path.realpath(os.path.join(here[0], word)))
-    top = os.path.normcase(os.path.realpath(here[1]))
-    return os.path.isfile(real) and any(
-        real.startswith(os.path.join(top, venv) + os.sep) for venv in (".venv", "venv")
-    )
+    real = os.path.normcase(os.path.realpath(folder))
+    top = os.path.realpath(here[1])
+    there = os.path.join(real, name)
+    return any(
+        real == os.path.normcase(os.path.join(top, venv, bin_)) for venv, bin_ in _VENV_BINS
+    ) and (os.path.isfile(there) or os.path.islink(there))
 
 
 def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:

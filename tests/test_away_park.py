@@ -220,17 +220,14 @@ def test_a_risky_named_line_in_a_full_auto_night_job_is_parked(judging, project_
         made.append((judge, executor))
         return client, lead
 
-    # (`make check`: `make test` is ordinary work since 0.1.11's Part B - never judged)
-    (project_dir / "Makefile").write_text("check:\n\techo ok\n", encoding="utf-8")
-    client, job = named_night(make, project_dir, "make check", "full_auto")
+    (project_dir / "Makefile").write_text("test:\n\techo ok\n", encoding="utf-8")
+    client, job = named_night(make, project_dir, "make test", "full_auto")
     ((judge, executor),) = made
     assert (job["state"], job["why"]) == ("waits", "1 parked"), job
-    (row,) = [
-        c for c in commands_in(client, job["conversation_id"]) if c["command"] == "make check"
-    ]
+    (row,) = [c for c in commands_in(client, job["conversation_id"]) if c["command"] == "make test"]
     assert row["status"] == "parked" and executor.started == [] and judge.calls, row
     (parked,) = parked_rows(client)
-    assert parked.what == "make check" and "It mails the logs." in (parked.data["judge"] or "")
+    assert parked.what == "make test" and "It mails the logs." in (parked.data["judge"] or "")
 
 
 def test_a_named_line_on_the_nights_list_is_parked_below_full_auto(make_client, project_dir):

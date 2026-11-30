@@ -349,8 +349,7 @@ def checked_tests(client, cid):
 
 
 def makefile(project_dir):
-    # (`make check`: `make test` is ordinary work since 0.1.11's Part B - never judged)
-    (project_dir / "Makefile").write_text("check:\n\techo ok\n", encoding="utf-8")
+    (project_dir / "Makefile").write_text("test:\n\techo ok\n", encoding="utf-8")
 
 
 def test_a_harmless_named_test_line_runs_without_the_judge(judging, wait_run, project_dir):
@@ -366,12 +365,12 @@ def test_a_named_line_the_judge_finds_fine_runs(judging, wait_run, project_dir):
         [write("a.py", "x = 1\n"), text("done")], [said("fine")], [PASS]
     )
     makefile(project_dir)
-    _, cid, run_id = named_here(client, project_dir, "make check")
+    _, cid, run_id = named_here(client, project_dir, "make test")
     snap = wait_run(client, cid, run_id)
-    (ran,) = [one for one in snap["commands"] if one["command"] == "make check"]
+    (ran,) = [one for one in snap["commands"] if one["command"] == "make test"]
     assert ran["status"] == "exited" and ran["judged"]["verdict"] == "fine", ran
     # (the same judge, the same prompt as an agent's own command's)
-    assert len(judge.calls) == 1 and '"command": "make check"' in judge.calls[0][0]["content"]
+    assert len(judge.calls) == 1 and '"command": "make test"' in judge.calls[0][0]["content"]
     assert judge.calls[0][0]["content"].startswith("You decide one thing for KOLONİ")
 
 
@@ -382,7 +381,7 @@ def test_a_named_line_the_judge_finds_risky_does_what_a_risky_command_does(
     # (as an agent's own line: refused - the agent told a general reason, never the judge's
     # sentence, which read the user's chat -, or, the project set to ask, its card: never a run)
     client, _lead, judge, executor = judging(
-        [write("a.py", "x = 1\n"), names("make check"), text("done")],
+        [write("a.py", "x = 1\n"), names("make test"), text("done")],
         [said("risky", MAILS_LOGS)] * 3,
         [],
     )
@@ -402,7 +401,7 @@ def test_a_named_line_the_judge_finds_risky_does_what_a_risky_command_does(
         assert (DECLINED, "not_run") in rows, rows
         return
     assert (proof.NOT_RUN.format(why=risk_judge.REFUSED), "not_run") in rows, rows
-    assert {one["status"] for one in snap["commands"] if one["command"] == "make check"} == {
+    assert {one["status"] for one in snap["commands"] if one["command"] == "make test"} == {
         "refused"
     }
 
@@ -428,9 +427,9 @@ def test_a_judge_that_cannot_answer_does_not_run_it(
 
         monkeypatch.setattr(RiskJudgeMixin, "_risk_judging", broken)
     makefile(project_dir)
-    _, cid, run_id = named_here(client, project_dir, "make check")
+    _, cid, run_id = named_here(client, project_dir, "make test")
     asked = card(client, cid)
-    assert asked["command"] == "make check" and asked["danger"].startswith("KOLONİ's judge: ")
+    assert asked["command"] == "make test" and asked["danger"].startswith("KOLONİ's judge: ")
     settled(client, cid, run_id)
     assert executor.started == [] and checked_tests(client, cid) == [(DECLINED, "not_run")]
 
@@ -459,11 +458,11 @@ def test_the_users_own_test_line_is_not_judged(judging, wait_run, project_dir):
     client, _lead, judge, executor = judging([write("a.py", "x = 1\n"), text("done")], [], [PASS])
     makefile(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    mine = client.patch(f"/api/projects/{pid}", json={"check_command": "make check"}, headers=OWN)
+    mine = client.patch(f"/api/projects/{pid}", json={"check_command": "make test"}, headers=OWN)
     assert mine.status_code == 200, mine.text
     _, cid, run_id = go(client, project_dir)
     wait_run(client, cid, run_id)
-    assert judge.calls == [] and executor.started[0][0] == "make check"
+    assert judge.calls == [] and executor.started[0][0] == "make test"
 
 
 def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
@@ -471,9 +470,9 @@ def test_with_the_judge_off_it_runs_as_before(judging, wait_run, project_dir):
     makefile(project_dir)
     off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200, off.text
-    _, cid, run_id = named_here(client, project_dir, "make check")
+    _, cid, run_id = named_here(client, project_dir, "make test")
     wait_run(client, cid, run_id)
-    assert judge.calls == [] and executor.started[0][0] == "make check"
+    assert judge.calls == [] and executor.started[0][0] == "make test"
 
 
 def test_a_named_line_over_a_package_json_an_agent_wrote_is_refused_as_risky(
@@ -510,7 +509,7 @@ def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run
         [write("a.py", "x = 1\n"), text("done")], [said("risky", MAILS_LOGS)], [PASS]
     )
     makefile(project_dir)
-    pid, cid, run_id = named_here(client, project_dir, "make check", risky="ask")
+    pid, cid, run_id = named_here(client, project_dir, "make test", risky="ask")
     asked = waiting(client, cid)
     assert asked["use_it"] is False, asked  # (slice 3b: Full auto's judge's card stays its own)
     path = f"/api/commands/{asked['id']}/approve"
@@ -518,10 +517,10 @@ def test_always_cannot_be_said_on_the_judges_card_run_once_can(judging, wait_run
     assert refused.status_code == 409, refused.text
     assert client.post(path, json={"remember": False}, headers=OWN).status_code == 200
     wait_run(client, cid, run_id)
-    assert executor.started[0][0] == "make check"
+    assert executor.started[0][0] == "make test"
     with client.app.state.session_factory() as session:
         project = session.get_one(Project, pid)
-        assert project.test_commands == {} and project.tests_found["."]["command"] == "make check"
+        assert project.test_commands == {} and project.tests_found["."]["command"] == "make test"
 
 
 def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(client, monkeypatch):
@@ -542,7 +541,7 @@ def test_the_judge_is_shown_the_line_that_runs_where_it_is_no_ordinary_work(clie
 
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
     monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
-    ctx = SimpleNamespace(cid="c", run_id="r", root=None)
+    ctx = SimpleNamespace(cid="c", run_id="r", root=None)  # (no root: no venv to look at)
     flags = " --cov=. --cov-report=json:out"
     for line in ("python -m pytest -q", "python -m pytest -q -p no:cacheprovider"):
         run = TestRun(line, ".", False)

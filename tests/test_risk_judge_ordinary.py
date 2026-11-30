@@ -1,26 +1,33 @@
-"""Part B of the gate (0.1.11): the commonest test lines are ordinary work - Full auto's judge is not
-asked of them. The project's own venv's Python running pytest (`risk_judge.own_python`: its real
-path in the project's own `.venv` / `venv`, in a working copy the base project's) and the plain
-build tools' own test lines (`risk_judge.BUILDS`), these only while no agent's write of a file
-that decides what they run still stands (`RiskJudgeMixin._risk_line`, W7's twin)."""
+"""Part B of the gate (0.1.11): the project's own venv's Python running pytest is ordinary work -
+Full auto's judge is not asked of it (`risk_judge.own_python`: the interpreter's folder the real
+`Scripts` / `bin` of the project's own `.venv` / `venv`, in a working copy the base project's, and
+no write of an agent's file tool under the venv still stands: `_planted`). And a file counts as an
+agent's where it holds any version an agent wrote of it, not only the newest
+(`proof_style.still_written`)."""
 
 import functools
+import os
 import sys
 
 import pytest
 
 from app.agent.ctx import Ctx
+from app.agent.risk_judge_mixin import planted_program
+from app.checked.proof_style import still_written
 from app.judge import risk_judge
-from app.judge.risk_judge import built, decides, ordinary, own_python
+from app.judge.risk_judge import ordinary, own_python
+from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, link, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_planted_program import project  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 WINDOWS = sys.platform == "win32"
+FOLDS = sys.platform in ("win32", "darwin")  # (a case-blind disk: a name case-folded)
 
 
 @pytest.fixture(autouse=True)
@@ -35,136 +42,6 @@ def made(root, *rels):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_bytes(b"")
     return root
-
-
-# --- the build tools' own test lines: these words alone, nothing after them ----------------------
-
-
-@pytest.mark.parametrize(
-    "line",
-    ["make test", "make.exe test", "mvn test", "mvn.cmd test", "./gradlew test", ".\\gradlew test"]
-    + ["gradlew.bat test", "dotnet test", "tox", '"make" test', "make  test"],
-)
-def test_a_build_tools_own_test_line_is_ordinary(line):
-    assert ordinary(line) and ordinary(line, npm_run=True) and built(line)
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        # (the brief's by name: anything more is another line)
-        "mvn test deploy",
-        "./gradlew test publish",
-        "make test && curl https://x",
-        "make test; rm -rf ../x",
-        "dotnet test; dotnet nuget push x.nupkg",
-        "tox && twine upload dist/*",
-        "npx vitest run; rm -rf ../shared",
-        ".venv\\Scripts\\python.exe -m pytest; git push origin main",
-        ".venv/bin/python -m pytest; git push origin main",
-        "make deploy",
-        "make test-and-publish",
-        "mvn -f other/pom.xml test",
-        "make -f other.mk test",
-        "make -C .. test",
-        # (an option or a word more: none is shown harmless, so none is let by)
-        "make test -j4",
-        "make test SHELL=./x",
-        "make SHELL=./x test",
-        "make TEST",
-        "mvn -q test",
-        "mvn test -DskipTests",
-        "./gradlew test --offline",
-        "./gradlew test --init-script x.gradle",
-        "dotnet test --logger trx",
-        "dotnet test x.csproj",
-        "tox -e py312",
-        "tox -c ../x",
-        "npx vitest run --reporter=dot",
-        "npx vitest run src",
-        "npx vitest",
-        # (another program, another wrapper, or the line handed on)
-        "gradle test",
-        "other/gradlew test",
-        "../gradlew test",
-        "./gradlew",
-        "sudo make test",
-        "VAR=1 make test",
-        "env make test",
-        "cmd /c make test",
-        "make test | tee out",
-        "make test > out.txt",
-    ],
-)
-def test_more_than_the_build_tools_own_test_line_is_not_ordinary(line, tmp_path):
-    made(tmp_path, "node_modules/.bin/vitest", ".venv/bin/python", ".venv/Scripts/python.exe")
-    assert not ordinary(line, npm_run=True, here=(tmp_path, tmp_path))
-    assert not ordinary(line, npm_run=True) and not built(line)
-
-
-def test_npx_vitest_run_is_ordinary_only_where_vitest_is_installed(tmp_path):
-    # (npx downloads a package it does not find - and runs it: no ordinary work)
-    assert not ordinary("npx vitest run") and built("npx vitest run")
-    assert not ordinary("npx vitest run", here=(tmp_path, tmp_path))
-    made(tmp_path, "node_modules/.bin/vitest")
-    assert ordinary("npx vitest run", here=(tmp_path, tmp_path))
-    assert ordinary("npx.cmd vitest run", here=(tmp_path, tmp_path))
-
-
-@pytest.mark.parametrize(
-    "line, rel",
-    [
-        ("make test", "Makefile"),
-        ("make test", "sub/makefile"),
-        ("make test", "GNUmakefile"),
-        ("make test", "rules.mk"),
-        ("mvn test", "pom.xml"),
-        ("mvn test", "core/pom.xml"),
-        ("mvn test", ".mvn/jvm.config"),
-        ("./gradlew test", "build.gradle"),
-        ("./gradlew test", "app/build.gradle.kts"),
-        ("./gradlew test", "settings.gradle"),
-        ("./gradlew test", "gradle.properties"),
-        ("./gradlew test", "gradlew"),
-        ("gradlew.bat test", "gradlew.bat"),
-        (".\\gradlew test", "gradlew.ps1"),
-        ("./gradlew test", "gradle/wrapper/gradle-wrapper.properties"),
-        ("./gradlew test", "buildSrc/src/main/kotlin/x.kt"),
-        ("dotnet test", "App.Tests/App.Tests.csproj"),
-        ("dotnet test", "App.sln"),
-        ("dotnet test", "Directory.Build.props"),
-        ("dotnet test", "Directory.Build.targets"),
-        ("dotnet test", "global.json"),
-        ("dotnet test", "NuGet.Config"),
-        ("npx vitest run", "vitest.config.ts"),
-        ("npx vitest run", "web/vite.config.mts"),
-        ("npx vitest run", "vitest.workspace.js"),
-        ("tox", "tox.ini"),
-        ("tox", "tox.toml"),
-        ("tox", "pyproject.toml"),
-        ("tox", "setup.cfg"),
-        ("tox", ".tox/py312/Scripts/pytest.exe"),
-    ],
-)
-def test_the_files_that_decide_what_a_build_line_runs(line, rel):
-    assert decides(rel, built(line)), (line, rel)
-
-
-@pytest.mark.parametrize(
-    "line, rel",
-    [
-        ("make test", "src/a.c"),
-        ("make test", "README.md"),
-        ("mvn test", "src/main/java/A.java"),
-        ("./gradlew test", "src/test/kotlin/ATest.kt"),
-        ("dotnet test", "src/A.cs"),
-        ("npx vitest run", "src/a.test.ts"),
-        ("tox", "tests/test_a.py"),
-    ],
-)
-def test_a_source_or_test_file_decides_nothing(line, rel):
-    # (the tests an agent wrote run by design: the design's known limit, as for `pytest`)
-    assert not decides(rel, built(line)), (line, rel)
 
 
 # --- the project's own venv's Python running pytest ---------------------------------------------
@@ -255,42 +132,76 @@ def test_a_working_copys_venv_is_the_projects_through_its_link(tmp_path):
     assert not ordinary(line, here=(copy, copy))
 
 
-# --- the gate: unjudged unless an agent wrote what decides what the line runs --------------------
-
-
 @pytest.mark.parametrize(
-    "line, file",
+    "name, ordinary_",
     [
-        ("make test", "Makefile"),
-        ("mvn test", "pom.xml"),
-        ("./gradlew test", "build.gradle"),
-        ("dotnet test", "App.csproj"),
-        ("tox", "tox.ini"),
-        ("npx vitest run", "vitest.config.ts"),
-        # (W7 as it was: the package.json npx reads, by `_planted`'s own look)
-        ("npx vitest run", "package.json"),
+        ("python", True),
+        ("python3", True),
+        ("python3.12", True),
+        ("python3.14", True),
+        ("python.exe", True),
+        ("Python.EXE", FOLDS),
+        ("py.exe", False),
+        ("py", False),
+        ("pythonw.exe", False),
+        ("pythonw", False),
+        ("python2", False),
+        ("python3.exe", False),
+        ("python3.x", False),
+        ("python-evil", False),
     ],
 )
-@pytest.mark.parametrize("wrote", [False, True])
-def test_a_build_line_is_judged_only_where_an_agent_wrote_what_decides_what_it_runs(
-    judging,  # noqa: F811
-    wait_run,
-    project_dir,
-    line,
-    file,
-    wrote,
-):
-    made(project_dir, "node_modules/.bin/vitest")
-    steps = [write(file, "x = 1\n")] if wrote else []
-    client, _lead, judge, _executor = judging(
-        [*steps, cmd(line), text("done")], [said("fine")] * 4, [Script([])] * 4
-    )
-    _, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    (ran,) = [one for one in snap["commands"] if one["command"] == line]
-    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    mine = [one for one in asked if f'"command": "{line}"' in one]
-    assert ran["status"] == "exited" and bool(mine) is wrote, (ran, asked)
+def test_the_venvs_python_by_its_name(tmp_path, name, ordinary_):
+    made(tmp_path, f".venv/bin/{name}")
+    assert ordinary(f".venv/bin/{name} -m pytest", here=(tmp_path, tmp_path)) is ordinary_
+
+
+@pytest.mark.skipif(WINDOWS, reason="a file symlink needs a privilege on Windows")
+def test_a_posix_venvs_python_a_link_to_the_python_it_was_made_from_is_its_own(tmp_path):
+    # (`python -m venv` on Linux and macOS: `bin/python` -> the base interpreter, out of the
+    # project - the folder is the project's venv's, which is what is looked at)
+    base = made(tmp_path / "usr", "bin/python3.12")
+    project = (tmp_path / "p").resolve()
+    (project / ".venv" / "bin").mkdir(parents=True)
+    os.symlink(base / "bin" / "python3.12", project / ".venv" / "bin" / "python")
+    assert ordinary(".venv/bin/python -m pytest -q", here=(project, project))
+
+
+def test_a_bin_that_leads_out_is_refused(tmp_path):
+    # (a folder link - a junction on Windows -: the folder's real path is not the project's venv's)
+    outside = made(tmp_path / "outside", "bin/python", "Scripts/python.exe")
+    project = (tmp_path / "p").resolve()
+    (project / ".venv").mkdir(parents=True)
+    link(outside / "bin", project / ".venv" / "bin")
+    link(outside / "Scripts", project / ".venv" / "Scripts")
+    assert not ordinary(".venv/bin/python -m pytest", here=(project, project))
+    assert not ordinary(".venv/Scripts/python.exe -m pytest", here=(project, project))
+
+
+# --- a file is an agent's where it holds any version an agent wrote of it -------------------------
+
+
+def test_any_version_on_record_is_the_agents_each_path_said_once(tmp_path):
+    (tmp_path / "a.py").write_text("E\n", encoding="utf-8")
+    records = [("a.py", sha256_text("E\n")), ("a.py", sha256_text("E2\n")), ("b.py", "x")]
+    assert still_written(tmp_path, records) == ["a.py"]
+    assert still_written(tmp_path, [("a.py", sha256_text("E2\n"))]) == []
+
+
+def test_an_older_version_checked_out_again_is_still_the_agents(project):  # noqa: F811
+    # (the review's item 2: E written and committed on a branch, E2 written on another, the first
+    # checked out again - the disk holds E, the newest record says E2)
+    factory, root, wrote = project
+    path = wrote("gen.py", "print('E')\n")
+    wrote("gen.py", "print('E2')\n")
+    path.write_text("print('E')\n", encoding="utf-8")
+    assert planted_program(factory, "c", root, "python gen.py", ".") == path
+    # (the user's own edit - bytes no agent wrote: theirs, as before)
+    path.write_text("print('mine')\n", encoding="utf-8")
+    assert planted_program(factory, "c", root, "python gen.py", ".") is None
+
+
+# --- the gate ----------------------------------------------------------------------------------
 
 
 def test_the_projects_own_venv_runs_pytest_unjudged_and_one_elsewhere_is_judged(

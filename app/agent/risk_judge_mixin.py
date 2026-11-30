@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
-from sqlalchemy import func, literal_column, or_, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
 from app.agent.cards import _answer
@@ -437,12 +437,15 @@ def _only_fetches(program: str, words: list[str]) -> bool:
     return True
 
 
-def _written(
-    factory, cid: str, root: Path, where, keep: Callable[[str], bool] | None = None
-) -> list[str]:
-    """The project's files an agent's write on record - of any turn of the project's - picked by
-    `where` (a test of `FileChange.path`) and `keep` (of that path) - still holds in `root`
-    (`proof_style.still_written`): their paths from it."""
+def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
+    """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
+    turn of the project's, still stands (`proof_style.still_written`: not only the newest - E
+    written, committed on a branch, E2 written on another and the first checked out again is E,
+    the agent's) - or, with `scratch`, in the agents' scratch, theirs whoever wrote it there
+    (`workspace.in_scratch`)."""
+    rel = path.relative_to(root.resolve()).as_posix()
+    if scratch and in_scratch(rel):
+        return True
     with factory() as session:
         found = session.execute(
             select(FileChange.path, FileChange.after_sha)
@@ -452,34 +455,11 @@ def _written(
                 Conversation.project_id
                 == select(Conversation.project_id).where(Conversation.id == cid).scalar_subquery(),
                 FileChange.status.in_((*ledger.KEPT, proof.MERGED)),
-                where,
+                func.lower(FileChange.path) == rel.lower(),
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    newest = dict(found)  # (the last write of each spelling)
-    return proof_style.still_written(
-        root, [one for one in newest.items() if keep is None or keep(one[0])]
-    )
-
-
-def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
-    """Whether `path` (in `root`) is as an agent wrote it - its write on record, of any turn of
-    the project's, still stands (`_written`) - or, with `scratch`, in the agents' scratch, theirs
-    whoever wrote it there (`workspace.in_scratch`)."""
-    rel = path.relative_to(root.resolve()).as_posix()
-    if scratch and in_scratch(rel):
-        return True
-    return bool(_written(factory, cid, root, func.lower(FileChange.path) == rel.lower()))
-
-
-def _decided_by_agents(factory, cid: str, root: Path, globs: tuple[str, ...]) -> bool:
-    """W7's twin (Part B): whether a file that decides what a build tool's own test line runs
-    (`risk_judge.decides` of `globs`, anywhere in the project: a module's pom.xml, a sub-project's
-    build.gradle) is as an agent wrote it (`_written`) - then the line is no ordinary work."""
-    # (SQLite lowers ASCII alone: the globs' words are ASCII, matched again whole by `decides`)
-    path = func.lower(FileChange.path)
-    near = or_(*(path.contains(one.replace("*", ""), autoescape=True) for one in globs))
-    return bool(_written(factory, cid, root, near, lambda rel: risk_judge.decides(rel, globs)))
+    return bool(proof_style.still_written(root, found))
 
 
 def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
@@ -759,19 +739,15 @@ class RiskJudgeMixin:
         that file is all the line runs (`_Files.exact`). Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
-        # for the project's own venv's Python and an installed vitest; neither where `cwd` is none)
+        # for the project's own venv's Python; not where `cwd` is no fact)
         here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
         ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
-        decides = risk_judge.built(command) if ordinary else ()
         plain = (
             (ordinary or ruled)
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
             # W7: what `npm test` and `npm run x` run is package.json's - an agent's, where one of
             # its writes of one (or of a lock, a runner's setting) still stands: as npx's reads
             and not (npm and _planted(self._factory, ctx.cid, root, "npx -", cwd))
-            # ...and its twin (Part B): a build line's Makefile, pom.xml, build.gradle, *.csproj,
-            # vitest config or tox.ini
-            and not (decides and _decided_by_agents(self._factory, ctx.cid, root, decides))
         )
         path, exact = (
             (None, False) if plain and ordinary or not known else _named_file(root, command, cwd)

@@ -322,10 +322,7 @@ messages.
       gets a card for every push. Each Full auto turn in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local
-      git, `npm run`, and since 0.1.11 the project's own venv's `python -m pytest` and the build
-      tools' own test lines `make test`, `mvn test`, `./gradlew test`, `dotnet test`, `npx vitest
-      run`, `tox` - word for word, with no option): other everyday commands - an install, a build
-      tool it does not list, `tox -e py312` - are each
+      git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
 - The words of a turn you stopped, that failed or that a restart cut off are shown to the judge as
   any of yours - a "don't" there holds back -, but since 0.1.11 no run or push rests on them alone
