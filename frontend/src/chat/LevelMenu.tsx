@@ -12,6 +12,7 @@ import {
   checksValue,
   type JudgeWords,
   LEVELS,
+  levelOf,
   NO_CHECKS_AT_FULL_AUTO,
   PLAN_FIRST,
   RUNS_UNASKED,
@@ -44,7 +45,8 @@ function Comb({ cells }: { cells: number }) {
 }
 
 interface Props {
-  mode: PermissionMode
+  /** null: not known yet (before the first chat, Settings not read). */
+  mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
   planFirst: boolean
   /** Turn Plan first on or off; without it there is no conversation to set it on. */
@@ -118,7 +120,7 @@ const CHECKS_WHY =
   'What KOLONİ tests and reviews after a turn that changed code, and what each line under the answer means.'
 
 /** S10: Test and review changes, beside Plan first - its ⓘ the guide's Checked page; at Full auto with it off, one line on what that leaves (never locked). */
-function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode; checks: Checks }) {
+function ChecksRow({ id, mode, checks }: { id: string; mode: PermissionMode | null; checks: Checks }) {
   const on = checksOn(checks)
   return (
     <>
@@ -161,12 +163,12 @@ function ProjectSwitches(p: {
 }
 
 /** The control's name: its level, and what is on beside it. */
-const nameOf = (mode: PermissionMode, planFirst: boolean, unchecked: boolean) =>
-  `Permission level: ${LEVELS[mode].name}${planFirst ? ', Plan first on' : ''}${unchecked ? ', no checks' : ''}`
+const nameOf = (mode: PermissionMode | null, planFirst: boolean, unchecked: boolean) =>
+  `Permission level: ${levelOf(mode).name}${planFirst ? ', Plan first on' : ''}${unchecked ? ', no checks' : ''}`
 
 /** The control's title: that commands run unasked first, where they do; then its level, Plan first, no checks. */
-const titleOf = (mode: PermissionMode, planFirst: boolean, unchecked: boolean, warn?: boolean) =>
-  `${warn ? `${RUNS_UNASKED} ` : ''}${LEVELS[mode].name}: ${LEVELS[mode].says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}${unchecked ? '. No checks: KOLONİ does not check this chat’s changes' : ''}`
+const titleOf = (mode: PermissionMode | null, planFirst: boolean, unchecked: boolean, warn?: boolean) =>
+  `${warn ? `${RUNS_UNASKED} ` : ''}${levelOf(mode).name}: ${levelOf(mode).says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}${unchecked ? '. No checks: KOLONİ does not check this chat’s changes' : ''}`
 
 /**
  * The permission level in the message box's row (0.1.5): its comb and its short name - with Plan first on, " · plan"
@@ -189,7 +191,7 @@ export function LevelMenu({
 }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
-  const level = LEVELS[mode]
+  const level = levelOf(mode)
   const unchecked = checks !== undefined && !checksOn(checks)
   const warnId = warn ? `${id}-warn` : undefined
   return (
@@ -204,7 +206,7 @@ export function LevelMenu({
         ref={button}
         type="button"
         className="btn btn-small composer-level"
-        data-level={mode}
+        data-level={mode ?? undefined}
         aria-label={nameOf(mode, planFirst, unchecked)}
         aria-expanded={open}
         aria-haspopup="dialog"

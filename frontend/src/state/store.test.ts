@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { conversation, run, userMessage } from '../test-fixtures'
+import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
 /** A stand-in for the browser's EventSource that tests can drive by hand. */
@@ -369,7 +370,7 @@ test('B-127: See the changes of a file new in a copy shows its diff, not the pro
   expect(useApp.getState().filesAt.key).toBe('config/app.yaml')
 })
 
-test('choosing a permission level before any conversation exists starts one and applies it', async () => {
+test('choosing a permission level before any conversation exists starts one at it, in one request', async () => {
   const calls: [string, string, string?][] = []
   vi.stubGlobal(
     'fetch',
@@ -383,13 +384,10 @@ test('choosing a permission level before any conversation exists starts one and 
   useApp.setState({ projectId: 'p', conv: null })
   await useApp.getState().setPermissionMode('full_auto')
   // (In the folder of the chat that was open; slice 86a.)
-  const made = calls.findIndex(
-    ([method, url, body]) => method === 'POST' && url === '/api/conversations' && body === '{"project_id":"p"}',
-  )
-  const patched = calls.findIndex(([method, url]) => method === 'PATCH' && url.endsWith('/conversations/c9'))
-  expect(made).toBeGreaterThanOrEqual(0)
-  expect(patched).toBeGreaterThan(made)
-  expect(JSON.parse(calls[patched][2] ?? '{}')).toEqual({ permission_mode: 'full_auto' })
+  expect(calls.filter(([method]) => method === 'POST')).toEqual([
+    ['POST', '/api/conversations', '{"project_id":"p","permission_mode":"full_auto"}'],
+  ])
+  expect(calls.filter(([method]) => method === 'PATCH')).toEqual([])
 })
 
 test('a new chat is made in the open chat’s folder, or the one asked for, or none; a first message with no chat makes a plain one', async () => {
@@ -411,8 +409,15 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   await useApp.getState().newConversation('q')
   await useApp.getState().newConversation(null)
   useApp.setState({ conv: null })
+  useSettings.setState({ settings: appSettings }) // (read: the level a new chat starts at is known)
   await useApp.getState().send('hello')
-  expect(posted).toEqual(['{"project_id":"p"}', '{"project_id":"q"}', '{"project_id":null}', '{"project_id":null}'])
+  // (a message's own chat starts as the box shows: Settings' level, Plan first and automatic, read)
+  expect(posted).toEqual([
+    '{"project_id":"p"}',
+    '{"project_id":"q"}',
+    '{"project_id":null}',
+    '{"project_id":null,"permission_mode":"ask","plan_first":false,"lead_auto":false}',
+  ])
 })
 
 test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {
@@ -797,9 +802,9 @@ test('a message is sent to the topic it is said to go to, or as a new one; a top
   await useApp.getState().send('something else', { new_topic: true })
   await useApp.getState().send('hello')
   expect(sent).toEqual([
-    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1' }],
-    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true }],
-    ['POST', '/api/conversations/a/messages', { content: 'hello' }],
+    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'ask' }],
+    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'ask' }],
+    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'ask' }],
   ])
   await useApp.getState().renameTopic('t1', 'The greeting')
   expect(sent.at(-1)).toEqual(['PATCH', '/api/topics/t1', { title: 'The greeting' }])
@@ -829,7 +834,7 @@ test('a message sent again once KOLONİ restarted is the newest turn: last in th
   )
   await useApp.getState().openConversation('a')
   await useApp.getState().sendAgain('q')
-  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false }]])
+  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'ask' }]]) // (its turn in the open chat)
   const conv = useApp.getState().conv!
   expect(conv.runs.map(r => [r.id, r.status])).toEqual([
     ['b', 'completed'],

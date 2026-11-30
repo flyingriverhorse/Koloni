@@ -419,3 +419,37 @@ def test_a_tasks_changes_for_the_scout_are_masked_and_kept_to_one_budget(monkeyp
     assert "T0-SECRET" not in seen and "***" in seen
     assert seen.startswith('"a.txt" (add, applied): ') and "b.txt" not in seen
     assert seen.endswith(CUT)
+
+
+def test_to_dos_do_in_chat_starts_at_ask(make_client, project_dir, wait_run):
+    """Settings in one place, slice 4 (design §7 Q6): a chat KOLONİ opens itself starts at Ask
+    before changes whatever Settings say - Plan first, the model and automatic are Settings'. Its
+    To-do turn is no plan turn (`backlog.say` makes none)."""
+    from tests.conftest import set_settings
+    from tests.test_backlog_auto import until
+
+    client, _model = make_client([text("done"), text("done")])
+    pid, (task,) = setup(client, project_dir, "one")
+    second = client.post(
+        "/api/providers",
+        json={"name": "Second", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"},
+    )
+    prov = second.json()["id"]
+    set_settings(
+        client,
+        new_chat_mode="full_auto",
+        new_chat_plan_first=True,
+        new_chat_provider_id=prov,
+        new_chat_model_id="big",
+        new_chat_lead_auto=True,
+    )
+    given = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [task]})
+    assert given.status_code == 200, given.text
+    cid = given.json()["conversation_id"]
+    snap = until(lambda: (s := client.get(f"/api/conversations/{cid}").json())["runs"] and s)
+    chat = snap["conversation"]
+    assert (chat["permission_mode"], chat["plan_first"], chat["lead_auto"]) == ("ask", True, True)
+    assert (chat["provider_id"], chat["model_id"]) == (prov, "big")
+    (run,) = snap["runs"]
+    assert run["plan_turn"] is False
+    wait_run(client, cid, run["id"])

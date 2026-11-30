@@ -470,6 +470,76 @@ test('the chats are grouped by folder: the open chat’s first and open, the oth
   expect(titles('oyun-projesi')).toEqual(['enemy AI'])
 })
 
+test('a folder’s heading has its Project page, through a chat of it: the open one where it is there, else the folder’s last; "No folder" has none, and the group is not opened or closed by it', async () => {
+  const conversations = [
+    inFolder('plain talk', null, '2026-10-24T12:00:00Z'),
+    inFolder('enemy AI', 'g', '2026-10-24T11:00:00Z'),
+    inFolder('art', 'g', '2026-10-20T11:00:00Z'),
+    inFolder('login tests', 'a', '2026-10-24T10:00:00Z'),
+    inFolder('mermaid', 'a', '2026-10-22T10:00:00Z'),
+  ]
+  const onProjectPage = vi.fn()
+  render(
+    <ConversationList
+      conversations={conversations}
+      projects={[folder('a', 'Skyulf-Agent'), folder('g', 'oyun-projesi')]}
+      currentId="mermaid"
+      onOpen={() => {}}
+      onNew={() => {}}
+      onArchive={async () => {}}
+      onProjectPage={onProjectPage}
+    />,
+  )
+  const pages = () => screen.getAllByRole('button', { name: /^Project page of / })
+  expect(pages().map(b => b.textContent)).toEqual(['Project page', 'Project page'])
+  expect(screen.queryByRole('button', { name: 'Project page of No folder' })).toBeNull()
+  // (Beside the heading, not in it: the folder's heading still reads as its name and count.)
+  expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toContain('Skyulf-Agent 2 chats')
+  // The open chat's folder: its page, the chat left open (not "login tests", though it was used later).
+  const own = screen.getByRole('button', { name: 'Project page of Skyulf-Agent' })
+  expect(own).toHaveAttribute('title', 'Project page of Skyulf-Agent')
+  await userEvent.click(own)
+  expect(onProjectPage).toHaveBeenLastCalledWith('mermaid')
+  expect(screen.getByRole('button', { name: 'Skyulf-Agent' })).toHaveAttribute('aria-expanded', 'true')
+  // Another folder, its group closed: through its last chat - by when it was used, not as the list is sorted.
+  await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'Name')
+  const other = screen.getByRole('button', { name: 'Project page of oyun-projesi' })
+  expect(other).toHaveAttribute('title', 'Opens oyun-projesi’s last chat and its Project page')
+  await userEvent.click(other)
+  expect(onProjectPage).toHaveBeenLastCalledWith('enemy AI')
+  expect(screen.getByRole('button', { name: 'oyun-projesi' })).toHaveAttribute('aria-expanded', 'false')
+  // From the keyboard: the next stop after the folder's name, and Enter.
+  onProjectPage.mockClear()
+  screen.getByRole('button', { name: 'oyun-projesi' }).focus()
+  await userEvent.tab()
+  expect(other).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  expect(onProjectPage).toHaveBeenCalledExactlyOnceWith('enemy AI')
+  expect(screen.getByRole('button', { name: 'oyun-projesi' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('a Project page whose chat could not be opened says so over the list, and a later click clears it', async () => {
+  const onProjectPage = vi.fn().mockRejectedValueOnce(new Error('conversation not found')).mockResolvedValue(undefined)
+  render(
+    <ConversationList
+      conversations={[inFolder('enemy AI', 'g', '2026-10-24T11:00:00Z')]}
+      projects={[folder('g', 'oyun-projesi')]}
+      currentId={null}
+      onOpen={() => {}}
+      onNew={() => {}}
+      onArchive={async () => {}}
+      onProjectPage={onProjectPage}
+    />,
+  )
+  const page = screen.getByRole('button', { name: 'Project page of oyun-projesi' })
+  await userEvent.click(page)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'oyun-projesi’s Project page could not be opened: conversation not found',
+  )
+  await userEvent.click(page)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 test('B-395: Select all shown picks only the rows on screen, not those under a closed folder', async () => {
   const conversations = [
     inFolder('login tests', 'a', '2026-10-24T10:00:00Z'),

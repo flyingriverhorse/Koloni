@@ -68,7 +68,9 @@ test('who changes the files is every chat’s, three ways, each said behind ⓘ;
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^How agents work/)
-  expect(screen.getByText('Every chat follows these, the ones made before too.')).toBeInTheDocument()
+  expect(
+    screen.getByText('Every chat follows these, the ones made before too - except A new chat starts with, below.'),
+  ).toBeInTheDocument()
   const work = screen.getByLabelText('Who changes the files')
   expect(work).toHaveValue('delegates')
   expect(

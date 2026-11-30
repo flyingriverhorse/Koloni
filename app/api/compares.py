@@ -19,7 +19,7 @@ from app.agent import (
     outside_a_copy,
     unchosen,
 )
-from app.api.conversations import new_turn
+from app.api.conversations import new_turn, refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import _model
 from app.api.runs import stop
@@ -177,6 +177,7 @@ async def start(
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
+    refuse_above_shown(conversation, body.shown_level)
     if conversation.project_id is None:
         raise HTTPException(
             409,

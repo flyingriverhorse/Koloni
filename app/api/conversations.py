@@ -8,7 +8,13 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
+from app.api.deps import (
+    from_own_page,
+    get_session,
+    is_own_page,
+    require_origin,
+    require_own_origin,
+)
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
 from app.api.stories import branch_of
@@ -55,6 +61,7 @@ from app.shapes.schemas import (
     ConversationPatch,
     ConversationsDeletedOut,
     ConversationsDeleteIn,
+    NewChatIn,
     SnapshotOut,
     TopicOut,
     TopicPatch,
@@ -90,6 +97,17 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
+# Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
+LEVEL_NAMES = {
+    "ask": "Ask before changes",
+    "auto_edit": "Auto-edit files",
+    "full_auto": "Full auto",
+}
+# A chat above the level the box showed as the user acted (`refuse_above_shown`).
+ABOVE_SHOWN = (
+    "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
+    "Look at the level under the message box, then try again."
+)
 # A level raised while what a message from no page started is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (
     "The permission level cannot be raised yet: a message in this chat did not come from "
@@ -165,13 +183,38 @@ async def list_conversations(project_id: str, session: Session = Depends(get_ses
     return _listed(session, Conversation.project_id == project_id)
 
 
-def _made(session: Session, project_id: str | None) -> dict:
+def _made(
+    request: Request, session: Session, project_id: str | None, body: NewChatIn | None
+) -> dict:
+    """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
+    level only where the request is from the app's own page: one that says nothing of where it
+    is from (a command an agent runs against the app's address) is not the user's, and its chat
+    starts at Ask before changes (as `_back` and `_users_own_message`; raising a chat's level is
+    the user's alone, `patch_conversation`). What the page picked for it (`NewChatIn`) is taken
+    in place of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
-    conversation = new_chat(session, project)
+    own = is_own_page(request)
+    conversation = new_chat(session, project, own)
+    if body is not None:
+        _picked(session, conversation, body, own)
     session.commit()
     return conversation_out(conversation)
+
+
+def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: bool) -> None:
+    if body.plan_first is not None and (own or body.plan_first):
+        conversation.plan_first = body.plan_first
+    if not own:
+        return
+    if body.permission_mode is not None:
+        conversation.permission_mode = body.permission_mode
+    if body.lead_auto is not None:
+        conversation.lead_auto = body.lead_auto
+    if "lead_effort" in body.model_fields_set:
+        conversation.lead_effort = body.lead_effort
+    apply_choice(session, conversation, body)  # (refused as a chat's own choice is: no chat)
 
 
 @router.post(
@@ -180,9 +223,11 @@ def _made(session: Session, project_id: str | None) -> dict:
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_chat(body: ConversationIn | None = None, session: Session = Depends(get_session)):
+async def create_chat(
+    request: Request, body: ConversationIn | None = None, session: Session = Depends(get_session)
+):
     """A chat in a folder that is known, or with none: a plain chat (slice 86a)."""
-    return _made(session, body.project_id if body else None)
+    return _made(request, session, body.project_id if body else None, body)
 
 
 @router.post(
@@ -191,8 +236,13 @@ async def create_chat(body: ConversationIn | None = None, session: Session = Dep
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_conversation(project_id: str, session: Session = Depends(get_session)):
-    return _made(session, project_id)
+async def create_conversation(
+    project_id: str,
+    request: Request,
+    body: NewChatIn | None = None,
+    session: Session = Depends(get_session),
+):
+    return _made(request, session, project_id, body)
 
 
 def _waits_in(session: Session, runs: list[Run]) -> set[str]:
@@ -1096,6 +1146,15 @@ def _titled(session: Session, conversation: Conversation, said: str) -> None:
         conversation.title = title_from(said) or conversation.title
 
 
+def refuse_above_shown(conversation: Conversation, shown: str | None) -> None:
+    """The level the page's box showed as the user sent, or started work (`shown_level`): a chat
+    above it takes nothing - it was raised meanwhile (a pick in flight, another tab). 409, before
+    anything is written. Left out (a script, an older page): as before."""
+    if shown and LEVELS.index(conversation.permission_mode) > LEVELS.index(shown):
+        now_at = LEVEL_NAMES[conversation.permission_mode]
+        raise HTTPException(409, ABOVE_SHOWN.format(now=now_at, shown=LEVEL_NAMES[shown]))
+
+
 def _users_turn(
     request: Request,
     session: Session,
@@ -1147,6 +1206,7 @@ async def post_message(
 ):
     conversation = _conversation(session, conversation_id)
     own = from_own_page(request, conversation.permission_mode)
+    refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already (slice 85b).
     added = session.scalars(

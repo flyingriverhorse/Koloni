@@ -8,9 +8,11 @@ for your word in every folder, and under it each chat with how it stands.
 ## The list
 
 Chats are grouped by folder, the open chat's folder first; chats with no folder are under **No
-folder**. Each folder says how many chats it holds; click its name to fold it. Inside a folder, chats
-sit under **Today**, **Last 7 days** and **Older**, or are listed by name. A chat that waits for your
-word comes first in its group. Archived chats are listed last, under **Archived**.
+folder**. Each folder says how many chats it holds; click its name to fold it. **Project page** beside a folder's
+name opens that folder's [Project page](project-page.md) - for another folder than the open chat's, it opens that
+folder's last chat first. Inside a folder, chats sit under **Today**, **Last 7 days** and **Older**, or are listed
+by name. A chat that waits for your word comes first in its group. Archived chats are listed last, under
+**Archived**.
 
 - **Search by name** finds chats by their title.
 - **Show** keeps **All states**, **Failed or stopped**, or **Done**.

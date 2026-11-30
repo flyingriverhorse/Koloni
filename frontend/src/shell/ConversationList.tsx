@@ -38,6 +38,9 @@ interface Props {
   readChats?: string[]
   /** Now's way to Ready for you. */
   onReady?: () => void
+  /** A folder's Project page, from its heading: through this chat of it, opened first where it is not the open one.
+   *  Its failure is said over the list. */
+  onProjectPage?: (chatId: string) => Promise<void> | void
 }
 
 /** A chat made or changed elsewhere (another window, the To-do list) shows up without a click. */
@@ -242,6 +245,7 @@ export function ConversationList({
   waiting = [],
   readChats = [],
   onReady,
+  onProjectPage,
 }: Props) {
   const [by, setBy] = useState<'date' | 'name'>('date')
   // The folders whose group was opened or closed here by hand, by their project's id ('none': the chats with no folder).
@@ -295,8 +299,23 @@ export function ConversationList({
   const nameOf = (key: string) =>
     key === 'none' ? 'No folder' : (projects.find(p => p.id === key)?.name ?? 'A folder')
   const isOpen = (key: string) => openAtFirst(key) !== turned.includes(key)
+  // A folder's Project page is the open chat's project's: reached through the open chat where it is of that folder,
+  // else through the folder's last one.
+  const throughOf = (key: string, list: ListedConversation[]) =>
+    current && key === here
+      ? current.id
+      : list.reduce((a, b) => (lastAt(b, on.get(b.id)) > lastAt(a, on.get(a.id)) ? b : a)).id
   // B-395: the rows on screen - not those under a closed folder.
   const visible = [...rest.filter(c => isOpen(keyOf(c))), ...archived]
+
+  async function projectPage(id: string, name: string) {
+    setRefused(null)
+    try {
+      await onProjectPage?.(id)
+    } catch (err) {
+      setRefused(`${name}’s Project page could not be opened: ${errorText(err)}`)
+    }
+  }
 
   async function archive(c: ListedConversation, away: boolean) {
     setRefused(null)
@@ -441,20 +460,38 @@ export function ConversationList({
             const open = isOpen(key)
             return (
               <section key={key} className="memory-section" aria-labelledby={`${groupId}-${folder}`}>
-                <h3 className="conv-folder">
-                  <button
-                    type="button"
-                    id={`${groupId}-${folder}`}
-                    className="conv-folder-button"
-                    aria-expanded={open}
-                    onClick={() => toggle(key)}
-                  >
-                    {open ? <CaretDown size={12} aria-hidden /> : <CaretRight size={12} aria-hidden />}
-                    {key !== 'none' && <FolderSimple size={14} weight="fill" className="folder-icon" aria-hidden />}
-                    {nameOf(key)}
-                  </button>{' '}
-                  <span className="muted conv-folder-count">{count(list.length, 'chat')}</span>
-                </h3>
+                {/* (Its Project page beside the heading, not in it: the heading reads as the folder's name and count.) */}
+                <div className="conv-folder-row">
+                  <h3 className="conv-folder">
+                    <button
+                      type="button"
+                      id={`${groupId}-${folder}`}
+                      className="conv-folder-button"
+                      aria-expanded={open}
+                      onClick={() => toggle(key)}
+                    >
+                      {open ? <CaretDown size={12} aria-hidden /> : <CaretRight size={12} aria-hidden />}
+                      {key !== 'none' && <FolderSimple size={14} weight="fill" className="folder-icon" aria-hidden />}
+                      {nameOf(key)}
+                    </button>{' '}
+                    <span className="muted conv-folder-count">{count(list.length, 'chat')}</span>
+                  </h3>
+                  {key !== 'none' && onProjectPage && (
+                    <button
+                      type="button"
+                      className="link-btn conv-folder-page"
+                      aria-label={`Project page of ${nameOf(key)}`}
+                      title={
+                        key === here
+                          ? `Project page of ${nameOf(key)}`
+                          : `Opens ${nameOf(key)}’s last chat and its Project page`
+                      }
+                      onClick={() => void projectPage(throughOf(key, list), nameOf(key))}
+                    >
+                      Project page
+                    </button>
+                  )}
+                </div>
                 {open &&
                   (by === 'name'
                     ? rows(list)

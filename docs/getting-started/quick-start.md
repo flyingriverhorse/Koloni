@@ -32,7 +32,8 @@ Press **Add a provider** (in First steps, or on the **Models** page). Fill in:
 
 Press **Save**, then **Test** to check that it answers.
 
-The first provider on the Models page is the default: new chats run on it. KOLONİ makes one called
+The first provider on the Models page is the default: new chats run on it, unless Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with) names a model. KOLONİ makes one called
 "Local" at the first start, for a model server on this machine. If you do not run one, First steps
 says that Local isn't answering. If the Models page holds another provider that is switched on,
 First steps offers **Use … for new chats** with its name: press it to make that provider the

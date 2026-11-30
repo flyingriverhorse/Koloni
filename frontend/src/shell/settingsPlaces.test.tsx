@@ -99,15 +99,21 @@ test('one list, whatever chat is open - a folder’s, a plain one: no level to c
   expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
   expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
-  expect(nav().getByRole('button', { name: 'Project page →' })).toBeInTheDocument()
+  // (No line of the Project page under the list, with a folder or without: its ways are the folder button's panel,
+  // the Chats page's folder heading and Ctrl+K.)
+  const only = () => {
+    expect(
+      nav()
+        .getAllByRole('button')
+        .map(b => b.textContent),
+    ).toEqual(APP_SECTIONS.map(([, name]) => name))
+    expect(screen.queryByText(/has its own page/)).toBeNull()
+  }
+  only()
   unmount()
   useApp.setState({ conv: convState({ conversation: { ...convState().conversation, project_id: null } }) })
   render(<Opened folder={null} />)
-  expect(
-    nav()
-      .getAllByRole('button')
-      .map(b => b.textContent),
-  ).toEqual(APP_SECTIONS.map(([, name]) => name))
+  only()
 })
 
 test('the list is buttons in their order, reached by the keyboard; a section chosen keeps the focus on its button, a place asked for puts it on the heading', async () => {
@@ -118,8 +124,8 @@ test('the list is buttons in their order, reached by the keyboard; a section cho
     await userEvent.tab()
     expect(button).toHaveFocus()
   }
-  // (the last is the way to the Project page; back up to Notifications, chosen from the keyboard)
-  for (let i = 0; i < 3; i++) await userEvent.tab({ shift: true })
+  // (the last is Your data; back up to Notifications, chosen from the keyboard)
+  for (let i = 0; i < 2; i++) await userEvent.tab({ shift: true })
   expect(nav().getByRole('button', { name: 'Notifications' })).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(current()).toEqual(['Notifications'])
@@ -162,6 +168,10 @@ const WHERE: [string | RegExp, string][] = [
   ['Answer in', 'How agents work'], // # The app › Agents
   [/^Suggest follow-up tasks after each turn/, 'How agents work'],
   ['Follow-up tasks from', 'How agents work'],
+  ['Permission level', 'How agents work'], // A new chat starts with (0.1.11, slice 4)
+  [/^Plan first/, 'How agents work'],
+  ['Model', 'How agents work'],
+  [/^Orchestrator model: automatic/, 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
@@ -242,7 +252,7 @@ test('each setting is set in one place, the one it moved to: walking every secti
       if (!more.closest('[hidden]')) await userEvent.click(more)
     look(section)
   }
-  await userEvent.click(nav().getByRole('button', { name: 'Project page →' }))
+  act(() => useApp.getState().askSettings('project'))
   look('Project page')
   for (const [label, where] of WHERE) expect(seen.get(label), String(label)).toEqual([`${where} ×1`])
 })

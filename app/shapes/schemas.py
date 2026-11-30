@@ -447,7 +447,21 @@ class ConversationListed(ConversationOut):
     backlog_task: ListedBacklogTask | None
 
 
-class ConversationIn(BaseModel):
+class NewChatIn(BaseModel):
+    """What the page picked for a new chat before it was made (the message box; To-do's Plan it in
+    a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+    elsewhere only what narrows is taken (`conversations._made`)."""
+
+    permission_mode: PermissionMode | None = None
+    plan_first: bool | None = None
+    lead_auto: bool | None = None
+    # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
+    provider_id: str | None = None
+    model_id: str | None = Field(default=None, max_length=200)
+    lead_effort: Effort | None = None
+
+
+class ConversationIn(NewChatIn):
     # The folder it is made in; left out or null: none, a plain chat.
     project_id: str | None = Field(default=None, max_length=32)
 
@@ -607,6 +621,8 @@ class CompareIn(BaseModel):
     new_topic: bool = False
     # The user's word to start both sides though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class CompareStarted(BaseModel):
@@ -627,6 +643,8 @@ class HeldFixIn(BaseModel):
     # S11: the "Not taken in" row's kept copy, and the user's answer to its question.
     merge_id: str = Field(min_length=1, max_length=64)
     reply: str = Field(min_length=1, max_length=4000)
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class PlanApproveIn(BaseModel):
@@ -634,11 +652,15 @@ class PlanApproveIn(BaseModel):
     text: str | None = Field(default=None, max_length=20_000)
     # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class SendIn(BaseModel):
     # The user's word to send it though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class PlanRejectIn(BaseModel):
@@ -4302,6 +4324,15 @@ class BacklogDoIn(BaseModel):
 
     task_ids: list[str] = Field(min_length=1, max_length=100)
     conversation_id: str | None = None
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
+
+
+class BacklogFixIn(BaseModel):
+    """Fix it on a stuck task's card, in its chat."""
+
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class BacklogDoOut(BaseModel):

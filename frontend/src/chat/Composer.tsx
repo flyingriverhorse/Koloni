@@ -42,7 +42,8 @@ export interface ComposerTopic {
 
 interface Props {
   running: boolean
-  permissionMode: PermissionMode
+  /** null: not known yet (before the first chat, Settings not read). */
+  permissionMode: PermissionMode | null
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
@@ -67,11 +68,12 @@ interface Props {
   /** What the choice of a new topic belongs to (the conversation): it is not kept for another. */
   scope?: string
   onStop: () => void
-  onPermissionMode: (mode: PermissionMode) => void
+  /** Its failure is said over the box. */
+  onPermissionMode: (mode: PermissionMode) => Promise<void> | void
   /** Each new message starts with a plan to approve first (slice 49). */
   planFirst?: boolean
-  /** Turn Plan first on or off; without it there is nothing to set it on. */
-  onPlanFirst?: (on: boolean) => void
+  /** Turn Plan first on or off; without it there is nothing to set it on. Its failure is said over the box. */
+  onPlanFirst?: (on: boolean) => Promise<void> | void
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   onJudge?: (on: boolean) => void
@@ -175,12 +177,15 @@ export function Composer({
   // (Kept by the draft's key: another conversation's message is not the one asked about.)
   // A comparison asked about is sent again by `again`; a message, by `send`, as the box holds it then.
   const [over, setOver] = useState<{ key: string; said: string; again?: () => Promise<void> } | null>(null)
-  const [sending, setSending] = useState(false)
+  // The drafts (their chats) whose message is on its way: another chat's box is not held by one.
+  const [sending, setSending] = useState<string[]>([])
   const input = useRef<HTMLTextAreaElement>(null)
   const { fresh, setFreshIn } = useFresh(topic, scope)
   const conv = useApp(s => (scope && s.conv?.conversation.id === scope ? s.conv : null))
   const tab = useApp(s => s.chatTab)
   const away = useApp(s => !!projectId && s.away?.status === 'running' && s.away.project_id === projectId)
+  // Plan first, from its switch or `/plan`: what failed is said over the box, as for the level.
+  const planFirstSet = failureSaid(onPlanFirst, setError)
   // Where the `/` menu's commands press their buttons; the level's chooser.
   const row = useRef<HTMLDivElement>(null)
   const slash = useSlash({
@@ -195,7 +200,7 @@ export function Composer({
     model: Boolean(model),
     compare: Boolean(compare),
     planFirst,
-    onPlanFirst,
+    onPlanFirst: planFirstSet,
     row,
   })
   const { role, head, text, menu } = slash
@@ -203,7 +208,7 @@ export function Composer({
     useAttach({ conv, scope, draftKey: key, draft })
   const { save, setSave } = useSave(conv)
   const links = linksIn(text)
-  const canSend = sendable(text, files.length, sending || going)
+  const canSend = sendable(text, files.length, sending.includes(key) || going)
   // D2: where a message sent now waits in the queue instead, why (the server's words).
   const [queued, setQueued] = useState<{ key: string; said: string } | null>(null)
   const { noted, setPasted, asPlain, caret } = usePasted(key, draft, input)
@@ -252,7 +257,7 @@ export function Composer({
       : draft.trim()
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
-    setSending(true)
+    setSending(was => [...was, from])
     setError(null)
     setOver(null)
     setQueued(null)
@@ -266,10 +271,10 @@ export function Composer({
       dropRefused()
     } catch (err) {
       const said = overBudget ? null : overWhat(err)
-      if (said) setOver({ key: from, said })
+      if (said) setOver({ key: keptIn(from, draft), said })
       else setError(errorText(err))
     } finally {
-      setSending(false)
+      setSending(was => was.filter(one => one !== from))
     }
   }
 
@@ -409,9 +414,9 @@ export function Composer({
               />
             }
             mode={permissionMode}
-            onMode={onPermissionMode}
+            onMode={mode => void Promise.resolve(onPermissionMode(mode)).catch(err => setError(errorText(err)))}
             planFirst={planFirst}
-            onPlanFirst={onPlanFirst}
+            onPlanFirst={planFirstSet}
             judge={judge}
             onJudge={onJudge}
             judgeWords={judgeWords}
@@ -654,8 +659,21 @@ function Notes(p: {
   )
 }
 
+/** A switch of the box whose failure is said over it (`say`). */
+const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
+  set && ((on: boolean) => void Promise.resolve(set(on)).catch(err => say(errorText(err))))
+
+/** Where the words of a message that did not go are now: the box they were written in, else - written before the first
+ *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */
+function keptIn(from: string, words: string) {
+  const { drafts, conv } = useApp.getState()
+  const open = conv?.conversation.id
+  return open && drafts[from] !== words && drafts[open] === words ? open : from
+}
+
 /** Full auto where commands run on this machine, not in Docker: they run without asking. */
-const runsUnasked = (mode: PermissionMode, location: Props['location']) => mode === 'full_auto' && location === 'host'
+const runsUnasked = (mode: PermissionMode | null, location: Props['location']) =>
+  mode === 'full_auto' && location === 'host'
 
 /** In the box, over the message: the files added to it, how many and how big, and whether they go into the project too. */
 function Attached({
@@ -752,7 +770,7 @@ function SlashMenu({
 function ComposerBar(p: {
   hidden: boolean
   attach: ReactNode
-  mode: PermissionMode
+  mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
   planFirst: boolean
   onPlanFirst?: (on: boolean) => void

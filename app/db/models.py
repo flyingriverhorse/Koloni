@@ -177,14 +177,37 @@ def project_of(session, conversation: Conversation) -> Project | None:
     return session.get(Project, conversation.project_id) if conversation.project_id else None
 
 
-def new_chat(session, project: Project | None) -> Conversation:
+def new_chat(session, project: Project | None, by_user: bool = False) -> Conversation:
     """A new chat, added: it starts with its folder's other folders (slice 86b) and teams
-    (84b) - less a team gone since; a recipe gone since is the team's default. From here they
+    (84b) - less a team gone since; a recipe gone since is the team's default - and with what
+    Settings › How agents work › A new chat starts with says (slice 4, `AppSettings.new_chat_*`):
+    Plan first (a plain chat plans once it is moved into a folder); the model where its provider
+    runs with it now (`allowed`), else none - the Models page's first; Orchestrator model:
+    automatic; its
+    permission level only where the user opened it from the app's own page (`by_user`) - one
+    KOLONİ opens itself (To-do's Do in chat, a night's job) or one asked for by a request that
+    says nothing of where it is from starts at Ask before changes (design §7 Q6). From here they
     are its own."""
+    from app.db.settings_models import app_settings  # (it imports this module)
+    from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
+
+    own = app_settings(session)  # (none: a broken database - it fails, no chat is made)
+    provider = session.get(Provider, own.new_chat_provider_id or "")
+    model = own.new_chat_model_id
+    try:  # (as its first message would name the model, `resolved`, and be held to it)
+        if provider is not None:
+            allowed(provider, model or provider.default_model or stand_in(provider))
+    except NotListed:  # (switched off, not listed, an Anthropic one with no model: no choice)
+        provider = None
     conversation = Conversation(
         project_id=project.id if project else None,
         also_in=list(project.also_in) if project else [],
         read_in=list(project.read_in) if project else [],
+        permission_mode=own.new_chat_mode if by_user else "ask",
+        plan_first=own.new_chat_plan_first,
+        lead_auto=own.new_chat_lead_auto,
+        provider_id=provider.id if provider else None,
+        model_id=model if provider else None,
     )
     if project is not None and project.teams_mode != "none":
         conversation.teams_mode = project.teams_mode

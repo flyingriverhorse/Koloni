@@ -2,7 +2,9 @@
 
 With **Plan first** on (the switch in the permission level's menu under the message box, or `/plan`), each
 new message first gets a plan to approve, before anything changes. While it is on, the level's button says so:
-"Auto-edit · plan".
+"Auto-edit · plan". A new chat can start with it on: Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with) › **Plan first**. A chat with no folder keeps the
+switch, but plans only once it is moved into a folder.
 
 ## While it plans
 

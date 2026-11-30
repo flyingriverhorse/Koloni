@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, openFreshConversation, OWN, appSettings, shot } from './helpers'
+import { level, openFreshConversation, OWN, appSettings, projectPage, shot } from './helpers'
 import { PROJECT_DIR, PYTHON } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -41,13 +41,9 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   await expect(settings.getByText(/run as every test line is: your command \(set on the map\)/)).toBeVisible()
   await expect(settings.getByLabel('Test before adding')).toHaveCount(0)
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).not.toBeChecked()
-  // The whole project's test command, on the project map - the Project page's, from the foot of Settings' list (0.1.11):
-  // what the check narrows to the tests the Coder writes.
-  await page
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('button', { name: 'Project page →' })
-    .click()
-  const map = page.getByRole('form', { name: 'Project page' })
+  // The whole project's test command, on the project map - the Project page's, from the folder button's panel over
+  // Settings (0.1.11): what the check narrows to the tests the Coder writes.
+  const map = await projectPage(page)
   const command = map.getByRole('table', { name: 'Parts of this folder' }).getByLabel('Test command for ./')
   await command.fill(`${PYTHON} -m pytest -q`)
   await command.press('Enter')

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS
-from app.api.conversations import new_turn, queue_or_start
+from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands
@@ -160,6 +160,7 @@ async def send_again(
     ):
         raise HTTPException(409, "only a message of yours that was never sent can be sent")
     conversation = session.get_one(Conversation, run.conversation_id)
+    refuse_above_shown(conversation, body.shown_level if body else None)
     _over(session, conversation, bool(body and body.over_budget))
     queue_or_start(session, run)
     # The newest turn: last in the chat, in what its Lead is given and in the queue.
@@ -233,6 +234,7 @@ async def approve_plan(
         # after, what came of that. It can still be turned down.
         raise HTTPException(409, "a later turn has started since this plan; reject it or ask again")
     conversation = session.get_one(Conversation, run.conversation_id)
+    refuse_above_shown(conversation, body.shown_level)
     # The work spends as a message's turn does: held back the same way, the plan still
     # proposed.
     _over(session, conversation, body.over_budget)
@@ -264,6 +266,7 @@ async def fix_held(
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
+    refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
     note = session.scalar(
         select(Message).where(Message.run_id == run_id, Message.role == "checked")
     )

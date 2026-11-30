@@ -63,6 +63,11 @@ const APP = new Set([
   'search_agy',
   'notify_desktop',
   'day_note_at',
+  'new_chat_mode',
+  'new_chat_plan_first',
+  'new_chat_provider_id',
+  'new_chat_model_id',
+  'new_chat_lead_auto',
 ])
 
 /** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
@@ -140,6 +145,13 @@ const APP_DEFAULTS = {
   // (as the app starts: 109 and 35 change them)
   judge_risky: 'refuse',
   hide_secrets: true,
+  // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
+  // them back)
+  new_chat_mode: 'ask',
+  new_chat_plan_first: false,
+  new_chat_provider_id: null,
+  new_chat_model_id: null,
+  new_chat_lead_auto: false,
 }
 
 /**

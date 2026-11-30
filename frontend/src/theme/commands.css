@@ -480,10 +480,23 @@ button.folder-row:hover,
   gap: 6px;
 }
 
-/* A folder's group on the Conversations page: its name, which opens and closes it. */
+/* A folder's group on the Conversations page: its name, which opens and closes it, its count, and its Project page -
+   wrapped under them where narrow. */
+.conv-folder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
 .conv-folder {
   margin: 0;
-  font-size: var(--text-body);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.conv-folder-page {
+  font-size: var(--text-note);
 }
 
 .conv-folder-button {
@@ -6290,11 +6303,4 @@ fieldset.choice > label .choice-note,
   max-width: var(--form-w);
   margin-top: 20px;
   padding: 12px 0 0;
-}
-
-/* Below Settings' sections: the open chat's project's own page. */
-.settings-page-link {
-  margin: 0;
-  padding: 14px 10px 0;
-  font-size: var(--text-note);
 }

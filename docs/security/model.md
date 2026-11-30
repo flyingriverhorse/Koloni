@@ -63,6 +63,15 @@ it wrote waits for you, or that plan's work runs once you approve it - the chat'
 (409): stop it, turn the plan down, or let it end, first. (Not a wall either: a program on your machine
 can say it comes from the page.)
 
+From the page, a message carries the level shown under the message box as you pressed Send, and a chat
+above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
+level you picked that was still being set - never runs words you wrote for a lower one. A comparison, a
+plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it
+and Add a task in the chat, and the To-do page's Do in chat into the chat open carry it too. Add a task makes
+its task before it asks to queue it: where the chat refuses, the page deletes that task again (a task is
+written and deleted, and nothing stays). Not carried: a word to an agent at work, a plan approved or Send
+again on Ready for you (no level is shown there), decisions and answers to questions.
+
 ## Cards and rules
 
 [Permission levels](../use/permissions.md) lists what asks at each level. A rule you make with **Always
