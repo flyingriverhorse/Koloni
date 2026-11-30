@@ -148,7 +148,9 @@ folders a new chat in a project starts with are on its [Project page](use/projec
 What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
 before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
 change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs; changing a
-row here changes no chat that is already there. Until you change them, a new chat starts as it always did.
+row here changes no chat that is already there. Until you change them, a new chat starts as it always did. Before
+your first chat the message box shows them; a level, Plan first or model you pick there makes that chat with your
+pick, at once ([Permissions](use/permissions.md)).
 
 | Setting | What it does |
 |---|---|
