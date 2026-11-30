@@ -92,6 +92,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 LEADS_STOP = STOPPED_BY.format(who="the Orchestrator")
+USERS_STOP = STOPPED_BY.format(who="the user")
 # Task 7: KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
 DONE_FOUND = "{name} finished: {n} finding{s}"
 DONE_SAID = "{name} {how}"
@@ -338,14 +339,20 @@ class AtWorkMixin:
             raise ToolError(why)
         return STOP_DONE.format(name=named)
 
-    async def stop_agent(self: "AgentRunner", agent_id: str, by: Ctx | None = None) -> str | None:
+    async def stop_agent(
+        self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
+    ) -> str | None:
         """D3: one agent of the turn stopped - by the user from its box (`by` None), or by the
         Orchestrator that opened it with spawn_agent (`by`). Its own work ends at once (its task:
         `_see_through_run`), the helpers it opened with it (`_halt`): its cards close, what it
         changed is kept for the user's Take in as where it stops unfinished by itself (`_take_in`)
         and nothing of it reaches the project; its opener hears it ended, the rest of the turn
         goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is theirs. Why
-        not, or None once stopped."""
+        not, or None once stopped. `failed` (0.1.11, `_agent_due`): KOLONİ's own stop - it ends
+        failed with that why, which only its opener hears (its report), not cancelled; of an idle
+        agent (no helper at work, no card: `_agent_busy`), so not halted - its report keeps the
+        advice, as a loop guard's stop does. One being stopped already is finished: the first stop
+        stands (the user's Stop and KOLONİ's at one moment)."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
@@ -363,18 +370,21 @@ class AtWorkMixin:
         ):
             return STOP_NOT_YOURS.format(name=agent.name)
         work = self._own_work.get(agent_id)
-        if agent.status in AGENT_TERMINAL or (work is not None and work.done()):
-            return STOP_FINISHED.format(name=agent.name)
+        if agent.status in AGENT_TERMINAL or (
+            work is not None and (work.done() or work.cancelling())
+        ):
+            return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
         if not mine:
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
             return STOP_ASKED.format(name=agent.name)
-        why = self._stopped_one[agent_id] = (
-            LEADS_STOP if by is not None else STOPPED_BY.format(who="the user")
-        )
-        self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
+        why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
+        if failed is not None:  # (on record as KOLONİ's own stop: `_stopped_by_koloni`)
+            self._set_agent(cid, agent_id, stopped_by_koloni=True)
+        else:
+            self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
         work.cancel()
-        if by is None:
+        if by is None and failed is None:
             self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
             if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
@@ -382,9 +392,9 @@ class AtWorkMixin:
 
     async def _see_through_run(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[str, str | None]:
         """`_see_through`: the sub-agent's work, in its place among the agents at work - in a task
-        of its own, which one Stop ends alone (`stop_agent`): then it ended "cancelled", and its
-        opener goes on with that as with an agent that stopped unfinished. The turn's Stop goes
-        through it as ever."""
+        of its own, which one Stop ends alone (`stop_agent`): then it ended "cancelled" - "failed"
+        where KOLONİ stopped it (0.1.11) - and its opener goes on with that as with an agent that
+        stopped unfinished. The turn's Stop goes through it as ever."""
         # (Started at once, as the call it was: work that never waits is over before its
         # opener goes on, as before it had a task of its own.)
         work = self._own_work[child.agent_id] = asyncio.Task(
@@ -404,7 +414,7 @@ class AtWorkMixin:
                 line |= more
             for one in line:
                 self._interrupt_open_calls(child.run_id, child.cid, one)
-            return "cancelled", why
+            return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
 

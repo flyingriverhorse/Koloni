@@ -54,7 +54,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import and_, func, literal_column, or_, select, update
+from sqlalchemy import and_, func, literal_column, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
@@ -1489,7 +1489,8 @@ class AgentRunner(
         self._away_timers: dict[str, asyncio.TimerHandle] = {}
         # B-413: run id -> when a turn nobody watches ends where nothing moved (`_progress`)
         self._progress_timers: dict[str, asyncio.TimerHandle] = {}
-        # ...and when an agent below its Orchestrator last took a step of its work (`_counted`)
+        self._agent_clocks: dict[str, asyncio.TimerHandle] = {}  # (0.1.11: `_agent_moved`)
+        # ...and when an agent below its Orchestrator last moved something of its work (`_counted`)
         self._worked_below: dict[str, datetime] = {}
         # K-yavas: run id -> a watched turn's Orchestrator whose model is asked (`_slow`)
         self._slow_turns: dict[str, _Slow] = {}
@@ -2173,6 +2174,7 @@ class AgentRunner(
             self._schema_reports.pop(agent_id, None)
             self._summaries.pop(agent_id, None)
             self._counts.pop(agent_id, None)
+            self._agent_clock_off(agent_id)
             self._own_counts.pop(agent_id, None)
             self._stuck.pop(agent_id, None)
             self._circling.pop(agent_id, None)
@@ -6172,12 +6174,13 @@ class AgentRunner(
         )
         name, arguments = request.name, request.arguments
         with self._factory() as session:
-            # The turn's changes as they stand on record - anybody's: its own, a
-            # sub-agent's in a copy, a copy taken in.
+            # The changes on record, in a copy or taken in: a sub-agent's own - never a
+            # sibling's (0.1.11) -, and the Orchestrator's turn's (a sub-agent's moves it).
             stamp = tuple(
                 session.execute(
                     select(func.count(), func.max(FileChange.decided_at)).where(
                         FileChange.run_id == ctx.run_id,
+                        FileChange.agent_id == ctx.agent_id if ctx.depth else true(),
                         FileChange.status.in_(("applied", "in_copy")),
                     )
                 ).one()
@@ -6192,7 +6195,7 @@ class AgentRunner(
         earlier = None
         if stamp != counts.stamp:
             if counts.stamp is not None and stamp[0] > counts.stamp[0]:
-                self._progress(ctx.run_id)  # (B-413: a file of the turn changed)
+                self._moved(ctx)  # (B-413: a file of its own changed)
             counts.stamp = stamp
             earlier = counts.changed()
             counts.moved()
@@ -6234,34 +6237,27 @@ class AgentRunner(
     ) -> None:
         """B-413, `_counted`: the call in its agent's `idle` count (an agent opened, a message to
         one not written to of late, a move), and what of it is real progress in a turn nobody
-        watches (`_progress`)."""
+        watches (`_progress`), or of its agent's own work (`_agent_moved`, 0.1.11)."""
         name, arguments = request.name, request.arguments
-        if ctx.depth and not ctx.answering:  # (B-413: alive for `_progress_due`)
-            self._worked_below[ctx.run_id] = now()
-        counts.heard(name, arguments, output, step)
+        if counts.heard(name, arguments, output, step):
+            self._agent_moved(ctx)  # (a new call: its clock, and the turn's `_progress_due`)
         if name == "run_command" and succeeded and counts.passed(arguments, failed):
-            self._progress(ctx.run_id)  # (a command that failed passed)
+            self._moved(ctx)  # (a command that failed passed)
         if name == "spawn_agent" and succeeded:
             counts.moved()
-            self._progress(ctx.run_id)  # (an agent finished its work)
+            self._moved(ctx)  # (an agent finished its work)
         elif name == "message_agent" and succeeded:
             counts.wrote_to(arguments)
 
     def _stop_if_stuck(
         self, ctx: Ctx, counts: signs.Counts, found: dict | None, call_id: str
     ) -> None:
-        """`_counted`, B-413: the Orchestrator, which counts no steps, is stopped by the same
-        failure STOP_AT times, and by IDLE_STOP calls in a row that brought nothing new - it
-        ends, or asks (`_circled`)."""
-        again = (
-            found is not None
-            and found["kind"] == "same_failure"
-            and (found["count"] >= signs.STOP_AT)
-        )
-        if not ctx.depth and (again or counts.idle >= signs.IDLE_STOP):
-            self._stuck[ctx.agent_id] = signs.circling(
-                found["text"] if again and found else signs.IDLE.format(count=counts.idle)
-            )
+        """`_counted`, B-413: every agent going round in circles (`signs.Counts.going_round`) -
+        0.1.11: a sub-agent too, not only the Orchestrator, which counts no steps - stops once
+        the calls of its step have run (`_circled`): told once, then a sub-agent ends failed and
+        its opener hears why; the Orchestrator ends, or asks."""
+        if (why := counts.going_round(found)) is not None:
+            self._stuck[ctx.agent_id] = signs.circling(why)
             self._circling[ctx.agent_id] = call_id
 
     # --- a chat team's recipe (slice 84b-2) -----------------------------------------------

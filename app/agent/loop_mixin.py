@@ -1239,6 +1239,7 @@ class LoopMixin:
                 self._cut(ctx, **early)  # a step is paid for as far as it got
 
         self._model_step_effort(ctx, info, result, effort)
+        self._said_counted(ctx, content)  # (0.1.11: its message, as it was kept)
         # Token counts are kept per agent; the run carries its lead agent's.
         self._count_tokens(
             ctx,

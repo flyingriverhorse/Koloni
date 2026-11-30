@@ -87,7 +87,7 @@ export type RolesActivity = Schemas['RolesActivityOut']
 /** The Agents page's History: jobs by role, teams' and recipes' runs, the latest jobs (`/roles/history`). */
 export type RolesHistory = Schemas['RolesHistoryOut']
 export type Agent = Schemas['AgentOut']
-/** A count of an agent's own tool calls: the same failure, or the same result, so many times. A fact, not a judgement. */
+/** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
 export type Sign = Schemas['SignOut']
 /** What was measured of the agents of one role on one model: counts, and the middle one of steps, seconds and tokens. */
 export type RecordRow = Schemas['RecordRow']
