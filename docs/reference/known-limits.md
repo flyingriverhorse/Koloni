@@ -98,9 +98,10 @@ messages.
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
   under its own agent; only the record changes, not your files.
-- With Codex run **Native**, a command of Codex's own still at work after 11 minutes is ended as
-  failed, and so is Codex's turn; one you allowed that Codex never says it started is ended as "never
-  started" at the same 11 minutes.
+- With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
+  you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
+  that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it
+  started is ended as "never started" after 11 minutes.
 - Codex opens no sub-agents of its own: KOLONİ switches its `multi_agent` feature off and sets
   `agents.enabled=false`. Codex 0.172.0 still opened one with the first alone; with both it had no such
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
@@ -381,6 +382,14 @@ for being slow or silent - a command at work counts as work going on:
 - **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
   cuts it. With neither, nothing does.
 - **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
+- **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this
+  check**, a newer run of the same suite takes its place, or **Stop everything**. Meanwhile it holds one of
+  **KOLONİ's test runs at once** (Settings › When the work is done › More, 1 by default): another whole suite
+  waits for the machine until it is free, and the tests a turn you watch waits for before its answer (its
+  related tests, a team branch's) wait at most 2 minutes, then say "another of KOLONİ's test runs held the
+  machine past the wait". A run that waits for another in the same working copy waits as long, holding its
+  own place.
+- **Codex run Native**: one of its own commands that hangs holds its turn (above).
 
 The Orchestrator of an API model is told to start a long command (a whole test suite, a build) in the background
 and watch it: there KOLONİ tells it when the command prints nothing for the minutes it asks (`quiet_minutes`), and
