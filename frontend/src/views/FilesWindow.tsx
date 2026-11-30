@@ -784,16 +784,23 @@ interface OpenedProps {
   onDecide(action: ChangeAction): Promise<void>
 }
 
-/** "Always run in this chat", or - where the chat is at it - "Ask each time", which turns it off (the one place it is set). */
+/** What the line over a page that asks says - and, the chat at Always, why this page asks all the same. */
+const scriptAsked = (chatAlways: boolean) =>
+  chatAlways
+    ? 'Always is on in this chat for the pages its agents show; this page is not one of them, so its script runs only if you say: a script could send what is on the page out of KOLONİ.'
+    : 'Its script runs only if you say: a script could send what is on the page out of KOLONİ.'
+
+/** Over a page that asks: "Always run in this chat" - or, the chat at it already (this page none of its agents showed,
+ *  which Always does not cover), "Turn off Always": the chat's Always is set over a preview alone. */
 function AlwaysChoice({ on, onChoose }: { on: boolean; onChoose: (on: boolean) => void }) {
   return on ? (
     <button
       type="button"
       className="view-run"
-      title="Each page asks again before its script runs"
+      title="Always is on in this chat: the pages its agents show run their scripts without asking. This page is not one of them."
       onClick={() => onChoose(false)}
     >
-      Ask each time
+      Turn off Always
     </button>
   ) : (
     <button
@@ -930,12 +937,17 @@ function Opened({
           className="muted"
           title="A page's script can reach outside KOLONİ: its first step out and a WebRTC connection are not stopped"
         >
-          {always
-            ? 'Scripts run in this chat without asking.'
-            : 'Its script runs only if you say: a script could send what is on the page out of KOLONİ.'}
+          {always ? 'Scripts run in this chat without asking.' : scriptAsked(chatAlways)}
         </p>
         {always ? (
-          <AlwaysChoice on onChoose={runAlways} />
+          <button
+            type="button"
+            className="view-run"
+            title="Each page asks again before its script runs"
+            onClick={() => runAlways(false)}
+          >
+            Ask each time
+          </button>
         ) : (
           <>
             <button type="button" className="view-run" onClick={() => onRun(true)}>

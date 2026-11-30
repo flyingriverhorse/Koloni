@@ -14,7 +14,6 @@ import {
 import { errorText, overWhat } from '../api/client'
 import type { PermissionMode, Provider } from '../api/types'
 import type { LoadModels } from '../models/ModelNameInput'
-import { CloseMore } from '../shell/usePanel'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
@@ -966,14 +965,7 @@ function More({ children }: { children: ReactNode }) {
         <CaretDown size={12} className="composer-words" />
       </button>
       <div id={id} className="composer-more-panel" hidden={!open}>
-        <CloseMore.Provider
-          value={() => {
-            setOpen(false)
-            button.current?.focus()
-          }}
-        >
-          {children}
-        </CloseMore.Provider>
+        {children}
       </div>
     </div>
   )

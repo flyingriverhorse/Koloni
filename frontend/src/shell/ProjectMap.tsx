@@ -13,6 +13,7 @@ const WHOLE: MapOf['parts'][number] = {
   edited: false,
 }
 import { useApp } from '../state/store'
+import { useDraft } from './Modal'
 
 /** The map in a line: the project, whether it is in git, how many parts - and that not every folder was looked in. */
 const mapLine = (name: string, map: MapOf, parts: number) => (
@@ -102,6 +103,8 @@ export function ProjectMap({ project }: { project: Project }) {
   // (0.1.7: the root is a part you may set a test command for even where no project file makes it one)
   const found = map?.parts ?? []
   const parts = map && !found.some(part => part.path === './') ? [WHOLE, ...found] : found
+  // A test command typed over and not saved: the Project page's window asks before it closes.
+  useDraft(parts.some(part => part.path in typed && typed[part.path].trim() !== (part.test ?? '')))
   return (
     <>
       <h4>Project map</h4>

@@ -640,6 +640,30 @@ test('the Project page, asked for, opens in a window of its own - modal, titled,
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
 })
 
+test.each([
+  ['a part’s test command on the map', 'Test command for ./', 'project'],
+  ['a site to allow', 'Allow a site', 'rules'],
+] as const)(
+  'typed and not added yet - %s, a field with a button of its own - closing the window asks first too: ✕, Esc, a click beside it; Keep editing keeps it',
+  async (_, label, place) => {
+    server()
+    render(<Opened />)
+    act(() => useApp.getState().askSettings(place))
+    await userEvent.type(await screen.findByLabelText(label), 'npm test')
+    const asked = () => screen.getByRole('alertdialog', { name: 'Close without saving what you changed?' })
+    for (const close of [
+      () => userEvent.click(screen.getByRole('button', { name: 'Close the project page' })),
+      () => userEvent.keyboard('{Escape}'),
+      () => userEvent.pointer({ keys: '[MouseLeft]', target: document.querySelector('.modal-back')! }),
+    ]) {
+      await close()
+      await userEvent.click(within(asked()).getByRole('button', { name: 'Keep editing' }))
+      expect(screen.getByLabelText(label)).toHaveValue('npm test')
+    }
+    expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
+  },
+)
+
 test('closing the Project page’s window with a change not saved asks first - ✕, Esc and a click beside it alike; Keep editing keeps it', async () => {
   server()
   const onSave = vi.fn().mockResolvedValue(undefined)

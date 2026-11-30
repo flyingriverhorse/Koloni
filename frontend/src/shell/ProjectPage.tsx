@@ -2,10 +2,9 @@ import { X } from '@phosphor-icons/react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Project } from '../api/types'
-import { useConfirm } from './Confirm'
 import { DeleteProject } from './DeleteProject'
 import { FolderNotes } from './FolderNotes'
-import { Modal } from './Modal'
+import { DraftsProvider, Modal, useClosing, useDrafts } from './Modal'
 import { type ProjectSettingsValues, savedSaid } from './ProjectSettings'
 import { Rules } from './sections/Asked'
 import { useTestsAndGit } from './sections/Checks'
@@ -98,13 +97,10 @@ export function ProjectPage({
   const koloni = project.koloni as Project['koloni'] | undefined
   const saving = useSaving(koloni, onSave)
   const title = useBrought(asked)
-  // Closed by its ✕, Esc or a click beside it: what is changed and not saved is not thrown away without asking.
-  const confirm = useConfirm()
-  const dismiss = () => {
-    if (confirm.asking) confirm.cancel()
-    else if (changed) confirm.ask('Close without saving what you changed?', 'Close without saving', onClose)
-    else onClose()
-  }
+  // Closed by its ✕, Esc or a click beside it: what is changed and not saved - its Save's, or typed in a form with a
+  // button of its own (a part's test command, a site) - is not thrown away without asking.
+  const drafts = useDrafts()
+  const { dismiss, question } = useClosing(changed || drafts.typed, onClose)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -123,40 +119,47 @@ export function ProjectPage({
           <X size={14} />
         </button>
       </div>
-      {confirm.shown()}
-      <div className="project-page-body">
-        <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
-          <p className="set-said">{folderSaid(koloni)}</p>
-          <FolderNotes project={project} koloni={koloni} onUseKoloni={onUseKoloni} take={now => commands.take?.(now)} />
-          <h3 id="project-commands">Commands</h3>
-          {commands.view}
-          <h3>Tests and git</h3>
-          {tests.view}
-          <h3 id="project-new-chats">New chats here start with</h3>
-          {chats.view}
-          <h3 id="project-memory">Memory</h3>
-          {memory.view}
-          <h3 id="project-limits">Limits</h3>
-          {limits.view}
-          <h3 id="project-rules">Runs without asking</h3>
-          <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
-          <FolderRules rules={koloni?.rules} />
-          <Legend />
-          {saving.error && (
-            <div role="alert" className="alert">
-              {saving.error}
-            </div>
-          )}
-          <SaveBar
-            changed={changed}
-            valid={valid}
-            busy={saving.busy}
-            said={changes(project, patch)}
-            saved={savedSaid(saving.saved && !changed, saving.keptBefore, koloni)}
-          />
-        </form>
-        <DeleteProject project={project} />
-      </div>
+      {question}
+      <DraftsProvider value={drafts.report}>
+        <div className="project-page-body">
+          <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
+            <p className="set-said">{folderSaid(koloni)}</p>
+            <FolderNotes
+              project={project}
+              koloni={koloni}
+              onUseKoloni={onUseKoloni}
+              take={now => commands.take?.(now)}
+            />
+            <h3 id="project-commands">Commands</h3>
+            {commands.view}
+            <h3>Tests and git</h3>
+            {tests.view}
+            <h3 id="project-new-chats">New chats here start with</h3>
+            {chats.view}
+            <h3 id="project-memory">Memory</h3>
+            {memory.view}
+            <h3 id="project-limits">Limits</h3>
+            {limits.view}
+            <h3 id="project-rules">Runs without asking</h3>
+            <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
+            <FolderRules rules={koloni?.rules} />
+            <Legend />
+            {saving.error && (
+              <div role="alert" className="alert">
+                {saving.error}
+              </div>
+            )}
+            <SaveBar
+              changed={changed}
+              valid={valid}
+              busy={saving.busy}
+              said={changes(project, patch)}
+              saved={savedSaid(saving.saved && !changed, saving.keptBefore, koloni)}
+            />
+          </form>
+          <DeleteProject project={project} />
+        </div>
+      </DraftsProvider>
     </Modal>
   )
 }

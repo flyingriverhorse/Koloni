@@ -68,7 +68,7 @@ a folder). Under the message: **Attach**, the permission level (its menu holds *
 **Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Compare…**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
 **Runs without asking in this chat**). Over a web
-page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time**. See [Chat and canvas](../use/chat-and-canvas.md) and
+page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time** (**Turn off Always** over a page its agents never showed). See [Chat and canvas](../use/chat-and-canvas.md) and
 [a chat's own settings](../settings.md#this-chat).
 
 ## Models page

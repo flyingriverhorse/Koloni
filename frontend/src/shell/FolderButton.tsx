@@ -454,7 +454,6 @@ export function FolderButton({
     <>
       <button
         ref={button}
-        id="folder-button"
         type="button"
         className="folder-button"
         aria-expanded={open}

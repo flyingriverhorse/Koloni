@@ -125,7 +125,7 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 | Permission level, **Plan first**, model | Under the message box ([Chat and canvas](use/chat-and-canvas.md#writing-a-message)). |
 | Teams | **Teams for this chat** over the canvas ([Teams](agents/teams.md#teams-for-a-chat)). |
 | Folders | The [folder button](use/chat-and-canvas.md#the-folder-button) at the top left. |
-| A page's scripts | Over the page's preview in the Workspace: **Run once**, **Always run in this chat** or **Don’t run**; **Ask each time** turns Always off ([A page's scripts](use/workspace.md#page-scripts)). |
+| A page's scripts | Over the page's preview in the Workspace: **Run once**, **Always run in this chat** or **Don’t run**; **Ask each time** (or, over a page its agents never showed, **Turn off Always**) turns Always off ([A page's scripts](use/workspace.md#page-scripts)). |
 | Runs without asking | A chat with a folder: on the [Project page](use/project-page.md#runs-without-asking), by chat. A chat with no folder has no Project page: its ⚙ beside the folder button (**Runs without asking in this chat**) opens its list. |
 
 ## How agents work

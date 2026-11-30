@@ -13,7 +13,7 @@ place where it is shown changed.
 
 The page opens in a window over whatever is shown - the chat, the Chats page, Settings - for the project of the open
 chat; what is behind it stays as it was. A chat with no folder has no Project page: its ⚙ opens a smaller window,
-**Runs without asking in this chat**, with that chat's own list.
+**Runs without asking in this chat**, with that chat's own list (opening another chat closes it).
 
 - **⚙** beside the folder button at the top left (its tooltip: "Project page").
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
@@ -27,14 +27,16 @@ chat; what is behind it stays as it was. A chat with no folder has no Project pa
 - Settings: the step limit's note, "its Project page, under Limits", opens it at **Limits**, over Settings.
 
 Its head says **Project ·** and the project's name, with its folder's path. Its ✕, Esc or a click beside the window
-closes it, and the focus goes back to what opened it. With a change you have not saved, closing asks first: "Close
+closes it, and the focus goes back to what opened it (where that is gone, to ⚙). With a change you have not saved -
+a field of its **Save**, or a part's test command or a site typed and not added yet - closing asks first: "Close
 without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
 click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
 A link in it to Settings (the Limits group's "Settings › Limits and money"), Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
 **not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete
-project…** the window closes with its project.
+project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
+what you had not saved in it is not kept.
 
 ## When the folder's settings differ
 

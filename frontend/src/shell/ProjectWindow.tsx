@@ -1,9 +1,11 @@
 import { type ComponentProps, useState } from 'react'
 import type { Project } from '../api/types'
 import { ChatRuns } from '../chat/ChatRuns'
+import { useApp } from '../state/store'
 import { isPagePlace, type PagePlace, ProjectPage } from './ProjectPage'
 
-/** The window asked for: at which place of the page, a new count each time, and for which project (null: a plain chat). */
+/** The window asked for: at which place of the page, a new count each time, and whose - a project's id, or a plain
+ *  chat's (`chat:<id>`), or null where no chat is open. */
 export interface PageAsk {
   place: PagePlace
   n: number
@@ -15,15 +17,17 @@ export interface PageAsk {
  * links that name a place of it all ask through the store's `askSettings`, as Settings' places are asked; `take` keeps
  * those of the page and leaves the rest to Settings. A place of Settings asked from the window (a link in it) hides
  * the window, kept as Settings keeps its sections, so what is typed in it stays until it is shown again or closed. Its
- * project gone - another chat's open, or it was deleted - the window goes, and does not open again when that project
- * is back.
+ * project gone - a chat of another folder opened (Ctrl+K, Back), or it was deleted - or, for a plain chat, another chat
+ * opened: the window goes, what was not saved in it with it, and does not open again when that one is back.
  */
 export function usePageAsk(projectId: string | null) {
+  const chat = useApp(s => s.conv?.conversation.id ?? null)
+  const of = projectId ?? (chat && `chat:${chat}`)
   const [asked, setAsked] = useState<PageAsk | null>(null)
   const [shown, setShown] = useState(false)
-  if (asked && asked.of !== projectId) setAsked(null)
+  if (asked && asked.of !== of) setAsked(null)
   return {
-    asked: asked?.of === projectId ? asked : null,
+    asked: asked?.of === of ? asked : null,
     shown,
     /** A place asked for: true where Settings is to open on it, false where it is the Project page's (its window
      *  opens) or nothing was asked. */
@@ -31,7 +35,7 @@ export function usePageAsk(projectId: string | null) {
       if (!place) return false
       const page = isPagePlace(place.section)
       setShown(page)
-      if (isPagePlace(place.section)) setAsked({ place: place.section, n: place.n, of: projectId })
+      if (isPagePlace(place.section)) setAsked({ place: place.section, n: place.n, of })
       return !page
     },
     close: () => setAsked(null),

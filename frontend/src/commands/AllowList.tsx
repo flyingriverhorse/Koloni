@@ -2,6 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { AllowedCommand, AllowedWeb } from '../api/types'
+import { useDraft } from '../shell/Modal'
 import { SiteForm } from './Sites'
 
 interface Props {
@@ -24,11 +25,13 @@ export const webRule = (rule: AllowedWeb) =>
 
 /**
  * What a chat with no folder does without asking - the commands it runs, and what it sends out on the web - in the
- * window ⚙ beside the folder button opens for it (0.1.11); nothing is drawn when there is none and none can be added.
+ * window ⚙ beside the folder button opens for it (0.1.11): each removed, or a host or a site added, at once. (With none
+ * and no way to add one, nothing is drawn.)
  */
 export function AllowList({ rules, web = [], onRemove, onRemoveWeb, onAllowHost, onAskFirst, onAllowSite }: Props) {
   const [host, setHost] = useState('')
   const [error, setError] = useState<string | null>(null)
+  useDraft(host.trim() !== '')
   const count = rules.length + web.length
   if (count === 0 && !onAllowHost) return null
   const all = [
