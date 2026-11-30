@@ -1,5 +1,5 @@
-"""Whether a test run that ended says its program was not there (89m; read by the end check,
-`app.proof`)."""
+"""Whether a test run that ended says its program was not there (read by the end check,
+`app.checked.proof`)."""
 
 import re
 
@@ -19,9 +19,9 @@ _NOT_FOUND = re.compile(rf"(?:{'|'.join(map(re.escape, NOT_FOUND))})(?!\w)")  # 
 
 
 def did_not_start(code: int | None, output: str) -> bool:
-    """Whether a run that ended says its program was not found: nothing an agent can fix - never
-    one whose runner counted tests that ran (review of inspect_failure: a test's own words may
-    say "command not found"; `No module named pytest_helpers` is a module of the project's)."""
+    """Whether a run that ended says its program was not found: nothing an agent can fix.
+    Never one whose runner counted tests that ran: a test's own words may say "command not found",
+    and `No module named pytest_helpers` names a module of the project's."""
     from app.checked.test_found import (
         counts,  # (here: test_found imports ledger, which imports this)
     )

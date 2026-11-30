@@ -1,5 +1,5 @@
-"""A project's backlog (slice 52): its tasks in the user's order, what agents propose for it
-and what the user decides. The API and the agents' tools both go through here."""
+"""A project's backlog: its tasks in the user's order, what agents propose for it and what the user
+decides. The API and the agents' tools both go through here."""
 
 import contextlib
 import json
@@ -99,6 +99,7 @@ HOLD = "everything_held"
 
 
 def held(session: Session) -> bool:
+    """Whether Stop everything holds what starts by itself (`HOLD` is set)."""
     return session.get(Flag, HOLD) is not None
 
 
@@ -116,7 +117,7 @@ def ordered(session: Session, project_id: str) -> list[BacklogTask]:
 
 def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
     """The tasks doing whose own turn (`Run.task_id`) waits for the user's word now (a change, a
-    command, a question): "waiting for you" on the page (K-symphony)."""
+    command, a question): "waiting for you" on the page."""
     doing = [task.id for task in tasks if task.status == "doing"]
     if not doing:
         return set()
@@ -130,9 +131,9 @@ def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
 
 
 def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
-    """The tasks waiting for review whose chat holds work not in the project yet: changes
-    waiting for Take in, or a working copy kept for the user's word (B-78: "done?" was asked
-    of a task whose recipe stopped before Take in)."""
+    """The tasks waiting for review whose chat holds work not in the project yet: changes waiting
+    for Take in, or a working copy kept for the user's word. So "done?" is not asked of a task whose
+    recipe stopped before Take in."""
     review = [task.id for task in tasks if task.status == "review"]
     if not review:
         return set()
@@ -198,8 +199,8 @@ def add(session: Session, project_id: str, fields: dict, created_by: str) -> Bac
 
 
 def declined(task: BacklogTask) -> bool:
-    """Proposed by the Scout and turned down by the Lead at Full auto: under "Decided
-    for you" for the user's OK or Change, not waiting for their word."""
+    """Whether the Scout proposed it and the Lead turned it down at Full auto: under "Decided for
+    you" for the user's OK or Change, not waiting for their word."""
     return task.status == "proposed" and (task.po or {}).get("lead") == "no"
 
 
@@ -253,11 +254,10 @@ def first_message(
     place: tuple[int, int] | None = None,
     notes: str = "",
 ) -> str:
-    """What a task's first turn is told: the task as it stands on the To-do list, its title
-    first (a new chat is named by it), who wrote it, and - of a story - which story and which of
-    its tasks this is (`place`: i of n); for a job a night while the user is away starts
-    (`night`, slice 106), that they are. `notes`: what it carries of its story
-    (`stories.brief`)."""
+    """What a task's first turn is told: the task as it stands on the To-do list, its title first (a
+    new chat is named by it), who wrote it, and, of a story, which story and which of its tasks this
+    is (`place`: i of n). For a job a night starts while the user is away (`night`), that the user
+    is away. `notes`: what it carries of its story (`stories.brief`)."""
     po = task.po or {}
     by = (
         (
@@ -335,13 +335,12 @@ def start(
     shape: Callable[[Conversation], None] | None = None,
     night: bool | str = False,
 ) -> str:
-    """A night's job (slice 106, `app.away`): `task` in a new conversation, its first message
-    the task itself as if the user had written it there - an ordinary turn of that chat. The
-    task is doing until that turn ends.
-    Committed, before its turn can start - or end. A folder the task names is not opened by
-    it: its words may be an agent's. `shape`: what else of the new chat is set first (the chat
-    gone from's level and model); `night`: told it is a job while the user is away (a text: told
-    so in its words). The conversation's id."""
+    """A night's job (`app.nights.away`): `task` in a new conversation, its first message the task
+    itself as if the user had written it there, an ordinary turn of that chat. The task is doing
+    until that turn ends. Committed, before its turn can start or end. A folder the task names is
+    not opened by it: its words may be an agent's. `shape`: what else of the new chat is set first
+    (the level and model of the chat it was started from); `night`: told it is a job while the user
+    is away (a text: told so in its words). Returns the conversation's id."""
     project = session.get_one(Project, task.project_id)
     conversation = new_chat(session, project)  # (as any new chat: its folder's folders, teams)
     if shape is not None:
@@ -399,7 +398,7 @@ ENDED = ("completed", "failed", "cancelled", "interrupted")
 
 
 def away(session: Session, project_id: str) -> bool:
-    """Whether the project works while the user is away (slice 106: its jobs go one by one)."""
+    """Whether the project works while the user is away (its jobs go one by one)."""
     return (
         session.scalar(
             select(AwayRun.id)
@@ -451,13 +450,13 @@ def _story_elsewhere(
 
 
 def queue_in_chat(session: Session, conversation: Conversation, tasks: list[BacklogTask]) -> None:
-    """Do in chat: `tasks` wait in the chat's queue, after what waits there already, in the
-    To-do tree's order - by their story's place, then the list's; those of no story last. The
-    chat is one of their project's, with a folder, not archived; each task is todo or stuck,
-    neither a proposal, nor one the Orchestrator added the user has not OK'd (`unseen`), nor a
-    night's job, nor queued in a chat already - and a story's task does
-    not go into a second chat while another of the story waits or works in one (two chats on one
-    story's branch). All of them or none: Refused, with why. Not committed."""
+    """Do in chat: `tasks` wait in the chat's queue, after what waits there already, in the To-do
+    tree's order: by their story's place, then the list's; those of no story last. The chat is one
+    of their project's, with a folder, not archived; each task is todo or stuck, neither a proposal,
+    nor one the Orchestrator added the user has not OK'd (`unseen`), nor a night's job, nor queued
+    in a chat already; and a story's task does not go into a second chat while another of the story
+    waits or works in one (two chats on one story's branch). All of them or none: Refused, with why.
+    Not committed."""
     if conversation.project_id is None:
         raise Refused("a chat with no folder has no To-do list")
     if conversation.archived_at is not None:
@@ -570,13 +569,14 @@ def _queued_chats(session: Session, project_id: str) -> list[str]:
 
 
 def go_on(session: Session, project_id: str, bus, start_run: Callable[[str], object]) -> bool:
-    """The chats' queues of To-do tasks go on: in each chat of the project with a task queued or
-    a fix round due and no turn not over (the user's own message, queued behind a turn, went
-    first: `start_next`), the next one starts (`next_in_chat`) - one at a time in a chat. Nothing
-    while everything is held (Stop everything) or the project works while the user is away:
-    the queues wait, Resume or the end of Away goes on. Over the month's budget a chat's queue
-    stops (`stop_queue`). Whether anything changed. Never raises: where starting fails, that
-    chat's queue stops with why."""
+    """The chats' queues of To-do tasks go on: in each chat of the project with a task queued or a
+    fix round due and no turn not over (the user's own message, queued behind a turn, went first:
+    `start_next`), the next one starts (`next_in_chat`), one at a time in a chat. Nothing while
+    everything is held (Stop everything) or the project works while the user is away: the queues
+    wait, Resume or the end of Away goes on. A chat's queue stops (`stop_queue`) where the chat is
+    archived, or KOLONİ's monthly budget or the limit of the provider its Lead opens on is reached
+    (`over_budget`). Whether anything changed. Never raises: where starting fails, that chat's queue
+    stops with why."""
     try:
         if held(session) or away(session, project_id):
             return False
@@ -754,8 +754,8 @@ def last_word(session: Session, run: Run) -> str:
 
 
 def not_finished(session: Session, run: Run, status: str) -> str | None:
-    """Why a task's turn did not finish it (K-symphony), in a line: it failed, a check failed
-    on work it left out of the project, or its Orchestrator said so (NOT_FINISHED); None."""
+    """Why a task's turn did not finish it, in a line: it failed, a check failed on work it left out
+    of the project, or its Orchestrator said so (NOT_FINISHED); None: none of these."""
     if status == "failed":
         return (run.error or "the turn failed").splitlines()[0][:300]
     if status != "completed":
@@ -772,8 +772,8 @@ def not_finished(session: Session, run: Run, status: str) -> str | None:
 
 
 def _limited(session: Session, run: Run, status: str) -> bool:
-    """Whether the turn was stopped by the project's limit on tokens, or its Orchestrator's
-    provider's limit was reached: a fix round would only meet the same limit."""
+    """Whether the turn was stopped by KOLONİ's limit on a turn's tokens (Settings), or its
+    Orchestrator's provider's limit was reached: a fix round would only meet the same limit."""
     return status == "failed" and (
         (run.error or "").startswith(OVER_LIMIT)
         or session.scalar(
@@ -786,16 +786,16 @@ def _limited(session: Session, run: Run, status: str) -> bool:
 
 
 def turn_ended(session: Session, run: Run, status: str) -> list[str]:
-    """A task's turn ended (`Run.task_id`; a turn of the user's own in the chat moves no task):
-    its task waits for the user's review where it completed. Where it is not finished
-    (`not_finished`) its one fix round is due (`go_on` gives it, in its topic), and after that
-    it is stuck: blocked, with why - the chat's queue goes on with the next task. Stopped (by the
-    user, or a restart) or held by a limit, the task is todo again and the chat's queue stops
-    (`stop_queue`, its line in the chat) - but while everything is held (Stop everything) the
-    task goes back to the head of the queue, for Resume. Only a task still "doing": one the user
-    has moved on is left as it is (its queue still stops where its turn was stopped); a job of a
-    night has its own tries (`app.away`). A task or a run deleted since moves nothing. The tasks
-    moved; not committed. A side of a comparison (slice 54) is not the chat's own turn."""
+    """A task's turn ended (`Run.task_id`; a turn of the user's own in the chat moves no task): its
+    task waits for the user's review where it completed. Where it is not finished (`not_finished`)
+    its one fix round is due (`go_on` gives it, in its topic), and after that it is stuck: blocked,
+    with why, and the chat's queue goes on with the next task. Stopped (by the user, or a restart)
+    or held by a limit, the task is todo again and the chat's queue stops (`stop_queue`, its line in
+    the chat); but while everything is held (Stop everything) the task goes back to the head of the
+    queue, for Resume. Only a task still "doing": one the user has moved on is left as it is (its
+    queue still stops where its turn was stopped); a job of a night has its own tries
+    (`app.nights.away`). A task or a run deleted since moves nothing. Returns the tasks moved; not
+    committed. A side of a comparison is not the chat's own turn."""
     task = session.get(BacklogTask, run.task_id) if run.task_id and not run.compare_id else None
     if task is None:
         return []
@@ -866,6 +866,7 @@ DRAFT = (
 def draft_question(note: str) -> str:
     # (Said again over the note, as a recipe's sentence is: a CLI's own rules tell it to do
     # what the user's turn asks.)
+    """The question that drafts the user's `note` as stories and tasks: DRAFT, the note quoted."""
     return f"{DRAFT}\n\nThe note:\n{quoted(note)}"
 
 
@@ -894,6 +895,7 @@ def _listed(said: str, key: str) -> list:
 
 
 def _cut(value: object, most: int) -> str | None:
+    """A model's string, stripped and cut to `most`; None where it is empty or no string."""
     return (value.strip()[:most] or None) if isinstance(value, str) else None
 
 
@@ -916,11 +918,11 @@ def _list_of(value: object) -> list:
 
 
 def drafted(said: str) -> dict:
-    """The stories and tasks in a model's answer - its one JSON object, in a code block or not;
-    one of tasks alone too - as `BacklogDraftOut` holds them: at most DRAFT_STORIES stories and
+    """The stories and tasks in a model's answer (its one JSON object, in a code block or not; one
+    of tasks alone too) as `BacklogDraftOut` holds them: at most DRAFT_STORIES stories and
     DRAFT_MOST tasks, the stories' counted first; a story with no task left out, a story's notes
-    cut to NOTE_MOST; a goal it names is not taken (0.1.10: the goal level is hidden). Raises
-    ValueError saying why there are none."""
+    masked and cut to NOTE_MOST, at most NOTEBOOK_MOST of them; a goal it names is not taken (the
+    goal level is hidden). Raises ValueError saying why there are none."""
     found = _object(said)
     room, shaped = DRAFT_MOST, []
     for one in _list_of(found.get("stories")):
@@ -1073,6 +1075,8 @@ def po_record(
 
 
 def propose_question(record: str, titles: list[str], turned_down: list[str]) -> str:
+    """The Scout's question: PROPOSE, the turn's record, the open titles and those turned down."""
+
     def listed(some: list[str]) -> str:
         return "\n".join(f"- {quoted(title)}" for title in some[:LISTED]) or "none"
 
@@ -1091,15 +1095,16 @@ _MARKS = str.maketrans({"`": None, "*": None, "_": None, "“": '"', "”": '"',
 
 def _plain(text: str) -> str:
     # (A model copies the record's words as they read there: quoted as JSON.)
+    """`text` as sources are compared: unescaped, without marks, spaces folded, casefolded."""
     text = text.replace("\\n", " ").replace('\\"', '"').translate(_MARKS)
     return " ".join(text.split()).casefold()
 
 
 def dropped(run_id: str, title: str, why: str, po: dict | None = None) -> None:
-    """A proposal of the Scout's not added, and why: in the log (B-403), and on `po`,
-    the turn's record of it for the canvas (`Run.po`). `why` may quote a title of the To-do
-    list or of one turned down - the user's own, there already - never a source the turn did
-    not say, which may be the user's words or made up."""
+    """A proposal of the Scout's not added, and why: in the log, and on `po`, the turn's record of
+    it for the canvas (`Run.po`). `why` may quote a title of the To-do list or of one turned down
+    (the user's own, there already), never a source the turn did not say, which may be the user's
+    words or made up."""
     log.info("run %s: To-do proposal %r dropped: %s", run_id, title[:80], why)
     if po is not None:
         po.setdefault("dropped", []).append({"title": title[:80], "why": why})
@@ -1114,13 +1119,12 @@ def proposed(
     po: dict | None = None,
     failed: str = "",
 ) -> list[dict]:
-    """The tasks of the Scout's answer to add, each with `why`, the words it came from - a
-    bug where those are words of a step that failed (`failed`), else a task, whatever the
-    answer says: at most PROPOSE_MOST. One whose words are not an agent's or a tool's in the turn
-    (`sources`, markdown's marks aside), or that looks like a task of `titles` (open), of
-    `turned_down` or one before it (`alike`), is dropped, and why said in the log
-    (`dropped`) - and on `po`, with why an answer proposed nothing. An answer that is no list
-    proposes nothing."""
+    """The tasks of the Scout's answer to add, each with `why`, the words it came from - a bug where
+    those are words of a step that failed (`failed`), else a task, whatever the answer says: at most
+    PROPOSE_MOST. One whose words are not an agent's or a tool's in the turn (`sources`, markdown's
+    marks aside), or that looks like a task of `titles` (open), of `turned_down` or one before it
+    (`alike`), is dropped, and why said in the log (`dropped`) - and on `po`, with why an answer
+    proposed nothing. An answer that is no list proposes nothing."""
     po = {} if po is None else po
     try:
         listed = _listed(said, "tasks")
@@ -1184,8 +1188,8 @@ def proposed(
 
 
 def unseen(task: BacklogTask) -> bool:
-    """Added by the Lead at Full auto from the Scout's proposal, and not OK'd by the
-    user yet: it starts by nobody's word but theirs (`queue_in_chat` refuses it)."""
+    """Whether the Lead added it at Full auto from the Scout's proposal and the user has not OK'd it
+    yet: it starts by nobody's word but theirs (`queue_in_chat` refuses it)."""
     po = task.po or {}
     return po.get("lead") == "add" and not po.get("seen")
 
@@ -1202,6 +1206,7 @@ DECIDE = (
 
 
 def decide_question(tasks: list[BacklogTask]) -> str:
+    """The Lead's question on the Scout's `tasks`: DECIDE, then each task numbered, quoted."""
     return DECIDE + "".join(
         f"\n\n{n}. {quoted(task.title)}\nDetail: {quoted(task.detail or '')}\n"
         f"Done when: {quoted(task.criteria or '')}\n"
@@ -1269,6 +1274,8 @@ def to_assess(task: BacklogTask, turn: str, changes) -> str:
 
 
 def _text(args: dict, key: str, required: bool = False) -> str | None:
+    """An agent's string `key`, stripped, held to `SIZES`, `NAMES` or MAX_ASSESSMENT; None where not
+    given or empty. Refused where it is no string, too long, or `required` and blank."""
     value = args.get(key)
     if value is None and not required:
         return None
@@ -1285,6 +1292,7 @@ def _text(args: dict, key: str, required: bool = False) -> str | None:
 
 
 def _fields(args: dict, title_required: bool) -> dict:
+    """An agent's task fields, checked (`_text`, PRIORITIES, KINDS); Refused where one is wrong."""
     fields = {
         key: _text(args, key, required=key == "title" and title_required)
         for key in SIZES
@@ -1304,6 +1312,7 @@ def _fields(args: dict, title_required: bool) -> dict:
 
 
 def _task(session: Session, project_id: str, args: dict) -> BacklogTask:
+    """The task `args` names by its task_id; Refused where it is no task of this project."""
     task_id = args.get("task_id")
     task = session.get(BacklogTask, task_id) if isinstance(task_id, str) else None
     if task is None or task.project_id != project_id:
@@ -1312,6 +1321,7 @@ def _task(session: Session, project_id: str, args: dict) -> BacklogTask:
 
 
 def project_of(session: Session, cid: str) -> str:
+    """The project of chat `cid`; Refused where the chat has no folder."""
     project_id = session.get_one(Conversation, cid).project_id
     if project_id is None:
         raise Refused("a chat with no folder has no To-do list")
@@ -1391,7 +1401,8 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
 
 
 def add_task(session: Session, project_id: str, args: dict, chat: str | None = None) -> str:
-    """`chat`: the one it is proposed in (☾ Away ticks it there)."""
+    """An agent's add_task: a proposed task, in the story it names, said back with an open task it
+    looks like. `chat`: the one it is proposed in (☾ Away ticks it there)."""
     fields = _fields(args, title_required=True)
     # The first task not done yet that looks like this one: said, never refused - a likeness
     # wrongly seen must not hold the work up.
@@ -1426,9 +1437,9 @@ def add_task(session: Session, project_id: str, args: dict, chat: str | None = N
 
 def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
     """The story an agent's add_task names by its title: the project's open one of that title,
-    whatever its case, else a new one of the agent's, under no goal (0.1.10: the goal level is
-    hidden; a `goal` an older prompt still sends is not taken). None where it names none;
-    refused where it names a closed one."""
+    whatever its case, else a new one of the agent's, under no goal (the goal level is hidden; a
+    `goal` an older prompt still sends is not taken). None where it names none; refused where it
+    names a closed one."""
     title = _text(args, "story")
     if title is None:
         return None
@@ -1445,6 +1456,8 @@ def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
 
 
 def change_task(session: Session, project_id: str, args: dict) -> str:
+    """An agent's change_task: the change waits for the user's word (`pending`, replacing one not
+    decided). Refused for a proposal, a status other than todo, blocked or done, or no field."""
     task = _task(session, project_id, args)
     if task.status == "proposed":
         raise Refused("this task is still a proposal waiting for the user's word: wait for it")
@@ -1464,6 +1477,7 @@ def change_task(session: Session, project_id: str, args: dict) -> str:
 
 
 def assess_task(session: Session, project_id: str, args: dict) -> str:
+    """An agent's assess_task: its view of the task against what makes it done, shown under it."""
     task = _task(session, project_id, args)
     task.assessment = _text(args, "text", required=True)
     return f"your assessment of task {task.id} is shown under it, as your view"

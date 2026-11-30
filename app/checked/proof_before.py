@@ -1,8 +1,9 @@
-"""Kanıtlı bitiş S7 (plan decisions 14b, 19), what needs no model: which tests a failing run names,
-the line that runs those alone again (a flaky test fails in the full run and passes alone), whether
-a turn is a bug fix, which of its new files are tests, and the project's last green state - the
-counts of a whole suite that passed, against which a drop in tests or a rise in skipped ones is
-said. The runner's part: `BeforeMixin`."""
+"""Tests that failed before a turn, and the project's last green state: the part that needs no
+model.
+Which tests a failing run names, the line that runs those alone again (a flaky test fails in the
+full run and passes alone), whether a turn is a bug fix, which of its new files are tests, and the
+project's last green state: the counts of a whole suite that passed, against which a drop in tests
+or a rise in skipped ones is said. The runner's part: `BeforeMixin`."""
 
 import re
 from collections import Counter
@@ -100,9 +101,9 @@ def passed_ids(command: str, output: str) -> list[str] | None:
 
 
 def regressions(failing: list[str], green: dict, mine: set[str]) -> list[tuple[str, bool]]:
-    """Decision 14b: of a run's failing tests, those that passed at the last green run - by
-    its passed ids where it kept them (a test added since is never one); else by file, any not
-    of a file this turn added (True: said "by file")."""
+    """Of a run's failing tests, those that passed at the last green run: by its passed ids where it
+    kept them (a test added since is never one); else by file, any not of a file this turn added
+    (True: said "by file")."""
     ids = green.get("ids")
     if ids:
         kept = set(ids)
@@ -141,12 +142,13 @@ def alone(command: str, ids: list[str]) -> str | None:
 def lint_findings(
     output: str, root: Path, cwd: str, mine: Collection[str] = ()
 ) -> tuple[frozenset[str], Counter[str]] | None:
-    """CL-336 M: a failed lint, format or type check's (`ci_commands.checks_files`) files - each
-    project-relative, named where a finding starts - and findings, counted: each line that names
-    a file there, or reads like a problem anywhere (`_PROBLEM`, a project file in it), its
-    folder's path taken off (one copy's output reads as another's). None - not to be told
-    apart: none named, a name there that is no file of the project (gone, outside it, a word
-    that only looks like one), or a file of `mine` (the turn's) anywhere in it."""
+    """A failed lint, format or type check's (`ci_commands.checks_files`) files and findings,
+    counted.
+    The files are project-relative, named where a finding starts; the findings are each line that
+    names a file there, or reads like a problem anywhere (`_PROBLEM`, a project file in it), its
+    folder's path taken off (one copy's output reads as another's). None where they cannot be told
+    apart: none named, a name there that is no file of the project (gone, outside it, a word that
+    only looks like one), or a file of `mine` (the turn's) anywhere in it."""
     folder = (root / cwd).resolve()
     text = ledger.tail(output, MOST_LINT_CHARS)
     for prefix in {str(folder), folder.as_posix()}:
@@ -193,6 +195,8 @@ def _names_any(text: str, mine: Collection[str], cwd: str) -> bool:
 
 
 def _project_file(said: str, folder: Path, root: Path) -> str | None:
+    """`said` (a name a tool printed, from `folder`) as a path from `root` where it is a file there;
+    None otherwise."""
     try:
         path = (folder / said.replace("\\", "/")).resolve()
         return path.relative_to(root.resolve()).as_posix() if path.is_file() else None
@@ -201,14 +205,14 @@ def _project_file(said: str, folder: Path, root: Path) -> str | None:
 
 
 def reproduces(output: str, wrote: dict[str, str]) -> bool:
-    """R4: whether a failing run's output names a failing TEST of a test file the agent wrote
-    (`wrote`: its project-relative path to its text) - by the file the id names (pytest's
-    `x::t`, vitest's `file > name`; from a sub-folder, the end of the path), or where the tool
-    names no file (jest's `suite › name`, go's `--- FAIL: TestX`) by its name in that file. A
-    collection or syntax error names no failing test (review of S7): no reproduction.
-    shortcut: a failing name `ledger.failing_named` does not read - a jest test outside a
-    `describe` (`● adds two`), mocha's, node:test's - is none: such a run never reproduces (the
-    step is held); read those forms there if a Bugfix on such a project is seen held."""
+    """Whether a failing run's output names a failing TEST of a test file the agent wrote.
+    `wrote` maps its project-relative path to its text. By the file the id names (pytest's `x::t`,
+    vitest's `file > name`; from a sub-folder, the end of the path), or, where the tool names no
+    file (jest's `suite › name`, go's `--- FAIL: TestX`), by its name in that file. A collection or
+    syntax error names no failing test: no reproduction.
+    shortcut: a failing name `ledger.failing_named` does not read - a jest test outside a `describe`
+    (`● adds two`), mocha's, node:test's - is none: such a run never reproduces (the step is held);
+    read those forms there if a Bugfix on such a project is seen held."""
     for one in ledger.failing_named(ledger.tail(output)):
         if "::" in one or " > " in one:
             head = re.split(r"::| > ", one)[0].strip().replace("\\", "/").removeprefix("./")
@@ -220,8 +224,8 @@ def reproduces(output: str, wrote: dict[str, str]) -> bool:
 
 
 def new_tests(created: Iterable[str]) -> list[str]:
-    """The test files among a turn's new files (S2's `proof.new_tests` takes its place once in:
-    shortcut, a test written into an existing file is not counted here)."""
+    """The test files among a turn's new files (`proof.new_tests` takes its place once in: shortcut,
+    a test written into an existing file is not counted here)."""
     return [path for path in created if TEST_FILE.search(path.replace("\\", "/"))]
 
 
@@ -255,14 +259,14 @@ def _added(was: str, now: str) -> list[str] | None:
 
 
 def kept_lines(was: str, now: str) -> bool:
-    """R: whether `now` keeps every line of `was`, in order - lines added only (a record of
-    another turn's that took lines out of a test file: `BeforeMixin._tests_cut_since`)."""
+    """Whether `now` keeps every line of `was`, in order, with lines added only (a record of another
+    turn's that took lines out of a test file: `BeforeMixin._tests_cut_since`)."""
     return _added(was, now) is not None
 
 
 def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
-    """Decision 14b: what a whole suite that passed says against the project's last green run -
-    fewer tests that ran, more skipped. [] where it holds or none is known yet."""
+    """What a whole suite that passed says against the project's last green run: fewer tests that
+    ran, more skipped. [] where it holds or none is known yet."""
     if not was:
         return []
     said = []

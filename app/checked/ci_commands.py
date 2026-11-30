@@ -1,10 +1,11 @@
-"""Kanıtlı bitiş S8 (plan decision 3), what needs no model: the lint, typecheck and test commands
-a project's GitHub Actions workflows run (`.github/workflows/*.yml`), as the end check may run them
-once the user approved the list - each line one plain command the CI runs, in its working
-directory; never an e2e step, nor one with an expression, a secret or an install in it; and a
-fingerprint of the workflow files: a change asks again. The files are repository text: read
-bounded (their number, each one's size, regular files only), without YAML aliases, and a file
-that breaks the parser is said, never raised."""
+"""The lint, typecheck and test commands a project's GitHub Actions workflows run
+(`.github/workflows/*.yml`), as the end check may run them once the user approved the list: the part
+that needs no model.
+Each line is one plain command the CI runs, in its working directory; never an e2e step, nor one
+with an expression, a secret or an install in it. A fingerprint of the workflow files goes with
+them: a change asks again. The files are repository text: read bounded (their number, each one's
+size, regular files only), without YAML aliases, and a file that breaks the parser is said, never
+raised."""
 
 import hashlib
 import json
@@ -67,6 +68,8 @@ class Found(NamedTuple):
 
 
 class Alias(yaml.YAMLError):
+    """A YAML alias met where none is read (`NoAliases`)."""
+
     pass
 
 
@@ -74,15 +77,16 @@ class NoAliases(yaml.SafeLoader):
     """YAML without aliases: one alias may stand for millions of nodes (a billion laughs)."""
 
     def compose_node(self, parent, index):
+        """Compose the next node; `Alias` where it is an alias."""
         if self.check_event(yaml.AliasEvent):
             raise Alias("aliases are not read")
         return super().compose_node(parent, index)
 
 
 def kept(line: str, folder: Path | None = None) -> bool:
-    """A line the end check may run as the CI does: one plain command (`commands.is_plain` - no
-    chain, pipe, redirect or substitution) that lints, typechecks or tests, in a form that only
-    checks (`refused`) - in `folder`, where it runs."""
+    """Whether the end check may run a line as the CI does: one plain command (`commands.is_plain`:
+    no chain, pipe, redirect or substitution) that lints, typechecks or tests, in a form that only
+    checks (`refused`), in `folder`, where it runs."""
     return is_plain(line) and _checks(line) and refused(line, folder) is None
 
 
@@ -138,8 +142,8 @@ _MODULES = frozenset(
 
 
 def refused(line: str, folder: Path | None = None) -> str | None:
-    """Why a CI line is not offered as it is (CL-329), or None: one that checks - in `folder`,
-    where it runs (`npx vitest run` downloads nothing where vitest is the folder's own)."""
+    """Why a CI line is not offered as it is, or None: one that checks, in `folder`, where it runs
+    (`npx vitest run` downloads nothing where vitest is the folder's own)."""
     words = [word.strip("'\"") for word in line.split()]
     if not words:
         return None
@@ -205,15 +209,15 @@ def _named(words: list[str]) -> str | None:
 
 
 def _formats(words: list[str]) -> bool:
-    """A formatter that rewrites the files unless told to only check: `ruff format`, `black`,
-    `prettier`, `isort` with no `--check` (`--diff`, `--check-only`)."""
+    """Whether the line runs a formatter that rewrites the files unless told to only check:
+    `ruff format`, `black`, `prettier`, `isort` with no `--check` (`--diff`, `--check-only`)."""
     checks = {"--check", "--diff", "--check-only", "-c", "--list-different"}
     tools = [word for word in words if word in ("format", "black", "prettier", "isort")]
     return bool(tools) and not checks & set(words) and ("format" not in tools or "ruff" in words)
 
 
 def _plugin(words: list[str]) -> bool:
-    """A plugin loaded by the line (`pytest -p x`; `-p no:x` turns one off)."""
+    """Whether the line loads a plugin (`pytest -p x`; `-p no:x` turns one off)."""
     return any(
         word == "-p" and at + 1 < len(words) and not words[at + 1].startswith("no:")
         for at, word in enumerate(words)
@@ -221,11 +225,13 @@ def _plugin(words: list[str]) -> bool:
 
 
 def checks_files(line: str) -> bool:
-    """CL-336 M: a lint, format or type check - one plain command - whose findings name files."""
+    """Whether a line is a lint, format or type check, one plain command, whose findings name
+    files."""
     return is_plain(line) and bool(LINTS.match(line) or TYPECHECKS.match(line))
 
 
 def _checks(line: str) -> bool:
+    """Whether a line lints, typechecks or runs tests."""
     return bool(LINTS.match(line) or TYPECHECKS.match(line) or ledger.read_test(line))
 
 
@@ -267,6 +273,8 @@ def _files(root: Path) -> Iterator[tuple[str, bytes | None, str]]:
 
 
 def _mark(files: list[tuple[str, bytes | None, str]]) -> str:
+    """A digest of the workflow files: each one's name with its bytes, or with why it was not
+    read."""
     digest = hashlib.sha256()
     for name, data, why in files:
         digest.update(name.encode() + b"\0" + (data if data is not None else why.encode()) + b"\0")
@@ -287,10 +295,13 @@ def offer_id(mark: str, runs: list[dict]) -> str:
 
 
 def _text(node: object) -> str:
+    """A YAML node as text where it is a string; "" for anything else (never `str()` of a node: it
+    may be huge)."""
     return node if isinstance(node, str) else ""  # (never `str()` of a node: it may be huge)
 
 
 def _run_defaults(node: object) -> dict:
+    """A workflow's or a job's `defaults.run`; {} where it has none."""
     defaults = node.get("defaults") if isinstance(node, dict) else None
     run = defaults.get("run") if isinstance(defaults, dict) else None
     return run if isinstance(run, dict) else {}
@@ -357,6 +368,10 @@ def _read_one(
     seen: set[tuple[str, str]],
     root: Path | None = None,
 ) -> None:
+    """Read one workflow file's steps into `runs` (the lines kept, each line and folder once, at
+    most MOST_RUNS) and `said` (what is left out, and why). A step with a line that is no lint,
+    typecheck or test, where nothing else rules it out, is left out unsaid; so is every step once
+    MOST_RUNS lines are kept."""
     try:
         parsed = yaml.load(data.decode("utf-8"), Loader=NoAliases)  # noqa: S506 (SafeLoader's)
     except Alias:
@@ -403,7 +418,8 @@ def found(root: Path) -> Found:
     """The lint / typecheck / test lines of the project's workflows - each step whose every line
     is one, in its working directory (`defaults.run`'s where the step names none), once across
     jobs and the matrix, at most MOST_RUNS; what was left out and why (an e2e step, an expression
-    or secret, an install, another shell, a line not plain, a file not read); and the
+    or secret, an install, another shell, a line not plain, a file not read; a step with a
+    line that is none of those, or any step past MOST_RUNS, is left out unsaid); and the
     fingerprint of the very bytes read. `uses:` steps run no line of theirs."""
     files = list(_files(root))
     runs: list[CiRun] = []

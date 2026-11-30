@@ -1,8 +1,8 @@
-"""run_checks (0.1.9): KOLONİ's checks asked for by the Orchestrator mid-turn - what they say
-(`verdict`: green, red or not complete, read the strictest way, for a step the user tied to "if
-the tests pass" is taken on green alone), the tool's answer (`answer`: its first line is the
-verdict, whatever the output says), and where the checked work stands in git (`git_line`). Only
-reads: git's looks, running no program the repository names."""
+"""KOLONİ's checks when the Orchestrator asks for them mid-turn with run_checks.
+What they say (`verdict`: green, red or not complete, read the strictest way, since a step the user
+tied to "if the tests pass" is taken on green alone), the tool's answer (`answer`: its first line is
+the verdict, whatever the output says), and where the checked work stands in git (`git_line`). It
+only reads: git's looks, running no program the repository names."""
 
 from pathlib import Path
 
@@ -36,13 +36,13 @@ def verdict(
     loosened: list[str],
     halted: str | None,
 ) -> str:
-    """What a pass says. Red: it would send the work back (`said`), a row failed (one failing
-    before this turn too), the Reviewer holds, a test was deleted or loosened. Green: none of
-    that, a test command passed, no row
-    `tests_row` made for a command not the user's own (`own` False) passed without a count of a
-    test that ran read from its output (`test_found.ran_some`: its exit code alone is not enough,
-    spec §4.6), and no row is not run, still running or timed out, nor were the rounds halted.
-    Anything else is not complete: only documents changed, no test command, such an
+    """What a pass of the checks says.
+    Red: it would send the work back (`said`), a row failed (also one that failed before this turn),
+    the Reviewer holds, or a test was deleted or loosened. Green: none of that, a test command
+    passed, no row that `tests_row` made for a command not the user's own (`own` False) passed
+    without a count of tests that ran read from its output (`test_found.ran_some`: its exit code
+    alone is not enough), no row is not run, still running or timed out, and the rounds were not
+    halted. Anything else is not complete: only documents changed, no test command, such an
     uncounted pass, a run that did not end or could not start."""
     states = {one["state"] for one in rows}
     if said is not None or "failed" in states or review == "HOLD" or gone_tests or loosened:
@@ -61,11 +61,11 @@ def verdict(
 def answer(
     verdict: str, rows: list[Row], said: str | None, where: str | None, note: str = ""
 ) -> str:
-    """run_checks' answer: `CHECKS: <verdict>` first - KOLONİ's own line, never the output's -,
-    then the Checked lines and where the work stands in git, fenced as data (a test summary or a
-    file name says what it likes: one line each, marked where it reads like orders), what red
-    would send back at the turn's end (its output and findings already marked as data), and a
-    `note`."""
+    """The run_checks tool's answer.
+    `CHECKS: <verdict>` comes first: KOLONİ's own line, never the output's. Then the Checked lines
+    and where the work stands in git, fenced as data (a test summary or a file name can say
+    anything: one line each, marked where it reads like orders), what red would send back at the
+    turn's end (its output and findings already marked as data), and a `note`."""
     lines = [*(ICONS.get(one["state"], "– ") + _one_line(one["text"]) for one in rows)]
     data = "\n".join([*lines, *([_one_line(where)] if where else [])]).replace("```", "'''")
     told = injection.noted(f"{DATA}\n```\n{data}\n```", "agent") if data else ""
@@ -75,7 +75,7 @@ def answer(
 
 
 def _one_line(text: str) -> str:
-    """`text` as one line: a line break or another unprintable character in it written as its
+    """`text` as one line: a line break or any other unprintable character in it is written as its
     escape."""
     return text if text.isprintable() else repr(text)[1:-1]
 
@@ -96,10 +96,10 @@ def git_line(folder: Path) -> str | None:
 
 
 def _not_committed(folder: Path) -> set[str] | None:
-    """`git_looks.not_committed`'s files - changed, new and not ignored, or hidden by a flag
-    (skip-worktree, assume-unchanged) - with every filter driver the repository's settings name
-    turned off (`git._no_filters`): a look at the user's folder runs no program of theirs. None
-    where git does not answer."""
+    """The files of `folder` that are not committed: changed, new and not ignored, or hidden by a
+    flag (skip-worktree, assume-unchanged).
+    Every filter driver the repository's settings name is turned off (`git._no_filters`): a look at
+    the user's folder runs no program of theirs. None where git does not answer."""
     try:
         found, until = git._looking(folder)
         off = git._no_filters(folder, found, git._left(until))

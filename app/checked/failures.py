@@ -1,10 +1,11 @@
-"""inspect_failure (0.1.11): what KOLONİ reads of a failing test run for the Orchestrator, before
-the end of its output - each failing test by its id, where the output says it failed and its
-failing assertion as the runner wrote it (pytest's `E` lines, Playwright's `Error:` / `Expected` /
-`Received` lines: never an expected or actual value it did not print) - and whether a failing
-test's own error looks like the environment rather than the code. Only pytest's and Playwright's
-forms are read. Only reads text (the bomb rule): the output's end, each line cut before a pattern
-sees it. KOLONİ's words stay outside the fence; the project's words inside it, as data."""
+"""What KOLONİ reads of a failing test run for the Orchestrator (inspect_failure), put before the
+end of its output.
+Each failing test by its id, where the output says it failed and its failing assertion as the runner
+wrote it (pytest's `E` lines, Playwright's `Error:` / `Expected` / `Received` lines: never an
+expected or actual value it did not print); and whether a failing test's own error looks like the
+environment rather than the code. Only pytest's and Playwright's forms are read. It only reads text,
+capped: the output's end, each line cut before a pattern sees it. KOLONİ's words stay outside the
+fence; the project's words inside it, as data."""
 
 import re
 from collections.abc import Iterable
@@ -58,6 +59,9 @@ _PW_SAID = re.compile(r"\w*Error:|Expected[\w ]*:|Received[\w ]*:")
 
 @dataclass
 class Failure:
+    """One failing test: its id, where it failed, and its assertion lines as the runner wrote
+    them."""
+
     test: str
     where: str | None = None
     said: list[str] = field(default_factory=list)
@@ -114,10 +118,12 @@ def said(failed: Iterable[tuple[str, str]]) -> str:
 
 
 def _exception(said: str) -> bool:
+    """Whether a line is an exception's (`SomeError:`), not an assertion's."""
     return _EXCEPTION.match(said) is not None and not said.startswith("AssertionError")
 
 
 def _lines(output: str) -> list[str]:
+    """The output's last READ_CHARS characters as lines, each cut to MOST_LINE."""
     return [line[:MOST_LINE] for line in ledger.tail(output, READ_CHARS).splitlines()]
 
 
@@ -128,6 +134,7 @@ def _cut(text: str, most: int) -> str:
 
 
 def _item(one: Failure) -> str:
+    """A failure as one list line, "- <test> (at <where>): <said> | <said>", cut to MOST_ITEM."""
     where = f" (at {one.where})" if one.where else ""
     said = f": {' | '.join(one.said)}" if one.said else ""
     return "- " + _cut(f"{one.test}{where}{said}", MOST_ITEM)

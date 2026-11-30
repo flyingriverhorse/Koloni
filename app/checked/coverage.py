@@ -1,7 +1,8 @@
-"""Kanıtlı bitiş S9, what needs no model: where a project already measures coverage (pytest-cov,
-Vitest's coverage, c8), the report flags its whole-suite run gets - nothing installed, nothing but
-report flags added, the report written under the project's scratch - and what share of the turn's
-changed lines that report says the tests ran. The runner's part: `CoverageMixin`."""
+"""The coverage of a turn's changed lines, with no model, where a project already measures coverage
+(pytest-cov, Vitest's coverage, c8).
+The report flags its whole-suite run gets (nothing installed, nothing but report flags added, the
+report written under the project's scratch), and what share of the turn's changed lines that report
+says the tests ran. The runner's part: `CoverageMixin`."""
 
 import hashlib
 import json
@@ -45,6 +46,7 @@ class Covered(NamedTuple):
 
 
 def _text(path: Path) -> str:
+    """A file's first 256 KB as text; "" where it cannot be read."""
     try:
         with path.open("rb") as handle:
             return handle.read(256 * 1024).decode("utf-8", errors="replace")
@@ -113,6 +115,8 @@ def config_mark(folder: Path) -> str:
 
 
 def _quoted(path: str) -> str:
+    """`path` quoted for the run's shell: in double quotes on Windows, by `shlex.quote`
+    elsewhere."""
     return f'"{path}"' if sys.platform == "win32" else shlex.quote(path)
 
 
@@ -189,6 +193,7 @@ def _lines(
 
 
 def _numbers(given: object) -> set[int]:
+    """The whole numbers of a list; an empty set for anything else."""
     return {one for one in given if isinstance(one, int)} if isinstance(given, list) else set()
 
 
@@ -213,7 +218,7 @@ def changed_lines_covered(
 
 
 def ranges(numbers: list[int]) -> str:
-    """12-14, 20: lines as their runs."""
+    """Line numbers as their runs: "12-14, 20"."""
     out: list[list[int]] = []
     for one in sorted(set(numbers)):
         if out and one == out[-1][-1] + 1:
