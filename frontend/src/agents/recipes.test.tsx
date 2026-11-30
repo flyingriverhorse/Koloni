@@ -1140,7 +1140,7 @@ test('S5c: the Checks step is joined to the last step(s) - each an arrow to an e
   let second
   ;[graph, second] = addStep(graph, first)
   expect(lastParts(graph)).toEqual([second])
-  expect(checksLine(undefined)).toBe('follows the project')
+  expect(checksLine(undefined)).toBe('follows Settings')
   expect(checksLine({ ...ownChecks(), tests: false, docs: true, fix_rounds: 0 })).toBe(
     'Review · Docs · Config · Scripts · Code style and types · check only',
   )
@@ -1211,7 +1211,7 @@ test('S5c: a ready recipe’s Checks step is shown, not changed', () => {
   expect(within(panel()).getByRole('radio', { name: 'Set for this recipe' })).toBeChecked()
   expect(within(panel()).getByRole('checkbox', { name: /^Tests/ })).toBeDisabled()
   expect(part(/^Checks 🔒/)).toHaveTextContent(
-    'Tests · Review · Config · Scripts · Code style and types · the project’s rounds',
+    'Tests · Review · Config · Scripts · Code style and types · Settings’ rounds',
   )
 })
 

@@ -40,10 +40,10 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/ready-morning.png" alt="Work the morning after a night while you were away, on its Ready for you tab beside To-do: the night&#39;s report with a row per job, and what waits for your word"><br><sub><b>The morning.</b> ☾ Away works your To-do through while you are away; Work's Ready for you says what was done and what waits for your word, your To-do on the tab beside it.</sub></td>
-<td width="50%"><img src="docs/images/usage.png" alt="The Usage page: what the month cost in a sentence, its budget as ten cells, the last 30 days in a strip, and the table by provider and model"><br><sub><b>Usage.</b> What the month cost and how much of its budget is used, day by day; tokens, AI credits and plan windows as the CLIs reported them; nothing invented.</sub></td>
+<td width="50%"><img src="docs/images/usage.png" alt="The Usage page for all projects: what the month cost in a sentence, the budget of all of KOLONİ as ten cells, the last 30 days in a strip, and the table by provider and model"><br><sub><b>Usage.</b> What the month cost and how much of its budget is used, day by day; tokens, AI credits and plan windows as the CLIs reported them; nothing invented.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/checked-review.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed; Review: Reviewer - MERGE, no findings"><br><sub><b>Checked.</b> Under the answer, what KOLONİ itself ran and found - from its records, never the model's word.</sub></td>
+<td width="50%"><img src="docs/images/checked-review.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed; Review: Reviewer - MERGE, no findings; Not checked: a test for the change switched off in Settings"><br><sub><b>Checked.</b> Under the answer, what KOLONİ itself ran and found - from its records, never the model's word.</sub></td>
 <td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>The Checks loop.</b> KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
 </tr>
 </table>
@@ -83,11 +83,13 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
 - **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
-  **Checked** under the answer says what passed and what did not. [What KOLONİ checked](docs/use/checked.md)
+  **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
+  lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
+  needs a count of tests that ran, unless the command is yours or an approved CI line. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
-  said first** finds a line of yours that allows it; at Full auto the judge decides a plain push of
-  your feature branch); below Full auto a delete asks too, unless you let
+  said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of
+  your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go

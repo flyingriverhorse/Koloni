@@ -24,6 +24,8 @@ messages.
 - An agent's request for a key on a hidden card is not available to CLIs working with their own tools.
 - A branch deleted because it held a secret you gave still has its commits in git's reflog until git
   prunes them.
+- A model server's address in an error loses its user name and password, but a password that begins with digits may
+  be read as the address's port, and part of it stay in sight.
 
 ## Outside content
 
@@ -34,6 +36,9 @@ messages.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
+- On a card that asks your leave - an MCP server's start, an approval - a character that shows as nothing (a control
+  or format character, a Hangul filler, a blank Braille letter, a variation selector) is written out as its code
+  (`\u3164`). A space other than the plain one, and a private-use character, still show as they are.
 
 ## CLIs
 

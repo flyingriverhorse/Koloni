@@ -127,5 +127,5 @@ their CLI sessions.
 
 While anything of the project is at work (a turn, a sub-agent, the To-do's turn, jobs while you're away), while a
 command it started still runs (such as a dev server), while finished work waits for **Take in** or **Discard**, or
-while its knowledge is learning, the delete is refused and says why. After a delete, Settings shows the next chat's
-project, or The app.
+while its knowledge is learning, the delete is refused and says why. After a delete, the next chat opens (a new chat with
+no folder where none is left), and Settings shows its list.

@@ -21,8 +21,8 @@ or model you picked for its chat is still being set waits for it, and is not sen
 then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
-the message is not sent, and the box shows the chat's level; send again if that is the level you want. A plan you
-approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. A comparison,
+a plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
 page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
 click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
 left behind, and a retry makes one. Each time its
@@ -438,13 +438,16 @@ get a card, at any level. You decide once, when their work comes back:
 - At **Auto-edit files** and **Full auto**, the changes come in without a card when the sub-agent
   finished, its changes do not clash with yours, and the tests it wrote passed - each part's test
   command narrowed to them ([Checked](checked.md#when-the-tests-fail)). Those tests are its own
-  code: they run by themselves at Full auto, or where the part's command is yours (set on the
-  project map). With a command the Orchestrator named, at Auto-edit the card waits for your **Run
-  the test** first. Otherwise a card asks.
+  code. Your own command and your CI's test lines run them at every level. A line that is not
+  yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - goes to Full auto's judge
+  at **Full auto** (unless it is ordinary work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
+  refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
+  button.
 - At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
   asks you.
-- While you are away, a command the Orchestrator named never runs a sub-agent's tests: the
-  work comes in as one with no test would, said "not run". Your own command runs there.
+- In the chat you went away from, your own command, your CI's lines, a line KOLONİ kept before
+  0.1.11 and a named line that is ordinary work run the test with no card; any other named line
+  waits on its card. At night nothing of a ☾ Away job goes into the project.
 
 Files that steer agents are held for your card at every level.
 
@@ -515,6 +518,11 @@ It is not asked about:
   refused. A delete in the project, git work thrown away and a stop by name, which the list asked of
   before, are the judge's since 0.1.10: see [What the judge decides in place of the
   list](#what-the-judge-decides-in-place-of-the-list).
+
+Wherever KOLONİ asks whether an agent wrote what a line runs - the program the judge is shown, an **Always
+run** rule, a yes given before, `npm test`'s `package.json`, a venv, a style tool - a file is the agent's where
+it holds any version an agent wrote of it, in any turn, not only the last one: checking out a branch again does
+not make it look like yours.
 
 **What it reads** - since 0.1.10 as Claude Code's auto mode's classifier: your words and what the agent
 did, never what came back to it. Your preferences, this project's rules as saved on the
@@ -595,7 +603,7 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
 
 In a job while you're away a risky command is always parked for you, whichever you chose, as any card
 there is, and the job goes on ([Waiting for you](../automation/overnight.md#waiting-for-you)). Only the
-judge's own **risky** is refused - every card below stays a card at either choice: when the judge gave no
+judge's own **risky** is refused (with Refuse and go on) - every card below stays a card at either choice: when the judge gave no
 verdict, the decision is yours, never a silent refusal. A command over 4,000 characters, or one that - or
 the program an agent wrote that
 it runs, or one of the earlier commands it would be shown - reads like orders to a model, is a card without
@@ -943,7 +951,9 @@ the project, written as a plain line, goes on to the judge's own question, wheth
 ([which](#what-the-judge-decides-in-place-of-the-list)), and so does a plain push of your feature
 branch ([which](#a-push-of-your-feature-branch)); any other push or a send keeps its card -
 [quoted](#a-push-a-pull-request-or-a-merge-you-asked-for) where you asked for it. A force push or a
-branch deleted on the remote is never asked: a card at every level, whatever you said.
+branch deleted on the remote is never put to your words: a card at every level, whatever you said - but in a chat you
+watch at Full auto a force push of your feature branch goes to the judge's own question where its model was measured for it
+([which](#what-the-judge-decides-where-its-model-was-measured)).
 
 At Full auto, in a chat you started, a command that sends something off this machine would wait for you
 on a card - but a plain push of your feature branch goes to Full auto's judge -, and one that deletes in

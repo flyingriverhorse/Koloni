@@ -146,8 +146,8 @@ words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them in i
 ## When an agent ends and nobody is looking
 
 When a background agent ends while nobody looks at its chat, KOLONİ shows a desktop notice -
-"Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where the project has
-**Show a desktop notification** on (Settings › Notifications). The notice holds only the
+"Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where **Show a desktop
+notification** is on (Settings › Notifications, one switch for every project). The notice holds only the
 agent's name and how it ended, never its words. A card or a question that starts to wait for you
 gets a notice too ("Coder asks you a question", "3 cards wait for you") - also only while nobody looks
 at its chat.

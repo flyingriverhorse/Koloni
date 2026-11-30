@@ -92,4 +92,5 @@ rail counts it, so you can do something else meanwhile.
 
 - [Permission levels](../use/permissions.md): what asks and what runs at each level.
 - [Memory](../memory.md): what KOLONİ remembers between chats.
-- [Settings](../settings.md): the app's and the project's settings.
+- [Settings](../settings.md): one list, the same in every project and chat; a project's own things are on its
+  [Project page](../use/project-page.md).

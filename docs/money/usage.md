@@ -5,7 +5,7 @@
 Open **Usage** on the left rail. Choose a period - **Today**, **7 days**, **This month**, **30 days** or
 **All** - and **This project** or **All projects**. **This month** is the calendar month, as the budget counts it.
 
-![The Usage page for this project this month: the summary sentence and its boxes, this month's budget as ten cells, the last 30 days in one strip, the table by provider and model and the chats that spent most - taken before 0.1.11; the budget shows under All projects now](../images/usage.png)
+![The Usage page for all projects this month: the summary sentence and its boxes, This month's budget (all of KOLONİ) as ten cells with Change in Settings, the last 30 days in one strip, the table by provider and model and the chats that spent most](../images/usage.png)
 
 *The Usage page, counted from the record: no model is asked.*
 
