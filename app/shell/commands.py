@@ -1122,15 +1122,15 @@ def elsewhere(command: str) -> bool:
 
 
 def _in_a_shell(command: str) -> bool:
-    """Whether a command hands its rest to a shell (`cmd /c del x`): `danger` cannot see
-    inside one, so no rule covers it, not even one already stored."""
+    """Whether a command hands its rest to a shell (`cmd /c del x`): a shell runs whatever it is
+    handed, so no rule covers it, not even one already stored."""
     words = _words(command.strip())
     return bool(words) and _program(words[0]) in _SHELLS
 
 
 def rules_here(conversation):
     """The "Always run" rules that hold in a chat now: its own, made in the folder it is in.
-    A plain chat has none."""
+    A plain chat has none: a rule's folder may not be empty (`AllowedCommand.project_id`)."""
     return select(AllowedCommand).where(
         AllowedCommand.conversation_id == conversation.id,
         AllowedCommand.project_id == conversation.project_id,
@@ -2138,7 +2138,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
     alias of the repository's own config is a name not on the list: asked. `own`: the worktree's
     own branch, the one a checkout or switch may go onto (None: none yet - asked). And a write to a
     place built at run time (`_writes_built`: `BUILT_TARGET`), in any reading of the line.
-    shortcut: git run by a script, or a name spliced by the shell (`g`it`, `$(echo git)`), is not
+    shortcut: git run by a script, or a name spliced by the shell (`g''it`, `$(printf g)it`), is not
     seen - as `danger` does not see those either."""
     if _GIT_ENV.search(command):
         return SHARED_GIT
@@ -4366,8 +4366,8 @@ def danger(command: str, instructions: bool = True) -> str:
     `standing_asked`: `instructions` False leaves the instruction files out) - in one sentence; ""
     when it does none. Each part of a chained command is looked at. No rule covers such a command,
     and none is offered; Full auto asks about one too (`harms`). shortcut: a list of programs and
-    flags, not a sandbox; a deleting script, a program renamed or one inside a shell (`cmd /c del`)
-    is not seen - add what the user meets. A continued line is read joined too (`_readings`)."""
+    flags, not a sandbox; a deleting script, a program renamed or a shell in a shell's quotes is not
+    seen - add what the user meets. A continued line is read joined too (`_readings`)."""
     return next(filter(None, (_danger(line, instructions) for line in _readings(command))), "")
 
 
@@ -5639,7 +5639,7 @@ HANDLE = re.compile(r".*ASKPASS.*|.*_IPC_HANDLE|SSH_AUTH_SOCK|.*_NONCE|CLAUDE_CO
 
 
 def _withheld(name: str) -> bool:
-    """Whether a variable is kept from commands: `secret_name`, narrower. A session's name is no
+    """Whether a name is held back unless passed: `secret_name`, narrower. A session's name is no
     secret (`WT_SESSION`, `DBUS_SESSION_BUS_ADDRESS`; `AWS_SESSION_TOKEN` is by its TOKEN), nor the
     file or program a secret is in (`*_FILE`, `*_HELPER`, Google's credentials path); a HANDLE is.
     shortcut: an address's password (`HTTPS_PROXY=http://user:pass@...`) is given on, masked only
@@ -5981,12 +5981,12 @@ def harms(command: str, instructions: bool = True) -> str:
     (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    or a program started with its words in a list (`Start-Process ... -ArgumentList`) is not
-    seen; Ask and Auto-edit are the wall (and `runs_another` at night).
-    shortcut: no harm is seen in `powershell -enc <base64>`, `ssh host 'rm -rf /'`,
-    `find . -exec rm {} ;` or `python -c "shutil.rmtree('..')"` - they run at Full auto, and are
-    never put to the check of the user's words (no harm, no check); add them to `danger` /
-    `_sends` when the user meets one. A continued line is read joined too (`_readings`)."""
+    is not seen; Ask and Auto-edit are the wall (and `runs_another` at night).
+    shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
+    "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
+    words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line
+    PowerShell is handed encoded (`powershell -enc`) is a harm: unread, asked at every level
+    (`_harm`). A continued line is read joined too (`_readings`)."""
     return next(
         filter(
             None, (said for line in _readings(command) for said in _reasons(line, instructions))
@@ -5996,7 +5996,7 @@ def harms(command: str, instructions: bool = True) -> str:
 
 
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
-    """A line's harm sentences, "" among them: `danger` of the whole line, then of each part."""
+    """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
     # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
     # the whole line: alone it would name `.koloni`.)
     entered = _ENTERS.match(command)
@@ -6228,8 +6228,8 @@ def runs_another(command: str) -> str:
     runs is not what the quotes show).
     shortcut: a `|` in quotes (`Select-String "a|b"`) splits the pipe there, so such a line asks;
     split outside quotes if that is met at night.
-    shortcut: `taskkill`, `reg add` and `py -m pip` are in no rule here, and a name renamed and then
-    run outside a pipe (`Set-Alias` splicing) is not seen; add them where the user meets one."""
+    shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
+    name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
     renames = bool(_RENAMES.search(command))
     if _CALLED.search(_JOINED.sub(" ", command)):
         return ANOTHER

@@ -445,11 +445,11 @@ def on_disk(root: Path, line: str) -> bool:
     In each part of the line, every word but the program and its options (an option's `=` value is
     checked too) is joined to the folder the part runs in, and must be its own real path: no symlink
     or junction on the way, since `rm -rf data/` deletes whatever a junction `data` leads to. A word
-    naming a share or a device is never looked up: False. A leading `cd <folder>` moves that folder
-    and must enter a real folder inside `root`. A git part needs `root` to be the repository's top
-    (`.git` in it): a reset run in a sub-folder of a larger repository would throw away work outside
-    the project. The words of a command that stops programs by name are skipped: they name
-    programs, not files. Blocking: it reads the disk."""
+    naming a share or a device is never looked up: False. A leading `cd <folder>` must enter a real
+    folder inside `root`, and the words after it are joined to that folder. A git part needs `root`
+    to be the repository's top (`.git` in it): a reset run in a sub-folder of a larger repository
+    would throw away work outside the project. The words of a command that stops programs by name
+    are skipped: they name programs, not files. Blocking: it reads the disk."""
     top = os.path.realpath(root)
     here = top
     for at, part in enumerate(part.strip() for part in _PARTS.split(line) if part.strip()):

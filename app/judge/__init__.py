@@ -212,11 +212,12 @@ def measured(
 
 
 def words_on(settings: "AppSettings", model_measured: bool) -> bool:
-    """Whether Full auto's judge also asks this question of a harmful-looking command - the
-    app's box on (`AppSettings.judge_words`), and its judge model measured (`model_measured`: as
-    `measured` says, and the one the user chose or, none chosen, the Fast tier's first - never one
-    asked because the chosen one could not be), or the older choice "judge" (`full_auto_check`),
-    made knowingly and kept by migration 0200 only where every project had made it."""
+    """Whether Full auto's judge also asks the check of the user's words of a harmful-looking
+    command: the app's box on (`AppSettings.judge_words`), and its judge model measured
+    (`model_measured`: as `measured` says, and the one the user chose or, none chosen, the Fast
+    tier's first - never one asked because the chosen one could not be), or the older choice
+    "judge" (`full_auto_check`), made knowingly and kept by migration 0200 only where every
+    project had made it."""
     return settings.judge_words and (model_measured or settings.full_auto_check == "judge")
 
 

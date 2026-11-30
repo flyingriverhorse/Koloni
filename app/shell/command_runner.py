@@ -157,8 +157,8 @@ def refused_by_rule(judgement: dict) -> str:
 def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line: str) -> bool:
     """Whether what the check of the user's words said still holds: at Full auto with the project's
     check on (`check`), else its card. Full auto's judge's "risk" and a "said" hold at any level,
-    but a risk "fine" on a line the list asks of (`line`: a harm the judge decides, a push) holds
-    only at Full auto with `judge` (its switch on, `risk_judge.on_disk` as written)."""
+    but a "risk", fine or risky, on a harmful line (`harms` of `line`: a harm the judge decides, a
+    push) holds only at Full auto with `judge` (its switch on, `risk_judge.on_disk` as written)."""
     kind = judgement.get("kind") if judgement is not None else None
     if kind == "risk" and harms(line, False):
         return mode == "full_auto" and judge

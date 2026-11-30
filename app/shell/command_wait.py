@@ -76,8 +76,9 @@ async def waited(
 ) -> str:
     """What to tell the agent once `until` is in `read()`'s text after `since`, the command ends,
     or `seconds` pass, looking every LOOK seconds: the line it was seen in, or why it was not.
-    `read()` gives the output so far, None once the command no longer runs. The answer never says
-    `until` itself (a secret the agent wrote is not said back, unhidden). Once it ended, what it
+    `read()` gives the output so far, None once the command no longer runs. No answer quotes
+    `until` itself, only the output's own line as kept (a secret the agent wrote is not said back,
+    unhidden). Once it ended, what it
     printed is looked at once more as it was `kept` (on record), so a "passed" printed just before
     its end, between two looks or before the first, is still seen.
     shortcut: looked at, not woken by its output; wake on its next piece if a wait is felt."""
