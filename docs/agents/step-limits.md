@@ -154,10 +154,10 @@ progress** (30 unless you change it), it is told once:
 
 Its clock starts again. If nothing moves for the minutes once more, KOLONİ stops it: it fails with
 "stopped: nothing of its work moved for 10 minutes", and its Orchestrator is told, as of any agent
-that failed - with the same advice as after a loop, a tier up where one may be picked - and goes on;
-it may also tell it to go on. No card asks you, and the chat gets no line of KOLONİ's. Where it moves between
-the two, it is told again at its next quiet spell, not stopped. This word is the clock's own: one
-the loop guard told is still told here before it is stopped, and the other way round.
+that failed - with the same advice as after a loop, a tier up where one may be picked - and goes on.
+No card asks you, and the chat gets no line of KOLONİ's. Where it moves between the two, it is told
+again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
+still told here before it is stopped, and the other way round.
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call
@@ -170,10 +170,10 @@ is writing a message, a card of it waits for you, an agent it opened is at work,
 place or for a file another agent holds. A file of its own that changed within the minutes counts as
 a move too.
 
-A CLI run as one session per agent (Claude Code's, Copilot's) shows nothing of its model's time but
-what it writes and calls: it is under way while it is heard from - a word it wrote or a call it made
-within the minutes. Its thinking, and a retry of its own, are not seen: one that gives no word and no
-call for the minutes is told, then stopped, as above.
+A CLI run as one session per agent shows nothing of its model's time but what it writes and calls:
+it is under way while it is heard from - a word it wrote or a call it made within the minutes (not
+the call that set its clock going). Its thinking, and a retry of its own, are not seen: one that
+gives no word and no call for the minutes is told, then stopped, as above.
 
 The Orchestrator has no such clock: in a turn you started you are there, and in a To-do task's turn
 or a job while you're away the turn's own minutes hold it (above). An agent answering a message and

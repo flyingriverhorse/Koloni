@@ -763,17 +763,19 @@ class LimitsMixin:
         of it waits for the user, or an agent it opened is at work - or a file of its own changed
         `since` (a native CLI's own edits, on record as they are seen, and never counted).
         `heard`: a CLI session, whose model's time shows only as a word or a call of it on record
-        (`last_event_at`) - it is under way where it was heard from `since`.
+        (`last_event_at`) - it is under way where it was heard from a minute past `since`: the
+        stamp of the call that set its clock comes a moment after it (`_counted`), and is no sign.
         shortcut: its thinking, and a word of its own retry, write no record: a session that
         thinks for the minutes without a word or a call is taken for idle; stamp them if seen."""
         agent = session.get(Agent, agent_id)
         if agent is None or agent.status in AGENT_TERMINAL:
             return None
+        after = since + timedelta(minutes=1)
         return agent.status != "running" or any(
             session.scalar(query.limit(1)) is not None
             for query in (
                 select(Agent.id).where(
-                    Agent.id == agent_id, (Agent.last_event_at >= since) if heard else false()
+                    Agent.id == agent_id, (Agent.last_event_at >= after) if heard else false()
                 ),
                 select(ToolCall.id).where(
                     ToolCall.agent_id == agent_id, ToolCall.status.in_(("pending", "running"))

@@ -205,12 +205,12 @@ def clock_of(client, agent_id):
     return client.app.state.runner._agent_clocks.get(agent_id)
 
 
-def quiet_spell(client, agent_id):
-    """Its minutes go by with no sign of it: its last word or call on record put back past them
+def quiet_spell(client, agent_id, back=timedelta(minutes=11)):
+    """Its minutes go by with no sign of it: its last word or call on record put `back` past them
     (a CLI session is under way while it is heard from), then its clock."""
     runner = client.app.state.runner
     with runner._factory() as session:
-        session.get_one(models.Agent, agent_id).last_event_at = models.now() - timedelta(minutes=11)
+        session.get_one(models.Agent, agent_id).last_event_at = models.now() - back
         session.commit()
     fire(client, clock_of(client, agent_id))
 
@@ -252,7 +252,9 @@ def test_a_session_cli_heard_from_within_its_minutes_is_under_way(quiet):
     client, cli, cid, run_id, coder = quiet(("list_dir", {}), ("list_dir", {}))
     fire(client, clock_of(client, coder))  # (its last call is within the minutes)
     assert heard_later(client, coder) == [] and clock_of(client, coder) is not None
-    quiet_spell(client, coder)  # (no sign of it for the minutes: told)
+    # (the stamp of the call that set its clock comes a moment after it: no sign - it is told at
+    # its minutes, not at twice them)
+    quiet_spell(client, coder, back=timedelta(minutes=10) - timedelta(seconds=5))
     assert heard_later(client, coder) == [IDLE_TOLD]
     client.post(f"/api/runs/{run_id}/cancel")
 
@@ -289,7 +291,9 @@ def test_told_it_was_quiet_a_later_quiet_spell_after_it_moved_is_told_again(quie
     client.post(f"/api/runs/{run_id}/cancel")
 
 
-@pytest.mark.parametrize("how", ["polls its command", "polls its service", "fails"])
+@pytest.mark.parametrize(
+    "how", ["polls its command", "polls its service", "polls its agent", "fails"]
+)
 def test_one_that_waits_on_its_own_command_is_not_stopped_for_polling_it(quiet, wait_run, how):
     # (command_output on its own command that still runs says the same each time)
     same = ("read_file", {"path": "gone.py"}) if how == "fails" else ("list_dir", {})
@@ -297,7 +301,16 @@ def test_one_that_waits_on_its_own_command_is_not_stopped_for_polling_it(quiet, 
     runner = client.app.state.runner
     with runner._factory() as session:
         session.add(
-            models.Command(
+            models.Agent(  # (an agent it opened, still at work)
+                run_id=run_id,
+                role_name="Tester",
+                name="Tester",
+                parent_agent_id=coder,
+                depth=2,
+                tools=[],
+            )
+            if how == "polls its agent"
+            else models.Command(
                 run_id=run_id,
                 agent_id=coder,
                 command="pytest --long",

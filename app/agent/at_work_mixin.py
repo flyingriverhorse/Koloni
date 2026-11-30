@@ -350,9 +350,9 @@ class AtWorkMixin:
         goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is theirs. Why
         not, or None once stopped. `failed` (0.1.11, `_agent_due`): KOLONİ's own stop - it ends
         failed with that why, which only its opener hears (its report), not cancelled; of an idle
-        agent (no helper at work, no card), so not halted: its report keeps the advice, and it
-        may be told to go on as any agent that failed. One being stopped already is finished: the
-        first stop stands (the user's Stop and KOLONİ's at one moment)."""
+        agent (no helper at work, no card: `_agent_busy`), so not halted - its report keeps the
+        advice, as a loop guard's stop does. One being stopped already is finished: the first stop
+        stands (the user's Stop and KOLONİ's at one moment)."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
