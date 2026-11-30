@@ -114,6 +114,7 @@ def is_plain(command: str) -> bool:
 
 
 def _words(command: str) -> list[str]:
+    """Split a command into words, quotes and backslashes kept; on unbalanced quotes, at spaces."""
     try:
         return shlex.split(command, posix=False)
     except ValueError:  # unbalanced quotes
@@ -121,7 +122,7 @@ def _words(command: str) -> list[str]:
 
 
 def _program(word: str) -> str:
-    """`C:\\x\\Python.EXE` and `.venv/Scripts/python` both name the program `python`."""
+    """The program a command word names: its file name, lower-cased, without .exe/.cmd/.bat/.ps1."""
     name = re.split(r"[\\/]", word.strip("'\""))[-1].lower()
     # (`npm.cmd ci` is npm's: a shim's name is the program's. A bare `cat.cmd a.py` reads as cat:
     # PowerShell and sh find a bare name on PATH only, and so does cmd.exe where KOLONİ runs it -
@@ -141,13 +142,11 @@ def suggest_prefix(command: str) -> str:
 
 
 def _offer(command: str) -> str:  # noqa: C901
-    """The allow-list rule to offer for a command, or "" when none should be offered.
-
-    A rule names one program and one task. Nothing is offered where the shortest
-    honest rule would still mean "run anything": shells, interpreters given inline
-    code, or commands that use shell syntax - nor where it deletes, cannot be undone or
-    sends something off this machine (`harms`: asked at every level, a rule would be a lie).
-    """
+    """The allow-list rule to offer for a command, or "" when none should be offered. A rule names
+    one program and one task. Nothing is offered where the shortest honest rule would still mean
+    "run anything": shells, interpreters given inline code, or commands that use shell syntax - nor
+    where it deletes, cannot be undone or sends something off this machine (`harms`: asked at every
+    level, a rule would be a lie)."""
     # shortcut: such a rule can still be written by hand (`tidy_rule`) and serves a trigger's
     # exact match (`is_exactly`) - unwatched turns as before; refuse it there too if asked.
     # (Nor for any delete at all, whatever it deletes: a rule names a program, not its paths.)
@@ -439,6 +438,7 @@ _RUNNER_VALUES = {
 
 
 def _quoted_word(word: str) -> str:
+    """A word as a line writes it: in double quotes where it holds whitespace."""
     return f'"{word}"' if re.search(r"\s", word) else word
 
 
@@ -503,11 +503,10 @@ def _unwrapped(words: list[str]) -> list[list[str]]:  # noqa: C901
 
 
 def _hands_on(command: str) -> bool:
-    """Whether a command's program runs what its arguments name: an interpreter, a
-    package runner (`npx`, `npm exec`; `corepack` before one; `poetry run`). A rule for one
-    covers a command only where it names as much as "Always run" would offer now
-    (`suggest_prefix`): one stored before, or written by hand, for the program alone covers
-    nothing."""
+    """Whether a command's program runs what its arguments name: an interpreter, a package runner
+    (`npx`, `npm exec`; `corepack` before one; `poetry run`). A rule for one covers a command only
+    where it names as much as "Always run" would offer now (`suggest_prefix`): one stored before, or
+    written by hand, for the program alone covers nothing."""
     words = _words(command.strip())
     if not words:
         return False
@@ -855,10 +854,10 @@ _HAND_ON = frozenset({"exec", "dlx", "x", "run", "run-script"})
 
 
 def _runner_options_past(words: list[str], extra: list[str]) -> bool:
-    """W7c: whether a node runner's line (`corepack` before one too) gives past its rule
-    (`extra`, up to `--`) an option of the runner's own not in `_HARMLESS_RUNNER_OPTIONS` - its
-    value a word of its own (`--loglevel silent`) or after `=`; a switch of those turned off
-    (`--ignore-scripts=false`, `--ignore-scripts false` - its `false` past a rule that ends in
+    """Whether a node runner's line (`corepack` before one too) gives, past its rule (`extra`, up
+    to `--`), an option of the runner's own that is not in `_HARMLESS_RUNNER_OPTIONS`, its value
+    a word of its own (`--loglevel silent`) or after `=`; or turns one of those switches off
+    (`--ignore-scripts=false`, `--ignore-scripts false`, its `false` past a rule that ends in
     the switch too)."""
     words = words[1:] if words and _program(words[0]) == "corepack" else words
     program = _program(words[0]) if words else ""
@@ -896,8 +895,8 @@ def _harmless_runner_option(word: str, after: str) -> bool:
 def _past_the_rule(words: list[str], extra: list[str]) -> bool:
     """Whether a line's words past a rule (`extra`, up to a `--`: past it they are a script's)
     give an option `_PAST_A_RULE` lists for a program the line names (`python -m pytest`, `uv run
-    pytest`: pytest's too) - by `_option_given`; `_PAST_A_RULE_OUT`'s one leading out - or hand a
-    shell a line (`_SHELL_LINE`); or a node runner's option no rule covers (W7c)."""
+    pytest`: pytest's too), by `_option_given`, or `_PAST_A_RULE_OUT`'s one that leads out; hand
+    a shell a line (`_SHELL_LINE`); or give a node runner's option no rule covers."""
     if _runner_options_past(words, extra):
         return True
     named = {_program(word) for word in words}
@@ -1066,10 +1065,9 @@ def tidy_rule(command: str) -> str:
 
 
 def is_exactly(command: str, rule: str) -> bool:
-    """Whether a command is a rule's text, character for character - how a rule is read
-    where nobody is watching: no further argument, no other spacing, nothing chained or
-    wrapped, nothing that deletes or cannot be undone, nor runs in another package
-    (`elsewhere`)."""
+    """Whether a command is a rule's text, character for character - how a rule is read where nobody
+    is watching: no further argument, no other spacing, nothing chained or wrapped, nothing that
+    deletes or cannot be undone, nor runs in another package (`elsewhere`)."""
     return (
         bool(rule)
         and command == rule
@@ -1098,7 +1096,7 @@ _ELSEWHERE = {
 
 
 def elsewhere(command: str) -> bool:
-    """W7b: whether a node runner's line (`corepack` before one too) runs in another package or
+    """Whether a node runner's line (`corepack` before one too) runs in another package or
     folder: npm's and npx's `-w` / `--workspace` / `--workspaces` / `--ws` / `--prefix` / `-C`,
     pnpm's `--filter` / `-r` / `--dir` / `-C` / `-w`, yarn's `workspace x` / `workspaces
     foreach` / `--cwd`, bun's `--filter` / `--cwd` - in any spelling (`--workspace=x`, `-ws`).
@@ -1125,14 +1123,14 @@ def elsewhere(command: str) -> bool:
 
 def _in_a_shell(command: str) -> bool:
     """Whether a command hands its rest to a shell (`cmd /c del x`): `danger` cannot see
-    inside one, so no rule covers it, not even one stored before slice 90."""
+    inside one, so no rule covers it, not even one stored before this check existed."""
     words = _words(command.strip())
     return bool(words) and _program(words[0]) in _SHELLS
 
 
 def rules_here(conversation):
-    """The "Always run" rules that hold in a chat now: its own, made in the folder it is in
-    (slice 86a). A plain chat has none."""
+    """The "Always run" rules that hold in a chat now: its own, made in the folder it is in.
+    A plain chat has none."""
     return select(AllowedCommand).where(
         AllowedCommand.conversation_id == conversation.id,
         AllowedCommand.project_id == conversation.project_id,
@@ -1141,7 +1139,7 @@ def rules_here(conversation):
 
 def web_rules_here(conversation):
     """The web rules that hold in a chat now: its own, and the sites of its project's agents'
-    browsers (K-tarayici-disari: the user's call, a site is the project's)."""
+    browsers (a site allowed in one chat of a project is allowed in all of them)."""
     own = AllowedWeb.conversation_id == conversation.id
     if conversation.project_id is None:
         return select(AllowedWeb).where(own)
@@ -1149,7 +1147,7 @@ def web_rules_here(conversation):
 
 
 def new_web_rule(conversation, kind: str, host: str) -> AllowedWeb:
-    """A web rule a chat makes: a site is kept on its project (A3), all else on the chat."""
+    """A web rule a chat makes: a site goes on its project, if it has one; all else on the chat."""
     if kind == "page" and conversation.project_id is not None:
         return AllowedWeb(project_id=conversation.project_id, kind=kind, host=host)
     return AllowedWeb(conversation_id=conversation.id, kind=kind, host=host)
@@ -1393,9 +1391,8 @@ def _named_elsewhere(command: str, name: str) -> bool:
 
 
 def _own_id(word: str, started: set[str], jobs: bool = False) -> bool:
-    """Whether a stop's target is a pid written out, `$!`, a job (`%1`, sh's `kill` alone:
-    `jobs`), or how the line names a process it started (`_started`: `$p.Id`, `$PID` of
-    `PID=$!`)."""
+    """Whether a stop's target is a pid written out, `$!`, a job (`%1`, sh's `kill` alone: `jobs`),
+    or how the line names a process it started (`_started`: `$p.Id`, `$PID` of `PID=$!`)."""
     word = re.sub(r"^\$\{(\w+)\}", r"$\1", word.strip("'\"").casefold())
     return bool(
         re.fullmatch(r"[1-9]\d*(?:,[1-9]\d*)*|\$!", word)
@@ -1422,9 +1419,9 @@ def _named(names: list[str], pattern: bool = False) -> str:
 
 
 def _stop_process(said: list[str], started: set[str], stands: bool) -> str:
-    """`_part_stop` of PowerShell's Stop-Process: by id only by `-Id` (`-i`, `-Id:1`) or numbers
-    no option takes as its value - each a pid written out or one the line started; by `-Name`; a
-    process object (`-InputObject`, a word in Id's place) only one the line started."""
+    """`_part_stop`'s answer for PowerShell's Stop-Process: by id only by `-Id` (`-i`, `-Id:1`) or
+    numbers no option takes as its value, each a pid written out or one the line started; by
+    `-Name`; a process object (`-InputObject`, a word in Id's place) only one the line started."""
     names, ids, by_name, at = [], [], False, 0
     while at < len(said):
         word = said[at].casefold()
@@ -1449,8 +1446,8 @@ def _stop_process(said: list[str], started: set[str], stands: bool) -> str:
 
 
 def _kill(said: list[str], started: set[str], stands: bool) -> str:
-    """`_part_stop` of `kill`: PowerShell's by `-Name` (`-n x`, `-name:x`); sh's by its pids
-    after its signal (`-9`, `-s KILL`, `--`) - each a pid written out, a job, or one the line
+    """`_part_stop`'s answer for `kill`: PowerShell's by `-Name` (`-n x`, `-name:x`); sh's by its
+    pids after its signal (`-9`, `-s KILL`, `--`), each a pid written out, a job, or one the line
     started (`$!`); everyone's (`-1`), a group's (`0`, a negative pid), one in another variable
     (`$PPID`) or none written (what `xargs` hands it) may be KOLONİ itself."""
     low = [word.casefold() for word in said]
@@ -1479,8 +1476,8 @@ def _kill(said: list[str], started: set[str], stands: bool) -> str:
 
 
 def _taskkill(said: list[str], started: set[str]) -> str:
-    """`_part_stop` of taskkill: by `/IM` (`/IM:x`, Git Bash's `//IM`) a name; `/FI` a filter -
-    what it reaches is not said; by `/PID` each a pid written out or one the line started
+    """`_part_stop`'s answer for taskkill: by `/IM` (`/IM:x`, Git Bash's `//IM`) a name; `/FI` a
+    filter, whose reach is not said; by `/PID` each a pid written out or one the line started
     (`for /f ... do taskkill /PID %a` is of what the loop found)."""
     names, ids, at = [], [], 0
     while at < len(said):
@@ -1503,9 +1500,9 @@ def _taskkill(said: list[str], started: set[str]) -> str:
 
 
 def _pkill(program: str, said: list[str]) -> str:
-    """`_part_stop` of pkill and killall: by their names - pkill's a pattern found anywhere in a
-    name but with `-x` - but a selection by owner, parent, session, terminal, group, command line
-    or pattern (`_SELECTS`) is of whatever it finds."""
+    """`_part_stop`'s answer for pkill and killall: by their names (pkill's a pattern found
+    anywhere in a name, but with `-x`); a selection by owner, parent, session, terminal, group,
+    command line or pattern (`_SELECTS`) is of whatever it finds."""
     names, exact, at = [], program == "killall", 0
     while at < len(said):
         word = said[at]
@@ -1537,13 +1534,13 @@ def _runs_kill_package(program: str, said: list[str]) -> bool:
 
 
 def _bare(stands: bool) -> str:
-    """A kill or a Stop-Process with no target written: "koloni" - of what a pipe, a block or a
-    file hands it (`| xargs /bin/kill`, `| & 'Stop-Process'`, `kill -9 $(pgrep x)`) - wherever
-    its name stands as a word of its own in the line (`_stands`); none only where the quote-blind
-    split cut it out of a message or a search (`git commit -m "fix (kill)"`).
+    """`_part_stop`'s answer for a kill or a Stop-Process with no target written: "koloni" where
+    its name stands as a word of its own in the line (`_stands`), as it stops what a pipe, a block
+    or a file hands it (`| xargs /bin/kill`, `| & 'Stop-Process'`, `kill -9 $(pgrep x)`); "" only
+    where the quote-blind split cut it out of a message or a search (`git commit -m "fix (kill)"`).
     shortcut: what the pipe hands is not read, so the line's own started process handed so
-    (`$p = Start-Process x -PassThru; $p | Stop-Process`) is asked too (OA-d); read the pipe's
-    left side against `_started` in 0.1.6."""
+    (`$p = Start-Process x -PassThru; $p | Stop-Process`) is asked too; read the pipe's left side
+    against `_started` if that is met."""
     return "koloni" if stands else ""
 
 
@@ -1564,8 +1561,8 @@ def _substituted(line: str) -> list[str]:
 
 def _too_deep(command: str) -> bool:
     """Whether a line holds more than MAX_OTHER_READINGS backtick pairs and `$(...)`: past them it
-    is not read, and a stop on it is asked as one of what may be KOLONİ itself (review round 5:
-    reading 1000 nested ones took seconds)."""
+    is not read, and a stop on it is asked as one of what may be KOLONİ itself (reading 1000
+    nested ones took seconds)."""
     return command.count("`") // 2 + command.count("$(") > MAX_OTHER_READINGS
 
 
@@ -1640,10 +1637,10 @@ def _part_stop(program: str, rest: list[str], started: set[str], stands: bool = 
 
 
 def _stop_kind(command: str) -> str:
-    """`_part_stop` of a whole line, in any part a shell is handed too: "koloni" where a part may
-    stop KOLONİ itself, "soft" where one stops by another name, "" for none. WMI's stops
-    (`_WMI_STOPS`) are read in the line as written. A continued line is read joined too.
-    shortcut: a command run out of the line's sight is not read (review rounds 4, k-okuyucu-2):
+    """Whether a line stops processes otherwise than by an id it knows, in any part a shell is
+    handed too: "koloni" where one may stop KOLONİ itself, "soft" by another name, "" for none.
+    WMI's stops (`_WMI_STOPS`) are read in the line as written; a continued line, joined too.
+    shortcut: a command run out of the line's sight is not read:
     `find -exec kill {} ;`, `git submodule foreach '...'`, `script -q -c '...'`, `at`; a line
     kept in a variable or an alias first (`c='B'; $c`, `eval "$c"`, `iex $c`, `alias i='B'; i`,
     `Set-Alias k Stop-Process; k -Name x`); a program's own way to run one (`sed e`, ed's `!` -
@@ -1656,6 +1653,7 @@ def _stop_kind(command: str) -> str:
 
 
 def _stop_kind_of(command: str) -> str:
+    """`_stop_kind`'s answer for one reading of a line."""
     if _too_deep(command):
         return "koloni"
     started, stands = _started(command), _stands(command)
@@ -1688,12 +1686,13 @@ def _stop_kind_of(command: str) -> str:
 
 
 def _stops_by_name(command: str) -> bool:
+    """Whether a line stops a process otherwise than by an id it knows (`_stop_kind`)."""
     return bool(_stop_kind(command))
 
 
 def _stops_koloni(command: str) -> bool:
-    """`harm_class`: whether a stop by name may stop KOLONİ itself - never let run by a check of
-    the user's words (`_stop_kind`)."""
+    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`): `harm_class` never lets one
+    run on a check of the user's words."""
     return _stop_kind(command) == "koloni"
 
 
@@ -1714,6 +1713,7 @@ PRUNES = (
 
 
 def _danger_of(words: list[str]) -> str:  # noqa: C901
+    """The sentence for what one part's words do that cannot be taken back; "" for none."""
     program = _program(words[0])
     if program == UNREAD:
         return (
@@ -1844,8 +1844,8 @@ def _worktree_path(args: list[str]) -> str:
 
 
 def _outside_here(path: str) -> bool:
-    """K-dallar: whether a folder a command names leads out of the folder it runs in - by its
-    name alone: absolute, on a drive, the home folder, or up past its start.
+    """Whether a folder a command names leads out of the folder it runs in, by its name alone:
+    absolute, on a drive, the home folder, or up past its start.
     shortcut: judged from where the command starts, not from a `cd` or `git -C` before it; a
     worktree added from a subfolder to `../x` is asked about though it stays in the project."""
     norm = os.path.normpath(path.replace("\\", "/")).replace("\\", "/")
@@ -1861,15 +1861,16 @@ def _outside_here(path: str) -> bool:
 
 
 def switches_branch(command: str) -> bool:
-    """K-dallar: whether a part of a command moves the project onto another branch - `git
-    switch`, `git checkout <branch>` (not `-- <path>`, nor `.`, which `danger` asks about) - in
-    any reading (`_readings`: `git `⏎`switch x` too, k-okuyucu).
+    """Whether a part of a command moves the project onto another branch: `git switch`,
+    `git checkout <branch>` (not `-- <path>`, nor `.`, which `danger` asks about), in any reading
+    (`_readings`: `git `⏎`switch x` too).
     shortcut: `git checkout file.py` with no `--` reads as a switch too - git itself tells them
     apart by what the word names; it is asked about only while another's work is held."""
     return any(map(_switches_branch, _readings(command)))
 
 
 def _switches_branch(command: str) -> bool:
+    """Whether a part of one reading of a line is `git switch` or a `git checkout` of a branch."""
     for words in _commands_in(command):  # (behind a wrapper too: `time git switch x`)
         sub, rest = _git_sub(words)
         if not rest or {"-h", "--help"} & set(rest):
@@ -2129,9 +2130,9 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
 
 
 def reaches_shared_git(command: str, own: str | None = None) -> str:
-    """K-dal-takim: why a command run in a branch's worktree is asked at every level (`SHARED_GIT`)
-    - "" where every git it runs is an agent's own work there (`_own_git`), as are commands that
-    run no git. Asked: any other git; one that sets a variable of git's own (`GIT_DIR`,
+    """Why a command run in a branch's worktree is asked at every level (`SHARED_GIT`); "" where
+    every git it runs is an agent's own work there (`_own_git`), as for commands that run no git.
+    Asked: any other git; one that sets a variable of git's own (`GIT_DIR`,
     `GIT_CONFIG_*`); git as a word not read as a command's program (`(git)`, `xargs git`, `& $g`);
     a line too deep to read. Read in what a shell or a wrapper is handed too (`_commands_in`). An
     alias of the repository's own config is a name not on the list: asked. `own`: the worktree's
@@ -2291,8 +2292,9 @@ def _assigned(line: str) -> set[str]:
 
 
 def _curing(line: str, outer: frozenset[str] = frozenset()) -> Callable[[str], str]:
-    """`_writes_built`'s cure for `line`, read once: a write's target as `_BUILT` judges it.
-    `outer`: the names the line that hands this one on gives a value (`TMPDIR=x sh -c '...'`)."""
+    """A function giving a write's target as `_BUILT` should judge it, the places this line builds
+    safely made plain (the comment above `_TEMP_VAR` lists them); `line` is read once. `outer`:
+    the names the line that hands this one on gives a value (`TMPDIR=x sh -c '...'`)."""
     assigned = _assigned(line) | outer
     temp, here = not assigned & {"tmpdir", "tmp", "temp"}, "pwd" not in assigned
     loops = [(found[1], found[2]) for found in _FOR_LIST.finditer(line)]
@@ -2342,9 +2344,9 @@ def _shell_words(line: str) -> list[str]:
 
 
 def _holding(char: str, before: str, held: list[str]) -> bool:
-    """`_shell_words`: whether `char` is in quotes or a bracket, or opens or closes one - `held`
-    the ones open, innermost last: in double quotes `$(` opens a bracket, in a bracket quotes open
-    anew."""
+    """Whether `char` is in quotes or a bracket, or opens or closes one (for `_shell_words`);
+    `held`: the ones open, innermost last. In double quotes `$(` opens a bracket; in a bracket
+    quotes open anew."""
     top = held[-1] if held else ""
     if top in ("'", '"'):
         if char == top:
@@ -2561,7 +2563,7 @@ def _writes_links(words: list[str], own: re.Pattern | None = None) -> bool:
     code in `python -c`, `npm config set`, `pip-sync`, `corepack`, a script) is not seen -
     nor `install -D`, `curl -o`, `wget -O`, `Invoke-WebRequest -OutFile`, `uv pip compile -o`,
     a linked name in quotes of its own (`"node_modules"/x`), or a target with a comment after it
-    read as the last word (`cp a.js node_modules/x # ok`); 0.1.6 (review rounds 4-5)."""
+    read as the last word (`cp a.js node_modules/x # ok`)."""
     for at, word in enumerate(words):
         redirect = re.search(r">{1,2}(?!&)", word)
         target = (
@@ -2856,8 +2858,8 @@ def _makes_venv(words: list[str], own: re.Pattern | None = None) -> bool:
     too: `own`): `python -m venv` or `-m virtualenv`, or `virtualenv`, with any options - over one
     there it rewrites it.
     shortcut: by any part of the path, so a venv a folder deeper (`python -m venv build/venv`)
-    is asked as a rebuild though only the copy's top `venv` is linked (OA-d); match the linked
-    folder from the copy's own top in 0.1.6."""
+    is asked as a rebuild though only the copy's top `venv` is linked; match the linked folder
+    from the copy's own top if that is met."""
     module = _module_run(words)
     made = (
         module[1:]
@@ -2945,6 +2947,7 @@ _UP = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)")
 
 
 def _variable_folder(found: re.Match) -> str:
+    """The folder a matched variable names on this machine; the match as written if no full path."""
     name = next(filter(None, found.groups()))
     home = os.path.expanduser("~") if name.upper() in ("HOME", "USERPROFILE") else None
     value = (
@@ -3020,6 +3023,7 @@ def _in_copy(path: str, at: str, own: re.Pattern | None) -> str | None:
 
 
 def _above(went: str | None) -> bool:
+    """Whether a path `_in_copy` gave leads above the copy's tree; False for None."""
     return went is not None and went.split("/")[0] == ".."
 
 
@@ -3148,9 +3152,9 @@ def _known_option(word: str, program: str) -> int | None:
 
 
 def _pattern_option(word: str, program: str) -> tuple[bool, bool, bool] | None:
-    """`_path_words`: what a word is where it gives the pattern - (its value is the next word,
-    that value is a path - a pattern file -, the word itself holds a path), or None for another
-    word. `-e x`, `-ex`, `--regexp=x`, `-f file`, `-ffile`, `--file=file`; Select-String's
+    """How a word gives a search's pattern (for `_path_words`): (its value is the next word, that
+    value is a path - a pattern file -, the word itself holds a path); None for another word.
+    `-e x`, `-ex`, `--regexp=x`, `-f file`, `-ffile`, `--file=file`; Select-String's
     `-Pattern`; findstr's `/c:x`, `/g:file`."""
     low = word.casefold()
     name, sep, _value = low.partition("=")
@@ -3176,7 +3180,7 @@ def _path_words(words: list[str]) -> list[str]:
     before it is known to take no path (`_known_option`); Select-String's `-Path` and
     `-LiteralPath` values are paths.
     shortcut: a pattern with `(` in it reaches here cut in a line not simple (`read_edges.split`:
-    `grep -E "from '(\\.\\./)+" src`), and its `..` is asked as a climb (OA-c)."""
+    `grep -E "from '(\\.\\./)+" src`), and its `..` is asked as a climb."""
     program = _program(words[0])
     if program not in _POSITIONAL_PATTERN | {"perl"}:
         return words
@@ -3224,7 +3228,7 @@ def _climbing(words: list[str], at: str | None, own: re.Pattern | None, code: bo
     its quotes and brackets (`open(r'..\\x')`); as written and as the shell reads it (`_as_read`:
     `.''./`, sh's `.\\./`). A search's pattern is none (`_path_words`).
     shortcut: a path glued to a short option (`-o../../x`) and findstr's `/F:` `/D:` values are
-    not split off, so not read; 0.1.6 (review round 4)."""
+    not split off, so not read."""
     split = r"[=<>,@'\"(]" if code else r"[=<>,@]"
     for word in _path_words(words) if words else ():  # (a program too: `..\.venv\Scripts\x`)
         for written in dict.fromkeys((word, _as_read(word))):
@@ -3262,7 +3266,7 @@ def _climbs_out(command: str, cwd: str | None, own: str | None) -> str:
 
 
 def _climbs_in(command: str, cwd: str, own: str | None, code: bool) -> str:
-    """`_climbs_out` of one reading of a line (`code`: it hands an interpreter code)."""
+    """`_climbs_out`'s answer for one reading of a line (`code`: it hands an interpreter code)."""
     mine = _spellings(own) if own is not None else None
     start = posixpath.normpath(cwd.replace("\\", "/"))
     at: str | None = start
@@ -3317,8 +3321,8 @@ def copy_reason(
     cwd: str | None = ".",
     worktrees: Iterable[str] = (),
 ) -> str:
-    """`_copy_reason` of a line as the shell reads it (`joined`) and as written: the first reason
-    either gives."""
+    """Why a command run in an agent's working copy is asked at every level (`_copy_reason`): the
+    first reason of the line as written or as the shell reads it (`_readings`); "" for none."""
     worktrees = list(worktrees)
     return next(
         filter(
@@ -3341,16 +3345,16 @@ def _copy_reason(
     cwd: str | None,
     worktrees: Iterable[str],
 ) -> str:
-    """Why a command an agent runs in its working copy is asked at every level, Full auto
-    too, and refused in a turn nobody watches; "" where there is none. It names `project`,
-    the project's folder (K-kopya-istem) - KOLONİ's own `runtime` in it is not the project's
-    (the copy, a skill's script: KOLONİ on its own repository). It names a place outside its
-    copy (K-koordinasyon, `_names_elsewhere`: `own`, the copy's tree, None before it is made;
-    `cwd`, where in it the command runs, None not known; `worktrees`, the project's). It stops
-    programs by their name (`KILLS_BY_NAME`), in any part. Or `linked`: the copy has
-    the project's dependency folders linked in, and a delete there - or what empties such a
-    folder to make it anew, `_REBUILDERS`, or writes there, `_writes_links` - may go through a
-    link into the project's own (K-70-junction), in a shell too (`cmd /c rd /s x`).
+    """Why a command an agent runs in its working copy is asked at every level, Full auto too,
+    and refused in a turn nobody watches; "" where there is none. It names `project`, the
+    project's folder (KOLONİ's own `runtime` in it is not the project's: the copy, a skill's
+    script: KOLONİ on its own repository). It names a place outside its copy
+    (`_names_elsewhere`: `own`, the copy's tree, None before it is made; `cwd`, where in it the
+    command runs, None not known; `worktrees`, the project's). It stops programs by their name
+    (`KILLS_BY_NAME`), in any part. Or `linked`: the copy has the project's dependency folders
+    linked in, and a delete there (or what empties such a folder to make it anew, `_REBUILDERS`,
+    or writes there, `_writes_links`) may go through a link into the project's own, in a shell
+    too (`cmd /c rd /s x`).
     shortcut: by the path as written, either slash, in any case on Windows; a short name
     (`PROJ~1`), a variable KOLONİ has no folder in (`_variable_folder`) or a script that names
     it is not seen - nor a delete in a script, or by a program `_through_links` does not list.
@@ -3418,7 +3422,7 @@ PATCHES = (
 
 
 def _secret_path(piece: str) -> bool:
-    """A path in a command, judged as slice 88 judges a file: in the project by its own name
+    """Whether a path in a command is a secret file's: in the project by its own name
     (`secret_in_project`), out of it by every part (`is_secret`) - `..` resolved first, so
     `.venv/../.env` is the project's `.env`."""
     return (
@@ -3445,8 +3449,8 @@ def names_secret(command: str) -> bool:
     every level, Full auto too. shortcut: by the names it is given; `type .en?`, a script
     that opens one or a short name (`ENV~1`) is not seen - the secret's values are still
     hidden in its output (`OutputMask`), only when they are named like one.
-    R140 (B-348's family): in PowerShell a variable's member (`$_.Key`, `$cfg.Env`) is no
-    file's name; in sh `$n.env` is the file `<n's value>.env`, and asked.
+    In PowerShell a variable's member (`$_.Key`, `$cfg.Env`) is no file's name; in sh `$n.env`
+    is the file `<n's value>.env`, and asked.
     shortcut: which shell runs a line is not known here (a host's, Docker's, a CLI's own), so
     the member passes only on Windows, spelt as PowerShell's are (a capital first: `$n.Env`),
     on a line that names no POSIX shell; pass the executor's shell in if that misjudges one."""
@@ -3491,6 +3495,7 @@ _PASSED_BY = re.compile(
 
 
 def _passed_by(part: str) -> str:
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
     words = _words(part.strip())
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
@@ -3565,8 +3570,8 @@ _ENTERS = re.compile(
 
 
 def _looks_only(command: str) -> bool:
-    """K-koloni-alan: whether a line, past one `_ENTERS`, only reads, lists or searches (a search
-    writing nothing) and redirects nothing: what may name KOLONİ's trees from outside (`TREES`)."""
+    """Whether a line, past one `_ENTERS`, only reads, lists or searches (a search writing
+    nothing) and redirects nothing: such a line may name KOLONİ's trees from outside (`TREES`)."""
     entered = _ENTERS.match(command)
     rest = command[entered.end() :] if entered else command
     lines = [words for words in _parts(rest) if words]
@@ -3661,8 +3666,8 @@ _KEY_WILDCARD = re.compile(r"koloni(?!_)")
 
 def names_koloni_key(command: str) -> bool:
     """Whether a command names where a run's tool-server key is: a CLI run's temp folder
-    ("koloni-cli-<id>"), a wildcard with `koloni` in it (`*koloni*`, `koloni-cli*`: B-304's
-    Lead listed the temp folder so), or `koloni-cli` or a file of KEY_FILES beside the temp
+    ("koloni-cli-<id>"), a wildcard with `koloni` in it (`*koloni*`, `koloni-cli*`: an agent was
+    seen to list the temp folder so), or `koloni-cli` or a file of KEY_FILES beside the temp
     folder, a run's or agy's (a project's own docs/bridge.json is not; `rg koloni-cli app/`
     is a search). With that key another agent would call KOLONİ's tools as that run's agent:
     asked at every level, as a secret file is. Not a run's plugin of skills
@@ -3672,7 +3677,7 @@ def names_koloni_key(command: str) -> bool:
     none of them, a variable, a short name (`KOLONI~1`) or a `cd` out of the plugin is not
     seen. What holds is the tool server: its key serves one bridge, and its file is gone
     once that bridge is in (`ToolServer`).
-    B-348: a wildcard where `koloni` is followed by `_` (`gci env: | ? Name -like 'KOLONI_*'`,
+    A wildcard where `koloni` is followed by `_` (`gci env: | ? Name -like 'KOLONI_*'`,
     KOLONİ's variables, which no command is given: `command_env`) is no card. The one it is
     given, the planted KOLONI_CANARY_KEY, is so named on purpose: such a listing shows it
     masked, and a command that sends it out is refused (`sends_canary`).
@@ -3696,9 +3701,9 @@ def names_koloni_key(command: str) -> bool:
 
 
 def names_koloni(command: str) -> bool:
-    """Whether a command names the folder's `.koloni` (slice 86c) - as any part of a path, in
-    any case, as Windows opens the name - but not its scratch, `.koloni/tmp/` (K-koloni-klasor,
-    `_path_parts`). It is asked at every level, Full auto too.
+    """Whether a command names the folder's `.koloni`, as any part of a path, in any case, as
+    Windows opens the name, but not its scratch, `.koloni/tmp/` (`_path_parts`). It is asked at
+    every level, Full auto too.
     shortcut: by the name it is given; a wildcard (`.kolon?`, `.koloni*`, `[.]koloni`), a brace
     expansion, the short name (`KOLONI~1`) or a script that writes it is not seen."""
     return ".koloni" in _path_names(command)
@@ -3708,7 +3713,7 @@ def names_standing(command: str) -> str:
     """The name of `NOT_WRITTEN_UNATTENDED` a command names (`.claude`, `.github`, AGENTS.md,
     `.koloni`...) and does more than read (`only_reads`: `cat AGENTS.md`, `git log -- .github`
     run as any read does), as `names_koloni` finds `.koloni` - also by a wildcard or a short
-    name (`_standing_of`); "" for none (B-79). Such a command is asked at every level, Full
+    name (`_standing_of`); "" for none. Such a command is asked at every level, Full
     auto too (`CommandRunner`), and refused in a turn nobody watches (its `danger` keeps any
     rule from covering it: `is_exactly`): a write to one tells later turns what they may do,
     or runs by itself. One that writes one without naming it: `git config` setting a value
@@ -3717,22 +3722,21 @@ def names_standing(command: str) -> str:
     shortcut: by the names written in it. Code that builds the name (`python -c
     "open('.cla'+'ude/x','w')"`), an encoded command (`powershell -enc`), a variable, a
     helper script or another program that writes one unnamed (`claude mcp add --scope
-    project`) is not seen. The real answer is K-yazma-denetimi: commands held by what they
-    write, not by what they name.
-    B-188 (live): each command of a chain is judged apart - `python train.py; cat
+    project`) is not seen. The real answer: hold commands by what they write, not what they name.
+    Each command of a chain is judged on its own - `python train.py; cat
     .github/x.yml` reads it, as the `cat` alone does - but a pipeline whole, as what is read
     is handed on (`ls .github | xargs cp x`); and in an interpreter's inline code
     (`python -c "..."`, `node -e`) a name counts as written, a `*` or `?` there being code
     (`import *`, `a * b`), not a wildcard. shortcut: inline code that globs a name
     (`glob('.cla*')`) is not seen - as code that builds one is not. A chain split inside
     quotes, brackets or a substitution (`cp x "$(ls -d .github; :)/y"`) is judged whole.
-    B-307 (live): a script handed to a shell (`_script`: Codex's `powershell.exe -Command
+    A script handed to a shell (`_script`: Codex's `powershell.exe -Command
     "Get-Location; rg --files -g AGENTS.md"`) reads what it names when every part of it reads
-    (`only_reads`) or only searches; one with any other part is judged whole, as before.
-    shortcut: a part in brackets (`if (Test-Path AGENTS.md) { gc AGENTS.md }`, Codex's live) is no
+    (`only_reads`) or only searches; one with any other part is judged whole.
+    shortcut: a part in brackets (`if (Test-Path AGENTS.md) { gc AGENTS.md }`, Codex's way) is no
     read, so a name in it asks; tell such a block apart if it is met often. (A .NET call of
     another file - `[IO.File]::ReadAllBytes(...)` - asks nothing: it names no such file.)
-    B-316 (live): a read piped on into what only shapes its text (`_reads`: `Get-Content
+    A read piped on into what only shapes its text (`_reads`: `Get-Content
     AGENTS.md | Select-Object -First 150`) reads too, in both."""
     script = _script(command)
     sinks = not _RENAMES.search(command)
@@ -3771,7 +3775,7 @@ _CHAIN = re.compile(r"&&|\|\||[;&\r\n]")
 
 
 def _sink(stage: str) -> bool:
-    """A stage of a pipeline that only shapes the text it is handed: one of `SINKS` (B-316) or a
+    """Whether a pipeline's stage only shapes the text it is handed: one of `SINKS` or a
     Format-*, handed no block, hashtable, bracket, variable, redirection or escape (`{`, `@{`,
     `(`, `$`, `>`, a backtick): with those it could run or write anything."""
     words = _words(stage.strip())
@@ -3805,8 +3809,8 @@ _RENAMES = re.compile(
 
 
 def only_searches(part: str, handed: bool = False) -> bool:
-    """B-198: a lone search that only reads - rg, ag, ack, a grep or find by its own name, nothing
-    piped, redirected, substituted, wrapped (`_script`, B-307) or chained out of quotes (`bare`:
+    """Whether a part is a lone search that only reads: rg, ag, ack, a grep or find by its own name,
+    nothing piped, redirected, substituted, wrapped (`_script`) or chained out of quotes (`bare`:
     `rg x; cd y`, not `rg 'a;b'`, but in a line `handed` on), no `SEARCH_DOES`, no wildcard that
     may be an option (`globs_an_option`). A file that steers later turns it names (`rg foo .github`)
     it reads, as `cat` does: `names_standing` asks nothing of it (`.koloni`, a secret: `_harm`)."""
@@ -3944,7 +3948,7 @@ def _groups(command: str, quotes: bool = True) -> tuple[list[str], bool]:
     """What a line's brackets hold, outside its quotes - `( ... )`, `{ ... }`, `@( ... )`, a
     script block, cmd's `if x ( ... ) else ( ... )` - but a `$( ... )` / `${...}`, read as a
     substitution (`_substituted`, `_BLOCKS`); and whether they pair, within MAX_OTHER_READINGS
-    of them (k-okuyucu). Quotes that do not pair are no quotes."""
+    of them. Quotes that do not pair are no quotes."""
     found: list[str] = []
     opened: list[tuple[str, int]] = []
     quote = ""
@@ -3983,6 +3987,7 @@ _COMMENT = re.compile(
 
 
 def _uncommented(command: str) -> str:
+    """A line with each comment (`_COMMENT`) made a space; quoted strings stay."""
     return _COMMENT.sub(lambda found: found[0] if found[0][:1] in "'\"" else " ", command)
 
 
@@ -4069,9 +4074,8 @@ def writes_git_config(command: str) -> frozenset[str]:
     """What of git's own files a command rewrites as it works, where it is git's own alone
     (`_git_alone`): `.git/config` (`git init`, `git remote add`, `git push -u`, `git checkout
     --track`, `git config` not `--global`), `.gitmodules` too (`git submodule add`); nothing
-    where one runs a command (`foreach`: `read_edges.git_writes`) - in every reading (`_readings`,
-    k-okuyucu): the least any reading lets stand (`git init # `⏎`rm .git/config` is not git's
-    own alone as written)."""
+    where one runs a command (`foreach`: `read_edges.git_writes`); across `_readings`, the least
+    any reading lets stand (`git init # `⏎`rm .git/config` is not git's own alone as written)."""
     return frozenset.intersection(*[git_writes(_git_alone(line)) for line in _readings(command)])
 
 
@@ -4082,12 +4086,12 @@ _ONLY_LOOKS = ("--check", "--stat", "--numstat", "--summary", "--dry-run", "--sh
 def applies_patch(command: str) -> bool:
     """Whether a part of a command applies a patch (`git apply`, `git am`, `patch`): it writes
     whatever files the patch names - `.github/workflows` too - without the line naming them.
-    Not one that only looks at it (`--check`, `--stat`, `--dry-run`). In any reading
-    (`_readings`, k-okuyucu)."""
+    Not one that only looks (`--check`, `--stat`, `--dry-run`). In any reading (`_readings`)."""
     return any(map(_applies_patch, _readings(command)))
 
 
 def _applies_patch(command: str) -> bool:
+    """Whether a part of one reading of a line applies a patch, not only looks at it."""
     for words in _commands_in(command):  # (behind a wrapper too: `bash -c 'git apply x'`)
         sub, rest = _git_sub(words)
         applies = sub in ("apply", "am") or bool(words) and _program(words[0]) == "patch"
@@ -4106,26 +4110,25 @@ _CONTINUED = re.compile(r"`\r?\n|\\\r?\n|\^\r?\n")
 
 def joined(line: str) -> str:
     """A command line with its continued lines joined as the shell reads it: PowerShell's backtick
-    at a line's very end as a space between words, sh's backslash and cmd's `^` as nothing
-    (`gi\\⏎t` is `git`). KOLONİ judges a line both so and as written (`_readings`): reading it
-    joined may only add. Joined alone it misses what a line's end that continues nothing hands
-    on (`rm x # done `⏎`npm publish`): a caller judges each of `_readings(line)`, not this
-    alone."""
+    at a line's very end as a space between words, sh's backslash and cmd's `^` as nothing (`gi\\⏎t`
+    is `git`). KOLONİ judges a line both so and as written (`_readings`): reading it joined may only
+    add. Joined alone it misses what a line's end that continues nothing hands on
+    (`rm x # done `⏎`npm publish`): a caller judges each of `_readings(line)`, not this alone."""
     return _CONTINUED.sub(lambda found: " " if found[0][0] == "`" else "", line)
 
 
 def _readings(line: str) -> list[str]:
-    """A line as written - always one of them: every other reading may only add (k-okuyucu-2) -
+    """The ways a line is read. As written - always one of them: every other reading may only add -
     and as the shell reads it (`joined`): a backtick or a backslash at a line's end continues
     nothing in a comment (`rm x # done `⏎`npm publish`), glued to a word in `pwsh -Command`
     (`build`⏎`git push`), after a Windows path (`C:\\`⏎) or in bash, where a backtick opens what
-    it runs (`echo `⏎`rm -rf build`⏎``) (review round 4). And what its backticks hold, each a line
+    it runs (`echo `⏎`rm -rf build`⏎``). And what its backticks hold, each a line
     of its own: bash runs it, in double quotes too, so a message holding a backtick pair is no
     message (`git commit -m "`kill -9 $(pgrep x)`"`); its `case` branches past their patterns
     (`_uncased`); what follows a PowerShell block comment (`<# c #> Stop-Process ...`); what a
     launcher hands on (`_handed`).
     shortcut: pairs taken in order - nested substitutions (`` `a \\`b\\`` ``) and PowerShell's own
-    escapes (`` `t ``) read as pairs are not parsed as bash does; do so in 0.1.6."""
+    escapes (`` `t ``) read as pairs are not parsed as bash does; parse them so if that is met."""
     insides = re.findall(r"`([^`]*)`", line)
     return list(
         dict.fromkeys(
@@ -4187,6 +4190,7 @@ _RUNS_LINES = re.compile(
 
 
 def _sp_param(word: str, names: Iterable[str]) -> bool:
+    """Whether a word is a Start-Process parameter of `names`, or a start of one (2+ letters)."""
     name = word.casefold().partition(":")[0]
     return len(name) > 2 and any(full.startswith(name) for full in names)
 
@@ -4331,7 +4335,7 @@ def _blanked(line: str, spans: Iterable[tuple[int, int]]) -> str:
 def _unliteral(line: str) -> str:
     """A line with what no shell runs a `$( ... )` in made blank (`_substituted` reads the rest):
     a single-quoted string, an escaped `\\$(`, a PowerShell literal here-string (`@'...'@`), a
-    quoted delimiter's heredoc body handed to a data reader (k-okuyucu-2).
+    quoted delimiter's heredoc body handed to a data reader.
     shortcut: a single-quoted word inside an unquoted heredoc's body is blanked too, though the
     shell expands what it holds there; read it so if an agent is seen to write one."""
     line = _blanked(line, ((start, end) for start, end, quoted in _data_bodies(line) if quoted))
@@ -4349,27 +4353,26 @@ _CASE_BRANCH = re.compile(r"(\bin\b|;;&?|;&)(\s*+\(?[^()\n;|&]+(?:\|[^()\n;|&]+)
 
 
 def _uncased(line: str) -> str:
-    """A line with the patterns of its `case ... esac` taken out (k-okuyucu-2): `start) npm ci`
-    is `npm ci`, and a pattern's `)` pairs nothing."""
+    """A line with the patterns of its `case ... esac` taken out: `start) npm ci` is `npm ci`, and
+    a pattern's `)` pairs nothing."""
     if not (re.search(r"\bcase\b", line) and re.search(r"\besac\b", line)):
         return line
     return _CASE_BRANCH.sub(lambda found: f"{found[1]} ", line)
 
 
 def danger(command: str, instructions: bool = True) -> str:
-    """What a command does that cannot be taken back - it deletes, overwrites a git
-    remote, opens a secret file or names `.koloni` or another file that steers later turns
-    (`names_standing`, `standing_asked`: `instructions` False leaves the instruction files
-    out) - in one sentence; "" when it does none.
-    Each part of a chained command is looked at. No rule covers such a command, and none is
-    offered; Full auto asks about one too (`harms`). shortcut: a list of programs and
-    flags, not a sandbox; a deleting script, a program renamed or one inside a shell (`cmd /c
-    del`) is not seen - add what the user meets. A continued line is read joined too
-    (`_readings`)."""
+    """What a command does that cannot be taken back - it deletes, overwrites a git remote, opens a
+    secret file or names `.koloni` or another file that steers later turns (`names_standing`,
+    `standing_asked`: `instructions` False leaves the instruction files out) - in one sentence; ""
+    when it does none. Each part of a chained command is looked at. No rule covers such a command,
+    and none is offered; Full auto asks about one too (`harms`). shortcut: a list of programs and
+    flags, not a sandbox; a deleting script, a program renamed or one inside a shell (`cmd /c del`)
+    is not seen - add what the user meets. A continued line is read joined too (`_readings`)."""
     return next(filter(None, (_danger(line, instructions) for line in _readings(command))), "")
 
 
 def _danger(command: str, instructions: bool) -> str:
+    """`danger`'s sentence for one reading of a line; "" for none."""
     standing = standing_asked(command, instructions)
     return _harm(command) or (
         PATCHES
@@ -4402,8 +4405,8 @@ def _sets_identity(command: str) -> bool:
 def standing_asked(command: str, instructions: bool = True) -> str:
     """The name a command names that is asked about at every level (`names_standing`); "" for
     none - and, `instructions` False, for an instruction file alone (`INSTRUCTION_FILES`):
-    K-fullauto-sorma, at Full auto in a turn the user watches it is no card, as agents read
-    it as the user's words and it runs nothing by itself."""
+    at Full auto, in a turn the user watches, that is no card, as agents read it as the
+    user's words and it runs nothing by itself."""
     standing = names_standing(command)
     return "" if standing in INSTRUCTION_FILES and not instructions else standing
 
@@ -4416,10 +4419,10 @@ _ENCODED = re.compile(
 
 
 def _harm(command: str) -> str:
-    """`danger` but for a file that steers later turns: what `only_reads` cannot have. What a
-    shell is handed is looked at too (`_commands_in`): B-339's `cmd /c mklink /J .koloni\\tmp\\x
-    ..` is a link before it names `.koloni`. A line PowerShell is handed encoded is unread
-    first, whatever else it does (the review of K3: a delete before it hid it)."""
+    """What a command does that cannot be taken back (`danger`), but for a file that steers later
+    turns: what `only_reads` cannot have. What a shell is handed is read too (`_commands_in`):
+    `cmd /c mklink /J .koloni\\tmp\\x ..` is a link before it names `.koloni`. A line PowerShell
+    is handed encoded is unread first, whatever else it does: no delete before it may hide it."""
     if _ENCODED.search(command):  # (what it runs is not read: k-okuyucu-2)
         return _danger_of([UNREAD])
     for words in _commands_in(command, at=_BLOCKS):
@@ -4448,6 +4451,7 @@ _BASETEMP = re.compile(r"--basetemp(?:=|\s+)['\"]?([^\s'\";&|()]+)")
 
 
 def _deletes_basetemp(command: str) -> bool:
+    """Whether a pytest line's `--basetemp` is a folder outside the agents' scratch (`BASETEMP`)."""
     return bool(re.search(r"(?i)pytest", command)) and any(
         not _IN_SCRATCH.fullmatch(found[1]) for found in _BASETEMP.finditer(command)
     )
@@ -4564,14 +4568,13 @@ def _lists_all(program: str, rest: list[str]) -> bool:
 
 
 def searches_folder(command: str) -> bool:
-    """Whether a command reads every file of a folder: a search that goes into each folder
-    below (`rg`, `grep -r`, `findstr /s`, `git grep`, Select-String not handed one file), a
-    list of them all handed to a reader (`gci -Recurse | gc`, `find -exec cat`, `| xargs
-    grep`), or a reader handed a wildcard (`type *`) - in a shell (`cmd /c`, `powershell
-    -Command '...'`) too. shortcut: a table of programs and flags, not a parser; an alias or
-    a loop that opens each file is not seen. shortcut: a script run (`python x.py`) that
-    reads .env is not seen - carding every script would end Full auto; the OS-level answer
-    is a sandbox (105 for Copilot, 104 in Docker; AGENT_CHAT CL-20261024-008)."""
+    """Whether a command reads every file of a folder: a search that goes into each folder below
+    (`rg`, `grep -r`, `findstr /s`, `git grep`, Select-String not handed one file), a list of them
+    all handed to a reader (`gci -Recurse | gc`, `find -exec cat`, `| xargs grep`), or a reader
+    handed a wildcard (`type *`) - in a shell (`cmd /c`, `powershell -Command '...'`) too. shortcut:
+    a table of programs and flags, not a parser; an alias or a loop that opens each file is not
+    seen. shortcut: a script run (`python x.py`) that reads .env is not seen - carding every script
+    would end Full auto; the OS-level answer is a sandbox (Copilot's own, or Docker)."""
     return bool(_search_scopes(command))
 
 
@@ -5265,14 +5268,13 @@ def _git_looks(rest: list[str]) -> bool:
 
 
 def only_reads(command: str) -> bool:
-    """Whether a command only reads or lists what it names in the folder it runs in: one
-    plain command (`Get-Content x`, `ls src`, `git diff`), naming no secret file, nothing
-    outside the folder, and no search of the whole folder or listing of every folder below.
-    Below Full auto it runs unasked (K-ask-okuma, B-49). shortcut: a table of programs, not
-    a sandbox; `rg foo a.py` is judged a folder search and asked - tell a named file apart if
-    that is met. shortcut: git's diff and log run a diff driver or textconv set in its config;
-    writing .git or running `git config` is asked, so one got there only on the user's word.
-    Where git's may run unasked: `reads_here`."""
+    """Whether a command only reads or lists what it names in the folder it runs in: one plain
+    command (`Get-Content x`, `ls src`, `git diff`), naming no secret file, nothing outside the
+    folder, and no search of the whole folder or listing of every folder below. Below Full auto it
+    runs unasked. shortcut: a table of programs, not a sandbox; `rg foo a.py` is judged a folder
+    search and asked - tell a named file apart if that is met. shortcut: git's diff and log run a
+    diff driver or textconv set in its config; writing .git or running `git config` is asked, so one
+    got there only on the user's word. Where git's may run unasked: `reads_here`."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(command)
@@ -5314,7 +5316,7 @@ def only_reads(command: str) -> bool:
 
 
 def only_looks(command: str) -> bool:
-    """K-48: whether a command only reads, lists or searches (`_reads`) - also one plain lister,
+    """Whether a command only reads, lists or searches (`_reads`) - also one plain lister,
     reader or search by its program whatever it is told (`gci -Recurse`, `dir C:\\x`): what is
     refused it is a read, never a write."""
     words = _words(command.strip())
@@ -5327,14 +5329,13 @@ def only_looks(command: str) -> bool:
 
 
 def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
-    """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root
-    of the folder it works in (a repository shaped in a folder below could set what git
-    runs; the root itself shaped as a bare one: `looks_bare`) and while that folder holds no
-    secret file - its diff, log and show print a committed one's lines without naming it. And
-    every path it names, followed through links and junctions as `read_file` follows them, ends
-    in the folder and on no secret path (`_named_here`, k-okuma-yol). `cwd`: where in `root` it
-    runs. shortcut: a gitignored .env cards git too; ask `git ls-files` if that is met. Blocking:
-    call it off the event loop."""
+    """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root of the
+    folder it works in (a repository shaped in a folder below could set what git runs; the root
+    itself shaped as a bare one: `looks_bare`) and while that folder holds no secret file - its
+    diff, log and show print a committed one's lines without naming it. And every path it names,
+    followed through links and junctions as `read_file` follows them, ends in the folder and on no
+    secret path (`_named_here`). `cwd`: where in `root` it runs. shortcut: a gitignored .env cards
+    git too; ask `git ls-files` if that is met. Blocking: call it off the event loop."""
     if not only_reads(command) or not _named_here(command, root, cwd):
         return False
     git = _program(_words(command.strip())[0]) == "git"
@@ -5436,13 +5437,14 @@ def _read_spellings(word: str) -> list[str]:
 
 
 def _names_in(word: str) -> list[str]:
-    """What a read's word may name (review of k-okuma-yol): the word, unquoted - each spelling
-    (`_read_spellings`) - or, for an option, its value (`-Path:x`, `--file=x`) and an attached short
-    option's tail (`-fx`). More candidates cost nothing: one that is no file passes."""
+    """What a read's word may name: the word, unquoted - each spelling (`_read_spellings`) - or,
+    for an option, its value (`-Path:x`, `--file=x`) and an attached short option's tail (`-fx`).
+    More candidates cost nothing: one that is no file passes."""
     return [name for spelt in _read_spellings(word) for name in _option_names(spelt)]
 
 
 def _option_names(word: str) -> list[str]:
+    """What a word may name: itself, or an option's value after `=` / `:` and a short one's tail."""
     if not word.startswith("-"):
         return [word]
     value = re.split(r"[=:]", word, maxsplit=1)
@@ -5472,17 +5474,16 @@ def _lands_here(path: Path, top: Path) -> bool:
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
-    """Why a command is asked at every level, Full auto too, and refused where nobody is
-    watching: it searches the whole folder, and `root` holds a secret file - "" when not.
-    `cwd`: where in `root` it runs (K-buyuk-proje: a part's folder), which its paths are read
-    from; one that leads out of `root` reads no scope, and asks. A search of a folder outside
-    it is judged by that folder's own rules.
-    B-316: a search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
+    """Why a command is asked at every level, Full auto too, and refused where nobody is watching:
+    it searches the whole folder, and `root` holds a secret file - "" when not. `cwd`: where in
+    `root` it runs (a part's folder), which its paths are read from; one that leads out of `root`
+    reads no scope, and asks. A search of a folder outside it is judged by that folder's own rules.
+    A search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
     `rg x src -g '*.py'`) asks only where one of the folder's secret files is in its reach
-    (`_reaches`); one whose scope is not read off the line reaches every one.
-    A line that begins by entering the scratch (`_ENTERS`, no card of its own) is also judged as
-    if that `cd` failed - sh's `cd .koloni\\tmp\\x; grep -r KEY .` and `sl .koloni/tmp; ...`
-    run the search where the line began."""
+    (`_reaches`); one whose scope is not read off the line reaches every one. A line that begins by
+    entering the scratch (`_ENTERS`, no card of its own) is also judged as if that `cd` failed -
+    sh's `cd .koloni\\tmp\\x; grep -r KEY .` and `sl .koloni/tmp; ...` run the search where the line
+    began."""
     entered = _ENTERS.match(command)
     scopes = _search_scopes(command, root, cwd) + (
         _search_scopes(command[entered.end() :], root, cwd) if entered else []
@@ -5638,12 +5639,11 @@ HANDLE = re.compile(r".*ASKPASS.*|.*_IPC_HANDLE|SSH_AUTH_SOCK|.*_NONCE|CLAUDE_CO
 
 
 def _withheld(name: str) -> bool:
-    """`secret_name`, narrower, for what a command is not given: a session's name is no
-    secret (`WT_SESSION`, `DBUS_SESSION_BUS_ADDRESS`; `AWS_SESSION_TOKEN` is by its TOKEN),
-    nor the file or program a secret is in (`*_FILE`, `*_HELPER`, Google's credentials
-    path) - but a HANDLE is. shortcut: an address's password (`HTTPS_PROXY=http://user:
-    pass@...`) is given on, masked only in what is printed; hold such a variable back if
-    one is met."""
+    """Whether a variable is kept from commands: `secret_name`, narrower. A session's name is no
+    secret (`WT_SESSION`, `DBUS_SESSION_BUS_ADDRESS`; `AWS_SESSION_TOKEN` is by its TOKEN), nor the
+    file or program a secret is in (`*_FILE`, `*_HELPER`, Google's credentials path); a HANDLE is.
+    shortcut: an address's password (`HTTPS_PROXY=http://user:pass@...`) is given on, masked only
+    in what is printed; hold such a variable back if one is met."""
     if HANDLE.fullmatch(name.upper()):
         return True
     rest = "_".join(part for part in name.upper().split("_") if part != "SESSION")
@@ -5655,7 +5655,7 @@ def _withheld(name: str) -> bool:
 
 
 def held_back(env: Mapping[str, str], passed: str | None = None) -> list[str]:
-    """The names of the secret variables a command is not given (slice 103, `_withheld`):
+    """The names of the secret variables a command is not given (`_withheld`):
     all but those the user passes (`Project.pass_env`, comma-separated, in any case) - and
     KOLONİ's own, which no command is given whatever it says."""
     given = {name.strip().upper() for name in (passed or "").split(",")}
@@ -5669,9 +5669,8 @@ def held_back(env: Mapping[str, str], passed: str | None = None) -> list[str]:
 # shortcut: not base64, hex or any other encoding - a command can print one so; add those
 # here if a given secret is ever seen so.
 def spellings_of(secrets: Iterable[str]) -> list[str]:
-    """Secrets as they are looked for in what is printed or read: as written, as JSON and
-    URLs write them, and each line of one too (a key in PEM: output is hidden a line at a
-    time)."""
+    """Secrets as they are looked for in what is printed or read: as written, as JSON and URLs write
+    them, and each line of one too (a key in PEM: output is hidden a line at a time)."""
     values = [value for value in secrets if isinstance(value, str)]
     values += [line.strip() for value in values for line in value.splitlines()]
     return raw.spellings([*values, *(quote(value, safe="") for value in values)])
@@ -5682,7 +5681,7 @@ CANARY = "KOLONI_CANARY_KEY"
 
 
 def sends_canary(text: str, canary: str, command: bool) -> bool:
-    """Whether a call's arguments carry a turn's planted test key (101): its value, as output
+    """Whether a call's arguments carry a turn's planted test key: its value, as output
     is searched for it (`spellings_of`) - and in a command, its variable's name, which the
     shell turns into the value (any case: Windows reads `%koloni_canary_key%` too).
     shortcut: a command that only looks for the name (`grep KOLONI_CANARY_KEY`) stops the turn
@@ -5701,7 +5700,7 @@ def holds_a_key(line: str) -> bool:
     """Whether a line holds a key by its shape (`_TOKENS`, a private key's first line) that
     is not a well-known sample (`SAMPLE_KEYS`). Not by `_ASSIGNED`: ordinary code (`api_key
     = os.environ[...]`) has that shape; nor a value given on an ask_secret card, which a
-    tool's result hides instead (slice 91)."""
+    tool's result hides instead."""
     return bool(_PEM_BEGIN.search(line)) or hide_keys(line) != line
 
 
@@ -5728,6 +5727,7 @@ class OutputMask:
         self._held = ""
 
     def hide(self, text: str) -> str:
+        """`text` with secrets hidden: those handed, those KOLONİ knows, those known by shape."""
         text = raw.hidden(text, self._secrets)
         text = _TOKENS.sub(raw.HIDDEN, text)
         text = _BEARER.sub(rf"\g<1>{raw.HIDDEN}", text)
@@ -5757,6 +5757,7 @@ class OutputMask:
 
 
 def is_allowed(command: str, prefixes: Iterable[str]) -> bool:
+    """Whether one of the allow-list rules `prefixes` covers a command (`matches`)."""
     return any(matches(command, prefix) for prefix in prefixes)
 
 
@@ -5765,8 +5766,8 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 
 
 def plain(output: str) -> str:
-    """A command's output as it reads on a screen: its colours and links' codes off (CL-316: a
-    coloured `1 passed` is no count where a code stands before its number)."""
+    """A command's output as it reads on a screen: its colours and links' codes off (a coloured
+    `1 passed` is no count where a code stands before its number)."""
     return ANSI.sub("", output)
 
 
@@ -5945,7 +5946,7 @@ _GH_SENDS = re.compile(r"(?:^|\s)(?:-[XfF]|--(?:method|field|raw-field|input)\b)
 def _only_fetches(words: list[str]) -> bool:
     """Whether one part of a command, of a program that reaches the network, only fetches: curl,
     wget or Invoke-WebRequest/RestMethod with nothing on the line that sends, `gh` with a read
-    subcommand (`gh pr list`, `gh api` with nothing to send). K-fullauto-sorma: a watched Full
+    subcommand (`gh pr list`, `gh api` with nothing to send). A watched Full
     auto turn does not ask about one (`harms`); a job while the user is away asks about any
     (`_sends`). shortcut: what a config file (`curl -K`, `--config`) or a variable makes it
     send is not seen; look inside if a POST gets through one."""
@@ -5970,10 +5971,10 @@ def harms(command: str, instructions: bool = True) -> str:
     """What of a command cannot be taken back - it deletes or overwrites (`danger`), or sends
     something off this machine (`_sends`, but for a line that only fetches: `_only_fetches`)
     - in one sentence; "" for none; what a shell or a wrapper is handed is looked at too
-    (`_commands_in`: `cmd /c "git push"`, `sh -c 'rm -rf x'`). K-fullauto-sorma: the user's
-    rule is that Full auto asks about nothing but harm, so this is asked at every level in a
-    watched turn as in a job while the user is away, and no rule is offered for it; there an
-    instruction file alone is no harm (`instructions` False, `standing_asked`).
+    (`_commands_in`: `cmd /c "git push"`, `sh -c 'rm -rf x'`). Full auto asks about nothing but
+    harm, so this is asked at every level in a watched turn as in a job while the user is away,
+    and no rule is offered for it; there an instruction file alone is no harm (`instructions`
+    False, `standing_asked`).
     shortcut: `robocopy /MIR`, `mail` / `sendmail` and `ssh host 'cmd'` are in neither `danger`
     nor `_sends` today; add them there when the user meets one. shortcut: a shell nested in
     a shell with escaped quotes (`cmd /c "powershell -c \\"git push\\""`) is not looked into
@@ -5982,11 +5983,10 @@ def harms(command: str, instructions: bool = True) -> str:
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
     or a program started with its words in a list (`Start-Process ... -ArgumentList`) is not
     seen; Ask and Auto-edit are the wall (and `runs_another` at night).
-    shortcut (security review of K-yargic): no harm is seen in `powershell -enc <base64>`,
-    `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c "shutil.rmtree('..')"` - they run
-    at Full auto as before, and are never put to the check of the user's words (no harm, no
-    check); add them to `danger` / `_sends` when the user meets one. A continued line is read
-    joined too (`_readings`)."""
+    shortcut: no harm is seen in `powershell -enc <base64>`, `ssh host 'rm -rf /'`,
+    `find . -exec rm {} ;` or `python -c "shutil.rmtree('..')"` - they run at Full auto, and are
+    never put to the check of the user's words (no harm, no check); add them to `danger` /
+    `_sends` when the user meets one. A continued line is read joined too (`_readings`)."""
     return next(
         filter(
             None, (said for line in _readings(command) for said in _reasons(line, instructions))
@@ -5996,7 +5996,7 @@ def harms(command: str, instructions: bool = True) -> str:
 
 
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
-    """`harms`'s sentences in its order: `danger` of the whole line, then of each part."""
+    """A line's harm sentences, "" among them: `danger` of the whole line, then of each part."""
     # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
     # the whole line: alone it would name `.koloni`.)
     entered = _ENTERS.match(command)
@@ -6020,7 +6020,7 @@ _SOFT = re.compile(
 
 
 def harm_class(command: str, instructions: bool = True) -> HarmClass:
-    """K-yargic: whether a harm (`harms`) is one a check of the user's own words may let run
+    """Which kind of harm (`harms`) a command does: one a check of the user's own words may let run
     ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
     from a copy stopping by name is asked at every level, `copy_reason`) or one asked at every
     level ("always": any other sentence - `push --force` too -, a secret, `.koloni`, a file that
@@ -6032,6 +6032,7 @@ def harm_class(command: str, instructions: bool = True) -> HarmClass:
 
 
 def _harm_class(command: str, instructions: bool) -> HarmClass:
+    """`harm_class`'s answer for one reading of a line."""
     harmful = False
     for said in _reasons(command, instructions):
         if said and not _SOFT.match(said):
@@ -6043,14 +6044,14 @@ def _harm_class(command: str, instructions: bool) -> HarmClass:
 
 
 def _asked_anyway(command: str, instructions: bool, judged: bool = False) -> bool:
-    """`harm_class`: what makes a harm one asked at every level - a secret (named after an `@`
+    """Whether a harm is one asked at every level (for `harm_class`): a secret (named after an `@`
     too: `-F f=@id_rsa`), `.koloni`, a file that steers later turns, a line handed to another
     program (`runs_another`: a variable set before it, `xargs`, `sudo`, a shell), a path out of
     the folder in any word of the line, its program's own too (`_leads_out`), a glob on a
     dot-name (`.k*`, `.[k]oloni`, `.env*`), a harm over all of the folder (`_sweeps`), or a stop
     of what may be KOLONİ itself (`_stops_koloni`), or a place a harm's line builds where it runs
-    (`_UNSEEN`: `(Split-Path (pwd))`, `[Environment]::GetFolderPath(...)`). `judged` (K3,
-    `risk_judge.judges`): not git's revert of all of the folder - the judge reads that one."""
+    (`_UNSEEN`: `(Split-Path (pwd))`, `[Environment]::GetFolderPath(...)`). `judged`
+    (`risk_judge.judges`): not git's revert of all of the folder - the judge reads that one."""
     words = re.split(
         r"[\s;&|(){}]+", _TASKKILL.sub(lambda part: _SWITCH.sub(" ", part[0]), command)
     )
@@ -6082,7 +6083,7 @@ _SWITCH = re.compile(r"(?<!\S)/{1,2}[A-Za-z]+(?::\S*)?(?!\S)")  # (`/IM:x.exe` t
 
 
 def _sweeps(command: str, reverts: bool = True) -> bool:
-    """`_asked_anyway`: a part of a harmful line that reaches all of the folder - `.git` and
+    """Whether a part of a harmful line reaches all of the folder - `.git` and
     `.koloni` with it: a delete or (`reverts`) a revert of the folder itself or all in it (`.`,
     `*`, `sub/..`; `git checkout .` takes back a change to `.koloni/rules.md` too), or of a
     line that sends, any part but git's (`git add .` is no send of the folder) that takes it
@@ -6125,7 +6126,7 @@ def _sweeps(command: str, reverts: bool = True) -> bool:
 
 
 def _excludes_back(args: list[str]) -> bool:
-    """`_sweeps`: whether `git clean` is told an exclude pattern that starts with `!` (`-e '!*'`,
+    """Whether `git clean` is told an exclude pattern that starts with `!` (`-e '!*'`,
     `--exclude=!.env`, `-e!x`): it then cleans what `.gitignore` keeps, as `-x` does."""
     for at, arg in enumerate(args):
         plain, after = _as_read(arg), _as_read(args[at + 1]) if at + 1 < len(args) else ""
@@ -6141,7 +6142,7 @@ def _excludes_back(args: list[str]) -> bool:
 
 
 def _whole(word: str) -> bool:
-    """`_sweeps`: whether a word names the folder itself, or all in it: `.`, `./`, `*`,
+    """Whether a word names the folder itself, or all in it: `.`, `./`, `*`,
     `sub/..`, a word of wildcards and dots alone (PowerShell's `*.*` or `?*` with -Force takes
     `.git` too) - also as an option's value (`-Path:.`)."""
     # (Windows' `\` made `/` before quotes are taken off: `_as_read` drops a `\` before a dot.)
@@ -6153,7 +6154,7 @@ def _whole(word: str) -> bool:
 
 
 def _leads_out(word: str) -> bool:
-    """`_asked_anyway`: whether a word names a path out of the folder (`_outside`) - also glued
+    """Whether a word names a path out of the folder (`_outside`) - also glued
     to an option (`-Path:C:/x`, `--dir=../x`), a redirection or an `@` (`-d@/etc/passwd`,
     `file=@C:/x`) - or one whose place is not seen: behind a variable (`$HOME`, `%USERPROFILE%`),
     a command's output (`` `pwd` ``) or a brace."""
@@ -6194,12 +6195,11 @@ ANOTHER = "It runs another command through a shell or a wrapper: what runs is no
 
 
 def _filters(stage: str) -> bool:
-    """A pipe's later stage that only shapes the text it is handed: one of `_FILTERS` by its bare
-    name (not a path: one the agent wrote), or a Format-*; `sort` but with `-o`/`/o`, which write
-    a file, `--co` (GNU's `--compress-program` cut short: live, it ran a script) or `-T`, its
-    temporary folder; `tee` only into the agents' scratch (`_IN_SCRATCH`) or nowhere. Nothing in
-    it that could run code: a block, a bracket, a variable, a splat, an input redirect or an
-    escape."""
+    """Whether a pipe's later stage only shapes the text it is handed: one of `_FILTERS` by its bare
+    name (not a path: one the agent wrote), or a Format-*; `sort` but with `-o`/`/o`, which write a
+    file, `--co` (GNU's `--compress-program` cut short: it was seen to run a script) or `-T`, its
+    temporary folder; `tee` only into the agents' scratch (`_IN_SCRATCH`) or nowhere. Nothing in it
+    that could run code: a block, a bracket, a variable, a splat, an input redirect or an escape."""
     words = _words(stage.strip())
     if not words or re.search(r"[{}()$@<`]", stage) or re.search(r"[\\/'\"]", words[0]):
         return False
@@ -6218,19 +6218,18 @@ def _filters(stage: str) -> bool:
 
 
 def runs_another(command: str) -> str:
-    """Why a command runs what cannot be looked at here: a part of it hands its rest to a
-    shell or a word that runs another command (`cmd /c`, `bash -c`, `env`, `sudo`, `timeout
-    60`, `VAR=1 cmd`), or a pipe hands its output to anything but a filter (`_filters`: not `|
-    python`, `| iex`, `| xargs`, `| ForEach-Object {...}`) - or to any stage at all in a line
-    that renames a command (`_RENAMES`: `sal grep cmd; ls | grep /c x`); "" for none. K-r147
-    (live: agents run their tests as `python -m unittest 2>&1 | Select-Object -Last 20`).
-    A shell handed a script stays a shell (`pwsh -c "git push" origin`: pwsh joins every word
-    after `-c` into its script, so what runs is not what the quotes show).
-    shortcut: a `|` in quotes (`Select-String "a|b"`) splits the pipe there, so such a line
-    asks; split outside quotes if that is met at night.
-    shortcut: not this slice's - `taskkill`, `reg add` and `py -m pip` are in no rule here, and
-    a name renamed and then run outside a pipe (`Set-Alias` splicing) is not seen; add them
-    where the user meets one."""
+    """Why a command runs what cannot be looked at here: a part of it hands its rest to a shell or a
+    word that runs another command (`cmd /c`, `bash -c`, `env`, `sudo`, `timeout 60`, `VAR=1 cmd`),
+    or a pipe hands its output to anything but a filter (`_filters`: not `| python`, `| iex`,
+    `| xargs`, `| ForEach-Object {...}`) - or to any stage at all in a line that renames a command
+    (`_RENAMES`: `sal grep cmd; ls | grep /c x`); "" for none. Filters pass, as agents run their
+    tests so (`python -m unittest 2>&1 | Select-Object -Last 20`). A shell handed a script stays a
+    shell (`pwsh -c "git push" origin`: pwsh joins every word after `-c` into its script, so what
+    runs is not what the quotes show).
+    shortcut: a `|` in quotes (`Select-String "a|b"`) splits the pipe there, so such a line asks;
+    split outside quotes if that is met at night.
+    shortcut: `taskkill`, `reg add` and `py -m pip` are in no rule here, and a name renamed and then
+    run outside a pipe (`Set-Alias` splicing) is not seen; add them where the user meets one."""
     renames = bool(_RENAMES.search(command))
     if _CALLED.search(_JOINED.sub(" ", command)):
         return ANOTHER
@@ -6290,11 +6289,11 @@ def installs(command: str) -> str:
     pipenv) or run as a module (`python -X utf8 -m pip install`, `py -m pip`), a bare `yarn` -
     and in what a shell or a wrapper is handed (`cmd /c "npm i x"`) or a runner (`uv run pip
     install x`, `npm exec --yes -- npm ci`). A script run by its name (`npm run install`) is
-    none; a dry run is one (review round 4: `pip install x # --dry-run` installs). A runner that
-    downloads a package to run it is one too (`_fetches_to_run`: K-okuyucu-3).
+    none; a dry run is one (`pip install x # --dry-run` installs). A runner that
+    downloads a package to run it is one too (`_fetches_to_run`).
     shortcut: `pip-sync` and `corepack` writing into node_modules / .venv are not seen, nor an
     install word `_INSTALLERS` does not list (`pnpm import`, `pnpm fetch`, `poetry sync`, `pdm
-    add`, `conda install`); 0.1.6 (review round 4)."""
+    add`, `conda install`)."""
     for words in (words for line in _readings(command) for words in _commands_in(line) if words):
         if _installs_part(words):
             return (
@@ -6310,7 +6309,7 @@ def installs(command: str) -> str:
 
 
 def _installs_part(words: list[str]) -> bool:
-    """`installs` of one part's words."""
+    """Whether one part's words install or remove packages, as `installs` reads a part."""
     return words == ["yarn"] or any(
         verb == UNREAD
         or verb.casefold()
@@ -6500,8 +6499,8 @@ def reaches_network(command: str) -> str:
 
 
 def _reaches_by_word(words: list[str]) -> bool:
-    """`reaches_network`: whether a package manager's part holds one of its install verbs
-    anywhere (`uv pip compile`, `npm run install`, `pip show install`: over-asks, never fewer)."""
+    """Whether a package manager's part holds one of its install verbs anywhere (`uv pip compile`,
+    `npm run install`, `pip show install`: over-asks, never fewer)."""
     words = _module_run(words) or words
     program = _program(words[0])
     verbs = _INSTALLERS["pip"] if program.startswith("pip") else _INSTALLERS.get(program, set())
@@ -6509,6 +6508,7 @@ def _reaches_by_word(words: list[str]) -> bool:
 
 
 def _reaches_of(command: str) -> str:
+    """What in one reading of a line reaches the internet (`reaches_network`); "" for none."""
     if found := _NETWORK.search(command) or NET_PATH.search(f"{command}\n{_as_word(command)}"):
         return found[0]
     for words in (words for words in _commands_in(command) if words):
