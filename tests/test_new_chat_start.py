@@ -12,6 +12,7 @@ from app.db.settings_models import AppSettings
 from app.shapes.schemas_settings import AppSettingsPatch
 from tests.conftest import set_settings
 from tests.keyed import NO_ORIGIN, OWN
+from tests.test_chat_flow import text
 
 # Where a request is from, and the level a new chat starts at with Settings at Full auto (or 403):
 # only the app's own page is the user's; one that says nothing (an agent's command against the
@@ -227,6 +228,33 @@ def test_a_model_that_cannot_be_used_is_no_choice(client, project_dir):
     assert pick(_chat(client, pid))[2:4] == (None, None)
     said = client.get("/api/settings").json()
     assert (said["new_chat_provider_id"], said["new_chat_model_id"]) == (prov, "big")  # chosen
+
+
+def test_a_model_its_provider_does_not_run_with_is_no_choice(make_client, wait_run, project_dir):
+    """The review's P4: one the provider's own rules refuse (`allowed`) - "Only these models" with
+    its default outside the list, an Anthropic provider with no default - would fail each new
+    chat's first message; it is no choice either, and the first message runs on the first."""
+    client, _model = make_client([text("hello back")])
+    pid = _project(client, project_dir)
+    listed = _provider(client, models=[{"name": "big"}], only_listed=True)
+    set_settings(client, new_chat_provider_id=listed)  # its default, "small", is not listed
+    chat = _chat(client, pid)
+    assert pick(chat)[2:4] == (None, None)
+    sent = client.post(
+        f"/api/conversations/{chat['id']}/messages", json={"content": "hi"}, headers=OWN
+    )
+    assert sent.status_code == 201, sent.text
+    run_id = sent.json()["run"]["id"]
+    (run,) = [r for r in wait_run(client, chat["id"], run_id)["runs"] if r["id"] == run_id]
+    assert run["status"] == "completed", run
+    set_settings(client, new_chat_model_id="big")  # (a listed one is)
+    assert pick(_chat(client, pid))[2:4] == (listed, "big")
+    claude = client.post(
+        "/api/providers", json={"name": "Claude", "kind": "anthropic", "api_key": "k"}, headers=OWN
+    )
+    assert claude.status_code == 201, claude.text
+    set_settings(client, new_chat_provider_id=claude.json()["id"])  # no default: no model at all
+    assert pick(_chat(client, pid))[2:4] == (None, None)
 
 
 @pytest.mark.parametrize("route", ["chats", "folder", "plain"])

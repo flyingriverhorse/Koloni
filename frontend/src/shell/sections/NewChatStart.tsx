@@ -26,14 +26,17 @@ const chosenOf = (settings: AppSettings) =>
 /** Switched on, and of a kind KOLONİ still runs (`off_why`). */
 const on = (p: Provider) => p.enabled !== false && !p.off_why
 
-/** Whether a new chat may start on it now - as the server's `app.llm.providers.is_on`: the provider there and on, and
- *  the model (or its default) not a row switched off; with no model at all, not every row switched off. */
+/** Whether a new chat may start on it now - as the server's `app.llm.providers.allowed` holds the model its first
+ *  message names (`runsOn`): the provider there and on; that model not a row switched off, and with "Only these models"
+ *  one of the list; with no model at all, not every row switched off, nor an Anthropic provider (`new_chat`). */
 export function usable(providers: Provider[], providerId: string, modelId: string | null): boolean {
   const p = providers.find(one => one.id === providerId)
   if (!p || !on(p)) return false
-  const model = modelId || p.default_model
-  if (!model) return p.models.length === 0 || p.models.some(m => m.enabled !== false)
-  return !p.models.some(m => m.name === model && m.enabled === false)
+  const model = modelId || runsOn(p)
+  if (!model)
+    return p.kind !== 'anthropic' && !p.only_listed && (!p.models.length || p.models.some(m => m.enabled !== false))
+  const row = p.models.find(m => m.name === model)
+  return row ? row.enabled !== false : !p.only_listed
 }
 
 /** Each switched-on provider in the Models page's order: its default, then each model of its list that is on. */
@@ -148,8 +151,8 @@ function ModelRow({ value, saved, onChange }: { value: string; saved: string; on
       warn={
         stale && (
           <span className="choice-note">
-            Your choice, {name}, cannot be used now - its provider is gone or switched off, or the model is - so a new
-            chat starts on the Models page’s first.
+            Your choice, {name}, cannot be used now - its provider is gone or switched off, the model is switched off,
+            or the provider does not run with it - so a new chat starts on the Models page’s first.
           </span>
         )
       }

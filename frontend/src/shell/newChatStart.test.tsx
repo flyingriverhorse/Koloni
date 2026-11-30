@@ -135,6 +135,27 @@ test('usable as the server’s is_on: a gone provider, one switched off, a model
   expect(usable([allOff], 'a', null)).toBe(false)
 })
 
+test('usable as the server’s allowed: "Only these models" runs only a listed one, an Anthropic provider only a named one', () => {
+  const only = provider({ id: 'o', default_model: 'small', only_listed: true, models: [{ name: 'big', agents: true }] })
+  expect(usable([only], 'o', null)).toBe(false) // (its default is not listed)
+  expect(usable([only], 'o', 'big')).toBe(true)
+  expect(usable([only], 'o', 'other')).toBe(false)
+  const claude = provider({ id: 'c', kind: 'anthropic' })
+  expect(usable([claude], 'c', null)).toBe(false)
+  expect(usable([claude], 'c', 'sonnet')).toBe(true)
+  expect(usable([{ ...claude, default_model: 'sonnet' }], 'c', null)).toBe(true)
+  // (a CLI with no default runs the model KOLONİ names for it, `runsOn`: listed)
+  const cli = provider({ id: 'k', kind: 'claude_cli', only_listed: true, models: [{ name: 'haiku', agents: true }] })
+  expect(usable([cli], 'k', null)).toBe(true)
+})
+
+test('a model its provider does not run with stays chosen and says so', () => {
+  useApp.setState({ providers: [local, { ...second, only_listed: true, default_model: 'small' }] })
+  renderApp(vi.fn(), { new_chat_provider_id: 'second', new_chat_model_id: null })
+  expect(within(group()).getByLabelText('Model')).toHaveDisplayValue('Second’s own default (cannot be used now)')
+  expect(screen.getByText(/the provider does not run with it/)).toBeVisible()
+})
+
 test('the sentence leaves out what a new chat does not start with', () => {
   expect(newChatSaid({ mode: 'ask', planFirst: false, model: null, auto: false })).toBe(
     'A new chat starts at Ask before changes.',
