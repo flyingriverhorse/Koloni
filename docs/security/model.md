@@ -34,6 +34,13 @@ Requests must also come to `127.0.0.1` or `localhost`.
 The key does not stop a program that deliberately goes after it as your own user (for example, by reading
 your browser's files). See [Install](../getting-started/install.md).
 
+A message sent into a chat from anywhere but the app's own page - a request that does not say it comes
+from KOLONİ's page, as a command an agent runs does not - is never read as yours, and only a chat at
+**Ask before changes** takes it: a chat at Auto-edit files or Full auto refuses it, so its commands
+never run without a card. While such a message waits in the queue, or its turn is at work, the chat's
+level cannot be raised: stop it, or let it end, first. (Not a wall either: a program on your machine
+can say it comes from the page.)
+
 ## Cards and rules
 
 [Permission levels](../use/permissions.md) lists what asks at each level. A rule you make with **Always

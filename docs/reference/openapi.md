@@ -16,6 +16,17 @@ A few doors need no key:
 - `POST /api/open`: swapping the one-time code for the key;
 - the frames that show files and views.
 
+## Where a request comes from
+
+A request that changes something may say where it comes from, in its `Origin` header; the page always
+does. One from another site is refused (403, "origin not allowed"). What only you may do - answer a card,
+raise a chat's level, change the settings that guard agents - also needs the page's own origin.
+
+A message, `POST /api/conversations/{id}/messages`, with no `Origin` (a script, a command an agent runs)
+is taken only by a chat at **Ask before changes**, never as yours; a chat at Auto-edit files or Full auto
+refuses it (403). While such a message's turn waits or works, raising that chat's level is refused (409).
+See [Security model](../security/model.md#the-page-key).
+
 ## The schema
 
 KOLONİ does not serve API docs or its OpenAPI schema. To get the schema, run, from KOLONİ's folder:
