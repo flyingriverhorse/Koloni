@@ -10,17 +10,19 @@ import sys
 # Either slash on Windows; on Linux and macOS a backslash is part of a name.
 _SEP = r"[\\/]" if os.name == "nt" else "/"
 _FLAGS = re.IGNORECASE if sys.platform in ("win32", "darwin") else 0  # (as their disks)
-# A part's end (`; & | && ||`, a line break): what may come before a program a part starts - or
-# after it PowerShell's call operator or a dot-source (`& `, `. `), never a bracket (`_starts`).
-_PART_SEP = ";\r\n|&"
+# A part's end (`; & | && ||`, never a redirect's `>&`, `>|`, `<&`): what may come before a
+# program a part starts - or after it PowerShell's call operator or a dot-source (`& `, `. `),
+# never a bracket, nor a line break: a line below the first may be a here-document's or a list's
+# data (`_starts`).
+_PART_SEP = ";|&"
 # ...or what sets a variable to it, alone in its part: `$py = "<path>"`, `py=<path>`.
 _ASSIGNED = re.compile(r"[ \t]*(?:\$(\w+)[ \t]*=[ \t]*|([A-Za-z_]\w*)=)")
-_PART_ENDS = re.compile(r"[ \t]*(?:[;\r\n]|&&|\|\||$)")
+_PART_ENDS = re.compile(r"[ \t]*(?:;|&&|\|\||\Z)")
 # What may set a variable another way: POSIX shells' (PowerShell's: `commands._SETS_VARIABLES`),
 # and a script dot-sourced into the line's own scope.
 _SETS = re.compile(
     r"(?<![\w-])(?:read|export|declare|typeset|local|readonly|eval|unset|source|mapfile"
-    r"|readarray|let|getopts|printf)(?![\w-])|(?:^|[;\r\n|&])[ \t]*\.[ \t]"
+    r"|readarray|let|getopts|printf|IFS)(?![\w-])|(?:^|[;\r\n|&])[ \t]*\.[ \t]"
 )
 # A use of the variable that only starts it: nothing glued after it, no assignment.
 _ENDS_USE = re.compile(r"(?![ \t]*[-+*/%?]*=)(?:[ \t\r\n;&|)]|$)")
@@ -50,23 +52,32 @@ def _starts(command: str, at: int) -> bool:
         call = head - 1
         while call and command[call - 1] in " \t":
             call -= 1
-        if not call or command[call - 1] in _PART_SEP:
+        if not call or _ends_part(command, call - 1):
             return True
-    return not head or command[head - 1] in _PART_SEP
+    return not head or _ends_part(command, head - 1)
+
+
+def _ends_part(command: str, at: int) -> bool:
+    """Whether the character at `at` ends a part (`_PART_SEP`): not a redirect's `&` or `|`
+    (`>& x`, `2>& x`, `>| x`, `<& x`), which a `>` or `<` stands right before."""
+    return command[at] in _PART_SEP and not (command[at] in "&|" and at and command[at - 1] in "<>")
 
 
 def as_the_copys(command: str, project: str) -> str:
     """`command` with the project's own venv's Python by its full path - as
     `risk_judge.own_python` takes it: the root's `.venv` or `venv`, `Scripts` or `bin`, a name of
-    `_VENV_PYTHON`'s - written as the copy's (`.venv\\Scripts\\python.exe`), only where a part
-    starts it (`_starts`), or sets a variable to it that the line only starts (`_set_to_start`),
-    with no quote before it in the line (in one a space joins words). Anywhere else - a value, a
+    `_VENV_PYTHON`'s - written as the copy's (`.venv\\Scripts\\python.exe`), only on the
+    command's first line where a part starts it (`_starts`), or sets a variable to it that the
+    line only starts (`_set_to_start`), with no quote before it in the line (in one a space joins
+    words), and none in a line that holds `<<` (a here-document). Anywhere else - a value, a
     target, a path built on it - it is the project's path, and names the project; so it does by
     its resolved path or Git Bash's `/c/...`.
     shortcut: by the copy's links as a whole - a `.venv` the project made after the copy, so not
     linked into it, is read as the copy's all the same; what the line does is read as ever."""
     from app.judge.risk_judge import _VENV_PYTHON  # (it imports `app.shell.commands`)
 
+    if "<<" in command:  # (a here-document or here-string: what follows is data)
+        return command
     quote = _QUOTES.search(command)
     first = quote.start() if quote else len(command)
 
@@ -75,7 +86,7 @@ def as_the_copys(command: str, project: str) -> str:
             return one[0]
         if _starts(command, one.start()):
             return one[1] + one[2] + one[1]
-        part = max(command.rfind(sep, 0, one.start()) for sep in ";\r\n") + 1
+        part = command.rfind(";", 0, one.start()) + 1
         assigned = _ASSIGNED.fullmatch(command, part, one.start())
         if assigned and _set_to_start(command, assigned, one.end()):
             return one[1] + one[2] + one[1]

@@ -78,9 +78,10 @@ says it in a line of its own.
 | A sub-agent's command in a branch's worktree that finds your repository's own path (`git rev-parse --git-dir`), or writes to a place built when it runs (`> "$D/…"`, `cp x "$D/…"`, `Set-Content (Join-Path …)`) or links to one - it may be your repository's own `.git` | Card | Card | Card |
 
 In a copy with those folders linked in, a command that starts your project's own `.venv` Python by
-its full path (`C:\…\project\.venv\Scripts\python.exe -m pytest`) is read as the copy's own and
-asked like that command in the copy - that path used any other way still names your project - and a
-card asked at every level offers no **Always run**, since no rule would let that command by.
+its full path on its first line, at the start of a part
+(`C:\…\project\.venv\Scripts\python.exe -m pytest`), is read as the copy's own and asked like that
+command in the copy - that path used any other way is asked as before, as naming your project - and
+a card asked at every level offers no **Always run**, since no rule would let that command by.
 
 A listing searched through (`Get-ChildItem tests -Recurse -Filter *.py | Select-String …`) asks only
 where a secret file is somewhere in the folders it lists: its `-Filter` never narrows that, as it also

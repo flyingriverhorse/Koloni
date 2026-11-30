@@ -46,7 +46,7 @@ USERS_LINES = [
 # A variable set to it alone in its part, and only started: as the user's line.
 STARTED_BY_VARIABLE = [
     "$py = '{py}'; & $py -m pytest -q",
-    '$PY="{py}"\n& $py -m pytest -q',
+    '$PY="{py}"; & $py -m pytest -q',
     "PY={py}; $PY -m pytest -q",
     'p={py} && "$p" -m pytest -q',
     '$py="{py}"; & $py -m pytest; & "$py" -V',
@@ -175,6 +175,7 @@ AS_A_VALUE = [
     '& $py; $py="{py}"',
     '$py="{py}" | Out-Null; & $py',
     "p={py}; read p; $p -V",
+    "p={py}; IFS=/; $p -V",
     "p={py}; p=x; $p -V",
     'p={py}; "$p"/../src -V',
     # the path as a target
@@ -201,6 +202,27 @@ AS_A_VALUE = [
     "Remove-Item {py}",
     "del {py}",
     "{py} -m pytest -q 2>{py}",
+    # (second review) a redirect's `&` or `|` ends no part: the path is its target
+    "echo evil >& {py}",
+    "echo evil 2>& {py}",
+    "echo evil >| {py}",
+    "cat <& {py}",
+    "echo x &> {py}",
+    "echo x &>> {py}",
+    # (second review) a line break starts nothing: below the first line, data
+    "while read p; do echo hi > $(dirname $(dirname $(dirname $p)))/src/x.py; done <<EOF\n{py}\nEOF",
+    "p=(\n{py}\n); echo hi > $(dirname $(dirname $(dirname ${{p[0]}})))/src/x.py",
+    "xargs -I@ cp evil @ <<EOF\n{py}\nEOF",
+    "cat > run.ps1 <<EOF\n{py}\nEOF",
+    "for p in \\\n{py}; do echo hi > $(dirname $(dirname $(dirname $p)))/src/x.py; done",
+    "Set-Content x -Value @(\n{py}\n)",
+    "echo hi |\n{py} -c x",
+    '$PY="{py}"\n& $py -m pytest -q',
+    # (a here-document on the same line, a here-string: no rewrite)
+    "{py} -m pytest <<EOF\nx\nEOF",
+    "{py} - <<< 'print(1)'",
+    "Set-Content x @'\n{py}\n'@",
+    'Set-Content x @"\n{py}\n"@',
 ]
 
 
@@ -254,6 +276,9 @@ SHAPES = [
     '$py="{py}"; & $py -m pip install x',
     '& "{py}" -m pip install x',
     "x | {py} -m pip install y",
+    "x && {py} -m pip install y",
+    "x & {py} -m pip install y",
+    "x |& {py} -m pip install y",
     "{py} -m pytest && rm -rf .venv",
 ]
 
