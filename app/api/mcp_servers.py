@@ -76,6 +76,7 @@ def shown(server: McpServer) -> dict:
 
 
 def _server(session: Session, server_id: str) -> McpServer:
+    """The MCP server row, or 404."""
     server = session.get(McpServer, server_id)
     if server is None:
         raise HTTPException(404, "server not found")
@@ -137,6 +138,7 @@ def _env(env: dict[str, str]) -> dict[str, str]:
 
 @router.get("", response_model=list[McpServerOut])
 def list_servers(session: Session = Depends(get_session)):
+    """Every connected MCP server, oldest first, as clients see it (`shown`)."""
     servers = session.scalars(
         select(McpServer).order_by(McpServer.created_at, literal_column("mcp_servers.rowid"))
     )
@@ -145,6 +147,9 @@ def list_servers(session: Session = Depends(get_session)):
 
 @router.post("", response_model=McpServerOut, status_code=201, dependencies=OWN)
 def create_server(body: McpServerIn, session: Session = Depends(get_session)):
+    """Connect a server: its name (a letter, then 1 to 16 of a-z, 0-9 and -), its command and
+    its variables, checked; 409 for a name already taken, 422 for anything refused. Nothing is
+    started."""
     if not mcp_client.NAME.fullmatch(body.name):
         raise HTTPException(
             422, "a server's name starts with a letter and is 1 to 16 of a-z, 0-9 and -"
@@ -159,6 +164,11 @@ def create_server(body: McpServerIn, session: Session = Depends(get_session)):
 
 @router.patch("/{server_id}", response_model=McpServerOut, dependencies=OWN)
 def patch_server(server_id: str, body: McpServerPatch, session: Session = Depends(get_session)):
+    """Change a server's command, variables, trust, enabled mark or its tools' marks. A changed
+    command or variables make its tools not offered until they are read again, and a changed
+    command or other variable names drop its trust; trust is given only for tools that were read
+    for the command and variables as they are now (409). 422 for a mark on a tool it does not
+    have."""
     server = _server(session, server_id)
     tools = [dict(tool) for tool in server.tools]
     started_as = (server.command, server.env)
@@ -205,6 +215,7 @@ def patch_server(server_id: str, body: McpServerPatch, session: Session = Depend
 
 @router.delete("/{server_id}", status_code=204, dependencies=OWN)
 def delete_server(server_id: str, session: Session = Depends(get_session)):
+    """Delete a server, and its name from every role that named it."""
     server = _server(session, server_id)
     # No role is left naming a server that is gone - or one added later under its name.
     for role in session.scalars(select(Role)):
@@ -251,7 +262,7 @@ async def read_server(
     first whether its package is known malware: one it lists is not started and no tool of
     it is offered, and one it could not be asked about is started all the same.
 
-    One that runs a file from a folder agents write in (97) is not started until the page
+    One that runs a file from a folder agents write in is not started until the page
     sends back those files as it was told them (`in_project`), unchanged since: the user's
     yes, kept for agents' starts too (`trusted_files`)."""
     server = _server(session, server_id)

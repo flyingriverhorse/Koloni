@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Advisor */
+        /**
+         * Get Advisor
+         * @description The Advisor model: the user's choice and what may be chosen.
+         */
         get: operations["get_advisor_api_advisor_get"];
         /**
          * Put Advisor
@@ -1182,7 +1185,7 @@ export interface paths {
         };
         /**
          * Notes Offers
-         * @description K-bilgi 6: the "Add to Project notes?" offers under the chat's turns, decided or not.
+         * @description The "Add to Project notes?" offers under the chat's turns, decided or not.
          */
         get: operations["notes_offers_api_conversations__cid__notes_offers_get"];
         put?: never;
@@ -1416,7 +1419,7 @@ export interface paths {
         put?: never;
         /**
          * Looking
-         * @description herdr's rule (28 Nov 2026): whether the page `client` has the chat on screen now - a notice
+         * @description Whether the page `client` has the chat on screen now - a notice
          *     that something waits, or that a background agent ended, is shown only where nobody does. On
          *     screen, the chat is seen (`seen_at`: not "done · not seen").
          */
@@ -1648,7 +1651,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Approve a proposed file change; 409 if it is no longer waiting.
+         */
         post: operations["approve_api_file_changes__change_id__approve_post"];
         delete?: never;
         options?: never;
@@ -1687,7 +1693,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Reject a proposed file change; 409 if it is no longer waiting.
+         */
         post: operations["reject_api_file_changes__change_id__reject_post"];
         delete?: never;
         options?: never;
@@ -1704,7 +1713,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revert */
+        /**
+         * Revert
+         * @description Revert one applied change (`revert_one`); 409 with why where it cannot be.
+         */
         post: operations["revert_api_file_changes__change_id__revert_post"];
         delete?: never;
         options?: never;
@@ -1719,7 +1731,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Folders */
+        /**
+         * Folders
+         * @description The places KOLONİ never opens, each with why; one place is said once.
+         */
         get: operations["folders_api_folders_get"];
         put?: never;
         post?: never;
@@ -1797,7 +1812,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Hold */
+        /**
+         * Read Hold
+         * @description Whether Stop everything holds now, and what it stopped.
+         */
         get: operations["read_hold_api_hold_get"];
         put?: never;
         /**
@@ -1840,7 +1858,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Judge */
+        /**
+         * Get Judge
+         * @description The Judge model: the user's choice, whom the judges ask now, and what may be chosen.
+         */
         get: operations["get_judge_api_judge_get"];
         /**
          * Put Judge
@@ -1861,7 +1882,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tree Limits */
+        /**
+         * Tree Limits
+         * @description The most files and MB a repository or a folder may hold to be learned.
+         */
         get: operations["tree_limits_api_knowledge_limits_get"];
         /**
          * Set Tree Limits
@@ -1883,7 +1907,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Knowledge */
+        /**
+         * Get Knowledge
+         * @description One knowledge, as seen from the project `project_id`; 404 if it is not there.
+         */
         get: operations["get_knowledge_api_knowledge__knowledge_id__get"];
         /**
          * Put Knowledge
@@ -1896,7 +1923,7 @@ export interface paths {
         /**
          * Delete Knowledge
          * @description Gone from the page and from the roles that used it; its guide stays in the folder - a
-         *     repository's clone goes (K-bilgi-repo).
+         *     repository's clone goes.
          *     shortcut: the clone of this project's folder only - one of every project's knowledge learned
          *     in another project stays there; delete it in each if that is missed.
          */
@@ -1935,7 +1962,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Learn */
+        /**
+         * Learn
+         * @description Learn (again), in the background (202); the page reads how it went (`start_learning`).
+         */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
         options?: never;
@@ -1951,10 +1981,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Use Knowledge */
+        /**
+         * Use Knowledge
+         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot.
+         */
         put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
         post?: never;
-        /** Stop Using */
+        /**
+         * Stop Using
+         * @description Make a role stop using a knowledge.
+         */
         delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
         head?: never;
@@ -2035,7 +2071,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Local Server */
+        /**
+         * Local Server
+         * @description The model server's status.
+         */
         get: operations["local_server_api_local_server_get"];
         /**
          * Set Local Server
@@ -2058,7 +2097,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restart */
+        /**
+         * Restart
+         * @description Start the model server anew.
+         */
         post: operations["restart_api_local_server_restart_post"];
         delete?: never;
         options?: never;
@@ -2075,7 +2117,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start */
+        /**
+         * Start
+         * @description Start the model server.
+         */
         post: operations["start_api_local_server_start_post"];
         delete?: never;
         options?: never;
@@ -2092,7 +2137,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stop */
+        /**
+         * Stop
+         * @description Stop the model server.
+         */
         post: operations["stop_api_local_server_stop_post"];
         delete?: never;
         options?: never;
@@ -2107,10 +2155,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Servers */
+        /**
+         * List Servers
+         * @description Every connected MCP server, oldest first, as clients see it (`shown`).
+         */
         get: operations["list_servers_api_mcp_servers_get"];
         put?: never;
-        /** Create Server */
+        /**
+         * Create Server
+         * @description Connect a server: its name (a letter, then 1 to 16 of a-z, 0-9 and -), its command and
+         *     its variables, checked; 409 for a name already taken, 422 for anything refused. Nothing is
+         *     started.
+         */
         post: operations["create_server_api_mcp_servers_post"];
         delete?: never;
         options?: never;
@@ -2170,11 +2226,21 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Server */
+        /**
+         * Delete Server
+         * @description Delete a server, and its name from every role that named it.
+         */
         delete: operations["delete_server_api_mcp_servers__server_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Server */
+        /**
+         * Patch Server
+         * @description Change a server's command, variables, trust, enabled mark or its tools' marks. A changed
+         *     command or variables make its tools not offered until they are read again, and a changed
+         *     command or other variable names drop its trust; trust is given only for tools that were read
+         *     for the command and variables as they are now (409). 422 for a mark on a tool it does not
+         *     have.
+         */
         patch: operations["patch_server_api_mcp_servers__server_id__patch"];
         trace?: never;
     };
@@ -2195,7 +2261,7 @@ export interface paths {
          *     first whether its package is known malware: one it lists is not started and no tool of
          *     it is offered, and one it could not be asked about is started all the same.
          *
-         *     One that runs a file from a folder agents write in (97) is not started until the page
+         *     One that runs a file from a folder agents write in is not started until the page
          *     sends back those files as it was told them (`in_project`), unchanged since: the user's
          *     yes, kept for agents' starts too (`trusted_files`).
          */
@@ -2336,7 +2402,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Take the card's changes in, with the user's choices where files clash.
+         */
         post: operations["approve_api_merges__merge_id__approve_post"];
         delete?: never;
         options?: never;
@@ -2375,7 +2444,7 @@ export interface paths {
         put?: never;
         /**
          * Go On
-         * @description K-devam-butce: Continue on the kept card of an agent that stopped at a step limit - it
+         * @description Continue on the kept card of an agent that stopped at a step limit - it
          *     gets the project's `continue_steps` more and goes on in its kept copy; the card is
          *     withdrawn as it does (events say so). 409 with why it cannot.
          */
@@ -2395,7 +2464,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Throw the card's changes away.
+         */
         post: operations["reject_api_merges__merge_id__reject_post"];
         delete?: never;
         options?: never;
@@ -2414,7 +2486,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve
-         * @description K-dal-takim D2: an agent puts the files a branch clashes on together, in the branch's
+         * @description An agent puts the files a branch clashes on together, in the branch's
          *     worktree; the card asks again with what came of it.
          */
         post: operations["resolve_api_merges__merge_id__resolve_post"];
@@ -2537,7 +2609,7 @@ export interface paths {
         };
         /**
          * Read Preferences
-         * @description The user's own preferences (22b): one text, given to every agent in every project.
+         * @description The user's own preferences: one text, given to every agent in every project.
          */
         get: operations["read_preferences_api_preferences_get"];
         /**
@@ -2560,7 +2632,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read From Words */
+        /**
+         * Read From Words
+         * @description What the Orchestrator does with a preference the user states: add it at once, or ask.
+         */
         get: operations["read_from_words_api_preferences_from_words_get"];
         /**
          * Set From Words
@@ -2920,7 +2995,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Day */
+        /**
+         * Day
+         * @description A project's day since `since`, counted from the record (`count_day`).
+         */
         get: operations["day_api_projects__project_id__day_get"];
         put?: never;
         post?: never;
@@ -2939,7 +3017,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Day Words */
+        /**
+         * Day Words
+         * @description The day said in at most three plain sentences by a model asked once, on the user's
+         *     click: the first fast model the Lead may pick, else the Lead's own model in this conversation.
+         *     It is given the day's numbers only. 404 for a conversation of another project; 409 over the
+         *     budget unless `over_budget` is set, or for a model that is not listed; 502 where the model is
+         *     not answering or says nothing (a provider's key is masked in the message).
+         */
         post: operations["day_words_api_projects__project_id__day_words_post"];
         delete?: never;
         options?: never;
@@ -3108,7 +3193,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Commit */
+        /**
+         * Git Commit
+         * @description Commit the staged changes as the user. While a turn of the project works or a Take in waits
+         *     it answers `busy` with why and does not commit, unless `anyway`.
+         */
         post: operations["git_commit_api_projects__project_id__git_commit_post"];
         delete?: never;
         options?: never;
@@ -3147,8 +3236,10 @@ export interface paths {
         put?: never;
         /**
          * Git Discard
-         * @description Each file's bytes are on record before it is touched: a discard whose record was lost
-         *     could not be brought back. The record stays wherever the file went, whatever git said.
+         * @description Throw changes away. Each file's bytes are on record before it is touched: a discard whose
+         *     record was lost could not be brought back. The record stays wherever the file went, whatever
+         *     git said. 409 while a turn of the project works or a Take in waits; files whose bytes could not
+         *     be kept are not discarded unless `for_good` (`not_kept`).
          */
         post: operations["git_discard_api_projects__project_id__git_discard_post"];
         delete?: never;
@@ -3189,7 +3280,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Fetch */
+        /**
+         * Git Fetch
+         * @description Fetch from the remote; touches no file and does not wait at the project's way in.
+         */
         post: operations["git_fetch_api_projects__project_id__git_fetch_post"];
         delete?: never;
         options?: never;
@@ -3224,7 +3318,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Git Log */
+        /**
+         * Git Log
+         * @description The last `most` commits HEAD holds, read only.
+         */
         get: operations["git_log_api_projects__project_id__git_log_get"];
         put?: never;
         post?: never;
@@ -3243,7 +3340,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Pull */
+        /**
+         * Git Pull
+         * @description Pull (with `rebase` where asked); it moves the files, so it waits at the project's way in
+         *     and is 409 while a turn of the project works.
+         */
         post: operations["git_pull_api_projects__project_id__git_pull_post"];
         delete?: never;
         options?: never;
@@ -3284,7 +3385,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Stage */
+        /**
+         * Git Stage
+         * @description Stage paths; answers with the paths it left out (`left_out`).
+         */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
         options?: never;
@@ -3319,7 +3423,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Git Stashes */
+        /**
+         * Git Stashes
+         * @description What is set aside (never leaves the machine).
+         */
         get: operations["git_stashes_api_projects__project_id__git_stashes_get"];
         put?: never;
         post?: never;
@@ -3338,7 +3445,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Stash Apply */
+        /**
+         * Git Stash Apply
+         * @description Apply (or, with `pop`, pop) a stash; not under an agent's work (409).
+         */
         post: operations["git_stash_apply_api_projects__project_id__git_stashes_apply_post"];
         delete?: never;
         options?: never;
@@ -3375,7 +3485,9 @@ export interface paths {
         };
         /**
          * Git State
-         * @description null where the project is no repository's top folder, or git does not answer in time.
+         * @description The repository's state: staged, changed, untracked and conflicted files, each with the
+         *     agent that last wrote it, and the newest discards. null where the project is no repository's top
+         *     folder, or git does not answer in time.
          */
         get: operations["git_state_api_projects__project_id__git_state_get"];
         put?: never;
@@ -3419,7 +3531,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Unstage */
+        /**
+         * Git Unstage
+         * @description Unstage paths.
+         */
         post: operations["git_unstage_api_projects__project_id__git_unstage_post"];
         delete?: never;
         options?: never;
@@ -3475,12 +3590,15 @@ export interface paths {
         };
         /**
          * List Knowledge
-         * @description The project's knowledge and every project's, oldest first - not the Project notes of
-         *     0.1.9, which are Memory's since 0.1.10 (`project_notes`).
+         * @description The project's knowledge and every project's, oldest first - not the Project notes,
+         *     which are Memory's (`project_notes`).
          */
         get: operations["list_knowledge_api_projects__project_id__knowledge_get"];
         put?: never;
-        /** Add Knowledge */
+        /**
+         * Add Knowledge
+         * @description Add a knowledge to the project; 422 says why not.
+         */
         post: operations["add_knowledge_api_projects__project_id__knowledge_post"];
         delete?: never;
         options?: never;
@@ -3578,7 +3696,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Memory */
+        /**
+         * Read Memory
+         * @description The project's memory as the page shows it.
+         */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
         /**
@@ -3661,7 +3782,7 @@ export interface paths {
         get?: never;
         /**
          * Set Project Notes
-         * @description 0.1.10: the Project notes, the rules' second box - what the user kept at turns' ends, a
+         * @description The Project notes, the rules' second box - what the user kept at turns' ends, a
          *     line each, as the user corrects them (`project_notes.check`); one text, as the preferences.
          */
         put: operations["set_project_notes_api_projects__project_id__project_notes_put"];
@@ -4891,7 +5012,7 @@ export interface paths {
         };
         /**
          * Storage
-         * @description What KOLONİ's data takes, counted when asked (0.1.0-hijyen) - and the copies kept for the
+         * @description What KOLONİ's data takes, counted when asked - and the copies kept for the
          *     user's word, which only their Discard deletes (a trigger over its budget keeps one a firing).
          */
         get: operations["storage_api_storage_get"];
@@ -5274,7 +5395,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AdvisorOut */
+        /**
+         * AdvisorOut
+         * @description The Advisor model setting: the user's choice and what may be chosen.
+         */
         AdvisorOut: {
             /** Choices */
             choices: components["schemas"]["JudgeChoice"][];
@@ -7757,7 +7881,10 @@ export interface components {
             /** Frameable */
             frameable: boolean | null;
         };
-        /** FromWordsOut */
+        /**
+         * FromWordsOut
+         * @description How the Orchestrator treats a preference the user states in their words: "add" or "ask".
+         */
         FromWordsOut: {
             /**
              * Mode
@@ -8434,7 +8561,10 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** JudgeChoice */
+        /**
+         * JudgeChoice
+         * @description A model that may be chosen, with the tier it is of.
+         */
         JudgeChoice: {
             /** Cli */
             cli: boolean;
@@ -8449,14 +8579,21 @@ export interface components {
             /** Tier */
             tier: string;
         };
-        /** JudgeIn */
+        /**
+         * JudgeIn
+         * @description The user's choice of Judge (or Advisor) model; both null: none.
+         */
         JudgeIn: {
             /** Model Id */
             model_id?: string | null;
             /** Provider Id */
             provider_id?: string | null;
         };
-        /** JudgeModel */
+        /**
+         * JudgeModel
+         * @description A model a judge may ask: its provider and name, whether it is a CLI, and whether it
+         *     runs as its measurement of Check what I said first passed.
+         */
         JudgeModel: {
             /** Cli */
             cli: boolean;
@@ -8469,7 +8606,11 @@ export interface components {
             /** Provider Name */
             provider_name: string;
         };
-        /** JudgeOut */
+        /**
+         * JudgeOut
+         * @description The Judge model setting: the user's choice, whom the judges ask now, and what may be
+         *     chosen.
+         */
         JudgeOut: {
             /** Choices */
             choices: components["schemas"]["JudgeChoice"][];
@@ -9748,7 +9889,10 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** NotedChangeIn */
+        /**
+         * NotedChangeIn
+         * @description The user's own words for a decision they change (1 to 1000 characters).
+         */
         NotedChangeIn: {
             /** Words */
             words: string;
