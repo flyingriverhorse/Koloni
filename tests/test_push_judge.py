@@ -498,7 +498,7 @@ def test_risky_is_the_lists_push_card_never_a_refusal(judging, wait_run, pushed,
         [said("risky", "Not asked for.")],
         [Script([])] if word == "approve" else [],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")  # (at Refuse and go on too)
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()

@@ -413,7 +413,9 @@ def test_no_answer_to_go_by_is_a_card(judging, wait_run, project_dir, monkeypatc
     client, _lead, judge, executor = judging([cmd("python a.py"), text("left")], [answer], [])
     # (a "risky" with no sentence is the judge's own verdict: refused at Refuse and go on -
     # `test_risky_is_refused_and_the_turn_goes_on`; any other here is a card at either)
-    _, cid, run_id = go(client, project_dir, risky="ask" if why == "it gave no reason" else None)
+    _, cid, run_id = go(
+        client, project_dir, risky="ask" if why == "it gave no reason" else "refuse"
+    )
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["danger"] == f"KOLONİ's judge: {why}"
@@ -491,7 +493,7 @@ def test_the_judges_own_request_past_the_token_limit_makes_a_card(judging, proje
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     limited = client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 30}, headers=OWN)
     assert limited.is_success
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")  # (a card even there)
     snap = settled(client, cid, run_id)
     statuses = {one["command"]: one["status"] for one in snap["commands"]}
     assert statuses == {"python a.py": "exited", "python evil.py": "rejected"}, statuses

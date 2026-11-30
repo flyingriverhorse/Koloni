@@ -57,7 +57,7 @@ WHY_CHARS = 300
 CARD = "KOLONİ's judge: {why}"
 VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
-# What an agent is told of a command the judge found risky where the project refuses such a one -
+# What an agent is told of a command the judge found risky where the user chose Refuse and go on -
 # a general reason, never the judge's sentence: it read the user's chat and may quote it, and it
 # would guide the next try (the security review of k-judge-ret); the user sees the sentence.
 REFUSED = (

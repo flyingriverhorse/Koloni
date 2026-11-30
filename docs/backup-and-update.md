@@ -43,7 +43,10 @@ logs, and the CLIs' own sign-ins.
 
 If the file had no keys, the page lists what needs its key again. A restore is refused while a turn is at
 work, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If a restore fails
-at the start, your old data is put back, and the page says so.
+at the start, your old data is put back, and the page says so. A file from an older KOLONİ is migrated at
+that start like any database: one from before 0.1.11 comes back with **When the judge finds a command
+risky** at **Ask me**, even where it said **Refuse and go on** - choose it again under Settings › When
+you're asked › More.
 
 ## Updating
 

@@ -156,6 +156,9 @@ test('a command the judge finds risky asks you until you choose Refuse and go on
       .getAllByRole('option')
       .map(o => o.textContent),
   ).toEqual(['Refuse and go on', 'Ask me'])
+  // (Under More, away from the judge's switch: its help says it holds only while the judge is on)
+  const about = within(risky.closest('.set-row') as HTMLElement).getByRole('button', { name: 'About this' })
+  expect(about).toHaveAccessibleDescription(/^Only while Full auto’s judge is on \(above\)\. Ask me \(the default\):/)
   const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
   await userEvent.click(judge)
   expect(risky).toBeDisabled()
@@ -490,6 +493,17 @@ test('what More folds that lets more run or shows more is named - on More’s bu
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
   expect(said()).toContain('one it finds risky is refused and its agent goes another way')
   expect(said()).not.toContain('a command the judge finds risky is refused')
+})
+
+test('Refuse and go on is named on More’s button only while Full auto’s judge is on - off, no judge looks at commands', async () => {
+  judgeServer(true)
+  renderApp(vi.fn(), { full_auto_judge: false, judge_risky: 'refuse' })
+  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
+    'More · 5 settings, all at their defaults',
+  )
+  expect(said()).toMatch(/^At Full auto no judge looks at commands/)
+  expect(said()).not.toContain('refused')
 })
 
 test('after Save the focus is on what says so, not lost with the bar; Enter with nothing changed sends nothing', async () => {

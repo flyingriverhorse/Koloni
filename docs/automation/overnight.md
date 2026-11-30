@@ -249,9 +249,10 @@ its jobs started, with a link back to their report.
 - At **Full auto**, with [Full auto's judge](../use/permissions.md#full-autos-judge) on (the default), a
   command the list does not stop is first looked at by a small model, reading the chat you went away
   from: one it finds risky is parked for you with its sentence, "KOLONİ's judge: …", and the job goes
-  on. (In a chat you watch it waits for you on its card - or is refused where you chose **Refuse and go
-  on**; while you're away it is always parked.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator
-  named (since 0.1.11).
+  on. (In a job while you're away it is always parked for the morning; in a chat you watch, and in the
+  chat you went away from, it waits for you on its card - or is refused where you chose **Refuse and go
+  on**.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator named
+  (since 0.1.11).
 
 ## Questions and approvals
 

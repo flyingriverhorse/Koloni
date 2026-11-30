@@ -67,8 +67,9 @@ adds what a new chat starts with; 0204 makes a risky command a card.
 - **A command Full auto's judge finds risky asks you.** In a chat you watch at Full auto it waits for you on its card,
   "KOLONİ's judge: …", instead of being refused - the default now, and the upgrade (0204) turns your **Refuse and go
   on** into **Ask me** too, as it cannot tell a choice of yours from the old default. If you want the old way, choose
-  **Refuse and go on** again in Settings › When you're asked › **More**. While you're away nothing changes: a risky
-  command was parked for you, and still is.
+  **Refuse and go on** again in Settings › When you're asked › **More**. In a job while you're away a risky command is
+  parked for the morning, as before; in the chat you went away from it waits for you on its card (refused
+  where you chose Refuse and go on).
 - **When the work is done, Limits and money, Memory and web and Notifications are the same in every
   project.** After a change, Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Check by
   kind of work, the monthly budget, Stop the work on a message over this many tokens, At most this many agents at

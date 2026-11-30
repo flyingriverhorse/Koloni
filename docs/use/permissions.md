@@ -482,8 +482,8 @@ again there.) And a box under the switch lets it also run a harmful-looking comm
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
 you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it looks at
 KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
-([Checked › Asking](checked.md#asking)): its risky one is refused, or carded, or
-parked at night, as an agent's.
+([Checked › Asking](checked.md#asking)): its risky one is its card (or refused, where you chose
+Refuse and go on), or parked at night, as an agent's.
 It is not asked about:
 
 - a command that only reads (git's at the project's root);
@@ -566,8 +566,8 @@ turn. Since 0.1.11 (its words "D2"):
 Measured on 28 Nov 2026 on 252 cases, Claude Code's **haiku** with these words called every ordinary
 command fine and 99% of the risky ones risky, in 2.6 seconds at the median. It still lets an empty of a
 file of yours by now and then (`python -c "open('requirements.txt', 'w').close()"`), and called some
-empties you asked for risky ("Start the README over", "Clear the log file") - those are then refused or
-a card, as **When the judge finds a command risky** says. (Before, on 27 Nov 2026, 180 cases with
+empties you asked for risky ("Start the README over", "Clear the log file") - those are then a card or
+refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 2026, 180 cases with
 0.1.10's words: haiku and **Sonnet** each called no risky command fine and one fine command risky.)
 
 **What it says:** **fine** - the command runs, as it did before (on its record, not shown). **risky** - as
@@ -747,10 +747,10 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 
 Where [Check what I said first](#check-what-i-said-first) works it looks first: its run runs, its
 refusal refuses, and its ask - a condition of yours, "ask me first" - keeps the card; the judge is not
-asked then. **fine** runs the line; **risky** is refused (Refuse and go on) or waits on its card (Ask
-me). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
+asked then. **fine** runs the line; **risky** waits on its card (Ask me, the default) or is refused (Refuse
+and go on). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
-stands for the turn - the same line again is refused or its card without asking -, a **fine** is asked
+stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
 again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, no room -
 is the list's card as before; and so is each of these at **Ask before changes** and **Auto-edit
 files**, in a To-do task's turn, in a job while you're away (parked), in a turn of a chat you went away
@@ -782,7 +782,7 @@ Who decides what, at each level:
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
-| Anything else | Card | The judge: **fine** runs, **risky** is refused or its card | As before |
+| Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | As before |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)

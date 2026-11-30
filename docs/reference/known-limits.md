@@ -58,6 +58,9 @@ messages.
   Startup folder or a PowerShell profile, runs without a card at Full auto, and at any level where an
   allow rule covers it, unless it names a CLI's settings folder such as `.claude` or `.gemini`, or a
   secret file, or it deletes or sends data off the machine.
+- With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
+  answered later approves a call agy has already dropped. Since 0.1.11 a command Full auto's judge finds
+  risky is such a card by default (it was so before only with **Ask me**).
 - Claude Code run **Native** does not say where its commands run, so KOLONİ judges each one as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after you approve `cd ..`, reading a file there by its name is taken for a
