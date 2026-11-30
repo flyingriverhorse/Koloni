@@ -99,11 +99,13 @@ describe('Source Control at the page’s first paint', () => {
     expect(within(strip).getByRole('button', { name: 'Source Control, 2 changed' })).toBeInTheDocument()
     expect(within(bar).getByText('Reading git…')).toBeInTheDocument()
     expect(live(bar)).toEqual(['Close Source Control'])
-    // A press before the read does nothing: every button, the keyboard's commit.
+    // A press before the read does nothing: every button, the keyboard's commit - nothing sent, nothing read again.
+    const reads = get.mock.calls.length
     for (const one of within(bar).getAllByRole('button'))
       if (one.getAttribute('aria-label') !== 'Close Source Control') fireEvent.click(one)
     fireEvent.keyDown(bar, { key: 'Enter', ctrlKey: true })
     expect(post).not.toHaveBeenCalled()
+    expect(get).toHaveBeenCalledTimes(reads)
     expect(within(bar).queryByRole('listitem')).toBeNull()
     expect(within(bar).queryByRole('textbox')).toBeNull()
 

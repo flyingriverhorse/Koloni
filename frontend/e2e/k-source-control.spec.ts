@@ -732,10 +732,10 @@ test('Source Control holds its place from the first paint, before git answers; n
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
   // At the first paint: the strip (no count read yet) and the bar's frame, reading - both reads asked at once, the
-  // bar's own not after the top bar's.
+  // bar's own not after the top bar's. (Waited for while git's reads are held: what comes now came before git answered.)
+  await expect(strip).toBeVisible()
+  await expect(bar).toBeVisible()
   const before = await sides()
-  expect(before.strip).toBeDefined()
-  expect(before.scm).toBeDefined()
   await expect(strip.getByRole('button', { name: 'Source Control', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
