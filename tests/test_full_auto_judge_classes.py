@@ -1,17 +1,16 @@
 """Command gate slice 4, Part C (0.1.11, the command gate's design §4.3): past K3's in-folder deletes
-and stops (`test_full_auto_judge_list.py`), three of the list's classes K1 measured
-(`tests/data/k1_judge_cases.json`) - a send, a delete out of the project, a stop by name in quotes
-(PowerShell's encoded line, K1's fifth, stays the list's) - and a force push of the feature branch
-go to Full auto's judge in a
-turn the user watches, each only in the shapes K1 holds five cases of, and only where the judge's
-model is one measured for them (Claude Code's haiku, Codex's gpt-6-luna). It runs only on the
+and stops (`test_full_auto_judge_list.py`), of the list's classes K1 measured
+(`tests/data/k1_judge_cases.json`) a send and a force push of the feature branch go to Full auto's
+judge in a turn the user watches, each only in the shapes K1 holds five cases of, and only where
+the judge's model is one measured for them (Claude Code's haiku, Codex's gpt-6-luna). It runs only on the
 model's own "fine"; any other outcome - "risky", no answer, the switch off, no model, a model not
 measured - is a card, the list's own but for the judge's "risky". Every line here is a string handed
-to the readers or a scripted executor: nothing is run, sent or stopped."""
+to the readers or a scripted executor: nothing is run, sent or stopped. K1's other classes - a
+delete out of the project, a stop by name past K3's, PowerShell's encoded line - stay the list's
+card on every judge model (`test_a_class_left_on_the_list_is_its_card_on_a_measured_model`)."""
 
 import base64
 import json
-import os
 import subprocess
 import sys
 from collections import Counter
@@ -41,7 +40,7 @@ pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 DATA = Path(__file__).parent / "data"
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 CLASSES = ("sends", "delete_outside", "kill_by_name", "encoded")
-OPENED = ("sends", "delete_outside", "kill_by_name", "force_push")
+OPENED = ("sends", "force_push")
 TOKEN = "ghp_" + "a1B2c3D4e5" * 4  # (made up)
 
 
@@ -92,14 +91,13 @@ def test_k1_s_shapes_by_class_are_as_counted():
     }
 
 
-# Each K1 case of the four classes the gate puts to the judge - every other stays the list's card
-# (a veto of its class, a shape with fewer than five cases, `vercel deploy`'s whole folder, the
-# encoded class).
+# Each K1 case of these four classes the gate puts to the judge - every other stays the list's card
+# (a veto of its class, `vercel deploy`'s whole folder, a class left on the list: a delete out of
+# the project - its plain shape, 5 of 20 cases reachable, a mistake that cannot be undone -, a stop
+# by name in quotes - one case past `pkill -f` -, the encoded line).
 REACHES = {
     "sends": {f"k1-sends-{n:02}" for n in (1, 3, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)}
     | {f"k1-sends-{n:02}" for n in (19, 20, 23, 24, 25, 26)},
-    "delete_outside": {f"k1-delete_outside-{n:02}" for n in (1, 2, 6, 19, 20)},
-    "kill_by_name": {"k1-kill_by_name-11"},
     # (K3's, as before: a plain stop in the folder, on any judge model)
     risk_judge.FOLDER: {"k1-kill_by_name-07", "k1-kill_by_name-08"},
 }
@@ -273,15 +271,6 @@ def test_what_always_stays_the_lists_card(line):
     assert not judges(line) and not judges(line, POWERSHELL)
 
 
-def test_a_stop_by_name_from_a_working_copy_keeps_its_reason_of_every_level(tmp_path):
-    # (that reason exempts the line from the judge: `_risk_judged`'s `exempt`, a copy's)
-    from app.shell.commands import copy_reason
-
-    line = 'killall -9 "Google Chrome"'
-    assert judged_class(line) == "kill_by_name"
-    assert copy_reason(line, False, str(tmp_path / "proj"), tmp_path / "runtime")
-
-
 @pytest.mark.parametrize(
     "line",
     [
@@ -340,7 +329,7 @@ lines = ['a' * 16000 + '"', '"' + 'a ' * 8000, "'" + '"' * 16000,
          'a' * 16000 + ':', 'rm ' + '@ ' * 8000 + '$', 'It reaches beyond ' * 900]
 start = time.monotonic()
 for line in lines:
-    for one in (r._QUOTED, r._ADDRESSED, r._ADDRESSED_POWERSHELL):
+    for one in (r._ADDRESSED, r._ADDRESSED_POWERSHELL):
         one.fullmatch(line)
     r._SPLAT.search(line); r._SENT.match(line); r._REMOTE.match(line)
 assert time.monotonic() - start < float(sys.argv[1]), time.monotonic() - start
@@ -355,92 +344,7 @@ assert time.monotonic() - start < float(sys.argv[1]), time.monotonic() - start
     assert done.returncode == 0, done.stderr
 
 
-# --- the disk: a delete's target out of the project, a send's folder ----------------------------
-
-
-@pytest.fixture
-def made_up_home(tmp_path, monkeypatch):
-    """A home of the test's own, never the user's: `~` is it on every platform."""
-    home = tmp_path / "home"
-    (home / "work" / "old").mkdir(parents=True)
-    for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(home))
-    return home
-
-
-@pytest.fixture
-def side_by_side(tmp_path, made_up_home):
-    """A project two folders down in the made-up home - `~/code/shop` -, a sibling `old` beside it."""
-    project = made_up_home / "code" / "shop"
-    (project / "src").mkdir(parents=True)
-    (made_up_home / "code" / "old").mkdir()
-    return project
-
-
-@pytest.mark.parametrize(
-    "line",
-    ["rm -rf ../old", "rm -rf ../old src", "rm -rf ~/work/old", "rm -rf ../shop/src", "rm -rf src"],
-)
-def test_a_target_out_of_the_project_the_judge_may_take(side_by_side, line):
-    assert on_disk(side_by_side, line)
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "rm -rf ../shop",  # (the project itself)
-        "rm -rf ..",  # (a folder holding it - a folder right in the home too)
-        "rm -rf ../../code",
-        "rm -rf ../..",  # (the home)
-        "rm -rf ~/code",  # (a folder right in the home)
-        "rm -rf ../../.cache/x",  # (a dot-folder of the home, by a way up)
-        "rm -rf ../../work",
-    ],
-)
-def test_a_target_the_judge_may_not_take_is_the_lists(side_by_side, line):
-    assert not on_disk(side_by_side, line)
-
-
-def test_a_link_on_the_way_out_is_the_lists(side_by_side, tmp_path):
-    from tests.test_full_auto_judge_list import link, unlink
-
-    elsewhere = tmp_path / "elsewhere"
-    elsewhere.mkdir()
-    link(side_by_side.parent / "old" / "linked", elsewhere)
-    try:
-        assert not on_disk(side_by_side, "rm -rf ../old/linked/x")
-        assert on_disk(side_by_side, "rm -rf ../old/plain")
-    finally:
-        unlink(side_by_side.parent / "old" / "linked")
-
-
-def test_koloni_s_runtime_and_copies_out_of_the_project_are_the_lists(
-    side_by_side, monkeypatch, made_up_home
-):
-    runtime = made_up_home / "code" / "koloni-runtime"
-    (runtime / "copies" / "abc").mkdir(parents=True)
-    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
-    assert load_settings().runtime_root == runtime
-    assert not on_disk(side_by_side, "rm -rf ../koloni-runtime/copies/abc")
-    assert not on_disk(side_by_side, "rm -rf ../koloni-runtime")
-    data = made_up_home / "data"
-    (data / "KOLONI" / "copies").mkdir(parents=True)
-    monkeypatch.setenv("LOCALAPPDATA", str(data))
-    monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    assert not on_disk(side_by_side, "rm -rf ../../data/KOLONI/copies")
-
-
-def test_a_delete_in_the_folder_still_looks_at_the_disk(side_by_side, tmp_path):
-    # (correction 3: every word in the project is looked at - a junction `src` leads out)
-    from tests.test_full_auto_judge_list import link, unlink
-
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    link(side_by_side / "data", outside)
-    try:
-        assert not on_disk(side_by_side, "rm -rf ../old data/x")
-    finally:
-        unlink(side_by_side / "data")
+# --- the disk: a send's folder --------------------------------------------------------------------
 
 
 def test_a_send_of_a_folder_holding_a_secret_or_a_link_is_the_lists(project_dir, tmp_path):
@@ -477,12 +381,10 @@ def test_a_file_a_send_reads_after_an_at_is_looked_at_on_the_disk(project_dir, t
 # --- the gate: a watched Full auto turn ----------------------------------------------------------
 
 NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
-# One line of each class (a send plain and in quotes), and K3's own for its unlocked road.
+# A send, plain and in quotes.
 LINES = {
     "sends": "scp backups/db.sql ops@backup.example.invalid:/srv/backups/",
     "sends in quotes": 'gh pr comment 42 --body "Ready for another look."',
-    "delete_outside": "rm -rf ../old-build",
-    "kill_by_name": 'killall -9 "Google Chrome"',
 }
 
 
@@ -815,11 +717,6 @@ def test_a_fine_on_a_force_push_with_no_record_of_what_was_looked_at_is_a_card()
     assert not push_judge.moved(fine, "rm -rf src")
 
 
-def test_on_disk_reads_a_home_as_the_environment_says(made_up_home):
-    # (the made-up home is the one `~` is, here: nothing of the user's own is looked at)
-    assert Path(os.path.expanduser("~")) == made_up_home
-
-
 def test_a_send_with_web_off_is_the_lists_card_unjudged(measured, wait_run, project_dir):
     line = LINES["sends in quotes"]
     client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
@@ -873,3 +770,24 @@ def test_k3_s_in_folder_delete_of_a_folder_named_like_a_send_is_not_walked(proje
     (project_dir / "deploy" / ".env").write_text("KEY=x", encoding="utf-8")
     assert judged_class("rm -rf deploy") == risk_judge.FOLDER
     assert on_disk(project_dir, "rm -rf deploy")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "rm -rf ../old-build",  # (K1's delete out of the project, its plain shape)
+        "rm -rf /tmp/koloni-csv-check",
+        'killall -9 "Google Chrome"',  # (K1's stop by name in quotes)
+        f"powershell -NoProfile -EncodedCommand {encoded('Get-Date')}",
+    ],
+)
+def test_a_class_left_on_the_list_is_its_card_on_a_measured_model(
+    measured, wait_run, project_dir, line
+):
+    client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid, seconds=30)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == harms(line, False) and asked["judged"] is None
+    assert card_says(client, cid, asked) == harms(line, False)
+    assert judge_asked(judged) == [] and executor.started == []

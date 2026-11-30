@@ -697,8 +697,8 @@ class RiskJudgeMixin:
         "ask me first", keeps the card) is Full auto's judge's to decide - its class, None for
         not: each harm of the line one it takes (`risk_judge.judged_class`: K3's `FOLDER`, or
         since 0.1.11 one of K1's where its reason is the list's own sentence of it, the project's
-        commands run on this machine - not in Docker, where what is out of its folder is
-        another's), where it runs a fact (`known`), in a turn
+        commands run on this machine - not in Docker, whose disk `on_disk` does not see), where
+        it runs a fact (`known`), in a turn
         the user watches at Full auto - not a job while they are away, a To-do task's, a side of a
         comparison, nor a turn of the chat they went away from (`away.gone_from`) -, and what it
         names on the disk where it is written (`risk_judge.on_disk`, under `root`). Ask,
