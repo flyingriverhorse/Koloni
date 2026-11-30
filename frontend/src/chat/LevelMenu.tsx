@@ -185,7 +185,7 @@ export function LevelMenu({
   judge = true,
   onJudge,
   judgeWords = 'off',
-  judgeRisky = 'refuse',
+  judgeRisky = 'ask',
   checks,
   warn,
 }: Props) {

@@ -27,15 +27,16 @@ def test_the_app_has_the_judge_on_until_the_user_turns_it_off(client):
     assert client.get("/api/settings").json()["full_auto_judge"] is False
 
 
-def test_a_risky_command_is_refused_until_the_user_says_ask_me(client):
-    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
-    ask = {"judge_risky": "ask"}
-    assert client.patch("/api/settings", json=ask, headers=NO_ORIGIN).status_code == 403
+def test_a_risky_command_asks_until_the_user_says_refuse_and_go_on(client):
+    # (0.1.11, command gate slice 4: Ask me is the default; Refuse and go on was before)
+    assert client.get("/api/settings").json()["judge_risky"] == "ask"
+    refuse = {"judge_risky": "refuse"}
+    assert client.patch("/api/settings", json=refuse, headers=NO_ORIGIN).status_code == 403
     wrong = {"judge_risky": "run"}
     assert client.patch("/api/settings", json=wrong, headers=OWN).status_code == 422
-    said = client.patch("/api/settings", json=ask, headers=OWN).json()
-    assert said["judge_risky"] == "ask"
-    assert client.get("/api/settings").json()["judge_risky"] == "ask"
+    said = client.patch("/api/settings", json=refuse, headers=OWN).json()
+    assert said["judge_risky"] == "refuse"
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
 
 
 def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):

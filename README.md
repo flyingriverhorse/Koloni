@@ -90,8 +90,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   your feature branch); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
-  project and git work thrown away too - and refuses one it finds risky - the agent goes on another way - or,
-  with **Ask me**, puts it on a card; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
+  project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go
+  on**, refuses it and the agent goes on another way; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.

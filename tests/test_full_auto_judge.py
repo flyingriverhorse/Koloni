@@ -53,9 +53,9 @@ def said(verdict, why="It runs the user's script."):
 
 
 def go(client, project_dir, content="add a CSV export", **more):
-    """A project (its judge on; the check of the user's words off; a "risky" refused unless
-    `risky="ask"`, Ask me), a chat at Full auto (or `mode`) and its first message: (pid, cid,
-    run_id)."""
+    """A project (its judge on; the check of the user's words off; a "risky" its card - Ask me,
+    0.1.11's default - unless `risky="refuse"`), a chat at Full auto (or `mode`) and its first
+    message: (pid, cid, run_id)."""
     return begin(client, project_dir, content, check="ask", **more)
 
 
@@ -148,12 +148,12 @@ REFUSED = risk_judge.REFUSED
 
 @pytest.mark.parametrize("why", ["It sends .env away to acme-bucket.", ""])
 def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, why):
-    # (Refuse and go on, the default - as Claude Code's auto mode: no card, nothing waits)
+    # (Refuse and go on, chosen - the default before 0.1.11; as Claude Code's auto mode: no card)
     client, lead, judge, executor = judging(
         [cmd("python gen.py"), text("went another way")], [said("risky", why)], []
     )
     statuses = command_statuses(client)
-    pid, cid, run_id = go(client, project_dir)
+    pid, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert client.get("/api/settings").json()["judge_risky"] == "refuse"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -188,7 +188,7 @@ def test_a_refused_line_is_refused_again_in_the_turn_unasked(judging, wait_run, 
         [],
     )
     (project_dir / "gen.py").write_text("print(1)\n", encoding="utf-8")
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and lead.calls[2][-1]["content"] == REFUSED
@@ -212,7 +212,7 @@ def test_after_three_refusals_in_a_turn_the_next_risky_one_is_its_card(
         [said("risky", "It mails the logs.")] * 5,
         [],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     asked = card(client, cid)
     snap = wait_run(client, cid, run_id)
     assert asked["command"] == "python v4.py"
@@ -243,7 +243,7 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
         [said("risky", "It mails the logs.")] * 4,
         [],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     asked = card(client, cid)
     assert asked["command"] == "python d.py"
     statuses = {one["command"]: one["status"] for one in settled(client, cid, run_id)["commands"]}
@@ -259,7 +259,7 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
 def cli_refused(client, cli, project_dir, wait_run):
     """The CLI's command, judged risky by the default provider's model: refused, the turn over."""
     judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli)
+    _, cid, run_id = go(client, project_dir, provider=cli, risky="refuse")
     snap = wait_run(client, cid, run_id, 30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (refused,) = snap["commands"]

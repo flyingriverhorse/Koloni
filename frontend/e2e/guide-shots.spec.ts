@@ -209,7 +209,8 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
-    // beside it, and its box for your words (§8), when you're away; disposable deletes under More.)
+    // beside it, and its box for your words (§8), when you're away; what it does with a risky command and disposable
+    // deletes under More.)
     const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()

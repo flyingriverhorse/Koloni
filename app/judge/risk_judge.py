@@ -1,11 +1,11 @@
 """Full auto's judge: a small model asked once whether a command is risky.
 At Full auto, before a command the list does not stop runs, the judge is asked: "fine" runs it
-unasked, "risky" is refused and its agent goes on, or (the project's Ask me, an Away job) it is put
-on a card. This is its pure part: the prompt (`prompt`), the reading of its answer (`verdict`),
-the ordinary lines it is never asked of (`ordinary`), what is risky before it is asked
-(`risky_unasked`), what an agent is told of a refusal (`REFUSED`), and which of the list's own
-cards it decides in a watched turn (`judges`). The gate is
-`app.agent.risk_judge_mixin.RiskJudgeMixin`."""
+unasked, "risky" is put on a card (Ask me, the default since 0.1.11; an Away job parks it), or
+refused and its agent goes on where the user chose Refuse and go on. This is its pure part: the
+prompt (`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
+(`ordinary`), what is risky before it is asked (`risky_unasked`), what an agent is told of a
+refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn (`judges`).
+The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import json
 import os

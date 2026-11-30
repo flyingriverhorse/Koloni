@@ -14,7 +14,7 @@ export const USUAL = {
   also_in: [],
   read_in: [],
   full_auto_judge: true,
-  judge_risky: 'refuse',
+  judge_risky: 'ask',
   judge_words: false,
   when_away: 'lead',
   away_minutes: 5,

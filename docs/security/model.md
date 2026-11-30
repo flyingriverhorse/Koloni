@@ -18,8 +18,9 @@ way, and where that ends.
   also asks a small model about each command that list does not stop - since 0.1.10 a delete in the
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
-  its origin (never `main`, `master` or origin's default branch, never forced) - and refuses one
-  it finds risky, or puts it on a card. It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
+  its origin (never `main`, `master` or origin's default branch, never forced) - and puts one it
+  finds risky on a card (since 0.1.11 the default), or refuses it where you chose **Refuse and go on**.
+  It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
@@ -366,8 +367,8 @@ What is not framed:
   names first, and again before it runs (a link or a junction there keeps the card), not inside a
   folder it deletes; the line is one such harm (a `cd` elsewhere, a second command or harm, keeps the
   card), and git's only where the project is its repository's top folder. With the judge off, no model to answer, at Ask or Auto-edit, in a To-do task's
-  turn or a job while you're away those are the list's cards as before. It refuses only on its own
-  "risky" - an error, a slow answer, an unreadable one, no model to ask or one it
+  turn or a job while you're away those are the list's cards as before. Its own "risky" is a card
+  (Ask me, the default since 0.1.11) or, where you chose Refuse and go on, a refusal - an error, a slow answer, an unreadable one, no model to ask or one it
   may not ask now (no room, the turn's token limit) is a card, never a run nor a refusal (it fails
   closed); a refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20

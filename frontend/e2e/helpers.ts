@@ -142,8 +142,8 @@ const APP_DEFAULTS = {
   // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
   // those chats; its own turns it on.)
   full_auto_judge: false,
-  // (as the app starts: 109 and 35 change them)
-  judge_risky: 'refuse',
+  // (as the app starts - Ask me since 0.1.11: 109 and 35 change them)
+  judge_risky: 'ask',
   hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)

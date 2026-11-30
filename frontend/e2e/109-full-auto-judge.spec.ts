@@ -1,8 +1,8 @@
 // Full auto's judge (0.1.9) in the browser: the Judge model chosen in Settings › When you’re asked, the app's switch
 // turned on in the level menu - a command the list does not stop is first sent to the stand-in judge, which finds one
-// with JUDGE-RISKY risky: as a project comes it is refused with no card, its row and Decided for you say why, and the
-// agent goes on; with Ask me chosen in Settings › When you’re asked it waits on a card that says so, with no
-// Always run and the box to keep its line. With the switch turned off, the same command runs with no card. Nothing
+// with JUDGE-RISKY risky: with Refuse and go on chosen it is refused with no card, its row and Decided for you say why,
+// and the agent goes on; with Ask me - the default since 0.1.11 - chosen again under Settings › When you’re asked ›
+// More it waits on a card that says so, with no Always run and the box to keep its line. With the switch turned off, the same command runs with no card. Nothing
 // leaves the machine: the fake model is the judge.
 import { mkdirSync } from 'node:fs'
 import os from 'node:os'
@@ -37,7 +37,7 @@ test.afterEach(async ({ page, request }) => {
   expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
   const models = local.models
   expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models } })).ok()).toBe(true)
-  await setProject(page, { full_auto_judge: false, judge_risky: 'refuse' })
+  await setProject(page, { full_auto_judge: false, judge_risky: 'ask' })
 })
 
 /** The level menu's switch for Full auto's judge, clicked; the app's setting then (every project's), as the server has it. */
@@ -51,7 +51,7 @@ async function flipJudge(page: Page, pid: string, now: boolean) {
   await page.keyboard.press('Escape')
 }
 
-test('a command the judge finds risky is refused and the agent goes on; with Ask me it waits on its card; with the switch off, it runs with no card', async ({
+test('a command the judge finds risky is refused and the agent goes on where Refuse and go on is chosen; with Ask me it waits on its card; with the switch off, it runs with no card', async ({
   page,
   request,
 }) => {
@@ -59,6 +59,8 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await openFreshConversation(page)
   const pid = await e2eProject(page)
   const chat = page.getByRole('region', { name: 'Chat' })
+  // (Ask me is the default since 0.1.11: Refuse and go on chosen for the first command - its choice in the page, below)
+  await setProject(page, { judge_risky: 'refuse' })
 
   // Settings › When you’re asked: the Judge model, beside the judge (0.1.11), kept as it is chosen.
   const app = await appSettings(page, 'When you’re asked')
@@ -88,7 +90,7 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await page.keyboard.press('Escape')
   await flipJudge(page, pid, true)
-  // Refuse and go on, as a project comes: no card - the row says refused, with the judge's sentence, and the agent goes
+  // Refuse and go on, as chosen: no card - the row says refused, with the judge's sentence, and the agent goes
   // on; Ready for you's Decided for you, from the chat's line, lists it - not seen until OK.
   const refused = "KOLONİ's judge refused: The stand-in judge was told it is risky."
   await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)
@@ -145,9 +147,14 @@ test('a command the judge finds risky is refused and the agent goes on; with Ask
   await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
   await rail(page, 'Canvas').click()
 
-  // Ask me, chosen in Settings › When you’re asked: its card.
+  // Ask me, chosen in Settings › When you’re asked › More (0.1.11): its card.
   const settings = await appSettings(page, 'When you’re asked')
-  await settings.getByLabel('When the judge finds a command risky').selectOption('ask')
+  const risky = settings.getByLabel('When the judge finds a command risky')
+  const folded = settings.getByRole('button', { name: /^More ·/ })
+  await expect(folded).toHaveAccessibleName(/^More · 5 settings, \d+ yours: a command the judge finds risky is refused/)
+  if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
+  await expect(risky).toHaveValue('refuse')
+  await risky.selectOption('ask')
   await saveSettings(page, 'When you’re asked')
   await expect.poll(async () => (await (await request.get('/api/settings')).json()).judge_risky).toBe('ask')
   await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)

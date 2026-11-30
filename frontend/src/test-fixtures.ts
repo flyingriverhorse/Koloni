@@ -30,7 +30,7 @@ export const appSettings: AppSettings = {
   full_auto_check: 'ask',
   full_auto_judge: true,
   judge_words: false,
-  judge_risky: 'refuse',
+  judge_risky: 'ask',
   when_away: 'lead',
   away_minutes: 5,
   spawn_approval: 'auto',
