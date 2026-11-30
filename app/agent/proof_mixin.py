@@ -998,8 +998,8 @@ class ProofMixin:
                 if now_left < 1:
                     taken.append(False)
                     raise ToolError(SLOT_BUSY)
-                args["timeout_seconds"] = given["seconds"] = now_left
-                self._timeout_on_record(call_id, now_left)
+                given["seconds"] = args["timeout_seconds"] = self._own_limit(ctx, now_left)
+                self._timeout_on_record(call_id, given["seconds"])
             return ws
 
         copy = self._copies.get(self._works_in(ctx) or "")
@@ -1215,6 +1215,12 @@ class ProofMixin:
         else:
             shutil.rmtree(place, ignore_errors=True)
         return {"put_back": done, "refused": refused}
+
+    def _own_limit(self: "AgentRunner", ctx: Ctx, seconds: int) -> int:
+        """A run of KOLONİ's own given `seconds` (a check's wait), held to the app's Longest command
+        where one is set - 0.1.11: a set one may be under such a wait - so that never more is asked
+        than a command may take (`plan_command` would refuse it)."""
+        return min(seconds, self.commands.longest(ctx.cid) or seconds)
 
     def _limit_of(self: "AgentRunner", ctx: Ctx, call_id: str, wait: int | None) -> int | None:
         """The longest a run of KOLONİ's tests could take (`proof.tests_row`'s `longest`): with no

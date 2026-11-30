@@ -109,3 +109,18 @@ def test_kolonis_own_test_run_is_given_the_apps_longest(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (ran,) = snap["commands"]
     assert ran["status"] == "running" and ran["timeout_seconds"] == seconds
+
+
+def test_kolonis_own_wait_is_held_to_a_set_limit_never_refused_for_it():
+    """A check's own wait (2 minutes for a style tool, what is left of a watched turn's) asked of
+    a command where the user set a shorter Longest command: the limit, not a refusal."""
+    from types import SimpleNamespace
+
+    from app.agent.proof_mixin import ProofMixin
+
+    runner = SimpleNamespace(commands=SimpleNamespace(longest=lambda _cid: 60))
+    ctx = SimpleNamespace(cid="c1")
+    assert ProofMixin._own_limit(runner, ctx, 120) == 60
+    assert ProofMixin._own_limit(runner, ctx, 30) == 30
+    runner.commands.longest = lambda _cid: None  # (no limit: its own wait stands)
+    assert ProofMixin._own_limit(runner, ctx, 120) == 120
