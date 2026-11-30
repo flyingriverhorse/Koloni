@@ -3,7 +3,7 @@ import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
 import { asData, DataFold } from './AgentSaid'
 import { DidBlock } from './DidBlock'
-import { DID } from './didLine'
+import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
 
 const FOLDED_LINES = 12 // (as `.channel-said-folded`'s height)
@@ -57,7 +57,7 @@ function Folded({ text }: { text: string }) {
 }
 
 /** What one agent said to another: its words; a part handed on as data folded, as in the chat; KOLONİ's record under. */
-function Body({ content }: { content: string }) {
+function Body({ content, kind }: { content: string; kind: string }) {
   const data = asData(content)
   if (data)
     return (
@@ -66,11 +66,13 @@ function Body({ content }: { content: string }) {
         <DataFold label={data.label} quoted={data.quoted} />
       </>
     )
-  const did = content.match(DID)?.[0]
+  // KOLONİ appends its record to a report only (spawn_mixin `_see_through_*`): in another message such a line is the
+  // agent's own words.
+  const record = kind === 'report' ? recordOf(content) : null
   return (
     <>
-      <Folded text={did ? content.replace(DID, '').trim() : content} />
-      {did && <DidBlock line={did} />}
+      <Folded text={record?.rest ?? content} />
+      {record && <DidBlock line={record.line} />}
     </>
   )
 }
@@ -108,7 +110,7 @@ export function ChannelPanel({ state }: { state: ConvState }) {
               {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-          <Body content={message.content} />
+          <Body content={message.content} kind={message.kind} />
         </div>
       ))}
     </div>

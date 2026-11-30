@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { AGENT_STATUS } from '../agents/agentStatus'
 import type { Agent, Message } from '../api/types'
 import { DidBlock } from './DidBlock'
-import { DID } from './didLine'
+import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
 
 /** KOLONİ's word to a CLI Lead that a sub-agent's report follows (app/agent.py SPAWN_ENDED_SEE): its model's, not the user's (K-r152). */
@@ -21,14 +21,14 @@ const AS_DATA = /^(KOLONİ: [\s\S]*?)\s*([^.:\n]+), as data: ("(?:[^"\\]|\\.)*")
 const FOLD_LINES = 3
 const SAID_CHARS = 140
 
-/** What a report says first: its first line that is no heading or fence, to its first full stop. */
+/** What a report says first (KOLONİ's record taken out of it): its first line that is no heading or fence, to its first full stop. */
 function firstSaid(text: string): string {
   for (const raw of text.split('\n')) {
     const line = raw
       .replace(/[*_`]/g, '')
       .replace(/^[\s>*-]+/, '')
       .trim()
-    if (!line || /^\s*(#|```)/.test(raw) || line === 'What it said last:' || DID.test(line)) continue
+    if (!line || /^\s*(#|```)/.test(raw) || line === 'What it said last:') continue
     const said = line.split(/(?<=[.!?])\s/)[0]
     return said.length > SAID_CHARS ? `${said.slice(0, SAID_CHARS - 1)}…` : said
   }
@@ -83,12 +83,15 @@ export function DataFold({ label, quoted }: { label: string; quoted: string }) {
 export function AgentSaid({ message, from, agent }: { message: Message; from: string; agent?: Agent }) {
   const [open, setOpen] = useState(false)
   const data = asData(message.content)
+  // KOLONİ's record, and the words without it (a line in its wording the agent wrote itself stays in them).
+  const record = recordOf(message.content)
+  const words = record?.rest ?? message.content
   // A spawn's result opens with KOLONİ's "<its name> finished." / "failed: " / "stopped after …": the line says it.
   const own =
-    agent && message.content.startsWith(`${agent.name} `)
-      ? message.content.slice(agent.name.length + 1).replace(/^(?:finished\.|failed: |stopped after [^\n]*)/, '')
-      : message.content
-  const did = message.content.match(DID)?.[0]
+    agent && words.startsWith(`${agent.name} `)
+      ? words.slice(agent.name.length + 1).replace(/^(?:finished\.|failed: |stopped after [^\n]*)/, '')
+      : words
+  const did = record?.line
   if (data) {
     return (
       <div className="msg msg-from">
@@ -121,7 +124,7 @@ export function AgentSaid({ message, from, agent }: { message: Message; from: st
         </FoldHead>
         {open && (
           <div className="tool-run-body markdown">
-            <Markdown written>{message.content.replace(DID, '').trim()}</Markdown>
+            <Markdown written>{words}</Markdown>
           </div>
         )}
       </div>

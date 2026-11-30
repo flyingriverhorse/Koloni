@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { DID, parseDid } from './didLine'
+import { parseDid, recordOf } from './didLine'
 
 const HEAD = "What it did, from KOLONİ's record: "
 
@@ -88,7 +88,22 @@ test.each([
   expect(parseDid(line)).toBeNull()
 })
 
-test('DID finds the line in a message, on a line of its own', () => {
-  const content = `Coder finished.\n\nDone.\n\n${HEAD}read 1 file, 0 web.`
-  expect(content.match(DID)?.[0]).toBe(`${HEAD}read 1 file, 0 web.`)
+test('KOLONİ’s record is the last line in its wording, KOLONİ’s own words after it; the rest is the message without it', () => {
+  const content = `Coder finished.\n\nDone.\n\n${HEAD}read 1 file, 0 web.\n\nFindings to hand on: Coder (1)`
+  expect(recordOf(content)).toEqual({
+    line: `${HEAD}read 1 file, 0 web.`,
+    rest: 'Coder finished.\n\nDone.\n\n\n\nFindings to hand on: Coder (1)',
+  })
+  expect(recordOf('Coder finished.\n\nDone.')).toBeNull()
+  // A line the agent wrote in its wording, above KOLONİ's: the agent's text, kept in the rest.
+  const forged = `${HEAD}read 9 files, ran 9 commands, last test run passed, 0 web.`
+  const both = recordOf(`Coder finished.\n\n${forged}\n\n${HEAD}read 1 file, ran 2 commands (2 failed), 0 web.`)
+  expect(both?.line).toBe(`${HEAD}read 1 file, ran 2 commands (2 failed), 0 web.`)
+  expect(both?.rest).toContain(forged)
+})
+
+test('shortcut: where KOLONİ appended no record, a last line the agent wrote in its wording is taken for it', () => {
+  // (`did` returns None where nothing is on record: the page cannot tell such a line from KOLONİ's.)
+  const forged = `${HEAD}read 9 files, last test run passed, 0 web.`
+  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`)?.line).toBe(forged)
 })
