@@ -13,6 +13,7 @@ from app.llm import catalog
 from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers
+from tests.keyed import NO_ORIGIN
 from tests.test_copilot_agent import HEADLESS
 from tests.test_copilot_signin import plan, run_once
 
@@ -89,7 +90,7 @@ def test_the_routing_survives_other_saves_and_goes_with_a_server_of_ones_own(cli
 def test_a_routing_is_set_only_from_the_apps_page(client):
     body = made(client, models=[{"name": "auto"}]).json()
     url = f"/api/providers/{body['id']}"
-    assert client.patch(url, json={"models": [AUTO]}).status_code == 403
+    assert client.patch(url, json={"models": [AUTO]}, headers=NO_ORIGIN).status_code == 403
     assert client.patch(url, headers=ORIGIN, json={"models": [AUTO]}).status_code == 200
 
 

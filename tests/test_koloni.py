@@ -16,6 +16,7 @@ from app.db.models import Project
 from app.shell import commands
 from app.workspace import koloni
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import start, start_in_mode, text
@@ -69,9 +70,13 @@ def test_opening_a_folder_writes_nothing_and_the_page_writes_only_what_it_change
 def test_a_request_that_is_not_the_pages_own_writes_no_file_of_the_folder(client, project_dir):
     pid = opened(client, project_dir)["id"]
     patched = client.patch(
-        f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "python:3.12"}
+        f"/api/projects/{pid}",
+        json={"exec_location": "docker", "docker_image": "python:3.12"},
+        headers=NO_ORIGIN,
     )
-    assert patched.status_code == 200 and patched.json()["exec_location"] == "docker"
+    # (0.1.11: nor changes the project - where its commands run is the user's to say.)
+    assert patched.status_code == 403
+    assert client.get(f"/api/projects/{pid}").json()["exec_location"] != "docker"
     assert not (project_dir / ".koloni").exists()
 
 

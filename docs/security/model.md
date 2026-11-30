@@ -34,6 +34,35 @@ Requests must also come to `127.0.0.1` or `localhost`.
 The key does not stop a program that deliberately goes after it as your own user (for example, by reading
 your browser's files). See [Install](../getting-started/install.md).
 
+### What a request from elsewhere may still do
+
+The page says where each of its requests comes from (its `Origin`); a command an agent runs against
+KOLONİ's address with the page key does not. Such a request is never taken for you. It may read, and it
+may still do only this - nothing that lets an agent do more:
+
+| It may | Where |
+| --- | --- |
+| Start a new chat (it starts at **Ask before changes**) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
+| Send a message into a chat at **Ask before changes** - never as yours | `POST /api/conversations/{id}/messages` |
+| Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
+| Rename a topic | `PATCH /api/topics/{id}` |
+| Stop a turn, end a discussion, take a file off the next message | `POST /api/runs/{id}/cancel`, `POST /api/discussions/{id}/end`, `DELETE /api/attachments/{id}` |
+| Try a provider, list its models, or read its plan's limits, as you set it up (it may start the program you chose) | `POST /api/providers/{id}/test`, `GET /api/providers/{id}/availability`, `GET /api/providers/{id}/models`, `GET /api/providers/{id}/limits` |
+| Read a project's map again | `POST /api/projects/{id}/map/refresh` |
+| Send Claude Code's status line its reading (with a key of its own) | `POST /api/limits/claude-session` |
+
+Everything else that changes something needs the app's own page (403 otherwise): a card's answer, a chat's
+level raised, its model or provider, a file for the next message, a provider added or changed (the
+program KOLONİ starts, the server its agents' words and its key go to), a role (its instructions, tools,
+model), a project opened or its settings (where its commands run, Docker or this machine), the app's
+settings, teams and categories.
+
+A chat at Auto-edit files or Full auto refuses a message from elsewhere, so such a turn runs only as Ask
+before changes allows. While such a message waits in the queue or its turn is at work - or while a plan
+it wrote waits for you, or that plan's work runs once you approve it - the chat's level cannot be raised
+(409): stop it, turn the plan down, or let it end, first. (Not a wall either: a program on your machine
+can say it comes from the page.)
+
 ## Cards and rules
 
 [Permission levels](../use/permissions.md) lists what asks at each level. A rule you make with **Always

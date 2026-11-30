@@ -34,7 +34,9 @@ def _attachment(session: Session, attachment_id: str) -> Attachment:
     "/conversations/{conversation_id}/attachments",
     response_model=AttachmentOut,
     status_code=201,
-    dependencies=[Depends(require_origin)],  # as a message is sent
+    # Only from the app's own page, at every level: the page sends each file waiting in the box
+    # with the user's own next message - maybe after the chat was raised (0.1.11).
+    dependencies=[Depends(require_own_origin)],
 )
 async def add_attachment(
     conversation_id: str,
@@ -46,7 +48,8 @@ async def add_attachment(
 ):
     """One file for the conversation's next message, or a frame the page took of a video
     of it: kept, and said what it is - by its bytes, not its name. With `size`: a video
-    larger than a file may be, by its first bytes - it goes as its frames alone."""
+    larger than a file may be, by its first bytes - it goes as its frames alone. Only from
+    the app's own page."""
     shown = _room_for(session, conversation_id, name, frame_of)
     most = attachments.MAX_HEAD if size else attachments.MAX_BYTES
     data = bytearray()

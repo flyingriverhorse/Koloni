@@ -31,6 +31,7 @@ from app.agent.questions_mixin import (
     USER_AGAIN,
 )
 from app.db.models import AwayRun, Command, OwnRequest, ToolCall
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app, on_local  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
@@ -160,9 +161,9 @@ def test_the_lead_steps_in_at_once_while_the_folders_night_runs(make_client, wai
         session.add(AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running"))
         session.commit()
     # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}).json()[
-        "run"
-    ]["id"]
+    run_id = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=NO_ORIGIN
+    ).json()["run"]["id"]
     wait_status(client, cid, "waiting_approval")
     (timer,) = lead_timers(clock, 0.0)
     fire(client, timer)

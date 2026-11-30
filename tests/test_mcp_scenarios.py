@@ -23,6 +23,7 @@ from app.db import models
 if not hasattr(models, "McpServer"):  # written before the code: skipped until it exists
     pytest.skip("slice 28b is not built yet", allow_module_level=True)
 
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_host_executor import alive  # noqa: E402
@@ -225,7 +226,7 @@ def test_only_a_role_given_the_server_is_offered_its_tools(
     assert client.patch(lead_role, json={"mcp": ["no-such-server"]}).status_code == 422
     # giving a role a server is the user's alone: not a command an agent runs against the API
     del client.headers["Origin"]
-    assert client.patch(lead_role, json={"mcp": ["fake"]}).status_code == 403
+    assert client.patch(lead_role, json={"mcp": ["fake"]}, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
     assert (
         client.patch(

@@ -3,6 +3,7 @@ model switched off is never an agent's pick; the user can still pick it by hand.
 
 from app.llm.providers import list_providers
 from app.teams.team import guide
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
@@ -186,12 +187,15 @@ def test_what_agents_may_pick_is_changed_only_from_the_apps_own_page(team):  # n
     client, _default, _fast = team([], [])
     _local, fast = both_strongest(team, client)
     del client.headers["Origin"]
-    for body in ({"models": [{"name": "quick", "agents": False}]}, {"for_agents": False}):
-        assert client.patch(f"/api/providers/{fast}", json=body).status_code == 403
-    assert (
-        client.patch(f"/api/providers/{fast}", json={"note": "Fine from anywhere."}).status_code
-        == 200
-    )
+    # (0.1.11: a provider's every field - its note too.)
+    for body in (
+        {"models": [{"name": "quick", "agents": False}]},
+        {"for_agents": False},
+        {"note": "Fine from anywhere."},
+    ):
+        assert (
+            client.patch(f"/api/providers/{fast}", json=body, headers=NO_ORIGIN).status_code == 403
+        )
     assert models(client, fast)["for_agents"] is True
 
 

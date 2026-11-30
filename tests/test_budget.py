@@ -11,6 +11,7 @@ from sqlalchemy import select
 import app.toolbox.web
 from app.api.usage import month_start
 from app.db.models import Agent, Message, OwnRequest, Run
+from tests.keyed import NO_ORIGIN
 from tests.test_budget_scenarios import PRICE, budget
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began, turn
@@ -66,11 +67,16 @@ def test_a_turn_of_last_month_is_not_counted(make_client, wait_run, project_dir)
 
 def test_going_on_over_the_budget_is_the_users_word(make_client, wait_run, project_dir):
     client, _pid, cid, _run = over(make_client, wait_run, project_dir, [text("b", 1, 1)])
+    # (At Ask: above it a message from no page is refused before the budget is looked at, 0.1.11.)
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
+    assert lowered.status_code == 200, lowered.text
     del client.headers["Origin"]
     going = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "more", "over_budget": True}
+        f"/api/conversations/{cid}/messages",
+        json={"content": "more", "over_budget": True},
+        headers=NO_ORIGIN,
     )
-    assert going.status_code == 403
+    assert (going.status_code, going.json()["detail"]) == (403, "origin not allowed")
 
 
 def test_the_desktop_is_told_once_a_month_at_80_percent(
