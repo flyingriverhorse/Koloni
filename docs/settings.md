@@ -131,9 +131,9 @@ the message box itself ([Chat and canvas](use/chat-and-canvas.md)).
 
 ## How agents work
 
-"Every chat follows these, the ones made before too." Its sentence: who changes the files, the language agents answer
-in, the Scout's follow-up tasks, and what a new chat starts with. The teams and folders a new chat in a project starts
-with are on its [Project page](use/project-page.md#new-chats-here-start-with).
+"Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: who changes
+the files, the language agents answer in, the Scout's follow-up tasks, and what a new chat starts with. The teams and
+folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
@@ -143,8 +143,9 @@ with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 ### A new chat starts with
 
-What every chat you start begins with (0.1.11). A chat then keeps its own: change it under the message box
-([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs; changing a
+What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
+before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
+change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs; changing a
 row here changes no chat that is already there. Until you change them, a new chat starts as it always did.
 
 | Setting | What it does |

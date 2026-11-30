@@ -185,6 +185,10 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
   const view = (
     <>
       <h3 id={id}>A new chat starts with</h3>
+      <p className="choice-note">
+        Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those
+        under its message box.
+      </p>
       <div role="group" aria-labelledby={id} className="set-sub">
         <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
         <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>

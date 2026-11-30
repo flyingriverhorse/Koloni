@@ -85,7 +85,9 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       <Said title="How agents work">
         {agentsSaid(now)} {start.said}
       </Said>
-      <p className="choice-note">Every chat follows these, the ones made before too.</p>
+      <p className="choice-note">
+        Every chat follows these, the ones made before too - except A new chat starts with, below.
+      </p>
       <Row
         label="Who changes the files"
         htmlFor="lead-work"

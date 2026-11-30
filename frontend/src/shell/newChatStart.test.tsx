@@ -57,6 +57,12 @@ test('A new chat starts with: as a new KOLONİ has it - Ask before changes, no P
   expect(within(group()).getByRole('checkbox', { name: /^Orchestrator model: automatic/ })).not.toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(document.querySelector('.set-said')!.textContent).toContain('A new chat starts at Ask before changes.')
+  // (unlike the rows over it, which every chat follows: only the chats started from now on)
+  expect(
+    screen.getByText(
+      'Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those under its message box.',
+    ),
+  ).toBeVisible()
 })
 
 test('each of the four is sent when changed, the model as its provider and name; the Models page’s first sends both null', async () => {
