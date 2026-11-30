@@ -415,11 +415,15 @@ test('R1: two recipe frames - KOLONİ checks once at the end: one box, each fram
 })
 
 test('layout: the box is the frame’s last part - right of its last step, inside it, clear of its edges and of every other node', () => {
-  for (const state of [looksAndFixes(), ownLoop(), testsOnly()]) {
+  // (And the plain node of six lines: as tall as they are, the frame round all of it - 30 Nov, it was laid out as two.)
+  const long = ownLoop()
+  long.messages.find(m => m.role === 'checked')!.checked!.push(...[1, 2, 3, 4].map(n => row('note', `note ${n}`)))
+  for (const state of [looksAndFixes(), ownLoop(), testsOnly(), long]) {
     const graph = graphOf(state)
     const { positions, sizes } = layoutGraph(graph.nodes, graph.edges)
     const rect = (id: string) => ({ ...positions[id], ...(sizes[id] ?? { width: NODE_W, height: NODE_H }) })
     const [box, frame] = [rect('checks:r'), rect(frameIn(graph).id)]
+    if (state === long) expect([dataIn(graph).lines.length, box.height]).toEqual([6, 163])
     const steps = graph.nodes.filter(n => n.team === frameIn(graph).id && n.kind !== 'checks').map(n => rect(n.id))
     expect(box.x).toBe(Math.max(...steps.map(one => one.x + one.width)) + COL_GAP)
     expect(

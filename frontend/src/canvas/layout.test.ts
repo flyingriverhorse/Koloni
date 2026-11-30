@@ -536,6 +536,40 @@ test('the Scout stands under all of its turn, in its Lead’s column, and the ne
   expect(pos['request:b']).toEqual({ x: 0, y: 3 * row })
 })
 
+/** The Checks node of lines as the browser draws it (canvas.css): head 30, body padding 2 × 6, a line 11.5 px × 1.45, gap 4. */
+const drawnH = (rows: number) => Math.max(NODE_H, 30 + 12 + rows * 11.5 * 1.45 + (rows - 1) * 4)
+
+// 30 Nov (the user's picture): a turn's Checks with four lines was laid out as a node of two, and covered the Scout under it.
+test.each([
+  [1, false],
+  [2, false],
+  [4, false],
+  [4, true],
+  [6, false],
+])(
+  'the Checks node of %i lines (running: %s) takes its room: the Scout and the next turn stand under it',
+  (n, live) => {
+    const lines = Array.from({ length: n }, (_, i) => ({ state: 'passed', text: `check ${i}` }))
+    const running = live ? { command: 'python -m pytest', since: null } : null
+    const checks = node('checks:a', 'checks', 'a', undefined, { runId: 'a', leadId: 'a', running, lines, rounds: 0 })
+    const placed = rects([
+      node('request:a', 'request', 'a'),
+      agentNode('a'),
+      checks,
+      node('po:a', 'po', 'a'),
+      node('request:b', 'request', 'b'),
+    ])
+    const [box, po, next] = [placed.get('checks:a')!, placed.get('po:a')!, placed.get('request:b')!]
+    const row = NODE_H + ROW_GAP
+    expect(box).toMatchObject({ x: FIRST, y: row })
+    expect(box.h).toBeGreaterThanOrEqual(drawnH(n + (live ? 1 : 0)))
+    expect(po.y).toBeGreaterThanOrEqual(box.y + box.h + ROW_GAP)
+    expect(next.y).toBeGreaterThanOrEqual(po.y + row)
+    // (One or two lines: a node's height, as before - nothing of an ordinary turn moves.)
+    if (n <= 2 && !live) expect([po.y, next.y]).toEqual([2 * row, 3 * row])
+  },
+)
+
 test('21 Nov: a compare turn’s second Everyone card stands beside its own Orchestrator, as the first does', () => {
   // (Its card keeps its own run's id: it was laid out as an agent's card, one column further right on a long line.)
   const state = convState({
