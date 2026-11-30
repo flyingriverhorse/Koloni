@@ -47,8 +47,9 @@ unread and how many things wait for you.
 - **New topic** starts a new topic with the next message: the Orchestrator is then sent that topic's turns
   only, and the earlier ones by name. See [Topics](../memory.md#topics).
 - The message box is one box. Its top line says what the chat does now: "Orchestrator is ready" with the
-  model (choose the model there; on GitHub Copilot's `auto` or `fusion` it names the model Copilot picked
-  last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
+  model (choose the model there - for this chat only; a new chat starts on the model of Settings › How agents work ›
+  [A new chat starts with](../settings.md#a-new-chat-starts-with); on GitHub Copilot's `auto` or `fusion` it names the
+  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
   model, which opens the Away panel ([Work while you're away](../automation/overnight.md)); while you are away it

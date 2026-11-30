@@ -65,7 +65,9 @@ What KOLONİ checks after a change stays in Settings ›
 
 ## New chats here start with
 
-"A new chat of this project starts with these; each chat then sets its own."
+"A new chat of this project starts with these; each chat then sets its own." Its permission level, **Plan first**
+and model are Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with)'s, in every project.
 
 | Setting | What it does |
 |---|---|

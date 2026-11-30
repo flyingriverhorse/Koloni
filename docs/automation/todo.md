@@ -234,7 +234,9 @@ your ticks as they stand when you press it: a task done meanwhile, one waiting i
 a proposal, one the Orchestrator added for you that waits for your **OK**, a night's job or a task of
 another project is refused, and so is a story's task while another task of that story waits or works in
 another chat ("do the story there") - then nothing is queued. Over KOLONİ's monthly budget nothing
-is queued either.
+is queued either. **A new chat** starts at Ask before changes, whatever Settings say - KOLONİ opened it, not you; its
+Plan first, model and Orchestrator model: automatic are those of Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with). A task's own turn is never a plan turn.
 
 ![A new chat running a story's tasks: each task's message "From To-do · task 2 / 3" with its title and the brief folded under, the Orchestrator's answer, and a "Done?" card with Yes, done and Not yet](../images/todo-in-chat.png)
 

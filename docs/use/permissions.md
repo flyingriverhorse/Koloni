@@ -6,7 +6,10 @@ lists the levels, each with a line on what it does - Ask before changes: "Each f
 for your card"; Auto-edit files: "Writes files at once (revertible); commands still ask"; Full auto: "Changes
 and commands run; only harmful or risky actions ask" - **Plan first**, and in a project's chat **Test and
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
-level says "· no checks"). Each chat has its own level.
+level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
+work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Ask before changes unless you change it;
+one KOLONİ opens itself (To-do's **Do in chat**), or one asked for by a request that does not come from KOLONİ's own
+page, starts at Ask before changes. Changing a chat's level changes only that chat.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
@@ -24,7 +27,7 @@ says it in a line of its own.
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
 
-[![Permission and approval flow: what asks at each level, the card, Always run rules, the harm check and who may answer a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![Permission and approval flow: what asks at each level, the card, Always run rules, the harm check, who may answer a card and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
 *The levels at a glance; the table below has every case.*
 

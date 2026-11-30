@@ -2,9 +2,10 @@
 
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
 chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level, **Plan first** and model, under
-the message box, and its own teams, folders, page scripts and what runs without asking, in its sheet. What truly
-belongs to one project - where its commands run, its map, tests and git, what a new chat in it starts with, the steps
-Continue gives - is on its own [Project page](use/project-page.md), which opens in the same frame.
+the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own teams,
+folders, page scripts and what runs without asking, in its sheet. What truly belongs to one project - where its
+commands run, its map, tests and git, the teams and folders a new chat in it starts with, the steps Continue gives - is
+on its own [Project page](use/project-page.md), which opens in the same frame.
 
 ## Opening Settings
 
@@ -346,7 +347,8 @@ cannot be changed here.
 ### New chats start with
 
 The teams and the other folders a new chat in a project starts with: the Project page's
-[New chats here start with](use/project-page.md#new-chats-here-start-with).
+[New chats here start with](use/project-page.md#new-chats-here-start-with). Its level, Plan first and model:
+[A new chat starts with](#a-new-chat-starts-with).
 
 ### Delete project
 
