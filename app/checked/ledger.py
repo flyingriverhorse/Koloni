@@ -1,8 +1,8 @@
-"""K-gecmis-zengin: what an earlier turn did, made by KOLONİ from its record - files changed,
-files read, commands and how they ended, the last tests - for every agent that reads that
-turn again (`AgentRunner._history`); and the one line a tool result is cut down to when the
-history is over its budget (`gist`). No model writes either, and neither changes once its
-turn is over: a prompt cache keeps what stands before it."""
+"""What an earlier turn did, made by KOLONİ from its record: files changed, files read, commands and
+how they ended, the last tests.
+Every agent that reads that turn again gets it (`AgentRunner._history`); `gist` gives the one line a
+tool result is cut down to when the history is over its budget. No model writes either, and neither
+changes once its turn is over: a prompt cache keeps what stands before it."""
 
 import ast
 import json
@@ -62,25 +62,31 @@ def tail(output: str, chars: int = 4000) -> str:
 
 
 def _short(text: object) -> str:
+    """`text` on one line, its backticks made quotes, cut to SHORT characters with an ellipsis."""
     said = " ".join(str(text or "").replace("`", "'").split())
     return said if len(said) <= SHORT else said[: SHORT - 1] + "…"
 
 
 def _quoted(text: object) -> str:
+    """`_short`'s text as a JSON string."""
     return json.dumps(_short(text), ensure_ascii=False)
 
 
 def _listed(items: list[str]) -> str:
+    """The first MOST of `items`, joined with commas, then ", +N more" for the rest."""
     more = f", +{len(items) - MOST} more" if len(items) > MOST else ""
     return ", ".join(items[:MOST]) + more
 
 
 def _exit(command: Command) -> str:
     # (Claude Code reports an exit code only of a command that failed: none is not known.)
+    """A command's exit in words: "exit N", or "no exit code reported" where the record has none."""
     return "no exit code reported" if command.exit_code is None else f"exit {command.exit_code}"
 
 
 def _ended(command: Command) -> str:
+    """How a command ended: "server" for one kept running, its exit for one that exited, else its
+    status in words ("timed out")."""
     if command.keep_running:
         return "server"  # (still running, or stopped since: either way not a result that stays)
     if command.status == "exited":
@@ -89,6 +95,8 @@ def _ended(command: Command) -> str:
 
 
 def _sum_of(output: str) -> str:
+    """The last summary line (`SUMS_UP`) of a run's output, quoted after a comma; "" where there is
+    none."""
     lines = [line.strip(" =-") for line in tail(output).splitlines() if SUMS_UP.search(line)]
     return f", {_quoted(lines[-1])}" if lines else ""
 
@@ -318,9 +326,9 @@ _NOWHERE = frozenset({"/dev/null", "nul", "$null", "nul:"})
 
 
 def written_to(line: str) -> list[str]:
-    """CL-329 G: the files a line's redirections write (`cat a > b`, `> f`, `>> log`, `&> all`) -
-    not another stream (`2>&1`, `>&2`) nor nowhere (`/dev/null`, `NUL`, `$null`). Read off the
-    line as `_split` reads it, which drops them from the parts."""
+    """The files a line's redirections write (`cat a > b`, `> f`, `>> log`, `&> all`); not another
+    stream (`2>&1`, `>&2`) nor nowhere (`/dev/null`, `NUL`, `$null`). Read off the line as `_split`
+    reads it, which drops them from the parts."""
     words, found = _lexed(line), []
     for at, word in enumerate(words):
         if not _REDIRECT.fullmatch(word) or ">" not in word or at + 1 >= len(words):
@@ -462,6 +470,9 @@ _ADDOPTS = re.compile(r"ADDOPTS\s*=", re.IGNORECASE)  # (`PYTEST_ADDOPTS=-k x`, 
 
 
 def _test_of(command: str) -> _Test | None:
+    """The test run a command line holds, or None: its first part that runs a test tool, also inside
+    a line it hands to a shell, with the folders `cd` went to before it, whether an operator other
+    than `&&` after it masks its exit, and whether `*_ADDOPTS` was set before it."""
     parts = _split(command)
     cds: list[str] = []
     addopts = False
@@ -536,8 +547,8 @@ _WRITES_TO = frozenset(
 
 
 def test_writes(command: str) -> bool:
-    """CL-329 G: whether a line's test run writes with an option of its own - an update of its
-    snapshots, or a report or folder at a path (`ledger._WRITES`, `_WRITES_TO`)."""
+    """Whether a line's test run writes with an option of its own: an update of its snapshots, or a
+    report or folder at a path (`ledger._WRITES`, `_WRITES_TO`)."""
     found = _test_of(command)
     if found is None:
         return False
@@ -693,6 +704,7 @@ def _picked(test: _Test) -> list[str] | None:
 
 
 def _place(cwd: str | None) -> str:
+    """A command's folder as a normalized POSIX path; "." where none is on record."""
     return posixpath.normpath((cwd or ".").replace("\\", "/"))
 
 
@@ -742,6 +754,7 @@ def _covers(paths: list[str], one: Command, other: Command) -> bool:
 
 
 def _many(count: int, what: str) -> str:
+    """`count` and `what`, with an "s" where the count is not 1."""
     return f"{count} {what}" + ("" if count == 1 else "s")
 
 
@@ -872,11 +885,11 @@ def _whole(name: str, line: str) -> bool:
 
 
 def _names(line: str, test: str, unique: bool) -> bool:
-    """Whether a report's line names a failing test (review of S4): its whole id; else - where the
-    line names no test file, or this one's - its name past its file as a whole: a vitest / jest
-    test by its suite and name (`App > renders`, never a word inside a sentence), a pytest test by
-    its class and name (`TestK::test_x`), and by its bare name (`test_x`, go's `TestAdd`) only
-    where no other failing test has that name (`unique`)."""
+    """Whether a report's line names a failing test: its whole id; else (where the line names no
+    test file, or this one's) its name past its file as a whole. A vitest / jest test by its suite
+    and name (`App > renders`, never a word inside a sentence), a pytest test by its class and name
+    (`TestK::test_x`), and by its bare name (`test_x`, go's `TestAdd`) only where no other failing
+    test has that name (`unique`)."""
     line = line.replace("\\", "/")
     if test in line:
         return True
@@ -894,9 +907,9 @@ def _names(line: str, test: str, unique: bool) -> bool:
 
 
 def covered(one: Command, before: list[str], never: Collection[str] = ()) -> bool:
-    """R2: whether every test a failed run names as failing (`failing_named`, of its output's
-    tail) is one a report's "Already failing before" lines name (`_names`); False where it names
-    none, or one of `never` - what a step that reproduced the bug showed failing (`failing_of`)."""
+    """Whether every test a failed run names as failing (`failing_named`, of its output's tail) is
+    one a report's "Already failing before" lines name (`_names`). False where it names none, or one
+    of `never`: what a step that reproduced the bug showed failing (`failing_of`)."""
     named = failing_named(tail(one.output))
     bare = [_bare(test) for test in named]
     return bool(named) and all(
@@ -961,8 +974,8 @@ _ABOUT = frozenset({"--version", "-V", "--help"})
 
 
 def _idle(words: list[str], ran_none: bool = False) -> bool:
-    """R3: whether a part of a line (its words from its program) checks nothing - a test run by its
-    words, or where it ran none (`ran_none`, by its output)."""
+    """Whether a part of a line (its words from its program) checks nothing, as R3 counts a check
+    that ran: a test run by its words, or where it ran none (`ran_none`, by its output)."""
     if not words or _name(words[0]) in _IDLE or only_reads(" ".join(words)):
         return True
     if (line := _handed_on(words)) is not None:
@@ -973,8 +986,8 @@ def _idle(words: list[str], ran_none: bool = False) -> bool:
 
 
 def _idle_code(words: list[str]) -> bool:
-    """Inline code that checks nothing: node's empty `-e ""`; Python's `-c` of `pass`, literals
-    and sums of them, `print` of those, imports of the standard library."""
+    """Whether a `-c` / `-e` line's inline code checks nothing: node's empty `-e ""`; Python's `-c`
+    of `pass`, literals and sums of them, `print` of those, imports of the standard library."""
     if len(words) != 3 or words[1] not in ("-c", "-e", "--eval"):
         return False
     quoted = len(words[2]) > 1 and words[2][0] == words[2][-1] and words[2][0] in "'\""
@@ -989,6 +1002,8 @@ def _idle_code(words: list[str]) -> bool:
 
 
 def _idle_statement(node: ast.stmt) -> bool:
+    """Whether a statement of `-c` code checks nothing: a standard-library import, `pass`, a
+    literal, or `print` of literals."""
     if isinstance(node, ast.Import | ast.ImportFrom):
         names = (
             [one.name for one in node.names]
@@ -1010,7 +1025,7 @@ def _idle_statement(node: ast.stmt) -> bool:
 
 
 def _literal(node: ast.expr) -> bool:
-    """A literal, or sums and signs of them (`1+1`, `-2`)."""
+    """Whether a node is a literal, or sums and signs of them (`1+1`, `-2`)."""
     if isinstance(node, ast.BinOp):
         return _literal(node.left) and _literal(node.right)
     if isinstance(node, ast.UnaryOp):
@@ -1023,17 +1038,17 @@ def _literal(node: ast.expr) -> bool:
 
 
 def _checks_nothing(command: str, ran_none: bool = False) -> bool:
-    """R3: whether every part of a line only reads or checks nothing (`_idle`): `echo ok`, `true`,
-    `:`, `cd .`, `python -c "pass"`, `python --version`, `pytest --collect-only`, `git status`,
-    `cmd /c rem`; a test run that ran none (`ran_none`)."""
+    """Whether every part of a line only reads or checks nothing (`_idle`), as R3 counts it:
+    `echo ok`, `true`, `:`, `cd .`, `python -c "pass"`, `python --version`, `pytest --collect-only`,
+    `git status`, `cmd /c rem`; a test run that ran none (`ran_none`)."""
     return all(_idle(_past_leads(words), ran_none) for words, _after in _split(command))
 
 
 def _ran_tests(one: Command, own: Mapping[str, bool]) -> bool:
-    """R3 on code: whether a command is a test run - a test tool's, or the project's own line - that
-    really ran tests: its runner counted some passed or failed; with no count known, an exit code
-    and output (the project's own line: its exit code alone; one the Orchestrator named, never -
-    slice 3b) - never one that ran none or never started (`did_not_start`)."""
+    """Whether a command is a test run (a test tool's, or the project's own line) that really ran
+    tests, as R3 counts it for code. Its runner counted some passed or failed; with no count known,
+    an exit code and output (the project's own line: its exit code alone; one the Orchestrator
+    named, never). Never one that ran none or never started (`did_not_start`)."""
     from app.checked.test_found import counts  # (here: test_found imports this module)
 
     test = _test_of(one.command)
@@ -1078,14 +1093,14 @@ def kept_paths(session: Session, run_id: str) -> list[str]:
 
 
 def test_lines(session: Session, run_id: str, project: Project | None) -> dict[str, bool] | None:
-    """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
-    one list's lines that are the project's own (`proof.test_runs`, "own": the user's map commands
-    beside the CI's), each as one spaced line, with whether its exit code is enough: the user's own
-    and KOLONİ's of before 0.1.11, yes; one the Orchestrator named, no - only what it counted (slice
-    3b, `_ran_tests`) - a line both, the user's (exit code enough); a CI line only where it is a
-    test tool's (`test_line`). None where there is no such line, or where the run changed only
-    documents, data or slides (`proof.needs_tests`): then what it ran is judged by
-    `_checks_nothing`."""
+    """The project's test lines a check of this run must run one of (R3), each with whether its exit
+    code is enough.
+    They are the one list's lines that are the project's own (`proof.test_runs`, "own": the user's
+    map commands beside the CI's), each as one spaced line. The user's own and one an earlier KOLONİ
+    kept, yes; one the Orchestrator named, no, only what it counted (`_ran_tests`); a line that is
+    both is the user's (exit code enough). A CI line only where it is a test tool's (`test_line`).
+    None where there is no such line, or where the run changed only documents, data or slides
+    (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
     from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
 
     if project is None:
@@ -1128,10 +1143,10 @@ def failed_line(one: Command) -> str:
 
 
 def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
-    """K-kanit: one line of what an agent and the agents it opened did, counted from KOLONİ's
-    record (no model), so that its opener can tell what its report claims from what was done.
+    """One line of what an agent and the agents it opened did, counted from KOLONİ's record (no
+    model), so that its opener can tell what its report claims from what was done.
     `seen`: its reads and web calls are on record (`handoff.counted_on`); where they are not, only
-    what it is known to have done is said - no zero - and None where that is nothing.
+    what it is known to have done is said (no zero), and None where that is nothing.
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
     not see adds none. Judge each by its own model if that is seen to mislead."""
     run_id, ids = _family(session, agent_id)
@@ -1240,14 +1255,14 @@ WRITTEN = ("write_file", "edit_file", "delete_file", "diagram_image")
 
 
 def changed_nothing(session: Session, agent_id: str) -> bool:
-    """L1: whether KOLONİ's record holds no file change by an agent and those it opened - and by
-    the earlier turn it goes on from where that one did not finish (stopped, failed, at its step
-    limit: it goes on with that work; a go-on after a finished turn is new work). None of: a change
-    row that reached a file, a write call that succeeded, a file a command made that is shown
-    (`_record_made`), one kept for Take in, a call of an MCP server's tool (no look follows it),
-    or a command of KOLONİ's that may have changed files off the record (`proof.may_write`: `sed
-    -i`, a script; a CLI's own are looked after, `_observe_command`). Its scratch's are none, as in
-    `did`.
+    """Whether KOLONİ's record holds no file change by an agent and those it opened, and by the
+    earlier turn it goes on from where that one did not finish (stopped, failed, at its step limit:
+    it goes on with that work; a go-on after a finished turn is new work).
+    None of: a change row that reached a file, a write call that succeeded, a file a command made
+    that is shown (`_record_made`), one kept for Take in, a call of an MCP server's tool (no look
+    follows it), or a command of KOLONİ's that may have changed files off the record
+    (`proof.may_write`: `sed -i`, a script; a CLI's own are looked after, `_observe_command`). Its
+    scratch's are none, as in `did`.
     shortcut: a CLI's write the record misses is not seen here (a hook missed, `model_agy`'s
     "unhooked" stops the run); count its copy's files too if one is seen said as no change."""
     at = session.get(Agent, agent_id)
@@ -1261,7 +1276,8 @@ def changed_nothing(session: Session, agent_id: str) -> bool:
 
 
 def _changed(session: Session, run_id: str, ids: Collection[str]) -> bool:
-    """`changed_nothing`'s look at one turn of these agents: its records of files and commands."""
+    """Whether `changed_nothing`'s look at one turn of these agents finds a change in its records of
+    files and commands."""
     from app.checked.proof import may_write  # (here: proof imports this module)
 
     paths = session.scalars(
@@ -1291,9 +1307,9 @@ def _changed(session: Session, run_id: str, ids: Collection[str]) -> bool:
 
 
 def _called(session: Session, run_id: str, ids: Collection[str]) -> bool:
-    """`changed_nothing`'s look at one turn of these agents: its calls - a write that succeeded,
-    an MCP server's tool (`<server>__<tool>`, KOLONİ's), and the files shown that no `show` of
-    theirs named (a command's made file, `_record_made`)."""
+    """Whether `changed_nothing`'s look at one turn of these agents finds a change in its calls: a
+    write that succeeded, an MCP server's tool (`<server>__<tool>`, KOLONİ's), or a file shown that
+    no `show` of theirs named (a command's made file, `_record_made`)."""
     calls = session.execute(
         select(ToolCall.name, ToolCall.arguments, ToolCall.origin).where(
             ToolCall.run_id == run_id, ToolCall.agent_id.in_(ids), ToolCall.status == "succeeded"
@@ -1309,6 +1325,7 @@ def _called(session: Session, run_id: str, ids: Collection[str]) -> bool:
 
 
 def _plain_path(path: str | None) -> str:
+    """`path` with forward slashes and no leading "./"; "" for None."""
     return (path or "").replace("\\", "/").removeprefix("./")
 
 

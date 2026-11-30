@@ -1,9 +1,8 @@
-"""Kanıtlı bitiş S5b (plan decision 14c): what the live try at a turn's end runs - read off the
-project's own files, never a model's word: the command-line tools the turn changed (a script in
-`bin/`, a `bin` of package.json, a console script of pyproject.toml) that read their arguments,
-under plain names, each asked for its `--help` alone; and the dev server that serves its screens
-(package.json's `dev`, else `start`).
-Each file is read inside the project only (`Workspace`), with what is read capped."""
+"""What the live try at a turn's end runs, read off the project's own files, never a model's word.
+The command-line tools the turn changed (a script in `bin/`, a `bin` of package.json, a console
+script of pyproject.toml) that read their arguments, under plain names, each asked for its `--help`
+alone; and the dev server that serves its screens (package.json's `dev`, else `start`). Each file is
+read inside the project only (`Workspace`), with what is read capped."""
 
 import json
 import posixpath
@@ -61,6 +60,8 @@ def _read(ws: Workspace, rel: str) -> str | None:
 
 
 def _package(ws: Workspace, folder: str = ".") -> dict:
+    """A folder's package.json as a dict; {} where it is not there, cannot be read or is no
+    object."""
     text = _read(ws, posixpath.join(folder, "package.json"))
     try:
         found = json.loads(text) if text else {}
@@ -70,6 +71,8 @@ def _package(ws: Workspace, folder: str = ".") -> dict:
 
 
 def _shebang(ws: Workspace, rel: str) -> str | None:
+    """The runner a script's first line names (python, node or sh), through `env` too; None: none of
+    those."""
     first = (_read(ws, rel) or "").split("\n", 1)[0]
     if not first.startswith("#!"):
         return None
@@ -83,6 +86,7 @@ def _shebang(ws: Workspace, rel: str) -> str | None:
 
 
 def _scripts(ws: Workspace) -> dict[str, str]:
+    """pyproject.toml's console scripts by name; {} where it has none or does not parse."""
     text = _read(ws, "pyproject.toml")
     try:
         found = tomllib.loads(text).get("project", {}).get("scripts", {}) if text else {}
@@ -92,10 +96,10 @@ def _scripts(ws: Workspace) -> dict[str, str]:
 
 
 def _plain(path: str, module: bool = False) -> bool:
-    """Whether a name may go on a line KOLONİ runs (S7's `plain_id` rule): plain characters
-    (a module's: no `/`), relative - no part that starts with `-` (an option), no `..` part. A
-    name the agent chose is never a way to a command of its own under KOLONİ's call (review of
-    S5b: `bin/$(...).py` ran)."""
+    """Whether a name may go on a line KOLONİ runs, by the rule of `proof_before.plain_id`: plain
+    characters (a module's: no `/`), relative, no part that starts with `-` (an option), no `..`
+    part. A name the agent chose is never a way to a command of its own under KOLONİ's call
+    (`bin/$(...).py` would run one)."""
     parts = path.split("." if module else "/")
     return (
         bool((_MODULE if module else _PATH).fullmatch(path))
@@ -105,9 +109,9 @@ def _plain(path: str, module: bool = False) -> bool:
 
 
 def _answers_help(text: str, runner: str) -> bool:
-    """Whether a script answers `--help` itself - a parser it imports (Python, Node), or its own
-    case for it (sh) - read outside its comments: so that `--help` asks it for its help, never
-    to do its work (a deploy or a sync script that ignores it is never run: review of S5b)."""
+    """Whether a script answers `--help` itself: a parser it imports (Python, Node), or its own case
+    for it (sh), read outside its comments. So `--help` asks it for its help, never to do its work:
+    a deploy or a sync script that ignores it is never run."""
     kind = runner if runner in ANSWERS_HELP else "python"
     return bool(ANSWERS_HELP[kind].search(_COMMENT[kind].sub("", text)))
 

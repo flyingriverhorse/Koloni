@@ -1,24 +1,24 @@
-"""wait_for_ci (0.1.11): the API Orchestrator waits for GitHub's checks of a pull request and is
-told what they say - the part KOLONİ cannot run here (e2e, other systems and Python versions, steps
-with secrets). KOLONİ itself asks gh every POLL_SECONDS, with no model step between, until no check
-is pending or the wait's minutes are over; on red it reads the end of at most MOST_LOGS failed
-jobs' logs. gh is started with fixed arguments - a pull request's number, the branch's name git
-gave, a job's id read as digits - never a model's words, never through a shell; the turn's Stop
-kills it (`_gh`). Everything GitHub says is data: masked, fenced, marked where it reads like orders.
-Measured by the main session (gh 2.91.0): `gh pr checks N --json name,state,bucket,workflow,link,
-startedAt,completedAt` gives a JSON list, `bucket` one of pass / fail / pending / skipping /
-cancel; it exits 8 while a check is pending; "no checks reported on the '<branch>' branch" where
-there are none. An Actions job links to `https://github.com/<o>/<r>/actions/runs/<run>/job/<job>`;
-others (SonarCloud) elsewhere, with an empty `workflow`.
-Not green too early (review of k-ci-bekle): a green is taken only NONE_SECONDS after the wait began
-(right after a push GitHub may list a quick check alone) and - where the project has GitHub Actions
-workflows that run on pull requests - once one of their jobs is listed; and only once the pull
-request's head is the commit the branch has here (`_heads`): until then its checks may be the
-previous push's.
+"""The wait_for_ci tool: the API Orchestrator waits for GitHub's checks of a pull request and is
+told what they say, the part KOLONİ cannot run here (e2e, other systems and Python versions, steps
+with secrets).
+KOLONİ itself asks gh every POLL_SECONDS, with no model step between, until no check is pending or
+the wait's minutes are over; on red it reads the end of at most MOST_LOGS failed jobs' logs. gh is
+started with fixed arguments (a pull request's number, the branch's name git gave, a job's id read
+as digits), never a model's words, never through a shell; the turn's Stop kills it (`_gh`).
+Everything GitHub says is data: masked, fenced, marked where it reads like orders.
+Measured (gh 2.91.0): `gh pr checks N --json name,state,bucket,workflow,link,startedAt,completedAt`
+gives a JSON list, `bucket` one of pass / fail / pending / skipping / cancel; it exits 8 while a
+check is pending; "no checks reported on the '<branch>' branch" where there are none. An Actions job
+links to `https://github.com/<o>/<r>/actions/runs/<run>/job/<job>`; others (SonarCloud) elsewhere,
+with an empty `workflow`.
+Not green too early: a green is taken only NONE_SECONDS after the wait began (right after a push
+GitHub may list a quick check alone) and, where the project has GitHub Actions workflows that run on
+pull requests, once one of their jobs is listed; and only once the pull request's head is the commit
+the branch has here (`_heads`): until then its checks may be the previous push's.
 shortcut: `gh run view --job=<id> --log-failed`'s answer (each line `job<TAB>step<TAB>time line`),
-`gh pr list --head=<b> --state=open --json=number` and `gh pr view N --json=headRefOid,
-headRefName` are not measured live; plain log lines are read too (`_LOG_LINE` leaves them alone).
-Measure them once."""
+`gh pr list --head=<b> --state=open --json=number` and `gh pr view N --json=headRefOid,headRefName`
+are not measured live; plain log lines are read too (`_LOG_LINE` leaves them alone). Measure them
+once."""
 
 import asyncio
 import json
@@ -100,6 +100,7 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 def _masked(text: str) -> str:
+    """`text` with the secrets KOLONİ knows, and those known by their shape, hidden."""
     return OutputMask(()).hide(text)
 
 
@@ -197,11 +198,13 @@ def ordered(rows: list[dict]) -> list[dict]:
 
 
 def _one(text: object, most: int = 120) -> str:
+    """`text` on one line, cut to `most` characters with an ellipsis."""
     said = " ".join(str(text or "").split())
     return said if len(said) <= most else said[: most - 1] + "…"
 
 
 def _when(text: object) -> datetime | None:
+    """A check's time from its ISO text; None where it has none or has not ended (year 1)."""
     try:
         when = datetime.fromisoformat(str(text))
     except ValueError:
@@ -331,6 +334,7 @@ def runs_on_prs(project: Path) -> bool:
 
 
 def _json(code: int, out: bytes) -> object:
+    """gh's answer as JSON where it exited 0; None otherwise."""
     try:
         return json.loads(out.decode("utf-8", "replace")) if code == 0 else None
     except ValueError:
@@ -382,6 +386,8 @@ async def _heads(project: Path, repo: str, number: int) -> tuple[str, str | None
 
 
 async def _slept(seconds: float) -> bool:
+    """Sleep `seconds`, then False: the default wait between two reads, where the user wrote
+    nothing."""
     await asyncio.sleep(seconds)
     return False
 
@@ -392,12 +398,12 @@ async def waited(
     minutes: int,
     nap: Callable[[float], Awaitable[bool]] = _slept,
 ) -> tuple[str, str]:
-    """wait_for_ci's answer, and what of it is GitHub's words (for the user's warning): the pull
-    request `number` (None: the branch's) of the project's GitHub repository read until its head
-    is the branch's commit here and no check of it is pending and the answer is not too early
-    (`early`), or for `minutes` at most. `nap`: the wait between two reads - True where the user
-    wrote meanwhile: it ends with what is known. Refused, with why: gh not installed or logged in,
-    origin not GitHub's repository, no pull request, gh failed.
+    """The wait_for_ci tool's answer, and what of it is GitHub's words (for the user's warning).
+    The pull request `number` (None: the branch's) of the project's GitHub repository is read until
+    its head is the branch's commit here and no check of it is pending and the answer is not too
+    early (`early`), or for `minutes` at most. `nap`: the wait between two reads, True where the
+    user wrote meanwhile: it ends with what is known. Refused, with why: gh not installed or logged
+    in, origin not GitHub's repository, no pull request, gh failed.
     shortcut: a read that fails during the wait ends it with why; read on past one if gh is seen to
     fail now and then."""
     repo, why = await asyncio.to_thread(git.pr_ready, project)
