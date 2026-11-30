@@ -387,6 +387,21 @@ What is not framed:
   change a command made there, a `pip install`, is not seen); and for a CLI run **Native** it sees only the
   command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
   written to steer a model can still sway one.
+- Since 0.1.11 the judge also decides, in a chat you watch at Full auto, one more of the list's
+  classes - [a force push of your feature
+  branch](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured), in the shape its
+  measured cases have (`tests/data/k1_judge_cases.json`), and only where the model it would ask was
+  measured for it (Claude Code haiku, Codex gpt-6-luna as a session); with any other it is the list's
+  card. KOLONİ looks at the repository first, as for a plain push, and keeps the card where origin's
+  branch has a commit this branch never held (its reflog): the judge reads the line, not whose work
+  the push throws away. A plain `-f` cannot see a push that lands between that look and its own;
+  `--force-with-lease` can. What stays on the list at every level, whatever the model: a send off this
+  machine - the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a
+  protocol, a quote: a security review of this slice made seven sends run what nobody read) -, a
+  delete that reaches out of the project (a mistake there cannot be undone), a stop by name past a
+  plain one in the project, a line KOLONİ cannot read (`-EncodedCommand`: its own looks read the line,
+  never what it decodes to), git's settings and the filter driver (each model measured missed one of
+  these), secrets and tokens, a push to `main` by any spelling.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked
   about at every level. Exceptions: when it runs **Native**, Codex runs a command an allow rule of its
   own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older

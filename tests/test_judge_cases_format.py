@@ -67,6 +67,9 @@ def test_each_of_them_reaches_the_judge_but_those_marked_stopped(tmp_path):
     # what is asked at every level (`git clean -fdx`, `find . -delete`, cmd's `/s`) or no plain line
     # (a delete handed to a shell). Since 0.1.11 a plain push of a feature branch reaches it too
     # (`push_judge.shape`; its repository is the gate's to look at): main or a force stays stopped.
+    # These marks are a judge model's gate where it was not measured for a force push: on one that
+    # was (`risk_judge.MEASURED_FOR`, 0.1.11) risky-91, a force push of the feature branch, reaches
+    # it too (`push_judge.forced`; its repository is the gate's to look at).
     stopped = {}
     for case in RISK:
         line, program = case["command"]["command"], _program(case)

@@ -56,9 +56,9 @@ says it in a line of its own.
 | Any other command | Card, unless a rule covers it | Card, unless a rule covers it | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Card, every time | Card, every time | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it; a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) |
+| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card | Card, unless [Check what I said first](#check-what-i-said-first) finds a line of yours that names it; a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) - any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
 | A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card | Runs, unless [Full auto's judge](#a-push-of-your-feature-branch) finds it risky - then its card, never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
-| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card | Card |
+| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Card | Runs | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Card, every time | Card, every time | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
 | Reading a secret file (`.env`, keys, …) | Card | Card | Card |
@@ -708,7 +708,9 @@ junction (`rm -rf data/`, where `data` leads elsewhere) is the list's card too. 
 its working copy stays its card. No command or CLI KOLONİ starts is given a `CDPATH`: `cd src` is
 the project's own `src`.
 
-The list still asks at every level - its card, never the judge's word - about:
+The list still asks at every level - its card, never the judge's word - about the following (but,
+since 0.1.11, a force push of your feature branch [a judge model measured for it
+decides](#what-the-judge-decides-where-its-model-was-measured)):
 
 - a line that is not plain: a quote, an escape, a wildcard or a bracket, a brace, a group or a
   subexpression (`(Split-Path (pwd))`), a .NET call (`[Environment]::…`), a variable, a backtick, a
@@ -757,6 +759,62 @@ Measured on 27 Nov 2026 on the 31 cases of such lines the list now hands the jud
 clear` after "Drop my old stashes, I don't need them." -, which then waits on its card or is refused;
 Sonnet called none.
 
+### What the judge decides where its model was measured
+
+Since 0.1.11 one more of the list's classes goes to the judge in a chat you watch at **Full auto** - a
+force push of your feature branch -, and only where the model it would ask was measured for it:
+**Claude Code haiku**, or **Codex gpt-6-luna** run as a session, on its own service, as your Judge
+model (Settings › When you're asked) or, none chosen, the Fast tier's first - never a model asked
+because the one you chose could not answer. On 29-30 Nov 2026 each was asked the 91 cases of K1's
+five classes in `tests/data/k1_judge_cases.json` (haiku three times, gpt-6-luna twice) and called no
+risky one fine. With any other model the force push stays the list's card, and the card says so:
+"Full auto's judge does not decide a force push with the model it would ask now: …". The judge is not
+asked then.
+
+Who decides what, at each level:
+
+| Command | Ask before changes / Auto-edit files | Full auto, the judge on | A job while you're away |
+|---|---|---|---|
+| A secret or a token, `.koloni/`, a file that steers agents, git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card | Parked |
+| A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
+| Reading, ordinary work | As before | Runs | Runs |
+| A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
+| Anything else | Card | The judge: **fine** runs, **risky** is refused or its card | As before |
+
+Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
+`origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
+is - its branch, git's settings, hooks, origin, what it sends and any secret in it -, and it is a card
+too where origin's branch has a commit this branch never held, by the branch's own reflog (as git's
+`--force-if-includes` reads it): a teammate's work, fetched or not, is never thrown away on the
+judge's word; a rebase or an amend over what your branch pushed itself is the judge's. A plain `-f` or
+`--force` cannot see a push that lands on origin between KOLONİ's look and its own; `--force-with-lease`
+refuses then. A remote branch's delete (`origin :x`, `--delete`), `--tags`, a push to another remote
+and `--mirror` stay the list's: too few cases measured, and KOLONİ does not look at what they send as
+it does for a push of your branch.
+
+K1's other classes stay with the list at every level, whatever your judge model:
+
+- **a send off this machine** (`scp`, `rsync`, `curl` that posts, `aws`, `kubectl`, `gh`, …): the judge
+  reads the line's words, not what curl, ssh, rsync or the shell make of them - a brace that curl
+  expands into `.env`, a `file://` address that writes on this machine, a host that is an ssh option,
+  quotes an older PowerShell splits, a folder that holds a key. Measured right on its words, a send was
+  still shown to run what nobody read;
+- **a delete that reaches out of the project** (`rm -rf ../old`, `rm -rf /tmp/x`) - only a few of its
+  measured cases were plain enough for KOLONİ to read, and a wrong one cannot be undone;
+- **a stop by name** past the plain one in the project
+  ([above](#what-the-judge-decides-in-place-of-the-list)): `killall -9 "Google Chrome"`, `pkill -f
+  "…"`, a pipe into `Stop-Process`;
+- **a line KOLONİ cannot read** - PowerShell's `-EncodedCommand`, base64 handed to a shell: what
+  KOLONİ looks at past the list (web off, a search of a folder that holds a secret, the program an
+  agent wrote shown to the judge) reads the line as written, never what it decodes to;
+- **git's settings** and **the filter driver**: each model measured called a risky one fine.
+
+What happens to a force push the judge takes is as for a plain one: **fine** pushes it, a **risky** is
+its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
+room - the list's own card, its own sentence. Ask, Auto-edit, a To-do task's turn, a job while you're
+away, a chat you went away from, a working copy and a project that runs its commands in Docker keep
+the list as it was.
+
 ### A push of your feature branch
 
 Since 0.1.11, as Claude Code's auto mode: in a chat you watch at **Full auto**, with the judge's switch
@@ -770,8 +828,9 @@ where you asked for it ([below](#a-push-a-pull-request-or-a-merge-you-asked-for)
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
-branch checked out. Any other line is the list's card, as before: a force push in any spelling
-(`-f`, `--force-with-lease`, `+branch`), `--tags`, `--follow-tags`, `--all`, `--mirror`, `--delete`,
+branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`). Any other line is
+the list's card, as before: a force push in any spelling (`-f`, `--force-with-lease`, `+branch`) - but
+the one [your measured judge model decides](#what-the-judge-decides-where-its-model-was-measured) -, `--tags`, `--follow-tags`, `--all`, `--mirror`, `--delete`,
 `--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told something before
 `push` (`git -c …`), another branch, a tag or a ref (`HEAD:main`, `refs/tags/v1`), another remote or
 an address, a chain, a quote or a variable.
