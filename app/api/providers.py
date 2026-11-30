@@ -284,27 +284,27 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
         if row.get("enabled") is False and row.get("off_why")
     }
     for m in listed:
-        old = was.get(m["name"], {})
-        if m["tier"] and old.get("tier") == m["tier"] and "order" in old:
-            m["order"] = old["order"]
+        prev = was.get(m["name"], {})
+        if m["tier"] and prev.get("tier") == m["tier"] and "order" in prev:
+            m["order"] = prev["order"]
         if m["name"] in unsaid:
-            m["agents"] = old.get("agents", provider.for_agents)
+            m["agents"] = prev.get("agents", provider.for_agents)
         # (A row that says nothing of its inputs keeps those it had; [] takes them off.)
-        if m["name"] in unmarked and old.get("inputs") is not None:
-            m["inputs"] = old["inputs"]
+        if m["name"] in unmarked and prev.get("inputs") is not None:
+            m["inputs"] = prev["inputs"]
         # (Nor of its context tier: a catalogue's fill does not know it.)
-        if m["name"] in untiered and "context" in old:
-            m["context"] = old["context"]
-        if m["name"] in unrouted and "routing" in old:  # (nor of its routing)
-            m["routing"] = old["routing"]
+        if m["name"] in untiered and "context" in prev:
+            m["context"] = prev["context"]
+        if m["name"] in unrouted and "routing" in prev:  # (nor of its routing)
+            m["routing"] = prev["routing"]
         # (Nor of being switched off: a fill, or a page from before, does not turn it on.)
-        if m["name"] in unswitched and "enabled" in old:
-            m["enabled"] = old["enabled"]
-        if m["name"] in seen_off and old and old.get("enabled") is not False:
+        if m["name"] in unswitched and "enabled" in prev:
+            m["enabled"] = prev["enabled"]
+        if m["name"] in seen_off and prev and prev.get("enabled") is not False:
             m.pop("enabled", None)
         # (B-396: why KOLONİ switched it off stands while it is off; switched on, it goes.)
-        if m.get("enabled") is False and old.get("off_why"):
-            m["off_why"] = old["off_why"]
+        if m.get("enabled") is False and prev.get("off_why"):
+            m["off_why"] = prev["off_why"]
     provider.models = listed or None
 
 
