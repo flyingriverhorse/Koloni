@@ -571,6 +571,47 @@ fieldset.choice > label .choice-note,
   opacity: 0.6;
 }
 
+/* The Project page › Memory, "Also look in the memory of": a row each - its tick, its name, its folder small and cut in
+   the middle; past 8, the list scrolls in a box of its own. */
+.memory-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.memory-links-many {
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.memory-link {
+  align-items: baseline;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.memory-link input {
+  align-self: center;
+  margin-top: 0;
+}
+
+.memory-link-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-link-path {
+  flex: 1 1 0;
+  font-size: var(--text-mono);
+  color: var(--muted);
+}
+
 /* A path cut in its middle (MiddleCut): its start shrinks with an ellipsis, its last part stays. */
 .middle-cut {
   display: inline-flex;
