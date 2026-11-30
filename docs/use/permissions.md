@@ -11,11 +11,13 @@ work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - 
 one KOLONİ opens itself (To-do's **Do in chat** and **Plan it in a chat**), or one asked for by a request that does
 not come from KOLONİ's own page, starts at Ask before changes. Changing a chat's level changes only that chat. Before
 the first chat the level shows what a new chat starts at, and the first chat is made at it - or at the level you pick
-there, which makes the chat at once; while Settings are not read yet it says "Not known yet", and a first message makes
-no chat until the level is shown - send it again then. Where Settings cannot be read, pick a level there (the chat
-starts at it) or reload the page. A message sent while a level you picked for its chat is still being set waits for
-it; where that level cannot be set, or you open another chat meanwhile, the message is not sent: it stays in its box,
-and the box says why.
+there, which makes the chat at once and takes what you wrote in the box with it; while Settings are not read yet it
+says "Not known yet", and a first message makes no chat until the level is shown - send it again then. Where Settings
+cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level you picked
+for its chat is still being set waits for it. Where a level you picked could not be set, no message goes into that
+chat until you pick a level there again and it is set (the same for Plan first and the model); nor does one go where
+you open another chat before it is sent. Either way its words stay in the box of the chat they were for, and the box
+says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
