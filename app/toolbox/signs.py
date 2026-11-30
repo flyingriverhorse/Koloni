@@ -4,22 +4,23 @@ the call failing the same way (a failed call, or a command that exited other tha
 a reading call returning the same. What differs every time in an error does not tell two
 failures apart: a clock time, a duration, a process number (`_NOISE`); every other digit
 does - another test, another count, another exit code is another failure. A change of the
-turn that went on record, a command of the agent's that succeeded, a sub-agent opened or a
-message sent starts every count again: something moved, and trying again is a new try.
-What is counted is a fact, said as one; nothing here judges, and only in a turn nobody
-watches does a count end anybody's work (`STOP_AT`) - or stop the Orchestrator, which
-counts no steps: the same failure STOP_AT times, or IDLE_STOP calls in a row that each repeat a
-call with the result it had since something last moved. For that count less moves (`moved`): a
-change of the turn on record, an agent opened, a message to one it had not written to of late -
-not a command that succeeded, which is judged by what it said like any call."""
+agent's own that went on record (0.1.11: not a sibling's), a command of the agent's that
+succeeded, a sub-agent opened or a message sent starts every count again: something moved, and
+trying again is a new try. What is counted is a fact, said as one; nothing here judges. An
+agent going round in circles (`going_round`) - every agent since 0.1.11, the Orchestrator,
+which counts no steps, and each sub-agent - is told once, then stopped: the same failure
+STOP_AT times, or IDLE_STOP calls in a row that each repeat a call with the result it had since
+something last moved. For that count less moves (`moved`): a change of its own on record, an
+agent opened, a message to one it had not written to of late - not a command that succeeded,
+which is judged by what it said like any call."""
 
 import json
 import os
 import re
 
 SIGN_AT = 3  # the agent, the one who opened it and the user are told from here on
-STOP_AT = 5  # in a turn nobody watches, the same failure this often ends the agent's work
-# B-413: the Orchestrator's calls in a row that brought nothing new, which stop it -
+STOP_AT = 5  # the same failure this often: told once, then stopped (`going_round`)
+# B-413: an agent's calls in a row that brought nothing new, which stop it -
 # twice STOP_AT: it is told of a repeat from SIGN_AT on, and has calls left to change course.
 IDLE_STOP = 10
 # A message to one of the last this many it wrote to is no move.
@@ -146,6 +147,14 @@ class Counts:
         if name not in self._wrote_to:
             self.moved()
         self._wrote_to = [*(one for one in self._wrote_to if one != name), name][-RECENT:]
+
+    def going_round(self, found: dict | None) -> str | None:
+        """Why the agent goes round in circles, from the sign its call just reached (`found`) and
+        its counts: the same failure STOP_AT times, or IDLE_STOP calls in a row that brought
+        nothing new since something moved; None where it does not."""
+        if found is not None and found["kind"] == "same_failure" and found["count"] >= STOP_AT:
+            return found["text"]
+        return IDLE.format(count=self.idle) if self.idle >= IDLE_STOP else None
 
     def missed_edit(self, arguments: str) -> str:
         """An edit_file that failed, counted by its file: from the third, what to do

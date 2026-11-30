@@ -69,6 +69,12 @@ CIRCLING_ASKED = (
     "answer in 10 minutes its turn ends, its work kept."
 )
 CIRCLING_GO_ON = "Go on"
+# 0.1.11: the first time a sub-agent's loop guard stops it, it is told this and goes on (its counts
+# start again); the next time it ends, failed with why, and its opener hears it - no card.
+AGENT_NUDGE = (
+    "KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try another "
+    "way, or write your report and end."
+)
 # How long that card waits: then the turn ends by itself, so a queued message, the To-do run or
 # the night goes on. shortcut: a fixed 10 minutes, not a setting; make it one if users ask.
 CIRCLING_WAIT = 600.0
@@ -385,11 +391,14 @@ class LimitsMixin:
         stuck, and its chat's queue goes on (`backlog.turn_ended`). In a turn the user can be
         asked in where work of it is in the project, it ends completed, with why as KOLONİ's line:
         a guard does not make red a turn whose work landed (the live B-413 ended so). Its end is
-        the turn's: nothing more is waited for or told (`_guard_ended`, `_loop_steps`)."""
+        the turn's: nothing more is waited for or told (`_guard_ended`, `_loop_steps`). A
+        sub-agent's is its own (`_sub_circled`)."""
         why = self._stuck.pop(ctx.agent_id)
         call_id = self._circling.pop(ctx.agent_id, None)
         if call_id is None:
             return "failed", why
+        if ctx.depth:
+            return self._sub_circled(ctx, call_id, why)
         attended = self._attended(ctx)
         said = await self._circling_goes_on(ctx, call_id, why) if attended else ""
         if said is True:
@@ -410,6 +419,32 @@ class LimitsMixin:
         self._koloni_line(ctx.cid, ctx.run_id, said or CIRCLING_LANDED.format(why=why))
         return "completed", None
 
+    def _sub_circled(
+        self: "AgentRunner", ctx: Ctx, call_id: str, why: str
+    ) -> tuple[str, str | None] | None:
+        """0.1.11, `_circled`: a sub-agent's loop guard, in a turn watched or not - never a card,
+        never a line in the chat. The first time it is told to try another way or end
+        (AGENT_NUDGE), its counts start again, and it goes on (None); the next time KOLONİ stops
+        it, failed with why: its opener hears it as of any agent that failed
+        (`_see_through_failed`), and the turn goes on."""
+        if ctx.agent_id in self._circling_told:
+            self._stopped_by_koloni(ctx)
+            return "failed", why
+        with self._factory() as session:
+            tool = session.get_one(ToolCall, call_id).name
+        self._told_once(ctx, AGENT_NUDGE.format(tool=tool))
+        self._counts.pop(ctx.agent_id, None)
+        return None
+
+    def _told_once(self: "AgentRunner", ctx: Ctx, words: str) -> None:
+        """A guard's one word to an agent before it is stopped (`_circling_told`): in what it sees
+        from its next step on - a CLI session's with this call's result.
+        shortcut: a native CLI hears it only on a run again (as `steer`)."""
+        self._circling_told.add(ctx.agent_id)
+        self._nudge(ctx, words)
+        if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
+            self._heard_later.setdefault(ctx.agent_id, []).append(words)
+
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str
     ) -> bool | str:
@@ -421,11 +456,7 @@ class LimitsMixin:
         with self._factory() as session:
             tool = session.get_one(ToolCall, call_id).name
         if ctx.agent_id not in self._circling_told:
-            self._circling_told.add(ctx.agent_id)
-            words = CIRCLING_NUDGE.format(tool=tool)
-            self._nudge(ctx, words)
-            if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
-                self._heard_later.setdefault(ctx.agent_id, []).append(words)
+            self._told_once(ctx, CIRCLING_NUDGE.format(tool=tool))
             return True
         ids: list[str] = []
 

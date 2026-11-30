@@ -389,8 +389,10 @@ def test_message_limit_per_turn(make_client, wait_run, project_dir, monkeypatch)
 def test_a_receiver_that_hits_the_step_limit_fails_the_call_not_the_turn(
     make_client, wait_run, project_dir
 ):
-    looping = [
-        step(call("list_dir", {}, f"k{n}"), content="still looking" if n == 24 else "")
+    looping = [  # (each another call: the loop guard stops a sub-agent too, 0.1.11)
+        step(
+            call("list_dir", {"path": f"d{n}"}, f"k{n}"), content="still looking" if n == 24 else ""
+        )
         for n in range(25)
     ]
     client, model = make_client(

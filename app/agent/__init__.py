@@ -6249,18 +6249,12 @@ class AgentRunner(
     def _stop_if_stuck(
         self, ctx: Ctx, counts: signs.Counts, found: dict | None, call_id: str
     ) -> None:
-        """`_counted`, B-413: the Orchestrator, which counts no steps, is stopped by the same
-        failure STOP_AT times, and by IDLE_STOP calls in a row that brought nothing new - it
-        ends, or asks (`_circled`)."""
-        again = (
-            found is not None
-            and found["kind"] == "same_failure"
-            and (found["count"] >= signs.STOP_AT)
-        )
-        if not ctx.depth and (again or counts.idle >= signs.IDLE_STOP):
-            self._stuck[ctx.agent_id] = signs.circling(
-                found["text"] if again and found else signs.IDLE.format(count=counts.idle)
-            )
+        """`_counted`, B-413: every agent going round in circles (`signs.Counts.going_round`) -
+        0.1.11: a sub-agent too, not only the Orchestrator, which counts no steps - stops once
+        the calls of its step have run (`_circled`): told once, then a sub-agent ends failed and
+        its opener hears why; the Orchestrator ends, or asks."""
+        if (why := counts.going_round(found)) is not None:
+            self._stuck[ctx.agent_id] = signs.circling(why)
             self._circling[ctx.agent_id] = call_id
 
     # --- a chat team's recipe (slice 84b-2) -----------------------------------------------

@@ -433,8 +433,9 @@ def test_kept_copies_are_listed_in_your_data_with_what_they_take_and_go_only_on_
 
 
 def looping(tag):
-    """Past the step limit (25): the agent stops with what it had changed."""
-    return [step(call("list_dir", {}, f"{tag}{n}")) for n in range(25)]
+    """Past the step limit (25): the agent stops with what it had changed. Each call another:
+    the same one again and again is stopped by the loop guard first (0.1.11)."""
+    return [step(call("list_dir", {"path": f"{tag}{n}"}, f"{tag}{n}")) for n in range(25)]
 
 
 @pytest.mark.parametrize("mode", ["full_auto", "auto_edit", "ask"])

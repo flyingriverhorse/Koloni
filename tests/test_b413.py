@@ -396,6 +396,159 @@ def test_its_own_change_starts_its_counts_again(make_client, wait_run, project_d
     assert agent(snap, "Coder")["sign"] is None, agent(snap, "Coder")["sign"]
 
 
+# --- a sub-agent going round in circles: told once, then stopped; its opener hears why (0.1.11) ---
+
+
+def told(tool):
+    return (
+        f"KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try "
+        "another way, or write your report and end."
+    )
+
+
+def fails(n):  # (the same failing call, n times)
+    return [step(GONE) for _ in range(n)]
+
+
+def coder_circling(make_client, project_dir, coder, mode="full_auto"):
+    client, model = make_client({"Lead": [spawn("Coder"), text("the Coder could not")], **coder})
+    cid, run_id = begin(client, project_dir, mode=mode, spawn_approval="never")
+    return client, model, cid, run_id
+
+
+def lead_heard(model):
+    return [m["content"] for m in model.calls_of["Lead"][1] if m["role"] == "tool"][0]
+
+
+def test_a_circling_sub_agent_is_told_once_then_stopped_and_its_lead_hears_why(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*fails(2 * signs.STOP_AT), text("never said")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    coder = agent(snap, "Coder")
+    seen = model.calls_of["Coder"]
+    # told with its 5th call's result, not before; stopped at its 10th, as KOLONİ's own stop
+    assert told("read_file") in str(seen[signs.STOP_AT]), seen[signs.STOP_AT]
+    assert told("read_file") not in str(seen[signs.STOP_AT - 1])
+    assert len(seen) == 2 * signs.STOP_AT, len(seen)
+    assert coder["status"] == "failed", coder
+    assert coder["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times"), coder["error"]
+    # no card, no line of KOLONİ's in the chat: its opener hears it, and the turn goes on
+    assert snap["questions"] == []
+    assert not [m for m in snap["messages"] if m["role"] == "koloni" and "circles" in m["content"]]
+    heard = lead_heard(model)
+    assert heard.startswith(
+        "Coder failed: stopped going round in circles: read_file failed 5 times"
+    )
+    assert snap["runs"][0]["status"] == "completed"
+    assert "the Coder could not" in [m["content"] for m in snap["messages"]]
+
+
+def test_ten_calls_that_bring_nothing_new_stop_a_sub_agent_too(make_client, wait_run, project_dir):
+    client, model, cid, run_id = coder_circling(
+        make_client,
+        project_dir,
+        {"Coder": [*circles(LOOP), *circles(LOOP, LOOP), text("never said")]},
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    seen = model.calls_of["Coder"]
+    assert told("list_dir") in str(seen[LOOP]) and len(seen) == 2 * LOOP, len(seen)
+    assert (agent(snap, "Coder")["status"], agent(snap, "Coder")["error"]) == ("failed", CIRCLES)
+    assert lead_heard(model).startswith(f"Coder failed: {CIRCLES}")
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_told_once_a_sub_agent_that_finds_another_way_ends_its_work(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*circles(LOOP), *looks(3), text("found it")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert told("list_dir") in str(model.calls_of["Coder"][LOOP])
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes_on(
+    make_client, wait_run, project_dir
+):
+    # (a To-do task's turn: nobody may be there, and no card is asked of a sub-agent anyway)
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder"), text("one done"), text("never said")],
+            "Coder": [*fails(2 * signs.STOP_AT), text("never said")],
+        }
+    )
+    pid, _ = backlog_setup(client, project_dir, "one")
+    assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
+    auto(client, pid, True)
+    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    cid, _run_id = first_run(client, pid)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
+    assert len(model.calls_of["Coder"]) == 2 * signs.STOP_AT and snap["questions"] == []
+
+
+class Repeating(ScriptedModel):
+    """A CLI session for every agent: the Lead opens a Coder, and once it is back answers with
+    what it heard of it; the Coder makes the same failing call up to 20 times."""
+
+    session = True
+
+    def __init__(self):
+        super().__init__([])
+        self.coder: list[str] = []
+        self.lead_heard = ""
+
+    async def run_session(
+        self,
+        model_id,
+        messages,
+        tools,
+        call_tool,
+        on_text,
+        on_message=None,
+        effort=None,
+        on_live=None,
+    ):
+        done = SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+        if "Your name here is" in str(messages[0]["content"]):  # (the Coder)
+            for _ in range(20):
+                _ok, said, _images = await call_tool("read_file", json.dumps({"path": "gone.py"}))
+                self.coder.append(said)
+            await on_text("never said")
+            return done
+        if not self.lead_heard and "Coder" in str(messages[1:]) and "failed" in str(messages[1:]):
+            self.lead_heard = str(messages)
+            await on_text("the Coder could not")
+            return done
+        await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "read gone.py"}))
+        await on_text("opened the Coder")
+        return done
+
+
+def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
+    settings_env, wait_run, project_dir
+):
+    cli = Repeating()
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        snap = wait_run(client, cid, run_id, timeout=30)
+    # told with its 5th call's result; its 10th call's is never given it: it ends there
+    assert told("read_file") in cli.coder[signs.STOP_AT - 1], cli.coder
+    assert len(cli.coder) == 2 * signs.STOP_AT - 1, cli.coder
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
+    assert "stopped going round in circles: read_file failed 5 times" in cli.lead_heard
+    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
 # --- the review's findings ------------------------------------------------------------------------
 
 

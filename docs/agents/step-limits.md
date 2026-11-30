@@ -1,8 +1,8 @@
 # Step limits
 
 An agent works in steps. A sub-agent stops after a set number of them, so that no agent runs on
-without end. The Orchestrator counts no steps of its own: it stops when its work is done, when it
-goes round in circles, or at a limit you set. This page says where the limits are set, what happens
+without end, or sooner where it goes round in circles. The Orchestrator counts no steps of its own:
+it stops when its work is done, when it goes round in circles, or at a limit you set. This page says where the limits are set, what happens
 when an agent reaches one, who may give it more, and what happens when nobody is there to ask.
 
 ## What a step is
@@ -69,19 +69,36 @@ the project, so it has none. What stops it:
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
 ask you.
 
-### When the Orchestrator goes round in circles
+### When an agent goes round in circles
 
-KOLONİ watches the Orchestrator's tool calls. It stops it when:
+KOLONİ watches every agent's tool calls - the Orchestrator's and, since 0.1.11, each sub-agent's. It
+stops an agent when:
 
-- the same call fails the same way 5 times, with no change of the turn and no command succeeding in
+- the same call fails the same way 5 times, with no change of its own and no command succeeding in
   between;
 - 10 calls in a row each repeat a call it had made, with the same result, since something last
   moved.
 
 Something moves when it changes a file itself (another agent's change starts none of its counts
-again), it opens an agent, or it sends a message to one it had not written to among its last three. A command that succeeds is judged by what it said, like any
-call. A call with other arguments, or one that gets a new result (a team's report), is new; the same
-call made several times in one step counts once. From the third repeat on, the Orchestrator is told what is repeating.
+again), it opens an agent, or it sends a message to one it had not written to among its last three.
+A command that succeeds is judged by what it said, like any call. A call with other arguments, or one
+that gets a new result (a team's report), is new; the same call made several times in one step
+counts once. From the third repeat on, the agent is told what is repeating.
+
+A CLI working with its own tools (**Native**) is counted where its calls are on record, but stopped
+only where it calls one of KOLONİ's tools: between those KOLONİ cannot reach it.
+
+#### When a sub-agent goes round in circles
+
+The first time, it is told - in its next step, or for a CLI session with its next KOLONİ tool's
+result - "KOLONİ: you keep repeating read_file and nothing has changed between the calls. Try another
+way, or write your report and end." Its counts start again and it goes on. If it goes round in
+circles again, KOLONİ stops it: it fails with the reason ("stopped going round in circles: read_file
+failed 5 times …"), and its Orchestrator is told, as of any agent that failed, and goes on - it may
+give the job another way, or do it itself. No card asks you, in a turn you watch or not, and the
+chat gets no line of KOLONİ's. Its step limit still holds: whichever comes first stops it.
+
+#### When the Orchestrator goes round in circles
 
 In a turn you started, the first time it is told, in its next step, to try a different approach or
 to report what it did and end. Its counts start again and it goes on; you see nothing. If it goes
