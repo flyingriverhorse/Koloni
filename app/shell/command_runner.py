@@ -612,7 +612,7 @@ def port_of(url: str | None) -> int | None:
 
 
 class CommandRunner:
-    """Puts the agents' commands on record, gets each decided, runs it, and records how it ended."""
+    """Records agents' commands and gets each decided; runs those of run_command to their end."""
 
     def __init__(
         self,
@@ -695,8 +695,8 @@ class CommandRunner:
         an agent's working copy is made by its first command, and not for one that is refused.
         `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that is
         because web is off (`web_off_reason`): no rule is offered. `once`: commands the user said
-        yes to on a card, exactly as written, that the level alone does not ask again in the same
-        run - what asks at every level still does; a yes on this one's card is added to it.
+        yes to on a card, exactly as written, that the level alone does not ask again - what
+        asks at every level still does; a yes on this one's card is added to it.
         `judgement`: what the check of the user's words said of it (`AgentRunner._judged`) - not
         kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
         ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found

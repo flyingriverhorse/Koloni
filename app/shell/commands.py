@@ -1123,7 +1123,7 @@ def elsewhere(command: str) -> bool:
 
 def _in_a_shell(command: str) -> bool:
     """Whether a command hands its rest to a shell (`cmd /c del x`): `danger` cannot see
-    inside one, so no rule covers it, not even one stored before this check existed."""
+    inside one, so no rule covers it, not even one already stored."""
     words = _words(command.strip())
     return bool(words) and _program(words[0]) in _SHELLS
 
@@ -1713,7 +1713,7 @@ PRUNES = (
 
 
 def _danger_of(words: list[str]) -> str:  # noqa: C901
-    """The sentence for what one part's words do that cannot be taken back; "" for none."""
+    """What one part's words do that `danger` asks about, in one sentence; "" for none."""
     program = _program(words[0])
     if program == UNREAD:
         return (
@@ -1870,7 +1870,7 @@ def switches_branch(command: str) -> bool:
 
 
 def _switches_branch(command: str) -> bool:
-    """Whether a part of one reading of a line is `git switch` or a `git checkout` of a branch."""
+    """Whether a part of a reading is `git switch` or `git checkout` with no `.` nor `-- <path>`."""
     for words in _commands_in(command):  # (behind a wrapper too: `time git switch x`)
         sub, rest = _git_sub(words)
         if not rest or {"-h", "--help"} & set(rest):
@@ -4574,7 +4574,7 @@ def searches_folder(command: str) -> bool:
     handed a wildcard (`type *`) - in a shell (`cmd /c`, `powershell -Command '...'`) too. shortcut:
     a table of programs and flags, not a parser; an alias or a loop that opens each file is not
     seen. shortcut: a script run (`python x.py`) that reads .env is not seen - carding every script
-    would end Full auto; the OS-level answer is a sandbox (Copilot's own, or Docker)."""
+    would end Full auto; the OS-level answer is a sandbox (for Copilot, or in Docker)."""
     return bool(_search_scopes(command))
 
 

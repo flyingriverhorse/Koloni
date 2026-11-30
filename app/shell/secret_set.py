@@ -45,7 +45,7 @@ def values(env: Mapping[str, str]) -> list[str]:
     by its variable's name, as for a variable a command is not given (`commands._withheld`): not a
     session's name, nor the file or program a secret is in (`*_FILE`, `*_HELPER`, Google's
     credentials path), nor a handle's (`HANDLE`: a socket's or a program's path) whose name is
-    not also a secret's name (`CLAUDE_CODE_OAUTH_TOKEN` is one)."""
+    not also a secret's name (`CLAUDE_CODE_OAUTH_TOKEN` is both, so it counts)."""
     whole = [
         value
         for name, value in env.items()

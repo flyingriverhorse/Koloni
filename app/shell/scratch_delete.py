@@ -35,8 +35,8 @@ def scratch_delete_only(command: str, root: str | None) -> bool:
     out (`_CLIMBS`, the line read as the shell reads it); and each path, links resolved, must be
     under the project's own scratch folder, which may not be a link itself. A recursive delete
     (`_RECURSES`) must be of a folder that holds no link (`_holds_link`: Windows PowerShell's
-    `Remove-Item -Recurse` deletes through a junction). A recursive delete in a folder KOLONİ
-    keeps there (`_KOLONIS_OWN`), or a line that names a secret, is not one either.
+    `Remove-Item -Recurse` deletes through a junction). A recursive delete of or in a folder
+    KOLONİ keeps there (`_KOLONIS_OWN`), or a line that names a secret, is not one either.
     `rmdir /s /q` is not one: `/s` is a path to sh and pwsh. Nor is a delete after a `cd` into the
     scratch (run_command's `cwd` there): a `cd` that fails leaves it in the project.
     shortcut: only the links there when it is asked are checked; one made after that by a script
