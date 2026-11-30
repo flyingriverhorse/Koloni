@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { conversation, run, userMessage } from '../test-fixtures'
+import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
 /** A stand-in for the browser's EventSource that tests can drive by hand. */
@@ -411,6 +412,7 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   await useApp.getState().newConversation('q')
   await useApp.getState().newConversation(null)
   useApp.setState({ conv: null })
+  useSettings.setState({ settings: appSettings }) // (read: the level a new chat starts at is known)
   await useApp.getState().send('hello')
   expect(posted).toEqual(['{"project_id":"p"}', '{"project_id":"q"}', '{"project_id":null}', '{"project_id":null}'])
 })

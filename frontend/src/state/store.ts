@@ -106,7 +106,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
-import { loadSettings, settingsTold } from './settings'
+import { loadSettings, picked, readyToSend, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -1771,6 +1771,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async send(content, where = {}) {
+      await readyToSend() // (what the box showed is what the chat gets)
       if (!get().conv) await get().newConversation()
       const conv = get().conv
       if (!conv) return
@@ -1783,6 +1784,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async compare(content, second, where = {}) {
+      await readyToSend()
       if (!get().conv) await get().newConversation()
       const conv = get().conv
       if (!conv) return
@@ -1851,10 +1853,16 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async setPermissionMode(mode) {
-      // The level belongs to a conversation: choosing one before the first message starts it.
-      if (!get().conv) await get().newConversation()
+      // The level belongs to a conversation: choosing one before the first message starts it - and that message waits
+      // for it, not sent where it failed (`readyToSend`).
       const conv = get().conv
-      if (conv) await api.patch(`/conversations/${conv.conversation.id}`, { permission_mode: mode })
+      if (!conv)
+        return picked(
+          get()
+            .newConversation()
+            .then(() => get().conv && get().setPermissionMode(mode)),
+        )
+      await api.patch(`/conversations/${conv.conversation.id}`, { permission_mode: mode })
     },
 
     async setPlanFirst(on) {

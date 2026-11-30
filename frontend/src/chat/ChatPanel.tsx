@@ -651,7 +651,7 @@ export function ChatPanel() {
         other={other}
         scope={conv?.conversation.id}
         onStop={() => void useApp.getState().stop()}
-        onPermissionMode={mode => void useApp.getState().setPermissionMode(mode)}
+        onPermissionMode={mode => useApp.getState().setPermissionMode(mode)}
         planFirst={start.plan_first}
         onPlanFirst={on => void useApp.getState().setPlanFirst(on)}
         judge={appSettings?.full_auto_judge}

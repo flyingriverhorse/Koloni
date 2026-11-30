@@ -42,7 +42,8 @@ export interface ComposerTopic {
 
 interface Props {
   running: boolean
-  permissionMode: PermissionMode
+  /** null: not known yet (before the first chat, Settings not read). */
+  permissionMode: PermissionMode | null
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
@@ -67,7 +68,8 @@ interface Props {
   /** What the choice of a new topic belongs to (the conversation): it is not kept for another. */
   scope?: string
   onStop: () => void
-  onPermissionMode: (mode: PermissionMode) => void
+  /** Its failure is said over the box. */
+  onPermissionMode: (mode: PermissionMode) => Promise<void> | void
   /** Each new message starts with a plan to approve first (slice 49). */
   planFirst?: boolean
   /** Turn Plan first on or off; without it there is nothing to set it on. */
@@ -409,7 +411,7 @@ export function Composer({
               />
             }
             mode={permissionMode}
-            onMode={onPermissionMode}
+            onMode={mode => void Promise.resolve(onPermissionMode(mode)).catch(err => setError(errorText(err)))}
             planFirst={planFirst}
             onPlanFirst={onPlanFirst}
             judge={judge}
@@ -655,7 +657,8 @@ function Notes(p: {
 }
 
 /** Full auto where commands run on this machine, not in Docker: they run without asking. */
-const runsUnasked = (mode: PermissionMode, location: Props['location']) => mode === 'full_auto' && location === 'host'
+const runsUnasked = (mode: PermissionMode | null, location: Props['location']) =>
+  mode === 'full_auto' && location === 'host'
 
 /** In the box, over the message: the files added to it, how many and how big, and whether they go into the project too. */
 function Attached({
@@ -752,7 +755,7 @@ function SlashMenu({
 function ComposerBar(p: {
   hidden: boolean
   attach: ReactNode
-  mode: PermissionMode
+  mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
   planFirst: boolean
   onPlanFirst?: (on: boolean) => void

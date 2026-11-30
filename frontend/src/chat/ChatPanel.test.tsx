@@ -2,14 +2,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Provider, Role } from '../api/types'
-import { useSettings } from '../state/settings'
+import type { AppSettings, PermissionMode, Provider, Role } from '../api/types'
+import { loadSettings, useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
 import {
   agent,
   appSettings,
   assistantMessage,
   command,
+  conversation,
   convState,
   question,
   run,
@@ -677,4 +678,80 @@ test('before its first chat, picking Ask where Settings say Full auto - or Plan 
   expect(setPlanFirst).toHaveBeenCalledWith(false)
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
   expect(setPermissionMode).toHaveBeenCalledWith('ask')
+})
+
+// What the box shows is what the chat gets: never a lower level than the one a new chat would start at.
+const made = (level: PermissionMode) =>
+  convState({ conversation: { ...conversation, id: 'c9', permission_mode: level } })
+const levelButton = () => screen.getByRole('button', { name: /^Permission level: / })
+
+/** The server, as these tests need it: Settings' GET as `settings` says (null: it fails), a PATCH as `patched` says. */
+function server(settings: AppSettings | null, patched = 200) {
+  const asked: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url}`)
+      if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
+      if (url === '/api/settings')
+        return settings ? new Response(JSON.stringify(settings)) : new Response('{"detail":"down"}', { status: 500 })
+      if (init?.method === 'PATCH') return new Response('{"detail":"the level was not saved"}', { status: patched })
+      return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
+    }),
+  )
+  return asked
+}
+
+for (const how of ['not read yet', 'failed'] as const)
+  test(`before the first chat, Settings ${how}: the box does not say Ask, and a first Send makes no chat at a level it did not show`, async () => {
+    server(null)
+    if (how === 'failed') await loadSettings().catch(() => {})
+    const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
+    useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
+    useSettings.setState({ settings: null })
+    render(<ChatPanel />)
+    expect(levelButton()).toHaveAccessibleName('Permission level: Not known yet')
+    expect(levelButton()).not.toHaveTextContent('Ask')
+    await write('do it')
+    expect(await screen.findByText(/^Not sent: the level a new chat starts at is not known/)).toBeVisible()
+    // (read again, and now known: shown, and the message waits for the user's Send again)
+    server({ ...appSettings, new_chat_mode: 'full_auto' })
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText(/^Not sent: a new chat starts at Full auto/)).toBeVisible()
+    expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
+    expect(newConversation).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+    expect(screen.getByLabelText('Message')).toHaveValue('do it')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
+    expect(newConversation).toHaveBeenCalledOnce()
+  })
+
+test('after the first chat is made the box shows the level the server gave it, Ask before changes too', async () => {
+  server(null)
+  const newConversation = vi.fn(async () => useApp.setState({ conv: made('ask') }))
+  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
+  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
+  render(<ChatPanel />)
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
+  await write('do it')
+  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
+  expect(levelButton()).toHaveAccessibleName('Permission level: Ask before changes')
+})
+
+test('a level picked before the first chat that could not be set: the next message is not sent, stays in the box, and the box says why', async () => {
+  server(null, 500)
+  const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
+  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
+  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
+  render(<ChatPanel />)
+  await userEvent.click(levelButton())
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
+  expect(await screen.findByText('the level was not saved')).toBeVisible()
+  // (the chat is made at Settings' level, and the box says so)
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
+  await write('do it')
+  expect(await screen.findByText(/^Not sent: the level you picked could not be set/)).toBeVisible()
+  expect(sent).toEqual([])
+  expect(screen.getByLabelText('Message')).toHaveValue('do it')
 })
