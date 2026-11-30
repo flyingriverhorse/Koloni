@@ -42,7 +42,7 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shell.cards import PLANTED_SAYS
+from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS
 from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.workspace import unified_diff
 
@@ -126,6 +126,7 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             or command.web_off
             or command.asked_reason == "judge"
             or _why_asked(command).startswith(PLANTED_SAYS)
+            or _why_asked(command) == CHECK_ON_CARD
             else suggest_prefix(command.command),
             "web_off": command.web_off,
             # The card's reason, a send-off's too (R118: `danger` alone left a push's empty), and

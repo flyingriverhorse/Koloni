@@ -3,6 +3,7 @@ test run's row, a turn's changes on record, and whether a test run on record is 
 stand for this turn's (`app.proof`)."""
 
 import json
+import sys
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -94,29 +95,106 @@ def test_needs_tests():
     assert proof.needs_tests(["index.html"]) is True
 
 
-def _project(root, tests=None):
-    return SimpleNamespace(root_path=str(root), test_commands=tests or {})
+def _project(root, tests=None, kept=None, ci=None):
+    return SimpleNamespace(
+        root_path=str(root), test_commands=tests or {}, tests_found=kept or {}, ci_commands=ci
+    )
 
 
 def _map(*paths):
     return {"parts": [{"path": path} for path in paths]}
 
 
-def test_test_runs_are_each_parts_command_of_the_users(tmp_path):
-    # (0.1.7: no command of the project's beside its parts' - Test before adding is gone; the
-    # whole project's is the root part's, the map has it even with no project file there.
-    # Slice 3b: none guessed - a part with no command of the user's runs none here)
-    assert proof.test_runs(_project(tmp_path, tests={"./": "make check"}), _map()) == [
-        proof.TestRun("make check", ".", True)
+NAMED = {"command": "make test", "from": "orchestrator", "at": "x"}
+OLD = {"command": "python -m pytest -q", "from": "guess", "at": "x"}
+NONE = {"command": "", "from": "orchestrator", "at": "x"}
+FAR = "\\\\.\\C:\\koloni-far" if sys.platform == "win32" else "//koloni-far/s/x"
+CI = [{"command": "ruff check .", "cwd": "."}, {"command": "pytest -q", "cwd": "."}]
+# (a folder of the map in two cases is one folder only where the disk is case-blind)
+BLIND = sys.platform in ("win32", "darwin")
+
+
+@pytest.mark.parametrize(
+    ("shape", "tests", "kept", "ci", "changed", "found", "runs"),
+    [
+        ("yours", {"./": "make check", "web/": "npm test"}, {}, None, (), None, [
+            ("make check", ".", True, False, False), ("npm test", "web", True, False, False)
+        ]),
+        ("ci alone", {"./": "make check"}, {".": NAMED}, "now", (), None, [
+            ("ruff check .", ".", True, True, False), ("pytest -q", ".", True, True, False)
+        ]),
+        ("ci, a workflow changed in the turn", {"./": "make check"}, {}, "now",
+         [".github\\workflows\\ci.yml"], None, [("make check", ".", True, False, False)]),
+        ("ci, a workflow changed since", {"./": "make check"}, {}, "stale", (), None, [
+            ("make check", ".", True, False, False)
+        ]),
+        ("an old save", {}, {"web": OLD}, None, (), None, [
+            ("python -m pytest -q", "web", False, False, False)
+        ]),
+        ("named", {}, {".": NAMED}, None, (), None, [("make test", ".", False, False, True)]),
+        ("a root set to no test", {"./": ""}, {".": NAMED, "web": OLD}, None, (), None, [
+            ("python -m pytest -q", "web", False, False, False)
+        ]),
+        ("a kept no tests", {}, {".": NONE}, None, (), None, []),
+        ("parts with a mix", {"web/": "npm test"}, {"web": NAMED, "api": NAMED, ".": OLD}, None,
+         (), None, [
+            ("npm test", "web", True, False, False), ("make test", "api", False, False, True),
+            ("python -m pytest -q", ".", False, False, False),
+        ]),
+        ("a part with an empty kept command", {}, {"api": NONE, ".": NAMED}, None, (), None, [
+            ("make test", ".", False, False, True)
+        ]),
+        ("a far key", {}, {FAR: NAMED}, None, (), None, []),
+        ("a part folder with capitals", {"Web/": "npm test"}, {"api": NAMED}, None, (),
+         _map("./", "Web/", "Api/"), [
+            ("npm test", "Web", True, False, False),
+            ("make test", "Api" if BLIND else "api", False, False, True),
+        ]),
+        ("a part whose folder is gone", {"gone/": "npm test"}, {}, None, (), None, []),
+    ],
+)  # fmt: skip
+def test_the_one_list_of_test_runs(tmp_path, shape, tests, kept, ci, changed, found, runs):
+    # (slice 3b: the one place the order is written - every check that runs tests reads it; the
+    # user's command read without the map, a part whose folder is gone running none, as the map
+    # had it; the CI's alone where approved and no workflow changed, since or in the turn)
+    for folder in ("web", "Web", "api", "Api", ".github/workflows"):
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    mark = proof.ci_commands.fingerprint(tmp_path) if ci == "now" else "stale"
+    approved = None if ci is None else {"approved": {"hash": mark, "commands": CI}}
+    got = proof.test_runs(_project(tmp_path, tests, kept, approved), found, changed)
+    assert [tuple(one) for one in got] == runs, shape
+
+
+def test_where_the_ci_lines_stand_your_own_command_is_still_your_own(tmp_path):
+    # (the coordinator, slice 3b: what runs is the CI's lines alone - but approving them takes no
+    # leave away: R3 and the Reviewer read the user's map command beside them, "own")
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    approved = {"approved": {"hash": proof.ci_commands.fingerprint(tmp_path), "commands": CI}}
+    project = _project(tmp_path, {"./": "make check"}, {"api": NAMED}, approved)
+    yours, lint, test = (
+        proof.TestRun("make check", ".", True),
+        proof.TestRun("ruff check .", ".", True, ci=True),
+        proof.TestRun("pytest -q", ".", True, ci=True),
+    )
+    assert proof.test_runs(project) == [lint, test]
+    assert proof.test_runs(project, also="own") == [yours, lint, test]
+    project.ci_commands = None  # (no CI standing: "own" is the list itself)
+    named = proof.TestRun("make test", "api", False, named=True)
+    assert proof.test_runs(project) == proof.test_runs(project, also="own") == [yours, named]
+
+
+def test_the_end_gates_list_holds_a_kept_no_tests_as_a_run_of_nothing(tmp_path):
+    # (its question reads those: the root's "no tests" stops it; a part's covers that part)
+    project = _project(tmp_path, {"web/": "npm test"}, {".": NONE, "web": NONE, "api": NONE})
+    (tmp_path / "web").mkdir()
+    assert proof.test_runs(project, None, (), also="empty") == [
+        proof.TestRun("npm test", "web", True),
+        proof.TestRun("", ".", False, named=True),
+        proof.TestRun("", "api", False, named=True),
     ]
-    assert proof.test_runs(_project(tmp_path, tests={"web/": "npm test"}), _map("./", "web/")) == [
-        proof.TestRun("npm test", "web", True)
-    ]
-    # (the user's "no test" for a part: none run there)
-    assert proof.test_runs(_project(tmp_path, tests={"./": ""}), _map("./")) == []
-    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
-    assert proof.test_runs(_project(tmp_path), _map("./")) == []
-    assert proof.test_runs(_project(tmp_path), None) == []
+    assert proof.test_runs(project) == [proof.TestRun("npm test", "web", True)]
 
 
 RUN = proof.TestRun("pytest -q", ".", True)

@@ -1,40 +1,29 @@
 import type { AppSettings, Project } from '../../api/types'
 import { whose } from './FoundTests'
 
-/** A project's test commands; none (a chat with no folder): the Orchestrator names one. */
-type Testing = Partial<Pick<Project, 'tests_found' | 'test_commands'>>
+/** A project's test runs; none (a chat with no folder): the Orchestrator names one. */
+type Testing = Partial<Pick<Project, 'tests_found' | 'test_runs'>>
+type Run = Project['test_runs'][number]
 
 /** Where none is known yet: the Orchestrator is asked for one (slice 3a). */
 export const FINDS_ONE = 'the test command the Orchestrator names'
 /** Slice 3a: the Orchestrator said the project has no tests (Project page › Tests and git: Forget it takes it back). */
 export const NO_TESTS = 'no tests (the Orchestrator says the project has none)'
 
-/** A folder by its path in the project, "" the root: "./" and "web/" are the project map's keys, "." and "web" a save's. */
-const folderOf = (key: string) => key.replace(/^\.(\/|$)/, '').replace(/\/$/, '')
+/** Whose a run is, as Checked says it: yours unsaid, an approved CI line's, else who kept it. */
+const by = (run: Run) => (run.ci ? ' (from CI)' : run.yours ? '' : ` (${whose(run.named ? 'orchestrator' : '')})`)
 
 /**
- * The test command(s) the end check runs now, as the project stands (`proof.test_runs`, `FoundMixin._runs_found`): each
- * part's test command you set on the project map, then what the Orchestrator named for any other folder; none: it names
- * one. `where`: with each folder, and whose it is.
- * shortcut: a part the map no longer finds is still named; drop it if a project whose parts moved reads this line wrong.
+ * The test command(s) the end check runs now, as the server says (`test_runs`: the one list, `proof.test_runs`) - the CI
+ * lines you approved alone, else each part's command you set on the project map, then what the Orchestrator named for
+ * any other folder; none: it names one, or it said there are none (its "no tests" kept). `where`: with each folder, and
+ * whose it is.
  */
 export function testsRun(project: Testing, where = true): string {
-  const yours = Object.entries(project.test_commands ?? {}).filter(([, line]) => line.trim())
-  // (A save for a folder whose part has your command is not run: yours is. Folders in one case - Windows keeps saves so.)
-  const theirs = new Set(yours.map(([key]) => folderOf(key).toLowerCase()))
-  const found = Object.entries(project.tests_found ?? {}).filter(
-    ([folder]) => !theirs.has(folderOf(folder).toLowerCase()),
+  const runs = (project.test_runs ?? []).map(run =>
+    where ? `${run.command} in ${run.cwd === '.' ? './' : `${run.cwd}/`}${by(run)}` : run.command,
   )
-  const named = (line: string, key: string, by = '') =>
-    where ? `${line} in ${folderOf(key) ? `${folderOf(key)}/` : './'}${by}` : line
-  // (slice 3a: a command the Orchestrator named says so; its "no tests" - an empty one - runs nothing)
-  const runs = [
-    ...yours.map(([key, line]) => named(line.trim(), key)),
-    ...found
-      .filter(([, one]) => one.command)
-      .map(([folder, one]) => named(String(one.command), folder, ` (${whose(one.from)})`)),
-  ]
-  if (!runs.length && found.length) return NO_TESTS
+  if (!runs.length && Object.values(project.tests_found ?? {}).some(one => !one.command)) return NO_TESTS
   return runs.length ? runs.join(', ') : FINDS_ONE
 }
 

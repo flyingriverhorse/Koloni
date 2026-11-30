@@ -703,8 +703,7 @@ def test_the_lines_the_project_changed_meanwhile_are_told_as_not_the_agents(
     held.release()
     merge = card(client, cid)
     assert of(merge)["state"] == "merged"
-    if check:
-        assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    if check:  # (it ran by itself before the card - slice 3b: there is no click to run it)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -818,12 +817,8 @@ def test_a_kept_copy_is_decided_after_a_restart_with_the_users_choice(settings_e
         assert merge["status"] == "kept" and file["state"] == "conflict"
         assert file["whole"] is False and "+TWO-agent" in file["clash"]
         assert file["sides"]["newer"] == "project"
-        # nothing is chosen for the user here either, and no check runs on a kept copy
+        # nothing is chosen for the user here either (slice 3b: no check route to refuse)
         assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
-        refused = client.post(
-            f"/api/merges/{merge['id']}/check", json={"choices": {"lines.txt": "agent"}}
-        )
-        assert refused.status_code == 409 and "kept" in refused.json()["detail"]
         assert lines(project_dir) == with_(two="TWO-user", four="FOUR-user")
         done = client.post(
             f"/api/merges/{merge['id']}/approve",
@@ -964,8 +959,7 @@ def test_two_sides_written_together_before_a_restart_are_still_one_change_to_und
         held.wait_partial()
         meanwhile(project_dir, "six", "SIX-user")
         held.release()
-        merge = card(client, cid)
-        assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+        merge = card(client, cid)  # (its check ran by itself before it: no click - slice 3b)
         until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     before = (project_dir / "lines.txt").read_bytes()
     with again(settings_env) as client:
@@ -1040,8 +1034,7 @@ def test_what_the_check_itself_writes_in_the_copy_is_neither_shown_nor_taken(
         project=root_runs(),
         permission_mode=mode,
     )
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    card(client, cid)  # (its check ran by itself before it - slice 3b: no click)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == ends, timeout=LONG)
     (merge,) = snap["merges"]
     # the card asks about what it asked about before, as it was: the result is of that
@@ -1068,8 +1061,7 @@ def test_a_check_that_does_not_end_in_time_did_not_pass(
         project=root_runs(),
         permission_mode="auto_edit",
     )  # (at Full auto it would go to the Lead first)
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    merge = card(client, cid)  # (its check ran by itself before it - slice 3b: no click)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "failed", timeout=LONG)
     check = snap["merges"][0]["check"]
     assert (check["state"], check["exit_code"]) == ("failed", None)
@@ -1082,7 +1074,8 @@ def test_a_check_that_does_not_end_in_time_did_not_pass(
 def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_runs(
     make_client, wait_run, project_dir, tmp_path
 ):
-    # (B-355: it runs by itself before the card, at once; the user's click runs it long.)
+    # (B-355: by itself before the card, at once. Slice 3b, no button: again on the card where Take
+    # in finds its result of an earlier state - the guard is pinned there - and runs long.)
     runs = (tmp_path / "runs").as_posix()
     client, _pid, cid, run_id = start(
         make_client,
@@ -1099,7 +1092,13 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
         permission_mode="ask",
     )
     merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    (project_dir / "a.txt").write_text("THE USER'S", encoding="utf-8")
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
+    said = until(
+        client, cid, lambda s: of(s["merges"][0], "a.txt")["state"] == "conflict", timeout=LONG
+    )["merges"][0]
+    chose = {"choices": {"a.txt": "agent"}, "shown": seen(said)}
+    client.post(f"/api/merges/{merge['id']}/approve", json=chose)
     snap = until(
         client,
         cid,
@@ -1109,13 +1108,14 @@ def test_stop_while_the_check_runs_ends_it_and_it_is_not_left_saying_that_it_run
     assert snap["merges"][0]["check"]["state"] == "running"
     # while it runs Apply and Discard are refused, not queued: each is told what they wait for
     for decision in ("approve", "reject"):
-        refused = client.post(f"/api/merges/{merge['id']}/{decision}")
+        refused = client.post(f"/api/merges/{merge['id']}/{decision}", json=chose)
         assert refused.status_code == 409
         assert "the check is still running" in refused.json()["detail"]
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and not (project_dir / "a.txt").exists()  # (6 Nov)
+    assert merge["status"] == "kept"  # (6 Nov: nothing of it taken)
+    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "THE USER'S"
     assert (merge["check"]["state"], merge["check"]["exit_code"]) == ("failed", None)
     assert "cut short" in merge["check"]["note"]
     assert [c["status"] for c in snap["commands"]] == ["exited", "killed"]
@@ -1175,8 +1175,7 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
         project=root_runs(),
         permission_mode="ask",
     )
-    merge = card(client, cid)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
+    merge = card(client, cid)  # (its check ran by itself before it)
     snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
     assert snap["merges"][0]["check"]["stale"] is False
     # the project gets a file of that name by another hand: the card's file is not as checked
@@ -1185,24 +1184,26 @@ def test_a_result_of_an_earlier_state_says_so(make_client, wait_run, project_dir
     said = card(client, cid)
     assert of(said, OWN)["state"] == "conflict"
     assert said["check"]["state"] == "passed" and said["check"]["stale"] is True
-    # run again, on what the user now chooses, it is of this state
-    assert (
-        client.post(
-            f"/api/merges/{merge['id']}/check", json={"choices": {OWN: "project"}}
-        ).status_code
-        == 200
-    )
+    # (slice 3b, no button: Take in runs it again first, on what the user now chooses)
+    chose = {"choices": {OWN: "project"}, "shown": seen(said)}
+    client.post(f"/api/merges/{merge['id']}/approve", json=chose)
     snap = until(
         client,
         cid,
         lambda s: (
-            s["merges"][0]["status"] != "pending" or s["merges"][0]["check"]["stale"] is False
+            s["merges"][0]["status"] != "pending"
+            or s["merges"][0]["check"]["state"] != "running"
+            and s["merges"][0]["check"]["stale"] is False
         ),
         timeout=LONG,
     )
+    if snap["merges"][0]["status"] == "pending":
+        chose["shown"] = seen(snap["merges"][0])
+        assert client.post(f"/api/merges/{merge['id']}/approve", json=chose).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)  # nothing of it is left to take
     assert (project_dir / OWN).read_bytes() == b"THE USER'S OWN"
     assert snap["merges"][0]["status"] == "discarded"
+    assert len([c for c in snap["commands"] if c["command"] == CHECKED]) == 2  # (run again)
 
 
 @pytest.mark.parametrize("words, passes", [("one", True), ("nine", False)])
@@ -1230,13 +1231,12 @@ def test_where_only_commands_are_asked_about_the_check_runs_by_itself_before_any
     assert snap["merges"][0]["status"] == "applied"
 
 
-def test_without_a_check_command_no_check_can_be_started(make_client, wait_run, project_dir):
+def test_without_a_check_command_the_card_has_no_check(make_client, wait_run, project_dir):
     client, _pid, cid, run_id = start(
         make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
     )
     merge = card(client, cid)
     assert merge["check"] is None
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 409
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
 
@@ -1515,11 +1515,11 @@ def test_a_kept_copy_is_not_told_to_press_run_which_its_card_has_not():
     # B-355's note is for a card that can run the check; a kept copy's cannot.
     from types import SimpleNamespace
 
-    from app.agent import CHECK_PRESS_RUN, _check_is_over
+    from app.agent import _check_is_over
 
-    merge = SimpleNamespace(
-        check={"command": "pytest", "state": "not_run", "note": CHECK_PRESS_RUN}
-    )
+    # (slice 3b: the card's Run the test is gone; its note on a card stored before still goes)
+    note = "below Full auto it runs only when you say: press Run the test before you Take in"
+    merge = SimpleNamespace(check={"command": "pytest", "state": "not_run", "note": note})
     _check_is_over(merge)
     assert merge.check == {"command": "pytest", "state": "not_run", "note": None}
 

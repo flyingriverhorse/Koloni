@@ -34,6 +34,8 @@ PLANTED_READ = (
     "that write stands, so none is offered - run it once or reject it"
 )
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
+# Slice 3b: Take in's check on a line not the user's, below Full auto - its card offers no rule.
+CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
 
 # The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
 REASONS = {

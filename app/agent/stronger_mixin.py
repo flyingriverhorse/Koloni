@@ -1,10 +1,12 @@
-"""Kanıtlı bitiş S11 (plan decisions 18, 19): the fix rounds spent and a test still failing,
-KOLONİ hands the fix to the next stronger tier on the Models page (fast, balanced, strongest) -
+"""The hand-off to a stronger model when the fix rounds are spent and a test still fails.
+KOLONİ hands the fix to the next stronger tier on the Models page (fast, balanced, strongest):
 the same role on that tier's model, for the same Fix rounds, each tier once a turn, always said.
-What is not this turn's was told apart already (S7: flaky, failing before). The stronger model
+What is not this turn's was told apart already (flaky, failing before). The stronger model
 first says what is wrong, read-only, in a line of its own (fix-incomplete, test-wrong,
-approach-wrong), then fixes as that allows. Failing work is never taken in (`_not_taken`).
-`StrongerMixin`."""
+approach-wrong), then fixes as that allows. Failing work is never taken in (`_held_back`, said
+in `_not_taken_row`).
+`StrongerMixin` does this; the module's functions read the diagnosis and which files steer the
+tests."""
 
 import asyncio
 import json
@@ -205,6 +207,7 @@ def _cancelled_outside() -> bool:
 
 
 def rounds_said(n: int) -> str:
+    """`n` rounds in words: "1 round", "2 rounds"."""
     return f"{n} round" + ("" if n == 1 else "s")
 
 
@@ -247,10 +250,13 @@ def quotes_request(why: str, request: str) -> bool:
 
 
 class StrongerMixin:
+    """The agent runner's part that hands failing work to a stronger model, or holds it back."""
+
     async def _stronger(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
-        """At the end check's end, no step sending work back: where the rounds are spent and the
-        last pass's own failures stand, each stronger tier in turn - a diagnosis, then its rounds
-        - until the tests pass. Said in Checked; the turn's answer is not held for it."""
+        """Hand failing work to each stronger tier in turn (a diagnosis, then its rounds) until
+        the tests pass: at the end check's end, with no step sending work back, where the rounds
+        are spent and the last pass's own failures stand. Said in Checked; the turn's answer is
+        not held for it."""
         if (
             not held.left_failing
             and self._works_in(ctx) is not None
@@ -304,8 +310,8 @@ class StrongerMixin:
 
     def _still_kept(self: "AgentRunner", held: "Proof") -> str | None:
         """Why work in a copy of the turn's own stays out of the project whatever a look of
-        KOLONİ's says of it: its tests still fail, fewer of them run or more are skipped (R), or a
-        kind's check of it still fails (k-a11y-2); None: none of these."""
+        KOLONİ's says of it: its tests still fail, fewer of them run or more are skipped, or a
+        kind's check of it still fails; None: none of these."""
         if proof.counts_only(held.rows):
             return TESTS_REMOVED
         if held.left_failing:
@@ -313,8 +319,8 @@ class StrongerMixin:
         return KINDS_FAILING if self._kinds_failing(held.rows) else None
 
     async def _hand_up(self: "AgentRunner", ctx: Ctx, held: "Proof") -> bool:
-        """Each stronger tier in turn, where Then a stronger model is on. Whether the tests
-        still fail after them (`held.left_failing`)."""
+        """Hand the work to each stronger tier in turn, where the setting "Then a stronger model"
+        is on. Returns whether the tests still fail after them (`held.left_failing`)."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None or not app_settings(session).stronger_model:
@@ -353,11 +359,11 @@ class StrongerMixin:
         await self._on_hold(ctx, held)  # (P: as at the gate's end - O's look may hold)
 
     async def _on_hold(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
-        """P (decision 18's spirit): work in a copy of the turn's own that a look of KOLONİ's
-        still holds after its fix rounds is never taken in by itself, at any level - kept, as
-        failing work is ("Not taken in: on hold", Take in anyway or Fix it). A later look's
-        MERGE lets it go: Ready for you asks now, as after a stronger model's pass. (Work taken
-        in already - its copy gone - is in the project: nothing to hold.)"""
+        """Hold back work in a copy of the turn's own that a look of KOLONİ's still holds after
+        its fix rounds: it is never taken in by itself, at any level, but kept, as failing work is
+        ("Not taken in: on hold"; Take in anyway or Fix it). A later look's MERGE lets it go:
+        Ready for you asks now, as after a stronger model's pass. Work taken in already (its
+        copy gone) is in the project: nothing to hold."""
         if self._copies.get(self._works_in(ctx) or "") is None:
             return
         if held.verdict == "HOLD" and not held.left_failing:
@@ -417,10 +423,10 @@ class StrongerMixin:
         self._resume_in[run_id] = merge_id
 
     def _resume_held(self: "AgentRunner", ctx: Ctx) -> None:
-        """S11: a turn Fix it started - the kept copy is its Lead's copy again (B-322's way:
-        loaded, its links back, its kept card withdrawn), and every agent of the turn works
-        there; at its end it goes in as any copy's work, or is kept again. Where it cannot be,
-        said, and the turn works in the project."""
+        """A turn Fix it started: the kept copy is its Orchestrator's copy again (loaded, its
+        links back, its kept card withdrawn), and every agent of the turn works there; at its
+        end it goes in as any copy's work, or is kept again. Where it cannot be, that is said,
+        and the turn works in the project."""
         merge_id = self._resume_in.pop(ctx.run_id, None)
         if merge_id is None:
             return
@@ -617,11 +623,11 @@ class StrongerMixin:
     def _stronger_halt(
         self: "AgentRunner", ctx: Ctx, held: "Proof", before: frozenset[str]
     ) -> str | None:
-        """Until it passes (k-canli-016), a stronger model's rounds follow the same rule: no more
-        where its round left the same tests failing (the next tier may try), or - no tier more -
-        where the turn's rounds, the first model's and the stronger ones', reach the ceiling
-        (`held.most`) or a limit is reached; None: one more. Numbered Fix rounds: None - their
-        count bounds them."""
+        """Why a stronger model gets no more rounds under "until it passes"; None: one more. Its
+        rounds follow the same rule as the first model's: no more where its round left the same
+        tests failing (the next tier may try), or, with no tier more, where the turn's rounds,
+        the first model's and the stronger ones', reach the ceiling (`held.most`) or a limit is
+        reached. With numbered Fix rounds: None, since their count bounds them."""
         if not held.until_passes:
             return None
         if self._failing_tests(held, held.left_failing) == before:
@@ -698,8 +704,8 @@ class StrongerMixin:
         return kind, why
 
     async def _redo_in_copy(self: "AgentRunner", ctx: Ctx, held: "Proof", why: str) -> bool:
-        """approach-wrong (decision 19): the copy's changes dropped - on record as discarded,
-        its folder gone (`_drop_copy`) - and a fresh copy made from the start state, the
+        """Start over for an approach-wrong verdict: the copy's changes dropped - on record as
+        discarded, its folder gone (`_drop_copy`) - and a fresh copy made from the start state, the
         project (nothing of the work went in). Said. False where it cannot be: the work in the
         project (KOLONİ never reverts it), on a branch of its own, or not copied again."""
         owner = self._works_in(ctx)
@@ -737,7 +743,7 @@ class StrongerMixin:
         self: "AgentRunner", ctx: Ctx, kind: str, args: dict, read_only: bool = False
     ) -> tuple[str, str, str | None]:
         """An agent KOLONİ opens on the Orchestrator's last answer, as its own spawn: its status,
-        its report and its id. `read_only`: held to reading, as S3's Reviewer is."""
+        its report and its id. `read_only`: held to reading, as KOLONİ's Reviewer is."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
         if message_id is None:
@@ -786,10 +792,10 @@ class StrongerMixin:
         wanted: list,
     ) -> Row | None:
         """Why a round whose tests pass is no pass (its row, with the failing command for Fix
-        it); None: it is one. No verdict (a run not run, timed out, still running; S7's failed
-        rows); a test (or what steers the tests) changed without a test-wrong verdict; a
-        test-wrong change S3's look - whatever its size - did not MERGE afresh: held, not read
-        (it failed, no verdict, the turn's limit)."""
+        it); None: it is one. No verdict (a run not run, timed out or still running; a failed
+        tests row); a test (or what steers the tests) changed without a test-wrong verdict; a
+        test-wrong change that a fresh look of KOLONİ's Reviewer, whatever its size, did not
+        MERGE: held, or not read (it failed, gave no verdict, the turn's limit)."""
         command = wanted[0][0].command if wanted else None
         # (J: a test changed without leave is said whatever ran - first, never hidden behind a
         # missing verdict; the test is no "New tests" of the turn then)
@@ -832,8 +838,8 @@ class StrongerMixin:
         return None
 
     def _round_kept_out(self: "AgentRunner", ctx: Ctx, fixer: str | None) -> bool:
-        """K: whether a round's work (its agent's, and those it opened) did not reach the project
-        - its copy waiting on a card or kept (Take in's own check failed on it)."""
+        """Whether a round's work (its agent's, and those it opened) did not reach the project:
+        its copy waiting on a card or kept (Take in's own check failed on it)."""
         if fixer is None:
             return False
         with self._factory() as session:
@@ -853,8 +859,8 @@ class StrongerMixin:
 
     def _tests_touched(self: "AgentRunner", ctx: Ctx, fixer: str | None) -> list[str]:
         """The test files a round's agent (and those it opened) changed or deleted (`is_test`) -
-        not one it added, by its first record (k-onceki-1, J: a new test loosens none, written
-        again or not) - and what steers the tests, added too (a conftest that leaves a test out).
+        not one it added, by its first record (a new test loosens none, written again or not) -
+        and what steers the tests, added too (a conftest that leaves a test out).
         shortcut: one a command rewrote (`sed -i`) has no FileChange; read the copy's moved files
         if that is seen. And a brand-new test module that patches the code under test as it is
         imported is not counted - adding tests stays allowed; read new tests' imports if one is
@@ -880,9 +886,9 @@ class StrongerMixin:
 
     @staticmethod
     def _handed_passed(held: "Proof", wanted: list) -> bool:
-        """Whether every run that failed has a passed row now and no test row failed (decision
-        18: a pass, not a lack of a failure - a run not run, timed out or still running is none;
-        S7's count drop, skipped rise or regression is a failure)."""
+        """Whether every run that failed has a passed row now and no test row failed: a pass, not
+        a lack of a failure. A run not run, timed out or still running is none; a drop in the
+        count, a rise in skipped tests or a regression is a failure."""
         passed = {
             one["command"]
             for one in held.rows
@@ -893,6 +899,8 @@ class StrongerMixin:
 
     @staticmethod
     def _failing_tail(held: "Proof") -> str:
+        """The failing runs' output as a stronger model is handed it: the last 40 lines of each,
+        at most 4000 characters in all, code fences broken, through `injection.noted`."""
         tail = "\n\n".join(
             "\n".join(output.rstrip().splitlines()[-40:]) for _run, output in held.left_failing
         )
@@ -900,19 +908,21 @@ class StrongerMixin:
 
     @staticmethod
     def _attempts(held: "Proof") -> str:
+        """The earlier rounds' failures as a stronger model is handed them: the last 5, at most
+        4000 characters, through `injection.noted`."""
         return injection.noted("\n\n".join(held.attempts[-5:])[-4000:] or "(none kept)", "agent")
 
     async def _not_yet_ready(self: "AgentRunner", ctx: Ctx, rows: list) -> str | None:
-        """k-sira-016: why Ready for you is not asked now - what the Lead is told instead; None:
-        it is. KOLONİ's end checks run first, on the work where it is (the recipe's copy): a fix
-        round goes to the Lead (its words, no card); work they left failing after the rounds
-        and the stronger models is never taken in nor carded (decision 18, S11). Asked: its
-        Checked section is said first, so the card comes after it. A fix round - one
-        `_round_left` granted, counted there alone (Fix rounds or until it passes; none once
-        `held.halted`) - sends the rows back to work, as a wordless Ask for changes: at their end
-        no role is opened, and the Lead may not write (delegates) - the recipe's own roles fix
-        it, in its copy. Unlike the user's Ask for changes it gives their loops no rounds again
-        (T3a): a review whose loop ran out runs once more, its findings then the user's."""
+        """Why Ready for you is not asked now: what the Orchestrator is told instead; None: it
+        is. KOLONİ's end checks run first, on the work where it is (the recipe's copy): a fix
+        round goes to the Orchestrator (its words, no card); work they left failing after the
+        rounds and the stronger models is never taken in nor carded. Asked: its Checked section
+        is said first, so the card comes after it. A fix round (one `_round_left` granted,
+        counted there alone: Fix rounds or until it passes; none once `held.halted`) sends the
+        rows back to work, as a wordless Ask for changes: at their end no role is opened, and
+        the Orchestrator may not write (it delegates), so the recipe's own roles fix it, in its
+        copy. Unlike the user's Ask for changes it gives their loops no rounds again: a review
+        whose loop ran out runs once more, its findings then the user's."""
         rounds = was.rounds if (was := self._proofs.get(ctx.run_id)) else 0
         if (said := await self._proof_left(ctx)) is not None:
             fixing = (was := self._proofs.get(ctx.run_id)) is not None and was.rounds > rounds
@@ -928,11 +938,11 @@ class StrongerMixin:
         return None
 
     def _recipe_held(self: "AgentRunner", ctx: Ctx, rows: list) -> str | None:
-        """Why a recipe's work is held back at Ready for you (decision 18, CL-305): its test-to-
-        fix loop ran to its last round and its newest test run on record failed - never taken
-        in then, nor carded; None: it may go in.
-        shortcut: a check that ran nothing (R3, R4's unshown bug) still waits on its Ready for you
-        card - never taken in unasked either; fold it into this row if the card is felt."""
+        """Why a recipe's work is held back at Ready for you: its test-to-fix loop ran to its last
+        round and its newest test run on record failed - never taken in then, nor carded; None:
+        it may go in.
+        shortcut: a check that ran nothing still waits on its Ready for you card - never taken in
+        unasked either; fold it into this row if the card is felt."""
         from app.agent import FINDINGS_LEFT  # (where S4 keeps it; this module is imported first)
 
         if (held := self._proofs.get(ctx.run_id)) is not None and held.passed_by_stronger:
@@ -950,7 +960,7 @@ class StrongerMixin:
     def _not_taken_row(
         self: "AgentRunner", session, run_id: str, held: "Proof | None"
     ) -> list[Row]:
-        """The held-back work's row (decision 18): how many tests still fail, after whose
+        """The held-back work's row: how many tests still fail, after whose
         rounds, the stronger model's question - and its kept copy, for Take in anyway."""
         why = self._held_back.get(run_id)
         if why is None:

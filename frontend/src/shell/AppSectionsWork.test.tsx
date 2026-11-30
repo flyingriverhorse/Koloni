@@ -20,6 +20,7 @@ const project: Project = {
   measure_command: null,
   tests_found: {},
   test_commands: {},
+  test_runs: [],
   memory_links: [],
   finish_way: null,
   also_in: [],
@@ -58,7 +59,7 @@ test('no test command to fill in for added work: what runs is said - the sub-age
     /none written: no test before adding, and the card says so\. KOLONİ’s check at the turn’s end still runs every test\./,
   )
   expect(said).toHaveTextContent(
-    /they run by themselves in Full auto, or where the part’s test command is yours .*; with one the Orchestrator named the card waits for your Run the test, and while you are away such a one never runs them./,
+    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level; one the Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only where it is ordinary work - where one is held, the card says why\./,
   )
   const commit = screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)
   expect(commit).not.toBeChecked()
@@ -507,7 +508,15 @@ test('the day’s summary is sent at a time set here; emptied, it is not sent an
 
 // --- 22c: another project's memory --------------------------------------------------------------
 
-test('After a change names the test command you set for a part, then what KOLONİ saved for another folder', async () => {
+const run = (command: string, cwd: string, whose: 'yours' | 'ci' | 'named' | 'kept') => ({
+  command,
+  cwd,
+  yours: whose === 'yours' || whose === 'ci',
+  ci: whose === 'ci',
+  named: whose === 'named',
+})
+
+test('After a change says what the server’s one list runs, and whose each is - never a list of its own', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
       (path === '/compaction'
@@ -518,17 +527,28 @@ test('After a change names the test command you set for a part, then what KOLON�
             ? { why_not: null }
             : { paths: [], more: 0, partial: false }) as never,
   )
-  const saved = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-22T16:00:00' })
-  // (the root part set to no test; web's named one is not run - yours is; a dot folder keeps its dot)
+  // (slice 3b: `test_runs` is `proof.test_runs` - a dot folder keeps its dot; kept commands the list leaves out unsaid)
   const parts: Project = {
     ...project,
-    test_commands: { './': '', 'web/': 'npm test', '.tools/': 'make check' },
-    tests_found: { '.': saved('python -m pytest -q'), WEB: saved('npm run all') },
+    test_runs: [
+      run('npm test', 'web', 'yours'),
+      run('make check', '.tools', 'yours'),
+      run('make test', 'api', 'named'),
+      run('python -m pytest -q', '.', 'kept'),
+    ],
+    tests_found: { lib: { command: 'npm run all', from: 'orchestrator', at: '2026-11-22T16:00:00' } },
   }
-  renderApp(vi.fn(), {}, { project: parts })
+  const { unmount } = renderApp(vi.fn(), {}, { project: parts })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs npm test in web\/, make check in \.tools\/, python -m pytest -q in \.\/ \(named by the Orchestrator\), related tests first/,
+    /^Runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), related tests first/,
+  )
+  unmount()
+  const ci = { ...project, test_runs: [run('ruff check .', '.', 'ci'), run('pytest -q', '.', 'ci')] }
+  renderApp(vi.fn(), {}, { project: ci })
+  await choose(/^When the work is done/)
+  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
+    /^Runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), related tests first/,
   )
 })
 
@@ -544,7 +564,8 @@ test('After a change names a command the Orchestrator named as its, and its word
             : { paths: [], more: 0, partial: false }) as never,
   )
   const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const { unmount } = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('make test') } } })
+  const kept = { ...project, tests_found: { '.': named('make test') }, test_runs: [run('make test', '.', 'named')] }
+  const { unmount } = renderApp(vi.fn(), {}, { project: kept })
   await choose(/^When the work is done/)
   expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
     /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,

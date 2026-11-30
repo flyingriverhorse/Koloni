@@ -223,6 +223,26 @@ def test_a_part_none_of_the_runs_is_for_is_said_and_the_pass_stays_green(
     assert texts(snap).count(said) == 1, texts(snap)
 
 
+def test_the_end_gate_runs_your_command_where_the_turns_map_is_not_made(client, project_dir):
+    # (review of slice 3b part A: where the turn's map could not be made, `_map_made` None, the
+    # user's map commands were not run and the Orchestrator was asked - the one list reads them
+    # without the map, `proof.test_runs`)
+    from types import SimpleNamespace
+
+    from app.agent.proof_mixin import Proof
+
+    two_parts(project_dir)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).test_commands = {"web/": "npm test", "api/": ""}
+        session.commit()
+    held, ctx = Proof(), SimpleNamespace(cid=cid, run_id="none")
+    runs = client.portal.call(client.app.state.runner._runs_found, ctx, held, None)
+    assert runs == [proof.TestRun("npm test", "web", True)], held.rows
+    assert held.named_asked is None and held.rows == [], held.rows
+
+
 def test_a_part_you_set_to_no_test_is_not_said(make_client, wait_run, project_dir):
     two_parts(project_dir)
     client, _model = make_client(

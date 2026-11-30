@@ -87,8 +87,12 @@ def test_a_single_project_is_one_part_at_its_root_and_no_brief(tmp_path):
 
 
 def test_the_brief_holds_the_map_quoted_and_capped(tmp_path, monkeypatch):
+    from app.checked.proof import TestRun
+
     root = monorepo(tmp_path / "repo")
     found = project_map.edited(project_map.scan(str(root)), {"site/": 'npm run "x"'})
+    # (slice 3b: a part's test is what the turn's one list runs there - `_map_made`'s "runs")
+    found["runs"] = [TestRun('npm run "x"', "site", True)]
     told = project_map.brief(found)
     assert told is not None and told.startswith("The project's parts")
     assert '- "core/": Python, 4 files, test: none known, has AGENTS.md' in told
@@ -102,6 +106,96 @@ def test_the_brief_holds_the_map_quoted_and_capped(tmp_path, monkeypatch):
     monkeypatch.setattr(project_map, "MOST_BRIEF", 300)
     capped = project_map.brief(found)
     assert capped is not None and len(capped) < 340 and capped.endswith("more lines")
+
+
+def test_the_page_says_what_runs_by_the_one_list(client, tmp_path):
+    # (slice 3b: the page's After a change built a list of its own - a named root line the user's
+    # "no test" stops, a part whose folder is gone, never the CI's; the server's list now)
+    from app.checked import ci_commands
+    from app.db.models import Project
+
+    root = monorepo(tmp_path / "repo")
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    named = {"command": "pytest -q", "from": "orchestrator", "at": "x"}
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.test_commands = {"./": "", "site/": "npm test", "gone/": "make check"}
+        project.tests_found = {
+            ".": named,
+            "site": {**named, "command": "npm run all"},
+            "core": named,
+        }
+        session.commit()
+    got = client.get(f"/api/projects/{pid}").json()
+    assert got["test_runs"] == [
+        {"command": "npm test", "cwd": "site", "yours": True, "ci": False, "named": False},
+        {"command": "pytest -q", "cwd": "core", "yours": False, "ci": False, "named": True},
+    ]
+    assert "ci_commands" not in got and got["test_commands"]["site/"] == "npm test"
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    line = {"command": "ruff check .", "cwd": "."}
+    with client.app.state.session_factory() as session:
+        approved = {"hash": ci_commands.fingerprint(root), "commands": [line]}
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+    (listed,) = [one for one in client.get("/api/projects").json() if one["id"] == pid]
+    assert listed["test_runs"] == [{**line, "yours": True, "ci": True, "named": False}]
+
+
+def test_the_brief_and_a_parts_agent_are_told_what_the_one_list_runs(client, tmp_path):
+    # (slice 3b: the brief said only the user's commands - a line the Orchestrator named, or the
+    # CI's, read "none known" though the end check ran it; "without a card" is the user's map
+    # command's alone, `own_test` - never a named or a CI line)
+    from types import SimpleNamespace
+
+    from app.checked.proof import TestRun
+    from app.db.models import Project
+
+    root = monorepo(tmp_path / "repo")
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.test_commands = {"site/": "npm test", "web/": ""}
+        project.tests_found = {"core": {"command": "pytest -q", "from": "orchestrator", "at": "x"}}
+        session.commit()
+    ctx = SimpleNamespace(cid=cid, run_id="none")
+    found = client.portal.call(client.app.state.runner._map_made, ctx, str(root), True)
+    assert found["runs"] == [
+        TestRun("npm test", "site", True),
+        TestRun("pytest -q", "core", False, named=True),
+    ]
+    told = project_map.brief(found)
+    assert told is not None and '- "core/": Python, 4 files, test: "pytest -q", has' in told
+    assert '- "web/": TypeScript, 3 files, test: none, no AGENTS.md' in told
+    assert 'its test command is "pytest -q", run in that folder. ' in project_map.told(
+        "core/", found
+    )
+    assert "(the user's own" in project_map.told("site/", found)
+    # (where the CI's lines stand, the turn's map has the user's own beside them: "own" - of the
+    # CI's, its test lines alone: a lint line is no part's test command)
+    from app.checked import ci_commands
+
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    approved = {
+        "hash": ci_commands.fingerprint(root),
+        "commands": [
+            {"command": "ruff check .", "cwd": "."},
+            {"command": "pytest -q", "cwd": "core"},
+        ],
+    }
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+    found = client.portal.call(client.app.state.runner._map_made, ctx, str(root), True)
+    ci = TestRun("pytest -q", "core", True, ci=True)
+    assert found["runs"] == [TestRun("npm test", "site", True), ci]
+    assert "(the user's own" in project_map.told("site/", found)
+    assert "(the user's own" not in project_map.told("core/", found)  # (a CI line: not `own_test`)
+    found["runs"] = [ci]
+    assert "its test command is none known" in project_map.told("site/", found)
 
 
 @needs_git

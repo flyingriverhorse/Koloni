@@ -82,11 +82,12 @@ def kept_two(
     wanted=None,
     others=None,
     saved=None,
+    ci=None,
     **settings,
 ):
     """Two Coders opened at once that each stop at their role's limit of two steps, their work
     kept for the user's Take in; then the Lead's `lead_after`. The project has `check.py` and the
-    user's test command for its root (`parts`)."""
+    user's test command for its root (`parts`) - and `ci`, its CI lines, where given."""
     (project_dir / "check.py").write_text(check(wanted), encoding="utf-8")
     client, model = make_client(
         {
@@ -106,9 +107,10 @@ def kept_two(
     for path, command in ({"./": COMMAND} if parts is None else parts).items():
         put = client.put(f"/api/projects/{pid}/map/test", json={"path": path, "command": command})
         assert put.status_code == 200, put.text
-    if saved:  # (test commands KOLONİ saved, by folder)
+    if saved or ci:  # (test commands KOLONİ saved, by folder; the CI's)
         with client.app.state.session_factory() as session:
-            session.get_one(Project, pid).tests_found = saved
+            session.get_one(Project, pid).tests_found = saved or {}
+            session.get_one(Project, pid).ci_commands = ci
             session.commit()
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {
@@ -343,6 +345,37 @@ def test_together_the_tests_fail_red_with_the_end_of_their_output(
         (call,) = [c for c in snap["tool_calls"] if c["name"] == "run_command"]
         assert call["provider_call_id"].startswith(ledger.ASIDE_CALL)
     assert ledger.ASIDE_CALL.startswith(proof.PROOF_CALL)  # (KOLONİ's own: out of every history)
+
+
+def test_the_ci_lines_the_user_approved_are_what_is_tried_together(
+    make_client, wait_run, project_dir
+):
+    # (slice 3b: try_changes_together ran the user's map command, never the CI's - which the end
+    # check runs alone where approved; both read the one list now, `proof.test_runs`)
+    from app.checked import ci_commands
+
+    (project_dir / ".github" / "workflows").mkdir(parents=True)
+    (project_dir / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    line = {"command": "python -m pytest -q", "cwd": "."}
+    approved = {"hash": ci_commands.fingerprint(project_dir), "commands": [line]}
+    executor = ScriptedExecutor([PASSED, PASSED])
+    client, _model, cid, run_id = kept_two(
+        make_client,
+        project_dir,
+        stops(write("a.txt", "A")),
+        stops(write("b.txt", "B")),
+        [step(tried()), text("both go together")],
+        executor=executor,
+        ci={"approved": approved},
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    ((_status, said),) = answers(snap)
+    assert said.startswith("TOGETHER: green\n") and "Tests passed: python -m pytest -q" in said, (
+        said
+    )
+    (command, folder), *_end = executor.started
+    assert command == "python -m pytest -q" and "together-" in folder, executor.started
 
 
 # --- refused, not offered -----------------------------------------------------------------------

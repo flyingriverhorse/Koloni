@@ -413,7 +413,7 @@ def test_at_full_auto_a_check_that_keeps_failing_is_the_users_after_two_rounds(
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
 
 
-def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again_on_a_click(
+def test_where_commands_are_asked_about_the_check_runs_before_the_card(
     make_client, wait_run, project_dir
 ):
     client, _pid, cid, run_id = start(
@@ -427,20 +427,8 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again
     snap = client.get(f"/api/conversations/{cid}").json()
     # B-355: the user's own check, in the copy, ran by itself before the card - nobody asked
     assert merge["check"]["state"] == "passed" and len(snap["commands"]) == 1
-    del client.headers["Origin"]  # the click is the page's own
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 403
-    client.headers["Origin"] = ORIGIN
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code in (200, 202)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            len(s["commands"]) == 2 and s["merges"][0]["check"]["state"] in ("passed", "failed")
-        ),
-        timeout=LONG,
-    )
-    assert snap["merges"][0]["check"]["state"] == "passed"
-    assert snap["merges"][0]["status"] == "pending" and not (project_dir / "a.txt").exists()
+    # (slice 3b: Run the test - and its click, the page's own - is gone; nothing runs it again)
+    assert merge["status"] == "pending" and not (project_dir / "a.txt").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
     assert (project_dir / "a.txt").exists()
@@ -464,7 +452,7 @@ def asked_command(client, cid):
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_koloni_asks_before_its_own_check_that_deletes_and_the_users_click_runs_it(
+def test_koloni_asks_before_its_own_check_that_deletes_and_declined_it_is_said(
     make_client, wait_run, project_dir, mode
 ):
     client, _pid, cid, run_id = start(
@@ -481,13 +469,7 @@ def test_koloni_asks_before_its_own_check_that_deletes_and_the_users_click_runs_
     merge = card(client, cid)
     assert merge["check"]["state"] == "not_run"
     assert merge["check"]["note"] == f"not run: declined on its card - {BASETEMP}"
-    # The user's own click is its leave: it runs, unasked, as before.
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    assert [c["status"] for c in snap["commands"] if c["command"] == HARMS_CHECKED] == [
-        "rejected",
-        "exited",
-    ]
+    # (slice 3b: the user's click that ran it after is gone; Take in adds it, said "not run")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
     assert (project_dir / "a.txt").exists()
