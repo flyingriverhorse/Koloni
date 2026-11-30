@@ -284,7 +284,7 @@ export interface paths {
         /**
          * Ask First
          * @description Mark a site Ask first, or take the mark off: a marked site is asked about every time
-         *     an agent opens it, at every level (K-tarayici-disari).
+         *     an agent opens it, at every level.
          */
         patch: operations["ask_first_api_allowed_web__rule_id__patch"];
         trace?: never;
@@ -1203,13 +1203,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Restore Ahead */
+        /**
+         * Restore Ahead
+         * @description What putting the conversation back to before the turn `before` would do. Changes
+         *     nothing.
+         */
         get: operations["restore_ahead_api_conversations__cid__restore_get"];
         put?: never;
         /**
          * Restore
-         * @description `through`: the last turn the look ahead listed; the card always sends it. (Left out,
-         *     the turns are not checked against what was shown.)
+         * @description Put the conversation back to before the turn `before`: undo it and every later turn.
+         *     Only from the app's own page. `through`: the last turn the look ahead listed; the card always
+         *     sends it. (Left out, the turns are not checked against what was shown.)
          */
         post: operations["restore_api_conversations__cid__restore_post"];
         delete?: never;
@@ -1285,8 +1290,8 @@ export interface paths {
          * @description Let GET requests to a host go without asking in this conversation, as a yes to
          *     "Always allow GET to …" does. The host is kept as a rule names it (`web.rule_of`);
          *     one that is already allowed stays the one rule it was. `kind` "page": a site the agents'
-         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port
-         *     (K-tarayici-disari), marked Ask first if `ask_first`.
+         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port,
+         *     marked Ask first if `ask_first`.
          */
         post: operations["allow_host_api_conversations__conversation_id__allowed_web_post"];
         delete?: never;
@@ -1504,7 +1509,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Views */
+        /**
+         * List Views
+         * @description The conversation's views.
+         */
         get: operations["list_views_api_conversations__conversation_id__views_get"];
         put?: never;
         post?: never;
@@ -1776,11 +1784,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Goal */
+        /**
+         * Delete Goal
+         * @description Delete a goal; its stories stay, with no goal.
+         */
         delete: operations["delete_goal_api_goals__goal_id__delete"];
         options?: never;
         head?: never;
-        /** Change Goal */
+        /**
+         * Change Goal
+         * @description Rename a goal or move it to a position.
+         */
         patch: operations["change_goal_api_goals__goal_id__patch"];
         trace?: never;
     };
@@ -2666,7 +2680,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Prices */
+        /**
+         * List Prices
+         * @description The prices the user wrote, by model; one without a cache price shows none.
+         */
         get: operations["list_prices_api_prices_get"];
         /**
          * Set Price
@@ -2674,7 +2691,10 @@ export interface paths {
          */
         put: operations["set_price_api_prices_put"];
         post?: never;
-        /** Delete Price */
+        /**
+         * Delete Price
+         * @description Delete the price of one model; answers with every price there is.
+         */
         delete: operations["delete_price_api_prices_delete"];
         options?: never;
         head?: never;
@@ -3618,7 +3638,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Goal */
+        /**
+         * Add Goal
+         * @description Add a goal of the user's own; 422 for an empty title.
+         */
         post: operations["add_goal_api_projects__project_id__goals_post"];
         delete?: never;
         options?: never;
@@ -4008,10 +4031,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Tree */
+        /**
+         * Read Tree
+         * @description The project's goals, stories and tasks as a tree.
+         */
         get: operations["read_tree_api_projects__project_id__stories_get"];
         put?: never;
-        /** Add Story */
+        /**
+         * Add Story
+         * @description Add a story of the user's own, in a goal of the project or none; 422 for an empty title, a
+         *     title the project's stories have already, or another project's goal.
+         */
         post: operations["add_story_api_projects__project_id__stories_post"];
         delete?: never;
         options?: never;
@@ -5003,10 +5033,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Undo Ahead */
+        /**
+         * Undo Ahead
+         * @description What undoing this turn would do: what it would revert, skip and discard, and what stays.
+         *     Changes nothing.
+         */
         get: operations["undo_ahead_api_runs__run_id__undo_get"];
         put?: never;
-        /** Undo */
+        /**
+         * Undo
+         * @description Undo this turn: revert its applied changes, discard its kept working copies, and say what
+         *     could not be taken back. Only from the app's own page.
+         */
         post: operations["undo_api_runs__run_id__undo_post"];
         delete?: never;
         options?: never;
@@ -5050,10 +5088,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Skills */
+        /**
+         * List Skills
+         * @description Every kept skill, oldest first.
+         */
         get: operations["list_skills_api_skills_get"];
         put?: never;
-        /** Add Skill */
+        /**
+         * Add Skill
+         * @description Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
+         *     (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
+         *     its switch, and the roles that named it name the new one.
+         */
         post: operations["add_skill_api_skills_post"];
         delete?: never;
         options?: never;
@@ -5092,11 +5138,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Skill */
+        /**
+         * Delete Skill
+         * @description Delete a kept skill and its copy, and its name from every role that named it.
+         */
         delete: operations["delete_skill_api_skills__skill_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Skill */
+        /**
+         * Patch Skill
+         * @description Give a skill's scripts leave to run unasked, or switch it on or off.
+         */
         patch: operations["patch_skill_api_skills__skill_id__patch"];
         trace?: never;
     };
@@ -5155,11 +5207,21 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Story */
+        /**
+         * Delete Story
+         * @description Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
+         *     chat it is in is told, for git to merge or drop.
+         */
         delete: operations["delete_story_api_stories__story_id__delete"];
         options?: never;
         head?: never;
-        /** Change Story */
+        /**
+         * Change Story
+         * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
+         *     reopen it. A story is closed once each of its tasks is done (409); where its work waits on a
+         *     git branch, closing it starts a turn in its chat that merges the branch or opens a pull
+         *     request, and the story is done once that went in.
+         */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
     };
@@ -5170,10 +5232,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Teams */
+        /**
+         * Teams
+         * @description Every team, oldest first.
+         */
         get: operations["teams_api_teams_get"];
         put?: never;
-        /** Create Team */
+        /**
+         * Create Team
+         * @description Make a team, with its own lead and the default stages; 409 for a name already taken.
+         */
         post: operations["create_team_api_teams_post"];
         delete?: never;
         options?: never;
@@ -5191,11 +5259,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Team */
+        /**
+         * Delete Team
+         * @description Delete a team and its lead. Its roles stay, and so do a chat's other rows: one with
+         *     no row left works with every team. It is no project's default for new chats any more.
+         */
         delete: operations["delete_team_api_teams__team_id__delete"];
         options?: never;
         head?: never;
-        /** Change Team */
+        /**
+         * Change Team
+         * @description Rename a team (its lead is renamed with it), switch its lead, or set its default recipe
+         *     (null takes it away; 422 for a recipe that is not one of KOLONİ's).
+         */
         patch: operations["change_team_api_teams__team_id__patch"];
         trace?: never;
     };
@@ -5227,9 +5303,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Order Stages */
+        /**
+         * Order Stages
+         * @description Set the order of the team's stages: `order` names every stage, each once (422).
+         */
         put: operations["order_stages_api_teams__team_id__stages_put"];
-        /** Add Stage */
+        /**
+         * Add Stage
+         * @description Add a stage at the end of the team's.
+         */
         post: operations["add_stage_api_teams__team_id__stages_post"];
         delete?: never;
         options?: never;
@@ -5254,7 +5336,10 @@ export interface paths {
         delete: operations["delete_stage_api_teams__team_id__stages__stage_id__delete"];
         options?: never;
         head?: never;
-        /** Change Stage */
+        /**
+         * Change Stage
+         * @description Rename a stage, or set whether its roles work together.
+         */
         patch: operations["change_stage_api_teams__team_id__stages__stage_id__patch"];
         trace?: never;
     };
@@ -5291,7 +5376,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Tiers */
+        /**
+         * Get Tiers
+         * @description Each tier's models in the user's order.
+         */
         get: operations["get_tiers_api_tiers_get"];
         /**
          * Put Tiers
@@ -5428,6 +5516,7 @@ export interface paths {
          *     (`OwnRequest`) is counted like one more agent, under the provider and model that were
          *     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
          *     in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
+         *     Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat.
          */
         get: operations["usage_api_usage_get"];
         put?: never;
@@ -5445,9 +5534,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gemini */
+        /**
+         * Gemini
+         * @description The Gemini voice settings: whether a key is saved (never the key), the speech model, the
+         *     voice and the style.
+         */
         get: operations["gemini_api_voice_gemini_get"];
-        /** Set Gemini */
+        /**
+         * Set Gemini
+         * @description Change the Gemini voice settings, from the app's own page. All of it is checked before
+         *     anything is kept, and before Google is asked; a key Google does not accept is 422, one that
+         *     could not be checked now is kept with a note.
+         */
         put: operations["set_gemini_api_voice_gemini_put"];
         post?: never;
         delete?: never;
@@ -5465,7 +5563,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Say */
+        /**
+         * Say
+         * @description Read a text aloud with Gemini, as WAV. 409 where no key is saved; 502 where Gemini fails,
+         *     its message with the key left out.
+         */
         post: operations["say_api_voice_gemini_say_post"];
         delete?: never;
         options?: never;
@@ -5504,7 +5606,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Say no to a search or request an agent asked leave for.
+         */
         post: operations["reject_api_web_requests__request_id__reject_post"];
         delete?: never;
         options?: never;

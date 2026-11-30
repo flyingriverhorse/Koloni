@@ -1,4 +1,4 @@
-"""The conversation's views (slice 39, `app.views`): the list, and the files a view's frame is
+"""The conversation's views (`app.views`): the list, and the files a view's frame is
 served. Plain functions: they read files, and run in the server's threads, off its loop."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/conversations", tags=["views"])
 
 
 def _root(session: Session, conversation_id: str) -> str:
+    """The folder of the conversation's project; 404 for an unknown chat or one with no folder."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
@@ -27,6 +28,7 @@ def _root(session: Session, conversation_id: str) -> str:
     dependencies=[Depends(require_origin)],
 )
 def list_views(conversation_id: str, request: Request, session: Session = Depends(get_session)):
+    """The conversation's views."""
     return views.list_views(
         session,
         conversation_id,
@@ -44,6 +46,8 @@ def view_file(
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """A file of a view, for its frame. No origin is asked for: the frame's own requests come
+    from an origin of their own ("null")."""
     try:
         data, kind = views.serve(
             session,
