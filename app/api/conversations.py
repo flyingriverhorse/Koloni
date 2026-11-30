@@ -90,10 +90,11 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
-# A level raised while such a message's turn is open (`_no_page_turn_open`).
+# A level raised while what a message from no page started is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (
-    "A message in this chat was not sent from KOLONİ's own page, and its turn is not over: "
-    "stop it, or let it end, before raising the permission level."
+    "The permission level cannot be raised yet: a message in this chat did not come from "
+    "KOLONİ's own page, and what it started is not over - its turn, the plan it wrote, or that "
+    "plan's work. Stop it, turn the plan down, or let it end; then raise the level."
 )
 
 
@@ -790,20 +791,39 @@ def _no_page_turn_open(
     session: Session, request: Request, conversation: Conversation, was: str
 ) -> None:
     """A level raised from `was` waits while a turn of a message sent from no page of the app is
-    open in the chat (`post_message`): taken at Ask, it would run above Ask - the level is read
-    at each command, not when a message comes. (Such a turn is open only in this process: a
-    restart interrupts it, and only the user's own is sent again.)"""
+    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`),
+    or while that plan waits to be approved: taken at Ask, it would run above Ask - the level is
+    read at each command, not when a message comes. (A turn is open only in this process: a
+    restart interrupts it, and only the user's own is sent again. A plan waits on record.)"""
     if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
         return
-    marked, runner = request.app.state.from_no_page, request.app.state.runner
-    # (Open: on record so, or its task not done - what follows a turn's end reads the level too.)
-    on_record = session.scalars(
-        select(Run.id).where(Run.id.in_(marked), Run.status.not_in(TERMINAL))
+    marks, runner = request.app.state.from_no_page, request.app.state.runner
+    mine = [run_id for run_id, chat in marks.items() if chat == conversation.id]
+    # Open: on record so, or its task in the runner not done (its row may say it is over
+    # first). Not held: the Scout's proposals after a turn's end - they only add to To-do.
+    on_record = set(
+        session.scalars(
+            select(Run.id).where(
+                Run.conversation_id == conversation.id, Run.status.not_in(TERMINAL)
+            )
+        )
     )
-    marked.intersection_update({*on_record, *filter(runner.is_active, marked)})
-    if session.scalar(
-        select(Run.id).where(Run.id.in_(marked), Run.conversation_id == conversation.id).limit(1)
-    ):
+    held = [run_id for run_id in mine if run_id in on_record or runner.is_active(run_id)]
+    for run_id in set(mine) - set(held):
+        del marks[run_id]
+    # (Only the newest turn's plan can be approved: `approve_plan`.)
+    newest = session.scalars(
+        select(Run)
+        .where(Run.conversation_id == conversation.id)
+        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        .limit(1)
+    ).first()
+    waits = (
+        newest is not None
+        and not newest.by_user
+        and (newest.plan or {}).get("status") == "proposed"
+    )
+    if held or waits:
         raise HTTPException(409, NO_PAGE_TURN_OPEN)
 
 
@@ -841,12 +861,13 @@ async def patch_conversation(
                 "about. Stop the turn before lowering the permission level.",
             )
         conversation.permission_mode = body.permission_mode
-        _no_page_turn_open(session, request, conversation, was)
     _change_switches(request, conversation, body)
     _change_teams(session, request, conversation, body)
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
+    # After the part's scan (a message may be taken while it is awaited), before anything stops.
+    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     if body.archived is not None:
         # What the user keeps in view is theirs to say, from the app's own page.
         require_own_origin(request)
@@ -855,7 +876,6 @@ async def patch_conversation(
             request.app.state.runner.commands.stop_all(conversation_id)
             request.app.state.runner.stop_later(conversation_id)
     apply_choice(session, conversation, body)
-    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     # Putting it away, or back, is no activity of its: its place by last activity stays.
     if body.model_fields_set - {"archived"}:
         conversation.updated_at = now()
@@ -1164,7 +1184,7 @@ async def post_message(
     conversation.updated_at = now()
     session.commit()
     if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
-        request.app.state.from_no_page.add(run.id)
+        request.app.state.from_no_page[run.id] = conversation_id
 
     bus = request.app.state.bus
     run_payload, message_payload = run_out(run), message_out(message)

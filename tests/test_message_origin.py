@@ -3,6 +3,8 @@ chat at Ask before changes, and its turn never runs above Ask: the chat's level 
 while it is open."""
 
 import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import select
@@ -10,6 +12,8 @@ from sqlalchemy import select
 from app.config import load_settings
 from app.db.models import Agent, Message, Run, Topic
 from app.main import create_app
+from app.workspace import project_map
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
@@ -238,3 +242,132 @@ def test_a_file_for_the_next_message_comes_only_from_the_apps_own_page(
     off = client.delete(f"/api/attachments/{added.json()['id']}", headers=origin)
     assert off.status_code == 204, off.text
     assert client.get(f"/api/conversations/{cid}").json()["attachments"] == []
+
+
+def test_a_raise_reads_only_its_own_chats_marks_and_drops_those_of_ended_turns(
+    make_client, wait_run, project_dir
+):
+    # (One mark a message from no page: a script posting at Ask for weeks leaves many. 40,000 of
+    # other chats once broke a raise in any chat - "too many SQL variables" - review SF1.)
+    client, _ = make_client([text("done")])
+    cid = chat_at(client, project_dir, "ask")
+    ended = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]
+    wait_run(client, cid, ended)
+    marks = client.app.state.from_no_page
+    others = {f"{n:032x}": "another chat" for n in range(40_000)}
+    marks.update(others)
+    assert raise_to(client, cid).status_code == 200
+    assert ended not in marks and marks == others
+
+
+PLAN = "PLAN: 1. run the tests. 2. say done."
+
+
+def planned_from_no_page(client, cid, wait_run):
+    """A plan the chat's turn proposed for a message from no page: that turn's id."""
+    on = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=NO_ORIGIN)
+    assert on.status_code == 200, on.text
+    run_id = post(client, cid, "run the tests", NO_ORIGIN).json()["run"]["id"]
+    plan = wait_run(client, cid, run_id)["runs"][0]["plan"]
+    assert plan["status"] == "proposed", plan
+    return run_id
+
+
+def approve(client, run_id):
+    approved = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN)
+    assert approved.status_code == 200, approved.text
+    return approved.json()["run_id"]
+
+
+def asks_at_ask(client, cid, executor, gate):
+    """The work's command, once let go, waits on a card - as at Ask - and has not run."""
+    gate.release()
+    snap = wait_status(client, cid, "waiting_approval")
+    assert snap["conversation"]["permission_mode"] == "ask"
+    assert [c["status"] for c in snap["commands"]] == ["proposed"] and executor.started == []
+
+
+def test_the_work_of_a_plan_from_no_page_holds_the_level_as_its_turn_did(
+    make_client, wait_run, project_dir, gate
+):
+    # (Review SF2: approved from the page, the plan's work ran its commands with no card once the
+    # chat was raised while it worked - or before it was approved.)
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    client, _ = make_client([text(PLAN), gate.step(cmd()), text("done")], executor=executor)
+    cid = chat_at(client, project_dir, "ask")
+    planned = planned_from_no_page(client, cid, wait_run)
+    refused = raise_to(client, cid)  # (the plan waits: approved later, its work would run above)
+    assert refused.status_code == 409 and "plan" in refused.json()["detail"], refused.text
+    work = approve(client, planned)
+    gate.wait_partial()
+    assert raise_to(client, cid).status_code == 409
+    asks_at_ask(client, cid, executor, gate)
+    assert client.post(f"/api/runs/{work}/cancel").status_code == 202
+    wait_run(client, cid, work)
+    assert raise_to(client, cid).status_code == 200  # (its work is over)
+
+
+def test_after_a_restart_a_plan_from_no_page_still_holds_the_level(
+    settings_env, wait_run, project_dir, gate
+):
+    settings = load_settings(settings_env)
+    with TestClient(
+        create_app(settings, model=ScriptedModel([text(PLAN)])), base_url="http://127.0.0.1:8790"
+    ) as one:
+        cid = chat_at(one, project_dir, "ask")
+        planned = planned_from_no_page(one, cid, wait_run)
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    model = ScriptedModel([gate.step(cmd()), text("done")])
+    app = create_app(settings, model=model, executors=executor.factory)
+    with TestClient(app, base_url="http://127.0.0.1:8790") as two:
+        assert raise_to(two, cid).status_code == 409
+        approve(two, planned)
+        gate.wait_partial()
+        assert raise_to(two, cid).status_code == 409
+        asks_at_ask(two, cid, executor, gate)
+
+
+def test_the_users_own_plan_holds_nothing(make_client, wait_run, project_dir, gate):
+    client, _ = make_client([text(PLAN), gate.step(text("done"))])
+    cid = chat_at(client, project_dir, "ask")
+    assert client.patch(f"/api/conversations/{cid}", json={"plan_first": True}).status_code == 200
+    planned = post(client, cid, "run the tests", OWN).json()["run"]["id"]
+    wait_run(client, cid, planned)
+    assert raise_to(client, cid, "auto_edit").status_code == 200
+    work = approve(client, planned)
+    gate.wait_partial()
+    assert raise_to(client, cid).status_code == 200
+    gate.release()
+    wait_run(client, cid, work)
+
+
+def test_a_mark_made_while_a_part_is_read_refuses_the_raise_before_anything_is_stopped(
+    make_client, project_dir, gate, monkeypatch
+):
+    # (Review SF3: the PATCH awaits the part's scan - a message from no page may be taken in that
+    # time - so it looks once, after the scan, and before putting the chat away stops anything.)
+    client, _ = make_client([gate.step(text("done"))])
+    cid = chat_at(client, project_dir, "ask")
+    run_id = not_the_users(client, cid, "go on")
+    gate.wait_partial()
+    held, go = threading.Event(), threading.Event()
+
+    def part_of(root, part):
+        held.set()
+        assert go.wait(scaled(10))
+        return "./"
+
+    monkeypatch.setattr(project_map, "part_of", part_of)
+    stopped: list = []
+    monkeypatch.setattr(client.app.state.runner.commands, "stop_all", stopped.append)
+    body = {"permission_mode": "full_auto", "part": "./", "archived": True}
+    with ThreadPoolExecutor(1) as pool:
+        patched = pool.submit(client.patch, f"/api/conversations/{cid}", json=body, headers=OWN)
+        assert held.wait(scaled(10))
+        client.app.state.from_no_page[run_id] = cid  # (the message's, taken while it read)
+        go.set()
+        refused = patched.result(scaled(30))
+    assert refused.status_code == 409, refused.text
+    assert stopped == []
+    chat = client.get(f"/api/conversations/{cid}").json()["conversation"]
+    assert (chat["permission_mode"], chat["archived_at"], chat["part"]) == ("ask", None, None)
