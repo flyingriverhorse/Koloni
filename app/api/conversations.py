@@ -8,7 +8,13 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
+from app.api.deps import (
+    from_own_page,
+    get_session,
+    is_own_page,
+    require_origin,
+    require_own_origin,
+)
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
 from app.api.stories import branch_of
@@ -178,7 +184,7 @@ def _made(
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
-    own = request.headers.get("origin") in request.app.state.settings.allowed_origins
+    own = is_own_page(request)
     conversation = new_chat(session, project, own)
     if body is not None:
         _picked(session, conversation, body, own)
