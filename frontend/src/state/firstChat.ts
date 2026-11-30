@@ -126,17 +126,24 @@ export function shownLevel(to?: string): PermissionMode | null {
   return startOf(conv?.conversation, useSettings.getState().settings).permission_mode
 }
 
-/** For a decision on turn `runId` (a plan approved, Fix it on held work, Send again): the level the box shows where
- *  that turn is the open chat's; none where it is not (Ready for you) - the box does not show that chat's level. */
-export function shownFor(runId: string): { shown_level?: PermissionMode } {
+/** For a decision on turn `runId` (a plan approved, Fix it on held work, Send again): the open chat where that turn is
+ *  one of its; none where it is not (Ready for you) - the box does not show that chat's level. */
+export function chatOfRun(runId: string): string | undefined {
   const conv = useApp.getState().conv
-  return conv?.runs.some(run => run.id === runId) ? { shown_level: conv.conversation.permission_mode } : {}
+  return conv?.runs.some(run => run.id === runId) ? conv.conversation.id : undefined
 }
 
-/** The same for work started from a card in chat `cid` (a To-do task's Fix it, Add a task): where it is the open chat. */
-export function shownIn(cid: string): { shown_level?: PermissionMode } {
+/**
+ * A request by which the page starts work in chat `cid` (a decision on its turn, a To-do task's Fix it, Add a task or
+ * Do in chat): where it is the open chat - on the To-do page too, which does not show its level - it carries the level
+ * the page has for it, and on the server's 409 for a chat above that the chat is read again, as after a message
+ * (`refreshed`): the box shows its level, and the next click carries it. Elsewhere it goes as it is.
+ */
+export function postShown<T>(path: string, body: object, cid?: string): Promise<T> {
   const chat = useApp.getState().conv?.conversation
-  return chat?.id === cid ? { shown_level: chat.permission_mode } : {}
+  if (!cid || chat?.id !== cid) return api.post<T>(path, body)
+  const shown = chat.permission_mode
+  return api.post<T>(path, { ...body, shown_level: shown }).catch(refreshed(cid, shown))
 }
 
 /**
@@ -168,10 +175,10 @@ export async function sendInto<T>(post: (id: string, shown: PermissionMode) => P
 }
 
 /** How the server's refusal of a chat above the level shown begins (`app.api.conversations.ABOVE_SHOWN`). */
-const ABOVE = 'Not sent: this chat is at '
+const ABOVE = 'Nothing was done: this chat is at '
 
-/** The server's word that chat `id` is above the level the box showed (409): where this page's copy of it is not, it
- *  is read again - the box then shows its level. */
+/** The server's word that chat `id` is above the level the box showed (409; a message's, or `postShown`'s): where this
+ *  page's copy of it is not, it is read again - the box then shows its level. */
 function refreshed(id: string, shown: PermissionMode) {
   return (err: unknown): never => {
     const chat = useApp.getState().conv?.conversation

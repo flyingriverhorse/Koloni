@@ -107,7 +107,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
-import { forgetFirstChat, pick, sendInto, shownFor } from './firstChat'
+import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -1835,10 +1835,11 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async sendAgain(runId, overBudget = false) {
-      const sent = await api.post<{ message: ConvState['messages'][number]; run: Run }>(`/runs/${runId}/send`, {
-        over_budget: overBudget,
-        ...shownFor(runId),
-      })
+      const sent = await postShown<{ message: ConvState['messages'][number]; run: Run }>(
+        `/runs/${runId}/send`,
+        { over_budget: overBudget },
+        chatOfRun(runId),
+      )
       // Its turn is the newest now: under the others, as the chat is read again (unless its events came first).
       set(s => {
         if (s.conv?.conversation.id !== sent.run.conversation_id) return s
@@ -1873,10 +1874,10 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async decidePlan(runId, decision, text, overBudget) {
-      await api.post(
-        `/runs/${runId}/plan/${decision}`,
-        decision === 'approve' ? { text, over_budget: overBudget, ...shownFor(runId) } : { why: text },
-      )
+      const url = `/runs/${runId}/plan/${decision}`
+      await (decision === 'approve'
+        ? postShown(url, { text, over_budget: overBudget }, chatOfRun(runId))
+        : api.post(url, { why: text }))
     },
 
     async falseAlarm(warningId) {

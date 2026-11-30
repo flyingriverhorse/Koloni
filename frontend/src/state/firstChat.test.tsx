@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AppSettings, Conversation, PermissionMode, Provider, Run } from '../api/types'
 import { ChatPanel } from '../chat/ChatPanel'
-import { addToStory, fixTask } from '../chat/todoActions'
+import { addToStory, doInChat, fixTask } from '../chat/todoActions'
 import { appSettings, conversation } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
@@ -46,6 +46,9 @@ let posted: { chat: string; content: unknown; level: PermissionMode }[]
 let settings: AppSettings | null
 /** A request the test answers by hand: the status it is to answer with, once given; undefined: at once, 200. */
 let hold: (request: string, body?: Record<string, unknown>) => Promise<number> | undefined
+/** Each turn's chat, by the turn's id; the To-do tasks on the server, by id. */
+let ranIn: Map<string, string>
+let tasks: string[]
 
 /** A request held until `go(status)`. */
 function held() {
@@ -62,7 +65,7 @@ const carried = () => asked.filter(([request]) => request.endsWith('/messages'))
 const RANK = { ask: 1, auto_edit: 2, full_auto: 3 }
 /** The server's refusal of a chat above the level the box showed (`app.api.conversations.ABOVE_SHOWN`). */
 const above = (now: PermissionMode, shown: PermissionMode) =>
-  `Not sent: this chat is at ${NAMES[now]} now, and the box showed ${NAMES[shown]}. Look at the level under the message box, then send again.`
+  `Nothing was done: this chat is at ${NAMES[now]} now, and the box showed ${NAMES[shown]}. Look at the level under the message box, then try again.`
 const patched = () => asked.filter(([request]) => request.startsWith('PATCH '))
 
 async function answer(url: string, init?: RequestInit) {
@@ -84,6 +87,22 @@ async function answer(url: string, init?: RequestInit) {
   if (path === '/api/conversations') return json([...chats.values()].map(c => ({ ...c, kept: false, wrote: false })))
   const [, id, messages] = /^\/api\/conversations\/([^/]+)(\/messages)?$/.exec(path) ?? []
   const chat = id ? chats.get(id) : undefined
+  // (a turn's decision, or a To-do task into a chat: refused where that chat is above the level carried)
+  const [, run] = /^\/api\/runs\/([^/]+)\//.exec(path) ?? []
+  const target = chats.get(String(body?.conversation_id ?? (run && ranIn.get(run)) ?? ''))
+  const carriedLevel = body?.shown_level as PermissionMode | undefined
+  if (target && carriedLevel && RANK[target.permission_mode] > RANK[carriedLevel])
+    return json({ detail: above(target.permission_mode, carriedLevel) }, 409)
+  if (path.endsWith('/backlog/do-in-chat')) return json({ conversation_id: body?.conversation_id ?? 'A', queued: [] })
+  if (path === '/api/projects/p/backlog' && method === 'POST') {
+    tasks.push(`t${asked.length}`)
+    return json({ id: tasks.at(-1) }, 201)
+  }
+  const [, task] = /^\/api\/backlog\/([^/]+)$/.exec(path) ?? []
+  if (task && method === 'DELETE') {
+    tasks = tasks.filter(t => t !== task)
+    return new Response(null, { status: 204 })
+  }
   if (chat && messages) {
     const shown = body?.shown_level as PermissionMode | undefined
     if (shown && RANK[chat.permission_mode] > RANK[shown])
@@ -92,7 +111,10 @@ async function answer(url: string, init?: RequestInit) {
     return json({ queued_why: null }, 201)
   }
   if (chat && method === 'PATCH') return json(chats.set(chat.id, { ...chat, ...body }).get(chat.id))
-  if (chat) return json({ ...snapshot, conversation: chat })
+  if (chat) {
+    const runs = [...ranIn].filter(([, c]) => c === chat.id).map(([r]) => ({ id: r, conversation_id: chat.id }))
+    return json({ ...snapshot, conversation: chat, runs })
+  }
   if (path.endsWith('/board')) return json({ limit: null, running: 0, conversations: [], conflicts: [] })
   return json(method === 'GET' ? [] : {})
 }
@@ -103,6 +125,8 @@ beforeEach(() => {
   chats = new Map()
   asked = []
   posted = []
+  ranIn = new Map()
+  tasks = []
   settings = { ...appSettings, new_chat_mode: 'full_auto' }
   hold = () => undefined
   vi.stubGlobal(
@@ -713,4 +737,36 @@ test('a To-do card’s Fix it and Add a task in the open chat carry the level it
   await fixTask('t', 'B')
   const bodies = asked.filter(([request]) => /\/fix$|do-in-chat$/.test(request)).map(([, body]) => body?.shown_level)
   expect(bodies).toEqual(['auto_edit', 'auto_edit', undefined])
+})
+
+test('To-do’s Do in chat into this chat carries the level the page holds for it; into a new chat, none', async () => {
+  chatAt('A', 'auto_edit')
+  await open('A')
+  await doInChat(['t'], 'A')
+  await doInChat(['t'], null)
+  const bodies = asked.filter(([request]) => request.endsWith('/do-in-chat')).map(([, body]) => body?.shown_level)
+  expect(bodies).toEqual(['auto_edit', undefined])
+})
+
+test('a plan approved in a chat raised elsewhere is refused, the chat is read again, and the next approve carries its level and goes', async () => {
+  chatAt('A', 'ask')
+  ranIn.set('r', 'A')
+  await open('A')
+  chatAt('A', 'full_auto') // (raised on the server; its event has not come)
+  await expect(useApp.getState().decidePlan('r', 'approve')).rejects.toThrow(above('full_auto', 'ask'))
+  await waitFor(() => expect(useApp.getState().conv?.conversation.permission_mode).toBe('full_auto'))
+  await act(() => useApp.getState().decidePlan('r', 'approve'))
+  const approved = asked.filter(([request]) => request.endsWith('/plan/approve')).map(([, body]) => body?.shown_level)
+  expect(approved).toEqual(['ask', 'full_auto'])
+})
+
+test('Add a task refused (the chat above the level shown) leaves no task behind; the retry makes one', async () => {
+  chatAt('A', 'ask')
+  await open('A')
+  chatAt('A', 'full_auto')
+  await expect(addToStory('s', 'greet', 'A')).rejects.toThrow(above('full_auto', 'ask'))
+  expect(tasks).toEqual([])
+  await waitFor(() => expect(useApp.getState().conv?.conversation.permission_mode).toBe('full_auto'))
+  await addToStory('s', 'greet', 'A')
+  expect(tasks).toHaveLength(1)
 })

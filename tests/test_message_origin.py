@@ -389,8 +389,8 @@ def test_a_mark_made_while_a_part_is_read_refuses_the_raise_before_anything_is_s
 # The level the page's box showed as the user acted (`shown_level`): a chat above it takes
 # nothing - raised meanwhile, by a pick in flight or another tab; left out, as before.
 ABOVE = (
-    "Not sent: this chat is at Full auto now, and the box showed Ask before changes. "
-    "Look at the level under the message box, then send again."
+    "Nothing was done: this chat is at Full auto now, and the box showed Ask before changes. "
+    "Look at the level under the message box, then try again."
 )
 
 

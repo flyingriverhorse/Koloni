@@ -105,8 +105,8 @@ LEVEL_NAMES = {
 }
 # A chat above the level the box showed as the user acted (`refuse_above_shown`).
 ABOVE_SHOWN = (
-    "Not sent: this chat is at {now} now, and the box showed {shown}. "
-    "Look at the level under the message box, then send again."
+    "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
+    "Look at the level under the message box, then try again."
 )
 # A level raised while what a message from no page started is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (

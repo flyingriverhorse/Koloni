@@ -21,7 +21,11 @@ or model you picked for its chat is still being set waits for it, and is not sen
 then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
-the message is not sent, and the box shows the chat's level; send again if that is the level you want. Each time its
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. A plan you
+approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
+page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
+click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
+left behind, and a retry makes one. Each time its
 words stay in the box of the chat they were for, and the box says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
