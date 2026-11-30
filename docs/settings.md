@@ -182,12 +182,10 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked, taken before 0.1.11 under the level This project: the sections on the left, and on the right its sentence, then under Commands Full auto's judge with When the judge finds a command risky and its box for your words under it (after its measurement), and Runs without asking with Show the rules, then under While you're away When you're away and Opening a sub-agent. Since 0.1.11 the list has no levels, the Judge model stands under the judge's box, and Runs without asking is on the Project page](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) with its box for your words under it (after its measurement) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with When the judge finds a command risky at Ask me and Agents may delete what is disposable without asking](images/settings-project.png)
 
-*Settings at **When you're asked** - taken before 0.1.11, when it was This project's: since then Settings is one list
-with no levels, the **Judge model** stands under the judge's rows, **When the judge finds a command risky** is under
-the section's **More** (Ask me its default), and **Runs without asking** is on the
-[Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked**: **When the judge finds a command risky** is under the section's **More**, at
+**Ask me**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
@@ -225,7 +223,7 @@ team's finished branch reaches yours** are on the [Project page](use/project-pag
 
 ### After a turn that changed code { #checks-and-git }
 
-![Settings at When the work is done, taken before 0.1.11 under the level This project: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model. Since 0.1.11 the list has no levels, and the section's More holds the test runs too](images/settings-checks.png)
+![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, Then a stronger model ticked, what runs When a sub-agent's work is added, Save each sub-agent's work as a git commit, and More closed](images/settings-checks.png)
 
 | Setting | What it does |
 |---|---|

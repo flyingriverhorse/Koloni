@@ -7,7 +7,7 @@ writes it from its own records, not from the model's words, and no model is aske
 
 It works the same for every model and CLI.
 
-![The Checked section under an answer: Tests passed: python check.py - 2 passed; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off for this project - taken before 0.1.11; the app says "switched off in Settings" now](../images/checked-section.png)
+![The Checked section under an answer: Tests passed: python check.py - 2 passed; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off in Settings](../images/checked-section.png)
 
 [![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
@@ -86,7 +86,7 @@ setting since 0.1.11):
 - **Nothing** runs nothing and sends nothing back. The Checked section still says that nothing
   was checked, and names the last test run an agent made in the turn.
 
-![Settings at When the work is done, taken before 0.1.11 under the level This project: its sentence, After a change on Test and review with the line of what it does here, Fix rounds on Until it passes, and Then a stronger model ticked; Check by kind of work is under its More. Since 0.1.11 Settings is one list with no levels, and its More holds the test runs too](../images/settings-checks.png)
+![Settings at When the work is done: its sentence, After a change on Test and review with the line of what it does here (it runs the test command the Orchestrator names), Fix rounds on Until it passes, Then a stronger model ticked, what runs When a sub-agent's work is added, and More closed, which holds Check by kind of work and the test runs](../images/settings-checks.png)
 
 The line under the choice says what it does in this project now, from its real state - for
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
@@ -102,7 +102,7 @@ named". Its ⓘ leads here.
 
 ### For one chat
 
-![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line - taken before 0.1.11, when the line began "As the project"; it begins "As Settings" now: failing work goes back until it passes](../images/level-menu-checks.png)
+![The permission level's menu: Ask before changes, Auto-edit files, Full auto, Full auto's judge (on), Plan first, and Test and review changes switched on with its line, "As Settings: runs the test command the Orchestrator names after each change, then a Reviewer reads big or security changes" - failing work goes back until it passes](../images/level-menu-checks.png)
 
 **Test and review changes**, in the permission level's menu beside **Plan first**, turns it on
 or off for this chat only. Its line says what this chat's changes get: "As Settings: runs
@@ -200,7 +200,7 @@ It asks once a project: the section lists them - "CI commands found: ruff check 
 pytest -q - not run until you approve them once (Run these)" - and **Run these** approves exactly
 the lines that row shows.
 
-![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these), with the Run these button under it](../images/checked-ci-offer.png)
+![The Checked section offering the CI's line: CI commands found: python -m pytest -q - not run until you approve them once (Run these); No test command: nothing was run - the Orchestrator named none (set one on the project map, on the Project page); No review: a small change; Not checked: a test for the change switched off in Settings; with the Run these button under it](../images/checked-ci-offer.png)
  If the workflow files changed since, or another turn offered other lines,
 nothing is approved and they are offered again after the next change. From the next change on they are the turn's test run, one line each, said "(from
 CI)". Until you approve them they are not run - at **Full auto** and while you're away too. A
@@ -867,7 +867,7 @@ Lines a test could run but none did go to the Reviewer, as data: "New lines no t
 
 ## The review
 
-![The Checked section of a reviewed change: Tests passed: python check.py - 2 passed; Review: Reviewer (Local · fake-qwen) - MERGE, no findings; Not checked: a test for the change switched off for this project - taken before 0.1.11; the app says "switched off in Settings" now](../images/checked-review.png)
+![The Checked section of a reviewed change: Tests passed: python check.py - 2 passed; Review: Reviewer (Local · fake-qwen) - MERGE, no findings; Not checked: a test for the change switched off in Settings](../images/checked-review.png)
 
 Under **Test and review**, once the tests pass, a change of more than **80 lines** or **3 files** of code,
 config or screens - or one that touches security - is looked over by the **Reviewer**, an agent
@@ -1109,7 +1109,7 @@ level. The canvas's Checks node has it too, in its **⋯** menu, also while the 
 the related tests (see [On the canvas](#on-the-canvas)). Stopped while the answer still waits for
 them, the line says "Tests not run: you stopped the check".
 
-![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked](../images/checked-stopped.png)
+![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked; No review: a small change (1 lines, 1 files); Not checked: a test for the change switched off in Settings](../images/checked-stopped.png)
 
 - A newer turn that changes the same project and runs the same suite stops one still running in
   the background, as a new push stops a pull request's old CI run: "Tests not finished: the
@@ -1140,9 +1140,9 @@ them, the line says "Tests not run: you stopped the check".
 
 ### How many run at once
 
-![Settings at The app's Agents, taken before 0.1.11: KOLONİ's test runs at once at 1 and Test processes per run at 2, under More limits with the other limits; below them, the Show experimental features switch, off, the Judge model: Fast tier's first (now: fake-qwen), the Advisor model: Another provider's than the Orchestrator's, and New preferences from your words: Add them, tell me. Since 0.1.11 the two test rows are under When the work is done › More, the Judge model under Full auto's judge in When you're asked, and the other three under How agents work › More](../images/settings-app-test-runs.png)
+![Settings at When the work is done, scrolled down with More open: Check by kind of work with its ticks, KOLONİ's test runs at once at 1 and Test processes per run at 2, and the legend yours, the default, changed, not saved](../images/settings-app-test-runs.png)
 
-*Taken before 0.1.11, when Settings had levels: the test runs are under **When the work is done › More** now.*
+*The test runs, under **When the work is done › More**.*
 
 KOLONİ's own test runs queue: **Settings › When the work is done › More › KOLONİ's test runs at once** (1 unless you
 change it, up to 4) go at the same time, and the rest wait. A whole suite waiting its turn says

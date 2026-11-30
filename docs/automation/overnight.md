@@ -33,7 +33,7 @@ It opens the Away panel:
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.
 
-![The Away panel over the message box: the two tasks this chat put on To-do ticked, what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
+![The Away panel over the message box: the tasks run at Ask before changes, this chat's level; "While you're away, Test and review is suggested (every project): tests, and a review of big or security-touching changes." with Use Test and review; the two tasks this chat put on To-do ticked, what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
 
 *The Away panel, opened from **☾ Away** on the chat's status line.*
 
