@@ -1,6 +1,6 @@
-"""Kanıtlı bitiş (proven finish), what needs no model: the kind of each file a turn changed, the
-project's test command(s), the turn's changes on record, whether a test run on record stands for
-this turn's, and the rows of the Checked section KOLONİ writes under the answer (`ProofMixin`)."""
+"""The checked finish, the part that needs no model: the kind of each file a turn changed, the
+project's test commands, the turn's changes on record, whether a test run on record stands for this
+turn's, and the rows of the Checked section KOLONİ writes under the answer (`ProofMixin`)."""
 
 import bisect
 import difflib
@@ -109,16 +109,16 @@ def kind_of(path: str) -> str:
 
 
 def needs_tests(paths: Iterable[str]) -> bool:
-    """False only for changes that are all documents, slides, diagrams or data."""
+    """Whether the changes need tests: not where all are documents, slides, diagrams or data."""
     kinds = {kind_of(path) for path in paths}
     return bool(kinds - NO_TESTS)
 
 
 class TestRun(NamedTuple):
     """A test command, the folder it runs in (project-relative POSIX, "." the root), and whose it
-    is: the user's own (`yours`: their command on the map, or an approved CI line, `ci`) - else
-    one kept with the project (`Project.tests_found`, slice 3b: KOLONİ guesses none), on a card
-    below Full auto: the Orchestrator's (`named`), or KOLONİ's own of before 0.1.11."""
+    is. The user's own (`yours`): their command on the map, or a CI line they approved (`ci`). Else
+    one kept with the project (`Project.tests_found`; KOLONİ guesses none), on a card below Full
+    auto: the Orchestrator's (`named`), or one an earlier KOLONİ kept."""
 
     command: str
     cwd: str
@@ -129,21 +129,21 @@ class TestRun(NamedTuple):
 
 
 def root_off(project: Project) -> bool:
-    """Whether the user set the whole project's test command to none on the map ("" at its
-    root): no named one stands in for it (0.1.7 round 2)."""
+    """Whether the user set the whole project's test command to none on the map ("" at its root):
+    then no named command stands in for it."""
     return (project.test_commands or {}).get(project_map.ROOT) == ""
 
 
 def test_runs(
     project: Project, found: dict | None = None, changed: Iterable[str] = (), also: str = ""
 ) -> list[TestRun]:
-    """Slice 3b: the project's test runs - the one list every check that runs them reads. The CI
-    lines the user approved, alone, where the workflows stand (their hash) and none changed in this
-    turn (`changed`, its paths) - `also` "own" (R3, the Reviewer: the user's own lines), their map
-    commands beside -; else the user's command for each part of the map (`test_commands`; a part
-    whose folder is gone, none) and, for each other folder, the one kept with the project
-    (`test_found.saved`: the map part's spelling where `found` has one). A root set to "no test" and
-    a kept "no tests" yield none (`also` "empty": runs of "", the end gate's question). Blocking."""
+    """The project's test runs: the one list all test checks read. The CI lines the user approved,
+    alone, where the workflows' hash is as approved and this turn changed none of them (`changed`,
+    the turn's paths); with `also` "own" (R3, the Reviewer: the user's own lines) their map commands
+    too. Else the user's command for each part of the map (`test_commands`; none where its folder is
+    gone) and, for each other folder, the one kept with the project (`test_found.saved`: the map
+    part's spelling where `found` has one). A root set to "no test" and a kept "no tests" give none
+    (`also` "empty": runs of "", the end gate's question). Blocking."""
     root = Path(project.root_path)
     approved = (project.ci_commands or {}).get("approved") or {}
     runs = [
@@ -188,12 +188,12 @@ class Change(NamedTuple):
 def changes(
     session: Session, run_id: str, lead_id: str, sharing: Collection[str] = ()
 ) -> list[Change]:
-    """The turn's kept changes, one a path. Not in the project: a copy's (`in_copy`) of an agent
-    other than the Lead, waiting in Ready for you - but where that agent works in the Lead's own
-    copy (`sharing`: an Away job's, a branch turn's), where the tests run. A path the project
-    holds a change of the turn's to is in the project as that change stands, whatever a copy
-    waiting since holds of it (k-onceki-1, K: a fixer's work its Take in's check kept out hid
-    the whole turn's)."""
+    """The turn's kept changes, one per path.
+    Not in the project: a copy's change (`in_copy`) of an agent other than the Lead, waiting in
+    Ready for you; but where that agent works in the Lead's own copy (`sharing`: an Away job's, a
+    branch turn's), it is where the tests run. A path the project holds a change of the turn's to is
+    in the project as that change stands, whatever a copy waiting since holds of it: else a fixer's
+    work that its Take in's check kept out would hide the whole turn's."""
     here = {lead_id, *sharing}
     found = []
     for path, made in _kept(session, run_id).items():
@@ -274,8 +274,8 @@ def removed_tests(changes: list[Change]) -> list[str]:
 
 
 def untested(changes: list[Change]) -> list[str]:
-    """S2: the source files the turn changed in the project (a script of a language, not deleted,
-    not a test) where it changed no test; else none."""
+    """The source files the turn changed in the project (a script of a language, not deleted, not a
+    test) where it changed no test; else none."""
     if new_tests(changes):
         return []
     return [
@@ -290,16 +290,16 @@ def untested(changes: list[Change]) -> list[str]:
 
 
 def before_of(session: Session, run_id: str) -> dict[str, str | None]:
-    """S5a: each path the turn kept a change of, as it was before the turn (None: not there)."""
+    """Each path the turn kept a change of, as it was before the turn (None: not there)."""
     return {path: made[0].before_content for path, made in _kept(session, run_id).items()}
 
 
 def added_lines(
     session: Session, run_id: str, lead_id: str, sharing: Collection[str] = ()
 ) -> dict[str, list[int] | None]:
-    """S9: the lines the turn added (or rewrote) in each in-project file, by their number in
-    the file as it now is - from its first before to its last after on record. None: a file
-    too large to compare (`changed_lines`), counted by none."""
+    """The lines the turn added (or rewrote) in each in-project file, by their number in the file as
+    it now is, from its first before to its last after on record. None: a file too large to compare
+    (`changed_lines`), counted by none."""
     out: dict[str, list[int] | None] = {}
     for path, (before, after) in turn_texts(session, run_id, lead_id, sharing).items():
         if (lines := changed_lines(before, after)) is None or lines:
@@ -310,8 +310,8 @@ def added_lines(
 def turn_texts(
     session: Session, run_id: str, lead_id: str, sharing: Collection[str] = ()
 ) -> dict[str, tuple[str, str]]:
-    """Each in-project file the turn kept a change of, as (its first before, its last after)
-    on record - what `changed_lines` compares, for the files it is wanted for alone (W4)."""
+    """Each in-project file the turn kept a change of, as (its first before, its last after) on
+    record: what `changed_lines` compares, for only the files it is wanted for."""
     here = {lead_id, *sharing}
     out: dict[str, tuple[str, str]] = {}
     for path, made in _kept(session, run_id).items():
@@ -511,6 +511,7 @@ _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 def _security_path(path: str) -> bool:
+    """Whether a path's words, folder or file name make a change security-touching."""
     posix = path.replace("\\", "/").casefold()
     name = posix.rsplit("/", 1)[-1]
     # (Words of a name: "user_auth", "userAuth", "auth-service" - auth; a missed look is worse
@@ -584,16 +585,15 @@ def cut(parts: list[tuple[str, str]], most: int) -> tuple[str, str, list[str]]:
 def unrecorded(
     session: Session, run_id: str, by: Collection[str], folder: str | None = None
 ) -> tuple[str, datetime | None] | None:
-    """CL-321 Bulgu D: the commands of `by` (the Lead and the agents working where it does) this
-    turn, in `folder` (the project), that may have changed files no change record holds - each
-    with a part that is neither a mere read (`only_reads`), a lone search (`only_searches`) nor a
-    test run (`ledger.read_test`): `python -c "open(…)"`, `sed -i`, a heredoc to a file,
-    `black . && pytest -q`. Not KOLONİ's own: its end check's, nor one it ran with no tool call
-    (a merge's or a take-in's check, in a working copy or the project - as S7's
-    `_changed_by_command`), nor an action of its `git` tool that changes no file
-    (`ledger.tool_wrote_nothing`); nor one in a working copy, whose changes are recorded as it is
-    taken in. The oldest's line - the first that may have written -, shortened, with how many more
-    there are, and when it started; None: none."""
+    """The commands of `by` (the Lead and the agents working where it does) this turn, in `folder`
+    (the project), that may have changed files no change record holds.
+    Each has a part that is neither a mere read (`only_reads`), a lone search (`only_searches`) nor
+    a test run (`ledger.read_test`): `python -c "open(…)"`, `sed -i`, a heredoc to a file,
+    `black . && pytest -q`. Not KOLONİ's own: its end check's, nor one it ran with no tool call (a
+    merge's or a take-in's check, in a working copy or the project), nor an action of its `git` tool
+    that changes no file (`ledger.tool_wrote_nothing`); nor one in a working copy, whose changes are
+    recorded as it is taken in. The oldest's line (the first that may have written), shortened, with
+    how many more there are, and when it started; None: none."""
     first, count = None, 0
     for line, started, cwd, tool, origin in session.execute(
         select(Command.command, Command.started_at, Command.cwd, ToolCall.name, ToolCall.origin)
@@ -631,11 +631,11 @@ def _ran_in(cwd: str | None, folder: str | None) -> bool:
 def may_write(line: str, nested: bool = False) -> bool:
     """Whether a command line may change files: a part of it (`ledger._split`) is neither a mere
     read (`only_reads`), a lone search (`only_searches`: `rg KEY .`) nor a test run
-    (`ledger.read_test`) - `black . && pytest -q` may. CL-329 G: so may a line that redirects
-    into a file (`cat a > b`, `git show HEAD:f > f`; not `2>&1`, `/dev/null`), a test run with
-    an option that writes (`jest -u`, `--junitxml=a.py`: `ledger.test_writes`), a command
-    substitution (`pytest -q $(sed -i …)`) and a line handed to a shell that may
-    (`bash -c "pytest -q > a.py"`; its quotes do not hide a `>` from cmd: `nested`).
+    (`ledger.read_test`), so `black . && pytest -q` may. So may a line that redirects into a file
+    (`cat a > b`, `git show HEAD:f > f`; not `2>&1`, `/dev/null`), a test run with an option that
+    writes (`jest -u`, `--junitxml=a.py`: `ledger.test_writes`), a command substitution
+    (`pytest -q $(sed -i …)`) and a line handed to a shell that may (`bash -c "pytest -q > a.py"`;
+    its quotes do not hide a `>` from cmd: `nested`).
     shortcut: an agent's own line that only sends (`gh pr create`, `git push`) may too -
     `only_reads` is what runs unasked, no home for it, and a push runs a hook."""
     if ledger.written_to(line) or "$(" in line or "`" in line:
@@ -659,20 +659,18 @@ def may_write(line: str, nested: bool = False) -> bool:
 def touched_since(
     folder: Path, since: datetime | None, recorded: Collection[str], head: str | None = None
 ) -> list[str] | None:
-    """Review of CL-321 D: what commands may have changed, by git - the files `git status`
-    lists in `folder` (changed, added, untracked; not ignored) and, from `head` (the turn's
-    start), those committed since (`black . && git commit -am x`), but those on record
-    (`recorded`), written at or after `since` - and (CL-329 G) a tracked test file deleted, which
-    has no time to read. None: no git there (or it did not answer in time). Blocking: call it
-    off the event loop.
-    shortcut: a tracked test file deleted before the turn is counted too (git says no when);
-    read the deletions as the turn begins if that is seen.
-    A file committed since the turn began that cannot be read (a committed deletion) is
-    touched - never passed over (R's second round); one deleted by hand, listed by git as
-    deleted, is not.
-    shortcut: a write that keeps an old time (`cp -p`, `tar x`, `unzip`, `touch -d`), one into
-    an ignored folder and a secret-named file (`git.changes` leaves it out) are not seen; ask
-    git for them, or read the files' hashes as the turn begins, if a change slips by so."""
+    """What commands may have changed, by git: the files `git status` lists in `folder` (changed,
+    added, untracked; not ignored) and, from `head` (the turn's start), those committed since
+    (`black . && git commit -am x`), not those on record (`recorded`), written at or after `since`;
+    and a tracked test file deleted, which has no time to read. None: no git there (or it did not
+    answer in time). Blocking: call it off the event loop.
+    shortcut: a tracked test file deleted before the turn is counted too (git says no when); read
+    the deletions as the turn begins if that is seen.
+    A file committed since the turn began that cannot be read (a committed deletion) is touched,
+    never passed over; one deleted by hand, listed by git as deleted, is not.
+    shortcut: a write that keeps an old time (`cp -p`, `tar x`, `unzip`, `touch -d`), one into an
+    ignored folder and a secret-named file (`git.changes` leaves it out) are not seen; ask git for
+    them, or read the files' hashes as the turn begins, if a change slips by so."""
     listed = git.changes(folder)
     if listed is None:
         return None
@@ -706,16 +704,16 @@ MOST_PUT_BACK = 2 * 1024 * 1024
 
 
 class Before(NamedTuple):
-    """CL-329: the project as KOLONİ's own run found it - its commit, and each tracked file git
-    listed as changed then, by its bytes (None: gone, or too big to keep)."""
+    """The project as KOLONİ's own run found it: its commit, and each tracked file git listed as
+    changed then, by its bytes (None: gone, or too big to keep)."""
 
     head: str | None
     files: dict[str, bytes | None]
 
 
 def sources_before(folder: Path) -> Before | None:
-    """CL-329: the project's tracked files as KOLONİ's own run starts (`Before`); one git lists
-    as unchanged is its commit's. None: no git there. Blocking: call it off the event loop."""
+    """The project's tracked files as KOLONİ's own run starts (`Before`); one git lists as unchanged
+    is its commit's. None: no git there. Blocking: call it off the event loop."""
     listed = git.changes(folder)
     if listed is None:
         return None
@@ -740,9 +738,9 @@ def _digest(path: Path) -> str:
 
 
 def changed_during(folder: Path, before: Before, spare: Collection[str]) -> dict[str, str]:
-    """CL-329 (review: say it, never revert it by itself): each tracked file git lists as changed
-    after KOLONİ's own run that it did not list before it, or whose bytes are not those of then -
-    by the digest it has now -, but those written on record meanwhile (`spare`: an agent's). Who
+    """Each tracked file git lists as changed after KOLONİ's own run that it did not list before it,
+    or whose bytes are not those of then, by the digest it has now; but not those written on record
+    meanwhile (`spare`: an agent's). It only says so; it never puts a file back by itself. Who
     changed it is not known: the run itself (a check that formats), the user's editor, another
     chat's command. A file the run made that git does not track is not one. Blocking."""
     found: dict[str, str] = {}
@@ -786,8 +784,8 @@ def put_back(folder: Path, rel: str, before: Before, after: str) -> str | None:
 
 
 def change_states(session: Session, run_id: str) -> dict[str, tuple[str, str | None]]:
-    """k-sira-016: the turn's kept change records - each one's status and agent, by id: what
-    Ready for you's pass saw, to tell its own Take in from work that came in after it."""
+    """The turn's kept change records, each one's status and agent by id: what Ready for you's pass
+    saw, to tell its own Take in from work that came in after it."""
     return {
         one: (status, agent)
         for one, status, agent in session.execute(
@@ -823,10 +821,10 @@ def _folded(command: str) -> str:
 
 
 def _known_as(session: Session, one: Command) -> str:
-    """The command a run on record is known by, folded: S9 - KOLONİ's own end-check run (its call
-    `PROOF_CALL…`) that added coverage's report flags, by the command it built that very line
-    from (`known_as` on its call, beside the line - never read back out of the line: a project
-    path may hold a space or a parenthesis); never an agent's line, however like them it looks
+    """The command a run on record is known by, folded. For KOLONİ's own end-check run (its call
+    `PROOF_CALL…`) that added coverage's report flags, the command it built that very line from
+    (`known_as` on its call, beside the line; never read back out of the line: a project path may
+    hold a space or a parenthesis). Never so for an agent's line, however like them it looks
     (`pytest -q --cov=. --cov-report=json:….koloni/tmp/coverage-x;true` is not `pytest -q`)."""
     folded = _folded(one.command)
     if "coverage-" not in folded or one.tool_call_id is None:
@@ -854,14 +852,13 @@ def fresh(
     sharing: Collection[str] = (),
     made: datetime | None = None,
 ) -> Command | None:
-    """The newest run of exactly `run`'s command in its folder that ran to its end with an exit
-    code and stands for the work as it is: the Lead's (or KOLONİ's, on its record) started after
-    `since`; or one of `sharing`'s - the agents that worked where the Lead does, a recipe's Tester
-    in its copy - started after `made` (`last_change` with them: what their copy held, Take in
-    brought in as it was; plan decision 13, no second run). Never one after which a command of
-    that place's agents started that may have changed files - a formatter, a codegen, a sed: no
-    FileChange records what it rewrote (`_rewritten_after`). None: run it. (Claude Code's pass,
-    exit code None, is never reused; nor a sub-agent's in a copy of its own.)
+    """The newest run of exactly `run`'s command in its folder that ended with an exit code and
+    stands for the work as it is: the Lead's (or KOLONİ's, on its record) started after `since`; or
+    one of `sharing`'s (the agents that worked where the Lead does, a recipe's Tester in its copy)
+    started after `made` (`last_change` with them: Take in brought what their copy held, so no
+    second run). Never one followed by a command of that place's agents that may have changed files
+    (a formatter, a codegen, a sed): no FileChange records what it rewrote (`_rewritten_after`).
+    None: run it. Never Claude Code's pass (exit code None), nor one in a sub-agent's own copy.
     shortcut: a Take-in check that ran the same command on what then went in is not counted - the
     project may hold more by then; count it when its `checked` files equal what was taken, if the
     double run is felt."""
@@ -918,11 +915,11 @@ def _rewritten_after(
 
 
 def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
-    """After a change for a turn of this chat (S10, plan decision 17): Settings' ("check",
-    "tests", "nothing") unless the chat says otherwise - "off" (its switch off: nothing checked),
-    or on: Settings', Test and review where that is Nothing. A recipe's turn (`run.teams`)
-    follows the recipe, never the chat's switch: Settings', unless its recipe's Checks step is
-    set for the recipe (`checks_of`). A chat with no folder: nothing (it has no tests)."""
+    """The After a change in force for a turn of this chat: Settings' ("check", "tests", "nothing")
+    unless the chat says otherwise - "off" (its switch off: nothing checked), or on: Settings', or
+    Test and review where that is Nothing. A recipe's turn (`run.teams`) follows the recipe, never
+    the chat's switch: Settings', unless its recipe's Checks step is set for the recipe
+    (`checks_of`). A chat with no folder: nothing (it has no tests)."""
     own = app_settings(session).after_change if conversation.project_id else "nothing"
     if run is not None and run.teams:
         return own
@@ -945,11 +942,11 @@ OFF_UNLESS_TICKED = ("ui", "test")
 
 
 class Checks(NamedTuple):
-    """What a turn's end gate checks (S5c): its parts `on`; its Fix rounds (0: check only; None:
-    until it passes, k-canli-016); the effective After a change (`after_change_of`); whether
-    a recipe of the turn set its own (its Checks step's "Set for this recipe"); and whether a turn
-    that changed code and no test is asked for one (the project's A test for the change, where
-    the tests are checked - a recipe's step has no such box)."""
+    """What a turn's end gate checks: its parts `on`; its Fix rounds (0: check only; None: until it
+    passes); the After a change in force (`after_change_of`); whether a recipe of the turn set its
+    own (its Checks step's "Set for this recipe"); and whether a turn that changed code and no test
+    is asked for one (the project's A test for the change, where the tests are checked - a recipe's
+    step has no such box)."""
 
     on: frozenset[str]
     rounds: int | None
@@ -995,12 +992,12 @@ def recipe_checks(session: Session, run: Run | None) -> list[tuple[dict | None, 
 def checks_of(session: Session, conversation: Conversation, run: Run | None = None) -> Checks:
     """What the end gate checks in this turn: the project's After a change (Test and review: the
     tests, the review and each kind its Check by kind of work leaves on; Tests only: the tests;
-    Nothing / off for the chat: nothing) and Fix rounds - or, in a recipe's turn whose Checks
-    step is set for the recipe, what it sets (decisions 16, 17: never the chat's switch) - where
-    the user picked the recipe; one the Orchestrator picked only adds to the project's. Two
-    recipes in one turn: what either checks, the more rounds of the two.
-    shortcut: a turn's recipe is known once it has started - the words its agents get before
-    that (`_checks_told`) follow the project; tell them again if a recipe's own is missed."""
+    Nothing / off for the chat: nothing) and Fix rounds; or, in a recipe's turn whose Checks step is
+    set for the recipe, what it sets (never the chat's switch), where the user picked the recipe.
+    One the Orchestrator picked only adds to the project's. Two recipes in one turn: what either
+    checks, the more rounds of the two.
+    shortcut: a turn's recipe is known once it has started - the words its agents get before that
+    (`_checks_told`) follow the project; tell them again if a recipe's own is missed."""
     setting = after_change_of(session, conversation, run)
     own = app_settings(session)
     rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
@@ -1027,20 +1024,19 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
 
 
 def with_held(turn: Checks, held: Checks) -> Checks:
-    """k-bakis-yeri: the checks of a turn Fix it started on held work (its kept copy) - the held
-    turn's own and never fewer than the tests and the review, whatever the chat's switch or the
-    project's After a change say now: the work goes in by this turn's end check alone. Its Fix
-    rounds are the turn's."""
+    """The checks of a turn Fix it started on held work (its kept copy): the held turn's own and
+    never fewer than the tests and the review, whatever the chat's switch or the project's After a
+    change say now, since the work goes in by this turn's end check alone. Its Fix rounds are the
+    turn's."""
     on = turn.on | held.on | {"tests", "review"}
     return Checks(on, turn.rounds, "check", False, turn.ask_test or held.ask_test)
 
 
 def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> str | None:
-    """Why `run` is not run where a turn's end waits at most `seconds` for it: the newest run of
-    it in the project (any chat's, anyone's) ran longer, or was stopped at a limit of that wait or
-    more (the limit it really had, as its record keeps it - not one the wait for the machine ate
-    into) - said as when; None: run it. A quicker run since (an agent's, the user's) lets it run
-    again."""
+    """Why `run` is not run where a turn's end waits at most `seconds` for it: the newest run of it
+    in the project (any chat's, anyone's) ran longer, or was stopped at a limit of that wait or more
+    (the limit it really had, as its record keeps it - not one the wait for the machine ate into) -
+    said as when; None: run it. A quicker run since (an agent's, the user's) lets it run again."""
     wanted = _folded(run.command)
     for one in session.scalars(
         select(Command)
@@ -1077,6 +1073,8 @@ Reason = Literal["touched", "held", "unread", "no_verdict", "still", "on_hold", 
 
 
 class Row(TypedDict):
+    """One row of a Checked section: its kind, state, text, command, start and counts."""
+
     kind: str
     state: str
     text: str
@@ -1183,6 +1181,7 @@ def row(
     command: str | None = None,
     reason: "Reason | None" = None,
 ) -> Row:
+    """A Checked row with no start time nor counts; `reason` only where one is given."""
     made: Row = {
         "kind": kind,
         "state": state,
@@ -1197,22 +1196,22 @@ def row(
 
 
 def held_rows(blocks: dict | None) -> list[Row]:
-    """A Checked section's rows, to read what still held it - none of one a turn that changed
-    nothing said again (N1, its first row "unchanged"): its turn before told the same."""
+    """A Checked section's rows, to read what still held it; none where it is a turn that changed
+    nothing saying them again (its first row "unchanged"): its turn before told the same."""
     rows = (blocks or {}).get("rows") or []
     return [] if rows[:1] and rows[0]["kind"] == "unchanged" else rows
 
 
 def counts_only(rows: list[Row]) -> bool:
-    """R: whether the failed "tests" rows are all a count against the last green run (fewer
-    tests, more skipped) - no test fails."""
+    """Whether the failed "tests" rows are all a count against the last green run (fewer tests, more
+    skipped), so no test fails."""
     failed = [one["text"] for one in rows if one["kind"] == "tests" and one["state"] == "failed"]
     return bool(failed) and all(one.startswith(COUNT_ROWS) for one in failed)
 
 
 def still_failing(rows: list[Row]) -> bool:
     """Whether a test run of the turn failed that is the turn's own: a failed "tests" row not
-    excused as failing before it (N: the review and the live try wait on these alone)."""
+    excused as failing before it (the review and the live try wait on these alone)."""
     return any(
         one["kind"] == "tests" and one["state"] == "failed" and not one.get("before")
         for one in rows
@@ -1220,6 +1219,7 @@ def still_failing(rows: list[Row]) -> bool:
 
 
 def clock(seconds: int) -> str:
+    """`seconds` as minutes and seconds: "2:05"."""
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
@@ -1234,13 +1234,14 @@ SKIPPED = re.compile(r"\b[1-9]\d* skipped\b", re.IGNORECASE)
 
 
 def _summary(output: str, counts: re.Pattern = ledger.SUMS_UP) -> str | None:
+    """The last line `counts` matches in the output's last 4000 characters, trimmed; else None."""
     lines = [line.strip(" =-") for line in output[-4000:].splitlines() if counts.search(line)]
     return lines[-1] if lines else None
 
 
 def _ran_none(run: TestRun, code: int, output: str) -> bool:
-    """pytest's or unittest's exit 5, or a runner's own words that it ran no test - where its
-    output counts none that passed or failed."""
+    """Whether a run ran no test: pytest's or unittest's exit 5, or a runner's own words that it ran
+    none, where its output counts none that passed or failed."""
     named = run.command.casefold()
     return (code == 5 and ("pytest" in named or "unittest" in named)) or (
         _summary(output) is None and bool(RAN_NO_TEST.search(output[-4000:]))
@@ -1268,6 +1269,7 @@ def _skipped_only(output: str, found: "test_found.Counts | None") -> str | None:
 
 
 def _first(*said: str) -> str:
+    """The first line of text in `said`, less a leading "error: "; else "no word of why"."""
     for text in said:
         if line := next((one.strip() for one in text.splitlines() if one.strip()), ""):
             return line.removeprefix("error: ")
@@ -1284,12 +1286,11 @@ def tests_row(
     longest: int = MAX_TIMEOUT,
 ) -> Row:
     """A test run as its Checked row: failed is any exit but 0 (pytest's 5, nothing collected,
-    aside) or a failure its output counts; never passed without exit code 0. `ended`: its
-    record's status (None: none - it never started); `seconds`: the wait it was given, and
-    `longest` the app's longest command (0.1.8): given that long, it timed out; given less, it
-    was not waited for. Its output is read with its colours off (`commands.plain`: CL-316). A
-    named command's pass, not the user's own (`own`: `yours or ci`), whose output gave no count of
-    a test that ran says so (`test_found.unread`): its checks are not complete."""
+    aside) or a failure its output counts; never passed without exit 0. `ended`: its record's status
+    (None: it never started); `seconds`: the wait it had; `longest`: the app's longest command:
+    given that long, it timed out; given less, it was not waited for. Output is read with colours
+    off (`commands.plain`). A named command's pass, not the user's own (`own`: `yours or ci`), with
+    no count of a test that ran says so (`test_found.unread`): its checks are not complete."""
     output = plain(output)
     ci = " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
@@ -1458,13 +1459,12 @@ def changed_since(
 
 
 def new_pass(passes: list[dict], kind: str, **more) -> dict:
-    """tuval-kontrol-dongusu (round 2: the backend says the rounds, the canvas draws them): one
-    pass of KOLONİ's checks as it happens, added to `passes` - its number, kind ("check": the
-    gate's steps; "stronger": a stronger tier's round), how its tests came out (`tests_state`),
-    the looks it opened (each agent's id, role and verdict, recorded as the look ends:
-    `ReviewMixin._pass_looked`), why it went back and how ("fix": a fix round; "ask": the ask for a
-    test, no round), and the agents that fixed it - those its send-back had the Lead open
-    (`ProofMixin._fixed_by`), or a stronger tier's fixer; a tier's diagnosis is its own kind."""
+    """One pass of the checks as it happens, added to `passes` for the canvas to draw. Its number,
+    kind ("check": the gate's steps; "stronger": a stronger tier's round), how its tests came out
+    (`tests_state`), the looks it opened (each agent's id, role and verdict, recorded as the look
+    ends: `ReviewMixin._pass_looked`), why it went back and how ("fix": a fix round; "ask": the ask
+    for a test, no round), and the agents that fixed it: those its send-back had the Lead open
+    (`ProofMixin._fixed_by`), or a stronger tier's fixer. A tier's diagnosis is its own kind."""
     one = {
         "n": len(passes) + 1,
         "kind": kind,
