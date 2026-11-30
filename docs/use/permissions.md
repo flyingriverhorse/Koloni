@@ -603,7 +603,7 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
 
 In a job while you're away a risky command is always parked for you, whichever you chose, as any card
 there is, and the job goes on ([Waiting for you](../automation/overnight.md#waiting-for-you)). Only the
-judge's own **risky** is refused - every card below stays a card at either choice: when the judge gave no
+judge's own **risky** is refused (with Refuse and go on) - every card below stays a card at either choice: when the judge gave no
 verdict, the decision is yours, never a silent refusal. A command over 4,000 characters, or one that - or
 the program an agent wrote that
 it runs, or one of the earlier commands it would be shown - reads like orders to a model, is a card without
