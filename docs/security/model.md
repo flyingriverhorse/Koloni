@@ -63,6 +63,11 @@ it wrote waits for you, or that plan's work runs once you approve it - the chat'
 (409): stop it, turn the plan down, or let it end, first. (Not a wall either: a program on your machine
 can say it comes from the page.)
 
+From the page, a message carries the level shown under the message box as you pressed Send, and a chat
+above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
+level you picked that was still being set - never runs words you wrote for a lower one. A comparison, a
+plan you approve in the chat, Fix it on held work and Send on a message not sent carry it too.
+
 ## Cards and rules
 
 [Permission levels](../use/permissions.md) lists what asks at each level. A rule you make with **Always

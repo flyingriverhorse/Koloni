@@ -19,8 +19,10 @@ says "Not known yet", and a first message makes no chat until the level is shown
 cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level, Plan first
 or model you picked for its chat is still being set waits for it, and is not sent if that could not be set; the box
 then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
-chat before it is sent, or where its chat was made but not open (it opens then - send again). Each time its words stay
-in the box of the chat they were for, and the box says why.
+chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
+not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. Each time its
+words stay in the box of the chat they were for, and the box says why.
 
 At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
