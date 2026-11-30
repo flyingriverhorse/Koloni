@@ -42,8 +42,10 @@ Your folder does not change until its work is taken in.
 
 Agents at work beside each other are told that each works in a copy of its own: change only what
 their task needs, write nothing outside their copy, stop no program by its name, start a server on a
-free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. A command an agent
-runs in its copy is asked at every level, Full auto too, when it:
+free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. Where those folders
+are linked in, an agent is told to run them from its copy (`.venv/Scripts/python`), and your
+project's own `.venv` Python written by its full path counts as the copy's, so a test run that way
+gets the usual card - any other use of your project folder's path is still asked every time. A command an agent runs in its copy is asked at every level, Full auto too, when it:
 
 - names another agent's copy, a worktree of your project, or a place above its copy (`../..`) - also
   past a `cd` KOLONİ cannot follow, where any `..` counts;

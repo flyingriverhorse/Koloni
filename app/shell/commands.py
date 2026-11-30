@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import read_edges
+from app.shell import copy_venv, read_edges
 from app.shell.read_edges import (
     NET_PATH,
     SEARCH_DOES,
@@ -3352,18 +3352,18 @@ def _copy_reason(
     (`_names_elsewhere`: `own`, the copy's tree, None before it is made; `cwd`, where in it the
     command runs, None not known; `worktrees`, the project's). It stops programs by their name
     (`KILLS_BY_NAME`), in any part. Or `linked`: the copy has the project's dependency folders
-    linked in, and a delete there (or what empties such a folder to make it anew, `_REBUILDERS`,
-    or writes there, `_writes_links`) may go through a link into the project's own, in a shell
-    too (`cmd /c rd /s x`).
+    linked in - the project's venv Python by its full path is the copy's (`copy_venv`) - and a
+    delete there (or what empties such a folder to make it anew, `_REBUILDERS`, or writes there,
+    `_writes_links`) may go through a link into the project's own, in a shell too (`cmd /c rd`).
     shortcut: by the path as written, either slash, in any case on Windows; a short name
     (`PROJ~1`), a variable KOLONİ has no folder in (`_variable_folder`) or a script that names
     it is not seen - nor a delete in a script, or by a program `_through_links` does not list.
     shortcut: a line PowerShell is handed encoded (`-EncodedCommand`), a name spliced by
     backticks (`ki`ll`), and what code handed to `python -c` / `node -e` does are not read;
     `runs_another` asks of a shell or a wrapper where a night's rules hold."""
+    command = copy_venv.as_the_copys(command, project) if linked else command
     own = str(own) if own is not None else None
-    # (K-koloni-alan: the copy's own tree is taken out first too - it is in the project's
-    # `.koloni/` where that has no git, and a worktree always is: `copies.in_project`)
+    # (K-koloni-alan: its own tree out first - a worktree, or a copy with no git, is in the project)
     if any(
         _spellings(project).search(
             _spellings(str(runtime)).sub("", _spellings(own).sub("", line) if own else line)

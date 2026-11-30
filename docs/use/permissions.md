@@ -77,6 +77,11 @@ says it in a line of its own.
 | A sub-agent's command in its copy that names another agent's copy, a worktree of the project or a place above its copy (`../..`), or writes in or installs into the linked `node_modules`, `.venv` or `venv` | Card | Card | Card |
 | A sub-agent's command in a branch's worktree that finds your repository's own path (`git rev-parse --git-dir`), or writes to a place built when it runs (`> "$D/…"`, `cp x "$D/…"`, `Set-Content (Join-Path …)`) or links to one - it may be your repository's own `.git` | Card | Card | Card |
 
+In a copy with those folders linked in, your project's own `.venv` Python written by its full path
+(`C:\…\project\.venv\Scripts\python.exe -m pytest`) is read as the copy's own and asked like that
+command in the copy, and a card asked at every level offers no **Always run**, since no rule would
+let that command by.
+
 A plain `git` command counts as read-only only when it runs at the top of the project and the
 project holds no secret file. As in Claude Code, these are no read either: a line that sets `PATH` or
 `IFS`, git after a change of folder (`cd sub && git status`: a repository shaped there can set programs

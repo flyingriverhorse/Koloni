@@ -1,0 +1,290 @@
+"""A working copy's agent runs the project's own venv Python by its full path (0.1.11, the user's
+cards of 30 Nov): with the project's dependency folders linked in, the copy's `.venv` is the
+project's, so that one path is read as the copy's own (`copy_venv.as_the_copys`) - and nothing
+else of the project is opened. Its agent is told to run it from its copy; and a card asked for a
+reason no rule lifts offers no rule.
+
+Every line here is a string handed to the readers, or to the gate with a scripted runner."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from app.agent import LINKED_IN, RUN_LINKED
+from app.shell import copy_venv
+from app.shell.commands import NAMES_PROJECT, copy_reason, installs
+from app.workspace import copies
+from tests.conftest import scaled
+from tests.fakes import Script, ScriptedExecutor
+from tests.test_agent_commands import cmd
+from tests.test_agent_writes import wait_status
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import ORIGIN, agent
+from tests.test_spawn import call, step
+
+WINDOWS = sys.platform == "win32"
+# A made-up project, KOLONİ's runtime beside it, and the copy's tree in its copies folder.
+PROJECT = r"C:\Users\Demo\Projects\Ornek" if WINDOWS else "/home/demo/projects/ornek"
+RUNTIME = r"C:\Users\Demo\koloni-rt" if WINDOWS else "/home/demo/koloni-rt"
+OWN = copies.folders(Path(RUNTIME))[0] / "a" / "tree"
+VENV = r"\.venv\Scripts\python.exe" if WINDOWS else "/.venv/bin/python"
+FULL = PROJECT + VENV
+HERE = VENV[1:]  # (the copy's own spelling: `.venv\Scripts\python.exe`)
+NAMED = NAMES_PROJECT.format(root=PROJECT)
+SEP = "\\" if WINDOWS else "/"
+
+# The user's own lines (his cards, 30 Nov), by a made-up project; the third as PowerShell calls
+# a quoted path.
+USERS_LINES = [
+    '$py="{py}"; & $py -m pytest tests/unit -q --tb=short 2>&1 | Select-Object -Last 30',
+    "{py} -m pytest tests/unit/test_x.py -q",
+    '& "{py}" -m pytest tests -q -x',
+]
+
+
+def asked(command, linked=True, cwd="."):
+    """What the gate asks of a line in the copy at every level: its copy's reason, else its
+    install's (`AgentRunner._shared_install`)."""
+    why = copy_reason(command, linked, PROJECT, RUNTIME, OWN, cwd, [PROJECT])
+    return why or (installs(command) if linked else "")
+
+
+@pytest.mark.parametrize("line", USERS_LINES)
+def test_the_users_lines_name_the_project_only_where_the_copy_is_not_linked(line):
+    command = line.format(py=FULL)
+    assert asked(command) == "", command
+    assert copy_reason(command, False, PROJECT, RUNTIME, OWN, ".", [PROJECT]) == NAMED, command
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["python", "python3", "python3.12"] + (["python.exe", "PYTHON.EXE"] if WINDOWS else []),
+)
+@pytest.mark.parametrize("venv", [".venv", "venv"])
+def test_the_projects_venv_python_by_any_of_its_names_is_the_copys(venv, name):
+    for bin_ in ("Scripts", "bin") if WINDOWS else ("bin",):
+        full = SEP.join((PROJECT, venv, bin_, name))
+        for line in (f"{full} -m pytest -q", f"'{full}' -m pytest", f"(cd x; {full} -m pytest)"):
+            assert asked(line) == "", line
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Windows' slashes and case")
+def test_on_windows_either_slash_and_any_case_is_the_projects_path():
+    for spelt in (
+        FULL.replace("\\", "/"),
+        FULL.upper(),
+        r"c:\users\demo\projects\ornek\.VENV\scripts\Python.exe",
+    ):
+        assert asked(f"{spelt} -m pytest -q") == "", spelt
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # the interpreter and any other mention of the project
+        "{py} {p}{s}src{s}x.py",
+        "{py} -c \"open(r'{p}{s}a','w')\"",
+        "{py} -m pytest --rootdir={p}",
+        "cd {p}; {py} -m pytest",
+        "{py} -m pytest; type {p}{s}README.md",
+        # another file of the venv
+        "{p}{s}.venv{s}Scripts{s}pip.exe install x",
+        "{p}{s}.venv{s}Scripts{s}pytest.exe -q",
+        "{p}{s}.venv{s}Scripts{s}Activate.ps1",
+        "{py} {p}{s}.venv{s}Lib{s}site-packages{s}x",
+        "{p}{s}.venv{s}bin{s}python3.exe -m pytest",
+        "{p}{s}.venv{s}bin{s}pythonw.exe -m pytest",
+        # the path going on past the name, or glued before it
+        "{py}{s}..{s}..{s}src",
+        "{py}{s}..{s}..{s}..{s}src{s}x.py -m pytest",
+        "{py}.bak -m pytest",
+        "{py}:stream -m pytest",
+        "{py}x -m pytest",
+        "{py}\u00a0-m pytest",
+        "{py}>out.txt",
+        '"{py}"{s}..{s}..{s}..{s}src',
+        '"{py} "{s}..{s}..{s}..{s}src',
+        "x{py} -m pytest",
+        'x"{py}" -m pytest',
+        "\\\\?\\{py} -m pytest",
+        # in quotes opened before it, a space joins words: never read as the copy's
+        'Set-Content "a {py} {s}..{s}..{s}..{s}src{s}x" hi',
+        'pytest "--rootdir={py} {s}..{s}..{s}.."',
+        'cmd /c "{py} -m pytest"',
+        'echo "a"; {py} -m pytest',
+        # a venv not the project's own top one
+        "{p}{s}sub{s}.venv{s}Scripts{s}python.exe -m pytest",
+    ],
+)
+def test_what_else_names_the_project_still_does_in_a_linked_copy(line):
+    command = line.format(py=FULL, p=PROJECT, s=SEP)
+    assert asked(command) == NAMED, command
+
+
+def test_a_venv_of_another_folder_is_as_it_was():
+    other = PROJECT + "-old" + VENV
+    home = str(Path(PROJECT).parent.parent) + VENV
+    for command in (f"{other} -m pytest", f"{home} -m pytest"):
+        assert asked(command) == copy_reason(command, False, PROJECT, RUNTIME, OWN), command
+        assert copy_venv.as_the_copys(command, PROJECT) == command
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Windows' own spellings of a path")
+def test_a_share_a_device_path_or_git_bashs_spelling_still_names_the_project():
+    rest = FULL[2:]
+    for spelt in (
+        f"\\\\localhost\\c$\\{rest[1:]}",
+        f"//localhost/c$/{rest[1:]}".replace("\\", "/"),
+        f"\\\\?\\{FULL}",
+        "/c" + rest.replace("\\", "/"),
+    ):
+        assert asked(f"{spelt} -m pytest") == NAMED, spelt
+    # (a short name, or a drive `subst` made, is not seen as the project - as before)
+    for spelt in (r"C:\Users\Demo\Projects\ORNEK~1" + VENV, r"X:" + VENV):
+        command = f"{spelt} -m pytest"
+        assert asked(command) == copy_reason(command, False, PROJECT, RUNTIME, OWN), spelt
+
+
+@pytest.mark.parametrize("line", ["{py} -m pytest -q", "{py} -c pass", "{py} x.py"])
+def test_a_copy_without_links_names_the_project(line):
+    command = line.format(py=FULL)
+    assert asked(command, linked=False) == NAMED, command
+
+
+# Each line shape: the project's full path and the copy's own spelling get the same answer.
+SHAPES = [
+    "{py} -m pytest -q",
+    "{py} -m pip install x",
+    "{py} -m pip install -r requirements.txt",
+    "{py} -m pip uninstall -y x",
+    "{py} -m venv .venv",
+    "{py} -m venv --clear .venv",
+    "{py} -m pytest; {py} -m pip install x",
+    '$py="{py}"; & $py -m pip install x',
+    "Set-Content {py} hi",
+    "cp x {py}",
+    "Copy-Item x -Destination {py}",
+    "cp x --target-directory={py}",
+    "echo x > {py}",
+    "echo x >{py}",
+    "tee {py}",
+    "rm -rf {py}",
+    "Remove-Item {py}",
+    "del {py}",
+    "{py} -m pytest -q 2>{py}",
+]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("cwd", [".", "src"])
+def test_the_full_path_and_the_copys_own_spelling_get_the_same_answer(shape, cwd):
+    full, here = shape.format(py=FULL), shape.format(py=HERE)
+    assert asked(full, cwd=cwd) == asked(here, cwd=cwd), (full, asked(full, cwd=cwd))
+
+
+def test_the_same_answer_is_a_card_where_it_should_be():
+    for shape in ("{py} -m pip install x", "Set-Content {py} hi", "echo x > {py}", "rm -rf {py}"):
+        assert asked(shape.format(py=FULL)), shape
+
+
+def test_reading_the_line_is_quick_on_a_long_adversarial_one():
+    # (16 KB at most, in a child process: a pattern that backtracks holds up that process, never
+    # this test run)
+    code = (
+        "import sys, time\n"
+        "from app.shell import copy_venv\n"
+        "p, full = sys.argv[1], sys.argv[2]\n"
+        "bad = [('=' + full + 'x') * (16_000 // (len(full) + 2)), \"'\" * 16_000,\n"
+        "       ('\"' + full[:-1]) * (16_000 // len(full)), (' ' + full) * (16_000 // (len(full) + 1)),\n"
+        "       ('=' + p + '/.venv/bin/python3.') * 300, ' ' * 15_000 + full + '\u00a0',\n"
+        "       ('\"' + full + '\" ') * (16_000 // (len(full) + 3))]\n"
+        "copy_venv.as_the_copys(full, p)  # (its first call imports the judge's names)\n"
+        "began = time.perf_counter()\n"
+        "for line in bad:\n"
+        "    copy_venv.as_the_copys(line, p)\n"
+        "print(1000 * (time.perf_counter() - began))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, PROJECT, FULL],
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert done.returncode == 0, done.stderr
+    # (measured: 5 ms for all of them here; a prefix searched again per match was 4 ms each)
+    limit = 400 if os.environ.get("CI") else 100
+    assert float(done.stdout) < limit, done.stdout
+
+
+# --- through the gate, with a scripted runner ------------------------------------------------
+
+
+def coder_runs(make_client, project_dir, *commands, executor=None):
+    """A Lead spawns a Coder that runs `commands`, at the Ask level: (client, cid)."""
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "test"}, "s")), text("ok")],
+            "Coder": [*(cmd(one, f"k{at}") for at, one in enumerate(commands)), text("done")],
+        },
+        executor=executor,
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "ask", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    return client, cid
+
+
+def venv_python(project_dir):
+    python = project_dir / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"")
+    return python
+
+
+def card(client, cid, command):
+    """The card of `command` once it waits, and its call's record."""
+    snap = wait_status(client, cid, "waiting_approval")
+    (asked_,) = [c for c in snap["commands"] if c["command"] == command]
+    (made,) = [t for t in snap["tool_calls"] if t["id"] == asked_["tool_call_id"]]
+    return snap, asked_, made
+
+
+def test_in_a_linked_copy_the_projects_venv_python_is_an_ordinary_card(
+    make_client, wait_run, project_dir
+):
+    python = venv_python(project_dir)
+    line = f"{python} -m pytest -q"
+    executor = ScriptedExecutor([Script(["1 passed\n"], exit_code=0)])
+    client, cid = coder_runs(make_client, project_dir, line, executor=executor)
+    snap, asked_, made = card(client, cid, line)
+    # below Full auto: its usual card, with "Always" - no reason at every level
+    assert asked_["status"] == "proposed" and not made["why_asked"], made
+    assert asked_["suggested_prefix"].endswith("-m pytest"), asked_
+    client.post(f"/api/commands/{asked_['id']}/approve", json={"remember": False})
+    snap = wait_run(client, cid, snap["runs"][-1]["id"])
+    assert [one for one, _cwd in executor.started] == [line]
+    # its agent was told to run it from its copy, with the first thing it did there
+    (ran,) = [t for t in snap["tool_calls"] if t["id"] == asked_["tool_call_id"]]
+    assert agent(snap, "Coder")["id"] == ran["agent_id"]
+    assert LINKED_IN + RUN_LINKED in ran["result"], ran["result"]
+
+
+def test_without_links_it_names_the_project_and_its_card_offers_no_rule(
+    make_client, wait_run, project_dir
+):
+    line = f"{project_dir / '.venv' / 'Scripts' / 'python.exe'} -m pytest -q"
+    client, cid = coder_runs(make_client, project_dir, line)
+    snap, asked_, made = card(client, cid, line)
+    assert made["why_asked"] == NAMES_PROJECT.format(root=str(project_dir)), made
+    # a rule would never let it by: none is offered
+    assert asked_["suggested_prefix"] == "", asked_
+    client.post(f"/api/commands/{asked_['id']}/reject", headers={"Origin": ORIGIN})
+    snap = wait_run(client, cid, snap["runs"][-1]["id"])
+    assert all(RUN_LINKED not in (t["result"] or "") for t in snap["tool_calls"])
