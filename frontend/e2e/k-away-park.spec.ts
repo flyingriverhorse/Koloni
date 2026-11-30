@@ -5,10 +5,20 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { e2eProject, level, openFreshConversation, rail, say } from './helpers'
+import { OWN, e2eProject, level, openFreshConversation, rail, say } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
+
+// A failure here must not leave its night on: the next spec's message ends it, and the page opened after that opens
+// on the night's report, with no message box (k-bekleyenler's dark run). Ended and seen, as I'm back leaves it.
+test.afterEach(async ({ request }) => {
+  const made = await request.post('/api/projects', { data: { root_path: PROJECT_DIR }, headers: OWN })
+  const pid: string = (await made.json()).id
+  const night = await (await request.get(`/api/projects/${pid}/away`)).json()
+  if (night?.status === 'running') await request.post(`/api/away/${night.id}/back`, { headers: OWN })
+  if (night) await request.post(`/api/away/${night.id}/seen`, { headers: OWN })
+})
 
 test('a command a night job asks for is parked, Run in the morning runs it and the job goes on', async ({
   page,
