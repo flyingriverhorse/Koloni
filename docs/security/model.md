@@ -378,6 +378,23 @@ What is not framed:
   change a command made there, a `pip install`, is not seen); and for a CLI run **Native** it sees only the
   command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
   written to steer a model can still sway one.
+- Since 0.1.11 the judge also decides, in a chat you watch at Full auto, five of the list's classes -
+  [sends, deletes out of the project, stops by name in quotes, PowerShell's encoded lines and a force
+  push of your feature branch](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)
+  -, each only in the shapes its measured cases have (`tests/data/k1_judge_cases.json`), and only where
+  your judge model is one measured for them (Claude Code haiku, Codex gpt-6-luna); on any other it is
+  the list's card. The judge is no wall here either: it reads the line's words, not the disk - what a
+  folder a send names holds, where `../old` leads, what a base64 word says. So KOLONİ looks at those
+  itself before it asks and again before the line runs: a secret or `.koloni` named anywhere in the
+  line, after an `@` too; a token-looking word; a folder of the project a send names that holds a secret
+  file or a link; a delete's target in your home's dot-folders, the home or a drive's top or a folder
+  right in one, the project or a folder holding it, KOLONİ's own places, a link on the way; what an
+  encoded line runs, decoded, that the list would card - each keeps the list's card, never the judge's
+  word. What stays on the list whatever the model: git's settings and the filter driver (each model
+  measured missed one of these), a line handed to a wrapper or a pipe (`bash -c`, `xargs`, `sudo`, `env`,
+  `VAR=1 …` - what runs is not the line it reads), secrets and tokens, the home's dot-folders, a push to
+  `main` by any spelling. What it reads it can still misjudge: a send of a file whose contents are
+  private, a delete outside that you would have kept - as any of its "fine"s.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked
   about at every level. Exceptions: when it runs **Native**, Codex runs a command an allow rule of its
   own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older

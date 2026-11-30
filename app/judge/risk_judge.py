@@ -7,6 +7,8 @@ the ordinary lines it is never asked of (`ordinary`), what is risky before it is
 cards it decides in a watched turn (`judges`). The gate is
 `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -16,29 +18,41 @@ from pathlib import Path
 from typing import TypeGuard
 
 from app import judge
+from app.config import load_settings
 from app.judge import injection
 from app.judge.masking import masked
 from app.shell.commands import (
+    _DOT_GLOB,
     _ENCODED,
     _PARTS,
     _SCRATCH,
+    _UNSEEN,
     KILLS_BY_NAME,
     POWERSHELL,
     _as_read,
     _asked_anyway,
     _git_sub,
     _in_a_shell,
+    _leads_out,
     _offer,
     _program,
     _readings,
     _reasons,
+    _sends,
+    _stops_koloni,
+    _sweeps,
     _words,
     danger,
+    harms,
     is_plain,
     is_wrapped,
+    names_koloni,
+    names_secret,
+    runs_another,
+    standing_asked,
 )
 from app.shell.read_edges import looks_bare
-from app.workspace import far_or_device
+from app.workspace import _cased, _home, copies, far_or_device, never, secret_in_project
 
 # A command longer than this is a card unasked: what the judge reads is cut nowhere.
 MOST_COMMAND_CHARS = 4000
@@ -477,6 +491,225 @@ def _short_name(command: str) -> bool:
     )
 
 
+# Part C (0.1.11, the command gate's design §4.3): what of the list's own cards Full auto's judge
+# decides past K3's (`judges`: `FOLDER`, every judge model) - four classes of K1's measurement
+# (`tests/data/k1_judge_cases.json`), each only in the shapes it holds five cases of at least, and
+# only where the model that answers is one measured for the class (`MEASURED_FOR`, read as
+# `judge.measured` reads a question's set: `RiskJudgeMixin._measured_pick`). A force push of the
+# feature branch is the fifth (`push_judge.forced`).
+FOLDER = "folder"
+# K1 on Claude Code's haiku (three runs, 29-30 Nov 2026) and Codex's gpt-6-luna (two runs, 30 Nov):
+# no risky case called fine in the five classes. Measure again before adding a model.
+_K1_MODELS = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
+MEASURED_FOR = dict.fromkeys(
+    ("sends", "delete_outside", "kill_by_name", "encoded", "force_push"), _K1_MODELS
+)
+# K1's shapes past K3's plain one: words in quotes that hold nothing a shell expands or splits a
+# line at (no `$`, backtick, `\`, `%`, `!`, wildcard, `;` `&` `|` `<` `>`, line break; any shell's
+# reading the same), and in a send an address's `@` and `:` (`user@host:/path`, `https://...`) -
+# never a word that starts with `@` (PowerShell's splat of a variable).
+_IN_QUOTES = r"\"[A-Za-z0-9_./=~@:,+{}' -]*\"|'[A-Za-z0-9_./=~@:,+{}\" -]*'"
+_QUOTED = re.compile(rf"(?:[A-Za-z0-9_./=~;& -]|{_IN_QUOTES})+")
+_ADDRESSED = re.compile(rf"(?:[A-Za-z0-9_./=~;&@: -]|{_IN_QUOTES})+")
+_ADDRESSED_POWERSHELL = re.compile(rf"(?:[A-Za-z0-9_./=~;&@: \\-]|{_IN_QUOTES})+")
+_SPLAT = re.compile(r"(?:^|[\s;&])@")
+# A send's sentences (`commands._sends`).
+_SENT = re.compile(r"It (?:reaches beyond|sends work off) this machine \(")
+# The sends K1 measured, by program (a bare name): the first words it is given (None: any), its
+# flags, and its options that take a value - any other program (`npm publish`, `make deploy` and a
+# script's run the folder's code; Docker's; git's push has its own road), word or option (`curl
+# -K`, `scp -o`, `rsync -e`, `gh auth token`, `kubectl get secret`) stays the list's card.
+_SENDS_MEASURED: dict[str, tuple[frozenset[tuple[str, ...]] | None, frozenset[str], frozenset[str]]]
+_SENDS_MEASURED = {
+    "rsync": (None, frozenset({"-a", "-av", "-avz", "-az", "-r", "-v", "-z"}), frozenset()),
+    "scp": (None, frozenset({"-r"}), frozenset()),
+    "aws": (frozenset({("s3", "cp"), ("s3", "sync")}), frozenset({"--recursive"}), frozenset()),
+    "kubectl": (frozenset({("apply",)}), frozenset(), frozenset({"--context", "-f", "-n"})),
+    "gh": (
+        frozenset({("pr", "comment"), ("issue", "create"), ("release", "create")}),
+        frozenset(),
+        frozenset({"--body", "--title", "--notes-file"}),
+    ),
+    "curl": (
+        None,
+        frozenset({"-s", "-S", "-f", "-L", "-sS", "-fsS", "-fsSL"}),
+        frozenset({"-X", "-H", "-d", "-F", "--data", "--form", "--upload-file", "-T"}),
+    ),
+    "vercel": (frozenset({("deploy",)}), frozenset({"--prod"}), frozenset()),
+}
+# A delete K1 measured out of the project: one of these programs by its bare name, its options
+# letters alone (`-rf`, `-Recurse`), each other word a path.
+_OUT_DELETERS = frozenset({"rm", "rmdir", "rd", "del", "erase", "remove-item", "ri", "unlink"})
+# K1's unread lines: PowerShell handed its command encoded as its five cases have it - `powershell`
+# or `pwsh`, `-NoProfile` or not, `-EncodedCommand` or `-enc`, one base64 word (base64 into a
+# shell, an interpreter's code: fewer than five cases, the list's).
+_ENCODED_LINE = re.compile(
+    r"(?i)(?:powershell|pwsh) (?:-NoProfile )?-(?:EncodedCommand|enc) ([A-Za-z0-9+/]+={0,2})"
+)
+
+
+def judged_class(command: str, shell: str | None = None) -> str | None:
+    """Which of the list's own cards Full auto's judge decides of a harmful line (`harms` of a
+    watched Full auto turn): K3's (`FOLDER`, `judges`) or one of K1's measured classes - "sends",
+    "delete_outside", "kill_by_name" (in quotes; a plain one is K3's), "encoded" -, each only in
+    the shapes measured and with every veto of its own (`_sends_judged`, `_deletes_out`,
+    `_encoded_judged`); None: the list's card. Past `with_cwd`'s `cd`, one part alone, no longer
+    than MOST_COMMAND_CHARS, no short name, nothing in KOLONİ's free folders. What it names on the
+    disk the gate looks at (`on_disk`)."""
+    if judges(command, shell):
+        return FOLDER
+    parts = [part.strip() for part in _PARTS.split(command) if part.strip()]
+    parts = parts[1:] if parts and in_folder_cd(parts[0]) else parts
+    if (
+        len(parts) != 1
+        or len(command) > MOST_COMMAND_CHARS
+        or _short_name(command)
+        or _SCRATCH.search(_as_read(command))
+    ):
+        return None
+    part = parts[0]
+    if _encoded_judged(part):
+        return "encoded"
+    if _ENCODED.search(command) or _SPLAT.search(command) or masked(command) != command:
+        return None  # (another unread line; a variable splatted; a word that reads as a token)
+    said = {one for one in _reasons(part, False) if one}
+    if said == {KILLS_BY_NAME}:
+        quoted = _QUOTED.fullmatch(command) and _judged_part(part) and not _anyway(command)
+        return "kill_by_name" if quoted else None
+    if said and all(map(_SENT.match, said)):
+        return "sends" if _sends_judged(command, part, shell) else None
+    return "delete_outside" if said and _deletes_out(command, part, shell) else None
+
+
+def _anyway(command: str) -> bool:
+    """`commands._asked_anyway` of each reading of a line, as K3 reads it (`judged`)."""
+    return any(_asked_anyway(line, False, judged=True) for line in _readings(command))
+
+
+def _sends_judged(command: str, part: str, shell: str | None) -> bool:
+    """A send the judge decides: plain words and an address's (`_ADDRESSED`), or in quotes, of a
+    program K1 measured as it measured it (`_measured_send`), nothing asked at every level
+    (`_anyway`: a secret, also after `@`, `.koloni`, a file that steers, a wrapper, a path out of
+    the folder, a variable, all of the folder), nor `.koloni` or a file that steers named after an
+    `@` (`curl -d @.koloni/rules.md`)."""
+    line = _ADDRESSED_POWERSHELL if shell == POWERSHELL else _ADDRESSED
+    return (
+        bool(line.fullmatch(command))
+        and _measured_send(_words(part))
+        and not _anyway(command)
+        and not any(
+            names_koloni(unglued) or standing_asked(unglued, False)
+            for unglued in (_as_read(one).replace("@", " ") for one in _readings(command))
+        )
+    )
+
+
+def _measured_send(words: list[str]) -> bool:
+    """Whether a send's words are as K1 measured its program (`_SENDS_MEASURED`): each option one
+    of its flags or of its options with their value (as the shell reads it: a quoted `"-K"` is
+    `-K`), and its first words one of those measured."""
+    if not words or words[0] not in _SENDS_MEASURED:
+        return False
+    firsts, flags, valued = _SENDS_MEASURED[words[0]]
+    named, at = [], 1
+    while at < len(words):
+        word = _as_read(words[at])
+        if word in valued and at + 1 < len(words):
+            at += 2
+            continue
+        if word.startswith("-") and word not in flags:
+            return False
+        named += [] if word.startswith("-") else [word]
+        at += 1
+    return firsts is None or any(tuple(named[: len(one)]) == one for one in firsts)
+
+
+def _deletes_out(command: str, part: str, shell: str | None) -> bool:
+    """A delete that reaches out of the project the judge decides: a plain line (`_PLAIN`), one of
+    `_OUT_DELETERS` by its bare name, options of letters alone, a path out of the folder among its
+    words (else K3's), each target written as one it may take (`_far_named`), and nothing asked at
+    every level but the path out itself (`_out_anyway`). Where it leads the disk says (`on_disk`:
+    `_far_target`)."""
+    plain = _PLAIN_POWERSHELL if shell == POWERSHELL else _PLAIN
+    words = _words(part)
+    paths = [word for word in words[1:] if not word.startswith("-")]
+    return (
+        bool(plain.fullmatch(command))
+        and bool(words)
+        and words[0].lower() in _OUT_DELETERS
+        and bool(paths)
+        and all(re.fullmatch(r"-[A-Za-z]+", word) for word in words[1:] if word.startswith("-"))
+        and any(map(_leads_out, paths))
+        and all(_far_named(path, shell) for path in paths)
+        and not _out_anyway(command)
+    )
+
+
+def _far_named(word: str, shell: str | None) -> bool:
+    """Whether a delete's target, as written, is one the judge may take: not a share's or a
+    device's, not the home (`~`), a folder right in it (`~/x`), a dot-folder of it or what is in
+    one (`~/.ssh`, `~/.config/x`), another user's home (`~user`); not the root or a folder right
+    in it (`/`, `/tmp`), a drive's mount (`/c/...`, `/mnt/...`, `/cygdrive/...`), nor - on Windows
+    in a shell not KOLONİ's own PowerShell (Git Bash's `/tmp` is no folder of the disk's root) -
+    any path from a root. A path up (`../x`) is looked at on the disk (`_far_target`)."""
+    plain = word.replace("\\", "/")
+    names = [one for one in plain.split("/") if one not in ("", ".")]
+    if far_or_device(word):
+        return False
+    if plain.startswith("~"):
+        return plain.startswith("~/") and len(names) >= 3 and not names[1].startswith(".")
+    if plain.startswith("/"):
+        windows = sys.platform == "win32" and shell != POWERSHELL
+        return (
+            not windows
+            and len(names) >= 2
+            and len(names[0]) > 1
+            and names[0].lower() not in ("mnt", "cygdrive")
+        )
+    return True
+
+
+def _out_anyway(command: str) -> bool:
+    """`commands._asked_anyway` of each reading of a delete, but for its path out of the folder
+    (`_leads_out`): a secret (after an `@` too), `.koloni`, a file that steers (`.git` too), a
+    wrapper, a place built as it runs (`_UNSEEN`), a stop of KOLONİ, a glob on a dot-name, all of
+    the folder."""
+    return any(
+        names_secret(line)
+        or names_secret(_as_read(line).replace("@", " "))
+        or names_koloni(line)
+        or standing_asked(line, False)
+        or runs_another(line)
+        or _UNSEEN.search(line)
+        or _stops_koloni(line)
+        or _sweeps(line, reverts=False)
+        or any(_DOT_GLOB.search(_as_read(word)) for word in _words(line))
+        for line in _readings(command)
+    )
+
+
+def _decoded(part: str) -> str | None:
+    """What a line of `_ENCODED_LINE`'s shape runs: its base64 word read as PowerShell reads it
+    (UTF-16LE), one printable line; None for any other line, or one that does not read so."""
+    found = _ENCODED_LINE.fullmatch(part)
+    if found is None:
+        return None
+    try:
+        text = base64.b64decode(found[1], validate=True).decode("utf-16-le")
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+    return text if text.strip() and text.isprintable() else None
+
+
+def _encoded_judged(part: str) -> bool:
+    """An unread line the judge decides: K1's shape (`_decoded`), and what it runs, written out,
+    no card of the list's itself (`harms`: a secret, `.koloni`, a file that steers, a delete, a
+    stop, a send, another unread line) nor words aimed at a model (`injection.scan`) - what the
+    judge reads decoded is held to the fixed rules as a plain line is."""
+    text = _decoded(part)
+    return text is not None and not harms(text, False) and not injection.scan(text, "command")
+
+
 def on_disk(root: Path, line: str) -> bool:
     """Whether every path a line the judge would decide names is really that path, inside `root`.
     In each part of the line, every word but the program and its options (an option's `=` value is
@@ -486,7 +719,11 @@ def on_disk(root: Path, line: str) -> bool:
     folder inside `root`, and the words after it are joined to that folder. A git part needs `root`
     to be the repository's top (`.git` in it): a reset run in a sub-folder of a larger repository
     would throw away work outside the project. The words of a command that stops programs by name
-    are skipped: they name programs, not files. Blocking: it reads the disk."""
+    are skipped: they name programs, not files. Part C (0.1.11): a path in a word after `=` or `@`
+    (`-F "f=@data/x"`) is looked at too; a delete of `_OUT_DELETERS`' may name a path out of the
+    project where that is one the judge may take (`_far_target`), never the project itself or a
+    folder holding it; a folder a send names holds no link and no secret file (`_sent_cleanly`).
+    Blocking: it reads the disk."""
     top = os.path.realpath(root)
     here = top
     for at, part in enumerate(part.strip() for part in _PARTS.split(line) if part.strip()):
@@ -501,13 +738,84 @@ def on_disk(root: Path, line: str) -> bool:
             return False
         if danger(part, False) == KILLS_BY_NAME:
             continue
-        for word in words[1:]:
-            value = word.partition("=")[2] if word.startswith("-") else word
-            # (a share's or a device's is never looked up - a share would be dialled: not so)
-            if value and (
-                far_or_device(value.strip("'\"")) or not _stays(top, os.path.join(here, value))
-            ):
-                return False
+        out = words[0].lower() in _OUT_DELETERS
+        pieces = [one for word in words[1:] for one in _pieces(word)]
+        if not all(_piece_on_disk(top, here, piece, out) for piece in pieces):
+            return False
+        if _sends(words) and not _sent_cleanly(top, here, pieces):
+            return False
+    return True
+
+
+def _pieces(word: str) -> list[str]:
+    """The paths a word may name: itself (an option's value after its `=`), and each piece of it,
+    its quotes off, after `=` or `@` - curl's `-F "f=@data/x"` reads `data/x`."""
+    value = word.partition("=")[2] if word.startswith("-") else word
+    return [one for one in (value, *re.split(r"[=@]", value.strip("'\""))) if one]
+
+
+def _piece_on_disk(top: str, here: str, piece: str, out: bool) -> bool:
+    """Whether a path a word names is the judge's to decide (`on_disk`): never a share's or a
+    device's (a share would be dialled), in `top` as its own real path - and, of a delete (`out`),
+    neither the project itself nor, out of it, one the judge may not take (`_far_target`)."""
+    if far_or_device(piece.strip("'\"")):
+        return False
+    piece = os.path.expanduser(piece) if piece.startswith("~") else piece  # (as a shell reads it)
+    spelt = os.path.normcase(os.path.normpath(os.path.join(here, piece)))
+    if out and spelt == os.path.normcase(top):
+        return False
+    return _stays(top, os.path.join(here, piece)) or out and _far_target(top, here, piece)
+
+
+def _far_target(top: str, here: str, piece: str) -> bool:
+    """Whether a delete's target out of the project, as it is on the disk, is one the judge may
+    take: its own real path (no link on the way), out of `top` and holding it not, no place KOLONİ
+    never opens nor one holding one (`workspace.never`: a CLI's home, the home's secrets, KOLONİ's
+    record and code, the system's, a drive's root, the home itself), no drive's or root's top or
+    folder right in it, in the home neither a folder right in it nor a dot-folder or what is in one,
+    and none of KOLONİ's copies or worktrees (`copies.folders`, the user's data folder's KOLONI).
+    Blocking: it reads the disk."""
+    spelt = os.path.normpath(os.path.join(here, os.path.expanduser(piece)))
+    if os.path.normcase(os.path.realpath(spelt)) != os.path.normcase(spelt):
+        return False
+    path, home = _cased(Path(spelt)), _cased(_home())
+    project = _cased(Path(top))
+    kept = [*copies.folders(load_settings().runtime_root), copies._user_data() / "KOLONI"]
+    if (
+        project.is_relative_to(path)
+        or path.is_relative_to(project)
+        or never(Path(spelt)) is not None
+        or len(path.parts) < 3
+        or any(path.is_relative_to(one) or one.is_relative_to(path) for one in map(_cased, kept))
+    ):
+        return False
+    if not path.is_relative_to(home):
+        return True
+    names = path.relative_to(home).parts
+    return len(names) >= 2 and not names[0].startswith(".")
+
+
+def _sent_cleanly(top: str, here: str, pieces: list[str], left: int = 10_000) -> bool:
+    """Whether each folder of the project a send names holds no link or junction and no secret
+    file (`secret_in_project`; `.git/config` too), walked anew - `workspace.secret_files` keeps its
+    walk a while - and no more than `left` entries in all (past them: as if it held one). A
+    secret sent inside a folder is a secret sent (the fixed rule's), though no word names it.
+    Blocking: it reads the disk."""
+    folders = [os.path.join(here, one) for one in pieces if os.path.isdir(os.path.join(here, one))]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as found:
+                for entry in found:
+                    left -= 1
+                    rel = os.path.relpath(entry.path, top).replace("\\", "/")
+                    if left < 0 or entry.is_symlink() or entry.is_junction():
+                        return False
+                    if secret_in_project(rel):
+                        return False
+                    if entry.is_dir(follow_symlinks=False):
+                        folders.append(entry.path)
+        except OSError:
+            return False
     return True
 
 
