@@ -123,6 +123,38 @@ def test_flags_the_runner_does_not_know_run_it_again_without(make_client, wait_r
     ], rows
 
 
+def test_a_run_with_its_report_cut_at_the_limit_runs_once_again_without_the_flags(
+    make_client, wait_run, project_dir, gate, monkeypatch
+):
+    """0.1.11: KOLONİ's flags may slow the suite past a Longest command the user set: the run they
+    cut is taken as theirs - once again without them, at the same limit, and remembered."""
+    from app.shell import command_runner
+    from tests.test_proof_background_scenarios import rows_of
+
+    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 1)  # (one second)
+    with_cov(project_dir)
+    executor = ScriptedExecutor([Script(["....\n"], hold=gate), PASS, PASS])
+    client, _model = make_client(
+        [write("a.py", THREE), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    snap = wait_run(client, cid, run_id)
+    started = [one for one, _cwd in executor.started]
+    assert "--cov" in started[0] and started[1:] == [PYTEST], started  # (one run more, only)
+    assert [c["timeout_seconds"] for c in snap["commands"]] == [1, 1]  # (the same limit)
+    assert texts(snap) == [
+        f"Tests passed: {PYTEST} - 4 passed in 0.1s",
+        "Coverage: not measured (the run with its report did not finish in the time a command "
+        "may take)",
+    ], texts(snap)
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
+    wait_run(client, cid, again["run"]["id"])
+    assert [one for one, _cwd in executor.started][2:] == [PYTEST]  # (remembered: no flags)
+    rows = [one["text"] for one in rows_of(client, cid, again["run"]["id"])]
+    assert coverage_mixin.NOT_MEASURED.format(why=coverage_mixin.FAILED_BEFORE) in rows, rows
+
+
 def test_a_suite_gone_on_after_the_answer_is_measured_as_it_ends(
     make_client, wait_run, project_dir, gate, monkeypatch
 ):
@@ -285,3 +317,13 @@ def test_flags_that_failed_are_not_tried_each_turn_till_the_settings_change(
     (project_dir / ".coveragerc").write_text("[report]\nfail_under = 0\n", encoding="utf-8")
     turn()
     assert "--cov" in executor.started[3][0], executor.started  # (they changed: tried again)
+
+
+def test_only_a_run_cut_at_the_limit_is_the_flags_not_one_not_waited_for():
+    from app.checked import proof
+
+    run = proof.TestRun(PYTEST, ".", False)
+    cut = proof.tests_row(run, None, "", "timed_out", "", 60, 60)
+    waited = proof.tests_row(run, None, "", "timed_out", "", 30, 60)  # (a watched turn's wait)
+    assert cut["text"].startswith(coverage_mixin.TIMED_OUT)
+    assert not waited["text"].startswith(coverage_mixin.TIMED_OUT)

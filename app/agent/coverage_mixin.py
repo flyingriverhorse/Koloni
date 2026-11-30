@@ -3,8 +3,8 @@
 report written under the project's scratch; what share of the turn's changed lines the tests ran
 is said under the answer, and the new lines none ran go to the Reviewer as data. The run keeps
 its own leave and its own name (rows, reuse and the green state know it by its command without
-the flags); flags its runner does not know are dropped and the run runs once more without them.
-`CoverageMixin`."""
+the flags); flags its runner does not know are dropped and the run runs once more without them -
+as where the run with them timed out at the app's Longest command (0.1.11). `CoverageMixin`."""
 
 import asyncio
 import hashlib
@@ -28,11 +28,13 @@ MEASURED = "Coverage: {p}% of the changed lines are run by tests ({tool})"
 NOT_MEASURED = "Coverage: not measured ({why})"
 NOT_COUNTED = "Coverage: not counted - too large to compare: {paths}"
 FLAGS_FAILED = "the flags failed"
+FLAGS_SLOW = "the run with its report did not finish in the time a command may take"
 FAILED_BEFORE = "the flags failed before; tried again once the coverage settings change"
 NO_REPORT = "no report"
 BAD_REPORT = "its report could not be read"
 
 log = logging.getLogger(__name__)
+TIMED_OUT = proof.TIMED_OUT.split("{", 1)[0]  # ("Tests timed out after")
 UNRUN = "New lines no test runs: {path} {ranges}"
 
 
@@ -81,15 +83,17 @@ class CoverageMixin:
             made, output = await self._tests_of(ctx, run, held, until)
         finally:
             held.lines.pop((run.command, run.cwd), None)
-        if self._flags_to_blame(made, output):
+        # (0.1.11: a run with them cut at the app's Longest command - not at a watched turn's wait,
+        # "not waited for" - may have been cut for them: once again without, at the same limit)
+        slow = made["state"] == "timed_out" and made["text"].startswith(TIMED_OUT)
+        if slow or self._flags_to_blame(made, output):
             shutil.rmtree(out, ignore_errors=True)
             self._coverage_off[off] = config
             made, output = await self._tests_of(ctx, run, held, until, fresh=False)
             if made["state"] != "not_run":
+                why = FLAGS_SLOW if slow else FLAGS_FAILED
                 held.covered[key] = [
-                    proof.row(
-                        "coverage", "note", NOT_MEASURED.format(why=FLAGS_FAILED), run.command
-                    )
+                    proof.row("coverage", "note", NOT_MEASURED.format(why=why), run.command)
                 ]
         elif made["state"] == "running":
             held.covering[key] = (tool, out)  # (gone on after the answer: read as it ends)

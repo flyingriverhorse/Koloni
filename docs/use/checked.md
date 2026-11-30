@@ -856,7 +856,10 @@ on your card (an approved command is approved with the flags too) and whether an
 still stands. Where the flags fail (the runner does not know them, a coverage threshold of the
 project's fails once coverage is on, or the run did not go for another reason than your no or your
 Stop), KOLONİ runs it again without them and says "Coverage: not measured (the flags failed)".
-Then it does not try them on that command again - "not measured (the flags failed before …)" -
+Where you set a **Longest command** and the run with the flags timed out at it, the flags may have
+slowed it: KOLONİ runs it once again without them, with the same limit, and says "Coverage: not measured
+(the run with its report did not finish in the time a command may take)" (0.1.11; before, the tests
+were said to have timed out). Either way it does not try them on that command again - "not measured (the flags failed before …)" -
 until the folder's coverage settings change (`pyproject.toml`, `setup.cfg`, `.coveragerc`,
 `package.json`, the Vitest config, ...) or KOLONİ starts again. A
 run that stood from earlier is not measured again; where it was KOLONİ's own measured run on the
