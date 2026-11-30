@@ -57,16 +57,19 @@ FROM_PROJECT = {
 
 # The approvals and their kin the app's own page alone may send (security review 0.1.0, 9). And a
 # message, or a file for one: the page's says where it is from, and a chat above Ask takes no
-# other (0.1.11) - a test of one from no page sends `NO_ORIGIN`.
+# other (0.1.11) - a test of one from no page sends `NO_ORIGIN`. And (0.1.11) a provider, a role, a
+# project - added or changed - and a chat's model (`CHAT_OWN`, by its fields: `patch`).
 OWN_ONLY = {
     "POST": re.compile(
         r"(?:https?://[^/]+)?/api/(?:(?:commands|agents|tool-calls|file-changes)"
         r"/[^/]+/(?:approve|reject|revert)|discussions/[^/]+/posts"
-        r"|providers/[^/]+/default|roles|roles/[^/]+/reset"
+        r"|providers|providers/[^/]+/default|roles|roles/[^/]+/reset|projects"
         r"|conversations/[^/]+/(?:messages|attachments(?:/project)?))"
     ),
+    "PATCH": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|projects)/[^/]+"),
     "DELETE": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|allowed-commands)/[^/]+"),
 }
+CHAT_OWN = {"provider_id", "model_id", "lead_auto"}
 OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a test of the refusal sends: no origin at all - not even the page's (`request`).
 NO_ORIGIN = {"Origin": None}
@@ -127,6 +130,10 @@ class TestClient(testclient.TestClient):
             if done.status_code != 200:
                 return done
         json = {key: value for key, value in json.items() if key not in APP_WIDE}
+        if CHAT_OWN & set(json) and not any(
+            k.lower() == "origin" for k in kwargs.get("headers") or {}
+        ):
+            kwargs["headers"] = {**(kwargs.get("headers") or {}), **OWN}  # (as `OWN_ONLY`)
         return super().patch(url, *args, json=json, **kwargs)
 
 

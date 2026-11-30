@@ -688,6 +688,8 @@ def _remove(session: Session, table, where) -> None:
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     if body.lead_auto is not None:
+        # Which model leads each turn, as the chat's model: the user's, from the app's own page.
+        require_own_origin(request)
         conversation.lead_auto = body.lead_auto
     if body.plan_first is not None:
         if conversation.plan_first and not body.plan_first:
@@ -875,6 +877,10 @@ async def patch_conversation(
         if body.archived:  # (put away: what it left serving stops, and its tests gone on)
             request.app.state.runner.commands.stop_all(conversation_id)
             request.app.state.runner.stop_later(conversation_id)
+    if {"provider_id", "model_id"} & body.model_fields_set:
+        # The model that drives its agents - and the server its words go to: the user's to
+        # choose, from the app's own page, not a command's an agent runs against its address.
+        require_own_origin(request)
     apply_choice(session, conversation, body)
     # Putting it away, or back, is no activity of its: its place by last activity stays.
     if body.model_fields_set - {"archived"}:

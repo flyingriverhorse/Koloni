@@ -2,7 +2,7 @@
 a place. Changed only from the app's own page; one goes only while no role is in it. They change
 no team's stages."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -43,9 +43,13 @@ def categories(session: Session = Depends(get_session)):
     return _all(session)
 
 
-@router.post("", response_model=list[CategoryOut], status_code=201)
-def add_category(body: CategoryIn, request: Request, session: Session = Depends(get_session)):
-    require_own_origin(request)
+@router.post(
+    "",
+    response_model=list[CategoryOut],
+    status_code=201,
+    dependencies=[Depends(require_own_origin)],
+)
+def add_category(body: CategoryIn, session: Session = Depends(get_session)):
     _free(session, body.name)
     # (As many as an order names at most: `CategoryOrder`.)
     if (session.scalar(select(func.count()).select_from(Category)) or 0) >= MOST:
@@ -58,11 +62,10 @@ def add_category(body: CategoryIn, request: Request, session: Session = Depends(
     return _all(session)
 
 
-@router.patch("/{key}", response_model=list[CategoryOut])
-def change_category(
-    key: str, body: CategoryPatch, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.patch(
+    "/{key}", response_model=list[CategoryOut], dependencies=[Depends(require_own_origin)]
+)
+def change_category(key: str, body: CategoryPatch, session: Session = Depends(get_session)):
     category = _category(session, key)
     if body.name is not None:
         _free(session, body.name, category)
@@ -73,11 +76,8 @@ def change_category(
     return _all(session)
 
 
-@router.put("", response_model=list[CategoryOut])
-def order_categories(
-    body: CategoryOrder, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.put("", response_model=list[CategoryOut], dependencies=[Depends(require_own_origin)])
+def order_categories(body: CategoryOrder, session: Session = Depends(get_session)):
     every = _all(session)
     if sorted(body.order) != sorted(one.key for one in every):
         raise HTTPException(422, "the order names every category, each once")
@@ -87,10 +87,9 @@ def order_categories(
     return _all(session)
 
 
-@router.delete("/{key}", status_code=204)
-def delete_category(key: str, request: Request, session: Session = Depends(get_session)):
+@router.delete("/{key}", status_code=204, dependencies=[Depends(require_own_origin)])
+def delete_category(key: str, session: Session = Depends(get_session)):
     """Only an empty one of the user's goes: no role is ever left without a category."""
-    require_own_origin(request)
     category = _category(session, key)
     # The four built-in ones stay: "check" says who reports findings (app.agent), and the
     # built-in roles land in theirs (`landing_kind`).
