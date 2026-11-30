@@ -66,6 +66,9 @@ from app.workspace.project_view import standing as standing_files
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+# B-357: how long past the app's Longest command a command of a CLI's own may be at work before
+# KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
+OVER_LONGEST = 60.0
 # What a CLI working with its own tools still needs KOLONİ for.
 # shortcut: not add_skill - a native CLI's Lead proposes no skill; add it here (and to its
 # rules' words) when one should.
@@ -443,6 +446,8 @@ class NativeMixin:
             self._steered_marks(ctx, history)  # (D2: not sent again to a session it goes on in)
             kept = self._cli_session(ctx) if keeps else None  # (after it: notes handed now)
             self._slow(ctx, arm=True)  # (K-yavas: its model is asked until its run ends)
+            most = self.commands.longest(ctx.cid)  # (B-357: a command of its own, at work longest)
+            model.command_most = None if most is None else most + OVER_LONGEST
             usage = await model.run_native(
                 info.model_id,
                 history,

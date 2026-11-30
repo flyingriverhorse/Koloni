@@ -367,6 +367,26 @@ messages.
   [Troubleshooting](../troubleshooting.md#commands-and-docker). Under rootless Docker, the files a
   command makes belong to another user id on the host.
 
+### A command that hangs { #a-command-that-hangs }
+
+Since 0.1.11 a command has no time limit unless you set one (Settings › When you're asked › More › **Longest
+command**) or the agent's own call gives one. KOLONİ does not stop a command that waits for input, or never ends,
+for being slow or silent - a command at work counts as work going on:
+
+- **In a chat you watch**, it runs until you press **Stop**. No card asks whether the model is slow while a command
+  of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
+- **In a To-do task's turn**, **Stuck after this many minutes with no progress** does not end the turn while a
+  command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
+  limits) does. With that emptied, nothing but your Stop ends it.
+- **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
+  cuts it. With neither, nothing does.
+- **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
+
+The Orchestrator is told to start a long command (a whole test suite, a build) in the background and watch it:
+there KOLONİ can tell it when the command prints nothing for the minutes it asks, and it can stop the command.
+A command it runs in the foreground, a sub-agent's and a CLI's own are not watched that way. Where a hang would
+cost you, set a Longest command.
+
 ## Work while you're away
 
 - In the morning **Run** does not look at what the job changed in its copy: you see that at Take in.

@@ -1098,9 +1098,10 @@ itself, the end works like a pull request's CI:
     If the related tests fail on the last round, the whole suite is not run: "Full tests not
     run: the related tests fail".
 
-The whole suite's own limit is the app's **Longest command**, 10 minutes unless you raise it
-(up to 60, in [Settings › When you're asked](../settings.md#commands-and-secrets) - the app's, for every project, since 0.1.11).
-Past it the section says "Tests timed out after 10 min" (or the minutes you set).
+The whole suite has no time limit of its own unless you set the app's **Longest command** (1 to 1440 minutes, in
+[Settings › When you're asked](../settings.md#commands-and-secrets) - the app's, for every project, since 0.1.11; no
+limit by default since 0.1.11, 10 minutes before). Past a limit you set the section says "Tests timed out after 30 min"
+(the minutes you set).
 
 **Stop this check**, under a suite running after the answer, stops it: what finished stays, and
 the line says "Full tests stopped by you at 1:02 - not checked" (counted from when it started),
@@ -1127,7 +1128,7 @@ them, the line says "Tests not run: you stopped the check".
   the next start says "Tests not finished: KOLONİ restarted".
 - A job while you're away and a To-do task's turn have nobody waiting for
   the answer, and their fix rounds need the result: they wait for the whole suite, up to the
-  app's **Longest command** (10 minutes unless you raise it), with no related step.
+  app's **Longest command** where you set one (no limit by default), with no related step.
 - A turn whose work is in its own working copy (a team's branch) cannot leave its tests running
   after it: the copy is taken in or set aside when the turn ends. There KOLONİ waits at most
   **2 minutes** for the tests, all of the turn's test commands together and another turn's run

@@ -596,10 +596,10 @@ def preview_url(output: str, closed: set[int]) -> str | None:
     return None
 
 
-def longest_seconds(session) -> int:
+def longest_seconds(session) -> int | None:
     """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
-    KOLONİ's own test runs'."""
-    return app_settings(session).longest_command * 60
+    KOLONİ's own test runs'. None (0.1.11, the default): no limit."""
+    return app_settings(session).longest_command * 60 or None
 
 
 def port_of(url: str | None) -> int | None:
@@ -660,8 +660,9 @@ class CommandRunner:
         future.set_result(decision)
         return True
 
-    def longest(self, cid: str) -> int:
-        """The longest a command may take in conversation `cid` (the app's), in seconds."""
+    def longest(self, cid: str) -> int | None:
+        """The longest a command may take in conversation `cid` (the app's), in seconds; None:
+        no limit."""
         with self._factory() as session:
             return longest_seconds(session)
 
@@ -799,7 +800,7 @@ class CommandRunner:
                 cwd=planned.cwd_rel,
                 location=project.exec_location,
                 image=project.docker_image if project.exec_location == "docker" else None,
-                timeout_seconds=planned.timeout,
+                timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
                 status="refused"
                 if forbidden or refused
                 else ("parked" if park else "proposed")

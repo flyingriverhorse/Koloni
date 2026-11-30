@@ -102,7 +102,7 @@ const APP_DEFAULTS = {
   suggest_tier: 'fast',
   judge_words: false,
   disposable_deletes: false,
-  longest_command: 10,
+  longest_command: 0,
   canary: true,
   spawn_approval: 'auto',
   spawn_max_depth: 2,

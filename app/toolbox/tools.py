@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.shapes.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
+from app.shapes.schemas import MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED
@@ -130,8 +130,8 @@ TOOL_SCHEMAS = [
             },
             "timeout_seconds": {
                 "type": "integer",
-                "description": "Stop the command after "
-                "this many seconds. Default 120, at most 600.",
+                "description": "Optional: stop the command after this many seconds (1 to "
+                "86400). Without it there is no limit: give one where it may hang.",
             },
             "keep_running": {
                 "type": "boolean",
@@ -1492,20 +1492,22 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         raise ToolError(f"file system error: {exc.strerror or exc}") from None
 
 
-# MAX_TIMEOUT: the longest command where nothing says more (0.1.8: `longest_command`).
-DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
+# 0.1.11: no time limit unless the user set one (`longest_command`) or the call asks for one,
+# a day at most (DAY, in seconds) - the user: "whoever needs a limit sets one".
+DAY = 86400
+TIMEOUT_CAPPED = (
+    "Optional: stop the command after this many seconds (1 to {cap}); {cap} without it."
+)
 
 
-def capped(schema: dict, cap: int) -> dict:
-    """run_command's schema with the app's longest command, in seconds, as its timeout's most -
-    the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
-    if cap == MAX_TIMEOUT:
+def capped(schema: dict, cap: int | None) -> dict:
+    """run_command's schema with the app's longest command, in seconds, as its timeout's most and
+    default - the very schema where there is none (None): the same words, the same cache."""
+    if cap is None:
         return schema
     told = json.loads(json.dumps(schema))
     timeout = told["function"]["parameters"]["properties"]["timeout_seconds"]
-    timeout["description"] = timeout["description"].replace(
-        f"at most {MAX_TIMEOUT}.", f"at most {cap}."
-    )
+    timeout["description"] = TIMEOUT_CAPPED.format(cap=cap)
     return told
 
 
@@ -1516,29 +1518,26 @@ class PlannedCommand:
     command: str
     cwd_rel: str  # project-relative, posix separators; "." for the root
     cwd_path: Path
-    timeout: int
+    timeout: int | None  # (None: no limit)
     keep_running: bool = False
 
 
-def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCommand:
+def plan_command(ws: Workspace, args: dict, cap: int | None = None) -> PlannedCommand:
     """Check a run_command call's arguments without running anything. `cap`: its longest, in
-    seconds - the app's (`app.shell.command_runner.longest_seconds`)."""
+    seconds - the app's (`app.shell.command_runner.longest_seconds`; None: none) - and its limit
+    where the call asks for none."""
     command = _str(args, "command").strip()
     if not command:
         raise ToolError("command is empty")
-    timeout = args.get("timeout_seconds")
+    timeout, most = args.get("timeout_seconds"), cap or DAY
     if timeout is None:
-        timeout = DEFAULT_TIMEOUT
-    if isinstance(timeout, bool) or not isinstance(timeout, int):
+        timeout = cap
+    elif isinstance(timeout, bool) or not isinstance(timeout, int):
         raise ToolError("argument timeout_seconds must be an integer")
-    if not 1 <= timeout <= cap:
+    elif not 1 <= timeout <= most:
+        lift = ": the user can raise or lift it in Settings › When you’re asked" if cap else ""
         raise ToolError(
-            f"timeout_seconds must be between 1 and {cap}, the longest a command may take"
-            + (
-                f": the user can raise it in Settings › When you’re asked, up to {most}"
-                if cap < (most := LONGEST_COMMAND[1] * 60)
-                else ""
-            )
+            f"timeout_seconds must be between 1 and {most}, the longest a command may take{lift}"
         )
     keep_running = args.get("keep_running") or False  # (null: not asked for)
     if not isinstance(keep_running, bool):

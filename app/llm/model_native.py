@@ -157,14 +157,14 @@ def _pointed_to_card() -> dict:
 # words are not known - add them once measured.
 WRITE_REFUSED = re.compile(r"Access to the path .{1,500}? is denied")
 WRITE_BLOCKED = "blocked: its read-only sandbox refused a write"
-# B-357: no command or patch of its own is at work longer: KOLONİ's own commands' longest
-# (MAX_TIMEOUT; 0.1.8: the app's Longest command may be up to an hour, not followed here) and
-# a minute. One that is ends its turn, failed - none keeps it open for good;
-# one let run that was never seen at work (no start, no output, no end) by then never started.
+# B-357: one let run never seen at work (no start, no output, no end) after CALL_SECONDS never
+# started, and ends its turn, failed; so does one of its own at work past `command_most` (the
+# app's Longest command and a minute: none where none is set, 0.1.11 - a patch's too, then).
 # (Not sooner: a command may print nothing for minutes, and whether Codex sends its output as it
 # comes - `item/commandExecution/outputDelta` - is not measured.)
 # shortcut: one past the bound ends Codex's whole turn, not only the command; interrupt it and
 # go on in the same thread (`turn/interrupt`, then `turn/start`) once that is measured live.
+# shortcut: with no limit a patch it never ends holds its turn; bound patches alone if seen.
 CALL_SECONDS = 660.0
 NEVER_STARTED = "never started: nothing came of it {seconds:g} seconds after it was allowed"
 RAN_TOO_LONG = "ended by KOLONİ: still at work after {seconds:g} seconds"
@@ -516,16 +516,17 @@ def _note_reply(
 
 
 def _overdue(
-    busy: set[str], asking: set[str], since: dict[str, float], allowed: dict[str, float], at: float
-) -> tuple[str | None, str | None]:
+    busy: set[str], asking: set[str], since: dict, allowed: dict, at: float, most: float | None
+) -> tuple[str | None, str | None, str]:
     # B-357 (`CodexNativeClient._converse`): a command let run that never started, and the
     # first of its own at work for too long.
     at_work = [key for key in busy - asking if not key.startswith("asked ")]
     for key in at_work:
         since.setdefault(key, at)
     late = next((key for key, yes in allowed.items() if at - yes > CALL_SECONDS), None)
-    over = late or next((key for key in at_work if at - since[key] > CALL_SECONDS), None)
-    return late, over
+    over = late or next((key for key in at_work if most and at - since[key] > most), None)
+    bound = CALL_SECONDS if late or most is None else most
+    return late, over, (NEVER_STARTED if late else RAN_TOO_LONG).format(seconds=bound)
 
 
 def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) -> list[dict]:
@@ -1872,9 +1873,8 @@ class CodexNativeClient(CliStepClient):
                     # shortcut: nor the wait after the user's yes for the agent's place
                     # (`AgentRunner._users_word`) - B-357's 26 minutes were a lock there, fixed;
                     # bound that wait too if one is seen to last again.
-                    late, over = _overdue(busy, asking, since, allowed, at)
+                    late, over, why = _overdue(busy, asking, since, allowed, at, self.command_most)
                     if not talking.done() and over:
-                        why = (NEVER_STARTED if late else RAN_TOO_LONG).format(seconds=CALL_SECONDS)
                         command = bool(late) or over in commands
                         if command:  # (on record as failed, with why; a patch is closed below)
                             await on_item(

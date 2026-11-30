@@ -7,7 +7,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
-    LONGEST_COMMAND,
     MAX_AWAY_MINUTES,
     AfterChange,
     CheckKind,
@@ -21,6 +20,8 @@ from app.shapes.schemas import (
     WhenAway,
 )
 
+# The most a Longest command may be set to, in minutes: a day.
+LONGEST_MINUTES = 1440
 # What may be none - no limit, until it passes, no summary, no search address, a new chat's model
 # (the Models page's first; the provider's default) - GET says null: a null in a PATCH takes it
 # away.
@@ -56,7 +57,7 @@ class AppSettingsOut(Out):
     spawn_approval: SpawnApproval
     # Whether a delete KOLONİ checked is disposable goes without a card (coordination §4).
     disposable_deletes: bool
-    # The longest a command (KOLONİ's own test runs too) may take, in minutes.
+    # The longest a command (KOLONİ's own test runs too) may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted (101).
     hide_secrets: bool
@@ -141,10 +142,8 @@ class AppSettingsPatch(BaseModel):
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
     spawn_approval: SpawnApproval | None = None
     disposable_deletes: bool | None = None
-    # Minutes, 10 to 60 (the user, 24 Nov: at most an hour).
-    longest_command: int | None = Field(
-        default=None, ge=LONGEST_COMMAND[0], le=LONGEST_COMMAND[1], strict=True
-    )
+    # Minutes, 1 to a day; 0: no limit (the user, 30 Nov: "whoever needs a limit sets one").
+    longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
     after_change: AfterChange | None = None

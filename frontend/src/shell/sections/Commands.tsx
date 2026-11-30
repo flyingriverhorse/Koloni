@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { AppSettings, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Marked, part, Row, sent, useField, within } from './part'
+import { fromOf, limitOf, Marked, part, Row, sent, typed, useField } from './part'
 import { USUAL } from './usual'
+
+/** The most a Longest command may be set to, in minutes: a day (`schemas_settings.LONGEST_MINUTES`). */
+const LONGEST_MOST = 1440
 
 /** Where commands run, as this machine says it: which shell, and what 5.1 costs (K-pwsh; B-324: its Set-Content writes a BOM). */
 function shellSaid(shell: string | null | undefined, shellNote: string | null | undefined) {
@@ -56,11 +59,13 @@ export function useProjectCommands(project: Project, where: Where) {
   )
 }
 
-/** 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take - 10 to 60 minutes. */
+/** How long an agent's command, or one of KOLONİ's own test runs, may take (0.1.11): empty is no limit - the default,
+ *  0 on the server - else 1 to 1440 minutes; 0 typed, or more than 1440, is refused (not sent). */
 function useLongest(settings: AppSettings) {
   const kept = settings.longest_command
-  const [text, setText] = useField(String(kept))
-  const value = within(text, 10, 60)
+  const [text, setText] = useField(typed(kept || null))
+  const limit = limitOf(text, LONGEST_MOST)
+  const value = limit === null ? 0 : limit
   return {
     patch: sent('longest_command', value, kept),
     valid: value !== undefined,
@@ -69,14 +74,14 @@ function useLongest(settings: AppSettings) {
       <Row
         label="Longest command (minutes)"
         htmlFor="longest-command"
-        from={fromOf(text.trim(), String(kept), String(USUAL.longest_command))}
+        from={fromOf(value ?? text, kept, USUAL.longest_command)}
         whyId="longest-command-more"
         doc={GUIDE.settingsCommands}
-        why="The most an agent’s command may ask for (one still stops after 2 minutes unless it asks for more), and how long KOLONİ’s own test runs are given. Raise it for a test suite or build that takes longer than 10 minutes."
+        why="No limit by default. Set one to stop any command - an agent’s or KOLONİ’s own test run - that runs longer. An agent may still give its own command a shorter one."
         warn={
           value === undefined && (
             <span id="longest-command-note" className="choice-note">
-              A whole number from 10 to 60.
+              Empty for no limit, or a whole number from 1 to {LONGEST_MOST}.
             </span>
           )
         }
@@ -86,6 +91,7 @@ function useLongest(settings: AppSettings) {
           className="input mono"
           inputMode="numeric"
           value={text}
+          placeholder="No limit"
           aria-invalid={value === undefined || undefined}
           aria-describedby="longest-command-note longest-command-more"
           onChange={e => setText(e.target.value)}

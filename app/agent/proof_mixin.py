@@ -51,7 +51,7 @@ from app.shell.commands import web_off_reason
 from app.teams import recipe_run
 from app.teams.roles import title_of
 from app.teams.team import quoted
-from app.toolbox.tools import MAX_TIMEOUT, ToolError
+from app.toolbox.tools import ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
 
 if TYPE_CHECKING:
@@ -434,15 +434,15 @@ class ProofMixin:
         """A run's window in its copy (`_copy_lock`): the copy as it is, for `_window_close`.
         Taken once the run has the machine - a run waiting for it holds up no look's command -
         waiting `wait` seconds at most (its caller's: the app's longest command, where the run
-        has no wait of its own - MAX_TIMEOUT where none is given: never
-        for ever while it holds the app-wide slot), then SLOT_BUSY (`taken` says so: the run's row
+        has no wait of its own; None: no limit - the run that holds it has none either), then
+        SLOT_BUSY (`taken` says so: the run's row
         is not run). The lock it took is kept in `look`: the one `_window_close` lets go, whatever
         the copy's path reads as by then."""
         if copy is None:
             return
         lock = self._copy_lock(copy)
         try:
-            await asyncio.wait_for(lock.acquire(), MAX_TIMEOUT if wait is None else wait)
+            await asyncio.wait_for(lock.acquire(), wait)
         except TimeoutError:
             taken.append(False)
             raise ToolError(SLOT_BUSY) from None
@@ -799,7 +799,8 @@ class ProofMixin:
             )
             if ran is None:
                 return None
-            made = proof.tests_row(run, ran.exit_code, ran.output, ran.status, "")
+            limit = ran.timeout_seconds  # (a run on record that timed out: at its own limit)
+            made = proof.tests_row(run, ran.exit_code, ran.output, ran.status, "", limit, limit)
             if made["state"] == "passed":  # (its "no count" sentence kept: the verdict reads it so)
                 unread = test_found.unread_of(made["text"])
                 who = self._who_ran(session, ran)
@@ -1055,7 +1056,7 @@ class ProofMixin:
             return proof.row("tests", "not_run", proof.NOT_RUN.format(why=why), run.command), ""
         longest = self._limit_of(ctx, call_id, given["seconds"])
         return proof.tests_row(
-            run, code, output, ended, said, given["seconds"] or longest, longest
+            run, code, output, ended, said, given["seconds"] or longest or 0, longest
         ), output
 
     @staticmethod
@@ -1215,10 +1216,10 @@ class ProofMixin:
             shutil.rmtree(place, ignore_errors=True)
         return {"put_back": done, "refused": refused}
 
-    def _limit_of(self: "AgentRunner", ctx: Ctx, call_id: str, wait: int | None) -> int:
+    def _limit_of(self: "AgentRunner", ctx: Ctx, call_id: str, wait: int | None) -> int | None:
         """The longest a run of KOLONİ's tests could take (`proof.tests_row`'s `longest`): with no
         wait of its own, the limit it ran with, on its record - the setting may change while it
-        runs; else the app's longest command now."""
+        runs; else the app's longest command now. None: no limit."""
         longest = self.commands.longest(ctx.cid)
         if wait is not None:
             return longest
@@ -1226,7 +1227,7 @@ class ProofMixin:
             recorded = session.scalar(
                 select(Command.timeout_seconds).where(Command.tool_call_id == call_id)
             )
-        return recorded or longest
+        return recorded or longest  # (0 on record: none)
 
     def _timeout_on_record(self: "AgentRunner", call_id: str, seconds: int) -> None:
         """The limit a run really has, on its record: what is left of the wait once it held the
@@ -1457,6 +1458,8 @@ class ProofMixin:
             last.output,
             last.status,
             "",
+            last.timeout_seconds,
+            last.timeout_seconds,
         )
         since = proof.last_change(session, run_id)
         # ("passed", "failed"; else its row's own word: "gave no verdict", "ran none"...)
