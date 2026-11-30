@@ -3,8 +3,9 @@
  * level, Plan first, the model - before there is a chat makes it, in one request with the pick and what the box shows;
  * a pick in a chat (or in the one being made) is set by that chat's id, after what was asked there before. A message
  * (or a comparison) is for the chat open as Send is pressed, else the one being made, else one made then: it waits only
- * for what was asked about that chat, and goes only while that chat is still the one open and nothing picked there is
- * left unset. Beside the main store (`state/store.ts` is at its size limit), as `settings.ts` is.
+ * for what was asked about that chat, and goes only where none of that failed meanwhile and that chat is still the one
+ * open. The box is the truth: nothing is remembered of a pick that failed once it is said there. Beside the main store
+ * (`state/store.ts` is at its size limit), as `settings.ts` is.
  */
 import { api, errorText } from '../api/client'
 import type { Conversation, NewChat } from '../api/types'
@@ -12,11 +13,9 @@ import { levelOf } from '../chat/levels'
 import { loadSettings, useSettings } from './settings'
 import { useApp } from './store'
 
-/** A pick's request not answered yet, by its chat's id: the next pick there, and a message, go after it. */
+/** The picks not answered yet, by their chat's id: the next pick there goes after them, and a message waits for them
+ *  all - not sent where any of them failed. */
 const asked = new Map<string, Promise<unknown>>()
-/** What a pick could not set, by chat, then by part (its level, Plan first, model) and why: no message goes into that
- *  chat until that part is picked again and set - another part set since is no answer to it. */
-const notSet = new Map<string, Map<string, string>>()
 
 /** The chat being made for the box. */
 interface Making {
@@ -36,7 +35,6 @@ let making: Making | null = null
 
 export function forgetFirstChat() {
   asked.clear()
-  notSet.clear()
   making = null
 }
 
@@ -51,22 +49,15 @@ export function pick(picked: NewChat): Promise<Conversation | void> {
   return opening(making).then(() => saved)
 }
 
-const partOf = (field: string) =>
-  field === 'permission_mode' ? 'level' : field === 'plan_first' ? 'Plan first' : 'model'
-
 function set(id: string, picked: NewChat): Promise<Conversation> {
-  const after = asked.get(id)?.catch(() => {}) ?? Promise.resolve()
-  const saved = after.then(() => api.patch<Conversation>(`/conversations/${id}`, picked))
-  asked.set(id, saved)
-  const parts = Object.keys(picked).map(partOf)
-  const left = notSet.get(id) ?? new Map<string, string>()
-  notSet.set(id, left)
-  saved.then(
-    () => parts.forEach(part => left.delete(part)),
-    (err: unknown) => parts.forEach(part => left.set(part, errorText(err))),
+  const before = asked.get(id)
+  const saved = (before?.catch(() => {}) ?? Promise.resolve()).then(() =>
+    api.patch<Conversation>(`/conversations/${id}`, picked),
   )
-  const done = () => void (asked.get(id) === saved && asked.delete(id))
-  saved.then(done, done)
+  const all = before ? before.then(() => saved) : saved
+  asked.set(id, all)
+  const done = () => void (asked.get(id) === all && asked.delete(id))
+  all.then(done, done)
   return saved
 }
 
@@ -128,38 +119,49 @@ export function boxChat(): Promise<string> {
 const NOT_HERE = 'Not sent: another chat was opened before it went. Its words are in the box of the chat they were for.'
 
 /**
- * The chat a message (or a comparison) sent now goes to - `to`, else the one open, else the one being made, else one
- * made at what the box shows - noted before any wait; once what was asked about it is answered. Not sent (thrown, the
- * words left in the box of the chat they were for) where the box did not show the level a new chat starts at, the
- * chat could not be made or opened, something picked there is not set, or another chat was opened meanwhile.
+ * A message (or a comparison) sent now, by `post`, into the chat it is for - `to`, else the one open, else the one
+ * being made, else one made at what the box shows - noted before any wait; once what was asked about it is answered.
+ * Not sent (thrown, its words left in the box of the chat they were for) where the box did not show the level a new
+ * chat starts at, the chat could not be made or opened - or had to be opened for it, the box not showing it - something
+ * picked there failed meanwhile, or another chat was opened meanwhile.
  */
-export async function chatFor(to?: string): Promise<string> {
+export async function sendInto<T>(post: (id: string) => Promise<T>, to?: string): Promise<T> {
   const open = to ?? useApp.getState().conv?.conversation.id
-  if (open) return checked(open, !to)
+  if (open) return post(await checked(open, !to))
+  if (making?.shut) return shownFirst(making)
   if (!(making ? making.level : useSettings.getState().settings)) await unknown()
   const m = making ?? make()
   m.sent = true
   const id = await opening(m).catch((err: unknown) => notStarted(err, m))
-  return checked(id, true).catch((err: unknown) => {
-    carry(m)
-    throw err
-  })
+  return checked(id, true)
+    .then(post)
+    .catch((err: unknown) => {
+      carry(m)
+      throw err
+    })
 }
 
-/** Chat `id` once what was asked about it is answered: not where a part picked there is not set, nor (`here`) where
- *  another chat is open now. */
+/** Chat `id` once what was asked about it is answered: not where any of that failed, nor (`here`) where another chat
+ *  is open now. */
 async function checked(id: string, here: boolean): Promise<string> {
-  await asked.get(id)?.catch(() => {})
-  const [left] = notSet.get(id) ?? []
-  if (left) {
-    const [part, why] = left
+  await asked.get(id)?.catch((err: unknown) => {
     throw new Error(
-      `Not sent: the ${part} you picked under the message box could not be set (${why}). ` +
-        `Pick the ${part} again - or the one it shows - then send again.`,
+      `Not sent: what you picked under the message box could not be set (${errorText(err)}). ` +
+        'The box shows the chat as it is now: send again.',
     )
-  }
+  })
   if (here && useApp.getState().conv?.conversation.id !== id) throw new Error(NOT_HERE)
   return id
+}
+
+/** A chat made before whose opening failed: a message is for it, but the box was not showing it - it is opened, and
+ *  that message not sent (the box shows its level now); the next goes. */
+async function shownFirst(m: Making): Promise<never> {
+  await opening(m).catch((err: unknown) => notStarted(err, m))
+  carry(m)
+  throw new Error(
+    'Not sent: the chat was made before, and it is open now - see its level under the box, then send again.',
+  )
 }
 
 function notStarted(err: unknown, m: Making): never {

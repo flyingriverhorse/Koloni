@@ -107,7 +107,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
-import { chatFor, forgetFirstChat, pick } from './firstChat'
+import { forgetFirstChat, pick, sendInto } from './firstChat'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -1775,19 +1775,21 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async send(content, where = {}, to) {
-      const id = await chatFor(to) // (what the box showed is what the chat gets)
-      const sent = await api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where })
+      // (what the box showed is what the chat gets)
+      const post = (id: string) => api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where })
+      const sent = await sendInto(post, to)
       void refreshConversations()
       return sent.queued_why ?? null
     },
 
     async compare(content, second, where = {}) {
-      const id = await chatFor()
-      const chat = get().conv?.conversation
-      // The first side is what a message would run on now: the conversation's model, else the first provider.
-      const first = chat?.provider_id ?? get().providers[0]?.id
-      const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
-      await api.post(`/conversations/${id}/compare`, { content, sides, ...where })
+      await sendInto(id => {
+        const chat = get().conv?.conversation
+        // The first side is what a message would run on now: the conversation's model, else the first provider.
+        const first = chat?.provider_id ?? get().providers[0]?.id
+        const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
+        return api.post(`/conversations/${id}/compare`, { content, sides, ...where })
+      })
       void refreshConversations()
     },
 

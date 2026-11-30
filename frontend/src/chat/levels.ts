@@ -91,7 +91,7 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
  * work › A new chat starts with says, as the server will make it from this page (`app.db.models.new_chat`): the chat a
  * first message or a pick here opens starts so, and a pick unlike it is made with it (`firstChat`). With Settings not
  * read (not yet, or the read failed) the level is not known: null, never a guess - and no first message makes a chat
- * then (`firstChat.chatFor`).
+ * then (`firstChat.sendInto`).
  * shortcut: a chosen model that cannot be used now is shown before the chat exists, which then starts on the Models
  * page's first (Settings' row says so); look it up here (`NewChatStart.usable`) if that confuses.
  */

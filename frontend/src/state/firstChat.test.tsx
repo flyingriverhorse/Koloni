@@ -64,6 +64,7 @@ async function answer(url: string, init?: RequestInit) {
   asked.push([`${method} ${path}`, body])
   const status = (await hold(`${method} ${path}`, body)) ?? 200
   const json = (value: unknown, code = status) => new Response(JSON.stringify(value), { status: code })
+  if (status === 409) return json({ detail: "KOLONİ is over this month's budget: say to go on over it" })
   if (status >= 400) return json({ detail: `${method} ${path} failed` })
   if (path === '/api/settings') return settings ? json(settings) : json({ detail: 'down' }, 500)
   if (path === '/api/conversations' && method === 'POST') {
@@ -185,7 +186,7 @@ test('Send pressed while the first chat is being made, another chat opened befor
 })
 
 // I2: never into a chat at a level above the one the box showed - and I3: no chat left over.
-test('a chat at Full auto, Ask picked and Send pressed while it is set, the change refused: nothing is sent, the box says why, and a Send goes once a level is picked there and set', async () => {
+test('a chat at Full auto, Ask picked and Send pressed while it is set, the change refused: nothing is sent, the box says why - and the next Send goes at the level the box shows then', async () => {
   chatAt('A', 'full_auto')
   await open('A')
   const level = held()
@@ -196,11 +197,10 @@ test('a chat at Full auto, Ask picked and Send pressed while it is set, the chan
   level.go(500)
   await settled()
   expect(posted).toEqual([])
-  expect(screen.getByText(/^Not sent: the level you picked under the message box could not be set/)).toBeVisible()
+  expect(screen.getByText(/^Not sent: what you picked under the message box could not be set/)).toBeVisible()
   expect(screen.getByLabelText('Message')).toHaveValue('do it')
+  // (the box is the truth: it shows the chat's level, and the user has been told - nothing is held back after)
   expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
-  await pickLevel('full_auto') // (the one it shows, set this time)
-  await waitFor(() => expect(patched()).toHaveLength(2))
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(posted).toEqual([{ chat: 'A', content: 'do it', level: 'full_auto' }]))
 })
@@ -359,7 +359,9 @@ const planFirstSwitch = async () => {
   await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
 }
 
-test('a level that could not be set holds that chat’s messages back until a level is picked and set - another pick set since does not', async () => {
+// Right, not a hole: once a pick that failed has been said over the box, the box shows the chat's real level and the
+// next message goes at it - the box is the truth, and nothing is remembered of a failed pick (decided, 0.1.11).
+test('a level that could not be set, said over the box, and Plan first set since: the next Send goes at the level the box shows', async () => {
   chatAt('A', 'full_auto')
   await open('A')
   hold = failing('permission_mode')
@@ -368,32 +370,34 @@ test('a level that could not be set holds that chat’s messages back until a le
   expect(await screen.findByText('PATCH /api/conversations/A failed')).toBeVisible()
   hold = () => undefined
   await planFirstSwitch()
-  await waitFor(() => expect(patched()).toHaveLength(2))
+  await waitFor(() => expect(chats.get('A')?.plan_first).toBe(true))
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
   await write('do it')
-  await settled()
-  expect(posted).toEqual([])
-  expect(screen.getByText(/^Not sent: the level you picked under the message box could not be set/)).toBeVisible()
-  await pickLevel('ask')
-  await waitFor(() => expect(chats.get('A')?.permission_mode).toBe('ask'))
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  await waitFor(() => expect(posted).toEqual([{ chat: 'A', content: 'do it', level: 'ask' }]))
+  await waitFor(() => expect(posted).toEqual([{ chat: 'A', content: 'do it', level: 'full_auto' }]))
 })
 
-test('before the first chat, Full auto then Ask picked, Ask not set and Plan first set since: the message is not sent into the chat at Full auto', async () => {
+test('before the first chat, Full auto then Ask picked, Send pressed while Ask is set and it fails, Plan first set after it: not sent into the chat at Full auto', async () => {
   settings = { ...appSettings, new_chat_mode: 'ask' }
   useSettings.setState({ settings })
   const made1 = held()
+  const ask = held()
   hold = (request, body) =>
-    request === 'POST /api/conversations' ? made1.answer : failing('permission_mode')(request, body)
+    request === 'POST /api/conversations'
+      ? made1.answer
+      : body?.permission_mode === 'ask' && request.startsWith('PATCH ')
+        ? ask.answer
+        : undefined
   render(<ChatPanel />)
   await pickLevel('full_auto')
   await pickLevel('ask')
   await planFirstSwitch()
   made1.go(201)
-  await waitFor(() => expect(patched()).toHaveLength(2))
-  await write('do it')
+  await waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('c1'))
+  await write('do it') // (Ask, then Plan first, still on their way)
+  ask.go(500)
   await settled()
   expect(posted).toEqual([])
+  expect(screen.getByText(/^Not sent: what you picked under the message box could not be set/)).toBeVisible()
   expect(made()).toHaveLength(1)
 })
 
@@ -417,13 +421,23 @@ test('Plan first, or /plan, that cannot be set says so over the box, as a level 
   expect(await screen.findByText('PATCH /api/conversations/A failed')).toBeVisible()
 })
 
-test('the first chat made but not opened: the next Send opens that chat and goes there - no other chat is made', async () => {
+/** The first chat's open fails once: the chat is made, the box not showing it. */
+function openFailsOnce() {
   let opens = 0
   hold = request => (request === 'GET /api/conversations/c1' && ++opens === 1 ? Promise.resolve(500) : undefined)
+}
+const sendButton = () => screen.getByRole('button', { name: 'Send' })
+
+test('the first chat made but not opened: the next Send opens it and is not sent, the one after goes there - no other chat is made', async () => {
+  openFailsOnce()
   render(<ChatPanel />)
   await pickLevel('ask')
   expect(await screen.findByText('GET /api/conversations/c1 failed')).toBeVisible()
   await write('do it')
+  expect(await screen.findByText(/^Not sent: the chat was made before, and it is open now/)).toBeVisible()
+  expect(posted).toEqual([])
+  expect(useApp.getState().conv?.conversation.id).toBe('c1')
+  await userEvent.click(sendButton())
   await waitFor(() => expect(posted).toEqual([{ chat: 'c1', content: 'do it', level: 'ask' }]))
   expect(made()).toHaveLength(1)
 })
@@ -437,10 +451,82 @@ test('a Send whose chat was made but could not be opened is not sent, and says w
   expect(await screen.findByText(/^Not sent: the chat was made, but it could not be opened/)).toBeVisible()
   expect(posted).toEqual([])
   hold = () => undefined
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await userEvent.click(sendButton())
+  expect(await screen.findByText(/^Not sent: the chat was made before, and it is open now/)).toBeVisible()
+  await userEvent.click(sendButton())
   await waitFor(() => expect(posted).toEqual([{ chat: 'c1', content: 'do it', level: 'full_auto' }]))
   expect(made()).toHaveLength(1)
 })
+
+test('P1: Plan first made the chat at Full auto, its open failed, Settings set to Ask here: a Send opens that chat and is not sent', async () => {
+  openFailsOnce()
+  render(<ChatPanel />)
+  await planFirstSwitch()
+  expect(await screen.findByText('GET /api/conversations/c1 failed')).toBeVisible()
+  act(() => useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'ask' } }))
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Ask before changes/)
+  await write('do it')
+  expect(await screen.findByText(/^Not sent: the chat was made before, and it is open now/)).toBeVisible()
+  expect(posted).toEqual([])
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
+})
+
+test('P1b: Full auto picked where Settings say Ask, its chat not opened: a Send opens it and is not sent', async () => {
+  settings = { ...appSettings, new_chat_mode: 'ask' }
+  useSettings.setState({ settings })
+  openFailsOnce()
+  render(<ChatPanel />)
+  await pickLevel('full_auto')
+  expect(await screen.findByText('GET /api/conversations/c1 failed')).toBeVisible()
+  expect(levelButton()).toHaveAccessibleName(/^Permission level: Ask before changes/)
+  await write('do it')
+  expect(await screen.findByText(/^Not sent: the chat was made before, and it is open now/)).toBeVisible()
+  expect(posted).toEqual([])
+})
+
+test('P7: Settings not read, Plan first made the chat, its open failed: one Send opens it and is not sent, the next goes', async () => {
+  settings = null
+  useSettings.setState({ settings: null })
+  openFailsOnce()
+  render(<ChatPanel />)
+  await planFirstSwitch()
+  expect(await screen.findByText('GET /api/conversations/c1 failed')).toBeVisible()
+  await write('do it')
+  expect(await screen.findByText(/^Not sent: the chat was made before, and it is open now/)).toBeVisible()
+  await userEvent.click(sendButton())
+  await waitFor(() => expect(posted).toEqual([{ chat: 'c1', content: 'do it', level: 'ask' }]))
+  expect(made()).toHaveLength(1)
+})
+
+test('P3: a message stuck in chat A, one sent from B, back in A: A’s Send waits for its own message - never sent twice', async () => {
+  chatAt('A', 'ask')
+  chatAt('B', 'ask')
+  await open('A')
+  hold = request => (request === 'PATCH /api/conversations/A' ? new Promise<number>(() => {}) : undefined)
+  render(<ChatPanel />)
+  await pickLevel('full_auto')
+  await write('in A')
+  await open('B')
+  await write('in B')
+  await waitFor(() => expect(posted).toHaveLength(1))
+  await open('A')
+  expect(screen.getByLabelText('Message')).toHaveValue('in A')
+  expect(sendButton()).toBeDisabled()
+})
+
+for (const [status, said] of [
+  [500, 'POST /api/conversations/c1/messages failed'],
+  [409, 'Over this month’s budget. Send it anyway?'],
+] as const)
+  test(`P4: the first message refused (${status}) once its chat is open: its words, and what was said, are in that chat’s box`, async () => {
+    hold = request => (request === 'POST /api/conversations/c1/messages' ? Promise.resolve(status) : undefined)
+    render(<ChatPanel />)
+    await write('do it')
+    await waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('c1'))
+    expect(await screen.findByText(said)).toBeVisible()
+    expect(screen.getByLabelText('Message')).toHaveValue('do it')
+    expect(useApp.getState().drafts['new in p'] ?? '').toBe('')
+  })
 
 test('with no chat open the box’s Plan first and automatic go with the first chat as shown - Settings changed elsewhere since', async () => {
   useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'ask', new_chat_plan_first: true } })
