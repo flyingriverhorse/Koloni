@@ -14,6 +14,7 @@ from app.agent import Ctx
 from app.extensions import skills
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD, add, give
@@ -226,7 +227,8 @@ def test_the_routes_are_the_app_s_own_and_unknown_skills_are_refused(
         client.patch(f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}).status_code
         == 403
     )
-    assert client.patch(f"/api/roles/{coder}", json={"skills": ["tidy"]}).status_code == 403
+    refused = client.patch(f"/api/roles/{coder}", json={"skills": ["tidy"]}, headers=NO_ORIGIN)
+    assert refused.status_code == 403
     unknown = client.patch(f"/api/roles/{coder}", json={"skills": ["nope"]}, headers=ORIGIN)
     assert unknown.status_code == 422
     assert give(client, "Coder", "tidy")["skills"] == ["tidy"]

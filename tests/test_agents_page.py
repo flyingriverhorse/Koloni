@@ -1,6 +1,7 @@
 """Slice 81b's edges: what the acceptance set (tests/test_agents_teams_scenarios.py) leaves open -
 what the Lead is told of the roles it may open, the record the Agents page draws, and teams."""
 
+from tests.keyed import NO_ORIGIN
 from tests.test_agents_teams_scenarios import WHY, patch_role, spawn
 from tests.test_chat_flow import not_the_users, text
 from tests.test_chat_teams_scenarios import no_recipe
@@ -103,6 +104,7 @@ def test_the_lead_and_the_planner_are_never_off(team):  # noqa: F811
         client.patch(
             f"/api/roles/{next(r['id'] for r in client.get('/api/roles').json() if r['name'] == 'Translator')}",
             json={"enabled": False},
+            headers=NO_ORIGIN,
         ).status_code
         == 403
     )  # the user's, from the own page
@@ -286,7 +288,8 @@ def test_the_tier_rule_is_changed_only_from_the_own_page_and_its_ends_stay_in_or
     client, _default, _fast = team([])
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
     for body in ({"tier": "fast"}, {"tier_min": "balanced"}, {"kind": "mine"}):
-        assert client.patch(f"/api/roles/{coder['id']}", json=body).status_code == 403, body
+        refused = client.patch(f"/api/roles/{coder['id']}", json=body, headers=NO_ORIGIN)
+        assert refused.status_code == 403, body
     assert patch_role(client, "Coder", tier_max="fast").status_code == 200
     assert (
         patch_role(client, "Coder", tier_min="balanced").status_code == 422
