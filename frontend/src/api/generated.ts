@@ -5915,6 +5915,8 @@ export interface components {
         BacklogDoIn: {
             /** Conversation Id */
             conversation_id?: string | null;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Task Ids */
             task_ids: string[];
         };
@@ -5965,6 +5967,14 @@ export interface components {
             provider_id?: string | null;
             /** Why */
             why: string | null;
+        };
+        /**
+         * BacklogFixIn
+         * @description Fix it on a stuck task's card, in its chat.
+         */
+        BacklogFixIn: {
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /** BacklogPoOut */
         BacklogPoOut: {
@@ -13498,7 +13508,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BacklogFixIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

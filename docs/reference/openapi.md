@@ -33,8 +33,10 @@ wrote waits or its work runs, raising that chat's level is refused (409).
 The page sends a message with `shown_level`, the level its box showed as Send was pressed (`ask`,
 `auto_edit` or `full_auto`): a chat above it refuses the message (409, nothing written), and says both
 levels. A comparison (`POST /api/conversations/{id}/compare`), a plan approved
-(`POST /api/runs/{id}/plan/approve`), Fix it on held work (`POST /api/runs/{id}/held/fix`) and a message
-sent again (`POST /api/runs/{id}/send`) take it too. Left out, nothing is checked, as before.
+(`POST /api/runs/{id}/plan/approve`), Fix it on held work (`POST /api/runs/{id}/held/fix`), a message
+sent again (`POST /api/runs/{id}/send`), a To-do task queued in a chat
+(`POST /api/projects/{id}/backlog/do-in-chat`) and a stuck task's Fix it (`POST /api/backlog/{id}/fix`)
+take it too. Left out, nothing is checked, as before.
 
 ## The schema
 

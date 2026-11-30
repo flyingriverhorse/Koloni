@@ -66,7 +66,8 @@ can say it comes from the page.)
 From the page, a message carries the level shown under the message box as you pressed Send, and a chat
 above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
 level you picked that was still being set - never runs words you wrote for a lower one. A comparison, a
-plan you approve in the chat, Fix it on held work and Send on a message not sent carry it too.
+plan you approve in the chat, Fix it on held work, Send on a message not sent, and a To-do card's Fix it
+and Add a task in the chat carry it too.
 
 ## Cards and rules
 

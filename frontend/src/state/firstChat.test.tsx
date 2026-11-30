@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AppSettings, Conversation, PermissionMode, Provider, Run } from '../api/types'
 import { ChatPanel } from '../chat/ChatPanel'
+import { addToStory, fixTask } from '../chat/todoActions'
 import { appSettings, conversation } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
@@ -702,4 +703,14 @@ test('a comparison carries the level the box shows; a decision on a turn carries
   await act(() => useApp.getState().decidePlan('elsewhere', 'approve'))
   const approved = asked.filter(([request]) => request.endsWith('/plan/approve')).map(([, body]) => body?.shown_level)
   expect(approved).toEqual(['auto_edit', undefined])
+})
+
+test('a To-do card’s Fix it and Add a task in the open chat carry the level its box shows; in another chat, none', async () => {
+  chatAt('A', 'auto_edit')
+  await open('A')
+  await fixTask('t', 'A')
+  await addToStory('s', 'greet', 'A')
+  await fixTask('t', 'B')
+  const bodies = asked.filter(([request]) => /\/fix$|do-in-chat$/.test(request)).map(([, body]) => body?.shown_level)
+  expect(bodies).toEqual(['auto_edit', 'auto_edit', undefined])
 })

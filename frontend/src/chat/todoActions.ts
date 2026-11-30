@@ -1,5 +1,6 @@
 import { api } from '../api/client'
 import type { BacklogDone, BacklogTask } from '../api/types'
+import { shownIn } from '../state/firstChat'
 import { useApp } from '../state/store'
 
 /** 0.1.8, To-do in a chat: what the To-do page and the chat's cards and queue ask the server for. Each throws ApiError. */
@@ -20,15 +21,16 @@ export async function unqueueTask(taskId: string) {
   await useApp.getState().loadBacklog()
 }
 
-/** Fix it, on a stuck task's card: one more fix round in its chat. */
-export async function fixTask(taskId: string) {
-  await api.post('/backlog/' + taskId + '/fix')
+/** Fix it, on a stuck task's card: one more fix round in its chat (`cid`), with the level its box shows. */
+export async function fixTask(taskId: string, cid: string) {
+  await api.post('/backlog/' + taskId + '/fix', shownIn(cid))
   await useApp.getState().loadBacklog()
 }
 
 /** Story done?'s Add a task: a task of the story, queued in this chat. */
 export async function addToStory(storyId: string, title: string, conversationId: string) {
   const task = await api.post<BacklogTask>(projectPath() + '/backlog', { title, story_id: storyId })
-  await api.post(projectPath() + '/backlog/do-in-chat', { task_ids: [task.id], conversation_id: conversationId })
+  const body = { task_ids: [task.id], conversation_id: conversationId, ...shownIn(conversationId) }
+  await api.post(projectPath() + '/backlog/do-in-chat', body)
   await useApp.getState().loadBacklog()
 }

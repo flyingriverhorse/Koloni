@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import load_settings
-from app.db.models import Agent, Conversation, Message, Run, Topic
+from app.db.models import Agent, BacklogTask, Conversation, Message, Run, Topic
 from app.main import create_app
 from app.workspace import project_map
 from tests.conftest import scaled
@@ -499,3 +499,34 @@ def test_a_message_sent_again_in_a_chat_raised_since_is_not_sent(tmp_path):
         assert (again.status_code, again.json()["detail"]) == (409, ABOVE)
         run = next(r for r in client.get("/api/conversations/c").json()["runs"] if r["id"] == "r2")
         assert (run["status"], run["started_at"]) == ("interrupted", None)
+
+
+def test_a_task_added_to_a_chat_raised_since_is_not_queued(make_client, project_dir):
+    client, model = make_client([])
+    cid = chat_at(client, project_dir, "full_auto")
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    task = client.post(f"/api/projects/{pid}/backlog", json={"title": "greet"}, headers=OWN)
+    task = task.json()["id"]
+    body = {"task_ids": [task], "conversation_id": cid, "shown_level": "ask"}
+    queued = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json=body, headers=OWN)
+    assert (queued.status_code, queued.json()["detail"]) == (409, ABOVE)
+    with client.app.state.session_factory() as s:
+        assert s.get_one(BacklogTask, task).conversation_id is None
+    nothing_in(client, cid, model)
+
+
+def test_fix_it_on_a_stuck_task_in_a_chat_raised_since_starts_nothing(make_client, project_dir):
+    client, model = make_client([])
+    cid = chat_at(client, project_dir, "full_auto")
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    task = client.post(f"/api/projects/{pid}/backlog", json={"title": "greet"}, headers=OWN)
+    task = task.json()["id"]
+    with client.app.state.session_factory() as s:
+        stuck = s.get_one(BacklogTask, task)
+        stuck.conversation_id, stuck.status = cid, "blocked"
+        s.commit()
+    fixed = client.post(f"/api/backlog/{task}/fix", json={"shown_level": "ask"}, headers=OWN)
+    assert (fixed.status_code, fixed.json()["detail"]) == (409, ABOVE)
+    with client.app.state.session_factory() as s:
+        assert s.get_one(BacklogTask, task).status == "blocked"
+    nothing_in(client, cid, model)

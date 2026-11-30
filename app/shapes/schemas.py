@@ -4324,6 +4324,15 @@ class BacklogDoIn(BaseModel):
 
     task_ids: list[str] = Field(min_length=1, max_length=100)
     conversation_id: str | None = None
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
+
+
+class BacklogFixIn(BaseModel):
+    """Fix it on a stuck task's card, in its chat."""
+
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class BacklogDoOut(BaseModel):

@@ -133,6 +133,12 @@ export function shownFor(runId: string): { shown_level?: PermissionMode } {
   return conv?.runs.some(run => run.id === runId) ? { shown_level: conv.conversation.permission_mode } : {}
 }
 
+/** The same for work started from a card in chat `cid` (a To-do task's Fix it, Add a task): where it is the open chat. */
+export function shownIn(cid: string): { shown_level?: PermissionMode } {
+  const chat = useApp.getState().conv?.conversation
+  return chat?.id === cid ? { shown_level: chat.permission_mode } : {}
+}
+
 /**
  * A message (or a comparison) sent now, by `post`, into the chat it is for - `to`, else the one open, else the one
  * being made, else one made at what the box shows - noted before any wait; once what was asked about it is answered.
