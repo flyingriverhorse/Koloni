@@ -6,6 +6,7 @@ import sqlite3
 
 from alembic import command
 
+from tests.keyed import NO_ORIGIN
 from tests.test_board_scenarios import ORIGIN, board, on_board
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -106,7 +107,9 @@ def test_only_a_message_from_the_apps_own_page_brings_a_conversation_back(
     client, _model, pid, cid = setup(make_client, project_dir, {"Lead": [text("one"), text("two")]})
     archive(client, cid)
     del client.headers["Origin"]  # (a command an agent runs against the app's address)
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"})
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "hi"}, headers=NO_ORIGIN
+    )
     assert sent.status_code == 201, sent.text
     wait_run(client, cid, sent.json()["run"]["id"])
     assert listed(client, pid, cid)["archived_at"] is not None

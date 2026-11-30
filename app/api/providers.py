@@ -179,11 +179,6 @@ def _nearby(url: str) -> bool:
         return False
 
 
-# CLIs a model server can be set for, where their work and a key then go: set only from
-# the app's own page, never by a command an agent runs against the app's address.
-ROUTED = (*SERVER_CLIS, "copilot_cli")
-
-
 def _address(kind: str, base_url: str | None) -> str | None:
     if kind not in (*SERVED, *SERVER_CLIS):
         return None
@@ -195,7 +190,7 @@ def _address(kind: str, base_url: str | None) -> str | None:
     if not url.startswith(("http://", "https://")):
         raise HTTPException(422, "the address must start with http:// or https://")
     # (Not Copilot's: a model server of its own may be remote; who may point it is the
-    # page's alone - `ROUTED`.)
+    # page's alone - `create_provider`.)
     if kind in SERVER_CLIS and not _nearby(url):
         raise HTTPException(
             422,
@@ -475,14 +470,15 @@ def claude_session_setup(request: Request):
     }
 
 
+# A provider - the program KOLONİ starts, the server its agents' work and its key go to - is
+# the user's to add or change, from the app's own page: not a command's that an agent runs
+# against the app's address (0.1.11: the whole route, every field).
 @router.post(
-    "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_origin)]
+    "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
-def create_provider(body: ProviderIn, request: Request, session: Session = Depends(get_session)):
+def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
     if body.kind not in KINDS:
         raise HTTPException(422, f"unknown kind: {body.kind}")
-    if body.max_running is not None or body.kind in ROUTED and body.base_url:
-        require_own_origin(request)  # as when it is changed: the user's, from the app's page
     address = _address(body.kind, body.base_url)
     provider = Provider(
         name=_name(session, body.name),
@@ -556,7 +552,9 @@ def _stays_off(provider: Provider, body: ProviderPatch) -> None:
         raise HTTPException(422, RETIRED[provider.kind])
 
 
-@router.patch("/{provider_id}", response_model=ProviderOut, dependencies=[Depends(require_origin)])
+@router.patch(
+    "/{provider_id}", response_model=ProviderOut, dependencies=[Depends(require_own_origin)]
+)
 async def patch_provider(
     provider_id: str,
     body: ProviderPatch,
@@ -566,19 +564,6 @@ async def patch_provider(
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
-    # (Where a CLI sends its work, too: not an agent's to point elsewhere.)
-    if (
-        sent & {"max_running", "models", "for_agents", "enabled", *LIMITS}
-        or ("base_url" in sent and provider.kind in ROUTED)
-        or (
-            # Copilot's token goes to its model server (COPILOT_PROVIDER_API_KEY): both are
-            # the page's to set.
-            "api_key" in sent and provider.kind == "copilot_cli"
-        )
-    ):
-        # As the app's limits: the user's to say from the app's own page, not a
-        # command's that an agent runs against the app's address - nor what agents may pick.
-        require_own_origin(request)
     if "max_running" in sent:
         provider.max_running = body.max_running
     for limit in sent & set(LIMITS) - ({"plan"} if body.plan is None else set()):

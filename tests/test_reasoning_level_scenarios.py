@@ -23,7 +23,7 @@ import httpx2
 import pytest
 
 from app.shapes.schemas import RoleOut
-from tests.keyed import TestClient
+from tests.keyed import NO_ORIGIN, TestClient
 
 if "effort" not in RoleOut.model_fields:
     pytest.skip("slice 59a is not built yet", allow_module_level=True)  # written before the code
@@ -143,7 +143,7 @@ def test_levels_are_set_only_from_the_apps_own_page_and_must_make_sense(leveled,
     client, _model = leveled({"Lead": []})
     coder = f"/api/roles/{role_id(client, 'Coder')}"
     del client.headers["Origin"]
-    assert client.patch(coder, json={"effort": "high"}).status_code == 403
+    assert client.patch(coder, json={"effort": "high"}, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
     assert client.patch(coder, json={"effort": "turbo"}).status_code == 422
     assert client.patch(coder, json={"effort": "max", "max_effort": "medium"}).status_code == 422

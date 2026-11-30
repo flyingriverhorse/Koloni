@@ -29,7 +29,7 @@ from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
@@ -115,7 +115,7 @@ def begin(
     """A project with the check as given (`old_choice`, its box `words`; `risky`: what the judge
     does with a "risky", where given), the user's rules and preferences saved,
     a chat at `mode` (its Lead on `provider`, where given) and its first message - sent from the
-    app's own page unless `origin` says else."""
+    app's own page unless `origin` says else (None: not the user's - `not_the_users`)."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     old_choice(client, pid, check, words)
     if risky is not None:
@@ -141,6 +141,8 @@ def begin(
         },
         headers=OWN,
     )
+    if origin is None:  # (0.1.11: a chat above Ask takes a message from no page but the app's)
+        return pid, cid, not_the_users(client, cid, content)
     run = client.post(
         f"/api/conversations/{cid}/messages", json={"content": content}, headers=origin
     ).json()["run"]
@@ -422,7 +424,7 @@ def test_a_message_not_sent_from_the_page_allows_nothing(judging, wait_run, proj
     client, _lead, judge, _executor = judging(
         [text("ok"), cmd("rm -rf build"), text("left it")], [verdict_line("run", RULE)], []
     )
-    _, cid, first = begin(client, project_dir, RULE, origin={"Origin": ""})
+    _, cid, first = begin(client, project_dir, RULE, origin=None)
     wait_run(client, cid, first)
     run_id = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN
@@ -1193,10 +1195,8 @@ def test_in_the_chat_you_went_away_from_a_send_keeps_its_card(judging, wait_run,
     with client.app.state.session_factory() as session:
         session.add(AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running"))
         session.commit()
-    # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "push it"}, headers=NO_ORIGIN
-    ).json()["run"]["id"]
+    # (not the user's own: a message of theirs would end Away)
+    run_id = not_the_users(client, cid, "push it")
     asked = carded(client, cid, run_id, wait_run)
     assert (asked["status"], asked["judged"]) == ("proposed", None)
     assert judge.calls == [] and executor.started == []
@@ -1240,10 +1240,8 @@ def test_in_the_chat_gone_from_a_delete_is_judged_and_once_back_a_push_is_again(
         [cmd(line), text("done")], [verdict_line("run", rule)], [Script([])]
     )
     cid = gone_from_chat(client, project_dir, rule, status)
-    # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=NO_ORIGIN
-    ).json()["run"]["id"]
+    # (not the user's own: a message of theirs would end Away)
+    run_id = not_the_users(client, cid, "go on")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert (ran["status"], ran["judged"]["verdict"]) == ("exited", "run")
     assert len(judge.calls) == 1 and executor.started[0][0] == line

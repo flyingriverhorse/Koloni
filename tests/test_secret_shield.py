@@ -28,6 +28,7 @@ from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotN
 from app.shell import commands
 from tests.conftest import set_settings
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
@@ -192,7 +193,7 @@ def test_the_setting_is_on_for_a_new_project_and_only_the_user_changes_it(
     url = f"/api/projects/{project['id']}"
     # a command an agent runs against the app's address says nothing of where it is from
     for to, change in (("/api/settings", {"hide_secrets": False}), (url, {"pass_env": "X"})):
-        assert client.patch(to, json=change).status_code == 403
+        assert client.patch(to, json=change, headers=NO_ORIGIN).status_code == 403
     hidden = client.patch("/api/settings", json={"hide_secrets": False}, headers=OWN).json()
     changed = client.patch(url, json={"pass_env": "SHIELD_TEST_TOKEN"}, headers=OWN).json()
     assert (hidden["hide_secrets"], changed["pass_env"]) == (False, "SHIELD_TEST_TOKEN")

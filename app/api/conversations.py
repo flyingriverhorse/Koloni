@@ -8,7 +8,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import from_own_page, get_session, require_origin, require_own_origin
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
 from app.api.stories import branch_of
@@ -90,6 +90,12 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
+# A level raised while what a message from no page started is open (`_no_page_turn_open`).
+NO_PAGE_TURN_OPEN = (
+    "The permission level cannot be raised yet: a message in this chat did not come from "
+    "KOLONİ's own page, and what it started is not over - its turn, the plan it wrote, or that "
+    "plan's work. Stop it, turn the plan down, or let it end; then raise the level."
+)
 
 
 def _conversation(session: Session, conversation_id: str) -> Conversation:
@@ -682,6 +688,8 @@ def _remove(session: Session, table, where) -> None:
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     if body.lead_auto is not None:
+        # Which model leads each turn, as the chat's model: the user's, from the app's own page.
+        require_own_origin(request)
         conversation.lead_auto = body.lead_auto
     if body.plan_first is not None:
         if conversation.plan_first and not body.plan_first:
@@ -781,6 +789,46 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
+def _no_page_turn_open(
+    session: Session, request: Request, conversation: Conversation, was: str
+) -> None:
+    """A level raised from `was` waits while a turn of a message sent from no page of the app is
+    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`),
+    or while that plan waits to be approved: taken at Ask, it would run above Ask - the level is
+    read at each command, not when a message comes. (A turn is open only in this process: a
+    restart interrupts it, and only the user's own is sent again. A plan waits on record.)"""
+    if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
+        return
+    marks, runner = request.app.state.from_no_page, request.app.state.runner
+    mine = [run_id for run_id, chat in marks.items() if chat == conversation.id]
+    # Open: on record so, or its task in the runner not done (its row may say it is over
+    # first). Not held: the Scout's proposals after a turn's end - they only add to To-do.
+    on_record = set(
+        session.scalars(
+            select(Run.id).where(
+                Run.conversation_id == conversation.id, Run.status.not_in(TERMINAL)
+            )
+        )
+    )
+    held = [run_id for run_id in mine if run_id in on_record or runner.is_active(run_id)]
+    for run_id in set(mine) - set(held):
+        del marks[run_id]
+    # (Only the newest turn's plan can be approved: `approve_plan`.)
+    newest = session.scalars(
+        select(Run)
+        .where(Run.conversation_id == conversation.id)
+        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        .limit(1)
+    ).first()
+    waits = (
+        newest is not None
+        and not newest.by_user
+        and (newest.plan or {}).get("status") == "proposed"
+    )
+    if held or waits:
+        raise HTTPException(409, NO_PAGE_TURN_OPEN)
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -793,6 +841,7 @@ async def patch_conversation(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
+    was = conversation.permission_mode
     if body.title is not None:
         title = " ".join(body.title.split())
         if not title:
@@ -819,6 +868,8 @@ async def patch_conversation(
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
+    # After the part's scan (a message may be taken while it is awaited), before anything stops.
+    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     if body.archived is not None:
         # What the user keeps in view is theirs to say, from the app's own page.
         require_own_origin(request)
@@ -826,6 +877,10 @@ async def patch_conversation(
         if body.archived:  # (put away: what it left serving stops, and its tests gone on)
             request.app.state.runner.commands.stop_all(conversation_id)
             request.app.state.runner.stop_later(conversation_id)
+    if {"provider_id", "model_id"} & body.model_fields_set:
+        # The model that drives its agents - and the server its words go to: the user's to
+        # choose, from the app's own page, not a command's an agent runs against its address.
+        require_own_origin(request)
     apply_choice(session, conversation, body)
     # Putting it away, or back, is no activity of its: its place by last activity stays.
     if body.model_fields_set - {"archived"}:
@@ -957,12 +1012,11 @@ def queue_or_start(session: Session, run: Run) -> None:
         run.status, run.started_at = "running", now()
 
 
-def _back(request: Request, session: Session, project: Project | None) -> bool:
-    """☾ Away: a message of the user's own (from the app's own page, not an agent's command)
-    ends the project's Away, its summary in the chat they went away from. Whether it did."""
-    if project is None or request.headers.get("origin") not in (
-        request.app.state.settings.allowed_origins
-    ):
+def _back(request: Request, session: Session, project: Project | None, own: bool) -> bool:
+    """☾ Away: a message of the user's own (from the app's own page, `own`: not an agent's
+    command) ends the project's Away, its summary in the chat they went away from. Whether it
+    did."""
+    if project is None or not own:
         return False
     if (said := away.back(session, project.id)) is None:
         return False
@@ -982,11 +1036,11 @@ def _queues_go_on(request: Request, session: Session, project_id: str | None, ba
 
 
 def _users_own_message(
-    request: Request, project: Project | None, conversation: Conversation, run: Run, content: str
+    project: Project | None, conversation: Conversation, run: Run, content: str, own: bool
 ) -> None:
-    # (A request that says nothing of where it is from is not taken for the user - see
-    # `require_own_origin`.)
-    if request.headers.get("origin") in request.app.state.settings.allowed_origins:
+    # (A request that says nothing of where it is from is not taken for the user: `own`, see
+    # `from_own_page`.)
+    if own:
         # A folder the user names in their own message is one this conversation reads in
         # from here on, with no card. (What anybody else names opens nothing.) A name in a
         # message is no leave to change files there (B-52): a write is asked as anywhere outside.
@@ -1092,6 +1146,7 @@ async def post_message(
     session: Session = Depends(get_session),
 ):
     conversation = _conversation(session, conversation_id)
+    own = from_own_page(request, conversation.permission_mode)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already (slice 85b).
     added = session.scalars(
@@ -1128,12 +1183,14 @@ async def post_message(
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    back = _back(request, session, project)  # (a message refused above ends nothing)
+    back = _back(request, session, project, own)  # (a message refused above ends nothing)
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
-    _users_own_message(request, project, conversation, run, content)
+    _users_own_message(project, conversation, run, content, own)
     conversation.updated_at = now()
     session.commit()
+    if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
+        request.app.state.from_no_page[run.id] = conversation_id
 
     bus = request.app.state.bus
     run_payload, message_payload = run_out(run), message_out(message)

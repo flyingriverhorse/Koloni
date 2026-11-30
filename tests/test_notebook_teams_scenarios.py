@@ -20,7 +20,7 @@ from app.teams.board import FOR_TEAM, PUSHED, pushed
 from app.teams.team import quoted
 from tests.conftest import Gate
 from tests.test_board import calls_named, post, posted
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, teams_of
 from tests.test_discussion import discuss
 from tests.test_handoff import brief_of
@@ -344,12 +344,12 @@ def test_the_note_names_what_was_done_and_never_says_the_user_asked_where_they_d
         "This turn is done. Done: Coder.",
         "Files changed in the project: hello.py.",
     ]
-    # A message that is not the user's own from the app's page (no Origin: a command's, say),
-    # stopped before its end: nothing is said of what "the user" asked.
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": ASKED}).json()["run"]
+    # A turn whose message is not the user's own (`not_the_users`: as a message from no page
+    # made one before 0.1.11), stopped before its end: nothing is said of what "the user" asked.
+    run_id = not_the_users(client, cid, ASKED)
     until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
-    client.post(f"/api/runs/{run['id']}/cancel")
-    wait_run(client, cid, run["id"])
+    client.post(f"/api/runs/{run_id}/cancel")
+    wait_run(client, cid, run_id)
     (_first, stopped) = koloni_notes(client, cid)
     assert stopped["content"].splitlines() == [
         f"Waits for you: Lead asked, not answered: {quoted(QUESTION)}",
