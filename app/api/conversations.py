@@ -97,6 +97,17 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
+# Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
+LEVEL_NAMES = {
+    "ask": "Ask before changes",
+    "auto_edit": "Auto-edit files",
+    "full_auto": "Full auto",
+}
+# A chat above the level the box showed as the user acted (`refuse_above_shown`).
+ABOVE_SHOWN = (
+    "Not sent: this chat is at {now} now, and the box showed {shown}. "
+    "Look at the level under the message box, then send again."
+)
 # A level raised while what a message from no page started is open (`_no_page_turn_open`).
 NO_PAGE_TURN_OPEN = (
     "The permission level cannot be raised yet: a message in this chat did not come from "
@@ -1135,6 +1146,15 @@ def _titled(session: Session, conversation: Conversation, said: str) -> None:
         conversation.title = title_from(said) or conversation.title
 
 
+def refuse_above_shown(conversation: Conversation, shown: str | None) -> None:
+    """The level the page's box showed as the user sent, or started work (`shown_level`): a chat
+    above it takes nothing - it was raised meanwhile (a pick in flight, another tab). 409, before
+    anything is written. Left out (a script, an older page): as before."""
+    if shown and LEVELS.index(conversation.permission_mode) > LEVELS.index(shown):
+        now_at = LEVEL_NAMES[conversation.permission_mode]
+        raise HTTPException(409, ABOVE_SHOWN.format(now=now_at, shown=LEVEL_NAMES[shown]))
+
+
 def _users_turn(
     request: Request,
     session: Session,
@@ -1186,6 +1206,7 @@ async def post_message(
 ):
     conversation = _conversation(session, conversation_id)
     own = from_own_page(request, conversation.permission_mode)
+    refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already (slice 85b).
     added = session.scalars(

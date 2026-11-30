@@ -621,6 +621,8 @@ class CompareIn(BaseModel):
     new_topic: bool = False
     # The user's word to start both sides though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class CompareStarted(BaseModel):
@@ -641,6 +643,8 @@ class HeldFixIn(BaseModel):
     # S11: the "Not taken in" row's kept copy, and the user's answer to its question.
     merge_id: str = Field(min_length=1, max_length=64)
     reply: str = Field(min_length=1, max_length=4000)
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class PlanApproveIn(BaseModel):
@@ -648,11 +652,15 @@ class PlanApproveIn(BaseModel):
     text: str | None = Field(default=None, max_length=20_000)
     # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class SendIn(BaseModel):
     # The user's word to send it though KOLONİ is over this month's budget.
     over_budget: bool = False
+    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
+    shown_level: PermissionMode | None = None
 
 
 class PlanRejectIn(BaseModel):

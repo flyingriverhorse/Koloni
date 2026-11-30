@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import load_settings
-from app.db.models import Agent, Message, Run, Topic
+from app.db.models import Agent, Conversation, Message, Run, Topic
 from app.main import create_app
 from app.workspace import project_map
 from tests.conftest import scaled
@@ -20,6 +20,7 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import not_the_users, text
+from tests.test_recovery import queued_then_restarted
 
 NO_PAGE = [NO_ORIGIN, {"Origin": ""}]
 
@@ -383,3 +384,118 @@ def test_a_mark_made_while_a_part_is_read_refuses_the_raise_before_anything_is_s
     assert stopped == []
     chat = client.get(f"/api/conversations/{cid}").json()["conversation"]
     assert (chat["permission_mode"], chat["archived_at"], chat["part"]) == ("ask", None, None)
+
+
+# The level the page's box showed as the user acted (`shown_level`): a chat above it takes
+# nothing - raised meanwhile, by a pick in flight or another tab; left out, as before.
+ABOVE = (
+    "Not sent: this chat is at Full auto now, and the box showed Ask before changes. "
+    "Look at the level under the message box, then send again."
+)
+
+
+def shown(client, cid, box, content="hello"):
+    body = {"content": content, "shown_level": box}
+    return client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+
+
+def nothing_in(client, cid, model):
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert (snap["runs"], snap["messages"], snap["topics"]) == ([], [], [])
+    with client.app.state.session_factory() as s:
+        assert s.scalars(select(Run.id).where(Run.conversation_id == cid)).all() == []
+        assert s.scalars(select(Message.id).where(Message.conversation_id == cid)).all() == []
+    assert client.app.state.from_no_page == {} and model.calls == []
+    return snap
+
+
+@pytest.mark.parametrize(
+    ("level", "box"), [("full_auto", "ask"), ("auto_edit", "ask"), ("full_auto", "auto_edit")]
+)
+def test_a_chat_above_the_level_the_box_showed_takes_nothing(make_client, project_dir, level, box):
+    client, model = make_client([text("never")])
+    cid = chat_at(client, project_dir, level)
+    title = client.get(f"/api/conversations/{cid}").json()["conversation"]["title"]
+    sent = shown(client, cid, box)
+    assert sent.status_code == 409, sent.text
+    assert nothing_in(client, cid, model)["conversation"]["title"] == title
+
+
+def test_the_refusal_names_both_levels_and_says_what_to_do(make_client, project_dir):
+    client, _ = make_client([])
+    cid = chat_at(client, project_dir, "full_auto")
+    assert shown(client, cid, "ask").json()["detail"] == ABOVE
+
+
+@pytest.mark.parametrize(
+    ("level", "box"),
+    [("full_auto", "full_auto"), ("ask", "full_auto"), ("ask", "ask"), ("auto_edit", "full_auto")],
+)
+def test_a_chat_at_or_below_the_level_the_box_showed_takes_the_message(
+    make_client, wait_run, project_dir, level, box
+):
+    client, _ = make_client([text("hi")])
+    cid = chat_at(client, project_dir, level)
+    sent = shown(client, cid, box)
+    assert sent.status_code == 201, sent.text
+    assert wait_run(client, cid, sent.json()["run"]["id"])["runs"][0]["status"] == "completed"
+
+
+@pytest.mark.parametrize("box", ["FULL", "", "full-auto"])
+def test_a_level_that_is_none_of_the_three_is_refused(make_client, project_dir, box):
+    client, model = make_client([])
+    cid = chat_at(client, project_dir, "full_auto")
+    assert shown(client, cid, box).status_code == 422
+    nothing_in(client, cid, model)
+
+
+def test_a_comparison_into_a_chat_above_the_level_shown_starts_nothing(make_client, project_dir):
+    client, model = make_client([])
+    cid = chat_at(client, project_dir, "full_auto")
+    sides = [{"provider_id": "a"}, {"provider_id": "b"}]
+    body = {"content": "hello", "sides": sides, "shown_level": "ask"}
+    started = client.post(f"/api/conversations/{cid}/compare", json=body, headers=OWN)
+    assert (started.status_code, started.json()["detail"]) == (409, ABOVE)
+    nothing_in(client, cid, model)
+
+
+def test_a_plan_approved_in_a_chat_raised_since_starts_no_work(make_client, wait_run, project_dir):
+    client, model = make_client([text(PLAN)])
+    cid = chat_at(client, project_dir, "ask")
+    assert client.patch(f"/api/conversations/{cid}", json={"plan_first": True}).status_code == 200
+    planned = post(client, cid, "run the tests", OWN).json()["run"]["id"]
+    wait_run(client, cid, planned)
+    over(client, planned)
+    assert raise_to(client, cid).status_code == 200
+    body = {"shown_level": "ask"}
+    approved = client.post(f"/api/runs/{planned}/plan/approve", json=body, headers=OWN)
+    assert (approved.status_code, approved.json()["detail"]) == (409, ABOVE)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [r["id"] for r in snap["runs"]] == [planned]
+    assert snap["runs"][0]["plan"]["status"] == "proposed" and len(model.calls) == 1
+
+
+def test_fix_it_on_held_work_in_a_chat_raised_since_starts_nothing(make_client, project_dir):
+    client, model = make_client([text("hi")])
+    cid = chat_at(client, project_dir, "full_auto")
+    with client.app.state.session_factory() as s:
+        s.add(Run(id="h", conversation_id=cid, status="completed"))
+        s.commit()
+    body = {"merge_id": "m", "reply": "fix it", "shown_level": "ask"}
+    fixed = client.post("/api/runs/h/held/fix", json=body, headers=OWN)
+    assert (fixed.status_code, fixed.json()["detail"]) == (409, ABOVE)
+    assert [r["id"] for r in client.get(f"/api/conversations/{cid}").json()["runs"]] == ["h"]
+
+
+def test_a_message_sent_again_in_a_chat_raised_since_is_not_sent(tmp_path):
+    settings, factory = queued_then_restarted(tmp_path)
+    with factory() as s:
+        s.get_one(Conversation, "c").permission_mode = "full_auto"
+        s.commit()
+    with TestClient(
+        create_app(settings, model=ScriptedModel([])), base_url="http://127.0.0.1:8790"
+    ) as client:
+        again = client.post("/api/runs/r2/send", json={"shown_level": "ask"}, headers=OWN)
+        assert (again.status_code, again.json()["detail"]) == (409, ABOVE)
+        run = next(r for r in client.get("/api/conversations/c").json()["runs"] if r["id"] == "r2")
+        assert (run["status"], run["started_at"]) == ("interrupted", None)

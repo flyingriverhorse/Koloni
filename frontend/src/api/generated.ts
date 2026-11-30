@@ -6733,6 +6733,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Sides */
             sides: components["schemas"]["CompareSideIn"][];
             /** Topic Id */
@@ -8201,6 +8203,8 @@ export interface components {
             merge_id: string;
             /** Reply */
             reply: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * HistoryCount
@@ -8628,6 +8632,8 @@ export interface components {
             over_budget: boolean;
             /** Project Id */
             project_id: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9413,6 +9419,8 @@ export interface components {
              * @default false
              */
             save_to_project: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -9911,6 +9919,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Text */
             text?: string | null;
         };
@@ -11438,6 +11448,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * SharedFileOut
