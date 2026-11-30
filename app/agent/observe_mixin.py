@@ -1,6 +1,7 @@
-"""Watching what changes: the files an agent's tools and commands change in its copy or in the
-project, looked at and put on record (`_observe`, `_record_found`), what is taken back or
-kept on a card, who is told, and a watch settled when a turn ends - `ObserveMixin`.
+"""Watching what changes: the files an agent's tools and commands change in its working copy or in
+the project. `ObserveMixin` looks at them and puts them on record (`_observe`, `_record_found`),
+takes back a standing file written unnamed and asks on a card whether to keep it, tells who must
+know, and settles a watch when a turn ends.
 """
 
 import asyncio
@@ -86,6 +87,8 @@ TESTS_WROTE = "KOLONİ's test run"
 
 
 class ObserveMixin:
+    """The agent runner's part that watches the files agents change and puts them on record."""
+
     async def _seen_by_watchers(
         self: "AgentRunner", ctx: Ctx, paths: set[str], copy: copies.Copy | None = None
     ) -> None:
@@ -132,12 +135,13 @@ class ObserveMixin:
                 )
 
     async def seen_in_project(self: "AgentRunner", root: str, paths: set[str]) -> None:
-        """Files KOLONİ wrote in a project - for an agent, or taking a change back for
-        the user - are not the doing of a CLI at work in a copy of it: what the project
-        holds now is what a change the CLI makes there (`_changed_in_project`) is told
-        apart from. Nor are they of a native agent at work in the project, which is looked at
-        first for a standing file written unnamed (`_standing_look`): they stand. (Nor of a
-        test run of KOLONİ's already under way, S6: `_seen_writes`.)"""
+        """Put on record files KOLONİ wrote in a project (for an agent, or taking a change back
+        for the user), so that none is put down to an agent at work there. They are not the
+        doing of a CLI at work in a copy of it: what the project holds now is what a change the
+        CLI makes there (`_changed_in_project`) is told apart from. Nor are they of a native
+        agent at work in the project, which is looked at first for a standing file written
+        unnamed (`_standing_look`): they stand. Nor are they of a test run of KOLONİ's already
+        under way (`_seen_writes`)."""
         when, at, folder = time.monotonic(), now(), Path(root).resolve()
         for rel in paths:  # (with what it holds now: it stands only while it holds that)
             held, known = None, True
@@ -204,12 +208,12 @@ class ObserveMixin:
         parent: str | None = None,
         approved: bool = False,
     ) -> None:
-        """K-yazma-denetimi: a file of the project that tells later turns what they may do or
-        runs by itself (`standing_files`), found written though no request the user said yes
-        to named it, is put back at once (`_taken_back`). What stands: the paths of this
-        agent's approved writes (`watch.named`); `but`, files KOLONİ has just written there
-        itself; and at the look just after a `command` what it names (`_command_names`; its
-        standing name only where the user `approved` it). Never another agent's names."""
+        """Put back at once a standing file of the project, one that tells later turns what
+        they may do or runs by itself (`standing_files`), found written though no request the
+        user said yes to named it (`_taken_back`). What stands: the paths of this agent's
+        approved writes (`watch.named`); `but`, files KOLONİ has just written there itself; and,
+        at the look just after a `command`, what it names (`_command_names`; its standing name
+        only where the user `approved` it). Never another agent's names."""
         paths, names = _command_names(command, approved, self._full_auto(ctx))
         paths |= watch.named | {one.casefold() for one in but}
         async with watch.looking:
@@ -238,14 +242,14 @@ class ObserveMixin:
         approved: bool,
         stand: Mapping[str, Written] | None = None,
     ) -> None:
-        """K-yazma-denetimi for a command KOLONİ ran itself (`run_command`): what it wrote of the
-        project's standing files (`before`: as they were when it started, at `since`) is put
-        back but for what it names where it was `approved` (`_command_names`: its card showed
-        it; not a skill's script run unasked) - and the agent goes on once the user has said
-        whether to keep it. Not `ended` (stopped, or it did not start, or its turn is over):
-        put back all the same, with no card and nothing waited for. `stand`: what others wrote
-        meanwhile, on record, by path and the digests it left (S6: a test run that outlives its
-        turn) - not its to put back while it holds that (`_put_back`)."""
+        """Put back what a command KOLONİ ran itself (`run_command`) wrote of the project's
+        standing files (`before`: as they were when it started, at `since`), but for what it
+        names where it was `approved` (`_command_names`: its card showed it; not a skill's script
+        run unasked). The agent goes on once the user has said whether to keep it. Not `ended`
+        (stopped, or it did not start, or its turn is over): put back all the same, with no card
+        and nothing waited for. `stand`: what others wrote meanwhile, on record, by path and the
+        digests it left (a test run that outlives its turn); a file is not this command's to put
+        back while it holds that (`_put_back`)."""
         paths, names = _command_names(command, approved, self._full_auto(ctx))
         taken, let = await asyncio.shield(
             asyncio.to_thread(
@@ -306,13 +310,12 @@ class ObserveMixin:
 
     @contextlib.asynccontextmanager
     async def _looks_held(self: "AgentRunner", project: Path) -> AsyncGenerator[None]:
-        """Take in writes a project (`_apply`): no native agent at work there, or in a copy of
-        it, looks meanwhile - a look runs in a thread beside the writes, and one that read a file
-        still half written put it down to its CLI (a macOS runner, 23 Nov: the Lead's last look
-        and its Coder's made.txt). A look waits for the last file written; let go with no await
-        before `_seen_by_watchers`, which marks those files as KOLONİ's before any look goes on.
-        (By the folder as it resolves: a copy's `project` does, an agent's root may not.) Its
-        last looks too, once its watch is out of `_watches` (`_last_looks`)."""
+        """While Take in writes a project (`_apply`), no native agent at work there, or in a
+        copy of it, looks: a look runs in a thread beside the writes, and one that read a file
+        still half written put it down to its CLI. A look waits for the last file written; let
+        go with no await before `_seen_by_watchers`, which marks those files as KOLONİ's before
+        any look goes on. Matched by the folder as it resolves: a copy's `project` does, an
+        agent's root may not. Last looks too, once a watch is out of `_watches` (`_last_looks`)."""
         here = project.resolve()
         at_work = [one for watches in list(self._watches.values()) for one in watches]
         async with contextlib.AsyncExitStack() as held:
@@ -348,7 +351,9 @@ class ObserveMixin:
     ) -> list[asyncio.Task]:
         """Put on record what `_put_back` took back of an agent's (`taken`), and the `.pth`
         files its install added that were `kept` (at Full auto). Each file taken back is a card
-        that offers to keep what the agent wrote (`_keep_or_not`, which it returns); with `ask`
+        that offers to keep what the agent wrote (`_keep_or_not`, which it returns), up to
+        KEEP_CARDS in one look; past them it stays taken back, refused, and a file whose card is
+        open already gets no other (its answer goes for what was written last). With `ask`
         False, its turn being over, it stays taken back, refused. One that could not be put back
         is said. `by`: who wrote it, where that is not the agent (KOLONİ's own test run)."""
         cards: list[asyncio.Task] = []
@@ -422,7 +427,7 @@ class ObserveMixin:
         by: str | None = None,
     ) -> None:
         """The card of a standing file `_taken_back` took back: Keep puts what the agent wrote
-        there again, as its change. (`said`: where that is kept meanwhile, say.)"""
+        there again, as its change. `said`: where that is kept meanwhile, said on the card."""
         held = self._keeps[ctx.folder]
         try:
             theirs = held[rel][1]
@@ -491,9 +496,9 @@ class ObserveMixin:
             held.pop(rel, None)
 
     async def _keeps_answered(self: "AgentRunner", ctx: Ctx, own: bool = False) -> None:
-        """Wait while a card of `_keep_or_not` of this turn is open in its project folder -
-        one of this agent's, `own` -, holding no place meanwhile (`_users_word`: the card's
-        answer takes one back). Never cancels one."""
+        """Wait while a keep-or-take-back card (`_keep_or_not`) of this turn is open in its
+        project folder (with `own`, one of this agent's), holding no place meanwhile: the
+        card's answer takes one back (`_users_word`). Never cancels a card."""
         if not ctx.root:
             return
 
@@ -687,9 +692,9 @@ class ObserveMixin:
         return hidden | {relative for relative, _before, _after in found}
 
     def _tell_hands_on(self: "AgentRunner", ctx: Ctx, watch: "_Watch", changed: set[str]) -> None:
-        """K-48: a Lead whose own writes are refused (`_own_writes_refused`) changed files with
-        a command: kept, on record as its own (`LEAD_COMMAND`); it is told so, the first time in
-        its turn - into its turn (`steer`), else with its next KOLONİ tool result (a note).
+        """Tell an Orchestrator whose own writes are refused (`_own_writes_refused`) that its
+        command changed files: they are kept, on record as its own (`LEAD_COMMAND`). It is told
+        once in its turn: into its turn (`steer`), else with its next KOLONİ tool result (a note).
         shortcut: what changed beside it while its command ran (the user's editor) is put down
         to the command too, as `_look` guesses; tell them apart if a Lead is told of one."""
         if watch.told_hands_on or not changed:
@@ -774,7 +779,8 @@ class ObserveMixin:
     async def _observe_report(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", item: dict
     ) -> None:
-        """`_observe`: a report handed back in its schema (89p), or why none came."""
+        """Put on record a report a CLI handed back in its schema, or why none came. A report
+        that came is what its findings are read from, and its text, if any, is its last word."""
         if "asked_again" in item:
             status, said = (
                 "failed",
@@ -806,8 +812,9 @@ class ObserveMixin:
         item: dict,
         kind,
     ) -> None:
-        """`_observe`, for one use of a tool (its id): announced, refused, a sub-agent of the
-        CLI's own, the end of one asked about - else `_observe_done`."""
+        """Handle one use of a tool by its id: an announcement is noted, a use refused before it
+        acted is skipped (it did not happen), a sub-agent of the CLI's own or the end of one asked
+        about is recorded; anything else goes to `_observe_done`."""
         use_id = str(item.get("id") or "")
         if phase == "announced":
             watch.announced.add(use_id)
@@ -841,7 +848,7 @@ class ObserveMixin:
         use_id: str,
         under,
     ) -> None:
-        """`_observe`: a sub-agent of the CLI's own, started or ended."""
+        """Record a sub-agent of the CLI's own, started or ended, as one tool call."""
         if phase == "started":
             # A sub-agent of the CLI's own is not an agent of KOLONİ's: one tool call,
             # running for as long as the sub-agent works. Where leave for it was asked
@@ -882,7 +889,7 @@ class ObserveMixin:
     def _observe_other_end(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", use_id: str, item: dict
     ) -> None:
-        """`_observe`: the end of a tool the CLI asked leave for in words."""
+        """Record the end of a tool the CLI asked leave for in words."""
         call_id = watch.asked_other.pop(use_id)
         failed = bool(item.get("error")) or item.get("status") == "failed"
         said = "".join(
@@ -910,7 +917,7 @@ class ObserveMixin:
         kind,
         under,
     ) -> None:
-        """`_observe`: a command, a file change, an MCP tool or a web search of the CLI's."""
+        """Record a command, a file change, an MCP tool or a web search of the CLI's."""
         if kind == "command_execution":
             await self._observe_command(ctx, transcript, watch, phase, item)
         elif kind == "file_change" and phase == "completed":
@@ -931,7 +938,7 @@ class ObserveMixin:
     def _observe_mcp(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", item: dict, under
     ) -> None:
-        """`_observe`: a tool of an MCP server the CLI used, done - refused, cut off, or ended."""
+        """Record a tool of an MCP server the CLI used, once done: refused, cut off, or ended."""
         error = item.get("error")
         said = "".join(
             str(block.get("text") or "")
@@ -986,7 +993,7 @@ class ObserveMixin:
         failed: bool,
         reason,
     ) -> None:
-        """`_observe_mcp`: one that ran to its end, on record; an image it looked at, shown."""
+        """Put on record an MCP tool that ran to its end; an image it looked at is shown."""
         # (One it never asked about: Copilot's own tools, slice 89c; Claude Code's past
         # its hook, slice 89b.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
@@ -1026,6 +1033,9 @@ class ObserveMixin:
     async def _observe_command(
         self: "AgentRunner", ctx, transcript, watch: "_Watch", phase, item
     ) -> None:
+        """Record a command the CLI ran with its own tool when it is first seen; once it completes,
+        its output (the environment's secret values hidden) and how it ended, and then a look at
+        what it changed."""
         cid, run_id = ctx.cid, ctx.run_id
         # Without an id a start and its end cannot be told to belong together.
         item_id = str(item.get("id") or f"anonymous-{phase}-{uuid.uuid4().hex}")

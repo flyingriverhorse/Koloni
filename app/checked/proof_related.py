@@ -545,7 +545,12 @@ def own_tests(
         if not holding:
             said.append(NO_PART.format(path=path))
             continue
-        by_run.setdefault(max(holding, key=lambda run: len(run.cwd)), []).append(path)
+        # (slice 3b: of a folder's CI lines, the test line that narrows - never its lint first)
+        deepest = max(
+            holding,
+            key=lambda run: (len(run.cwd), related(run, [path], root, anywhere=True) is not None),
+        )
+        by_run.setdefault(deepest, []).append(path)
     owns = []
     for run, mine in by_run.items():
         top = "" if run.cwd == "." else f"{run.cwd.rstrip('/')}/"

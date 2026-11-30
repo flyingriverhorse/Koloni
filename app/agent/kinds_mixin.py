@@ -225,7 +225,7 @@ class KindsMixin:
         unasked at Full auto or where a rule of the user's covers the line (the card offers that
         very line as its Always rule, never the bare program), at Ask and Auto-edit on a card - a
         yes covers that exact line in that folder for the turn (`held.yes`, as the test command's),
-        a no the tool in that folder -; not while the user is away. Never
+        a no the tool in that folder -; in a job with no card. Never
         a program the turn planted (`proof_style.planted`). In the app-wide slot of KOLONİ's test
         runs; in a copy, in its one window, what one writes there (a cache) is put back. A problem
         on a line the turn wrote fails (a fix round, its words as data); the others are said.
@@ -268,18 +268,19 @@ class KindsMixin:
                 session, ctx.run_id, ctx.agent_id, self._sharing(ctx)
             )
 
-    def _style_may(self: "AgentRunner", ctx: Ctx, run: "proof_style.Run") -> str:
-        """Its leave: "ask" - the level decides, an Always rule covers it - but not in a job's turn
-        (`_away_now`): there nobody is asked, and it is not run (unlike the test command since
-        28 Nov, `ProofMixin._runs_unasked`); else why not."""
-        return "nobody is there to ask" if self._away_now(ctx) else "ask"
+    def _style_may(self: "AgentRunner", ctx: Ctx) -> str:
+        """Its leave: "ask" - the level decides, an Always rule covers it -; in a job's turn
+        (`_away_now`) "run": the project's own installed tool is ordinary work, run with no card
+        while nobody is there (slice 3b) - what asks at every level still does, and a program the
+        turn planted is held already (`_style_how`)."""
+        return "run" if self._away_now(ctx) else "ask"
 
     async def _style_how(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, run: "proof_style.Run", held: "Proof"
     ) -> str | list[Row]:
         """How a tool's command goes (`_style_may`: "ask" or "run"), or what is said instead: a
         no on its card this turn (the tool in that folder), a program the turn planted or one
-        outside the project (`proof_style.planted`, by real paths), no leave."""
+        outside the project (`proof_style.planted`, by real paths)."""
 
         def note(why: str) -> list[Row]:
             return [proof.row(proof_style.STYLE, "note", f"{run.tool}: not run - {why}")]
@@ -295,11 +296,7 @@ class KindsMixin:
             proof_style.planted, ws.root, Path(ctx.folder), run, written
         ):
             return note(why)
-        how = self._style_may(ctx, run)
-        if how not in ("run", "ask"):
-            said = proof_style.NEEDS_LEAVE.format(tool=run.tool, why=how)
-            return [proof.row(proof_style.STYLE, "note", said)]
-        return how
+        return self._style_may(ctx)
 
     def _installs_written(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """What agents of any turn in this project wrote on record under an install folder

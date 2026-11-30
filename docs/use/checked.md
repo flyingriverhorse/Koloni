@@ -92,10 +92,11 @@ The line under the choice says what it does in this project now, from its real s
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
 the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands,
 is read by a Reviewer (one more model request). Failing work goes back until it passes, while
-each round makes progress." It names
-each test command you set for a part on the project map ("npm test in web/"), then what the
-Orchestrator named for any other folder - and changes as you save one there. Before a test command
-is known it says the Orchestrator names one. Its ⓘ leads here.
+each round makes progress." It names what the end check runs, as the server's one list has it
+([Which tests](#which-tests)): the lines of your CI you approved ("ruff check . in ./ (from CI)"),
+alone where they stand; else each test command you set for a part on the project map ("npm test in
+web/"), then what the Orchestrator named for any other folder - and changes as you save one there.
+Before a test command is known it says the Orchestrator names one. Its ⓘ leads here.
 
 ### For one chat
 
@@ -164,6 +165,20 @@ it was, said "kept by KOLONİ before 0.1.11": it runs as a named one does - on i
 before changes** and **Auto-edit files**, its pass green only with a count, shown to Full auto's
 judge at **Full auto** where it is no ordinary work - but while you're away it runs with no card
 whatever it is, as it did; **Always** on its card makes it yours on the map.
+
+Every check that runs the project's tests reads this one list: the check at the turn's end, the
+check before a sub-agent's work is added (each line narrowed to that sub-agent's own tests - of your
+CI's lines, its test line), `try_changes_together`, KOLONİ's Reviewer (only your own lines of it),
+a recipe's check of what its checker ran, what the Lead and an agent in a part are told of each
+part's test command, and Settings' **After a change** (of the open chat's project). So where your CI's lines run, they
+are what KOLONİ runs - not the command on your map. Approving them takes nothing of yours away:
+what is your own - the lines the Reviewer may run, those a recipe's checker on code passes with
+on their exit code, what the Lead and an agent in a part are told is a part's - is your map's
+commands and your CI's lines beside them (for a checker, a CI lint line is no test run). Your map's commands are read without the project map: a turn whose map could not be
+made runs them too, and a part whose folder is gone runs none. And where the only line known is one
+the Orchestrator named, a recipe's checker on code must run tests that counted ("12 passed"): that
+line passing by its exit code, or a line that only checks something (`npm run build`), is not
+enough.
 
 ### From your CI
 
@@ -370,16 +385,26 @@ after the recipe's fix rounds: you decide (Fix it)".
 The check before a sub-agent's work is taken in is a separate check with its own two rounds: the
 tests that sub-agent wrote or changed, only those (`test_x.py`, `x.test.ts`, `x_test.go`,
 `FooTest.java`, `FooTests.cs`, Rust's `tests/*.rs`, `x_spec.rb` …) - each part's test command
-narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy. Those tests are
-the sub-agent's own code, so they run by themselves only at **Full auto**, or where every part's
-command is yours (on the map). Otherwise - a command the Orchestrator named, at **Ask before
-changes** or **Auto-edit files** - the card shows the command, "not run", and waits for your **Run
-the test**; nothing is taken before. While you are away such a command never runs them (the work
-is taken as without a test, said "not run"); your own command runs there.
-At **Full auto** a line not yours - one the Orchestrator named - is
-first shown to [Full auto's judge](permissions.md#full-autos-judge) (since 0.1.11): a card it
-gives waits for your answer, after your **Run the test** too. A sub-agent that wrote no test is added with no test before (its card says "No tests of
-its own to run before it is added"). A part whose test command cannot run just those files is
+narrowed to them (`python -m pytest -q tests/test_new.py`), in its working copy, before its card
+asks. Those tests are the sub-agent's own code, and since 0.1.11 they run as every test line runs
+([Which tests](#which-tests), [Asking](#asking)): your own command and your CI's test lines at every
+level (where your CI's lines stand your own command is beside them; a CI lint line is never taken for
+a test); a line not yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - at **Full
+auto** through [Full auto's judge](permissions.md#full-autos-judge), at **Ask before changes** and
+**Auto-edit files** on its own card first ("a test command that is not yours: below Full auto it
+runs on its card" - **Run once** or **Reject**; no rule is offered there). In the chat you went away
+from, your own, your CI's, KOLONİ's old saves and a named line that is ordinary work run it with no
+card - at **Auto-edit** the work goes in where it passes -, and any other named line waits on its
+card. A ☾ Away job takes nothing into the project at night: its work is kept for your Take in in the
+morning, and that Take in runs no check of its own - the job's end check ran in its copy. Declined on
+its card, or refused by the judge, it is not run: the work's card says so ("not run: declined on its
+card - …"), and nothing of it is taken unasked. There is no **Run the test** button (since 0.1.11):
+where the result is of an earlier state - a file changed since it ran, or sides you chose where files
+clashed (it does not run before you choose) - **Take in** runs it again first, by the same rule, and
+where it does not pass the card shows what it said; Take in then takes it. A check you declined on
+its card, or one that failed, is not run again on the same work: Take in then takes it as it is, and
+the card says so. A sub-agent that wrote no test
+is added with no test before (its card says "No tests of its own to run before it is added"). A part whose test command cannot run just those files is
 not run, and the card and Checked say which and why ("web/: its test command (npm test) cannot
 run just these files (its test script is not vitest or jest alone) - not run") - beside a pass
 of the other parts, never hidden in it. Tests that ran none (pytest's "no tests collected",
@@ -600,8 +625,8 @@ Auto-edit it waits on a card - your yes covers that very line in that folder for
 the turn, and **Always** keeps that line (the program and its options, never the bare program:
 a line that adds another config, a plugin, parser or formatter, a plugin folder, `--fix`, a
 report or trace elsewhere, or tells tsc to build or write (`--incremental`, `--noEmit false`, `-b`)
-asks again); while you are
-away it is not run and its line says "needs your leave once". A program an agent wrote - this turn, or an earlier turn in an install
+asks again); in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11 - it said
+"needs your leave once" before). A program an agent wrote - this turn, or an earlier turn in an install
 folder (`node_modules`, `.venv`, `site-packages`), in the project or in a working copy, taken in or
 not, while the file still holds what it wrote - in any case of its name, or through a link, is never run and
 offers no card, nor one whose real place is outside the project, nor eslint or tsc where the turn wrote in a

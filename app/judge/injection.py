@@ -1,12 +1,11 @@
-"""Text from outside that reads like orders to an agent (93-A4): looked for, told, never
-blocked. Where such text enters an agent's context through KOLONİ - a web page or search,
-an MCP tool's result, a webhook's body, a skill's SKILL.md, a project's file as read_file or
-search returns it (B-360), what a command that keeps running printed as command_output returns
-it, another agent's report, post, note or message - it is scanned
-for a short list of phrases; on a hit the agent is told to treat it as data and the user is
-warned, with the rule's name and where it came from - never the text that matched. The
-user's own words and KOLONİ's are never scanned, nor what the agent a reader works for tells
-it. CLI agents' own tools bypass this.
+"""Text from outside that reads like orders to an agent: looked for, told, never blocked.
+Where such text enters an agent's context through KOLONİ - a web page or search, an MCP tool's
+result, a webhook's body, a skill's SKILL.md, a project's file as read_file or search returns it,
+what a command that keeps running printed as command_output returns it, another agent's report,
+post, note or message - it is scanned for a short list of phrases; on a hit the agent is told to
+treat it as data and the user is warned, with the rule's name and where it came from - never the
+text that matched. The user's own words and KOLONİ's are never scanned, nor what the agent a
+reader works for tells it. CLI agents' own tools bypass this.
 
 shortcut: not scanned - a CLI agent's own WebFetch, WebSearch, MCP tools, Read, Grep and
 Bash; what an agent reads with run_command; knowledge pages; read_notes; a discussion's posts
@@ -442,6 +441,7 @@ def _false_alarms(session, rules: Iterable[str]) -> dict[str, int]:
 
 
 def _shown(session, id: int, payload: dict, counts: dict[str, int] | None = None) -> dict:
+    """A warning as the page shows it: its payload, its id and its rule's count of false alarms."""
     counts = counts if counts is not None else _false_alarms(session, [payload["rule"]])
     return {**payload, "id": id, "false_alarms": counts.get(payload["rule"], 0)}
 
@@ -461,8 +461,8 @@ def false_alarm(session, cid: str, warning_id: int) -> dict | None:
     """The user's "False alarm" on a warning: counted for its rule, once - also for two
     clicks at the same moment: the warning is marked only where it is not yet, in one
     statement; the warning as it is now, or None for no such warning in this chat.
-    shortcut: only counted - a rule said wrong often enough is not softened by itself
-    (ruflo #10); soften it once the counts show which rules are noisy."""
+    shortcut: only counted - a rule said wrong often enough is not softened by itself; soften
+    it once the counts show which rules are noisy."""
     event = session.get(Event, warning_id)
     if event is None or event.conversation_id != cid or event.type != TYPE:
         return None

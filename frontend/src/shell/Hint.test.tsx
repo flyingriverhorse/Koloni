@@ -75,6 +75,7 @@ const project: Project = {
   measure_command: null,
   tests_found: {},
   test_commands: {},
+  test_runs: [],
   memory_links: [],
   finish_way: null,
   also_in: [],
@@ -110,7 +111,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
   const warnings = [
-    /they run by themselves in Full auto, or where the part’s test command is yours/,
+    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level/,
     /the tests the sub-agent wrote or changed run in its working copy - only those/,
     /a search with it uses your plan/,
     /a CLI that reports no tokens is not limited by this/,

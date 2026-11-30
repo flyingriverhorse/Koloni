@@ -256,3 +256,29 @@ def test_until_it_passes_an_unchanged_answer_to_a_kinds_round_stops_there(
         "Stopped after round 1: no progress in two rounds - you decide (Fix it)",
         "kinds",
     ), last
+
+
+@pytest.mark.no_po
+def test_in_a_job_a_style_tool_a_nights_rule_holds_is_said_and_the_turn_ends(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (review of slice 3b: run unasked in a job, a style or type tool may now meet a night's own
+    # reason (`_run_in_copy`'s `_night_asks`) - not run, its row says why, nothing waits)
+    from app.agent import AgentRunner
+    from tests.test_proof_style import LINE, NEW, set_up
+
+    set_up(project_dir)
+    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
+    asks, held = AgentRunner._night_asks, "it reaches past the night's leave"
+
+    def night_asks(self, ctx, plain, *more, **named):
+        return held if plain == LINE else asks(self, ctx, plain, *more, **named)
+
+    monkeypatch.setattr(AgentRunner, "_night_asks", night_asks)
+    executor = ScriptedExecutor([PASS])
+    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert f"ruff: not run - {held} - not run unasked" in texts(snap), texts(snap)
+    assert [command for command, _cwd in executor.started] == ["python check.py"]

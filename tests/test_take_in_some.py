@@ -84,8 +84,6 @@ def test_files_that_are_not_the_cards_to_take_are_refused_not_ignored(settings_e
         ):
             refused = some(client, card, *chosen)
             assert refused.status_code == 409 and said in refused.json()["detail"], refused.text
-        check = client.post(f"/api/merges/{card['id']}/check", json={"files": ["a.txt"]})
-        assert check.status_code == 409, check.text
         assert not (project_dir / "a.txt").exists() and not (project_dir / "b.txt").exists()
         assert card_of(client, cid)["status"] == "kept"
 

@@ -11,7 +11,7 @@ import posixpath
 import re
 import shlex
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
@@ -1029,17 +1029,17 @@ def _checks_nothing(command: str, ran_none: bool = False) -> bool:
     return all(_idle(_past_leads(words), ran_none) for words, _after in _split(command))
 
 
-def _ran_tests(one: Command, own: Collection[str]) -> bool:
+def _ran_tests(one: Command, own: Mapping[str, bool]) -> bool:
     """R3 on code: whether a command is a test run - a test tool's, or the project's own line - that
     really ran tests: its runner counted some passed or failed; with no count known, an exit code
-    and output (the project's own line: its exit code alone) - never one that ran none or never
-    started (`did_not_start`)."""
+    and output (the project's own line: its exit code alone; one the Orchestrator named, never -
+    slice 3b) - never one that ran none or never started (`did_not_start`)."""
     from app.checked.test_found import counts  # (here: test_found imports this module)
 
     test = _test_of(one.command)
-    mine = " ".join(one.command.split()) in own
+    mine = own.get(" ".join(one.command.split()))
     if (
-        (test is None and not mine)
+        (test is None and mine is None)
         or (test is not None and _ran_none(one, test))
         or (did_not_start(one.exit_code, one.output))
     ):
@@ -1047,10 +1047,10 @@ def _ran_tests(one: Command, own: Collection[str]) -> bool:
     counted = counts(one.output, one.command)
     if counted is not None:
         return counted.ran
-    return one.exit_code is not None and (mine or bool(one.output.strip()))
+    return one.exit_code is not None and (mine or mine is None and bool(one.output.strip()))
 
 
-def ran_check(session: Session, agent_id: str, tests: Collection[str] | None = None) -> bool:
+def ran_check(session: Session, agent_id: str, tests: Mapping[str, bool] | None = None) -> bool:
     """Whether an agent, or an agent it opened, ran a command that started and checks something
     (`_checks_nothing`, a test run by its output too). `tests` (`test_lines`: a check of code where
     the project's tests are known): only a test run that really ran tests is one (`_ran_tests`)."""
@@ -1068,33 +1068,39 @@ def ran_check(session: Session, agent_id: str, tests: Collection[str] | None = N
     return any(not _checks_nothing(one.command, _ran_no_test(one)) for one in ran)
 
 
-def test_lines(session: Session, run_id: str, project: Project | None) -> set[str] | None:
-    """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
-    user's own (the parts' tests on its map) and those KOLONİ kept before 0.1.11 (`tests_found`
-    entries of another `from`), each as one spaced line. None where there is no such line - a
-    project with none, or only the Orchestrator's (slice 3a: no own line, passed on its exit code -
-    its run counts as any test tool's does, by what it counted: `_ran_tests`) -, or where the run
-    changed only documents, data or slides (`proof.needs_tests`): then what it ran is judged by
-    `_checks_nothing`."""
-    from app.checked.proof import needs_tests  # (here: proof imports this module)
-
-    if project is None:
-        return None
-    kept = [
-        one.get("command")
-        for one in (project.tests_found or {}).values()
-        if isinstance(one, dict) and one.get("from") != "orchestrator"
-    ]
-    lines = {
-        " ".join(str(line or "").split())
-        for line in (*(project.test_commands or {}).values(), *kept)
-    } - {""}
-    changed = list(
+def kept_paths(session: Session, run_id: str) -> list[str]:
+    """The paths a turn changed and kept, in the project or a copy."""
+    return list(
         session.scalars(
             select(FileChange.path).where(FileChange.run_id == run_id, FileChange.status.in_(KEPT))
         )
     )
+
+
+def test_lines(session: Session, run_id: str, project: Project | None) -> dict[str, bool] | None:
+    """R3 (review of CL-305): the project's test lines a check of this run must run one of - the
+    one list's lines that are the project's own (`proof.test_runs`, "own": the user's map commands
+    beside the CI's), each as one spaced line, with whether its exit code is enough: the user's own
+    and KOLONİ's of before 0.1.11, yes; one the Orchestrator named, no - only what it counted (slice
+    3b, `_ran_tests`) - a line both, the user's (exit code enough); a CI line only where it is a
+    test tool's (`test_line`). None where there is no such line, or where the run changed only
+    documents, data or slides (`proof.needs_tests`): then what it ran is judged by
+    `_checks_nothing`."""
+    from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
+
+    if project is None:
+        return None
+    changed, lines = kept_paths(session, run_id), {}
+    for run in test_runs(project, None, changed, "own"):
+        if not run.ci or test_line(run.command):
+            key = " ".join(run.command.split())
+            lines[key] = lines.get(key, False) or not run.named
     return lines if lines and (not changed or needs_tests(changed)) else None
+
+
+def test_line(command: str) -> bool:
+    """Whether a line is a test tool's run (`_test_of`): of the CI's, never a lint or build line."""
+    return _test_of(command) is not None
 
 
 def declined(session: Session, agent_id: str) -> str | None:

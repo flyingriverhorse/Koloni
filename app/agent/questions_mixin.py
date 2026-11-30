@@ -1,6 +1,7 @@
-"""Questions for the user (ask_user), the Orchestrator answering for them (`_lead_answers`) and
-the user changing that answer, words told to an agent at work, and the user's yes or no on a
-file change (`decide`) - `QuestionsMixin`.
+"""Questions for the user (ask_user) and who answers them.
+`QuestionsMixin` holds the Orchestrator answering for the user (`_lead_answers`) and the user
+changing that answer, the user's words told to an agent at work, and the user's yes or no on a
+file change (`decide`).
 """
 
 import asyncio
@@ -160,6 +161,8 @@ LEAD_TOLD = "KOLONİ: the user told {name} while it worked - their own word: {wo
 
 
 class QuestionsMixin:
+    """The agent runner's part that asks the user, or answers for them where it may."""
+
     # --- questions -----------------------------------------------------------
 
     async def _agents_question(
@@ -168,10 +171,12 @@ class QuestionsMixin:
         call_id: str,
         args: dict,
     ) -> tuple[str, str]:
-        """An agent's own ask_user (B-181: the Lead's always waits for the user; the Lead may
-        answer its sub-agents'). B-394: the same words and options, answered twice in the turn,
-        are not asked a third time - the agent is told the answer stands (`ASKED_AGAIN`) - and
-        asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched or not."""
+        """An agent's own ask_user. The Orchestrator's waits for the user, but in a job whose
+        night runs, where it decides its own (`OWN`); the Orchestrator may answer its
+        sub-agents'. The same words and options, answered twice in
+        the turn, are not asked a third time: the agent is told the answer stands
+        (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
+        or not."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
             # (The page would draw it as KOLONİ's own card where a recipe ends, with its Take in.)
@@ -221,11 +226,12 @@ class QuestionsMixin:
         """Put a question to the user and wait, however long, for the answer. `leave`:
         the question is KOLONİ's own - may a tool run - and not the agent's; the record
         says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
-        `kind`: one of `DELEGABLE` where the Lead may answer it while the user is away; None
-        (anything else) waits for the user. `tell`: False where the caller tells the desktop
+        `kind`: what KOLONİ marks the question as; the Orchestrator may answer a kind of
+        `DECIDES` or `FULL_AUTO_CARDS`, when `_decide_after` says; None, or any other, waits for
+        the user. `tell`: False where the caller tells the desktop
         itself (`_users_word`). `call_id` None: a card of the turn's own, under no call.
-        `aside` False: asked beside the agent's work, which goes on and keeps its place (K-yavas:
-        its model is slow) - as `_spawn_word` waits for an opener that went on."""
+        `aside` False: asked beside the agent's work, which goes on and keeps its place (its
+        model is slow), as `_spawn_word` waits for an opener that went on."""
         text, options = plan_question(args)
         with self._factory() as session:
             question = Question(
@@ -319,9 +325,9 @@ class QuestionsMixin:
     def _park_question(
         self: "AgentRunner", ctx: Ctx, question_id: str, options: list[str], why: str | None
     ) -> bool:
-        """§10: an agent's question in a job, parked for the user (`parked.park`) with why - the
-        Orchestrator's, or that it gave no answer that counts. False for no job's question - nor
-        where its night runs no more (the user back meanwhile, L5): it waits for them."""
+        """Park an agent's question in a job for the user (`parked.park`), with why: the
+        Orchestrator's, or that it gave no answer that counts. False for no job's question, and
+        where its night runs no more (the user back meanwhile): it waits for them."""
         if self._parker(ctx, None) is None:
             return False
         with self._factory() as session:
@@ -344,9 +350,10 @@ class QuestionsMixin:
         heard: Callable[[str, bool], None],
         tell: bool,
     ) -> str:
-        """`_ask_user` beside the agent's work: the word on record as soon as it is there - no
-        place given up or taken back, no "waiting" on its row, as `_users_word` has. It still
-        waits for the user wherever that is counted (`asking`: the board, its toast, Ready)."""
+        """Wait for the word on a question `_ask_user` asked beside the agent's work, on record as
+        soon as it is there: no place given up or taken back, no "waiting" on its row, as
+        `_users_word` has. It still waits for the user wherever that is counted (`asking`: the
+        board, its toast, Ready)."""
         if tell:
             self._tell_waits(ctx, asked)
         agent_id = ctx.agent_id
@@ -371,14 +378,14 @@ class QuestionsMixin:
         says: Callable[[str, str], None],
         question_id: str | None = None,
     ) -> Callable[[], None]:
-        """☾ Away's one rule (`_decide_after`): a card of a kind KOLONİ marks as the Lead's goes
-        to it at once, after the app's minutes, or never; a kind it decides (`DECIDES`) is
-        kept for Go away to decide now (`away_now`) whatever its time. `says` puts the Lead's
-        answer and why on record and gives the answer to whoever waits on `asked`. What it
-        returns stands it down: the question was answered, or is no longer asked.
-        shortcut: the time is set as the question is asked, with the project's choice then -
-        turned on or other minutes count for the next question (Go away decides them all);
-        arm it again on a change if a question is seen to wait."""
+        """☾ Away's one rule (`_decide_after`): a card of a kind KOLONİ marks as the
+        Orchestrator's goes to it at once, after the app's minutes, or never; a kind it decides
+        (`DECIDES`) is kept for Go away to decide now (`away_now`) whatever its time. `says` puts
+        the Orchestrator's answer and why on record and gives the answer to whoever waits on
+        `asked`. What it returns stands it down: the question was answered, or is no longer asked.
+        shortcut: the time is set as the question is asked, with the app's away setting then
+        (`when_away`, `away_minutes`) - turned on or other minutes count for the next question
+        (Go away decides them all); arm it again on a change if a question is seen to wait."""
         if kind not in DECIDES | FULL_AUTO_CARDS:
             return lambda: None
         delay, night = self._when(ctx, kind)
@@ -415,13 +422,15 @@ class QuestionsMixin:
     def _decide_after(
         self: "AgentRunner", ctx: Ctx, kind: str | None, conversation: Conversation, night: bool
     ) -> float | None:
-        """☾ Away's one "when": the seconds before the Lead decides a card for the user - 0 at
-        once, None never. At once in a turn they watch at Full auto (K-fullauto-sorma: those
-        kinds and KOLONİ's own cards, but a sub-agent to open - money); else only a kind of
-        `DECIDES`: at once while the project is away (`night`), after its minutes where it lets
-        the Lead (`when_away`). The kind is set by KOLONİ where it asks, never read from what
-        is asked: a command, a change, the web, a secret, a folder, another model never come
-        here. §10: the Orchestrator's own (`OWN`) at once in a job whose night runs, else never."""
+        """☾ Away's one "when": the seconds before the Orchestrator decides a card for the user;
+        0 at once, None never. At once in a turn they watch at Full auto: the kinds of `DECIDES`
+        and KOLONİ's own cards (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money.
+        Otherwise only a kind of `DECIDES`: at once while this chat is gone from (`night`: the
+        chat the user went away from, or a job of that Away), after the app's minutes where the
+        user lets the Orchestrator (`when_away`). The kind is set by
+        KOLONİ where it asks, never read from what is asked: a command, a change, the web, a
+        secret, a folder, another model never come here. The Orchestrator's own question
+        (`OWN`): at once in a job whose night runs, else never."""
         if kind == OWN:
             return 0.0 if night and self._parker(ctx, None) else None
         if kind != "spawn" and kind in DECIDES | FULL_AUTO_CARDS and self._full_auto(ctx):
@@ -443,8 +452,8 @@ class QuestionsMixin:
     def _lead_takes_no_more(
         self: "AgentRunner", ctx: Ctx, asked: asyncio.Future, tried: bool
     ) -> None:
-        """`_lead_may_answer`'s `let_go`: the Lead takes the question no more; one it was
-        `tried` on and left unanswered is said to wait."""
+        """The Orchestrator takes the question no more (the `let_go` of `_lead_may_answer`); one
+        it was `tried` on and left unanswered is now told as waiting for the user."""
         if asked in self._lead_taking:  # (K-bekleyen: not told while the Lead takes it)
             self._lead_taking.discard(asked)
             if tried and not asked.done():
@@ -461,30 +470,32 @@ class QuestionsMixin:
         kind: str | None = None,
         decision: "_Decision | None" = None,
     ) -> None:
-        """The Lead's one answer, with no tools, to a question asked of the user while they are
-        away (`_lead_may_answer`): the question and its options are data, quoted; what comes
-        back is taken only as one of the options (any one short line where there are none) with
-        a reason. Anything else - the chat's choice taken back, no Lead at work, the turn's or the
-        night's limit reached, a failure - and the question waits for the user; a failure, or an
-        answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
-        K-cli-vekil: a Lead on a CLI is asked by a one-shot run of its own CLI with its tools off
+        """The Orchestrator's one answer, with no tools, to a question asked of the user while
+        they are away or at Full auto (`_lead_may_answer`): the question and its options are
+        data, quoted; what
+        comes back is taken only as one of the options (any one short line where there are none)
+        with a reason. Anything else (the user's choice taken back (the chat's Full auto, or the
+        app's away setting), no Orchestrator at work, the turn's or the night's limit reached,
+        a failure) and the question waits for the user; a
+        failure, or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
+        An Orchestrator on a CLI is asked by a one-shot run of its own CLI with its tools off
         (`ask_once`: its `talker`, or a session with none of KOLONİ's tools), never in its session
-        at work - only where the chat's away setting is on, or the project is away: it is a
-        request of the user's plan, and Full auto alone does not say it may be spent.
+        at work, and only where the app's away setting lets it, or this chat is under Go away:
+        it is a request of the user's plan, and Full auto alone does not say it may be spent.
         shortcut: a CLI's one-shot run has the summariser's `earlier.SUMMARISER_SECONDS` (90 s),
         not measured against a CLI's start; give it its own once one is seen to time out.
         A CLI that keeps tools of its own when asked to talk (agy: its reading, search and browser
         run unasked) is not handed the question, as `team.asked_how_hard` passes one over; and at
         most `LEAD_CLI_MOST` are asked in a turn.
         Codex exec's own web search (`CodexCliClient`, its `talker` too) was measured off on
-        4 Nov 2026 (R185).
-        What it spent is on a record of its own, the Lead's (`_own_request`): in the turn's
-        usage, and a night's money.
+        4 Nov 2026.
+        What it spent is on a record of its own, the Orchestrator's (`_own_request`): in the
+        turn's usage, and a night's money.
         shortcut: it takes no place among the agents at work - the Lead may be at work itself;
         give it one of its own on the provider if a busy local server is seen to queue it. At
         most `LEAD_AT_ONCE` are asked at a time in a turn; the rest wait their turn.
-        `kept` (R186, an agent's ask_user): its answer is kept for the turn, and the same agent
-        asking the same words and options again is given it (`LEAD_AGAIN`), with no new call."""
+        `kept` (an agent's ask_user): its answer is kept for the turn, and the same agent asking
+        the same words and options again is given it (`LEAD_AGAIN`), with no new call."""
         lead = self._lead_of(ctx.run_id)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -612,10 +623,11 @@ class QuestionsMixin:
         mode: str | None,
         decision: "_Decision | None" = None,
     ) -> bool:
-        """`_lead_answers`, its turn come: whether it still asks - not answered while it waited,
-        nor the user's again (☾ Away: they came back meanwhile, `_when` - never, or the rest of
-        the app's minutes from when it was asked: `decision` is armed for those), and on a
-        CLI one more of the turn's (`_lead_cli_takes`)."""
+        """Whether `_lead_answers`, its turn come, still asks: not where the question was answered
+        while it waited, nor where it is the user's again (☾ Away: they came back meanwhile, and
+        `_when` says never, or the rest of the app's minutes from when it was asked, for which
+        `decision` is armed again); and on a CLI only with one more of the turn's left
+        (`_lead_cli_takes`)."""
         now = None if asked.done() or kind is None else self._when(ctx, kind)[0]
         if asked.done() or kind is not None and now is None:
             return False
@@ -631,8 +643,8 @@ class QuestionsMixin:
         return mode is None or self._lead_cli_takes(ctx)
 
     def _lead_cli_takes(self: "AgentRunner", ctx: Ctx) -> bool:
-        """`_lead_answers`, a Lead on a CLI: one more of the turn's `LEAD_CLI_MOST` is its to
-        answer and is counted - or it is said that none is left."""
+        """Whether an Orchestrator on a CLI may answer one more of the turn's `LEAD_CLI_MOST`: it
+        is counted, or the chat is told that none is left."""
         if self._lead_spent.get(ctx.run_id, 0) >= LEAD_CLI_MOST:
             self._koloni_line(
                 ctx.cid,
@@ -655,8 +667,9 @@ class QuestionsMixin:
         key: tuple | None,
         parks: bool = False,
     ) -> None:
-        """`_lead_answers`'s end: what the Lead said, taken as its answer or said not to count -
-        or, where it may (`parks`), `park` (an option so spelled too): the question is parked."""
+        """The end of `_lead_answers`: what the Orchestrator said is taken as its answer, or said
+        in the chat not to count. Where it may (`parks`), `park` (an option so spelled too) parks
+        the question. Nothing where the question was answered meanwhile."""
         picked = lead_pick(_answer(said), options)
         if asked.done():
             return
@@ -682,11 +695,11 @@ class QuestionsMixin:
     async def change_lead_answer(
         self: "AgentRunner", question: Question, answer: str
     ) -> str | None:
-        """The user's Change at "Decided for you" (K-vekil-karar): their answer, in place of the
-        Lead's, goes to the agent that asked as their own word while it works (`steer`) - and
-        to the Lead, where a sub-agent asked (as `_tell`). Only while that agent is at work and
-        can hear it: why not, or None once it is said (its caller puts the user's answer on
-        record)."""
+        """The user's Change at "Decided for you": their answer, in place of the Orchestrator's,
+        goes to the agent that asked as their own word while it works (`steer`), and to the
+        Orchestrator where a sub-agent asked (as `_tell`). Only while that agent is at work and
+        can hear it. Returns why not, or None once it is said (its caller puts the user's answer
+        on record)."""
         ctx = self._ctxs.get(question.agent_id)
         with self._factory() as session:
             at_work = session.get_one(Agent, question.agent_id).status not in AGENT_TERMINAL
@@ -728,10 +741,10 @@ class QuestionsMixin:
     async def tell_at_work(
         self: "AgentRunner", agent_id: str, words: str, to_lead: bool = False
     ) -> str | None:
-        """89d C: the user's own word, from an agent's window, to it while it works (`steer`) -
-        theirs, with their authority; on record in its conversation as KOLONİ passed it on.
-        `to_lead` (B-164): to the turn's Orchestrator instead, about it - for a CLI that hears
-        nothing while it works. Why not, or None once said."""
+        """Pass the user's own word, from an agent's window, to it while it works (`steer`):
+        theirs, with their authority, on record in its conversation as KOLONİ passed it on.
+        `to_lead`: to the turn's Orchestrator instead, about it, for a CLI that hears nothing
+        while it works. Returns why not, or None once said."""
         ctx = self._ctxs.get(agent_id)
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
@@ -764,10 +777,10 @@ class QuestionsMixin:
         return None
 
     def _told_went(self: "AgentRunner", ctx: Ctx, note: str, words: str, outcome: str) -> None:
-        """C2: the user's word steered into an agent's CLI turn from its window - unknown: the
-        user is told so in the chat, and it is never sent again; not sent (its CLI's no came
+        """What came of the user's word steered into an agent's CLI turn from its window. Unknown:
+        the user is told so in the chat, and it is never sent again. Not sent (its CLI's no came
         after STEER_SECONDS: its turn was over): put back (`_put_back`), and said in the chat
-        too - a CLI whose turn is over may take no step to be handed it in."""
+        too, since a CLI whose turn is over may take no step to be handed it in."""
         if outcome == TAKEN:
             return
         if outcome == NOT_SENT:
@@ -789,6 +802,8 @@ class QuestionsMixin:
         return heard
 
     def _mark_change(self: "AgentRunner", ctx: Ctx, change_id: str, status: str) -> None:
+        """Put a file change's new `status` on record and tell the page; nothing where it has
+        that status already."""
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
             if change.status == status:
@@ -835,7 +850,8 @@ class _Decision:
         return delay - (asyncio.get_running_loop().time() - self.since)
 
     def arm(self, delay: float, typed: bool = False) -> None:
-        """`typed`: armed again for the rest of the user's typing - its own time stays."""
+        """Ask the Orchestrator after `delay` seconds. `typed`: armed again for the rest of the
+        user's typing; its own time stays."""
         later = self.runner.call_later or asyncio.get_running_loop().call_later
         if not typed:
             self.delay = delay
@@ -879,11 +895,11 @@ class _Decision:
         self.go(forced=True)
 
     def let_go(self, tried: bool, parks: bool = False) -> None:
-        """The Lead is done with it: where more waits than the Lead still answers - this
-        question too, once the Lead was `tried` and did not answer - the job waits for the
-        user. Stood down (answered, or no longer asked), this one is on its way out. §10:
-        tried and not answered, an agent's question in a job whose night runs is parked first
-        (`parks`: the Lead's answer was not cut off - Stop) - nothing waits, nothing is told -
+        """The Orchestrator is done with it: where more waits than the Orchestrator still answers
+        (this question too, once it was `tried` and did not answer), the job waits for the user.
+        Stood down (answered, or no longer asked), this one is on its way out. Tried and not
+        answered, an agent's question in a job whose night runs is parked first (`parks`: the
+        Orchestrator's answer was not cut off by Stop), so nothing waits and nothing is told,
         unless the job's turn is being cut (its ceiling)."""
         runner, run_id = self.runner, self.ctx.run_id
         if (
@@ -903,6 +919,8 @@ class _Decision:
                 runner._job_waits(run_id, True)
 
     def stand_down(self) -> None:
+        """Stand the card down: its timer and the Orchestrator's answer on its way are
+        cancelled, and it is let go."""
         if self.timer is not None:
             self.timer.cancel()
         for task in self.going:

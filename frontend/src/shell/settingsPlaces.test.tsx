@@ -26,6 +26,7 @@ const project: Project = {
   measure_command: null,
   tests_found: {},
   test_commands: {},
+  test_runs: [],
   memory_links: [],
   finish_way: null,
   also_in: [],

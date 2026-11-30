@@ -1,7 +1,7 @@
-"""Why each command card was asked (0.1.7), kept on its record (`Command.asked_reason`); and
-which line of the user's words names a delete's target (`mentioned`, for "Check what I said
-first"). 0.1.10: Usage's Cards - the counts and the rules they suggested - is cut; a card asked
-as no rule covers its line says why a rule whose words begin it does not (F394, `kept_off`).
+"""Why each command card was asked, kept on its record (`Command.asked_reason`).
+Also which line of the user's words names a delete's target (`mentioned`, for "Check what I said
+first"), and, on a card asked as no rule covers its line, why a rule whose words begin the line
+does not cover it (`kept_off`).
 
 Every word here is KOLONİ's: a card's reason is the gate's own family of it (`card_reason`, when
 the card opens - never an agent's words)."""
@@ -34,6 +34,8 @@ PLANTED_READ = (
     "that write stands, so none is offered - run it once or reject it"
 )
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
+# Slice 3b: Take in's check on a line not the user's, below Full auto - its card offers no rule.
+CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
 
 # The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
 REASONS = {
@@ -129,10 +131,11 @@ def card_reason(
     web_off: bool = False,
     keep_running: bool = False,
 ) -> str:
-    """Why a card was asked, as the gate saw it the moment it opened: the sentence its card shows
-    (the harm of `judged` - the command with its folder, `with_cwd` - else the reason KOLONİ gave
-    its call, `why` - `ToolCall.why_asked`, never a CLI's own words: `CLI_ASKED` -, else the
-    folder search), then web off, a server, else no rule covered it at the chat's level."""
+    """Why a card was asked (a `REASONS` key), as the gate saw it the moment it opened: the family
+    of the sentence its card shows (the harm of `judged`, the command with its folder as `with_cwd`
+    gives it; else `why`, the reason KOLONİ gave its call, `ToolCall.why_asked`, never a CLI's own
+    words: `CLI_ASKED`; else the folder search); else a secret file, web off, a server, or no rule
+    covered it at the chat's level."""
     said = harms(judged, instructions) or why or (SEARCHES_FOLDER if searched else "")
     if said:
         return family(said)
@@ -169,11 +172,12 @@ def _targets(command: str, cwd: str | None) -> list[str] | None:
 
 
 def _plain_path(path: str) -> bool:
+    """Whether a joined target is plain: at most MOST_PATH characters, every part a `_PART`."""
     return len(path) <= MOST_PATH and all(_PART.fullmatch(part) for part in path.split("/"))
 
 
 def mentioned(texts: list[str | None], command: str, cwd: str | None) -> str | None:
-    """S: the first line of the user's words - their preferences, the project's rules - that
+    """The first line of the user's words - their preferences, the project's rules - that
     names a target of this delete at all, however spelled (`./build`, `.\\build`, `build/`,
     `build`, a path under it: `build/keep.txt`), or a folder it is in ("anything under out"), its
     own name ("any build folder"), a full path ending in it, or a pattern that takes it in
@@ -230,7 +234,7 @@ _SETTINGS = ("--globalconfig", "--userconfig")
 
 
 def kept_off(command: str, rules: Iterable[str]) -> str:
-    """F394: why a rule whose words begin `command` does not cover it (`matches`): it runs in
+    """Why a rule whose words begin `command` does not cover it (`matches`): it runs in
     another package or folder (`elsewhere`), or an option past the rule's words (up to `--`) is one
     no rule covers (`_past_the_rule`) - a settings file's named; "" for none such (any other reason
     is its card's own: a delete's, a shell's)."""
@@ -252,9 +256,9 @@ def kept_off(command: str, rules: Iterable[str]) -> str:
 
 
 def rule_kept_off(session, row, rules: list[str], below_full_auto: bool) -> None:
-    """F394: on the card of a command `row` asked only as no rule covers it (`card_reason`'s
-    "rule"), below Full auto, why a rule whose words begin it does not (`kept_off`) - its call's
-    `why_asked`, where a card's reason is said, as for a program an agent wrote."""
+    """Put on the card of a command `row` asked only as no rule covers it (`card_reason`'s
+    "rule"), below Full auto, why a rule whose words begin it does not (`kept_off`): in its call's
+    `why_asked`, where a card's reason is said (as for a program an agent wrote), if it has none."""
     call = session.get(ToolCall, row.tool_call_id) if row.tool_call_id else None
     if call is not None and row.asked_reason == "rule" and below_full_auto and not call.why_asked:
         call.why_asked = kept_off(row.command, rules) or None

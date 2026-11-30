@@ -1,6 +1,7 @@
-"""Outside the project: the web tools (`app.web`) and their rules, the tools of the MCP servers
-the user added (`app.mcp_client`), folders and files outside a copy or the project and the
-cards that ask for them, a plain chat's reads, and which teams a turn picks - `OutsideMixin`.
+"""Outside the project: the web tools (`app.toolbox.web`) and their rules, and the tools of the
+MCP servers the user added (`app.extensions.mcp_client`). `OutsideMixin` also holds the folders
+and files outside a working copy or the project and the cards that ask for them, a plain chat's
+reads, and which teams a turn picks.
 """
 
 import asyncio
@@ -79,6 +80,8 @@ OF_THE_PROJECT = (
 
 
 class OutsideMixin:
+    """The agent runner's part that rules what agents reach outside the project."""
+
     # --- the web tools (`app.toolbox.web`) ---------------------------------------------
 
     async def _web(
@@ -87,9 +90,12 @@ class OutsideMixin:
         """A web search, an HTTP request or a notification: refused, asked about or let
         through as the turn stands, then made. Returns the call's status and its text.
 
-        What is never reachable is refused first, before anybody is asked. A search and
-        a request are asked about unless the conversation runs at full auto or has a
-        rule for it; a notification is not - it goes only where the user said.
+        What is never reachable is refused first, before anybody is asked. A request is asked
+        about unless it is a bare GET or HEAD (no body, no header of the agent's own) at Full
+        auto, or a bare GET to a host the conversation has a rule for: a body, a header or
+        another verb is asked at Full auto too. A search is asked about below Full auto unless
+        the conversation has a search rule, and an expert's search below Full auto whatever the
+        rules. A notification is not asked about - it goes only where the user said.
         """
         cid = ctx.cid
         with self._factory() as session:
@@ -172,7 +178,9 @@ class OutsideMixin:
     async def _web_notify(
         self: "AgentRunner", ctx: Ctx, args: dict, on_desktop: bool, title: str
     ) -> tuple[str, str]:
-        """`_web`'s notification, on the user's desktop (a `web.WebError` is `_web`'s to turn)."""
+        """Show `_web`'s notification on the user's desktop: refused where the user has not
+        switched desktop notifications on, or past 6 a minute for one conversation. A
+        `web.WebError` is left for `_web` to turn into a ToolError."""
         if not on_desktop:
             raise ToolError("the user has not switched desktop notifications on in Settings")
         message = web.note(args.get("message"))
@@ -194,7 +202,8 @@ class OutsideMixin:
         order: str,
         search_agy: bool,
     ) -> tuple[str, str]:
-        """`_web`'s search: asked about as the turn stands, then made."""
+        """Make `_web`'s search, asked about first as the turn stands (`asks`, `expert`, the
+        conversation's search rule); at most 10 searches a minute for one conversation."""
         cid = ctx.cid
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
@@ -218,6 +227,8 @@ class OutsideMixin:
         )
 
     def _within(self: "AgentRunner", rate: web.Rate, cid: str, most: str) -> None:
+        """Refused (ToolError) where `rate` has no room this minute for the conversation; `most`
+        is what the refusal names as the limit."""
         if not rate.take(cid):
             raise ToolError(
                 f"at most {most} a minute go out of one conversation: wait before the next"
@@ -334,14 +345,14 @@ class OutsideMixin:
         held to. Read off the record each time: a tool the user switches off, and a
         server they delete or switch off, is gone at once.
 
-        A CLI that works with its own tools is offered them too, among KOLONİ's own over
-        its MCP bridge (K-native-tools): KOLONİ runs each call, held to the same rules -
-        the CLI is given no server, no command and no secret of one. None for a CLI that
-        cannot be handed KOLONİ's tools (agy: `_native_work` says so); none in a project that
-        runs its commands in Docker (the server would run on this machine, outside the container
-        the user chose);
-        none in a turn taken to answer somebody, where an agent only reads; none in a side
-        of a comparison, which changes nothing outside its copy before the user's choice."""
+        A CLI that works with its own tools is offered them too, among KOLONİ's own over its
+        MCP bridge: KOLONİ runs each call, held to the same rules, and the CLI is given no
+        server, no command and no secret of one. None for a CLI that cannot be handed KOLONİ's
+        tools (agy: `_native_work` says so); none in a project that runs its commands in Docker
+        (the server would run on this machine, outside the container the user chose); none in a
+        turn taken to answer somebody, where an agent only reads; none in a side of a
+        comparison, which changes nothing outside its copy before the user's choice; none in a
+        job while the user is away; none in a chat with no project."""
         if (
             not ctx.mcp
             or ctx.answering
@@ -372,14 +383,13 @@ class OutsideMixin:
         arguments: str,
         args: dict,
     ) -> tuple[str, str]:
-        """A call of a tool of an MCP server: asked about, at every level, unless the user
-        marked the tool as running without asking - and always, with the server's own words
-        for it, while the user has not trusted it (92) - then run by
-        the agent's own process of that server - started now, in an empty folder of its
-        own, if it has none (never where the agent works: no file of a project decides
-        what is started, and so no working copy is made for it). Nothing is started
-        before the yes. Returns the call's status and its text: what the server said is
-        data, framed and cut, its secrets hidden."""
+        """A call of a tool of an MCP server. It is asked about at every level unless the user
+        marked the tool as running without asking, and always, with the server's own words for
+        it, while the user has not trusted the server. Then it is run by the agent's own process
+        of that server, started now, in an empty folder of its own, if it has none: never where
+        the agent works, since no file of a project decides what is started, and so no working
+        copy is made for it. Nothing is started before the yes. Returns the call's status and
+        its text: what the server said is data, framed and cut, its secrets hidden."""
         shown = f"{server.name} · {tool['name']}"
         if len(arguments) > mcp_client.MAX_CALL_ARGUMENTS:
             raise ToolError(
@@ -448,8 +458,9 @@ class OutsideMixin:
         tool: dict,
         args: dict,
     ) -> tuple[McpServer, dict] | None:
-        """`_mcp_call`'s card for a call: the server and the tool as they stand once the user
-        said yes, or None for their no."""
+        """Ask on a card whether a call of an MCP tool may run. Returns the server and the tool as
+        they stand once the user said yes (a ToolError where the tool is gone by then), or None
+        for their no."""
         # As it is sent - and what does not show in it written out: the user's yes
         # is to what they see.
         given = mcp_client.visible(json.dumps(args, ensure_ascii=False))
@@ -485,16 +496,17 @@ class OutsideMixin:
         name: str,
         server: McpServer,
     ) -> tuple[McpServer, str | None, dict | None]:
-        """97: a server that runs code from a folder agents write in (`mcp_client.in_project`)
-        is started only once the user says so - at every level, a tool that runs without
-        asking too: an agent could have changed what it runs, and it runs as the user,
-        outside every agent's card. The yes holds for that code as it is now
-        (`trusted_files`, kept by the caller once it started); changed, it is asked about
-        again. In one turn one such card of a server is up at a time, and its answer stands
-        for the rest of the turn: a no for that server, a yes for that code as it was
-        answered (not for code too big to hash: asked every time). Returns the server as it
-        stands, why it is not started (None: it is), and what a yes was given to. (Nobody
-        watching, `_ask_user` refuses: no server's tool is offered there anyway, `_mcp`.)"""
+        """Whether an MCP server may be started now: one that runs code from a folder agents
+        write in (`mcp_client.in_project`) is started only once the user says so, at every
+        level, for a tool that runs without asking too: an agent could have changed what it
+        runs, and it runs as the user, outside every agent's card. The yes holds for that code
+        as it is now (`trusted_files`, kept by the caller once it started); changed, it is
+        asked about again. In one turn one such card of a server is up at a time, and its
+        answer stands for the rest of the turn: a no for that server, a yes for that code as it
+        was answered (not for code too big to hash: asked every time). Returns the server as it
+        stands, why it is not started (None: it is), and what a yes was given to. In a job
+        while the user is away no server's tool is offered at all (`_mcp`), so this card is
+        never asked there."""
         said = self._mcp_said.setdefault(ctx.run_id, {})
         locks = self._mcp_asking.setdefault(ctx.run_id, {})
         async with locks.setdefault(server.id, asyncio.Lock()):
@@ -539,8 +551,8 @@ class OutsideMixin:
                     return server, None, files
 
     def _also_in(self: "AgentRunner", ctx: Ctx, write: bool = True) -> list[str]:
-        """The folders outside the project this agent also works in, as the record has
-        them now - and, not for a `write`, those it may only read in too (slice 75)."""
+        """The folders outside the project this agent also works in, as the record has them
+        now, and, where it is not for a `write`, those it may only read in too."""
         listed, read = self._lists(ctx)
         return listed if write else [*listed, *read]
 
@@ -586,7 +598,8 @@ class OutsideMixin:
         is refused by the tool itself, nobody asked. A write of an agent that works in a
         copy (a sub-agent) is asked about every time: the copy has none
         of these folders, and what is written there goes straight in. So is a command of
-        a side of a comparison: before the user's choice nothing of it goes outside its copy."""
+        a side of a comparison: before the user's choice nothing of it goes outside its copy;
+        and a command in a copy of a job while the user is away."""
         # A change - a command too - goes unasked only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
         apart = name in WRITE_TOOLS or (
@@ -699,8 +712,9 @@ class OutsideMixin:
     async def _outside_own(
         self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, path: str
     ) -> Workspace:
-        """`_outside`, at a path of the project itself from an agent's copy: a read of what
-        the copy left out, or refused."""
+        """A path of the project itself, named from an agent's copy: a read of what the copy left
+        out is let through for this call alone (a key in it still asked about); anything else is
+        refused."""
         real = Path(os.path.realpath(ws.root / path))
         if await self._reads_left_out(ctx, name, real):
             # Granted this path alone, for this call; a secret's name is still refused
@@ -714,10 +728,9 @@ class OutsideMixin:
         raise ToolError(OF_THE_PROJECT.format(path=path))
 
     async def _reads_left_out(self: "AgentRunner", ctx: Ctx, name: str, target: Path) -> bool:
-        """K-kopya-git: whether a read tool may open a place of the project itself from the
-        agent's copy - one a copy of what git tracks left out (`Copy.left_out`), or another part
-        than the one a copy of a part holds (K-buyuk-proje). A read alone, never a change or a
-        command.
+        """Whether a read tool may open a place of the project itself from the agent's copy: one
+        a copy of what git tracks left out (`Copy.left_out`), or another part than the one a
+        copy of a part holds. A read alone, never a change or a command.
         shortcut: KOLONİ's own read tools; a CLI's own Read there - another part's too - is as
         any read outside its copy: let its hook through too if CLIs are seen to need it."""
         copy = self._copies.get(self._copy_owner(ctx) or "")
@@ -825,11 +838,11 @@ class OutsideMixin:
     async def _plain_read(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict
     ) -> tuple[Workspace, dict]:
-        """Where a chat with no folder reads a file, or lists a folder, the user names (slice
-        86b): by its full path ("~" for the home folder), on the user's word each time, for
-        that one call - put on no list - and the call's arguments with where it really
-        leads. Judged as any path outside a project is: a secret, a place KOLONİ never opens
-        or a hard link is refused, nobody asked."""
+        """Where a chat with no folder reads a file, or lists a folder, the user names: by its
+        full path ("~" for the home folder), on the user's word each time, for that one call
+        (put on no list), and the call's arguments with where it really leads. Judged as any
+        path outside a project is: a secret, a place KOLONİ never opens or a hard link is
+        refused, nobody asked."""
         path = args.get("path")
         path = home_of(path) if isinstance(path, str) else path
         if not isinstance(path, str) or not Path(path).is_absolute():
@@ -860,9 +873,9 @@ class OutsideMixin:
         return ws, {**args, "path": str(target)}
 
     def _no_pick(self: "AgentRunner", ctx: Ctx, conversation: Conversation) -> str | None:
-        """Why this agent picks no team for the chat now (slice 84b); None: it may. A Lead on a
-        CLI session is offered it with KOLONİ's other tools, over the MCP bridge (`_offered`);
-        one that cannot be handed KOLONİ's tools is not."""
+        """Why this agent picks no team for the chat now; None: it may. An Orchestrator on a CLI
+        session is offered pick_teams with KOLONİ's other tools, over the MCP bridge
+        (`_offered`); one that cannot be handed KOLONİ's tools is not."""
         if (
             ctx.role != LEAD
             or ctx.depth
@@ -882,10 +895,10 @@ class OutsideMixin:
         return None
 
     def _pick_teams(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The Lead's pick of the chat's teams, each with its recipe and why (slice 84b): the
-        chat's rows from now on, in place of its picks before.
+        """The Orchestrator's pick of the chat's teams, each with its recipe and why: the chat's
+        rows from now on, in place of its picks before.
         shortcut: a plan turn's picks stand at once, before the user's yes (and after a no), and
-        the plan card does not show them (design §3); hold them on the plan if that is felt."""
+        the plan card does not show them; hold them on the plan if that is felt."""
         picks = args.get("teams")
         if (
             not isinstance(picks, list)

@@ -290,8 +290,16 @@ tests - your own command, one KOLONİ kept itself before 0.1.11, and a named lin
 work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
 test run asks as in a turn you watch); your own command's line that asks at every level, and below
 Full auto one whose program an agent wrote, still waits for you
-([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
-you**.
+([Asking](../use/checked.md#asking)). At night nothing of a job goes into the project: its work is
+kept for your Take in in the morning, and that Take in runs no check of its own - the job's end
+check ran in its copy. In the chat you went away from, the check before a sub-agent's work is added
+goes by the same rule (since 0.1.11): its tests run with no card with your own command, a CI line, a
+line KOLONİ kept before 0.1.11 or a named line that is ordinary work - at **Auto-edit** the work goes
+in where they pass -; any other named line waits on its card. The project's own installed style and
+type tools (**Code style and types**: ruff, eslint, tsc, mypy) run in a job too, with no card - they
+said "needs your leave once" before; they load the project's own configuration, one an agent changed
+in that turn too, as your own test command runs test code an agent wrote. A job that waits is shown
+under **Waits for your word**, on the report and in **Ready for you**.
 
 ## Step limits while away
 
