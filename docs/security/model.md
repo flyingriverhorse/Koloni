@@ -342,7 +342,14 @@ What is not framed:
   What it lets by runs as Full auto ran before it: a model's "fine" can be wrong; it reads the first
   4 KB of a program an agent wrote, not a file that program imports, a tool an agent changed without
   writing it, nor a file an agent made by copying (`cp x.txt x.py`); test runners and build tools run an agent's `conftest.py`, test files, plugins or
-  `build.rs` on an ordinary line it is not asked about; and for a CLI run **Native** it sees only the
+  `build.rs` on an ordinary line it is not asked about - it never sees inside a test script, and an
+  ordinary line (since 0.1.11 also the project's own venv's `python -m pytest`, `make test`, `mvn test`,
+  `./gradlew test`, `dotnet test`, `npx vitest run` and `tox`) is not judged at all: at Full auto what
+  protects there is only that the line is exactly the tool's own test command and that no agent's write
+  of the file that decides what it runs (its `Makefile`, `pom.xml`, `build.gradle`, `*.csproj`, vitest
+  config, `tox.ini`, or the venv) still stands - below Full auto while you're away, a test line the
+  Orchestrator named that is such a build tool's runs with no card whoever wrote that file, as `npm
+  test` does; and for a CLI run **Native** it sees only the
   command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
   written to steer a model can still sway one.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked

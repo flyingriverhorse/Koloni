@@ -473,6 +473,20 @@ It is not asked about:
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
   `package.json`);
+- since 0.1.11, the commonest test lines of real projects, exactly as written here and with nothing
+  after them: the project's own virtual environment running pytest (`.venv\Scripts\python.exe -m
+  pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with the options `pytest` takes above) -
+  only where that interpreter, its links and junctions followed, is a file in the project's own
+  `.venv` or `venv` (in a working copy: the project's, which the copy's `.venv` leads to) and no agent
+  wrote in that folder; and `make test`, `mvn test`, `./gradlew test` (`gradlew.bat test`, `.\gradlew
+  test`), `dotnet test`, `npx vitest run` (where vitest is installed in the project: npx downloads
+  nothing) and `tox` - only while no agent's write of the file that decides what each runs still
+  stands: a `Makefile` (or `*.mk`), a `pom.xml` or `.mvn/`, a Gradle build or settings script or its
+  wrapper, a `*.csproj`, `*.sln`, `*.props` or `*.targets`, the vitest or vite config (and, as for
+  `npm test`, `package.json`), `tox.ini`, `pyproject.toml` or `setup.cfg`. Anything more - `mvn test
+  deploy`, `make test && …`, `tox -e py312`, another make target - is judged. On Linux and macOS a
+  venv made the usual way links `bin/python` to the Python it was made from, out of the project: that
+  line is judged there;
 - your own test command (the project map's) - but it is, where the line runs a program an agent wrote -,
   a skill's script you let run, and a delete KOLONİ found disposable where you allowed [such
   deletes](#disposable-deletes);

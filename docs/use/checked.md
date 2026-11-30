@@ -335,7 +335,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
     that chat only - it stays the Orchestrator's.
 - At **Full auto**, a test line that is not your own - one the Orchestrator named - goes to [Full
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
-  ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
+  ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like - since 0.1.11 also
+  `.venv\Scripts\python.exe -m pytest`, `make test`, `mvn test`, `./gradlew test`, `dotnet test`,
+  `npx vitest run` and `tox`, [word for word](permissions.md#full-autos-judge) - with nothing an agent
   wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
   it runs; risky, it does what your project says for a risky command - **Refuse and go on** (the
   default): not run, and the section says the judge refused it, never the judge's own sentence;
@@ -344,7 +346,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
   command, one KOLONİ kept itself before 0.1.11 whatever it is - and one the Orchestrator named
-  only where it is ordinary work (`python -m pytest -q`, `npm test` and the like); any other named line is asked as the
+  only where it is ordinary work (`python -m pytest -q`, `npm test`, `make test` and the like - below
+  Full auto a build tool's own test line runs so whoever wrote its build file; a venv's `python -m
+  pytest` by its path is asked here, as before); any other named line is asked as the
   agent's own command would be: below **Full auto** it is parked in a job, and waits for you on its
   card in the chat you went away from. Nobody is there to answer a card, and a card would hold
   the job up. Once you are back (**I'm back**, the night's end) a job still at work, and the turn
