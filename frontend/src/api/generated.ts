@@ -4625,9 +4625,9 @@ export interface paths {
         };
         /**
          * Activity
-         * @description What the Agents page draws from the record: each role's latest agent, its agents at
-         *     work now, and the agents the Lead (a turn's own, not a sub-agent's) opened in each role
-         *     in the last 30 days.
+         * @description What the Agents page draws from the record, by role name: each role's latest agent that
+         *     was opened (`last`; not one proposed or turned down) and how many of its agents are at
+         *     work now (`running`).
          */
         get: operations["activity_api_roles_activity_get"];
         put?: never;

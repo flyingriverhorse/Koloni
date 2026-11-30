@@ -232,9 +232,9 @@ DAYS = 30
 
 @router.get("/activity", response_model=RolesActivityOut)
 def activity(session: Session = Depends(get_session)):
-    """What the Agents page draws from the record: each role's latest agent, its agents at
-    work now, and the agents the Lead (a turn's own, not a sub-agent's) opened in each role
-    in the last 30 days."""
+    """What the Agents page draws from the record, by role name: each role's latest agent that
+    was opened (`last`; not one proposed or turned down) and how many of its agents are at
+    work now (`running`)."""
     ran = Agent.status.not_in(NEVER_RAN)
     latest = (
         select(
