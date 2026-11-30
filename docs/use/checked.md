@@ -92,10 +92,11 @@ The line under the choice says what it does in this project now, from its real s
 example "Runs python -m pytest -q in ./ (named by the Orchestrator), related tests first, the whole suite in
 the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands,
 is read by a Reviewer (one more model request). Failing work goes back until it passes, while
-each round makes progress." It names
-each test command you set for a part on the project map ("npm test in web/"), then what the
-Orchestrator named for any other folder - and changes as you save one there. Before a test command
-is known it says the Orchestrator names one. Its ⓘ leads here.
+each round makes progress." It names what the end check runs, as the server's one list has it
+([Which tests](#which-tests)): the lines of your CI you approved ("ruff check . in ./ (from CI)"),
+alone where they stand; else each test command you set for a part on the project map ("npm test in
+web/"), then what the Orchestrator named for any other folder - and changes as you save one there.
+Before a test command is known it says the Orchestrator names one. Its ⓘ leads here.
 
 ### For one chat
 
