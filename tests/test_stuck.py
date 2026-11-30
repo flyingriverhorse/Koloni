@@ -1,13 +1,31 @@
 """What a live test prints when a turn does not finish in time (tests.test_live._stuck):
 each agent's state and last tool call, and what the turn is waiting on. Checked here, on
-real snapshots of held turns, so that it tells something the day a live turn stalls."""
+real snapshots of held turns, so that it tells something the day a live turn stalls.
 
+And a sub-agent that is stuck (0.1.11): its own clock - one that moves nothing of its work for
+its minutes is told once, then stopped (`LimitsMixin._agent_moved`, `_agent_due`)."""
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.agent.limits_mixin import AGENT_IDLE, AGENT_IDLE_NUDGE
+from app.config import load_settings
+from app.main import create_app
 from tests.conftest import Gate
+from tests.fakes import ScriptedModel
+from tests.keyed import TestClient
+from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
+from tests.test_lead_decides import fire
 from tests.test_live import _stuck
 from tests.test_parallel import statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
+from tests.test_team_requests_scenarios import agent
+from tests.turn_helpers import HeldClock
 
 
 def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
@@ -105,3 +123,210 @@ def test_a_snapshot_it_cannot_read_still_gives_a_message():
         "questions": [{}],
     }
     assert _stuck(odd).startswith("the run did not finish in time")
+
+
+# --- a sub-agent's own clock (0.1.11) -------------------------------------------------------------
+
+
+class Quiet(ScriptedModel):
+    """A CLI session for every agent: the Lead opens a Coder and, once it is back, answers with
+    what it heard of it; the Coder makes `calls` one at a time - its first at once, each next
+    once the test lets it (`let`) - then says nothing more, with nothing open: idle."""
+
+    session = True
+
+    def __init__(self, *calls):
+        super().__init__([])
+        self.calls = list(calls) or [("list_dir", {})]
+        self.allowed, self.leads = 1, 0
+        self.results: list[str] = []
+        self.lead_heard = ""
+
+    def let(self):
+        self.allowed += 1
+
+    async def run_session(
+        self,
+        model_id,
+        messages,
+        tools,
+        call_tool,
+        on_text,
+        on_message=None,
+        effort=None,
+        on_live=None,
+    ):
+        done = SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+        if "Your name here is" in str(messages[0]["content"]):  # (the Coder)
+            for i, (name, args) in enumerate(self.calls):
+                while self.allowed <= i:
+                    await asyncio.sleep(0.01)
+                self.results.append((await call_tool(name, json.dumps(args)))[1])
+            await asyncio.sleep(3600)
+            return done
+        self.leads += 1
+        if self.leads == 1:
+            await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "look around"}))
+        else:
+            self.lead_heard = str(messages)
+        await on_text("done")
+        return done
+
+
+@pytest.fixture
+def quiet(settings_env, project_dir):
+    """A watched turn of a Quiet Lead and Coder, every clock held: (client, cli, cid, run_id,
+    the Coder's id), once the Coder's first call is back."""
+    opened = []
+
+    def make(*calls):
+        cli = Quiet(*calls)
+        client = TestClient(
+            create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+        )
+        client.__enter__()
+        opened.append(client)
+        client.app.state.runner.call_later = HeldClock(agents=True)
+        client.headers["Origin"] = OWN["Origin"]
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        until_true(lambda: cli.results)
+        coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
+        return client, cli, cid, run_id, coder
+
+    yield make
+    for client in opened:
+        client.__exit__(None, None, None)
+
+
+def clock_of(client, agent_id):
+    return client.app.state.runner._agent_clocks.get(agent_id)
+
+
+def test_a_watched_sub_agent_that_moves_nothing_is_told_at_ten_minutes_then_stopped(
+    quiet, wait_run
+):
+    client, cli, cid, run_id, coder = quiet(("list_dir", {}), ("list_dir", {}))
+    first = clock_of(client, coder)
+    assert first.delay == 10 * 60.0  # (a turn the user watches)
+    fire(client, first)  # (ten minutes, and nothing of its work moved: it is told)
+    again = clock_of(client, coder)
+    assert again is not None and again is not first
+    cli.let()  # (its next call: the same as its first, so no move - and it hears the word)
+    until_true(lambda: len(cli.results) == 2)
+    assert AGENT_IDLE_NUDGE.format(minutes=10) in cli.results[1], cli.results
+    assert clock_of(client, coder) is again and not again.cancelled
+    fire(client, again)  # (ten minutes more: stopped)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    found = agent(snap, "Coder")
+    assert (found["status"], found["error"]) == ("failed", AGENT_IDLE.format(minutes=10)), found
+    assert "Coder failed: stopped: nothing of its work moved for 10 minutes" in cli.lead_heard
+    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
+def test_an_unwatched_sub_agents_clock_is_the_apps_minutes(client):
+    client.headers.update(OWN)
+    assert client.put("/api/unattended", json={"stuck_minutes": 45}).status_code == 200
+    runner = client.app.state.runner
+    clock = runner.call_later = HeldClock(agents=True)
+    night = SimpleNamespace(agent_id="a1", run_id="r1", depth=1, answering=False, discussion=None)
+    runner._away_jobs["r1"] = "lead"  # (a night's job: nobody is there to watch it)
+    runner._agent_moved(night, arm=True)
+    runner._away_jobs.pop("r1")
+    runner._agent_moved(SimpleNamespace(**{**vars(night), "agent_id": "a2"}), arm=True)
+    assert [t.delay for t in clock.set] == [45 * 60.0, 10 * 60.0]
+    for one in ("a1", "a2"):
+        runner._agent_clock_off(one)
+    assert runner._agent_clocks == {} and all(t.cancelled for t in clock.set)
+
+
+@pytest.mark.parametrize("what", ["command", "step", "card", "agent"])
+def test_what_is_under_way_keeps_an_agents_clock_from_ending_it(quiet, what):
+    from app.db.models import Agent, Command, Message, Question
+
+    client, _cli, cid, run_id, coder = quiet()
+    row = {
+        "command": lambda: Command(
+            run_id=run_id,
+            agent_id=coder,
+            command="train --long",
+            location="host",
+            timeout_seconds=7200,
+            status="running",
+        ),
+        "step": lambda: Message(
+            conversation_id=cid,
+            run_id=run_id,
+            agent_id=coder,
+            role="assistant",
+            content="",
+            status="streaming",
+        ),
+        "card": lambda: Question(
+            run_id=run_id, agent_id=coder, question="Strict or lenient?", options=[]
+        ),
+        "agent": lambda: Agent(
+            run_id=run_id,
+            role_name="Tester",
+            name="Tester",
+            parent_agent_id=coder,
+            depth=2,
+            tools=[],
+        ),
+    }[what]()
+    runner = client.app.state.runner
+    with runner._factory() as session:
+        session.add(row)
+        session.commit()
+    first = clock_of(client, coder)
+    fire(client, first)
+    # (not told, not stopped: its clock starts again)
+    assert coder not in runner._circling_told and clock_of(client, coder) not in (None, first)
+    assert agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["status"] == "running"
+    client.post(f"/api/runs/{run_id}/cancel")
+
+
+def test_a_new_result_or_its_own_change_starts_its_clock_again(quiet, wait_run):
+    client, cli, cid, run_id, coder = quiet(
+        ("list_dir", {}),
+        ("list_dir", {}),  # (the same call, the same result: no move)
+        ("list_dir", {"path": "nowhere"}),  # (a new result)
+        ("write_file", {"path": "a.txt", "content": "A"}),  # (its own change)
+    )
+    seen = [clock_of(client, coder)]
+    for n in (2, 3, 4):
+        cli.let()
+        until_true(lambda n=n: len(cli.results) == n)
+        seen.append(clock_of(client, coder))
+    assert seen[1] is seen[0], cli.results  # (a repeat starts nothing again)
+    assert seen[0].cancelled and seen[2] not in (None, seen[0]), cli.results
+    assert seen[2].cancelled and seen[3] not in (None, seen[2]), cli.results
+    client.post(f"/api/runs/{run_id}/cancel")
+    wait_run(client, cid, run_id, timeout=20)
+
+
+def test_the_orchestrator_has_no_such_clock(make_client, wait_run, project_dir):
+    held = Gate()
+    client, _model = make_client([step(call("list_dir", {}, "l1")), held.step(text("done"))])
+    clock = client.app.state.runner.call_later = HeldClock(agents=True)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    held.wait_partial()
+    assert client.app.state.runner._agent_clocks == {}
+    assert not [t for t in clock.set if t.delay == 10 * 60.0]
+    held.release()
+    wait_run(client, cid, run_id)
+
+
+def test_an_agent_that_ended_leaves_no_timer(make_client, wait_run, project_dir):
+    held = Gate()
+    client, _model = make_client(
+        {"Lead": [spawn("Coder"), held.step(text("done"))], "Coder": [text("looked")]}
+    )
+    client.app.state.runner.call_later = HeldClock(agents=True)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    held.wait_partial()  # (the Coder is back: its clock is still set)
+    coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
+    fire(client, clock_of(client, coder))  # (its minutes, after it ended: nothing)
+    assert clock_of(client, coder) is None  # (not set again)
+    held.release()
+    wait_run(client, cid, run_id)
+    assert client.app.state.runner._agent_clocks == {}

@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from app.agent.cards import _goes_on, _steps_of_chain
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow
 from app.agent.words import (
+    AGENT_TERMINAL,
     ANSWER_PREFIX,
     CONTINUE_WORDS,
     GIVEN_UNDONE,
@@ -101,6 +102,16 @@ NO_PROGRESS = (
     "stopped: nothing moved in {minutes} minutes - no file of the turn changed, no "
     "agent finished its work, no failing command passed"
 )
+# 0.1.11: a sub-agent's own clock (`_agent_moved`): in a turn the user can be asked in, this many
+# minutes with nothing of its work moving; in any other, Settings' "Stuck after" minutes. Told
+# once (AGENT_IDLE_NUDGE), then stopped (AGENT_IDLE). shortcut: a constant, not a setting (the
+# user, 29 Nov 2026: "10 minutes"); make it one if users ask.
+WATCHED_MINUTES = 10
+AGENT_IDLE_NUDGE = (
+    "KOLONİ: nothing of your work has moved for {minutes} minutes. Try another way, or write "
+    "your report and end."
+)
+AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
 # K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
 # long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
 # 7-10 min; a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card
@@ -632,6 +643,111 @@ class LimitsMixin:
             self._progress(run_id, arm=True)
             return
         self._over_budget(run_id, NO_PROGRESS.format(minutes=minutes))
+
+    # --- a sub-agent's own clock (0.1.11) -----------------------------------------------------
+
+    def _moved(self: "AgentRunner", ctx: Ctx) -> None:
+        """`_counted`: something real of an agent's work moved - a file of its own changed, a
+        failing command of it passed, an agent it opened finished: the turn's clock starts
+        again (`_progress`), and so does its own (`_agent_moved`)."""
+        self._progress(ctx.run_id)
+        self._agent_moved(ctx)
+
+    def _agent_moved(self: "AgentRunner", ctx: Ctx, arm: bool = False) -> None:
+        """A sub-agent's work moved - `_moved`, or a call of it that brought something new
+        (`signs.Counts.heard`) - so its turn sees it at work (`_worked_below`) and its own clock
+        starts again; `arm`: it starts its work (`_run_child`), and its clock with it. The clock
+        is WATCHED_MINUTES in a turn the user can be asked in (`_attended`), else Settings'
+        minutes; at their end `_agent_due`. Not an answer to a message (an exchange of messages
+        alone keeps nothing going), nor the Orchestrator, nor a speech: none is armed for them."""
+        if not ctx.depth or ctx.answering:
+            return
+        self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
+        if (timer := self._agent_clocks.pop(ctx.agent_id, None)) is not None:
+            timer.cancel()
+        elif not arm or ctx.discussion:
+            return
+        later = self.call_later or asyncio.get_running_loop().call_later
+        minutes = self._agent_minutes(ctx)
+        self._agent_clocks[ctx.agent_id] = later(minutes * 60.0, self._agent_due, ctx)
+
+    def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
+        """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
+        if self._attended(ctx):
+            return WATCHED_MINUTES
+        with self._factory() as session:
+            return away.unattended(session)[0]
+
+    def _agent_clock_off(self: "AgentRunner", agent_id: str) -> None:
+        """`_forget_turn`: an agent's own clock goes with its turn."""
+        if (timer := self._agent_clocks.pop(agent_id, None)) is not None:
+            timer.cancel()
+
+    def _agent_due(self: "AgentRunner", ctx: Ctx) -> None:
+        """`_agent_moved`'s minutes are up. An agent whose work ended: nothing. One busy
+        (`_agent_busy`): its clock starts again. Else, the first time, it is told to try another
+        way or end (AGENT_IDLE_NUDGE - a guard's one word, as the loop guard's: `_told_once`) and
+        its clock starts again; the next time KOLONİ stops it (`stop_agent`), failed with why
+        (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes on.
+        shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
+        spawn_agent, a turn on a message - is left to its step limit and the turn's clocks; its
+        clock ends here. Stop those too if one is seen idle."""
+        self._agent_clocks.pop(ctx.agent_id, None)
+        ctx = self._ctxs.get(ctx.agent_id, ctx)  # (as it runs now: its model may have changed)
+        minutes = self._agent_minutes(ctx)
+        with self._factory() as session:
+            busy = self._agent_busy(session, ctx.agent_id, now() - timedelta(minutes=minutes))
+        if busy is None:
+            return
+        if busy or ctx.agent_id not in self._circling_told:
+            if not busy:
+                self._told_once(ctx, AGENT_IDLE_NUDGE.format(minutes=minutes))
+            self._agent_moved(ctx, arm=True)
+            return
+        self._stopped_by_koloni(ctx)
+        stopping = asyncio.ensure_future(
+            self.stop_agent(ctx.agent_id, failed=AGENT_IDLE.format(minutes=minutes))
+        )
+        self._telling.add(stopping)  # (held till it is done, as a notice is)
+        stopping.add_done_callback(self._telling.discard)
+
+    @staticmethod
+    def _agent_busy(session, agent_id: str, since) -> bool | None:
+        """`_agent_due`: None where an agent's work ended; else whether something of it is under
+        way, which has a time limit of its own or waits for someone else: it waits itself (for
+        its place, a file another holds, an agent it opened), a call of it is open (a card, a
+        command, a reply it waits for), a command of it runs, its model writes a message, a card
+        of it waits for the user, or an agent it opened is at work - or a file of its own changed
+        `since` (a native CLI's own edits, on record as they are seen, and never counted)."""
+        agent = session.get(Agent, agent_id)
+        if agent is None or agent.status in AGENT_TERMINAL:
+            return None
+        return agent.status != "running" or any(
+            session.scalar(query.limit(1)) is not None
+            for query in (
+                select(ToolCall.id).where(
+                    ToolCall.agent_id == agent_id, ToolCall.status.in_(("pending", "running"))
+                ),
+                select(Command.id).where(
+                    Command.agent_id == agent_id,
+                    Command.status.in_(("proposed", "running")),
+                    Command.keep_running.is_(False),
+                ),
+                select(Message.id).where(
+                    Message.agent_id == agent_id, Message.status == "streaming"
+                ),
+                select(Question.id).where(
+                    Question.agent_id == agent_id, Question.status == "pending"
+                ),
+                select(FileChange.id).where(
+                    FileChange.agent_id == agent_id,
+                    (FileChange.status == "proposed") | (FileChange.created_at >= since),
+                ),
+                select(Agent.id).where(
+                    Agent.parent_agent_id == agent_id, Agent.status.not_in(AGENT_TERMINAL)
+                ),
+            )
+        )
 
     # --- a watched turn's Orchestrator whose model is slow (K-yavas) -------------------------
 

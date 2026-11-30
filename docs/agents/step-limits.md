@@ -67,7 +67,8 @@ the project, so it has none. What stops it:
 - **Stop**.
 
 A turn you started has no clock that ends it: you are there to press **Stop**, and the cards below
-ask you.
+ask you. Each sub-agent in it has a clock of its own (see
+[When an agent moves nothing](#when-an-agent-moves-nothing)).
 
 ### When an agent goes round in circles
 
@@ -134,6 +135,45 @@ In a job while you're away there is no card: the Orchestrator
 fails with the reason on record, also where it had written something, and a night goes on with the
 next job. A To-do task's turn is its chat's, so the card comes there too; where the turn fails, the
 task gets its fix round, then is stuck with why, and the chat's queue goes on with the next task.
+
+### When an agent moves nothing
+
+Since 0.1.11 each sub-agent has a clock of its own. Where nothing of its work moves for **10
+minutes** in a turn you can be asked in - one you started, or a To-do task's - or, in a job while
+you're away, for Settings › Limits and money › More limits › **Stuck after this many minutes with no
+progress** (30 unless you change it), it is told once:
+
+> KOLONİ: nothing of your work has moved for 10 minutes. Try another way, or write your report and
+> end.
+
+Its clock starts again. If nothing moves for the minutes once more, KOLONİ stops it: it fails with
+"stopped: nothing of its work moved for 10 minutes", and its Orchestrator is told, as of any agent
+that failed, and goes on. No card asks you, and the chat gets no line of KOLONİ's. Its one word
+before a stop is the same as the loop guard's: an agent told once by either is stopped the next time.
+
+What moves its work: a file it changes itself, a failing command of its that passes, an agent it
+opens, and a call that brings something new - other arguments, or a result it had not had. A call
+that repeats one it made, with the result it had, moves nothing.
+
+The clock does not run out while something of it is under way or waits for someone else: a call of
+it is open (a command, a card waiting for you, a reply it waits for), a command of it runs, its model
+is writing, a card of it waits for you, an agent it opened is at work, or it waits for its place or
+for a file another agent holds. A file of its own that changed within the minutes counts as a move
+too - a CLI working with its own tools has its edits seen as it makes them.
+
+The Orchestrator has no such clock: in a turn you started you are there, and in a To-do task's turn
+or a job while you're away the turn's own minutes hold it (above).
+
+What neither the loop guard nor this clock sees:
+
+- **A CLI working with its own tools (Native)**: its own reads are not seen, so only its own
+  commands, its edits and its calls of KOLONİ's tools move it; a CLI that thinks for a long time
+  without writing a word is not seen as at work either. The loop guard stops it only where it calls
+  one of KOLONİ's tools.
+- **A model that goes round with small differences**: a call is the same only with the same
+  arguments and the same result. One that searches another file each time, or edits a line back and
+  forth, brings something new at every call: neither stops it. Its step limit, the token and money
+  limits you set, and its Orchestrator, which sees how long it has worked, hold it.
 
 ### When the Orchestrator's model is slow to answer
 

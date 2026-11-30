@@ -1489,7 +1489,8 @@ class AgentRunner(
         self._away_timers: dict[str, asyncio.TimerHandle] = {}
         # B-413: run id -> when a turn nobody watches ends where nothing moved (`_progress`)
         self._progress_timers: dict[str, asyncio.TimerHandle] = {}
-        # ...and when an agent below its Orchestrator last took a step of its work (`_counted`)
+        self._agent_clocks: dict[str, asyncio.TimerHandle] = {}  # (0.1.11: `_agent_moved`)
+        # ...and when an agent below its Orchestrator last moved something of its work (`_counted`)
         self._worked_below: dict[str, datetime] = {}
         # K-yavas: run id -> a watched turn's Orchestrator whose model is asked (`_slow`)
         self._slow_turns: dict[str, _Slow] = {}
@@ -2173,6 +2174,7 @@ class AgentRunner(
             self._schema_reports.pop(agent_id, None)
             self._summaries.pop(agent_id, None)
             self._counts.pop(agent_id, None)
+            self._agent_clock_off(agent_id)
             self._own_counts.pop(agent_id, None)
             self._stuck.pop(agent_id, None)
             self._circling.pop(agent_id, None)
@@ -6192,7 +6194,7 @@ class AgentRunner(
         earlier = None
         if stamp != counts.stamp:
             if counts.stamp is not None and stamp[0] > counts.stamp[0]:
-                self._progress(ctx.run_id)  # (B-413: a file of the turn changed)
+                self._moved(ctx)  # (B-413: a file of its own changed)
             counts.stamp = stamp
             earlier = counts.changed()
             counts.moved()
@@ -6234,15 +6236,15 @@ class AgentRunner(
     ) -> None:
         """B-413, `_counted`: the call in its agent's `idle` count (an agent opened, a message to
         one not written to of late, a move), and what of it is real progress in a turn nobody
-        watches (`_progress`)."""
+        watches (`_progress`), or of its agent's own work (`_agent_moved`, 0.1.11)."""
         name, arguments = request.name, request.arguments
-        if counts.heard(name, arguments, output, step) and ctx.depth and not ctx.answering:
-            self._worked_below[ctx.run_id] = now()  # (B-413: a new call: `_progress_due`)
+        if counts.heard(name, arguments, output, step):
+            self._agent_moved(ctx)  # (a new call: its clock, and the turn's `_progress_due`)
         if name == "run_command" and succeeded and counts.passed(arguments, failed):
-            self._progress(ctx.run_id)  # (a command that failed passed)
+            self._moved(ctx)  # (a command that failed passed)
         if name == "spawn_agent" and succeeded:
             counts.moved()
-            self._progress(ctx.run_id)  # (an agent finished its work)
+            self._moved(ctx)  # (an agent finished its work)
         elif name == "message_agent" and succeeded:
             counts.wrote_to(arguments)
 
