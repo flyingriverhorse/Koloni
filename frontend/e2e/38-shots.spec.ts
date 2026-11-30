@@ -20,7 +20,7 @@ for (const theme of ['light', 'dark'] as const) {
     await settled(page)
     await snap('main')
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    // (0.1.11: ⚙ opens The app › How agents work)
+    // (0.1.11: ⚙ opens Settings › How agents work)
     await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
     await snap('project-settings')
     await page.getByRole('button', { name: 'Close settings' }).click()

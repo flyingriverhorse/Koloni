@@ -340,7 +340,7 @@ def experimental_clis(session: Session = Depends(get_session)):
     dependencies=[Depends(require_own_origin)],
 )
 def set_experimental_clis(body: ExperimentalClis, session: Session = Depends(get_session)):
-    """Show experimental features (Settings › The app › Agents; 0.1.8's Show experimental CLIs)
+    """Show experimental features (Settings › How agents work; 0.1.8's Show experimental CLIs)
     - the user's, from the app's own page."""
     session.execute(delete(Flag).where(Flag.name == EXPERIMENTAL_FLAG))
     if body.show:

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
-import type { AppSettings, AppSettingsPatch, ChatRules, JudgeOut } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, ChatRules } from '../../api/types'
 import { useJudgeMeasured } from '../../chat/judgeMeasured'
 import { wordsMeasured } from '../../chat/levels'
 import { ProjectRules } from '../../commands/ProjectRules'
@@ -9,6 +9,7 @@ import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { OPENING, WHEN_AWAY } from './Agents'
 import { useCommands } from './Commands'
+import { useJudgeModel } from './JudgeModel'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, useField, within } from './part'
 import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
@@ -23,7 +24,7 @@ const WORDS_WHY =
 
 /** Full auto's judge (0.1.9): what it does and costs, in sight under its box; the rest behind ⓘ. */
 const JUDGE_SHOWN =
-  'A small model looks at each command the list does not stop. One request of your Judge model (Settings › The app › Agents) for each such command, on your plan or your bill.'
+  'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.'
 const JUDGE_REST =
   'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused, or waits for you on a card, as you choose below. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. One it cannot get an answer for - no model to ask among them - waits for you on a card, whichever you choose, and the chat says why. Off: Full auto as before.'
 /** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does, or a card. */
@@ -38,14 +39,15 @@ const RISKY_WHY =
 export type AskedFor = { what: 'more'; n: number }
 
 /**
- * The app › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge; who
- * answers while you are away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command may
- * take and what of your secret files commands see. Its Save sends what changed. (What runs without asking, where
- * commands run and the secret variables they may see are the Project page's.)
+ * Settings › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge and the
+ * model it asks (kept as it is chosen; The app's Agents before); who answers while you are away and when a sub-agent
+ * asks; under More, the deletes KOLONİ checks, how long a command may take and what of your secret files commands see.
+ * Its Save sends what changed. (What runs without asking, where commands run and the secret variables they may see are
+ * the Project page's.)
  */
 export function useAsking(settings: AppSettings, more?: number) {
   const judge = useFullAutoJudge(settings)
-  const noJudge = useNoJudge()
+  const model = useJudgeModel()
   const away = useAway(settings)
   const opening = useOpening(settings)
   const disposable = useDisposableDeletes(settings)
@@ -66,12 +68,13 @@ export function useAsking(settings: AppSettings, more?: number) {
           ...judge.now,
           ...away.now,
           ...opening.now,
-          no_judge: noJudge,
+          judge: model.judge,
           folded: askedMore({ ...disposable.now, ...commands.now }),
         })}
       </Said>
       <h3>Commands</h3>
       {judge.row}
+      {model.view}
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
@@ -182,22 +185,6 @@ function useOpening(settings: AppSettings) {
       </Row>
     ),
   }
-}
-
-/** Whether no model can be asked for Full auto's judge now (`/api/judge`'s `now` null): its sentence says so then. */
-function useNoJudge() {
-  const [none, setNone] = useState(false)
-  useEffect(() => {
-    let live = true
-    api.get<JudgeOut>('/judge').then(
-      judge => live && setNone(judge?.now === null),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return none
 }
 
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -

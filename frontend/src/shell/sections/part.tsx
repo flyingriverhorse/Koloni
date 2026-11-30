@@ -6,32 +6,51 @@ import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
- * One section of Settings › The app (or a group of the Project page), as its hook keeps it: what its Save sends
- * (`P`: the app's values, or a project's), whether that can be sent, whether anything of it is not saved
- * yet, and its fields. Every section's hook is called each time, so what is typed in one stays while another is shown.
+ * A row of a section kept by an endpoint of its own (0.1.11: the app's flags - Answer in, the step limit, …): saved by
+ * the section's Save after its `PATCH /api/settings`, named by its label in the save bar.
+ */
+export interface Other {
+  name: string
+  changed: boolean
+  /** What is typed cannot be sent. */
+  bad: boolean
+  save: () => Promise<void>
+}
+
+/**
+ * One section of Settings (or a group of the Project page), as its hook keeps it: what its Save sends (`P`: the app's
+ * values, or a project's) and the rows it saves through their own endpoints (`others`), whether that can be sent,
+ * whether anything of it is not saved yet, and its fields. Every section's hook is called each time, so what is typed
+ * in one stays while another is shown.
  */
 export interface Part<P extends object = ProjectSettingsValues> {
   patch: P
   valid: boolean
   changed: boolean
   view: ReactNode
+  others?: Other[]
   /** The project as "Use them" saved it: its fields show that. */
   take?: (now: Project) => void
 }
 
-/** A section whose Save sends `patch`: changed when there is anything in it, or when it cannot be sent. */
+/** A section whose Save sends `patch` (and its `others`): changed when there is anything to send, or when something of
+ *  it cannot be sent. */
 export const part = <P extends object = ProjectSettingsValues>(
   patch: P,
   valid: boolean,
   view: ReactNode,
   more: Partial<Part<P>> = {},
-): Part<P> => ({
-  patch,
-  valid,
-  changed: !valid || Object.keys(patch).length > 0,
-  view,
-  ...more,
-})
+): Part<P> => {
+  const others = more.others ?? []
+  const sendable = valid && others.every(one => !one.bad)
+  return {
+    ...more,
+    patch,
+    valid: sendable,
+    changed: !sendable || Object.keys(patch).length > 0 || others.some(one => one.changed),
+    view,
+  }
+}
 
 /** Enter in a field of what saves itself (a list inside a section's form): never the section's Save. A textarea keeps
  *  its new line. */
@@ -68,18 +87,18 @@ export const sent = <K extends string, T>(key: K, value: T | undefined, kept: T)
   value !== undefined && value !== kept ? ({ [key]: value } as Record<K, T>) : {}
 
 /**
- * Where a setting's value comes from (0.1.10's Settings), as its cell says it: set at this level (full honey), its
- * default (an empty rim), or changed and not saved yet (light honey).
+ * Where a setting's value comes from (0.1.10's Settings), as its cell says it: yours - not its default - (full
+ * honey), its default (an empty rim), or changed and not saved yet (light honey).
  */
 export type From = 'here' | 'usual' | 'dirty'
 const FROM: Record<From, { tone: CellTone; fill: CellFill; label: string }> = {
-  here: { tone: 'honey', fill: 'full', label: 'set here' },
+  here: { tone: 'honey', fill: 'full', label: 'yours' },
   usual: { tone: 'plain', fill: 'none', label: 'the default' },
   dirty: { tone: 'honey', fill: 'soft', label: 'changed, not saved' },
 }
 export const Mark = ({ from, hidden }: { from: From; hidden?: boolean }) => <Cell {...FROM[from]} hidden={hidden} />
 
-/** Changed (and not saved) where it differs from what is saved; else set here where that is not its default. */
+/** Changed (and not saved) where it differs from what is saved; else yours where that is not its default. */
 export const fromOf = (now: unknown, kept: unknown, usual: unknown): From =>
   !same(now, kept) ? 'dirty' : same(kept, usual) ? 'usual' : 'here'
 /** (An empty text is no value: a server keeps it as null.) */
@@ -139,11 +158,11 @@ export const Marked = ({ from, children }: { from: From | null; children: ReactN
 
 /**
  * A section's head (0.1.10): its name, then what it does now in one sentence - made from the values as they stand on
- * the page, so it changes as they are changed.
+ * the page, so it changes as they are changed. Its name takes the focus where a link or Ctrl+K opens the section.
  */
 export const Said = ({ title, children }: { title: string; children: ReactNode }) => (
   <>
-    <h2>{title}</h2>
+    <h2 tabIndex={-1}>{title}</h2>
     <p className="set-said">{children}</p>
   </>
 )
@@ -161,7 +180,7 @@ export const Legend = () => (
 
 /**
  * The settings few change, folded under More (the user, 26 Nov: "under an expander, not deleted"): a button that says
- * how many there are and names what of them is set here (`set`) - a folded value is never unsaid. Closed unless asked
+ * how many there are and names what of them is yours (`set`) - a folded value is never unsaid. Closed unless asked
  * open (a link, Ctrl+K - each time with a new count). `bad`: a value in it cannot be saved - it opens and stays open,
  * saying so, so the field that says why is in sight while Save is off, and is not shut under the cursor once it is fixed.
  */
@@ -200,7 +219,7 @@ export function More({
         {label}{' '}
         <span className="muted">
           · {count} setting{count === 1 ? '' : 's'},{' '}
-          {set.length ? `${set.length} set here: ${set.join(', ')}` : 'all at their defaults'}
+          {set.length ? `${set.length} yours: ${set.join(', ')}` : 'all at their defaults'}
           {bad && ' - open while a value in it cannot be saved'}
         </span>
       </button>

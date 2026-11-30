@@ -192,7 +192,7 @@ export function Dictate({
   )
 }
 
-/** Settings › The app › Voice (this browser's, for every chat): how answers are read aloud and in what voice, and where speech goes. */
+/** Settings › Voice (this browser's, for every chat): how answers are read aloud and in what voice, and where speech goes. */
 export function VoiceSettings() {
   // (Its settings only: what is being read changes at every key, and is none of its business.)
   const settings = useVoice(
@@ -221,7 +221,7 @@ export function VoiceSettings() {
   const online = voices.length > 0 && !voices.some(voice => voice.local)
   return (
     <section aria-label="Voice" className="voice-settings">
-      <h2>Voice</h2>
+      <h2 tabIndex={-1}>Voice</h2>
       <p className="set-said">{voiceSaid(settings, gemini)}</p>
       <p className="choice-note">
         This browser’s, for every chat: kept here, not on the server. Dictate and Read aloud stay beside the message

@@ -44,7 +44,7 @@ test('the same line changed on both sides is asked about, the Coder’s own test
   // The whole project's test command, on the project map - the Project page's, from the foot of Settings' list (0.1.11):
   // what the check narrows to the tests the Coder writes.
   await page
-    .getByRole('navigation', { name: 'Settings levels' })
+    .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: 'Project page →' })
     .click()
   const map = page.getByRole('form', { name: 'Project page' })

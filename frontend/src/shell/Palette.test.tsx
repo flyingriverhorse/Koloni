@@ -241,10 +241,12 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
-  // a section of the settings (the app's since 0.1.11)
+  // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
   expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
@@ -259,7 +261,7 @@ test('a section picked while the settings are open is shown, and what is not sav
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
   await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
       name: /^Limits and money/,
     }),
   )
@@ -268,7 +270,7 @@ test('a section picked while the settings are open is shown, and what is not sav
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
   expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
   await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings levels' })).getByRole('button', {
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
       name: /^Limits and money/,
     }),
   )
@@ -309,6 +311,9 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       .map(one => one.textContent)
   }
   for (const [old, now] of [
+    // (0.1.11: The app's Agents - most of its rows are How agents work's; Continue's steps, the Project page's)
+    ['agents', 'How agents work'],
+    ['continue gives', 'Project › Limits'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
     ['commands and secrets', 'When you’re asked › Commands and secrets'],

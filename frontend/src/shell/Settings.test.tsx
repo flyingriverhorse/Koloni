@@ -4,11 +4,15 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { ChatRules, JudgeOut, Project } from '../api/types'
 import { useSettings } from '../state/settings'
+import { useApp } from '../state/store'
 import { appSettings } from '../test-fixtures'
 import { MEASURED } from './sections/JudgeModel'
 import { Settings } from './Settings'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  useApp.setState({ settingsAsked: null })
+})
 
 const project: Project = {
   id: 'p',
@@ -35,14 +39,23 @@ const project: Project = {
 }
 const base = { dockerAvailable: true, dockerError: null, desktopAvailable: true, onClose: vi.fn() }
 
-/** The More limits of the level shown (the other level's is in a hidden panel): its button, and what it folds. */
-const shownMore = () => screen.getAllByText(/^More limits/).find(one => !one.closest('[hidden]'))!
+/** Settings as the app opens it: a place a link asks of the store is the one shown. */
+function Opened({ folder = project as Project | null }) {
+  const picked = useApp(s => s.settingsAsked)
+  return <Settings {...base} project={folder} picked={picked ?? undefined} onSave={vi.fn()} />
+}
+
+/** The More of the section shown: its button, and what it folds. */
+const shownMore = () => screen.getByRole('button', { name: /^More( limits)? ·/ })
 const openMore = () => userEvent.click(shownMore())
 const folded = () => document.getElementById(shownMore().getAttribute('aria-controls')!)!
 /** The Save of the section shown: there only while something in it is changed. */
 const save = () => screen.getByRole('button', { name: 'Save' })
-/** The app's Agents asked for: The app opens on How agents work (0.1.11). */
-const AGENTS = { section: 'app-agents', n: 1 } as const
+/** A section asked for, as a link or Ctrl+K asks (0.1.11: what The app's Agents had is in the section it belongs to). */
+const ASKING = { section: 'asking', n: 1 } as const
+const LIMITS = { section: 'limits', n: 1 } as const
+const CHECKS = { section: 'checks', n: 1 } as const
+const MEMORY = { section: 'memory', n: 1 } as const
 
 /** The Judge model as a server with two fast models (one a CLI) and a strongest one has it, none chosen. */
 const LOCAL = { provider_id: 'p1', provider_name: 'Local', cli: false, measured: false }
@@ -68,70 +81,70 @@ function server(rules: ChatRules[] = [], judge: JudgeOut = JUDGE) {
           ? judge
           : path === '/experimental-clis'
             ? { show: false }
-            : path === '/folders'
-              ? { never: [] }
-              : path === '/storage'
-                ? { db_mb: null, backups_mb: null, copies_mb: null, logs_mb: null }
-                : path === '/compaction'
-                  ? { compact_at: 75 }
-                  : path === '/steps'
-                    ? { max_steps: 25 }
-                    : path === '/unattended'
-                      ? { stuck_minutes: 30, turn_hours: 8 }
-                      : path === '/knowledge-limits'
-                        ? { max_files: 50000, max_mb: 300 }
-                        : path === '/test-load'
-                          ? { runs_at_once: 1, workers: 2 }
-                          : path.endsWith('/allowed')
-                            ? rules
-                            : path.endsWith('/sites')
-                              ? []
-                              : path.endsWith('/map')
-                                ? { parts: [], git: true, partial: false, not_copied: [], big: false }
-                                : path.endsWith('/pull-request')
-                                  ? { why_not: null }
-                                  : { paths: [], more: 0, partial: false }) as never,
+            : path === '/preferences/from-words'
+              ? { mode: 'add' }
+              : path === '/folders'
+                ? { never: [] }
+                : path === '/storage'
+                  ? { db_mb: null, backups_mb: null, copies_mb: null, logs_mb: null }
+                  : path === '/compaction'
+                    ? { compact_at: 75 }
+                    : path === '/steps'
+                      ? { max_steps: 25 }
+                      : path === '/unattended'
+                        ? { stuck_minutes: 30, turn_hours: 8 }
+                        : path === '/knowledge-limits'
+                          ? { max_files: 50000, max_mb: 300 }
+                          : path === '/test-load'
+                            ? { runs_at_once: 1, workers: 2 }
+                            : path.endsWith('/allowed')
+                              ? rules
+                              : path.endsWith('/sites')
+                                ? []
+                                : path.endsWith('/map')
+                                  ? { parts: [], git: true, partial: false, not_copied: [], big: false }
+                                  : path.endsWith('/pull-request')
+                                    ? { why_not: null }
+                                    : { paths: [], more: 0, partial: false }) as never,
   )
 }
 
-const levels = () => within(screen.getByRole('navigation', { name: 'Settings levels' }))
-const level = (name: string) => levels().getByRole('button', { name })
-const named = (kind: string) =>
+const levels = () => within(screen.getByRole('navigation', { name: 'Settings sections' }))
+const named = () =>
   levels()
     .getAllByRole('button')
-    .filter(b => b.classList.contains(kind))
+    .filter(b => b.classList.contains('conv-row'))
     .map(b => b.textContent)
 
-test('Settings lists its levels in their order - The app with its sections under it (0.1.11: This project’s are the app’s); a chat with no folder has the same', async () => {
+test('Settings is one list of sections, in their order - no levels (0.1.11); it says it is the same in every project and chat; a chat with no folder has the same', async () => {
   server()
   const { unmount } = render(<Settings {...base} project={project} onSave={vi.fn()} />)
-  // (no chat open: The app alone; it opens on its first section, How agents work - as ⚙ and Ctrl+K's Settings do)
-  expect(named('settings-level')).toEqual(['The app'])
-  expect(level('The app')).toHaveAttribute('aria-current', 'true')
-  expect(level('The app')).toHaveAccessibleDescription('every project and chat')
+  // (it opens on its first section, How agents work - as ⚙ and Ctrl+K's Settings do)
   expect(levels().getByRole('button', { name: 'How agents work' })).toHaveAttribute('aria-current', 'true')
   expect(screen.queryByRole('form', { name: 'Project settings' })).toBeNull()
-  // (0.1.11: every section is the app's, every project's and chat's)
-  expect(named('conv-row')).toEqual([
+  expect(screen.queryByRole('button', { name: 'The app' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'This chat' })).toBeNull()
+  expect(named()).toEqual([
     'How agents work',
     'When you’re asked',
     'When the work is done',
     'Limits and money',
     'Memory and web',
     'Notifications',
-    'Agents',
     'Voice',
     'Your data',
   ])
-  expect(screen.getByText(/^The app’s settings are the same in every project and chat\./)).toBeVisible()
+  expect(
+    screen.getByText('The same in every project and chat. A chat keeps only its own level, Plan first and model.'),
+  ).toBeVisible()
   unmount()
   render(<Settings {...base} project={null} onSave={vi.fn()} />)
-  expect(named('settings-level')).toEqual(['The app'])
+  expect(named()).toHaveLength(8)
   await userEvent.click(levels().getByRole('button', { name: 'Your data' }))
   expect(screen.getByRole('region', { name: 'Your data' })).toBeVisible()
 })
 
-test('what is typed in The app’s sections stays, still not saved, as another section is shown and back', async () => {
+test('what is typed in a section stays, still not saved, as another section is shown and back', async () => {
   server()
   const patch = vi.spyOn(api, 'patch')
   render(<Settings {...base} project={project} onSave={vi.fn()} />)
@@ -149,34 +162,40 @@ test('what is typed in The app’s sections stays, still not saved, as another s
   expect(patch).not.toHaveBeenCalled()
 })
 
-test('Show experimental features, ticked in The app › Agents, offers Let agy search too in Memory and web at once', async () => {
+test('Show experimental features, ticked in How agents work › More, offers Let agy search too in Memory and web at once', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)
   render(<Settings {...base} project={project} onSave={vi.fn()} />)
   await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
   expect(screen.queryByLabelText(/^Let agy search too/)).toBeNull()
-  await userEvent.click(levels().getByRole('button', { name: 'Agents' }))
+  await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
+  await openMore()
   const box = screen.getByRole('checkbox', { name: /^Show experimental features/ })
   await waitFor(() => expect(box).toBeEnabled())
   expect(box).not.toBeChecked()
   await userEvent.click(box)
   expect(put).toHaveBeenCalledWith('/experimental-clis', { show: true })
   expect(box).toBeChecked()
+  // (kept as it is changed: no Save of the section's for it; its More names it)
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(shownMore()).toHaveAccessibleName('More · 5 settings, 1 yours: Experimental features shown')
   // (Settings keeps its sections mounted: Memory and web follows without opening it again.)
   await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
   expect(await screen.findByLabelText(/^Let agy search too/)).toBeVisible()
 })
 
-test('The app › Agents: the Judge model is the Fast tier’s first, named, until one is chosen; kept as it is changed; a CLI says each command waits for it', async () => {
+test('When you’re asked: the Judge model, beside the judge (0.1.11), is the Fast tier’s first, named, until one is chosen; kept as it is changed; a CLI says each command waits for it', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => {
     const { provider_id, model_id } = body as { provider_id: string | null; model_id: string | null }
     const picked = JUDGE.choices.find(one => one.provider_id === provider_id && one.model_id === model_id)
     return { ...JUDGE, provider_id, model_id, now: picked ?? JUDGE.now } as never
   })
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
   const judge = screen.getByLabelText('Judge model')
   await waitFor(() => expect(judge).toBeEnabled())
+  // (under Commands, after the judge's own rows; whom it asks said in the section's sentence)
+  expect(document.querySelector('.set-said')).toHaveTextContent('KOLONİ’s judges ask quick, the Fast tier’s first.')
   expect(
     within(judge)
       .getAllByRole('option')
@@ -195,6 +214,8 @@ test('The app › Agents: the Judge model is the Fast tier’s first, named, unt
   await userEvent.selectOptions(judge, 'Claude Code · haiku (fast)')
   expect(put).toHaveBeenLastCalledWith('/judge', { provider_id: 'p2', model_id: 'haiku' })
   expect(await screen.findByText(cli)).toBeVisible()
+  expect(document.querySelector('.set-said')).toHaveTextContent('KOLONİ’s judges ask haiku.')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(screen.getByText(MEASURED)).toBeVisible()
   expect(judge).toHaveDisplayValue('Claude Code · haiku (fast)')
   await userEvent.selectOptions(judge, 'Fast tier’s first (now: quick)')
@@ -205,7 +226,7 @@ test('The app › Agents: the Judge model is the Fast tier’s first, named, unt
 
 test('a chosen Judge model that cannot be asked now stays chosen and says so; with none to ask, each command asks', async () => {
   server([], { ...JUDGE, provider_id: 'gone', model_id: 'old' })
-  const { unmount } = render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  const { unmount } = render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
   const judge = screen.getByLabelText('Judge model')
   await waitFor(() => expect(judge).toHaveDisplayValue('old (cannot be asked now)'))
   expect(
@@ -216,32 +237,37 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
   unmount()
   vi.restoreAllMocks()
   server([], { ...JUDGE, now: null, choices: [] })
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={ASKING} onSave={vi.fn()} />)
   await waitFor(() => expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('Fast tier’s first (now: none)'))
   expect(
     screen.getByText(/^No model can be asked: each command Full auto’s judge would look at waits for you on a card/),
   ).toBeVisible()
+  // (and the section's sentence says so, from the same read)
+  expect(document.querySelector('.set-said')).toHaveTextContent(/^At Full auto no model can be asked for the judge now/)
 })
 
-test('a place asked for lands on its section, each time it is asked - a place of This project before 0.1.11 on the app’s', async () => {
+test('a place asked for lands on its section, each time it is asked, the focus on its heading', async () => {
   server()
   const { rerender } = render(
     <Settings {...base} project={project} picked={{ section: 'data', n: 1 }} onSave={vi.fn()} />,
   )
-  expect(level('The app')).toHaveAttribute('aria-current', 'true')
   expect(levels().getByRole('button', { name: 'Your data' })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('heading', { name: 'Your data' })).toHaveFocus()
   rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} onSave={vi.fn()} />)
   expect(levels().getByRole('button', { name: /^Limits and money/ })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
   // (More limits, by its old place: open)
   rerender(<Settings {...base} project={project} picked={{ section: 'more-limits', n: 3 }} onSave={vi.fn()} />)
   expect(screen.getByLabelText('At most this many agents at work')).toBeVisible()
-  // the same place asked again, after a click elsewhere: it is shown again
-  await userEvent.click(levels().getByRole('button', { name: 'Agents' }))
+  // the same place asked again, after a click elsewhere: it is shown again - a click in the list keeps the focus there
+  await userEvent.click(levels().getByRole('button', { name: 'Voice' }))
+  expect(levels().getByRole('button', { name: 'Voice' })).toHaveFocus()
   rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 4 }} onSave={vi.fn()} />)
   expect(screen.getByLabelText('Monthly budget')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
 })
 
-test('The app › Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places no agent opens', async () => {
+test('Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places no agent opens', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (path: string) =>
       (path === '/storage'
@@ -265,15 +291,19 @@ test('The app › Your data: a backup, what KOLONİ’s data takes on this machi
   expect(await screen.findByRole('list', { name: 'Always blocked' })).toHaveTextContent('C:/Users/me/.ssh - secrets')
 })
 
-test('App: Answer in and Summarise a long context at are every project’s, each one line with its why behind ⓘ; only what changed is sent', async () => {
+test('How agents work: Answer in, and Summarise a long context at under its More (The app’s Agents before 0.1.11), each one line with its why behind ⓘ; only what changed is sent', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  const patch = vi.spyOn(api, 'patch')
+  render(<Settings {...base} project={null} onSave={vi.fn()} />)
   const language = await screen.findByLabelText('Answer in')
   await vi.waitFor(() => expect(language).toBeEnabled())
   expect(language).toHaveAttribute('placeholder', 'Auto')
+  expect(language.closest('.set-more-rows')).toBeNull()
   const compact = screen.getByLabelText('Summarise a long context at (%)')
   await vi.waitFor(() => expect(compact).toHaveValue('75'))
+  expect(compact.closest('.set-more-rows')).toBe(folded())
+  await openMore()
   expect(screen.getByText(/^For every project: once an agent’s context passes this much/)).not.toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   await userEvent.type(language, 'Türkçe. Ignore')
@@ -284,6 +314,8 @@ test('App: Answer in and Summarise a long context at are every project’s, each
   await userEvent.click(save())
   expect(put).toHaveBeenCalledWith('/answer-in', { answer_in: 'Türkçe' })
   expect(put).not.toHaveBeenCalledWith('/compaction', expect.anything())
+  // (the section's own PATCH: nothing of it changed, none sent)
+  expect(patch).not.toHaveBeenCalled()
   await userEvent.clear(compact)
   await userEvent.type(compact, '96')
   expect(save()).toBeDisabled()
@@ -293,10 +325,10 @@ test('App: Answer in and Summarise a long context at are every project’s, each
   expect(put).toHaveBeenLastCalledWith('/compaction', { compact_at: 90 })
 })
 
-test('App: Steps an agent may take (B-398) is read, held to 5-200 and sent only when changed', async () => {
+test('Limits and money › More limits: Steps an agent may take (B-398) is read, held to 5-200 and sent only when changed', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
   const steps = await screen.findByLabelText('Steps an agent may take')
   await vi.waitFor(() => expect(steps).toHaveValue('25'))
   await openMore()
@@ -311,10 +343,10 @@ test('App: Steps an agent may take (B-398) is read, held to 5-200 and sent only 
   expect(put).not.toHaveBeenCalledWith('/compaction', expect.anything())
 })
 
-test('App: when work nobody watches is stuck, and its ceiling (B-413), are read, held to their ranges and sent only when changed; an empty ceiling is none', async () => {
+test('Limits and money › More limits: when work nobody watches is stuck, and its ceiling (B-413), are read, held to their ranges and sent only when changed; an empty ceiling is none', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
   const stuck = await screen.findByLabelText('Stuck after this many minutes with no progress')
   const ceiling = screen.getByLabelText('An unattended turn runs at most (hours)')
   await vi.waitFor(() => expect(stuck).toHaveValue('30'))
@@ -333,10 +365,10 @@ test('App: when work nobody watches is stuck, and its ceiling (B-413), are read,
   expect(put).not.toHaveBeenCalledWith('/steps', expect.anything())
 })
 
-test('App: KOLONİ’s test runs at once and the test processes each may start save within their ranges (S6)', async () => {
+test('When the work is done › More: KOLONİ’s test runs at once and the test processes each may start save within their ranges (S6)', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={CHECKS} onSave={vi.fn()} />)
   const runs = await screen.findByLabelText('KOLONİ’s test runs at once')
   const workers = screen.getByLabelText('Test processes per run')
   await vi.waitFor(() => expect(runs).toHaveValue('1'))
@@ -353,10 +385,10 @@ test('App: KOLONİ’s test runs at once and the test processes each may start s
   expect(put).not.toHaveBeenCalledWith('/test-load', { workers: expect.anything() })
 })
 
-test('App: what knowledge from a repository or a folder reads at most is read, held to its range and sent only when changed', async () => {
+test('Memory and web › More: what knowledge from a repository or a folder reads at most is read, held to its range and sent only when changed', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={MEMORY} onSave={vi.fn()} />)
   const files = await screen.findByLabelText('Knowledge reads at most (files)')
   const mb = screen.getByLabelText('Knowledge reads at most (MB)')
   await vi.waitFor(() => expect(files).toHaveValue('50000'))
@@ -373,7 +405,7 @@ test('App: what knowledge from a repository or a folder reads at most is read, h
   expect(put).not.toHaveBeenCalledWith('/knowledge-limits', { max_files: expect.anything() })
 })
 
-test('The app › When you’re asked and Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
+test('When you’re asked and Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
   server()
   act(() => useSettings.setState({ settings: { ...appSettings, discussion_budget: 200000 } }))
   const patch = vi
@@ -431,13 +463,14 @@ test('The app › When you’re asked and Limits and money: every chat’s sub-a
   expect(onSave).not.toHaveBeenCalled()
 })
 
-test('The app › Limits and money: the monthly budget and a job’s budget up front, every other limit under More limits - closed, and “set” on it where one is not its default (the user, 26 Nov)', async () => {
+test('Limits and money: the monthly budget and a job’s budget up front, every other limit under More limits - the step limit and the unattended ones too (0.1.11) - closed, and “yours” on it where one is not its default (the user, 26 Nov)', async () => {
   server()
   const { unmount } = render(<Settings {...base} project={project} onSave={vi.fn()} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   const more = folded()
   expect(shownMore()).toHaveAttribute('aria-expanded', 'false')
-  expect(shownMore()).toHaveTextContent(/^More limits · 5 settings, all at their defaults$/)
+  await vi.waitFor(() => expect(screen.getByLabelText('Steps an agent may take')).toBeEnabled())
+  expect(shownMore()).toHaveTextContent(/^More limits · 8 settings, all at their defaults$/)
   for (const label of ['Monthly budget', 'Stop the work on a message over this many tokens'])
     expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBeNull()
   for (const label of [
@@ -446,6 +479,9 @@ test('The app › Limits and money: the monthly budget and a job’s budget up f
     'Sub-agent levels',
     'Sub-agents per request',
     'A discussion’s tokens, at most',
+    'Stuck after this many minutes with no progress',
+    'An unattended turn runs at most (hours)',
+    'Steps an agent may take',
   ])
     expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBe(more)
   expect(screen.getByLabelText('Monthly budget')).toBeVisible()
@@ -454,7 +490,7 @@ test('The app › Limits and money: the monthly budget and a job’s budget up f
   act(() => useSettings.setState({ settings: { ...appSettings, spawn_max_parallel: 4 } }))
   render(<Settings {...base} project={project} onSave={vi.fn()} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
-  expect(shownMore()).toHaveTextContent('More limits · 5 settings, 1 set here: Agents at the same time 4')
+  expect(shownMore()).toHaveTextContent('More limits · 8 settings, 1 yours: Agents at the same time 4')
 })
 
 test('a value under More limits that cannot be saved keeps it open - the field that says why stays in sight while Save is off; fixed, it closes again (N7)', async () => {
@@ -479,9 +515,9 @@ test('a value under More limits that cannot be saved keeps it open - the field t
   await waitFor(() => expect(shownMore()).toHaveAttribute('aria-expanded', 'false'))
 })
 
-test('The app › Agents: a step limit that cannot be saved keeps its More limits open (N7)', async () => {
+test('Limits and money: a step limit that cannot be saved keeps its More limits open (N7)', async () => {
   server()
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} picked={LIMITS} onSave={vi.fn()} />)
   const steps = await screen.findByLabelText('Steps an agent may take')
   await vi.waitFor(() => expect(steps).toHaveValue('25'))
   await openMore()
@@ -492,32 +528,71 @@ test('The app › Agents: a step limit that cannot be saved keeps its More limit
   expect(steps).toBeVisible()
 })
 
-test('The app › Agents: the step limit, the unattended limits, and what knowledge and KOLONİ’s tests may take are under More limits, closed; the language and when a context is summarised stay in sight', async () => {
+test('what The app’s Agents had (0.1.11) is in the section it belongs to, the rarely changed under its More: each found once, none gone', async () => {
   server()
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
-  const steps = await screen.findByLabelText('Steps an agent may take')
+  render(<Settings {...base} project={project} onSave={vi.fn()} />)
+  const where: [string, (string | RegExp)[], (string | RegExp)[]][] = [
+    [
+      'How agents work',
+      ['Answer in'],
+      [
+        'Summarise a long context at (%)',
+        'Advisor model',
+        'New preferences from your words',
+        /^Show experimental features/,
+      ],
+    ],
+    ['When you’re asked', ['Judge model'], []],
+    ['When the work is done', [], ['KOLONİ’s test runs at once', 'Test processes per run']],
+    [
+      'Limits and money',
+      [],
+      [
+        'Stuck after this many minutes with no progress',
+        'An unattended turn runs at most (hours)',
+        'Steps an agent may take',
+      ],
+    ],
+    ['Memory and web', [], ['Knowledge reads at most (files)', 'Knowledge reads at most (MB)']],
+  ]
+  for (const [section, shown, underMore] of where) {
+    await userEvent.click(levels().getByRole('button', { name: new RegExp(`^${section}`) }))
+    for (const label of shown) expect(screen.getByLabelText(label).closest('.set-more-rows'), String(label)).toBeNull()
+    for (const label of underMore)
+      expect(screen.getByLabelText(label).closest('.set-more-rows'), String(label)).toBe(folded())
+  }
+  // A limit typed away from its default is a change the bar names; More names what is yours once it is saved.
+  await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
+  const steps = screen.getByLabelText('Steps an agent may take')
   await vi.waitFor(() => expect(steps).toHaveValue('25'))
-  const more = folded()
-  expect(shownMore()).toHaveAttribute('aria-expanded', 'false')
-  expect(shownMore()).toHaveTextContent(/^More limits · 7 settings, all at their defaults$/)
-  for (const label of ['Answer in', 'Summarise a long context at (%)'])
-    expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBeNull()
-  for (const label of [
-    'Steps an agent may take',
-    'Stuck after this many minutes with no progress',
-    'An unattended turn runs at most (hours)',
-    'Knowledge reads at most (files)',
-    'Knowledge reads at most (MB)',
-    'KOLONİ’s test runs at once',
-    'Test processes per run',
-  ])
-    expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBe(more)
-  // A limit typed away from its default is a change the bar names; More names what is set here once it is saved.
   await openMore()
   await userEvent.clear(steps)
   await userEvent.type(steps, '40')
   expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Steps an agent may take')
-  expect(shownMore()).toHaveTextContent('More limits · 7 settings, all at their defaults')
+  expect(shownMore()).toHaveTextContent('More limits · 8 settings, all at their defaults')
+})
+
+test('the step limit’s note links to Continue’s extra steps on the Project page, where the open chat has a folder; a plain chat’s says where they are', async () => {
+  server()
+  const { unmount } = render(<Opened />)
+  await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
+  await openMore()
+  await userEvent.click(screen.getByRole('button', { name: 'its Project page, under Limits' }))
+  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
+  expect(screen.getByLabelText('Continue gives this many more steps')).toBeVisible()
+  // ...and back: its own note links to the step limit, Settings' More limits open, the focus on the section's heading.
+  await userEvent.click(screen.getByRole('button', { name: 'Settings › Limits and money' }))
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.getByLabelText('Steps an agent may take')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
+  unmount()
+  render(<Opened folder={null} />)
+  await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
+  await openMore()
+  expect(screen.getByLabelText('Steps an agent may take').closest('.set-row')).toHaveTextContent(
+    'Continue’s extra steps are each project’s: its Project page, under Limits.',
+  )
+  expect(screen.queryByRole('button', { name: 'its Project page, under Limits' })).toBeNull()
 })
 
 test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s old name opens it there, and How agents work has it no more', async () => {
@@ -527,7 +602,6 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
     <Settings {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />,
   )
   act(() => useSettings.setState({ settings: appSettings }))
-  await userEvent.click(level('The app'))
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
   expect(screen.getByLabelText('Who changes the files')).toBeVisible()
   expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
@@ -541,7 +615,7 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
     />,
   )
   expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
+  expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull()
   expect(screen.getByLabelText('New chats’ teams')).toHaveValue('none')
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' }))
@@ -561,7 +635,7 @@ test('the Project page opens from the foot of Settings’ list, in its frame, an
   expect(levels().getByText(/^demo has its own page:/)).toBeVisible()
   await userEvent.click(levels().getByRole('button', { name: 'Project page →' }))
   expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
-  // In place of the levels (kept, hidden); the focus, left on the link hidden with them, is on its title.
+  // In place of the list (kept, hidden); the focus, left on the link hidden with it, is on its title.
   expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Project · demo' })).toHaveFocus()
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
@@ -570,7 +644,7 @@ test('the Project page opens from the foot of Settings’ list, in its frame, an
   rerender(<Settings {...base} project={{ ...project, id: 'o', name: 'other' }} onSave={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('region', { name: /^Project · / })).toBeNull()
-  expect(level('The app')).toHaveAttribute('aria-current', 'true')
+  expect(levels().getByRole('button', { name: 'How agents work' })).toHaveAttribute('aria-current', 'true')
   rerender(<Settings {...base} project={project} onSave={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
   rerender(<Settings {...base} project={null} onSave={vi.fn()} />)
@@ -646,10 +720,10 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
-test('App: Answer in is sent tidied - spaces between words once; “auto” in any case is Auto, and nothing to save when that is what is kept', async () => {
+test('How agents work: Answer in is sent tidied - spaces between words once; “auto” in any case is Auto, and nothing to save when that is what is kept', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={AGENTS} onSave={vi.fn()} />)
+  render(<Settings {...base} project={null} onSave={vi.fn()} />)
   const language = await screen.findByLabelText('Answer in')
   await vi.waitFor(() => expect(language).toBeEnabled())
   await userEvent.clear(language)

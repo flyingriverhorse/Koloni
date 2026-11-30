@@ -414,7 +414,7 @@ test('a delete KOLONİ found disposable offers Allow such deletes in every proje
   expect(onDecide).toHaveBeenCalledWith('disposable')
   // (it says what it turns on: every project's, and where it is turned off)
   expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toHaveTextContent(
-    /Allow such deletes in every project runs this one, and from now on, in every project, .* Settings › The app › When you’re asked \(under More\) turns it off\./,
+    /Allow such deletes in every project runs this one, and from now on, in every project, .* Settings › When you’re asked \(under More\) turns it off\./,
   )
   unmount()
   projectAllows(true)

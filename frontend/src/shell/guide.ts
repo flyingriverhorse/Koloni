@@ -4,11 +4,12 @@
  * heading into its slug.
  */
 export const GUIDE = {
-  settingsApp: 'settings/#agents-in-every-project',
-  settingsAgents: 'settings/#agents',
+  settingsAgents: 'settings/#how-agents-work',
+  settingsAgentsMore: 'settings/#how-agents-work-more',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
   settingsChecks: 'settings/#checks-and-git',
+  settingsTestRuns: 'settings/#when-the-work-is-done-more',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
   settingsNotifications: 'settings/#notifications',

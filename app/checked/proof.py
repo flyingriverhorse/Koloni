@@ -1354,8 +1354,8 @@ RESTARTED = "Tests not finished: KOLONİ restarted"
 # A result that came after the project changed beneath it: it stands for no state of the work.
 CHANGED_WHILE = " - the project changed while they ran"
 
-# Settings › The app: KOLONİ's own test runs at once, and the test processes each may start
-# (pytest-xdist's `-n auto` reads it). Cautious: this machine once failed under test load.
+# Settings › When the work is done: KOLONİ's own test runs at once, and the test processes each
+# may start (pytest-xdist's `-n auto` reads it). Cautious: this machine once failed under load.
 TEST_RUNS_FLAG, TEST_RUNS_RANGE, TEST_RUNS = "test_runs_at_once", (1, 4), 1
 TEST_WORKERS_FLAG, TEST_WORKERS_RANGE, TEST_WORKERS = "test_workers", (1, 16), 2
 
@@ -1366,9 +1366,9 @@ def related_said(text: str) -> str:
 
 
 def load_of(session: Session) -> tuple[int, int]:
-    """KOLONİ's test runs at once, and the test processes each may start, as Settings › The app
-    has them; a value out of its range is held to it, one that is no whole number is the
-    default."""
+    """KOLONİ's test runs at once, and the test processes each may start, as Settings › When the
+    work is done has them; a value out of its range is held to it, one that is no whole number is
+    the default."""
 
     def read(name: str, low_high: tuple[int, int], default: int) -> int:
         value = session.scalar(select(Flag.value).where(Flag.name == name))

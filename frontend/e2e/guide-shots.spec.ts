@@ -208,10 +208,11 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
-    // (At When you’re asked - The app’s since 0.1.11: its sentence, Full auto's judge (0.1.9) and its box for your
-    // words (§8), when you're away; disposable deletes under More.)
+    // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
+    // beside it, and its box for your words (§8), when you're away; disposable deletes under More.)
     const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
+    await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
     await picture(page, 'settings-project')
@@ -900,7 +901,7 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // The app › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
+    // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
     // rounds, Then a stronger model (Check by kind of work is under its More, below; Named by the Orchestrator is the
     // Project page's since 0.1.11).
     const settings = await appSettings(page, 'When the work is done')
@@ -908,24 +909,29 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(settings.getByLabel('Fix rounds')).toBeVisible()
     await picture(page, 'settings-checks')
     await page.getByRole('button', { name: 'Close settings' }).click()
-    // The app › Agents: KOLONİ's test runs at once, the test processes each may use, and Show experimental features and the
-    // Judge model (0.1.9) under Save (read once shown) - the fake model the Fast tier's first, as on a machine set up.
+    // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
+    // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
+    // model and New preferences from your words under How agents work's More; KOLONİ's test runs at once and the test
+    // processes each may use under When the work is done's More - the picture.
     await withFastJudge(page, async () => {
-      const app = await appSettings(page, 'Agents')
-      const experimental = app.getByRole('checkbox', { name: /Show experimental features/ })
-      await expect(experimental).toBeEnabled()
-      const judge = app.getByLabel('Judge model')
+      const sections = page.getByRole('navigation', { name: 'Settings sections' })
+      const asked = await appSettings(page, 'When you’re asked')
+      const judge = asked.getByLabel('Judge model', { exact: true })
       await expect(judge).toHaveValue('')
       await expect(judge.locator('option').first()).toHaveText('Fast tier’s first (now: fake-qwen)')
-      // (Under More limits since 0.1.10.)
-      await app.getByText(/^More limits/).click()
-      await judge.scrollIntoViewIfNeeded()
-      await expect(app.getByText('KOLONİ’s test runs at once')).toBeInViewport()
-      await expect(app.getByText('Test processes per run')).toBeInViewport()
-      await expect(experimental).toBeInViewport()
-      // (0.1.11: below the Judge model.)
-      await expect(app.getByLabel('Advisor model')).toBeInViewport()
-      await expect(app.getByLabel('New preferences from your words')).toBeInViewport()
+      await sections.getByRole('button', { name: 'How agents work', exact: true }).click()
+      const agents = page.getByRole('form', { name: 'How agents work' })
+      await agents.getByRole('button', { name: /^More ·/ }).click()
+      await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
+      await expect(agents.getByLabel('Advisor model')).toBeVisible()
+      await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
+      await sections.getByRole('button', { name: 'When the work is done', exact: true }).click()
+      const checks = page.getByRole('form', { name: 'When the work is done' })
+      await checks.getByRole('button', { name: /^More ·/ }).click()
+      const runs = checks.getByLabel('KOLONİ’s test runs at once')
+      await runs.scrollIntoViewIfNeeded()
+      await expect(runs).toBeInViewport()
+      await expect(checks.getByLabel('Test processes per run')).toBeInViewport()
       await picture(page, 'settings-app-test-runs')
     })
   })

@@ -63,7 +63,7 @@ SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
 # 0.1.8 (the user, 24 Nov): agy - and since 0.1.10 Native - are offered only with Show
-# experimental features on (Settings › The app › Agents; a Flag of this name, which the Models
+# experimental features on (Settings › How agents work; a Flag of this name, which the Models
 # page reads). A provider already set so runs as before, tagged Experimental; nothing here
 # refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
 # switch off, N6): the switch is what the page offers. shortcut: refuse a new one there (422)

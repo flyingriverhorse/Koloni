@@ -1185,7 +1185,7 @@ export function App() {
       {
         kind: 'Page',
         name: 'Settings',
-        // (At its first section, as ⚙ opens it - The app's How agents work: over the Project page too, and never a
+        // (At its first section, as ⚙ opens it - How agents work: over the Project page too, and never a
         // place asked before.)
         go: () => useApp.getState().askSettings('agents'),
       },

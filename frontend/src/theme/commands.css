@@ -6010,41 +6010,14 @@ fieldset.choice > label .choice-note,
   font-weight: var(--weight-title);
 }
 
-/* What the levels' order means, in one line beside the title. */
+/* What Settings is, in one line beside the title. */
 .settings-order {
   flex: 1;
   padding-bottom: 12px;
   font-size: var(--text-note);
 }
 
-/* The levels on the left, in their order (sample A); the one shown has its sections under it. */
-.settings-level {
-  display: block;
-  width: 100%;
-  padding: 6px 10px 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text);
-  font: var(--weight-title) var(--text-heading) var(--sans);
-  text-align: left;
-  cursor: pointer;
-}
-
-.settings-level:hover {
-  background: var(--hover);
-}
-
-.settings-level[aria-current='true'] {
-  color: var(--accent);
-}
-
-.settings-level-note {
-  padding: 0 10px 4px;
-  font-size: var(--text-meta);
-}
-
-/* This chat (sample C's sheet, and This chat in Settings): its own settings, then what it takes from above. */
+/* This chat's own settings (sample C's sheet, under ⚙ beside the message box). */
 .chat-sheet {
   display: flex;
   flex-direction: column;
@@ -6060,37 +6033,13 @@ fieldset.choice > label .choice-note,
   grid-template-columns: 120px minmax(0, 1fr);
 }
 
-.chat-sheet-from dl {
-  margin: 4px 0;
-  font-size: var(--text-note);
-}
-
-.chat-sheet-from dl > div {
-  display: flex;
-  gap: 10px;
-}
-
-.chat-sheet-from dt {
-  flex: none;
-  width: 150px;
-  color: var(--muted);
-}
-
-.chat-sheet-from dd {
-  margin: 0;
-}
-
-/* The app › Voice: the panel More had, as a section. */
+/* Settings › Voice: the panel More had, as a section. */
 .voice-settings .voice-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 560px;
   margin-top: 10px;
-}
-
-.settings-levels .agents-row {
-  margin-left: 12px;
 }
 
 .settings-panel:not([hidden]) {
@@ -6274,7 +6223,7 @@ fieldset.choice > label .choice-note,
   }
 }
 
-/* Your data, in Settings › The app: its parts one under another, each button as wide as its words. */
+/* Settings › Your data: its parts one under another, each button as wide as its words. */
 .settings-app .backup {
   display: flex;
   flex-direction: column;
@@ -6343,7 +6292,7 @@ fieldset.choice > label .choice-note,
   padding: 12px 0 0;
 }
 
-/* Below Settings' levels: the open chat's project's own page. */
+/* Below Settings' sections: the open chat's project's own page. */
 .settings-page-link {
   margin: 0;
   padding: 14px 10px 0;

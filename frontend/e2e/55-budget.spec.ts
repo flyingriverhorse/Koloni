@@ -57,7 +57,7 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   const section = page.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })
   await expect(section.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
   await expect(section.getByText(/USD/)).toBeVisible()
-  // Read here, set in Settings › The app › Limits and money.
+  // Read here, set in Settings › Limits and money.
   await section.getByRole('button', { name: 'Change in Settings →' }).click()
   await expect(settings.getByLabel('Monthly budget')).toBeVisible()
   await rail(page, 'Usage').click()

@@ -39,8 +39,8 @@ export const WAITS = { detach: 60, copy: 120 }
 const minutes = (seconds: number) =>
   seconds === 60 ? '1 minute' : seconds % 60 ? `${seconds} seconds` : `${seconds / 60} minutes`
 
-/** Settings › After a change: what it does now, with the open chat's project's test commands - live as the choice
- *  and Fix rounds change. */
+/** Settings › When the work is done › After a change: what it does now, with the open chat's project's test
+ *  commands - live as the choice and Fix rounds change. */
 export function afterChangeSaid(
   project: Testing & Pick<AppSettings, 'review_lines' | 'review_files'>,
   after: AppSettings['after_change'],

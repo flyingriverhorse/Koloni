@@ -7,9 +7,10 @@ import { Row } from './part'
 const JUDGE_WHY =
   'For every project: the model Full auto’s judge asks whether a command looks risky - and, with its box for your words, whether a line of yours names a harmful-looking one. It is sent your words and the command, with the secrets KOLONİ knows masked, and answers with no tools - one request for each such command, on your plan or your bill; Usage shows it under that model.'
 
-/** §8: said where the model asked now was measured (and is the one chosen, or none is): its words check is live. */
+/** §8: said where the model asked now was measured (and is the one chosen, or none is): its words check is live -
+ *  one box for every project since 0.1.11. */
 export const MEASURED =
-  'Projects whose ‘Check what I said first’ box is ticked will let a line of yours run commands without a card.'
+  'With its box for your words ticked (above), a line of yours lets a command run without a card, in every project.'
 
 /** A choice's value in the list: its provider and its model. */
 const keyOf = (provider: string, model: string) => `${provider}\n${model}`
@@ -36,9 +37,9 @@ function JudgeNotes({ judge, stale }: { judge: JudgeOut; stale: boolean }) {
   )
 }
 
-/** Settings › The app › Agents (0.1.9): whom KOLONİ's judges ask, in every project - the Fast tier's first unless one
- *  is chosen; kept as it is changed. A choice that cannot be asked now stays chosen, and is said so. The judge as
- *  read (undefined until it is), and its row. */
+/** Settings › When you’re asked, beside Full auto’s judge (0.1.11; The app's Agents from 0.1.9): whom KOLONİ's judges
+ *  ask, in every project - the Fast tier's first unless one is chosen; kept as it is changed. A choice that cannot be
+ *  asked now stays chosen, and is said so. The judge as read (undefined until it is), and its row. */
 export function useJudgeModel() {
   const [judge, setJudge] = useState<JudgeOut | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)

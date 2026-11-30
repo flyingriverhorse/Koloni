@@ -18,7 +18,7 @@ async function geminiTab(page: Page) {
     route.fulfill({ status: 200, contentType: 'audio/wav', body: Buffer.from('RIFF') }),
   )
   await openFreshConversation(page)
-  // (Voice is The app's, in Settings: this browser's.)
+  // (Voice is a section of Settings: this browser's.)
   const panel = await voiceSettings(page)
   await panel.getByRole('tab', { name: 'Gemini' }).click()
   return panel

@@ -19,7 +19,7 @@ test('in a new conversation the Lead hands code to a Coder; switched to doing it
   // Files are written without asking: neither the Coder nor its change waits for a decision.
   await level(page, 'auto_edit')
 
-  // (Every chat follows it: Settings › The app › How agents work - 0.1.11.)
+  // (Every chat follows it: Settings › How agents work - 0.1.11.)
   const settings = await appSettings(page, 'How agents work')
   await expect(settings.getByLabel('Who changes the files')).toHaveValue('delegates')
   await page.getByRole('button', { name: 'Close settings' }).click()

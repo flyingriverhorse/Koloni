@@ -17,14 +17,16 @@ import { changes } from './sections/usual'
 
 /**
  * Where a link or Ctrl+K may open the Project page, and the group each brings into sight (null: the top). Named, where
- * they can be, as the places were in Settings' This project level before 0.1.11, so that a link to one lands where it is
- * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here.
+ * they can be, as the places were in Settings' This project before 0.1.11, so that a link to one lands where it is
+ * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here,
+ * `project-limits` the Limits group (Continue's steps), which the step limit's note in Settings links to.
  */
 const PLACES = {
   project: null,
   'run-on': 'project-commands',
   'new-chats': 'project-new-chats',
   'memory-links': 'project-memory',
+  'project-limits': 'project-limits',
   rules: 'project-rules',
 } as const satisfies Record<string, string | null>
 
@@ -32,12 +34,13 @@ const PLACES = {
 export type PagePlace = keyof typeof PLACES
 export const isPagePlace = (place: string): place is PagePlace => Object.hasOwn(PLACES, place)
 
-/** Ctrl+K's: the page - also by This folder, its name in Settings' This project level before - and what moved onto it, by
- *  its name before. */
+/** Ctrl+K's: the page - also by This folder, its name in Settings' This project before - and what moved onto it, by
+ *  its name before (Continue's steps by their own). */
 export const PAGE_PLACES: { place: PagePlace; name: string; also?: string[] }[] = [
   { place: 'project', name: 'Project', also: ['This folder'] },
   { place: 'run-on', name: 'Project › Commands and secrets' },
   { place: 'new-chats', name: 'Project › New chats start with' },
+  { place: 'project-limits', name: 'Project › Limits', also: ['Continue gives this many more steps'] },
   { place: 'rules', name: 'Project › Runs without asking' },
 ]
 
@@ -56,7 +59,7 @@ interface Props {
   chat?: { id: string; title: string }
   /** A place asked for, each time with a new count. */
   asked?: { place: PagePlace; n: number }
-  /** Kept, but Settings shown (Settings keeps the page as it keeps its levels: what is typed stays). */
+  /** Kept, but Settings shown (Settings keeps the page as it keeps its sections: what is typed stays). */
   hidden?: boolean
   onClose: () => void
 }
@@ -65,7 +68,7 @@ interface Props {
  * The Project page (0.1.11, "Settings in one place" slice 1): what truly belongs to one project, in one column, in the
  * frame Settings opens in - where its commands run and the secrets they see, its map, tests and git, what a new chat
  * of it starts with, whose memory recall also looks in, the steps Continue gives, what runs without asking, its
- * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project level.
+ * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project.
  */
 export function ProjectPage({
   project,

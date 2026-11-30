@@ -5,7 +5,7 @@ read - its code scanned and kept as text in the project, its guide written, Lear
 with the next code files. Nothing is written into the folder. Only the user adds one, on the
 Knowledge page; a path that is no folder, a link, a place KOLONİ never opens, the home's settings
 or the project itself is refused. The most files and MB a repository or a folder may hold are the
-user's to set, app-wide (Settings › The app)."""
+user's to set, app-wide (Settings › Memory and web)."""
 
 import os
 import subprocess

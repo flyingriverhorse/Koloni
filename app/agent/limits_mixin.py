@@ -152,7 +152,7 @@ LEAD_STEPS_PER_RECIPE_STEP = 4
 # the recipe's steps once more - for this many rounds at most: past them a loop the user keeps
 # sending back stops at the limit, not runs on unbounded.
 ASKED_ROUNDS_PAID = 3
-# B-398: Settings › The app's "Steps an agent may take" (the `flags` row STEPS_FLAG); without one,
+# B-398: Settings › Limits and money's "Steps an agent may take" (the `flags` row STEPS_FLAG); or
 # `config.max_steps`. Held to MOST_STEPS_RANGE.
 STEPS_FLAG = "max_steps"
 MOST_STEPS_RANGE = (5, 200)
@@ -821,7 +821,7 @@ class LimitsMixin:
         return GIVEN_UNDONE if key in self._budgeted else LEFT_UNDONE
 
     def _app_steps(self: "AgentRunner") -> int:
-        """The app's step limit, as Settings › The app has it (`app_steps`)."""
+        """The app's step limit, as Settings › Limits and money has it (`app_steps`)."""
         with self._factory() as session:
             return app_steps(session, self.settings.max_steps)
 

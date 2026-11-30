@@ -17,12 +17,17 @@ const LEAD: Record<AppSettings['lead_work'], string> = {
   decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
   itself: 'The Orchestrator changes the files itself.',
 }
-/** The app › How agents work (0.1.11). (What a new chat starts with is the Project page's.) */
-export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'>) {
+/** Settings › How agents work (0.1.11). (What a new chat starts with is the Project page's.) `answer_in`: the language
+ *  agents write in, '' Auto - left out until read. */
+export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'> & { answer_in?: string }) {
+  const language =
+    now.answer_in === undefined
+      ? ''
+      : ` Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
   const scout = now.suggest_tasks
     ? `After each turn the Scout suggests follow-up tasks, from the ${now.suggest_tier} tier.`
     : 'No follow-up tasks are suggested.'
-  return `${LEAD[now.lead_work] ?? ''} ${scout}`
+  return `${LEAD[now.lead_work] ?? ''}${language} ${scout}`
 }
 
 const SPAWN: Record<AppSettings['spawn_approval'], string> = {
@@ -45,26 +50,19 @@ export function askedMore(now: Folded): string[] {
   ].filter((one): one is string => typeof one === 'string')
 }
 
-/** The app › When you’re asked (0.1.11). */
+type Judged = AppNow<'full_auto_judge' | 'judge_risky' | 'judge_words'> & {
+  /** The Judge model as read (`/api/judge`): no model to ask (`now` null), or the one asked. Left out until read. */
+  judge?: JudgeOut
+}
+
+/** Settings › When you’re asked (0.1.11). */
 export function askedSaid(
-  now: AppNow<'full_auto_judge' | 'judge_risky' | 'judge_words' | 'when_away' | 'away_minutes' | 'spawn_approval'> & {
-    /** No model can be asked for the judge now (`/api/judge`'s `now` null). */
-    no_judge?: boolean
-    /** What of More is not its default (`askedMore`). */
-    folded?: string[]
-  },
+  now: Judged &
+    AppNow<'when_away' | 'away_minutes' | 'spawn_approval'> & {
+      /** What of More is not its default (`askedMore`). */
+      folded?: string[]
+    },
 ) {
-  const judge = !now.full_auto_judge
-    ? 'At Full auto no judge looks at commands: what the list does not stop runs.'
-    : now.no_judge
-      ? 'At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card.'
-      : now.judge_risky === 'ask'
-        ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
-        : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it asks you.'
-  const words =
-    now.full_auto_judge && !now.no_judge && now.judge_words
-      ? ' It also lets a delete or a push run when a line you saved names it.'
-      : ''
   const away =
     now.when_away !== 'lead'
       ? 'Every card waits for you, while you’re away too.'
@@ -72,7 +70,30 @@ export function askedSaid(
         ? 'The Orchestrator answers what it safely can of a card at once.'
         : `When a card has waited ${times(now.away_minutes, 'minute')} - at once while you’re away - the Orchestrator answers what it safely can.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
-  return `${judge}${words} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
+  return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
+}
+
+/** When you’re asked's judge: what it does with a command, its box for your words, and whom it asks. */
+function judgeSaid(now: Judged) {
+  const none = now.judge?.now === null
+  const judge = !now.full_auto_judge
+    ? 'At Full auto no judge looks at commands: what the list does not stop runs.'
+    : none
+      ? 'At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card.'
+      : now.judge_risky === 'ask'
+        ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
+        : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it asks you.'
+  const words =
+    now.full_auto_judge && !none && now.judge_words
+      ? ' It also lets a delete or a push run when a line you saved names it.'
+      : ''
+  return `${judge}${words}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
+}
+
+/** Whom the judges ask: the model chosen, or the Fast tier's first. */
+function judgeAsks(judge: JudgeOut) {
+  const own = judge.now && judge.provider_id === judge.now.provider_id && judge.model_id === judge.now.model_id
+  return `KOLONİ’s judges ask ${judge.now?.model_id}${own ? '' : ', the Fast tier’s first'}.`
 }
 
 const AFTER: Record<AppSettings['after_change'], string> = {
@@ -81,7 +102,7 @@ const AFTER: Record<AppSettings['after_change'], string> = {
   nothing: 'Nothing is tested or reviewed after a change.',
 }
 
-/** The app › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
+/** Settings › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
 export function doneSaid(
   now: AppNow<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null },
 ) {
@@ -95,7 +116,7 @@ export function doneSaid(
 
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
 
-/** The app › Limits and money (This project's before 0.1.11). */
+/** Settings › Limits and money (This project's before 0.1.11). */
 export function moneySaid(
   now: { monthly_budget?: number | null; turn_token_limit?: number | null },
   spend: Budget | null,
@@ -118,7 +139,7 @@ export function moneySaid(
   return `${month}${spent} ${job}`
 }
 
-/** The app › Memory and web (This project's before 0.1.11). (Where recall also looks is the Project page's since 0.1.11.) */
+/** Settings › Memory and web (This project's before 0.1.11). (Where recall also looks is the Project page's since 0.1.11.) */
 export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_order'>) {
   const notes = now.auto_notes
     ? 'After each message’s work a fast model notes what it found.'
@@ -128,7 +149,7 @@ export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_ord
   return `${notes} A web search asks ${search}.`
 }
 
-/** The app › Notifications (This project's before 0.1.11). */
+/** Settings › Notifications (This project's before 0.1.11). */
 export function notifySaid(now: AppNow<'notify_desktop' | 'day_note_at'>, available: boolean) {
   const desktop = !available
     ? `A desktop notification is not available on this system${now.notify_desktop ? ', though it is on here' : ''}.`
@@ -156,42 +177,14 @@ export function folderSaid(koloni: Project['koloni'] | undefined) {
   return settings + rules
 }
 
-/** The app › Agents: each clause once its value is read. */
-export function appSaid({
-  language,
-  compactAt,
-  judge,
-  experimental,
-}: {
-  language: string | undefined
-  compactAt: number | null | undefined
-  judge: JudgeOut | undefined
-  experimental: boolean | undefined
-}) {
-  const own = judge?.now && judge.provider_id === judge.now.provider_id && judge.model_id === judge.now.model_id
-  return [
-    language !== undefined &&
-      `Agents answer in ${language ? language : 'the language you write in'}, in every project.`,
-    compactAt != null && `An agent’s context is summarised past ${compactAt}% of its model’s window.`,
-    judge &&
-      (judge.now
-        ? `KOLONİ’s judges ask ${judge.now.model_id}${own ? '' : ', the Fast tier’s first'}.`
-        : 'No model can be asked for KOLONİ’s judges now: each command they would look at waits for you.'),
-    experimental !== undefined &&
-      `Experimental features are ${experimental ? 'offered' : 'not offered'} on the Models page.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-}
-
-/** The app › Voice: this browser’s. */
+/** Settings › Voice: this browser’s. */
 export function voiceSaid(now: Pick<VoiceSettings, 'autoRead' | 'mode' | 'language' | 'voice'>, gemini: boolean) {
   const reads = now.mode === 'summary' ? 'a short summary when the work ends' : 'the whole answer as it is written'
   const voice = gemini ? 'Gemini’s voice' : now.voice ? 'the voice you chose' : 'the browser’s own voice'
   return `Auto-read is ${now.autoRead ? 'on' : 'off'}; it reads ${reads}. Dictation listens for ${now.language}; reading aloud is ${voice}. Kept in this browser.`
 }
 
-/** The app › Your data: what KOLONİ's data takes on this machine, once counted, and the places no agent opens. */
+/** Settings › Your data: what KOLONİ's data takes on this machine, once counted, and the places no agent opens. */
 export function dataSaid(storage: Storage | null, never: number | null) {
   const sizes = storage ? [storage.db_mb, storage.backups_mb, storage.copies_mb, storage.logs_mb] : []
   const counted = sizes.every(size => size !== null)

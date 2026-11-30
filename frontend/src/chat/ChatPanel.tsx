@@ -658,7 +658,7 @@ export function ChatPanel() {
         checks={checksOf(conv, project, appSettings)}
         location={location}
         // This chat's own settings; what it takes from the app is in Settings (0.1.11).
-        sheet={conv && <ChatSheet sheet />}
+        sheet={conv && <ChatSheet />}
         compare={compareOf(providers, first, topicOf, () => setInto(null))}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.

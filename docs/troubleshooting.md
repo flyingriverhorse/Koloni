@@ -143,8 +143,8 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   under it to send it now, as your newest message.
 
 **"Stopped at its step limit."**
-: An agent used all its steps for this job. A sub-agent's limit is Settings › The app ›
-  Agents › More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
+: An agent used all its steps for this job. A sub-agent's limit is Settings › Limits and money ›
+  More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
   you set one on the **Lead** role. Send a message to go on, or split big work into smaller
   messages. See [Step limits](agents/step-limits.md).
 
@@ -191,7 +191,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 **"Over this month's budget. Send it anyway?"**
 : KOLONİ's monthly budget is used up (in every project and chat). Press **Go on anyway** to send it, or **Cancel**. A
   provider's own limit shows the same way, starting "Over {provider}'s limit of …". Change the budget
-  under Settings › The app › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
+  under Settings › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
 
 ## Commands and Docker
 

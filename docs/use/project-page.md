@@ -4,8 +4,9 @@ The **Project page** holds what truly belongs to one project: where its commands
 its project map, tests and git, what a new chat in it starts with, whose memory recall also looks in, what runs
 without asking, its folder's rules, and **Delete project**. Everything else is in [Settings](../settings.md).
 
-The page is new in 0.1.11. Before, these were in Settings › This project (the section **This folder**, and rows in
-How agents work, When you're asked, When the work is done and Memory and web). Each setting keeps its value: only the
+The page is new in 0.1.11. Before, these were in Settings' level This project (the section **This folder**, and rows
+in How agents work, When you're asked, When the work is done, Limits and money and Memory and web); Settings has no
+levels now: it is one list, the same in every project. Each setting keeps its value: only the
 place where it is shown changed.
 
 ## Opening it
@@ -48,7 +49,7 @@ agent instructions found below this folder (CLI agents load those by themselves)
 | **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 
 How long a command may take, whether secret files are hidden from commands and the planted test key stay in
-Settings › The app › [When you're asked › More](../settings.md#commands-and-secrets).
+Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 
 ## Tests and git
 
@@ -59,7 +60,7 @@ Settings › The app › [When you're asked › More](../settings.md#commands-an
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). |
 | **How a team's finished branch reaches yours** | **Merge here** or **Open a pull request**. If you have not chosen, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push this project's finished `koloni/` branches to GitHub and open one with gh; it never merges it. Where it cannot be one now, it is greyed out and says why. The card of a finished branch keeps its choice here too. |
 
-What KOLONİ checks after a change stays in Settings › The app ›
+What KOLONİ checks after a change stays in Settings ›
 [When the work is done](../settings.md#when-the-work-is-done).
 
 ## New chats here start with
@@ -93,7 +94,7 @@ See [Permission levels](permissions.md) for what a rule can and cannot cover.
 
 | Setting | What it does |
 |---|---|
-| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › The app. Before 0.1.11 it was in Settings › This project › Limits and money. |
+| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › Limits and money › More limits - the row's note is a link there, and its note there links back here. Before 0.1.11 this row was in Settings › This project › Limits and money. Ctrl+K finds the group as **Project › Limits**. |
 
 ## This folder's rules
 

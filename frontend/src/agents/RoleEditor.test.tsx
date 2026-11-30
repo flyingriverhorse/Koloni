@@ -900,7 +900,7 @@ test('a role shows its model’s window as found and where from, takes one set b
   expect(compaction).toHaveBeenCalledWith('/compaction')
   compaction.mockRestore()
   expect(
-    screen.getByText(/Past the % in Settings › The app \(“Summarise a long context at \(%\)”\)/),
+    screen.getByText(/Past the % in Settings › How agents work › More \(“Summarise a long context at \(%\)”\)/),
   ).toBeInTheDocument()
   expect(screen.getByText('Set by hand').closest('details')).not.toHaveAttribute('open')
   expect(field()).toHaveAttribute('placeholder', '80128')
@@ -952,7 +952,7 @@ test('89g: a role may also run inside a Claude Code Lead - off until ticked, and
   // It depends on the agent that opens it running in Claude Code or Copilot, not on the role's own provider.
   expect(
     screen.getByText(
-      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › The app › Agents.',
+      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › How agents work, under More.',
     ),
   ).toBeInTheDocument()
   expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toBeInTheDocument()

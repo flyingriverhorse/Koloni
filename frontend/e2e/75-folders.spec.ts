@@ -6,10 +6,10 @@ test.use({ viewport: { width: 1440, height: 900 } })
 // (Slice 86b: the folders of every project and of this project went into each chat's own, "Also in this chat" in the
 // folder button's panel.)
 for (const theme of ['light', 'dark'] as const) {
-  test(`The app › Your data says the places never opened, with why (${theme})`, async ({ page }) => {
+  test(`Settings › Your data says the places never opened, with why (${theme})`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    // (The same in every project: The app's.)
+    // (The same in every project: Settings'.)
     const settings = await appSettings(page, 'Your data')
 
     // The places never opened are shown with why.

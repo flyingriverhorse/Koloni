@@ -84,14 +84,13 @@ test('one is changed in the same form, and deleted; what the server refuses is s
   expect(deleteOwnCommand).toHaveBeenCalledWith('tidy')
 })
 
-test('The app’s How agents work lists it under More, with no Save of the section’s for it (0.1.11)', async () => {
+test('How agents work lists it under More, with no Save of the section’s for it (0.1.11)', async () => {
   useSettings.setState({ settings: appSettings })
   useApp.setState({ ownCommands: [command('a'), command('b')] })
   render(
     <AppSections
       section="agents"
       onSection={vi.fn()}
-      levels={sections => <nav>{sections}</nav>}
       project={{ id: 'p', tests_found: {}, test_commands: {} } as unknown as Project}
       desktopAvailable
     >

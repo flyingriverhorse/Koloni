@@ -357,7 +357,7 @@ be on a line of its own:
 
 ## Disposable deletes
 
-Some deletes KOLONİ can check by itself. Where you allow them - Settings › The app › When you're
+Some deletes KOLONİ can check by itself. Where you allow them - Settings › When you're
 asked › **More** › **Agents may delete what is disposable without asking**, or **Allow such deletes in every
 project** on the card of one (0.1.11: one switch for every project) - they run without a card at **Auto-edit files** and **Full auto**, in
 a chat you started, and the command's row says "Ran without asking · disposable: …":
@@ -433,7 +433,7 @@ commands in a temporary copy that holds the agents' work, as KOLONİ's checks ru
 Orchestrator named waits on its card below Full auto, and so does one that would run a program an
 agent wrote, as any command there would.
 
-Whether opening a sub-agent asks first is set, for every chat, under Settings › The app › When you're asked ›
+Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card at Ask before changes when
 the sub-agent can change things), **Always ask** or **Never ask**.
 
@@ -441,7 +441,7 @@ the sub-agent can change things), **Always ask** or **Never ask**.
 
 At **Full auto** a command the list above does not stop runs without asking. **Full auto's judge** puts a
 small model before those: such a command is first sent to it once, and it says **fine** or **risky**. It
-is the app's switch, the same in every project (0.1.11) - Settings › The app › When you're asked › **Full auto's
+is the app's switch, the same in every project (0.1.11) - Settings › When you're asked › **Full auto's
 judge** ("A small model looks at each command the list does not stop."), and the same switch in the level menu,
 under the levels, whose line says "On or off, in every project."
 It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under it,
@@ -633,10 +633,11 @@ as they always did.
 not step aside (since 0.1.10; as Claude Code's auto mode, it fails closed): each command it would look at
 waits for you on a card, "KOLONİ's judge: it could not be asked: no judge model answered - …", and the chat
 says once in the turn `Full auto's judge could not be asked this turn: no judge model answered - choose a
-Judge model in Settings › The app › Agents, or give a model the Fast tier. Each command it would look at
-asks you.` To have Full auto as it was before the judge, turn the judge's switch off for the project.
+Judge model in Settings › When you’re asked, or give a model the Fast tier. Each command it would look at
+asks you.` To have Full auto as it was before the judge, turn the judge's switch off (Settings › When you're asked,
+for every project).
 
-**Which model:** Settings › The app › Agents › **Judge model** - **Fast tier's first (now: …)** unless you
+**Which model:** Settings › When you're asked › **Judge model**, under the judge's rows - **Fast tier's first (now: …)** unless you
 choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of its
 own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be
 asked now (its provider gone, closed to agents or down) stays chosen and the list says so; the Fast tier's
@@ -808,7 +809,7 @@ See [Known limits](../reference/known-limits.md#commands) for the rest.
 ## Check what I said first
 
 Since 0.1.9 this is a question of [Full auto's judge](#full-autos-judge), under its switch: in Settings ›
-The app › When you're asked, below **Full auto's judge**, the box **It also lets a delete or a push
+When you're asked, below **Full auto's judge**, the box **It also lets a delete or a push
 run when a line you saved names it**. Its own row and its switch in the level menu are gone; there the
 judge's line says, where the box is on, "…; a harmful-looking one runs without a card only where a line of
 yours names it". It works only:
@@ -825,7 +826,7 @@ yours names it". It works only:
   it was measured: on its own service (not a model server of yours, nor with your own Claude Code setup
   or a variable such as `ANTHROPIC_BASE_URL` pointing it elsewhere), run as a session or natively, and
   as the Judge model you chose - or, none chosen, the Fast tier's first; never one asked because your
-  choice could not be. Settings › The app › Agents would say so under the Judge model. Another model is measured
+  choice could not be. Settings › When you're asked would say so under the Judge model. Another model is measured
   with `scripts/measure_judge.py` (see its first lines; one request a case);
 - or in a project where you had turned Check what I said first on before 0.1.9: its box comes ticked and
   works as it did, and you may untick it and tick it again.

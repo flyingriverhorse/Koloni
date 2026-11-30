@@ -295,7 +295,7 @@ its Take in card was already waiting for you. A card under
 **Ready to take in** offers **Take in** or **Discard**; nothing of it reaches your folder before that,
 at Full auto too. An agent told to go on gets that copy back. A copy with no changes is removed. A
 team's recipe and a job while you're away keep their copy on a Stop as well. Every copy kept for your
-word, in any chat, is listed in Settings › The app › [Your data](../settings.md#your-data), with what it
+word, in any chat, is listed in Settings › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 
 The git button in the top bar ("⑂ main · 4 changed") opens the
@@ -335,6 +335,6 @@ no issues are listed. The project folder must be a git repository. Listing issue
 
 ## Committing
 
-With **Save each sub-agent's work as a git commit** on (Settings › The app › When the work is done), the card offers a
+With **Save each sub-agent's work as a git commit** on (Settings › When the work is done), the card offers a
 commit once the changes are in: one commit per piece of work, only where the folder is the top of a git
 repository. It is always your click, and nothing is pushed.

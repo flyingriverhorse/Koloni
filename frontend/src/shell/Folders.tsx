@@ -38,7 +38,7 @@ interface Props {
 export const GIVEN =
   'Codex, agy and Copilot are given no folder to Read: a folder Codex or Copilot is given, its own tools may write in, and agy is given none outside the project.'
 
-/** Settings › The app › Your data: the places no agent opens, in every project. */
+/** Settings › Your data: the places no agent opens, in every project. */
 export function FoldersSection({ shared, sharedError }: Props) {
   return (
     <>
