@@ -35,9 +35,9 @@ test('Delete project: counted, exported first if wished, deleted once its name i
     expect(tries).toBeLessThan(3)
   }
 
-  // (At the foot of the open chat's Project page, below its form.)
+  // (At the foot of the open chat's Project page, below its form, in its window over the chat.)
   await projectPage(page)
-  await expect(page.getByRole('region', { name: `Project · ${name}` })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: `Project · ${name}` })).toBeVisible()
   const strip = page.getByRole('region', { name: 'Delete project' })
   await expect(strip).toContainText('Its folder on disk is not touched')
   await strip.getByRole('button', { name: 'Delete project…' }).click()
@@ -55,14 +55,13 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   const missing: string[] = []
   page.on('response', r => void (r.status() === 404 && missing.push(r.url())))
   await remove.click()
-  // (Another chat opens, maybe of another project: Settings shows it, and this one has no page now.)
-  await expect(page.getByRole('region', { name: `Project · ${name}` })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible()
+  // (Another chat opens, maybe of another project: the window closes with its project, the chat under it.)
+  await expect(page.getByRole('dialog', { name: `Project · ${name}` })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toHaveCount(0)
   const projects: { id: string }[] = await (await page.request.get('/api/projects')).json()
   expect(projects.map(p => p.id)).not.toContain(pid)
   expect((await page.request.get(`/api/conversations/${cid}`)).status()).toBe(404)
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
   // ...nor a way to one: the Chats page has no folder of it, where the e2e's project still has its Project page.
   await rail(page, 'Chats').click()

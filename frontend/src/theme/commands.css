@@ -571,6 +571,69 @@ fieldset.choice > label .choice-note,
   opacity: 0.6;
 }
 
+/* The Project page › Memory, "Also look in the memory of": a row each - its tick, its name, its folder small and cut in
+   the middle; past 8, the list scrolls in a box of its own. */
+.memory-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.memory-links-many {
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.memory-link {
+  align-items: baseline;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.memory-link input {
+  align-self: center;
+  margin-top: 0;
+}
+
+.memory-link-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-link-path {
+  flex: 1 1 0;
+  font-size: var(--text-mono);
+  color: var(--muted);
+}
+
+/* A path cut in its middle (MiddleCut): its start shrinks with an ellipsis, its last part stays. */
+.middle-cut {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.middle-cut-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.middle-cut-tail {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A fold (<details className="more">): in the note's own size and colour. Only the words that
    open it stand out. */
 .more > summary {
@@ -3661,6 +3724,23 @@ fieldset.choice > label .choice-note,
   overflow-wrap: anywhere;
 }
 
+/* Talk (0.1.11): what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
+.channel-said {
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.channel-said-folded {
+  max-height: calc(12 * 1.5em);
+  overflow: hidden;
+}
+
+.channel-more {
+  align-self: flex-start;
+  font-size: var(--text-note);
+}
+
 .asked-by {
   margin-top: 4px;
   font-size: var(--text-meta);
@@ -4245,6 +4325,67 @@ fieldset.choice > label .choice-note,
   padding: 2px 0 2px 10px;
   color: var(--muted);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* KOLONİ's record under a sub-agent's report (ledger.py `did`), in the chat and Talk: a quiet label, its counts on one
+   wrapping row, and under them the files it wrote and its test command. */
+.did {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-size: var(--text-note);
+  line-height: 1.45;
+}
+
+/* (Under a folded report in a turn: in line with its row's caret.) */
+.chat .turn .msg-from > .did {
+  padding-left: 11px;
+}
+
+.did-label {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.did-parts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+}
+
+/* (After a part, not before the next: a row that wraps ends on its dot, the next starts with its words.) */
+.did-parts > li:not(.did-detail):has(+ li:not(.did-detail))::after {
+  content: '·' / '';
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+.did-ok {
+  color: var(--ok);
+}
+
+.did-bad {
+  color: var(--del);
+}
+
+.did-detail {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.did-detail .mono {
+  font-size: var(--text-mono);
+  color: var(--text-soft);
+}
+
+.did-command {
   overflow-wrap: anywhere;
 }
 
@@ -6005,8 +6146,8 @@ fieldset.choice > label .choice-note,
   min-height: 0;
 }
 
-/* (Settings and the Project page are kept side by side, one of them hidden.) */
-.settings-page[hidden] {
+/* Kept, not shown: the Project page's window while Settings is shown in its place. */
+.modal-back[hidden] {
   display: none;
 }
 
@@ -6028,22 +6169,6 @@ fieldset.choice > label .choice-note,
   flex: 1;
   padding-bottom: 12px;
   font-size: var(--text-note);
-}
-
-/* This chat's own settings (sample C's sheet, under ⚙ beside the message box). */
-.chat-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  white-space: normal;
-}
-
-.chat-sheet-panel {
-  width: 460px;
-}
-
-.chat-sheet-panel .set-row {
-  grid-template-columns: 120px minmax(0, 1fr);
 }
 
 /* Settings › Voice: the panel More had, as a section. */
@@ -6268,7 +6393,7 @@ fieldset.choice > label .choice-note,
   max-width: 320px;
 }
 
-/* The Project page (0.1.11): in Settings' frame, one column that scrolls, Delete project at its foot. */
+/* The Project page (0.1.11): in its window over the chat, one column that scrolls, Delete project at its foot. */
 .project-page-body {
   flex: 1;
   min-height: 0;
@@ -6297,6 +6422,57 @@ fieldset.choice > label .choice-note,
   color: var(--text-soft);
   font-size: var(--text-body);
   font-weight: var(--weight-title);
+}
+
+/* Its window (and a plain chat's runs without asking): wide, at most 90% of the window high, its body scrolling; at a
+   narrow window it fills the screen. */
+/* (Its back has no scrollbar of its own: a press on one would be a click beside the window.) */
+.modal-back {
+  padding: 5vh 24px;
+  overflow: hidden;
+}
+
+.modal.project-page {
+  flex: none;
+  width: min(960px, 100%);
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.modal.chat-runs {
+  width: min(600px, 100%);
+}
+
+.modal.project-page > .confirm-box {
+  margin: 8px 32px 0;
+}
+
+.allow-list-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .modal-back {
+    padding: 0;
+  }
+
+  .modal.project-page {
+    width: 100%;
+    height: 100vh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+/* ⚙ beside the folder button in the top bar: the Project page's window. */
+.folder-page-button {
+  flex: none;
 }
 
 .project-page .delete-project {

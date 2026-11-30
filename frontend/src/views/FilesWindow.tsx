@@ -784,6 +784,36 @@ interface OpenedProps {
   onDecide(action: ChangeAction): Promise<void>
 }
 
+/** What the line over a page that asks says - and, the chat at Always, why this page asks all the same. */
+const scriptAsked = (chatAlways: boolean) =>
+  chatAlways
+    ? 'Always is on in this chat for the pages its agents show; this page is not one of them, so its script runs only if you say: a script could send what is on the page out of KOLONİ.'
+    : 'Its script runs only if you say: a script could send what is on the page out of KOLONİ.'
+
+/** Over a page that asks: "Always run in this chat" - or, the chat at it already (this page none of its agents showed,
+ *  which Always does not cover), "Turn off Always": the chat's Always is set over a preview alone. */
+function AlwaysChoice({ on, onChoose }: { on: boolean; onChoose: (on: boolean) => void }) {
+  return on ? (
+    <button
+      type="button"
+      className="view-run"
+      title="Always is on in this chat: the pages its agents show run their scripts without asking. This page is not one of them."
+      onClick={() => onChoose(false)}
+    >
+      Turn off Always
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="view-run"
+      title="The pages this chat’s agents show run their scripts without asking, in this chat only"
+      onClick={() => onChoose(true)}
+    >
+      Always run in this chat
+    </button>
+  )
+}
+
 /** What a file opened is: its kind, gone from disk, shown with a diff, and whether it switches between its preview and its code. */
 function openedOf({
   path,
@@ -832,6 +862,8 @@ function Opened({
 }: OpenedProps) {
   const [declined, setDeclined] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The chat's own choice, whatever this page is: a page it never made is asked about even while it is on (`always`).
+  const chatAlways = useApp(s => s.conv?.conversation.page_scripts ?? false)
   const runAlways = (on: boolean) => {
     setError(null)
     useApp
@@ -905,10 +937,15 @@ function Opened({
           className="muted"
           title="A page's script can reach outside KOLONİ: its first step out and a WebRTC connection are not stopped"
         >
-          {always ? 'Scripts run in this chat without asking.' : 'Its script runs only if you say.'}
+          {always ? 'Scripts run in this chat without asking.' : scriptAsked(chatAlways)}
         </p>
         {always ? (
-          <button type="button" className="view-run" onClick={() => runAlways(false)}>
+          <button
+            type="button"
+            className="view-run"
+            title="Each page asks again before its script runs"
+            onClick={() => runAlways(false)}
+          >
             Ask each time
           </button>
         ) : (
@@ -916,9 +953,8 @@ function Opened({
             <button type="button" className="view-run" onClick={() => onRun(true)}>
               Run once
             </button>
-            <button type="button" className="view-run" onClick={() => runAlways(true)}>
-              Always run in this chat
-            </button>
+            {/* (On for the chat, a page it never made still asks: here too it can be turned off.) */}
+            <AlwaysChoice on={chatAlways} onChoose={runAlways} />
             <button type="button" className="view-run" onClick={() => setDeclined(true)}>
               Don’t run
             </button>

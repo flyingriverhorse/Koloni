@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
 import {
-  chatSheet,
   contrasts,
   editRole,
   more,
@@ -107,9 +106,6 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await snap('1-composer')
   await more(page)
   await snap('2-more')
-  await page.keyboard.press('Escape')
-  // (The sub-agents' settings and the rules are the project's, in Settings - tek-ev: ⚙ Chat has a link there.)
-  await expect((await chatSheet(page)).getByRole('button', { name: '0 run without asking →' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   // 4: a turn of two nodes; the lead's three lines (what was guessed is in the side panel - the user's, 5 Nov).
@@ -227,7 +223,7 @@ const look = (label: Locator) =>
     return [word.fontFamily, word.fontSize, dot.width, dot.height, dot.borderRadius, dot.backgroundColor === word.color]
   })
 
-test('the row under the message box reads whole, ⚙ Chat and the model open their panels the same way: inside the window, closed by Esc, a click anywhere else or their own button', async ({
+test('the row under the message box reads whole, and the model opens its panel inside the window, closed by Esc, a click anywhere else or its own button', async ({
   page,
   request,
 }) => {
@@ -238,15 +234,14 @@ test('the row under the message box reads whole, ⚙ Chat and the model open the
     await openFreshConversation(page)
     const chat = page.getByRole('region', { name: 'Chat' })
     const model = await longModelName(page)
-    const sheet = chat.getByRole('button', { name: 'This chat’s settings' })
     const moreButton = chat.getByRole('button', { name: 'More', exact: true })
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
     await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local · Orchestrator: automatic')
     await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong: /)
-    // The buttons that were an icon alone say what they open, and are named as they were.
-    await expect(sheet).toContainText('Settings')
+    // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
+    await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
     // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
     const [m, level, opener, send] = await Promise.all(
       [
@@ -263,7 +258,6 @@ test('the row under the message box reads whole, ⚙ Chat and the model open the
 
     // (The model's last: More, open from above, lies over its button.)
     const panels: [button: Locator, panel: Locator][] = [
-      [sheet, chat.getByRole('dialog', { name: 'This chat' })],
       [model, chat.getByRole('form', { name: 'Model for this conversation' })],
     ]
     // In a big window and in a small one: each opens over the row, inside the window, with the focus in it.
@@ -499,23 +493,14 @@ for (const theme of ['light', 'dark'] as const)
       await more(page)
       await check(page.locator('.composer'), 6)
       await check(chat.locator('.chat-top'), 3)
-      // (More closed: open, it lies over the model's line, where ⚙ Chat is.)
+      // (More closed: open, it lies over the model's line.)
       await page.keyboard.press('Escape')
-      for (const [button, panel, least] of [
-        [
-          chat.getByRole('button', { name: 'This chat’s settings' }),
-          chat.getByRole('dialog', { name: 'This chat' }),
-          8,
-        ],
-        // (last: More, open from above, lies over its button)
-        [model, chat.getByRole('form', { name: 'Model for this conversation' }), 8],
-      ] as const) {
-        await button.click()
-        await expect(panel).toBeVisible()
-        await check(panel, least)
-        await button.click()
-        await expect(panel).toHaveCount(0)
-      }
+      const picker = chat.getByRole('form', { name: 'Model for this conversation' })
+      await model.click()
+      await expect(picker).toBeVisible()
+      await check(picker, 8)
+      await model.click()
+      await expect(picker).toHaveCount(0)
 
       // The canvas: an agent's header; the turn list; the chat's rows.
       await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
@@ -567,7 +552,8 @@ for (const theme of ['light', 'dark'] as const)
       // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
       // 0.1.11: one list, no levels - the four that were This project's read here with How agents work and When you’re
       // asked. Its list is the eight sections' names: the line under it, "… has its own page: Project page →", went
-      // with slice 4 - the Project page opens from the folder button, the Chats page and Ctrl+K.)
+      // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
+      // Ctrl+K.)
       const settings = page.locator('.settings-panel')
       await check(settings.locator('.agents-list'), 8)
       let pieces = 0

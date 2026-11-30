@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { Project } from '../api/types'
 import { DeleteProject } from './DeleteProject'
 import { FolderNotes } from './FolderNotes'
+import { DraftsProvider, Modal, useClosing, useDrafts } from './Modal'
 import { type ProjectSettingsValues, savedSaid } from './ProjectSettings'
 import { Rules } from './sections/Asked'
 import { useTestsAndGit } from './sections/Checks'
@@ -59,14 +60,14 @@ interface Props {
   chat?: { id: string; title: string }
   /** A place asked for, each time with a new count. */
   asked?: { place: PagePlace; n: number }
-  /** Kept, but Settings shown (Settings keeps the page as it keeps its sections: what is typed stays). */
+  /** Kept, but Settings shown in its place (a link in it went there): what is typed stays. */
   hidden?: boolean
   onClose: () => void
 }
 
 /**
- * The Project page (0.1.11, "Settings in one place" slice 1): what truly belongs to one project, in one column, in the
- * frame Settings opens in - where its commands run and the secrets they see, its map, tests and git, what a new chat
+ * The Project page (0.1.11, "Settings in one place" slice 1): what truly belongs to one project, in one column, in a
+ * window over the chat (⚙ beside the folder button, the Chats page, Ctrl+K) - where its commands run and the secrets they see, its map, tests and git, what a new chat
  * of it starts with, whose memory recall also looks in, the steps Continue gives, what runs without asking, its
  * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project.
  */
@@ -96,6 +97,10 @@ export function ProjectPage({
   const koloni = project.koloni as Project['koloni'] | undefined
   const saving = useSaving(koloni, onSave)
   const title = useBrought(asked)
+  // Closed by its ✕, Esc or a click beside it: what is changed and not saved - its Save's, or typed in a form with a
+  // button of its own (a part's test command, a site) - is not thrown away without asking.
+  const drafts = useDrafts()
+  const { dismiss, question } = useClosing(changed || drafts.typed, onClose)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -104,50 +109,58 @@ export function ProjectPage({
   }
 
   return (
-    <section className="settings-page project-page" aria-labelledby="project-page-title" hidden={hidden}>
+    <Modal labelledBy="project-page-title" className="settings-page project-page" hidden={hidden} onDismiss={dismiss}>
       <div className="settings-head">
         <h2 id="project-page-title" ref={title} tabIndex={-1}>
           Project · {project.name}
         </h2>
         <span className="muted mono settings-order">{project.root_path}</span>
-        <button type="button" className="icon-btn" aria-label="Close the project page" onClick={onClose}>
+        <button type="button" className="icon-btn" aria-label="Close the project page" onClick={dismiss}>
           <X size={14} />
         </button>
       </div>
-      <div className="project-page-body">
-        <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
-          <p className="set-said">{folderSaid(koloni)}</p>
-          <FolderNotes project={project} koloni={koloni} onUseKoloni={onUseKoloni} take={now => commands.take?.(now)} />
-          <h3 id="project-commands">Commands</h3>
-          {commands.view}
-          <h3>Tests and git</h3>
-          {tests.view}
-          <h3 id="project-new-chats">New chats here start with</h3>
-          {chats.view}
-          <h3 id="project-memory">Memory</h3>
-          {memory.view}
-          <h3 id="project-limits">Limits</h3>
-          {limits.view}
-          <h3 id="project-rules">Runs without asking</h3>
-          <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
-          <FolderRules rules={koloni?.rules} />
-          <Legend />
-          {saving.error && (
-            <div role="alert" className="alert">
-              {saving.error}
-            </div>
-          )}
-          <SaveBar
-            changed={changed}
-            valid={valid}
-            busy={saving.busy}
-            said={changes(project, patch)}
-            saved={savedSaid(saving.saved && !changed, saving.keptBefore, koloni)}
-          />
-        </form>
-        <DeleteProject project={project} />
-      </div>
-    </section>
+      {question}
+      <DraftsProvider value={drafts.report}>
+        <div className="project-page-body">
+          <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
+            <p className="set-said">{folderSaid(koloni)}</p>
+            <FolderNotes
+              project={project}
+              koloni={koloni}
+              onUseKoloni={onUseKoloni}
+              take={now => commands.take?.(now)}
+            />
+            <h3 id="project-commands">Commands</h3>
+            {commands.view}
+            <h3>Tests and git</h3>
+            {tests.view}
+            <h3 id="project-new-chats">New chats here start with</h3>
+            {chats.view}
+            <h3 id="project-memory">Memory</h3>
+            {memory.view}
+            <h3 id="project-limits">Limits</h3>
+            {limits.view}
+            <h3 id="project-rules">Runs without asking</h3>
+            <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
+            <FolderRules rules={koloni?.rules} />
+            <Legend />
+            {saving.error && (
+              <div role="alert" className="alert">
+                {saving.error}
+              </div>
+            )}
+            <SaveBar
+              changed={changed}
+              valid={valid}
+              busy={saving.busy}
+              said={changes(project, patch)}
+              saved={savedSaid(saving.saved && !changed, saving.keptBefore, koloni)}
+            />
+          </form>
+          <DeleteProject project={project} />
+        </div>
+      </DraftsProvider>
+    </Modal>
   )
 }
 
@@ -177,7 +190,7 @@ function useSaving(koloni: Project['koloni'] | undefined, onSave: Props['onSave'
 }
 
 /** A place asked for, each time with a new count: its group brought into sight - and, where the focus was lost with
- *  what asked (Settings' link, hidden with Settings now), the page's title takes it. */
+ *  what asked, the page's title takes it. */
 function useBrought(asked: Props['asked']) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {

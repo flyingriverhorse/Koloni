@@ -435,7 +435,7 @@ test('with the browser’s storage closed the chat is open at its default width,
   }
 })
 
-test('under the message box: the model, the level, ⚙ Chat and Send; More holds Compare (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
+test('under the message box: the model, the level and Send; More holds Compare (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
   const local = {
     id: 'p1',
     name: 'Local',
@@ -483,14 +483,9 @@ test('under the message box: the model, the level, ⚙ Chat and Send; More holds
   expect(more).toHaveAttribute('aria-expanded', 'false')
   expect(more).toHaveFocus()
   expect(screen.getByLabelText('Message')).toBeInTheDocument()
-  // ⚙ Chat: the link asks for the Project page, at Runs without asking (0.1.11), and folds the sheet.
-  const sheet = screen.getByRole('button', { name: 'This chat’s settings' })
-  await userEvent.click(sheet)
-  await userEvent.click(
-    within(screen.getByRole('dialog', { name: 'This chat' })).getByRole('button', { name: '0 run without asking →' }),
-  )
-  expect(useApp.getState().settingsAsked).toEqual({ section: 'rules', n: 1 })
-  expect(sheet).toHaveAttribute('aria-expanded', 'false')
+  // A chat with a folder has no settings of its own under the box (0.1.11): its rules are on the Project page.
+  expect(screen.queryByRole('button', { name: 'This chat’s settings' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
 test('Esc in a panel opened from More closes that panel only; the next one closes More', async () => {

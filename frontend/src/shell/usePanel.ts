@@ -1,10 +1,7 @@
-import { createContext, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 /** Between the panel and the window's edge, and between the panel and the row it opens over. */
 const GAP = 8
-
-/** Folds the composer's More: for a panel in it whose work, once done, goes on elsewhere. */
-export const CloseMore = createContext<() => void>(() => {})
 
 /**
  * A panel that opens from a button: of the row under the message box (the
@@ -68,7 +65,7 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
     shown.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      // A panel open inside this one (a list in ⚙ Chat's sheet) is the one Esc closes: one Esc, one panel.
+      // A panel open inside this one (Compare's, under More) is the one Esc closes: one Esc, one panel.
       if (shown.querySelector('.allow-list-panel')) return
       event.stopPropagation()
       if (asked.current?.() !== false) close()

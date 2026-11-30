@@ -24,7 +24,6 @@ import { NotesPanel } from '../notes/NotesPanel'
 import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
-import { ChatSheet } from './ChatSheet'
 import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
@@ -660,8 +659,6 @@ export function ChatPanel() {
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         checks={checksOf(conv, project, appSettings)}
         location={location}
-        // This chat's own settings; what it takes from the app is in Settings (0.1.11).
-        sheet={conv && <ChatSheet />}
         compare={compareOf(providers, first, topicOf, () => setInto(null))}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.

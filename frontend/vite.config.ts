@@ -37,7 +37,13 @@ export default defineConfig({
       reporter: ['text-summary', ['lcovonly', { projectRoot: fileURLToPath(new URL('..', import.meta.url)) }]],
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/test-fixtures.ts', 'src/test-setup.ts', 'src/api/generated.ts'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/test-fixtures.ts',
+        'src/test-settings.tsx',
+        'src/test-setup.ts',
+        'src/api/generated.ts',
+      ],
     },
   },
 })
