@@ -106,13 +106,14 @@ def _chat(client, pid=None, headers=OWN) -> dict:
     return made.json()
 
 
-def _made(client, route: str, pid: str, headers: dict):
-    """A new chat by `route`: in folder `pid` either way, or with none ("plain")."""
+def _made(client, route: str, pid: str, headers: dict, **more):
+    """A new chat by `route`: in folder `pid` either way, or with none ("plain"); `more`: the
+    rest of its body."""
     if route == "folder":
-        return client.post(f"/api/projects/{pid}/conversations", headers=headers)
+        return client.post(f"/api/projects/{pid}/conversations", json=more or None, headers=headers)
     return client.post(
         "/api/conversations",
-        json={"project_id": None if route == "plain" else pid},
+        json={"project_id": None if route == "plain" else pid, **more},
         headers=headers,
     )
 
@@ -154,6 +155,30 @@ def test_a_chat_starts_at_settings_level_only_from_the_apps_own_page(
     assert pick(made.json()) == (level, True, None, None, True)
     kept = client.get(f"/api/conversations/{made.json()['id']}").json()["conversation"]
     assert kept["permission_mode"] == level
+
+
+@pytest.mark.parametrize("route", ["chats", "folder", "plain"])
+@pytest.mark.parametrize("headers", [OWN, NO_ORIGIN])
+def test_a_chat_asked_to_start_at_ask_does_whatever_settings_say(
+    client, project_dir, route, headers
+):
+    """`at_ask`: a chat the page opens for KOLONİ's own words (To-do's Plan it in a chat) starts
+    at Ask before changes, as one KOLONİ opens itself; the rest of Settings' still. It can only
+    lower: no Origin is asked of it."""
+    pid, prov = _project(client, project_dir), _provider(client)
+    set_settings(
+        client,
+        new_chat_mode="full_auto",
+        new_chat_plan_first=True,
+        new_chat_provider_id=prov,
+        new_chat_model_id="big",
+        new_chat_lead_auto=True,
+    )
+    made = _made(client, route, pid, headers, at_ask=True)
+    assert made.status_code == 201, made.text
+    assert pick(made.json()) == ("ask", True, prov, "big", True)
+    unasked = _made(client, route, pid, headers, at_ask=False)  # (as with none)
+    assert pick(unasked.json())[0] == ("full_auto" if headers == OWN else "ask")
 
 
 def test_a_chat_you_start_takes_what_settings_say_and_then_keeps_its_own(client, project_dir):

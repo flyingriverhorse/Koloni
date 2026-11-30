@@ -6794,6 +6794,11 @@ export interface components {
         };
         /** ConversationIn */
         ConversationIn: {
+            /**
+             * At Ask
+             * @default false
+             */
+            at_ask: boolean;
             /** Project Id */
             project_id?: string | null;
         };
@@ -9558,6 +9563,14 @@ export interface components {
             path: string;
             /** Why */
             why: string;
+        };
+        /** NewChatIn */
+        NewChatIn: {
+            /**
+             * At Ask
+             * @default false
+             */
+            at_ask: boolean;
         };
         /** NotDeleted */
         NotDeleted: {
@@ -17620,7 +17633,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NewChatIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

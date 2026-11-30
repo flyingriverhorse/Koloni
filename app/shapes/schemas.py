@@ -447,7 +447,13 @@ class ConversationListed(ConversationOut):
     backlog_task: ListedBacklogTask | None
 
 
-class ConversationIn(BaseModel):
+class NewChatIn(BaseModel):
+    # It starts at Ask before changes whatever Settings say: one the page opens for KOLONİ's own
+    # words (To-do's Plan it in a chat), as a chat KOLONİ opens itself does. It only lowers.
+    at_ask: bool = False
+
+
+class ConversationIn(NewChatIn):
     # The folder it is made in; left out or null: none, a plain chat.
     project_id: str | None = Field(default=None, max_length=32)
 

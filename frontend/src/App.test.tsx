@@ -1006,3 +1006,25 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   await screen.findByRole('button', { name: 'Without a story: 0 of 1 done' })
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
 })
+
+test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+  const posted: [string, unknown][] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posted.push([url, JSON.parse(String(init.body ?? '{}'))])
+      if (init?.method === 'POST' && url === '/api/conversations')
+        return new Response(JSON.stringify({ ...conversation, id: 'c' }), { status: 201 })
+      return answer(url, { '/api/settings': { ...appSettings, new_chat_mode: 'full_auto' } })
+    }),
+  )
+  render(<App />)
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  act(() => useApp.setState({ readyTab: 'todo' }))
+  await userEvent.click(rail('Work'))
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
+  await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
+  await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', at_ask: true }])
+})

@@ -398,8 +398,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   openTab(tab: string): Promise<void>
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
-  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder. */
-  newConversation(projectId?: string | null): Promise<void>
+  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `atAsk`: at Ask before
+   *  changes whatever Settings say - one opened for KOLONİ's own words. */
+  newConversation(projectId?: string | null, atAsk?: boolean): Promise<void>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
   /** Delete archived conversations for good (slice 76): the open one gives way to another. Throws ApiError. */
@@ -1764,8 +1765,9 @@ export const useApp = create<AppStore>()((set, get) => {
       await refreshConversations()
     },
 
-    async newConversation(projectId = get().projectId) {
-      const conversation = await api.post<Conversation>('/conversations', { project_id: projectId })
+    async newConversation(projectId = get().projectId, atAsk = false) {
+      const made = { project_id: projectId, ...(atAsk && { at_ask: true }) }
+      const conversation = await api.post<Conversation>('/conversations', made)
       await get().openConversation(conversation.id)
       await refreshConversations()
     },

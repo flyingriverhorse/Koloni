@@ -857,7 +857,8 @@ export function App() {
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
         onPlan={async message => {
-          await useApp.getState().newConversation(project.id)
+          // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself)
+          await useApp.getState().newConversation(project.id, true)
           await useApp.getState().send(message)
           setView('canvas')
         }}
