@@ -1,7 +1,7 @@
-"""The app's settings (Settings in one place, slices 2, 3 and 4): How agents work - what a new chat
-starts with too -, When you're asked, When the work is done, Limits and money, Memory and web and
-Notifications - the same in every project and chat. Changed only from the app's own page; never
-written into a folder (`.koloni/`)."""
+"""The app's settings: How agents work - what a new chat starts with too -, When you're asked,
+When the work is done, Limits and money, Memory and web and Notifications - the same in every
+project and chat. Changed only from the app's own page; never written into a folder
+(`.koloni/`)."""
 
 from datetime import timedelta
 
@@ -23,6 +23,7 @@ router = APIRouter(
 
 
 def _out(session: Session) -> dict:
+    """The app's settings as the page is told of them."""
     return AppSettingsOut.model_validate(app_settings(session)).model_dump(mode="json")
 
 
@@ -88,6 +89,8 @@ def _new_chat_model(session: Session, own: AppSettings, sent: dict) -> None:
 
 
 def _address(sent: str | None) -> str | None:
+    """The search address, trimmed; None where empty; 422 unless it is an http or https address
+    with a host and no user name or password, at most 500 characters."""
     address = (sent or "").strip()
     if address and not web.settable(address):
         raise HTTPException(
@@ -97,6 +100,9 @@ def _address(sent: str | None) -> str | None:
 
 
 def _day_note(request: Request, session: Session, own: AppSettings, sent: dict, was: dict) -> None:
+    """422 for desktop notifications asked for where the machine has none, and for a day's summary
+    time with desktop notifications off. Switching the summary on marks each project's yesterday
+    as sent: a day it was off is not sent late."""
     if sent.get("notify_desktop") and not web.has_desktop():
         raise HTTPException(422, web.NO_DESKTOP)  # as the tool would say each time
     # As the settings are after this change: a time with nowhere to send it is never kept.

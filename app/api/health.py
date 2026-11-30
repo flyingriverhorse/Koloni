@@ -1,3 +1,6 @@
+"""Routes that say how the app is doing: whether a model and Docker can be reached, and what
+KOLONİ's data takes on disk."""
+
 import hashlib
 import os
 import time
@@ -124,7 +127,7 @@ def _megabytes(paths: list[Path]) -> float | None:
 
 @router.get("/storage", response_model=StorageOut)
 def storage(request: Request, session: Session = Depends(get_session)):
-    """What KOLONİ's data takes, counted when asked (0.1.0-hijyen) - and the copies kept for the
+    """What KOLONİ's data takes, counted when asked - and the copies kept for the
     user's word, which only their Discard deletes (a trigger over its budget keeps one a firing)."""
     settings = request.app.state.settings
     db = settings.db_path

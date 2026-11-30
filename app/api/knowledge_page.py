@@ -1,4 +1,4 @@
-"""K-bilgi: a project's Knowledge page - its knowledge (and every project's), which roles use it
+"""A project's Knowledge page - its knowledge (and every project's), which roles use it
 and how (a role's Knowledge tab), Learn, Try it and copying a guide. How it is learned is
 `app.knowledge`'s; `app.api.roles` reads and learns an expert's by these. Every change is the
 user's, from the app's own page (`require_own_origin`): what KOLONİ fetches for a knowledge, and
@@ -62,6 +62,7 @@ _learnings: set[asyncio.Task] = set()
 
 
 def project_of(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -87,6 +88,8 @@ def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
 
 
 def state(root: str, known: dict) -> KnowledgeStateOut:
+    """The knowledge's state in the project at `root`: whether it is learning, stale or failed, what
+    it learned, its guide and folder, and any version warning and requests."""
     raw = knowledge.learned(root, known)
     try:
         record = Learned.model_validate(raw or {})
@@ -106,10 +109,10 @@ def state(root: str, known: dict) -> KnowledgeStateOut:
 
 def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeStateOut:
     """Its state, with what its next learning that adds to the guide costs at most - priced as
-    `learn` prices it, without asking the model (a provider's default by its name).
+    `learn` prices it, without asking the model (a provider's default by its name). It also says
+    what Try it answers on, before the user asks, as `learner` finds it.
     shortcut: learn's and copy's answers carry no estimate - the page reads it again a second
-    later; price them there too if the gap shows. And what Try it answers on (B-372), said before
-    the user asks, as `learner` finds it."""
+    later; price them there too if the gap shows."""
     known = knows.knowledge_of(row)
     found = state(root, known)
     if knowledge.is_code(known):  # (answered from the scan: no model)
@@ -133,6 +136,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
 
 
 def out(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeOut:
+    """A knowledge as the page shows it: its sources, the roles that use it and its state."""
     known = knows.knowledge_of(row)
     return KnowledgeOut(
         id=row.id,
@@ -161,8 +165,8 @@ def checked(session: Session, sent: Knowledge, root: str) -> dict:
 
 @router.get("/projects/{project_id}/knowledge", response_model=list[KnowledgeOut])
 def list_knowledge(project_id: str, session: Session = Depends(get_session)):
-    """The project's knowledge and every project's, oldest first - not the Project notes of
-    0.1.9, which are Memory's since 0.1.10 (`project_notes`)."""
+    """The project's knowledge and every project's, oldest first - not the Project notes,
+    which are Memory's (`project_notes`)."""
     project = project_of(session, project_id)
     return [
         out(session, row, project.root_path)
@@ -186,6 +190,7 @@ def list_knowledge(project_id: str, session: Session = Depends(get_session)):
     dependencies=OWN,
 )
 def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(get_session)):
+    """Add a knowledge to the project; 422 says why not."""
     project = project_of(session, project_id)
     row = added(session, project_id, body)
     session.commit()
@@ -205,6 +210,7 @@ def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledg
 
 @router.get("/knowledge-limits", response_model=TreeLimits)
 def tree_limits(session: Session = Depends(get_session)):
+    """The most files and MB a repository or a folder may hold to be learned."""
     files, size = knowledge.tree_limits(session)
     return {"max_files": files, "max_mb": size // 2**20}
 
@@ -222,6 +228,7 @@ def set_tree_limits(body: TreeLimits, session: Session = Depends(get_session)):
 
 @router.get("/knowledge/{knowledge_id}", response_model=KnowledgeOut)
 def get_knowledge(knowledge_id: str, project_id: str, session: Session = Depends(get_session)):
+    """One knowledge, as seen from the project `project_id`; 404 if it is not there."""
     project = project_of(session, project_id)
     return out(session, row_in(session, knowledge_id, project_id), project.root_path)
 
@@ -267,7 +274,7 @@ def forgotten(root: str, known: dict) -> None:
 @router.delete("/knowledge/{knowledge_id}", status_code=204, dependencies=OWN)
 def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depends(get_session)):
     """Gone from the page and from the roles that used it; its guide stays in the folder - a
-    repository's clone goes (K-bilgi-repo).
+    repository's clone goes.
     shortcut: the clone of this project's folder only - one of every project's knowledge learned
     in another project stays there; delete it in each if that is missed."""
     project = project_of(session, project_id)
@@ -308,6 +315,7 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
 
 
 def _role(session: Session, role_id: str) -> Role:
+    """The role row, or 404."""
     role = session.get(Role, role_id)
     if role is None:
         raise HTTPException(404, "role not found")
@@ -318,6 +326,7 @@ def _role(session: Session, role_id: str) -> Role:
 def use_knowledge(
     knowledge_id: str, role_id: str, body: KnowsIn, session: Session = Depends(get_session)
 ):
+    """Make a role use a knowledge in the mode `mode`; 422 where the role cannot."""
     role = _role(session, role_id)
     use(session, role, _any_row(session, knowledge_id), body.mode)
     session.commit()
@@ -328,6 +337,7 @@ def use_knowledge(
     "/knowledge/{knowledge_id}/roles/{role_id}", response_model=RoleOut, dependencies=OWN
 )
 def stop_using(knowledge_id: str, role_id: str, session: Session = Depends(get_session)):
+    """Make a role stop using a knowledge."""
     role = _role(session, role_id)
     use(session, role, _any_row(session, knowledge_id), None)
     session.commit()
@@ -335,6 +345,7 @@ def stop_using(knowledge_id: str, role_id: str, session: Session = Depends(get_s
 
 
 def _any_row(session: Session, knowledge_id: str) -> ProjectKnowledge:
+    """The knowledge row of any project, or 404."""
     row = session.get(ProjectKnowledge, knowledge_id)
     if row is None:
         raise HTTPException(404, "knowledge not found")
@@ -346,7 +357,7 @@ def learner(
 ) -> tuple[Provider, str | None]:
     """The model it learns (and answers Try it) with: its "learn with", else the model of a role
     that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else (`answering`: Try it, one question the user clicked for - B-372) what a
+    (`would_run`), else (`answering`: Try it, one question the user clicked for) what a
     new chat would run on. HTTPException 409 says why there is none."""
     chosen = row.learn_with
     try:
@@ -383,7 +394,7 @@ def start_learning(
 ) -> KnowledgeStateOut:
     """Learn (again): its sources read and its guide written in the project, in the background -
     the page reads how it went. What its requests spend is on Usage as "KOLONİ itself", in
-    KOLONİ's budget (K-56) - and so it is held over that budget as a new turn is, unless the
+    KOLONİ's budget - and so it is held over that budget as a new turn is, unless the
     user said to go on over it (`over_budget`)."""
     root, known = project.root_path, knows.knowledge_of(row)
     if knowledge.is_code(known):
@@ -466,7 +477,7 @@ def start_learning(
 
 
 def scanning(root: str, known: dict) -> KnowledgeStateOut:
-    """K-bilgi 8: the project's code scanned (`code_map.scan`) in the background, as a learning
+    """The project's code scanned (`code_map.scan`) in the background, as a learning
     is - no model, nothing spent."""
     try:
         knowledge.begin(root, known)
@@ -498,6 +509,12 @@ def scanning(root: str, known: dict) -> KnowledgeStateOut:
 async def learn(
     knowledge_id: str, body: LearnIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Learn (again), in the background (202): its sources read and its guide written in the
+    project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
+    The page reads how it went. 409 while it learns already, for Project notes, for one that
+    reads the web in a project whose Docker has no network, where no model can learn it or its
+    model is over its provider's limit, and where KOLONİ is over its monthly budget unless
+    `over_budget` is set."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     start_learning(request, session, row, project, body.over_budget)
@@ -560,6 +577,10 @@ def copy_knowledge(
 def _roles_follow(
     session: Session, row: ProjectKnowledge, target: ProjectKnowledge, to: Project
 ) -> None:
+    """Make the roles that use `row` use `target` too, in the same way, where `target` is
+    another row and a role does not use it yet. A role that uses `row` in full but is already
+    an expert of another knowledge in the project `to` uses `target` as a map: a copy does not
+    change what a role is an expert in there."""
     if target is not row:  # (its roles know it there too, as an expert's guide followed it)
         there_already = {role.id for role, _mode in users(session, target)}
         for role, mode in users(session, row):
@@ -633,7 +654,7 @@ def copy(
 
 @router.get("/conversations/{cid}/notes-offers", response_model=list[NotesOfferOut])
 def notes_offers(cid: str, session: Session = Depends(get_session)):
-    """K-bilgi 6: the "Add to Project notes?" offers under the chat's turns, decided or not."""
+    """The "Add to Project notes?" offers under the chat's turns, decided or not."""
     return project_notes.offers_of(session, cid)
 
 

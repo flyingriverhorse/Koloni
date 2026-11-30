@@ -1,3 +1,8 @@
+"""Routes for a question an agent asked the user: the answer, the "Decided for you" OK and
+Change, Change and redo, and the typing ping. An answer is the user's word - and where a
+question asks leave for a tool, their yes: it is taken only from the app's own page, not from a
+command an agent runs against the app's address."""
+
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -22,6 +27,10 @@ DECISION_TIMEOUT = 5.0
 async def answer(
     question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
 ):
+    """The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
+    options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
+    takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
+    the question is no longer waiting for an answer."""
     question = session.get(Question, question_id)
     if question is None:
         raise HTTPException(404, "question not found")
@@ -60,6 +69,7 @@ async def answer(
 
 # "Decided for you" (K-vekil-karar): what the Lead answered for the user while they were away.
 def _decided(session: Session, question_id: str) -> Question:
+    """A question the Lead answered for the user that they have not looked at; 404 or 409 else."""
     question = session.get(Question, question_id)
     if question is None or question.lead_why is None:
         raise HTTPException(404, "the Lead decided nothing by that id")
@@ -85,6 +95,7 @@ def _seen(request: Request, session: Session, question: Question) -> dict:
 # (async: the bus and the runner are the event loop's, not a worker thread's)
 @router.post("/questions/{question_id}/ok", response_model=QuestionOut)
 async def ok(question_id: str, request: Request, session: Session = Depends(get_session)):
+    """The user's OK of what the Lead answered for them: it leaves "Decided for you"."""
     return _seen(request, session, _decided(session, question_id))
 
 
@@ -125,7 +136,7 @@ async def redo(
 
 @router.post("/questions/{question_id}/typing", status_code=204)
 async def typing(question_id: str, request: Request):
-    """☾ Away: the user types this question's answer - the Lead does not decide it for them
+    """Away: the user types this question's answer - the Lead does not decide it for them
     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing)."""
     request.app.state.runner.typing(question_id)
     return Response(status_code=204)

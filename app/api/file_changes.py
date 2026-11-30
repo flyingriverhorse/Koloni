@@ -1,3 +1,6 @@
+"""Routes for a file change an agent made or proposed: its whole diff, and the user's
+approve, reject and revert, which are taken only from the app's own page."""
+
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -20,6 +23,7 @@ WHOLE_BYTES = 200_000
 
 
 def _change(session: Session, change_id: str) -> FileChange:
+    """The file change row, or 404."""
     change = session.get(FileChange, change_id)
     if change is None:
         raise HTTPException(404, "file change not found")
@@ -27,6 +31,8 @@ def _change(session: Session, change_id: str) -> FileChange:
 
 
 async def _decide(change_id: str, decision: str, request: Request, session: Session) -> dict:
+    """Pass the user's decision on a proposed change to the runner and answer once the agent
+    task has applied it (5 s at most); 409 if it is no longer waiting."""
     change = _change(session, change_id)
     if not request.app.state.runner.decide(change_id, decision):
         raise HTTPException(409, "this change is no longer waiting for a decision")
@@ -56,6 +62,7 @@ def whole_diff(change_id: str, session: Session = Depends(get_session)):
     "/{change_id}/approve", response_model=FileChangeOut, dependencies=[Depends(require_own_origin)]
 )
 async def approve(change_id: str, request: Request, session: Session = Depends(get_session)):
+    """Approve a proposed file change; 409 if it is no longer waiting."""
     return await _decide(change_id, "approve", request, session)
 
 
@@ -63,6 +70,7 @@ async def approve(change_id: str, request: Request, session: Session = Depends(g
     "/{change_id}/reject", response_model=FileChangeOut, dependencies=[Depends(require_own_origin)]
 )
 async def reject(change_id: str, request: Request, session: Session = Depends(get_session)):
+    """Reject a proposed file change; 409 if it is no longer waiting."""
     return await _decide(change_id, "reject", request, session)
 
 
@@ -99,4 +107,5 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     "/{change_id}/revert", response_model=FileChangeOut, dependencies=[Depends(require_own_origin)]
 )
 async def revert(change_id: str, request: Request, session: Session = Depends(get_session)):
+    """Revert one applied change (`revert_one`); 409 with why where it cannot be."""
     return await revert_one(request, session, _change(session, change_id))

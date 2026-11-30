@@ -1,4 +1,4 @@
-"""The model server on this machine (slice 64). What starts, stops or sets it is only the
+"""The model server on this machine. What starts, stops or sets it is only the
 user's, from the app's own page (`require_own_origin`): an agent's command against the app's
 address can neither start a program nor choose one."""
 
@@ -13,11 +13,13 @@ OWN = [Depends(require_own_origin)]
 
 
 def _server(request: Request) -> LocalServer:
+    """The app's local model server."""
     return request.app.state.local_server
 
 
 @router.get("", response_model=LocalServerOut, dependencies=[Depends(require_origin)])
 async def local_server(request: Request):
+    """The model server's status."""
     return await _server(request).status()
 
 
@@ -30,6 +32,8 @@ async def set_local_server(body: LocalServerIn, request: Request):
 
 
 async def _run(request: Request, action: str) -> dict:
+    """Start, stop or restart the server; 409 if it runs already, 422 where it cannot start.
+    Unless it was stopped, the clients forget what they learned of the model served."""
     server = _server(request)
     try:
         await getattr(server, action)()
@@ -45,14 +49,17 @@ async def _run(request: Request, action: str) -> dict:
 
 @router.post("/start", response_model=LocalServerOut, dependencies=OWN)
 async def start(request: Request):
+    """Start the model server."""
     return await _run(request, "start")
 
 
 @router.post("/stop", response_model=LocalServerOut, dependencies=OWN)
 async def stop(request: Request):
+    """Stop the model server."""
     return await _run(request, "stop")
 
 
 @router.post("/restart", response_model=LocalServerOut, dependencies=OWN)
 async def restart(request: Request):
+    """Start the model server anew."""
     return await _run(request, "restart")

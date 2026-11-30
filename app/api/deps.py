@@ -1,3 +1,5 @@
+"""Dependencies shared by the routes: the database session, and the origin and key checks."""
+
 import hmac
 from collections.abc import Iterator
 
@@ -9,18 +11,21 @@ from app.workspace import views
 
 
 def get_session(request: Request) -> Iterator[Session]:
+    """A database session for one request."""
     with request.app.state.session_factory() as session:
         yield session
 
 
 def require_origin(request: Request) -> None:
+    """403 where a request names an Origin that is not one of the app's allowed origins; one
+    that names none passes."""
     origin = request.headers.get("origin")
     if origin and origin not in request.app.state.settings.allowed_origins:
         raise HTTPException(403, "origin not allowed")
 
 
 def carries_key(scope) -> bool:
-    """Whether a request carries the key this start made (slice 94): in `X-KOLONI-Key`, or
+    """Whether a request carries the key this start made: in `X-KOLONI-Key`, or
     `?key=`."""
     key = scope["app"].state.page_key.encode()
     given = (
@@ -32,8 +37,8 @@ def carries_key(scope) -> bool:
 
 
 def keyed_if_read_by_the_app(request: Request, kind: str) -> None:
-    """K-belge-ciktilari: a document no frame loads (`views.KEYED`) is served on a keyless door
-    only with the key all the same."""
+    """A document no frame loads (`views.KEYED`) is served on a keyless door
+    only with the key all the same (401 without it)."""
     if kind in views.KEYED and not carries_key(request.scope):
         raise HTTPException(401, "open KOLONİ from the link in its window")
 

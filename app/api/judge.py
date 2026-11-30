@@ -1,6 +1,6 @@
-"""The Judge model (0.1.9): whom KOLONİ's judges ask - Full auto's, and the check of the user's
+"""The Judge model: whom KOLONİ's judges ask - Full auto's, and the check of the user's
 words. The user's choice in Settings, for every project; none chosen, the Fast tier's first
-model that answers with no tools (`team.judge_pick`)."""
+model that answers with no tools (`team.judge_pick`). Beside it, the Advisor model."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -20,6 +20,9 @@ router = APIRouter(prefix="/api/judge", tags=["judge"], dependencies=[Depends(re
 
 
 class JudgeModel(BaseModel):
+    """A model a judge may ask: its provider and name, whether it is a CLI, and whether it
+    runs as its measurement of Check what I said first passed."""
+
     provider_id: str
     provider_name: str
     model_id: str
@@ -32,11 +35,16 @@ class JudgeModel(BaseModel):
 
 
 class JudgeChoice(JudgeModel):
+    """A model that may be chosen, with the tier it is of."""
+
     tier: str
 
 
 class JudgeOut(BaseModel):
     # The user's choice; null: none (the Fast tier's first).
+    """The Judge model setting: the user's choice, whom the judges ask now, and what may be
+    chosen."""
+
     provider_id: str | None
     model_id: str | None
     # Whom the judges ask now: the choice where it may be asked, else the Fast tier's first;
@@ -47,11 +55,14 @@ class JudgeOut(BaseModel):
 
 
 class JudgeIn(BaseModel):
+    """The user's choice of Judge (or Advisor) model; both null: none."""
+
     provider_id: str | None = Field(default=None, max_length=32)
     model_id: str | None = Field(default=None, max_length=200)
 
 
 def _model(session: Session, one: Entry, name: str, fallback: bool = False) -> dict:
+    """One model as the page is told of it; `fallback`: asked in the chosen one's place."""
     provider = session.get_one(Provider, one.provider_id)
     return {
         "provider_id": one.provider_id,
@@ -63,6 +74,7 @@ def _model(session: Session, one: Entry, name: str, fallback: bool = False) -> d
 
 
 def _judge(session: Session, request: Request) -> dict:
+    """The Judge model setting as the page is told of it."""
     providers = request.app.state.providers
     chosen = judge_chosen(session)
     try:
@@ -85,6 +97,7 @@ def _judge(session: Session, request: Request) -> dict:
 
 @router.get("", response_model=JudgeOut)
 def get_judge(request: Request, session: Session = Depends(get_session)):
+    """The Judge model: the user's choice, whom the judges ask now, and what may be chosen."""
     return _judge(session, request)
 
 
@@ -112,6 +125,8 @@ advisor_router = APIRouter(
 
 class AdvisorOut(BaseModel):
     # The user's choice; null: none - another provider's than the Orchestrator's (`advisor.pick`).
+    """The Advisor model setting: the user's choice and what may be chosen."""
+
     provider_id: str | None
     model_id: str | None
     # What may be chosen: of every tier, the models that answer with no tools now.
@@ -119,6 +134,7 @@ class AdvisorOut(BaseModel):
 
 
 def _advisor(session: Session, request: Request) -> dict:
+    """The Advisor model setting as the page is told of it."""
     chosen = advisor.chosen(session)
     return {
         "provider_id": chosen[0] if chosen else None,
@@ -129,6 +145,7 @@ def _advisor(session: Session, request: Request) -> dict:
 
 @advisor_router.get("", response_model=AdvisorOut)
 def get_advisor(request: Request, session: Session = Depends(get_session)):
+    """The Advisor model: the user's choice and what may be chosen."""
     return _advisor(session, request)
 
 

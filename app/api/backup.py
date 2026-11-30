@@ -1,4 +1,4 @@
-"""Export everything, and restore from a file (K-disa-aktar; `app.backup`). Only the user,
+"""Export everything, and restore from a file (`app.backup`). Only the user,
 through the app's own page: both are own-origin and behind the page key, and no agent's
 tool reaches either."""
 
@@ -56,6 +56,7 @@ def export(request: Request, secrets: bool = False):
 
 
 def _writer(handle: int) -> BinaryIO:
+    """Open the temporary file descriptor for binary writing."""
     return os.fdopen(handle, "wb")
 
 

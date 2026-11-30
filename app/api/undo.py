@@ -1,4 +1,4 @@
-"""Undo a turn, or put the conversation back to before one (slice 50). The turns' applied
+"""Undo a turn, or put the conversation back to before one. The turns' applied
 changes are reverted latest first by the one revert there is; a file changed since is
 skipped and said so, never written over. Working copies kept from them are discarded, their
 folders deleted. What their commands did, and what is done but not on record, cannot be taken
@@ -44,6 +44,7 @@ WAS_UNKNOWN = "changed by the CLI in the project itself, outside its working cop
 
 
 def _run(session: Session, run_id: str) -> Run:
+    """The run row, or 404."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
@@ -87,6 +88,7 @@ def _asked(session: Session, run_id: str) -> str:
 
 
 def _latest(session: Session, cid: str) -> str | None:
+    """The id of the conversation's newest turn; None for a chat with no turn."""
     return session.scalar(
         select(Run.id)
         .where(Run.conversation_id == cid)
@@ -255,6 +257,8 @@ async def _undo(
 
 @router.get("/runs/{run_id}/undo", response_model=UndoOut)
 async def undo_ahead(run_id: str, request: Request, session: Session = Depends(get_session)):
+    """What undoing this turn would do: what it would revert, skip and discard, and what stays.
+    Changes nothing."""
     turns = _turns(session, _run(session, run_id).conversation_id, run_id, later=False)
     return await _undo(request, session, turns, do=False)
 
@@ -263,6 +267,8 @@ async def undo_ahead(run_id: str, request: Request, session: Session = Depends(g
     "/runs/{run_id}/undo", response_model=UndoOut, dependencies=[Depends(require_own_origin)]
 )
 async def undo(run_id: str, request: Request, session: Session = Depends(get_session)):
+    """Undo this turn: revert its applied changes, discard its kept working copies, and say what
+    could not be taken back. Only from the app's own page."""
     turns = _turns(session, _run(session, run_id).conversation_id, run_id, later=False)
     return await _undo(request, session, turns, do=True)
 
@@ -271,6 +277,8 @@ async def undo(run_id: str, request: Request, session: Session = Depends(get_ses
 async def restore_ahead(
     cid: str, before: str, request: Request, session: Session = Depends(get_session)
 ):
+    """What putting the conversation back to before the turn `before` would do. Changes
+    nothing."""
     return await _undo(request, session, _turns(session, cid, before, later=True), do=False)
 
 
@@ -286,8 +294,9 @@ async def restore(
     through: str | None = None,
     session: Session = Depends(get_session),
 ):
-    """`through`: the last turn the look ahead listed; the card always sends it. (Left out,
-    the turns are not checked against what was shown.)"""
+    """Put the conversation back to before the turn `before`: undo it and every later turn.
+    Only from the app's own page. `through`: the last turn the look ahead listed; the card always
+    sends it. (Left out, the turns are not checked against what was shown.)"""
     return await _undo(
         request, session, _turns(session, cid, before, later=True), do=True, through=through
     )
