@@ -1,7 +1,7 @@
-"""To-do's goals and stories (0.1.8, To-do in a chat): a goal holds stories, a story holds tasks
-and bugs. A story's state comes from its tasks; it is done only by the user's word.
+"""To-do's goals and stories: a goal holds stories, a story holds tasks and bugs. A story's state
+comes from its tasks; it is done only by the user's word.
 
-(Never imports `app.backlog`, which imports this.)"""
+(Never imports `app.todo.backlog`, which imports this.)"""
 
 import itertools
 import logging
@@ -179,7 +179,7 @@ def goal_progress(states: Sequence[str]) -> tuple[int, int]:
 
 def _its_projects(query):
     """`query` of task rows held to those of their story's project: a row of another project that
-    names the story (its id on a row is no key) is none of its tasks (L2)."""
+    names the story (its id on a row is no key) is none of its tasks."""
     return query.join(Story, Story.id == BacklogTask.story_id).where(
         BacklogTask.project_id == Story.project_id
     )
@@ -193,11 +193,14 @@ def tasks_of(session: Session, story_id: str) -> list[BacklogTask]:
 
 
 def _next_position(session: Session, model: type[Goal] | type[Story], project_id: str) -> int:
+    """The place after the project's last goal (or story); 0 for its first."""
     last = session.scalar(select(func.max(model.position)).where(model.project_id == project_id))
     return 0 if last is None else last + 1
 
 
 def add_goal(session: Session, project_id: str, title: str, created_by: str) -> Goal:
+    """A new goal of the project, after its others; Refused where its name is of what nobody sees
+    alone (`NO_GOAL_NAME`)."""
     if not name_key(title):
         raise Refused(NO_GOAL_NAME)
     goal = Goal(
@@ -214,6 +217,8 @@ def add_goal(session: Session, project_id: str, title: str, created_by: str) -> 
 def add_story(
     session: Session, project_id: str, title: str, goal_id: str | None, created_by: str
 ) -> Story:
+    """A new story of the project, after its others, under `goal_id` (None: no goal), with an empty
+    notebook."""
     story = Story(
         project_id=project_id,
         goal_id=goal_id,
@@ -337,10 +342,10 @@ BLANK_LOOKING = frozenset("\u2800\u3164\uffa0\u115f\u1160")
 
 def name_key(title: str) -> str:
     """A story's or a goal's name as two are told apart: whatever its case, and the Turkish İ and ı
-    as an i - casefold, as `lower()` (K1), makes İ an i with a dot of its own: LOGİN, LOGIN, login
-    and logın are one name (T2b); in any Unicode form (NFKC: a decomposed é, a fullwidth letter),
-    what nobody sees left out (L6), its blanks one space, as the page shows them (K2). "" for a
-    name of what nobody sees alone: none (`NO_NAME`)."""
+    as an i (casefold, as `lower()`, makes İ an i with a dot of its own): LOGİN, LOGIN, login and
+    logın are one name. In any Unicode form (NFKC: a decomposed é, a fullwidth letter), what nobody
+    sees left out, its blanks one space, as the page shows them. "" for a name of what nobody sees
+    alone: none (`NO_NAME`)."""
     # (what shows as a blank - a braille blank, a Hangul filler - is a blank, not left out)
     shown = "".join(" " if ch.isspace() or ch in BLANK_LOOKING else ch for ch in title)
     plain = "".join(ch for ch in unicodedata.normalize("NFKC", shown) if not _unseen(ch))
@@ -370,9 +375,9 @@ def not_closable(session: Session, story: Story) -> int:
 
 def _the_one[T: (Goal, Story)](rows: Sequence[T], title: str, what: str) -> T | None:
     """Of `rows` in their order, the one of this name: of exactly this title, else the one whose
-    name is this title's (`name_key`) - refused where several are and none is exactly it (two
-    that a store of before 0.1.9 told apart, "Batch  Alpha" and "Batch Alpha": which one is meant
-    is the agent's to say, never the first's by chance; Codex P2-1)."""
+    name is this title's (`name_key`). Refused where several are and none is exactly it (two names
+    an older store told apart, "Batch  Alpha" and "Batch Alpha"): which one is meant is the agent's
+    to say, never the first's by chance."""
     if exact := [row for row in rows if row.title == title]:
         return exact[0]
     key = name_key(title)
@@ -468,14 +473,16 @@ def _said(text: object, pass_env: str | None) -> str | None:
 
 
 def _unseen(ch: str) -> bool:
+    """Whether nobody sees `ch`: one of `UNSEEN`, or a character that neither prints nor is a
+    blank."""
     return ch in UNSEEN or not (ch.isprintable() or ch.isspace())
 
 
 def _first_cut(text: str) -> str:
-    """The text cut to FIRST_CUT - masking a long line costs more than its length (a 128 KB one
-    took seconds) - and where it was longer, the word the cut falls in gone whole, with what
-    nobody sees in it (L1): a secret's head cut off there is no longer seen as one, and the
-    padding one_line takes out would bring it into the note."""
+    """The text cut to FIRST_CUT (masking a long line costs more than its length: a 128 KB one took
+    seconds), and, where it was longer, the word the cut falls in gone whole, with what nobody sees
+    in it: a secret's head cut off there is no longer seen as one, and the padding one_line takes
+    out would bring it into the note."""
     if len(text) <= FIRST_CUT:
         return text
     keep = FIRST_CUT
@@ -490,13 +497,13 @@ def _beside_unseen(cut: str, word: re.Match) -> bool:
 
 
 def _masked_line(text: str, pass_env: str | None) -> str:
-    """The text (`_first_cut`) on one line, masked. Where what nobody sees (`_unseen`) is in it,
-    a secret may be split by it into parts that are each no secret (S1): the text is masked with
-    each such character a plain space - `Bearer`, a private key's lines and `password:` are seen
-    as ever - and a word next to one is hidden whole, so no part of a split secret is kept. An
-    emoji family, or a Persian word, joined by one shows as `***` so.
-    shortcut: a secret split by a blank anybody sees (a space, a line's end) or written with
-    letters that only look like its own is not found - masking knows a secret's letters."""
+    """The text (`_first_cut`) on one line, masked. Where what nobody sees (`_unseen`) is in it, a
+    secret may be split by it into parts that are each no secret: the text is masked with each such
+    character a plain space (`Bearer`, a private key's lines and `password:` are seen as ever), and
+    a word next to one is hidden whole, so no part of a split secret is kept. An emoji family, or a
+    Persian word, joined by one shows as `***` so.
+    shortcut: a secret split by a blank anybody sees (a space, a line's end) or written with letters
+    that only look like its own is not found - masking knows a secret's letters."""
     cut = _first_cut(text)
     if not any(map(_unseen, cut)):
         return masked(topics.one_line(cut), pass_env)
@@ -547,9 +554,9 @@ def add_notes(
 
 
 def _comment_after(line: str, open_: str) -> str:
-    """The HTML comment (`<!-- -->`) open at the line's end, `open_` at its start: "" none;
-    "block", one a line starts (after up to 3 spaces), open until `-->`; "inline", one opened
-    later in a line, which a blank line ends too - it does not cross a paragraph (M2)."""
+    """The HTML comment (`<!-- -->`) open at the line's end, `open_` at its start: "" none; "block",
+    one a line starts (after up to 3 spaces), open until `-->`; "inline", one opened later in a
+    line, which a blank line ends too: it does not cross a paragraph."""
     at = 0
     while True:
         if open_:
@@ -595,14 +602,14 @@ def _held_after(line: str, held: str) -> str:
 
 def _own_lines(said: str) -> Iterator[tuple[str, str]]:
     """The lines of a Markdown answer outside its code fences, HTML blocks and comments and its
-    quotes, each with the line after it. Only CommonMark's line ends end one (\\n, \\r\\n, \\r):
-    not a U+2028, a form feed, a U+0085. A quote runs to a blank line - the lines after its `>`
-    one are its paragraph's (S3b) - but for a list's item, which ends it.
-    shortcut: a `<!--` in inline code opens a comment all the same, and a quote is read to its
-    blank line though a heading, or a `>` line that is no paragraph's, ends it sooner - the notes
-    so hidden are lost, never one too many; read code spans and quotes so if a turn's notes go
-    missing. HTML blocks of CommonMark's types 3-5 and 7 (`<?`, `<!X`, CDATA, another tag alone
-    on its line) are not read: read them if a planted note gets in so."""
+    quotes, each with the line after it. Only CommonMark's line ends end one (\\n, \\r\\n, \\r): not
+    a U+2028, a form feed, a U+0085. A quote runs to a blank line (the lines after its `>` one are
+    its paragraph's), but for a list's item, which ends it.
+    shortcut: a `<!--` in inline code opens a comment all the same, and a quote is read to its blank
+    line though a heading, or a `>` line that is no paragraph's, ends it sooner - the notes so
+    hidden are lost, never one too many; read code spans and quotes so if a turn's notes go missing.
+    HTML blocks of CommonMark's types 3-5 and 7 (`<?`, `<!X`, CDATA, another tag alone on its line)
+    are not read: read them if a planted note gets in so."""
     held, quote = "", False  # (a fence's marker, an HTML block, a comment; in a quote's paragraph)
     for one, after in itertools.pairwise([*LINE_END.split(said), ""]):
         quote = quote and bool(one.strip(" \t"))
@@ -618,11 +625,11 @@ def _own_lines(said: str) -> Iterator[tuple[str, str]]:
 
 
 def note_lines(said: str) -> list[tuple[str, str]]:
-    """The STORY_NOTE lines of an Orchestrator's answer, at most NOTES_PER_TURN, as (kind,
-    text): `kind: text`, else a result - read a line at a time, in time linear in it. A line
-    that starts with it, as Markdown reads a line (`NOTE_LINE`), outside a code fence and an
-    HTML comment (S3): not a quoted one, one in a table, in inline code, indented as code or
-    a heading's (a setext one: `SETEXT` under it) - a file or a page it shows is not its word."""
+    """The STORY_NOTE lines of an Orchestrator's answer, at most NOTES_PER_TURN, as (kind, text):
+    `kind: text`, else a result, read a line at a time, in time linear in it. A line that starts
+    with it, as Markdown reads a line (`NOTE_LINE`), outside a code fence and an HTML comment: not a
+    quoted one, one in a table, in inline code, indented as code or a heading's (a setext one:
+    `SETEXT` under it). A file or a page it shows is not its word."""
     found: list[tuple[str, str]] = []
     for one, after in _own_lines(said):
         if SETEXT.match(after) and not LIST_ITEM.match(one):  # (under a list's item: a rule)
@@ -680,10 +687,10 @@ def notebook_of(session: Session, task: BacklogTask) -> Book:
 
 
 def notebook_of_run(session: Session, run: Run) -> Book | None:
-    """0.1.10: the job a turn is of, whose notebook it is given and writes in: its task's
-    (`notebook_of`) - a To-do task's turn, a night's job's - else its topic's story's, else the
-    task whose turns its topic holds (the user's turn there); None for a plain chat's turn - and
-    for one of a job that is over: its story closed, its task done (the user's word)."""
+    """The job a turn is of, whose notebook it is given and writes in: its task's (`notebook_of`: a
+    To-do task's turn, a night's job's), else its topic's story's, else the task whose turns its
+    topic holds (the user's turn there). None for a plain chat's turn, and for one of a job that is
+    over: its story closed, its task done (the user's word)."""
     task = session.get(BacklogTask, run.task_id) if run.task_id else None
     topic = session.get(Topic, run.topic_id) if run.topic_id else None
     if task is None and topic is not None and topic.story_id is None:
@@ -706,9 +713,9 @@ def notebook_of_run(session: Session, run: Run) -> Book | None:
 
 
 def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> str | None:
-    """0.1.10: a note for the whole turn on its shared notebook (`AgentRunner._write_note`), in a
-    job's turn (`notebook_of_run`): put in the job's notebook too, a "note" by `by` - an agent's
-    (`agent`) at most NOTES_PER_TURN a turn, the user's always. What its writer is told of it (not
+    """A note for the whole turn on its shared notebook (`AgentRunner._write_note`), in a job's turn
+    (`notebook_of_run`): put in the job's notebook too, a "note" by `by`; an agent's (`agent`) at
+    most NOTES_PER_TURN a turn, the user's always. Returns what its writer is told of it (not
     committed); None: a plain chat's turn, whose notebook is the turn's alone."""
     book = notebook_of_run(session, run)
     if book is None:
@@ -762,9 +769,9 @@ def turn_notes(session: Session, run: Run, task: BacklogTask, said: str) -> None
 
 def brief(session: Session, task: BacklogTask, pass_env: str | None, first: bool = False) -> str:
     """What the brief of a To-do task (`backlog.first_message`) or of its fix round
-    (`backlog.fix_message`) carries of its notebook (`notebook_of`: its story's, else its own,
-    0.1.10): the notebook as data, and how to add to it. `first`: its first turn in a topic of
-    the story's that is new - it is told the story so far (`summary_lines`)."""
+    (`backlog.fix_message`) carries of its notebook (`notebook_of`: its story's, else its own): the
+    notebook as data, and how to add to it. `first`: its first turn in a topic of the story's that
+    is new; it is told the story so far (`summary_lines`)."""
     story = notebook_of(session, task)
     if not isinstance(story, Story):
         return "\n\n".join(filter(None, [notebook_text(story, pass_env), SAY_TASK_NOTE]))
@@ -773,10 +780,10 @@ def brief(session: Session, task: BacklogTask, pass_env: str | None, first: bool
 
 
 def _bad_end(session: Session, topic: Topic, story: Story) -> str | None:
-    """Rule 6: a task of the story that had a turn in `topic` and is stuck now, or back on the
-    To-do list (Not yet, Stop) - its wrong guess is not carried on; why, or None. Not one Stop
-    everything cut (`flow["held"]`), while it waits to go on: held, not judged, it goes on in
-    its topic."""
+    """A task of the story that had a turn in `topic` and is stuck now, or back on the To-do list
+    (Not yet, Stop), said as "its task ... is stuck" or "... went back to To-do": its wrong guess is
+    not carried on. None where none is. Not one Stop everything cut (`flow["held"]`), while it waits
+    to go on: held, not judged, it goes on in its topic."""
     ran = select(Run.task_id).where(Run.topic_id == topic.id, Run.task_id.is_not(None))
     bad = next(
         (
@@ -870,12 +877,12 @@ def titled(session: Session, topic: Topic) -> tuple[str, str | None]:
 
 
 def for_lead(session: Session, run: Run) -> str:
-    """What a turn's Lead is told beside its topic: the names of the conversation's other
-    topics, with how each that is a story's or a task's stands (`titled`) - and, in a turn of
-    the user's own in a story's topic (or, 0.1.10, a To-do task's), its notebook as it stood
-    when the turn began (a task's turn has it in its message: `brief`). A CLI that goes on in
-    its own session (Claude Code, Copilot or Codex run Native) is given it too: a resumed
-    run is sent its instructions again with what is new (`model_native.RESUMED`)."""
+    """What a turn's Lead is told beside its topic.
+    The names of the conversation's other topics, with how each that is a story's or a task's stands
+    (`titled`); and, in a turn of the user's own in a story's topic (or a To-do task's), its
+    notebook as it stood when the turn began (a task's turn has it in its message: `brief`). A CLI
+    that goes on in its own session (Claude Code, Copilot or Codex run Native) is given it too: a
+    resumed run is sent its instructions again with what is new (`model_native.RESUMED`)."""
     # shortcut: where a task's state changes while the turn runs, its Lead's instructions change
     # at its next step (a new prompt-cache prefix); keep them as the turn began if that costs.
     others = [titled(session, topic) for topic in topics.earlier_topics(session, run)]
@@ -939,15 +946,15 @@ def _last_topic(session: Session, cid: str, *where) -> Topic | None:
 
 
 def topic_for(session: Session, cid: str, task: BacklogTask) -> tuple[Topic, bool]:
-    """The topic a To-do task's turn goes on in, in this chat, and whether it was made now
-    (added, not committed): the task's own where its fix round is due, or where Stop everything
-    cut its turn (it goes on with that turn); else its story's newest topic here - a story's
-    tasks go on in one session (`topics.previous_lead`) - unless `fresh_needed` says why not (a
-    task of it there ended badly, the spec's rule 6, or a day has passed, rule 5), when the story
-    gets a topic anew and its first task is told the story so far (`brief`); else, for a story
-    with none here or a task of no story, a new one. A task put back and queued again starts anew
-    too: its wrong guess is not carried on. A story deleted since, or another project's, counts
-    as none."""
+    """The topic a To-do task's turn goes on in, in this chat, and whether it was made now (added,
+    not committed).
+    The task's own where its fix round is due, or where Stop everything cut its turn (it goes on
+    with that turn); else its story's newest topic here, since a story's tasks go on in one session
+    (`topics.previous_lead`), unless `fresh_needed` says why not (a task of it there ended badly, or
+    a day has passed), when the story gets a topic anew and its first task is told the story so far
+    (`brief`); else, for a story with none here or a task of no story, a new one. A task put back
+    and queued again starts anew too: its wrong guess is not carried on. A story deleted since, or
+    another project's, counts as none."""
     flow = task.flow or {}
     held = task.status == "todo" and flow.get("held")  # (gone stale once it moved on)
     if task.status == "doing" and flow.get("fix") or held:
