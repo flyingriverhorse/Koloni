@@ -380,7 +380,7 @@ async function answerElsewhere(page: Page, other: string) {
 }
 
 // Full auto while a turn runs, a question waiting in another chat: Stop over the box, Queue in its row, and each row one
-// line inside the chat - what waits elsewhere in fewer words where the row has no room for more; Settings keeps its word.
+// line inside the chat - what waits elsewhere in fewer words where the row has no room for more.
 for (const width of [520, 480, 420, 340])
   test(`Full auto while a turn runs in a chat ${width}px wide, a question waiting elsewhere: Stop and Queue, and each row one line`, async ({
     page,
@@ -396,11 +396,6 @@ for (const width of [520, 480, 420, 340])
       await expect(chat.getByRole('button', { name: 'Stop' })).toBeVisible()
       await expect(chat.getByRole('button', { name: 'After this turn' })).toBeVisible()
       await expect(chat.getByRole('button', { name: /^Open Ready for you: \d+ more waits? elsewhere$/ })).toBeVisible()
-      await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveText(/Settings/)
-      expect(
-        (await box(chat.locator('.chat-sheet-button .composer-words'))).width,
-        'Settings in words',
-      ).toBeGreaterThan(30)
       await oneLine(chat)
       if (process.env.KOLONI_SHOTS) await shot(chat.locator('.composer'), `38e-composer-full-auto-running-${width}`)
     } finally {

@@ -26,7 +26,7 @@ test('two agents work in copies of their own: nothing is in the project until yo
   const files = page.getByRole('region', { name: 'Workspace' })
   const tree = files.getByRole('tree', { name: 'Files' })
   // The user is asked before files change.
-  await expect(page.getByRole('button', { name: 'This chat’s settings' })).toBeAttached() // (⚙ Chat: there with a chat)
+  await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
   await level(page, 'ask')
 
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies')

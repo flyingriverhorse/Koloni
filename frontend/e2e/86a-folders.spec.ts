@@ -26,6 +26,14 @@ test('KOLONİ opens with no setup page; a plain chat is given no file tools; a f
   await expect(page.getByRole('tab', { name: 'No folder' })).toHaveAttribute('aria-selected', 'true')
   await say(page, 'what can you do here, 86a', 'No file tools here: a plain chat.')
   await expect(page.getByRole('button', { name: /^Workspace/ })).toHaveCount(0)
+  // It has no Project page: ⚙ beside the folder button opens what runs without asking in it, in a window (0.1.11).
+  const gear = page.getByRole('banner').getByRole('button', { name: 'Runs without asking in this chat' })
+  await gear.click()
+  const runs = page.getByRole('dialog', { name: 'Runs without asking in this chat' })
+  await expect(runs).toContainText('Nothing runs without asking in this chat yet.')
+  await page.keyboard.press('Escape')
+  await expect(runs).toHaveCount(0)
+  await expect(gear).toBeFocused()
   // (No folder, nothing of a project: where commands run is not said; Settings has App alone - App.test.tsx.)
   await expect(page.locator('.topbar-title > .tag')).toHaveCount(0)
 

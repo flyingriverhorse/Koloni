@@ -1,7 +1,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, type Page, test } from './fixtures'
-import { chatSheet, e2eProject, openFreshConversation, OWN, shot } from './helpers'
+import { e2eProject, openFreshConversation, OWN, projectRules, shot } from './helpers'
 
 // K-tarayici-disari: the agent's browser opens outside sites the user allows. A site is a name of a test's own (*.test)
 // for a server of this spec's on loopback: the stand-in browser (KOLONI_BROWSER_FAKE) takes it there, and the backend
@@ -54,9 +54,9 @@ test('at Auto-edit an unlisted site is a card: This time keeps nothing, Allow th
   await card.getByRole('button', { name: 'Allow this site' }).click()
   await expect(chat.getByText('Opened the sites.')).toBeVisible({ timeout: 20_000 })
 
-  // The chat's link to what runs without asking (⚙ Chat) opens the Project page, its rules shown (0.1.11): the
+  // What runs without asking is on the Project page, its rules shown (0.1.11): the
   // project's sites first - other.test alone, with its Ask first mark; one is added by hand, a refused one says why.
-  await (await chatSheet(page)).getByRole('button', { name: '1 run without asking →' }).click()
+  await projectRules(page)
   const sites = page.getByRole('form', { name: 'Project page' }).getByRole('region', { name: 'Sites agents open' })
   const mark = sites.getByRole('checkbox', { name: 'Ask first for other.test' })
   await expect(mark).not.toBeChecked()
