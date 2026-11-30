@@ -131,7 +131,10 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
         # switched off is kept, not refused: passed over until it is switched on again.
         on = [p for p in providers.values() if p and p.enabled is not False]
         if len(team.guide(on)) < len(on):
-            raise HTTPException(422, "a provider of the list is not used for sub-agents")
+            raise HTTPException(
+                422,
+                "a provider of the list is not used for sub-agents, or has no model they can use",
+            )
         if any(not one["model_id"] or not one["model_id"].isprintable() for one in listed):
             raise HTTPException(422, "a model name is one line of printable text")
         role.models = listed or None

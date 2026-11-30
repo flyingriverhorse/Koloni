@@ -749,12 +749,18 @@ async def fill_from_catalogue(
     return CatalogueFillOut(models=models, left_out=left_out, note=note)
 
 
+def _kept(saved: list[dict]) -> int:
+    """How many of the saved rows a fill keeps (`catalog.fill` drops an old "-" name): where
+    nothing is to be added, that many rows are the proposal."""
+    return sum(not dashed(row["name"]) for row in saved)
+
+
 async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
     listed, _ = await _listed_by(provider, request.app.state.providers)
     copy = _copy(request)
     key, saved = catalog.catalogue_of(provider.kind, provider.base_url, copy), provider.models or []
     if listed == []:  # (its account's own list, read and empty: nothing is added)
-        return catalog.fill(key, saved, [], copy, provider.name)[0][: len(saved)], 0
+        return catalog.fill(key, saved, [], copy, provider.name)[0][: _kept(saved)], 0
     return catalog.fill(key, saved, listed or [], copy, provider.name)
 
 
@@ -781,7 +787,7 @@ async def fill_all(request: Request, session: Session = Depends(get_session)):
             if p.offers is None:  # its account did not say: GitHub's catalogue is not its own
                 return None
         if p.only_listed:
-            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: len(p.models or [])]
+            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: _kept(p.models or [])]
         return (await _fill(p, request))[0]
 
     async def on_plan(p: Provider) -> bool:  # (asked only where it can change the tick)
@@ -828,7 +834,13 @@ def save_fill_all(body: FillAllIn, session: Session = Depends(get_session)):
     for told in body.providers:
         provider = _provider(session, told.id)
         # (Whether a model is switched off is not the fill's to say: `_guide` keeps it.)
-        models = [model.model_dump(exclude={"enabled", "off_why"}) for model in told.models]
+        # (A stored name starting with "-" that the page sends back is dropped, not refused.)
+        old = {m["name"] for m in provider.models or [] if dashed(m["name"])}
+        models = [
+            model.model_dump(exclude={"enabled", "off_why"})
+            for model in told.models
+            if model.name not in old
+        ]
         if told.for_agents and models and not any(m["agents"] for m in models):
             # Ticked with every model switched off: the tick would do nothing, so they are on.
             models = [{**m, "agents": True} for m in models]

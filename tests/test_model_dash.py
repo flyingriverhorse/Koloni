@@ -201,6 +201,12 @@ def _inside(client, provider, wait_run, project_dir, claude_app, model, listed=N
         ("claude-haiku-5", None, "-x", False),  # an old row
         ("claude-haiku-5", [{"name": "claude-sonnet-5"}, {"name": "claude-haiku-5"}], None, True),
         ("claude-haiku-5", [{"name": "claude-sonnet-5"}], None, False),  # not in "Only these"
+        (
+            "claude-haiku-5",
+            [{"name": "claude-sonnet-5"}, {"name": "claude-haiku-5", "enabled": False}],
+            None,
+            False,
+        ),  # switched off
     ],
 )
 def test_a_role_inside_claude_code_is_given_its_model_only_where_it_may_run(
@@ -247,24 +253,110 @@ def test_fill_does_not_bring_an_old_row_back_nor_offer_a_dashed_name():
     assert not any(row["name"].startswith("-") for row in named)
 
 
-def test_fill_all_save_is_not_failed_by_an_old_row(make_client):
+def test_fill_all_save_is_not_failed_by_an_old_row_the_page_sends_back(make_client):
     client, _ = make_client([])
     one = local(client)
     with client.app.state.session_factory() as session:
-        session.get(Provider, one["id"]).models = [{"name": "-old", "agents": True}]
+        session.get(Provider, one["id"]).models = [
+            {"name": "-old", "agents": True},
+            {"name": "keep-1", "agents": True},
+        ]
         session.commit()
-    bad = client.post(
-        "/api/providers/fill-all/save",
-        headers=OWN,
-        json={"providers": [{"id": one["id"], "for_agents": True, "models": [{"name": "-x"}]}]},
+    shown = next(
+        p
+        for p in client.post("/api/providers/fill-all", headers=OWN).json()["providers"]
+        if p["id"] == one["id"]
     )
-    assert bad.status_code == 422 and SAYS in bad.json()["detail"], bad.text
+    # (A provider with no catalogue keeps its stored rows in the proposal, the old one too.)
+    sent = [{"name": m["name"]} for m in shown["models"]]
+    assert "-old" in [m["name"] for m in sent]
     ok = client.post(
         "/api/providers/fill-all/save",
         headers=OWN,
-        json={"providers": [{"id": one["id"], "for_agents": True, "models": [{"name": "fine-1"}]}]},
+        json={
+            "providers": [{"id": one["id"], "for_agents": not shown["for_agents"], "models": sent}]
+        },
     )
     assert ok.status_code == 200, ok.text
+    assert [m["name"] for m in local(client)["models"]] == ["keep-1"]
+    bad = client.post(
+        "/api/providers/fill-all/save",
+        headers=OWN,
+        json={"providers": [{"id": one["id"], "for_agents": True, "models": [{"name": "-new"}]}]},
+    )
+    assert bad.status_code == 422 and SAYS in bad.json()["detail"], bad.text
+
+
+def test_fill_all_adds_nothing_for_an_only_listed_provider_whose_old_row_is_dropped(make_client):
+    client, _ = make_client([])
+    made = client.post(
+        "/api/providers",
+        headers=OWN,
+        json={"name": "Claude", "kind": "claude_cli", "models": [{"name": "mine-1"}]},
+    )
+    assert made.status_code == 201, made.text
+    with client.app.state.session_factory() as session:
+        row = session.get(Provider, made.json()["id"])
+        row.models = [{"name": "-x", "agents": True}, {"name": "mine-1", "agents": True}]
+        row.only_listed = True
+        session.commit()
+    shown = next(
+        p
+        for p in client.post("/api/providers/fill-all", headers=OWN).json()["providers"]
+        if p["id"] == made.json()["id"]
+    )
+    assert [m["name"] for m in shown["models"]] == ["mine-1"]
+
+
+def test_a_catalogue_fill_of_an_account_that_listed_nothing_adds_nothing(make_client, settings_env):
+    from types import SimpleNamespace
+
+    from app.api import providers as api
+
+    client, _ = make_client([])
+    provider = Provider(
+        name="Cop",
+        kind="copilot_cli",
+        models=[{"name": "-x", "agents": True}, {"name": "mine-1", "agents": True}],
+        offers={"models": [], "tiers": []},
+    )
+    state = SimpleNamespace(settings=load_settings(settings_env), providers=None)
+    request = SimpleNamespace(app=SimpleNamespace(state=state))
+    rows, left = asyncio.run(api._fill(provider, request))
+    assert [row["name"] for row in rows] == ["mine-1"] and left == 0
+
+
+def test_the_models_pages_own_list_leaves_out_a_dashed_name(make_client, monkeypatch):
+    from app.api import providers as api
+
+    client, _ = make_client([])
+    one = local(client)
+
+    async def own(provider, providers):
+        return ["-x", "fine-1"], None, False
+
+    monkeypatch.setattr(api, "_own_list", own)
+    got = client.get(f"/api/providers/{one['id']}/models").json()["models"]
+    assert "fine-1" in got and "-x" not in got
+    with client.app.state.session_factory() as session:
+        listed, _ = asyncio.run(api._listed_by(session.get(Provider, one["id"]), None))
+    assert listed == ["fine-1"]
+
+
+def test_a_role_listing_a_provider_with_only_old_rows_is_told_why(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    with client.app.state.session_factory() as session:
+        row = session.get(Provider, one["id"])
+        row.for_agents, row.models = True, [{"name": "-x", "agents": True}]
+        session.commit()
+    role = next(r["id"] for r in client.get("/api/roles").json() if r["name"] == "Reviewer")
+    refused = client.patch(
+        f"/api/roles/{role}",
+        headers=OWN,
+        json={"models": [{"provider_id": one["id"], "model_id": "fine-1"}]},
+    )
+    assert refused.status_code == 422 and "no model" in refused.json()["detail"], refused.text
 
 
 def test_a_role_post_refuses_a_dashed_model(make_client):
