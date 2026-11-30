@@ -51,6 +51,8 @@ class _Sum:
         nano: int | None = None,
         premium: float | None = None,
     ) -> None:
+        """Add one agent's (or one request's) report: tokens, cache tokens and Copilot's own units,
+        and whether it was cut short or ran in a CLI."""
         if run_id is not None:  # (KOLONİ's own request with no turn: in no message)
             self.runs.add(run_id)
         self.agents += 1
@@ -72,6 +74,7 @@ class _Sum:
         self.cli = self.cli or cli
 
     def row(self) -> dict:
+        """The sums as the page is told of them."""
         return {
             **self.named,
             "runs": len(self.runs),
@@ -87,6 +90,7 @@ class _Sum:
 
 
 def _most_first(sums) -> list[_Sum]:
+    """The sums, the one with the most tokens first."""
     return sorted(sums, key=lambda one: (one.sent or 0) + (one.made or 0), reverse=True)
 
 
@@ -155,7 +159,9 @@ def usage(
     never started is not among them. What KOLONİ asked a model itself for one of them
     (`OwnRequest`) is counted like one more agent, under the provider and model that were
     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
-    in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's."""
+    in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
+    Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat; 422
+    for a `since` or `until` out of range."""
     turns = []  # what narrows the turns asked about
     own: list | None = []  # and KOLONİ's own requests with no turn
     if project_id:
@@ -437,6 +443,7 @@ def _kept(session: Session, key, make):
 
 
 def _currencies(session: Session) -> set[str]:
+    """The currencies of the user's prices."""
     return {price.currency.upper() for price in session.scalars(select(Price))}
 
 
@@ -455,7 +462,7 @@ def unkept(session: Session) -> str | None:
 def month_spend(session: Session) -> dict:
     """This calendar month's turns at the user's prices - in every project and in chats with no
     folder - and what KOLONİ asked for itself (the day's words, a role's guide, a recipe's
-    draft), against the app's monthly budget (Settings in one place, slice 3: all of KOLONİ).
+    draft), against the app's monthly budget (all of KOLONİ).
     With prices in several currencies no rate between them is known: the budget is held against
     each one's spend on its own - over as soon as any one is - and the one nearest it is said (of
     two as near, the first by name)."""
@@ -489,6 +496,7 @@ def over_limit(session: Session, provider: Provider) -> str | None:
 
 
 def _over_limit(session: Session, provider: Provider) -> str | None:
+    """Why a turn on this provider is over its day or month limit (the day's first), or None."""
     for most, since, per, when in (
         (provider.day_limit, day_start, "a day", "today"),
         (provider.month_limit, month_start, "a month", "this month"),
@@ -588,12 +596,14 @@ def koloni_budget(session: Session = Depends(get_session)):
 
 
 def _prices(session: Session) -> list[Price]:
+    """Every price the user wrote, by model."""
     return list(session.scalars(select(Price).order_by(Price.model_id)))
 
 
 # A price is listed as it was written: without a cache price nobody wrote.
 @router.get("/prices", response_model=list[PriceOut], response_model_exclude_none=True)
 def list_prices(session: Session = Depends(get_session)):
+    """The prices the user wrote, by model; one without a cache price shows none."""
     return _prices(session)
 
 
@@ -645,6 +655,7 @@ def set_price(body: PriceIn, session: Session = Depends(get_session)):
     dependencies=[Depends(require_own_origin)],
 )
 def delete_price(model_id: str, session: Session = Depends(get_session)):
+    """Delete the price of one model; answers with every price there is."""
     price = session.get(Price, model_id)
     if price is not None:
         session.delete(price)

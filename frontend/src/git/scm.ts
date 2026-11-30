@@ -8,10 +8,14 @@ import { useApp } from '../state/store'
 import { keep, stored } from '../views/TwoPane'
 
 const OPEN = 'koloni-scm-open'
+const REPOS = 'koloni-scm-repos'
 
 interface Scm {
   open: boolean
   setOpen(open: boolean): void
+  /** The projects git last read as repositories, remembered on this machine: their strip - and the bar, left open -
+   *  are drawn from the page's first paint, before git answers. */
+  repos: string[]
   /** The project's git as the top bar last read it (`GitStatus`): the strip's count, the picker's branches, the bar's
    *  sections on where the work is - and the project it is of. */
   git: GitStatus | null
@@ -64,6 +68,7 @@ export const useScm = create<Scm>()(set => ({
     keep(OPEN, open)
     set({ open })
   },
+  repos: stored(REPOS, [], read => Array.isArray(read) && read.every(one => typeof one === 'string')),
   git: null,
   gitOf: null,
   asked: 0,
@@ -175,7 +180,10 @@ export function take(projectId: string, seen: GitStatus | null) {
   const switched = branch !== null && known?.projectId === projectId && branch !== known.branch
   if (branch !== null) known = { projectId, branch }
   useApp.setState(s => ({ gitBranch: branch, gitSwitches: s.gitSwitches + Number(switched) }))
-  useScm.setState({ git: seen, gitOf: seen ? projectId : null })
+  // (a read with no answer - git too slow, the server not reached - forgets it too: its strip waits for the next one)
+  const repos = [...useScm.getState().repos.filter(one => one !== projectId), ...(seen ? [projectId] : [])]
+  keep(REPOS, repos)
+  useScm.setState({ git: seen, gitOf: seen ? projectId : null, repos })
 }
 
 /** The top bar's git went (no project): nothing is shown, and the next read is a first one. */

@@ -1,4 +1,4 @@
-"""Stop everything (K-hepsini-durdur): one Stop for every turn of every chat, each as its own
+"""Stop everything: one Stop for every turn of every chat, each as its own
 Stop does (`runs.stop`) - a night's job as its Stop all cuts it (`away.stop`); and what
 starts by itself - a chat's queue of To-do tasks, a night's next job - waits until
 Resume (`backlog.held`). The user's own messages are not held: what the user sends still starts.
@@ -35,6 +35,7 @@ STAY_STOPPED = "{n} stopped {turns} stopped - send a message to go on."
 
 
 def _stay(stopped: int) -> str | None:
+    """What Resume says of the turns that stay stopped, or None where none does."""
     return (
         STAY_STOPPED.format(n=stopped, turns="turn stays" if stopped == 1 else "turns stay")
         if stopped
@@ -43,12 +44,16 @@ def _stay(stopped: int) -> str | None:
 
 
 def _told(request: Request, project_id: str) -> None:
+    """Tell the project's page that its To-do list changed."""
     announce(
         request.app.state.session_factory, request.app.state.bus, project_id, "backlog.changed"
     )
 
 
 def _state(session: Session) -> dict:
+    """The hold as the page shows it: whether it is on and since when, the turns running, the
+    projects whose To-do queues and nights wait for Resume, the turns it stopped (the newest
+    `SHOWN`) and how many it stopped that have not ended yet."""
     flag = session.get(Flag, backlog.HOLD)
     since = datetime.fromisoformat(flag.value) if flag else None
     stopped, stopping = [], 0
@@ -116,6 +121,7 @@ def _state(session: Session) -> dict:
 
 @router.get("/hold", response_model=HoldOut)
 async def read_hold(session: Session = Depends(get_session)):
+    """Whether Stop everything holds now, and what it stopped."""
     return _state(session)
 
 

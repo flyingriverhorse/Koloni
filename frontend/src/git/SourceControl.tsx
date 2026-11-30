@@ -37,20 +37,23 @@ import {
  * Sync, Publish, Fetch, Pull and Push are your own too, as you would type them: the only things here that reach a remote.
  * Under the file lists, folded: where the work is - the agents' copies, the branches, what was said (it was the top
  * bar's map) -, the stashes and the graph. The bar is opened from the strip at the page's right edge, which stands
- * there beside every page of the workspace while the project is a git repository - and the bar only with it.
+ * there beside every page of the workspace while the project is a git repository - and the bar only with it. A project
+ * git last read as a repository holds that place from the page's first paint (`repos`), before git answers.
  * shortcut: no remotes or tags of their own here yet; they come with their own parts of the bar.
  */
 export function SourceControl({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
+  const known = useScm(s => s.repos.includes(projectId))
   // (the top bar's read of git, of this project: no request of the strip's own)
-  const changed = useGit(projectId)?.changed
+  const top = useGit(projectId)
+  const changed = top?.changed ?? 0
   // (another project: the commit written for the one before is not this one's; nor is the diff open in the Workspace -
   // closed as the project changes, before the Workspace made anew reads it: `ScmDiff`)
   useEffect(() => {
     if (useScm.getState().draft?.of !== projectId) useScm.setState({ draft: null })
     return () => useScm.setState({ diff: null })
   }, [projectId])
-  if (changed === undefined) return null
+  if (!top && !known) return null
   return (
     <>
       {open && <Bar key={projectId} projectId={projectId} />}
@@ -91,9 +94,10 @@ function useGitState(projectId: string) {
     useScm.getState().readAgain()
   }
   // (as the bar opens too: what was read at the last turn's end may have moved)
+  // (not before this project's first read is in: the top bar is asking already)
   useEffect(() => {
-    if (useScm.getState().git) useScm.getState().readAgain()
-  }, [])
+    if (useScm.getState().gitOf === projectId) useScm.getState().readAgain()
+  }, [projectId])
   useEffect(() => {
     let gone = false
     api.get<GitState | null>(`/projects/${projectId}/git/state`).then(
@@ -336,7 +340,14 @@ function Bar({ projectId }: { projectId: string }) {
         </h2>
         <span className="scm-fill" />
         {repo && <AskMenu git={repo.git} />}
-        <button type="button" className="icon-btn" aria-label="Read git again" title="Read git again" onClick={reload}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Read git again"
+          title="Read git again"
+          disabled={!read}
+          onClick={reload}
+        >
           <ArrowsClockwise size={16} />
         </button>
         {repo && (
@@ -353,6 +364,8 @@ function Bar({ projectId }: { projectId: string }) {
         </button>
       </header>
       <div className="scm-body">
+        {/* (its first read not in yet: the frame alone - nothing to press, nothing of what was read before) */}
+        {!read && <p className="muted scm-note">Reading git…</p>}
         <NotRead read={read} />
         {repo && (
           <Repository
@@ -365,7 +378,7 @@ function Bar({ projectId }: { projectId: string }) {
           />
         )}
         {/* (from the top bar's read of git alone: there whatever the bar's own read answered) */}
-        <Work projectId={projectId} />
+        {read && <Work projectId={projectId} />}
         <Stashes git={git} stashes={stashes} actions={actions} ask={confirm.ask} />
         {repo && (
           <Graph

@@ -1,6 +1,7 @@
-"""Files added to a chat message (slice 85b): sent one at a time as the request's body -
-never as JSON, and never more than `attachments.MAX_BYTES` read - kept as the
-conversation's, and served only with the page key, as every other `/api` address is."""
+"""Routes for files added to a chat message.
+A file is sent one at a time as the request's body - never as JSON, and never more than
+`attachments.MAX_BYTES` read - kept as the conversation's, and served only with the page key,
+as every other `/api` address is."""
 
 import asyncio
 from pathlib import Path, PurePath
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/api", tags=["attachments"])
 
 
 def _attachment(session: Session, attachment_id: str) -> Attachment:
+    """The attachment row, or 404."""
     found = session.get(Attachment, attachment_id)
     if found is None:
         raise HTTPException(404, "attachment not found")
@@ -104,7 +106,7 @@ async def add_github_issue(
     ref: str = Query(max_length=300),
     session: Session = Depends(get_session),
 ):
-    """Item 57, "From a GitHub issue…": an issue - its number in the project's repository or its
+    """ "From a GitHub issue…": an issue - its number in the project's repository or its
     address - read with the user's own gh, kept as a file of the next message. Anyone can write
     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
     reads like orders; its name holds its number alone, never its title."""
@@ -188,7 +190,8 @@ async def _keep(
     data: bytes,
     size: int | None = None,
 ) -> dict:
-    """`size`: of a video larger than a file may be, of which `data` is the first bytes."""
+    """Store one file and say it was created; `size`: of a video larger than a file may be,
+    of which `data` is the first bytes."""
     if not data:
         raise HTTPException(422, "the file is empty")
     # (A PDF's pages are read off the app's loop.)

@@ -1,6 +1,5 @@
-"""A project's backlog, for the user (slice 52): read it, write and order its tasks, decide
-on what agents proposed, and give tasks to a chat's queue (0.1.8). Every change here is the
-user's own, from
+"""A project's backlog, for the user: read it, write and order its tasks, decide on what
+agents proposed, and give tasks to a chat's queue. Every change here is the user's own, from
 the app's own page (`require_own_origin`): an agent's command against the app's address
 neither writes a task nor approves its own proposal. Reading is open."""
 
@@ -41,13 +40,15 @@ OWN = [Depends(require_own_origin)]
 class TaskDecideIn(BacklogDecideIn):
     """The user's word on a task an agent proposed - and, from the decision log's Change, the
     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-    the To-do page and the chat, which decide what waits now. (Here, not beside the log's shapes
-    in `app.schemas_decisions`: those are in `AwayJobOut`, which `app.schemas` imports.)"""
+    the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
+    shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
+    imports."""
 
     expect: Literal["proposed", "added"] | None = None
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -55,6 +56,7 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def _task(session: Session, task_id: str) -> BacklogTask:
+    """The backlog task row, or 404."""
     task = session.get(BacklogTask, task_id)
     if task is None:
         raise HTTPException(404, "task not found")
@@ -250,6 +252,10 @@ async def do_in_chat(
 
 @router.get("/projects/{project_id}/backlog", response_model=list[BacklogTaskOut])
 async def read_backlog(project_id: str, session: Session = Depends(get_session)):
+    """The project's tasks in order, each with `not_in` (a task in review whose chat holds work
+    not in the project yet: changes waiting for Take in, or a kept working copy), `waiting` (a
+    task being done whose turn waits for the user's word now) and its story's fields; 404 for an
+    unknown project."""
     tasks = backlog.ordered(session, _project(session, project_id).id)
     left, waits = backlog.not_in(session, tasks), backlog.waiting(session, tasks)
     told = stories.told(session, project_id)
@@ -274,6 +280,8 @@ async def read_backlog(project_id: str, session: Session = Depends(get_session))
 async def add_task(
     project_id: str, body: BacklogTaskIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Add a task of the user's own; 422 for an empty title or a story of another project;
+    404 for an unknown project."""
     fields = body.model_dump()
     fields["title"] = fields["title"].strip()
     if not fields["title"]:
@@ -290,6 +298,9 @@ async def add_task(
 async def change_task(
     task_id: str, body: BacklogTaskPatch, request: Request, session: Session = Depends(get_session)
 ):
+    """Change a task: its fields, its position, or the task it waits for (`after`). Only
+    detail, criteria and story can be emptied with null; any other field sent as null stays as it
+    is. 422 for an empty title, another project's story or a refused wait."""
     task = _task(session, task_id)
     changes = body.model_dump(exclude_unset=True)
     # Only detail, criteria and its story can be emptied; the rest left as null is left as it is.
@@ -327,6 +338,7 @@ async def change_task(
 
 @router.delete("/backlog/{task_id}", status_code=204, dependencies=OWN)
 async def delete_task(task_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a task; a Scout's proposal that was never worked on counts as turned down."""
     task = _task(session, task_id)
     earlier.unindex_task(session, task.id)
     proposal = task.status == "proposed"

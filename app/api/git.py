@@ -1,4 +1,4 @@
-"""Source Control (0.1.11): what the user does to the project's own repository from KOLONİ's page -
+"""Source Control: what the user does to the project's own repository from KOLONİ's page -
 see what changed, stage and unstage, throw a change away and bring it back, commit as themselves,
 take the last commit back, say who they are to git. The engine is `app.git.control`.
 
@@ -51,6 +51,7 @@ SHOWN = 20
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -58,6 +59,8 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def _busy(session: Session, project: Project) -> str | None:
+    """Why the project's files may not be moved now (a turn of the project not over, a Take in
+    that waits, or a kept copy), or None."""
     held = branch_held(session, project.id)
     return held[1] if held else None
 
@@ -71,6 +74,7 @@ async def _done(what, *args, **more):
 
 
 def _discards(session: Session, project_id: str) -> list[GitDiscard]:
+    """The project's newest discards (`SHOWN`), newest first."""
     return list(
         session.scalars(
             select(GitDiscard)
@@ -83,7 +87,9 @@ def _discards(session: Session, project_id: str) -> list[GitDiscard]:
 
 @router.get("/state", response_model=GitStateOut | None, dependencies=[Depends(require_origin)])
 def git_state(project_id: str, session: Session = Depends(get_session)):
-    """null where the project is no repository's top folder, or git does not answer in time."""
+    """The repository's state: staged, changed, untracked and conflicted files, each with the
+    agent that last wrote it, and the newest discards. null where the project is no repository's top
+    folder, or git does not answer in time."""
     project = _project(session, project_id)
     seen = git.state(Path(project.root_path))
     if seen is None:
@@ -99,6 +105,9 @@ def git_state(project_id: str, session: Session = Depends(get_session)):
 async def git_stage(
     project_id: str, body: GitStageIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
+    name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
+    the paths left out are answered (`left_out`). 422 where git refuses."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         left = await _done(git.stage, Path(project.root_path), body.paths, body.secrets_too)
@@ -109,6 +118,7 @@ async def git_stage(
 async def git_unstage(
     project_id: str, body: GitPathsIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Unstage paths."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         await _done(git.unstage, Path(project.root_path), body.paths)
@@ -153,8 +163,10 @@ def _recorded(session: Session, records: list[git.Discarded], rows: dict[str, Gi
 async def git_discard(
     project_id: str, body: GitDiscardIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Each file's bytes are on record before it is touched: a discard whose record was lost
-    could not be brought back. The record stays wherever the file went, whatever git said."""
+    """Throw changes away. Each file's bytes are on record before it is touched: a discard whose
+    record was lost could not be brought back. The record stays wherever the file went, whatever
+    git said. 409 while a turn of the project is not over, a Take in waits or a copy is kept;
+    files whose bytes could not be kept are not discarded unless `for_good` (`not_kept`)."""
     project = _project(session, project_id)
     root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
@@ -197,6 +209,7 @@ async def git_discard(
 
 
 def _shown(one: git.Discarded) -> dict:
+    """The path and kind of a discarded file, as the page is told."""
     return {"path": one["path"], "kind": one["kind"]}
 
 
@@ -231,6 +244,8 @@ async def git_discard_undo(
 async def git_commit(
     project_id: str, body: GitCommitIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Commit the staged changes as the user. While a turn of the project is not over, a Take in
+    waits or a copy is kept it answers `busy` with why and does not commit, unless `anyway`."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if (why := _busy(session, project)) and not body.anyway:
@@ -270,6 +285,7 @@ async def git_identity(
 
 @router.post("/fetch", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
 async def git_fetch(project_id: str, session: Session = Depends(get_session)):
+    """Fetch from the remote; touches no file and does not wait at the project's way in."""
     project = _project(session, project_id)
     return {"said": await _done(git.fetch, Path(project.root_path))}
 
@@ -278,6 +294,8 @@ async def git_fetch(project_id: str, session: Session = Depends(get_session)):
 async def git_pull(
     project_id: str, body: GitPullIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Pull (with `rebase` where asked); it moves the files, so it waits at the project's way in
+    and is 409 while a turn of the project is not over, a Take in waits or a copy is kept."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if why := _busy(session, project):
@@ -309,6 +327,7 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     "/stashes", response_model=list[GitStashOut] | None, dependencies=[Depends(require_origin)]
 )
 def git_stashes(project_id: str, session: Session = Depends(get_session)):
+    """What is set aside (it never leaves the machine); null where git gives no answer."""
     return git.stashes(Path(_project(session, project_id).root_path))
 
 
@@ -331,6 +350,7 @@ async def git_stash(
 async def git_stash_apply(
     project_id: str, body: GitStashPickIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Apply (or, with `pop`, pop) a stash; not under an agent's work (409)."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if why := _busy(session, project):
@@ -356,4 +376,5 @@ async def git_stash_drop(
     "/log", response_model=list[GitCommitRowOut] | None, dependencies=[Depends(require_origin)]
 )
 def git_log(project_id: str, most: int = 50, session: Session = Depends(get_session)):
+    """The last `most` commits HEAD holds, read only; null where git gives no answer."""
     return git.log(Path(_project(session, project_id).root_path), most)
