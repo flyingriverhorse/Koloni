@@ -37,8 +37,16 @@ STOP_AGENT_SCHEMA = {
 # (`AtWorkMixin._command_offered_later`).
 COMMAND_BACKGROUND_PROPERTY = {
     "type": "boolean",
-    "description": "Optional, true: the command starts and you go on at once. Read its output "
-    "with command_output, stop it with stop_command; you are told when it ends.",
+    "description": "Optional, true: the command starts and you go on at once - for one expected "
+    "to run long (a whole test suite, a build). Read its output with command_output, stop it with "
+    "stop_command - one that prints nothing or waits for input; you are told when it ends.",
+}
+# 0.1.11: beside it - KOLONİ's note where the command is silent (`AtWorkMixin._quiet_arm`).
+QUIET = "quiet_minutes"
+QUIET_PROPERTY = {
+    "type": "integer",
+    "description": "Optional, with background: you are told if it prints nothing for this many "
+    "minutes (1 to 1440) while it runs - once, and again only after it prints more.",
 }
 
 # D4: who of the turn is at work, offered with stop_agent (`AtWorkMixin._agents_at_work`).

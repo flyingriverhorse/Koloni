@@ -382,9 +382,10 @@ for being slow or silent - a command at work counts as work going on:
   cuts it. With neither, nothing does.
 - **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
 
-The Orchestrator is told to start a long command (a whole test suite, a build) in the background and watch it:
-there KOLONİ can tell it when the command prints nothing for the minutes it asks, and it can stop the command.
-A command it runs in the foreground, a sub-agent's and a CLI's own are not watched that way. Where a hang would
+The Orchestrator of an API model is told to start a long command (a whole test suite, a build) in the background
+and watch it: there KOLONİ tells it when the command prints nothing for the minutes it asks (`quiet_minutes`), and
+it can stop the command. A command it runs in the foreground, a sub-agent's, a CLI Orchestrator's and a job's while
+you're away are not watched that way, nor a background command that asked for no such note. Where a hang would
 cost you, set a Longest command.
 
 ## Work while you're away

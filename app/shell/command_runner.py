@@ -634,6 +634,8 @@ class CommandRunner:
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs (slice 90)
         self._masks: dict[str, OutputMask] = {}
+        # command id -> when it last printed or started, while it runs (0.1.11: `heard_at`)
+        self._heard: dict[str, float] = {}
         # The kills under way, each with the folder its command ran in. One that failed
         # stays: its process may still be alive.
         self._ending: dict[asyncio.Future, Path] = {}
@@ -665,6 +667,11 @@ class CommandRunner:
         no limit."""
         with self._factory() as session:
             return longest_seconds(session)
+
+    def heard_at(self, command_id: str) -> float | None:
+        """When a running command last printed anything - half a line too, or past what is kept of
+        its output - or started (`time.monotonic`); None: it does not run."""
+        return self._heard.get(command_id) if command_id in self._live else None
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
         """The output so far of each command running in a conversation, by the command's id."""
@@ -881,6 +888,7 @@ class CommandRunner:
 
         self._set(cid, command_id, status="running", started_at=now())
         self._live[command_id] = (cid, "")
+        self._heard[command_id] = time.monotonic()
         # (The command gets this machine's environment, `KOLONI_*` and the secret variables
         # the user did not pass aside: what of it is a secret is hidden in what it prints. In
         # Docker it gets none; hiding is harmless.)
@@ -1336,6 +1344,7 @@ class CommandRunner:
             for command in leftover:
                 if command.status == "running":
                     command.output = self._live.pop(command.id, (cid, command.output))[1]
+                    self._heard.pop(command.id, None)
                     command.status = "killed"
                 else:
                     command.status = "interrupted" if command.status == "approved" else "rejected"
@@ -1421,6 +1430,7 @@ class CommandRunner:
         last_flush = time.monotonic()
         mask = self._masks[command_id]
         async for chunk in running:
+            self._heard[command_id] = time.monotonic()
             if state["truncated"]:
                 continue  # keep reading so the process is never blocked on a full pipe
             if heard is not None:
@@ -1467,6 +1477,7 @@ class CommandRunner:
     ) -> str:
         """Record how a command ended, with its output (no longer live); returns that output."""
         output = self._live.pop(command_id, (cid, ""))[1]
+        self._heard.pop(command_id, None)
         self._set(
             cid,
             command_id,
