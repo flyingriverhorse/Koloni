@@ -80,7 +80,9 @@ and model are Settings › How agents work ›
 
 **Also look in the memory of**: tick other projects. An agent's recall and your deep search also find their notes,
 facts and earlier messages, each tagged with the project. Nothing of theirs is given to an agent at its start, and
-nothing is written there. See [Memory](../memory.md).
+nothing is written there. See [Memory](../memory.md). Each project is one row - its name, then its folder (a long one
+cut in its middle; point at it for the whole path) -, those it looks in already first, then by name. Past 8 projects
+the list scrolls in a box of its own, with how many are chosen over it ("2 of 12 chosen").
 
 ## Runs without asking
 

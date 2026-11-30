@@ -1,7 +1,9 @@
 import { CaretDown, CaretRight } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { AGENT_STATUS } from '../agents/agentStatus'
 import type { Agent, Message } from '../api/types'
+import { DidBlock } from './DidBlock'
+import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
 
 /** KOLONİ's word to a CLI Lead that a sub-agent's report follows (app/agent.py SPAWN_ENDED_SEE): its model's, not the user's (K-r152). */
@@ -10,8 +12,6 @@ export const isFrame = (m: Pick<Message, 'role' | 'from_agent_id' | 'content'>) 
   m.from_agent_id === null &&
   /^KOLONİ, of your spawn_agent for .+: what came of it follows, as a message from /.test(m.content)
 
-// K-kanit's line under a report (app/checked/ledger.py DID): in sight while the report is folded.
-const DID = /^What it did.*?, from KOLONİ's record: .*$/m
 // A part KOLONİ hands a model JSON-quoted, as data (team.py `quoted`: team_requests LATE, TO_LEAD - KOLONİ's words,
 // though sent in the asker's name).
 // shortcut: by those texts' wording; mark such a message on the server if their wording is seen to drift from this.
@@ -21,14 +21,14 @@ const AS_DATA = /^(KOLONİ: [\s\S]*?)\s*([^.:\n]+), as data: ("(?:[^"\\]|\\.)*")
 const FOLD_LINES = 3
 const SAID_CHARS = 140
 
-/** What a report says first: its first line that is no heading or fence, to its first full stop. */
+/** What a report says first (KOLONİ's record taken out of it): its first line that is no heading or fence, to its first full stop. */
 function firstSaid(text: string): string {
   for (const raw of text.split('\n')) {
     const line = raw
       .replace(/[*_`]/g, '')
       .replace(/^[\s>*-]+/, '')
       .trim()
-    if (!line || /^\s*(#|```)/.test(raw) || line === 'What it said last:' || DID.test(line)) continue
+    if (!line || /^\s*(#|```)/.test(raw) || line === 'What it said last:') continue
     const said = line.split(/(?<=[.!?])\s/)[0]
     return said.length > SAID_CHARS ? `${said.slice(0, SAID_CHARS - 1)}…` : said
   }
@@ -36,7 +36,7 @@ function firstSaid(text: string): string {
 }
 
 /** The quoted part of `content` and the words around it; null where it has none, or it does not read as JSON. */
-function asData(content: string): { said: string; label: string; quoted: string } | null {
+export function asData(content: string): { said: string; label: string; quoted: string } | null {
   const found = AS_DATA.exec(content)
   if (!found) return null
   try {
@@ -50,6 +50,31 @@ function asData(content: string): { said: string; label: string; quoted: string 
   }
 }
 
+/** A folded row's head: a caret, then what it says. */
+function FoldHead({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="tool-run-head" aria-expanded={open} onClick={onToggle}>
+      <span className="muted" style={{ display: 'grid' }}>
+        {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
+      </span>
+      <span className="tool-run-what">{children}</span>
+    </button>
+  )
+}
+
+/** A part handed on as data: folded under its label; opened, with its real line breaks. */
+export function DataFold({ label, quoted }: { label: string; quoted: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="tool-run">
+      <FoldHead open={open} onToggle={() => setOpen(!open)}>
+        <strong>{label}</strong>
+      </FoldHead>
+      {open && <div className="tool-run-body msg-quote">{quoted}</div>}
+    </div>
+  )
+}
+
 /**
  * Another agent's message to the Lead, or KOLONİ's, in the chat (K-r152): in markdown, as the Lead's own (B-362); a
  * report folded to one line - who, how it stands, what it says first - with KOLONİ's record of what it did under it;
@@ -58,23 +83,15 @@ function asData(content: string): { said: string; label: string; quoted: string 
 export function AgentSaid({ message, from, agent }: { message: Message; from: string; agent?: Agent }) {
   const [open, setOpen] = useState(false)
   const data = asData(message.content)
+  // KOLONİ's record, and the words without it (a line in its wording the agent wrote itself stays in them).
+  const record = recordOf(message.content)
+  const words = record?.rest ?? message.content
   // A spawn's result opens with KOLONİ's "<its name> finished." / "failed: " / "stopped after …": the line says it.
   const own =
-    agent && message.content.startsWith(`${agent.name} `)
-      ? message.content.slice(agent.name.length + 1).replace(/^(?:finished\.|failed: |stopped after [^\n]*)/, '')
-      : message.content
-  const did = message.content.match(DID)?.[0]
-  const head = (said: string, label?: string) => (
-    <button type="button" className="tool-run-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <span className="muted" style={{ display: 'grid' }}>
-        {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
-      </span>
-      <span className="tool-run-what">
-        <strong>{label ?? from}</strong>
-        {said && ` · ${said}`}
-      </span>
-    </button>
-  )
+    agent && words.startsWith(`${agent.name} `)
+      ? words.slice(agent.name.length + 1).replace(/^(?:finished\.|failed: |stopped after [^\n]*)/, '')
+      : words
+  const did = record?.line
   if (data) {
     return (
       <div className="msg msg-from">
@@ -82,10 +99,7 @@ export function AgentSaid({ message, from, agent }: { message: Message; from: st
         <div className="markdown">
           <Markdown written>{data.said}</Markdown>
         </div>
-        <div className="tool-run">
-          {head('', data.label)}
-          {open && <div className="tool-run-body msg-quote">{data.quoted}</div>}
-        </div>
+        <DataFold label={data.label} quoted={data.quoted} />
       </div>
     )
   }
@@ -100,17 +114,21 @@ export function AgentSaid({ message, from, agent }: { message: Message; from: st
     )
   }
   const status = agent ? AGENT_STATUS[agent.status][0] : ''
+  const said = [status, firstSaid(own)].filter(Boolean).join(' · ')
   return (
     <div className="msg msg-from">
       <div className="tool-run">
-        {head([status, firstSaid(own)].filter(Boolean).join(' · '))}
+        <FoldHead open={open} onToggle={() => setOpen(!open)}>
+          <strong>{from}</strong>
+          {said && ` · ${said}`}
+        </FoldHead>
         {open && (
           <div className="tool-run-body markdown">
-            <Markdown written>{message.content.replace(DID, '').trim()}</Markdown>
+            <Markdown written>{words}</Markdown>
           </div>
         )}
       </div>
-      {did && <div className="muted">{did}</div>}
+      {did && <DidBlock line={did} />}
     </div>
   )
 }

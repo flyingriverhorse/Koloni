@@ -4,6 +4,7 @@ import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
+import { MiddleCut } from '../MiddleCut'
 import { type AppRows, WholeRow } from './AppRows'
 import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { memorySaid } from './said'
@@ -85,7 +86,13 @@ function OtherMemories({
   setLinks: (ids: string[]) => void
   changed: boolean
 }) {
-  const otherProjects = useApp(s => s.projects).filter(p => p.id !== project.id)
+  // (The store's order is the server's, oldest first: no order of the user's.) The ones it looks in first, then by
+  // name - by what is saved, so a row does not jump away under the pointer when ticked.
+  const saved = project.memory_links ?? []
+  const otherProjects = useApp(s => s.projects)
+    .filter(p => p.id !== project.id)
+    .sort((a, b) => Number(saved.includes(b.id)) - Number(saved.includes(a.id)) || a.name.localeCompare(b.name))
+  const many = otherProjects.length > MANY
   return (
     <>
       <Marked from={changed ? 'dirty' : links.length ? 'here' : 'usual'}>
@@ -97,23 +104,33 @@ function OtherMemories({
         nothing is written there.
       </span>
       {otherProjects.length === 0 && <p className="muted">There is no other project yet.</p>}
-      {otherProjects.map(other => (
-        <label key={other.id} className="choice">
-          <input
-            type="checkbox"
-            aria-label={`Also look in the memory of ${other.name}`}
-            checked={links.includes(other.id)}
-            onChange={e => setLinks(e.target.checked ? [...links, other.id] : links.filter(id => id !== other.id))}
-          />
-          <span>
-            {other.name}
-            <span className="choice-note mono">{other.root_path}</span>
-          </span>
-        </label>
-      ))}
+      {many && (
+        <span className="choice-note">
+          {otherProjects.filter(p => links.includes(p.id)).length} of {otherProjects.length} chosen
+        </span>
+      )}
+      <div className={`memory-links${many ? ' memory-links-many' : ''}`}>
+        {otherProjects.map(other => (
+          <label key={other.id} className="choice memory-link">
+            <input
+              type="checkbox"
+              aria-label={`Also look in the memory of ${other.name}`}
+              checked={links.includes(other.id)}
+              onChange={e => setLinks(e.target.checked ? [...links, other.id] : links.filter(id => id !== other.id))}
+            />
+            <span className="memory-link-name" title={other.name}>
+              {other.name}
+            </span>
+            <MiddleCut text={other.root_path} className="mono memory-link-path" />
+          </label>
+        ))}
+      </div>
     </>
   )
 }
+
+/** Past this many other projects the list scrolls in a box of its own, with how many are chosen over it. */
+const MANY = 8
 
 /** Where an agent's web search goes. */
 function useWeb(settings: AppSettings) {
