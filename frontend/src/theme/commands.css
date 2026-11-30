@@ -4358,7 +4358,8 @@ fieldset.choice > label .choice-note,
   color: var(--text-soft);
 }
 
-.did-parts > li:not(.did-detail) + li:not(.did-detail)::before {
+/* (After a part, not before the next: a row that wraps ends on its dot, the next starts with its words.) */
+.did-parts > li:not(.did-detail):has(+ li:not(.did-detail))::after {
   content: '·' / '';
   padding: 0 6px;
   color: var(--muted);

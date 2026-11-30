@@ -85,8 +85,10 @@ test('a long message is folded, with Show all and Show less; a short one is not'
   await userEvent.click(screen.getByRole('button', { name: 'Show less' }))
   expect(box).toHaveClass('channel-said-folded')
   tall.mockRestore()
-  render(<ChannelPanel state={said('Looks fine.')} />)
+  // Not long: nothing cut, so nothing hidden without Show all.
+  const short = render(<ChannelPanel state={said('Looks fine.')} />)
   expect(screen.getAllByRole('button', { name: /^Show/ })).toHaveLength(1)
+  expect(short.container.querySelector('.channel-said')).not.toHaveClass('channel-said-folded')
 })
 
 test('KOLONİ’s record under a report is drawn as in the chat; a part handed on as data folded', async () => {

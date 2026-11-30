@@ -24,8 +24,9 @@ The chat panel has three tabs:
   given to new agents". In a To-do story's or task's turn, and a night's job's, a note for the whole turn
   also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
-Under a sub-agent's report - folded to one line in the chat, whole in **Talk** - KOLONİ says what that
-agent did, counted from its own record, not the agent's words: under a small "What it did · from
+Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
+message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
+agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
 tests failed · exit 1"), then the files it wrote and the test command it last ran. A long path is cut in
 its middle; point at it for the whole of it. Each **Talk** message is drawn as the chat draws an agent's -

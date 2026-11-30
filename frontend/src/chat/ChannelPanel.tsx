@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
 import { asData, DataFold } from './AgentSaid'
@@ -6,21 +6,45 @@ import { DidBlock } from './DidBlock'
 import { DID } from './didLine'
 import { Markdown } from './Markdown'
 
+const FOLDED_LINES = 12 // (as `.channel-said-folded`'s height)
+
+/** Whether a box's words run past FOLDED_LINES of its own lines; measured again when its width changes. */
+function useLong(box: RefObject<HTMLDivElement | null>, text: string) {
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current!
+    const measure = () =>
+      setLong(el.scrollHeight > FOLDED_LINES * (Number.parseFloat(getComputedStyle(el).lineHeight) || 20) + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [box, text])
+  return long
+}
+
 /**
- * A message's words in markdown, as the chat draws an agent's: past about 12 lines (`.channel-said-folded`), its first
- * lines with Show all; Show less folds it again. Whether it is cut is measured, at the width it has.
+ * A message's words in markdown, as the chat draws an agent's: past 12 lines, its first 12 with Show all; Show less
+ * folds it again. Cut only where it is long, so nothing is hidden without Show all; a link in the cut part is out of
+ * the Tab order while it is hidden.
  */
 function Folded({ text }: { text: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [whole, setWhole] = useState(false)
-  const [cut, setCut] = useState(false)
+  const cut = useLong(box, text)
+  const folded = cut && !whole
   useLayoutEffect(() => {
     const el = box.current!
-    if (!whole) setCut(el.scrollHeight > el.clientHeight + 1)
-  }, [text, whole])
+    const bottom = el.getBoundingClientRect().bottom
+    for (const link of Array.from(el.querySelectorAll('a'))) {
+      if (folded && link.getBoundingClientRect().top >= bottom) link.setAttribute('tabindex', '-1')
+      else link.removeAttribute('tabindex')
+    }
+  }, [folded, text])
   return (
     <>
-      <div ref={box} className={`channel-said markdown${whole ? '' : ' channel-said-folded'}`}>
+      <div ref={box} className={`channel-said markdown${folded ? ' channel-said-folded' : ''}`}>
         <Markdown written>{text}</Markdown>
       </div>
       {cut && (
