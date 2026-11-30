@@ -1,17 +1,16 @@
-"""Kanıtlı bitiş S5a: what KOLONİ checks of a turn's documents, diagrams, data and slides - with no
-model and the standard library only, each kind its own lines. A problem that is sure and fixable
-(a relative link to a file that is not there, a file that does not parse, an edge that points at
-nothing, ragged rows, a notebook cell that ends in an error, an empty slide) is a failed line - a
-fix round, as a failing test is; what a tool may read otherwise (an anchor, a heading's level, a
-shape on its own) is a note; what cannot be checked here is said. A problem the file had before
-the turn is a note too: the turn did not make it.
+"""What KOLONİ checks of a turn's documents, diagrams, data and slides, with no model and the
+standard library only, each kind its own lines. A problem that is sure and fixable (a relative link
+to a file that is not there, a file that does not parse, an edge that points at nothing, ragged
+rows, a notebook cell that ends in an error, an empty slide) is a failed line: a fix round, as a
+failing test is. What a tool may read otherwise (an anchor, a heading's level, a shape on its own)
+is a note; what cannot be checked here is said. A problem the file had before the turn is a note
+too: the turn did not make it.
 
-Each check reads only inside the project, through `Workspace` - a link that leads out of it is
-never looked at - with what it reads capped: the files are the project's, untrusted input.
-`check_docs`, `check_diagrams`, `check_data`, `check_slides`, `check_config` (0.1.7: a JSON,
-YAML or TOML file parses, a well-known one keeps its shape) and `check_scripts` (0.1.7: a shell
-script parses, read by its own shell, never run) hold no state of a turn: S5c's recipe Checks
-step runs them too."""
+Each check reads only inside the project, through `Workspace` (a link that leads out of it is never
+looked at), with what it reads capped: the files are the project's, untrusted input. `check_docs`,
+`check_diagrams`, `check_data`, `check_slides`, `check_config` (a JSON, YAML or TOML file parses, a
+well-known one keeps its shape) and `check_scripts` (a shell script parses, read by its own shell,
+never run) hold no state of a turn: a recipe's Checks step runs them too."""
 
 import asyncio
 import base64
@@ -91,10 +90,12 @@ MOST_ROWS_A_FILE = 12  # lines one file gives, then "+N more lines"
 
 
 def _said(text: str) -> str:
+    """`text`, cut to MOST_SAID characters with an ellipsis where it is longer."""
     return text if len(text) <= MOST_SAID else text[: MOST_SAID - 1] + "…"
 
 
 def _named(items: list) -> str:
+    """The first MOST_NAMED of `items`, joined with commas, then "+N more" for the rest."""
     more = f" +{len(items) - MOST_NAMED} more" if len(items) > MOST_NAMED else ""
     return ", ".join(str(one) for one in items[:MOST_NAMED]) + more
 
@@ -129,6 +130,7 @@ def _head(path: Path) -> bytes | None:
 
 
 def _text(data: bytes) -> str:
+    """`data` as UTF-8 text, a BOM dropped; `WorkspaceError` where it is not UTF-8."""
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -148,9 +150,9 @@ def _started(*_said) -> None:
 
 
 def _xml(data: bytes) -> ElementTree.Element:
-    """XML parsed - never one that declares a DTD or entities (an entity may expand without end):
-    such a file is not read. Expat itself looks, as far as the root element, whatever the
-    encoding (review of S5a: a byte search missed UTF-16)."""
+    """XML parsed; never one that declares a DTD or entities (an entity may expand without end):
+    such a file is not read. Expat itself looks, as far as the root element, whatever the encoding
+    (a byte search would miss UTF-16)."""
     look = expat.ParserCreate()
     look.StartDoctypeDeclHandler = look.EntityDeclHandler = _refuse
     look.StartElementHandler = _started
@@ -160,9 +162,9 @@ def _xml(data: bytes) -> ElementTree.Element:
 
 
 def _member(held: zipfile.ZipFile, info: zipfile.ZipInfo, left: int) -> bytes:
-    """A zip member's bytes, inflated no further than `left` + 1 - never by the size the zip says
-    it holds, which it may lie about (review of S5a). Stored or deflated only: zipfile bounds a
-    read of no other (bzip2, LZMA inflate whole in one call) - and Office writes no other."""
+    """A zip member's bytes, inflated no further than `left` + 1; never by the size the zip says it
+    holds, which it may lie about. Stored or deflated only: zipfile bounds a read of no other
+    (bzip2, LZMA inflate whole in one call), and Office writes no other."""
     if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         raise WorkspaceError("compressed in a way KOLONİ does not read")
     with held.open(info) as file:
@@ -215,9 +217,9 @@ def _each(
 
 
 def _problem(text: str, rel: str, lines: list[str]) -> tuple[str, str]:
-    """A failed line as compared with the file's before the turn: its words without the number
-    of the line it is on, and that line's text - so a problem a line added above moved is the
-    old one still, and the same complaint on a line the turn wrote is the turn's (Q2 of 0.1.7)."""
+    """A failed line as compared with the file's before the turn: its words without the number of
+    the line it is on, and that line's text. So a problem a line added above moved is the old one
+    still, and the same complaint on a line the turn wrote is the turn's."""
     at = re.match(rf"{re.escape(rel)}:(\d+): ", text)
     if at is None:
         return text, ""
@@ -502,9 +504,9 @@ def _inflated(packed: str, left: int) -> bytes:
 
 
 def _models(root: ElementTree.Element) -> Iterator[ElementTree.Element]:
-    """A draw.io file's page models, one at a time - a compressed page inflated as it comes, the
-    file's pages within MOST_INFLATED together (review of S5a: one page's tree let go of before
-    the next is made)."""
+    """A draw.io file's page models, one at a time: a compressed page inflated as it comes, the
+    file's pages within MOST_INFLATED together, and one page's tree let go of before the next is
+    made."""
     if root.tag == "mxGraphModel":
         yield root
         return
@@ -876,9 +878,9 @@ class _Deep(Exception):
 
 
 class _Nested(ci_commands.NoAliases):
-    """S8's YAML with no aliases, its nesting capped as it is composed (`MOST_DEPTH`); a tag it
-    does not know (mkdocs' `!!python/name:`, Compose's `!reset`) read as the plain value under
-    it - never constructed, and never said back (a verbatim tag is any text)."""
+    """YAML read with no aliases, its nesting capped as it is composed (`MOST_DEPTH`). A tag it does
+    not know (mkdocs' `!!python/name:`, Compose's `!reset`) is read as the plain value under it:
+    never constructed, and never said back (a verbatim tag is any text)."""
 
     depth = 0
 
@@ -1218,7 +1220,7 @@ def _powershell() -> list[str] | None:
 
 
 def _kill_tree(process: subprocess.Popen) -> None:
-    """The shell and all it started (review: a child holding its pipes kept a 2 s read for 25 s)."""
+    """Kill the shell and all it started: a child holding its pipes kept a 2 s read for 25 s."""
     if sys.platform == "win32":
         subprocess.run(  # noqa: S603, S607 (taskkill: Windows' own)
             ["taskkill", "/T", "/F", "/PID", str(process.pid)],
@@ -1264,9 +1266,9 @@ def _jobbed(process: subprocess.Popen) -> Job | None:
 def _read_by(argv: list[str], text: str, seconds: int) -> tuple[int, str, str]:
     """`argv` given `text` on stdin, in an empty folder of its own, with no more than `_KEPT` of
     this machine's variables: its exit code and what it printed (each at most MOST_HEARD). A run
-    past `seconds` - the whole tree killed - or one that cannot start, is said (not checked).
-    What it left running ends with it, and its folder is gone after it (six were left in %TEMP%:
-    a child of the shell's held one as its own, and its removal failed unsaid)."""
+    past `seconds` (the whole tree killed), or one that cannot start, is said (not checked). What it
+    left running ends with it, so its folder can be removed after it (a child of the shell's may
+    hold it); a removal that still fails is logged."""
     env = {k: v for k, v in os.environ.items() if k.upper() in _KEPT}
     out, err = bytearray(), bytearray()
     cwd = tempfile.mkdtemp(prefix="koloni-script-")
@@ -1371,8 +1373,8 @@ def _powershell_said(shell: list[str], text: str) -> list[tuple[object, object]]
 
 
 def _shell_named(text: str) -> str | None:
-    """U1: the shell or language a script's first line names (`#!/bin/zsh`, `#!/usr/bin/env -S
-    fish -l`), by its program's name; None: no such line."""
+    """The shell or language a script's first line names (`#!/bin/zsh`,
+    `#!/usr/bin/env -S fish -l`), by its program's name; None: no such line."""
     first = _SHEBANG.match(text.split("\n", 1)[0].rstrip("\r"))
     if first is None:
         return None
@@ -1386,8 +1388,8 @@ def _shell_named(text: str) -> str | None:
 
 
 def _bash_said(shell: list[str], text: str) -> tuple[list[tuple[object, object]], object]:
-    """What `bash -n` says of a script: its complaints and their lines where it fails - and what
-    it warns of where it does not (exit 0: U2), else None."""
+    """What `bash -n` says of a script: its complaints and their lines where it fails, and what it
+    warns of where it does not (exit 0), else None."""
     # (extglob on: `@(a|b)` and `!(x)` are a script's own after its `shopt -s extglob`)
     code, _out, err = _read_by(
         [*shell, "--norc", "--noprofile", "-O", "extglob", "-n"], text, BASH_SECONDS
@@ -1434,7 +1436,7 @@ def _script(data: bytes, rel: str) -> list[Row]:
 
 
 def _warned(rel: str, warned: object) -> list[Row]:
-    """U2: what bash warned of, a script that parses - a note, never a failure."""
+    """What bash warned of in a script that parses: a note, never a failure."""
     if not isinstance(warned, tuple):
         return []
     line, message = warned
@@ -1576,13 +1578,12 @@ async def check_pages(
     shots: Path,
 ) -> list[Row]:
     """The turn's pages in KOLONİ's own browser (`start`: one started, fenced to this machine's
-    previews and the project's files as the agents' is; None: no Chrome or Edge here) - each
-    `.html` page as a file of the project, and the chat's `preview` where a component or a
-    style changed - at WIDTHS: console errors, a page wider than the screen and what its
-    accessibility read finds (`_access_rows`) are failed; a page that loads from outside this
-    machine (refused) is a note. At most MOST_PAGES pages,
-    PAGES_SECONDS in all. Screenshots go to `shots` (the project's scratch) for the user only;
-    nothing of a page reaches a model but these lines."""
+    previews and the project's files as the agents' is; None: no Chrome or Edge here). Each `.html`
+    page as a file of the project, and the chat's `preview` where a component or a style changed, at
+    WIDTHS: console errors, a page wider than the screen and what its accessibility read finds
+    (`_access_rows`) are failed; a page that loads from outside this machine (refused) is a note. At
+    most MOST_PAGES pages, PAGES_SECONDS in all. Screenshots go to `shots` (the project's scratch)
+    for the user only; nothing of a page reaches a model but these lines."""
     ws = _workspace(root)
     pages = [one for one in paths if one.casefold().endswith(PAGE_FILES)]
     parts = [one for one in paths if one.casefold().endswith(COMPONENTS)]
@@ -1634,10 +1635,9 @@ async def check_pages(
 async def _look(
     one: "browser.Browser", ws: Workspace, name: str, at: str, shots: Path
 ) -> list[Row]:
-    """One page at each width: its console's errors (`_errors`), whether it scrolls sideways, its
-    accessibility (`_read_twice`), a screenshot. Errors where it loads a script from outside
-    this machine are a note: KOLONİ's
-    browser never goes out, and what fails after such a load may be its doing."""
+    """One page at each width: its console errors (`_errors`), whether it is too wide, its
+    accessibility (`_read_twice`), a screenshot. Errors where it loads a script from outside this
+    machine are a note: KOLONİ's browser never goes out, and a later failure may be its doing."""
     errors: dict[int, list[str]] = {}
     outside, wide, away, read = False, [], set(), {}
     try:
@@ -1769,13 +1769,13 @@ async def _accessed(one: "browser.Browser") -> dict | None:
 
 
 async def _read_twice(one: "browser.Browser", loaded: float) -> dict[str, Found]:
-    """V1: what the page's read finds SETTLE s after it `loaded` (time.monotonic), and again
-    AGAIN s later (`_settled`). One not answered is not read again (it would cost its 30 s twice);
-    a second one not answered is "not read".
+    """What the page's read finds SETTLE s after it `loaded` (time.monotonic), and again AGAIN s
+    later (`_settled`). One not answered is not read again (it would cost its 30 s twice); a second
+    one not answered is "not read".
     shortcut: a read cut at A11Y_MS is not read again either, and one whose second read is cut so
-    stands on its first - where it is cut differs from one read to the next though nothing
-    changed; such a width is judged on one read, said "in part". Read it twice too if a page is
-    seen to change under a cut read."""
+    stands on its first - where it is cut differs from one read to the next though nothing changed;
+    such a width is judged on one read, said "in part". Read it twice too if a page is seen to
+    change under a cut read."""
     await asyncio.sleep(max(0.0, loaded + SETTLE - time.monotonic()))
     first = await _accessed(one)
     if first is None or _timed_out(first):

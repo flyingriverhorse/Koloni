@@ -1,6 +1,6 @@
 """What needs no model of the test command KOLONİ runs: the counts a test runner's summary gives,
-the folder a kept command is kept under, and the test commands the Orchestrator names, read as data
-(slice 3a). The runner's part: `FoundMixin`."""
+the folder a kept command is kept under, and the test commands the Orchestrator names, read as data.
+The runner's part: `FoundMixin`."""
 
 import json
 import re
@@ -24,6 +24,7 @@ class Counts(NamedTuple):
 
     @property
     def total(self) -> int:
+        """Every test counted: passed, failed and skipped."""
         return self.passed + self.failed + self.skipped
 
     @property
@@ -33,6 +34,7 @@ class Counts(NamedTuple):
 
 
 def _n(found: re.Match, name: str) -> int:
+    """The named group `name` of `found` as a number; 0 where it matched nothing."""
     return int(found.group(name) or 0)
 
 
@@ -43,6 +45,8 @@ def _words(text: str, word: str) -> int:
 
 
 def _pytest_like(text: str) -> Counts | None:
+    """The counts of the last line that sums a run up as pytest does ("3 failed, 10 passed"), errors
+    counted as failed; None where no line does."""
     lines = [line for line in text.splitlines() if ledger.SUMS_UP.search(line)]
     if not lines:
         return None
@@ -55,6 +59,7 @@ def _pytest_like(text: str) -> Counts | None:
 
 
 def _vitest(text: str) -> Counts | None:
+    """vitest's counts, from its last "Tests  N ..." line; None where there is none."""
     found = [line for line in text.splitlines() if re.match(r"\s*Tests\s{2,}\d", line)]
     return (
         None
@@ -70,6 +75,9 @@ _GO_NONE = re.compile(r"\[(?:build failed|setup failed|no tests to run)\]")
 
 
 def _go(text: str) -> Counts | None:
+    """go test's counts: its tests by their `--- PASS` / `--- FAIL` / `--- SKIP` lines, else its
+    packages by their `ok` and `FAIL` lines (not one that did not build or set up, or had no tests
+    to run); None where there are neither."""
     tests = tuple(
         len(re.findall(rf"^\s*--- {word}", text, re.M)) for word in ("PASS", "FAIL", "SKIP")
     )
@@ -84,6 +92,8 @@ def _go(text: str) -> Counts | None:
 
 
 def _cargo(text: str) -> Counts | None:
+    """cargo test's counts, every "test result:" line summed (ignored ones as skipped); None where
+    there is none."""
     found = re.findall(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", text)
     if not found:
         return None
@@ -116,6 +126,9 @@ def _unittest(text: str) -> Counts | None:
 
 
 def _last(pattern: str, make: Callable[[re.Match], Counts]) -> Callable[[str], Counts | None]:
+    """A reader of a text's last match of `pattern`, made into counts by `make`; it gives None where
+    nothing matches."""
+
     def read(text: str) -> Counts | None:
         found = list(re.finditer(pattern, text))
         return make(found[-1]) if found else None
@@ -198,9 +211,9 @@ PARSERS: tuple[tuple[Callable[[str], Counts | None], bool], ...] = (
 
 
 def counts(output: str, command: str = "") -> Counts | None:
-    """What a run's output counts, by the first runner whose summary it holds - pytest's own first
-    where the command is pytest's; None: none known - the run is judged by its exit code alone,
-    and says so. Its colours aside (`commands.plain`: CL-316)."""
+    """What a run's output counts, by the first runner whose summary it holds (pytest's own first
+    where the command is pytest's); None: none known, so the run is judged by its exit code alone,
+    and says so. Its colours are set aside (`commands.plain`)."""
     output = plain(output)
     tail = output[-4000:]
     read = ledger.read_test(command) if command else None
@@ -293,6 +306,8 @@ def named(tests: object, root: Path) -> tuple[list[tuple[str, str]], list[tuple[
 
 def _why_not(line: str, place: str | None, taken: list[tuple[str, str]]) -> str | None:
     # (blank, or the question's own `"..."` echoed - but "" a part's "no tests", never the root's)
+    """Why a named command is left out: empty, not one plain line, not inside the project, a second
+    one for its folder, or past MOST_SAID; None: it is taken."""
     if not any(one.isalnum() for one in line) and (line or place in (None, ".")):
         return EMPTY
     if len(line) > MOST_LINE or not line.isprintable():  # (a newline, a NUL, U+2028: no line)
@@ -321,10 +336,10 @@ def what_of(value: object) -> str:
 
 
 def named_in(said: str) -> object | None:
-    """The `tests` of the Orchestrator's answer to KOLONİ's question - its JSON from the first `{`
-    to the last `}` (in a code fence or not), at most MOST_READ
-    characters; None where none can be read: no JSON, broken, nested past what json reads, or no
-    "tests" in it - never the "no tests" of an empty list."""
+    """The `tests` of the Orchestrator's answer to KOLONİ's question: its JSON from the first `{` to
+    the last `}` (in a code fence or not), at most MOST_READ characters. None where none can be
+    read: no JSON, broken, nested past what json reads, or no "tests" in it; never the "no tests" of
+    an empty list."""
     start, end = said.find("{"), said.rfind("}")
     if start < 0 or end <= start or end - start >= MOST_READ:
         return None
@@ -337,9 +352,10 @@ def named_in(said: str) -> object | None:
 
 def green_forgotten(green: dict, found: dict, yours: dict) -> dict:
     """The project's last green runs (`Project.tests_green`, by "<folder> <command>") once KOLONİ
-    forgets the commands it kept (`found`: Settings' Forget it) - theirs go, so no later name is
-    held to a count that is no longer its folder's; never one of the user's own map commands
-    (`yours`: `Project.test_commands`). shortcut: a folder named with a space keeps its run."""
+    forgets the commands it kept (`found`: Settings' Forget it): theirs go, so no later name is held
+    to a count that is no longer its folder's; never one of the user's own map commands (`yours`:
+    `Project.test_commands`).
+    shortcut: a folder named with a space keeps its run."""
 
     def at(folder: str, command: object) -> tuple[str, object]:
         return folder_key(folder.removeprefix("./").rstrip("/") or "."), command
@@ -351,8 +367,8 @@ def green_forgotten(green: dict, found: dict, yours: dict) -> dict:
 
 def folder_key(folder: str) -> str:
     """A folder of the project as the key a saved test command is kept under
-    (`Project.tests_found`): POSIX, "." the root - in one case where the file system has one
-    (CL-316: on Windows and macOS `SUB` and `sub` are one folder, never two saves)."""
+    (`Project.tests_found`): POSIX, "." the root, in one case where the file system has one (on
+    Windows and macOS `SUB` and `sub` are one folder, never two saves)."""
     key = str(PurePosixPath(folder.replace("\\", "/").strip() or "."))
     return key.casefold() if sys.platform in ("win32", "darwin") else key
 
@@ -360,13 +376,13 @@ def folder_key(folder: str) -> str:
 def saved(
     found: dict | None, off: bool, parts: dict | None = None, refused: bool = False
 ) -> dict[str, dict]:
-    """The test commands kept with the project (`Project.tests_found`: the Orchestrator's, and
-    KOLONİ's own of before 0.1.11) by their folder - the map part's own spelling where one matches
-    by its key (`parts`, the map: a run's files are found by it), else the key - but the root's
-    where the user said the whole project has none (`off`), and one an older save kept for a
-    share's or a device's folder: never run nor looked up there (a share would be dialled).
-    Slice 3b: never one the user turned down on its "Use it?" card ("refused", Not this) - no
-    reader runs it; those alone with `refused`."""
+    """The test commands kept with the project (`Project.tests_found`: the Orchestrator's, and ones
+    an earlier KOLONİ kept itself) by their folder: the map part's own spelling where one matches by
+    its key (`parts`, the map: a run's files are found by it), else the key.
+    Not the root's where the user said the whole project has none (`off`), nor one an older save
+    kept for a share's or a device's folder: never run nor looked up there (a share would be
+    dialled). Never one the user turned down on its "Use it?" card ("refused", Not this): no reader
+    runs it; those alone with `refused`."""
     spelt = {
         folder_key(at): at
         for at in (one["path"].removeprefix("./").rstrip("/") or "." for one in _parts(parts))
@@ -381,6 +397,7 @@ def saved(
 
 
 def _parts(found: dict | None) -> list[dict]:
+    """The map's parts (`found`'s "parts"); [] where it has none."""
     return (found or {}).get("parts", [])
 
 
@@ -400,6 +417,7 @@ def inside(root: Path, folder: str) -> str | None:
 
 
 def _within(root: Path, place: Path) -> bool:
+    """Whether `place` is `root` or under it, links resolved; False where they cannot be."""
     try:
         return place.resolve().is_relative_to(root.resolve())
     except OSError:

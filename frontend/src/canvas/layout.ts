@@ -56,6 +56,15 @@ export const ROUND_H = 32
 export const CHIP_H = 32
 /** The Orchestrator's checked strip under its box's lines ("✓ checked · 1 round"; canvas: `.node-strip`), which makes it taller. */
 export const STRIP_H = 26
+// KOLONİ's Checks node of lines (no loop) shows every line, one row each, cut not wrapped: canvas.css .node-head 30 px, .node-body
+// padding 6 px over and under and 4 px between its rows, .node-line 11.5 px (--text-mono) × body's line-height 1.45 = 16.675 px.
+const HEAD_H = 30
+const BODY_PAD = 6
+const LINE_GAP = 4
+const LINE_H = 16.675
+/** The Checks node of `rows` lines: as tall as the browser draws it (4 lines: 120.7 px), never less than a node. */
+const linesH = (rows: number) =>
+  Math.max(NODE_H, Math.ceil(HEAD_H + 2 * BODY_PAD + rows * LINE_H + (rows - 1) * LINE_GAP))
 /** An agent's box: a chip in a round, else a node - taller by its checked strip where it has one. */
 const agentH = (data: AgentData) => (data.chip ? CHIP_H : NODE_H + (data.checked ? STRIP_H : 0))
 
@@ -660,11 +669,12 @@ function checksBeside(
   return Math.max(0, y + size.height + ROW_GAP - bottom)
 }
 
-/** The Checks node's size, put down where its loop makes it bigger than a node. */
+/** The Checks node's size, put down where its loop or its lines make it bigger than a node. */
 function sized(checks: GraphNode, sizes: Record<string, Size>): Size {
-  const size = checksSize(checks.data as ChecksData)
-  if (size) sizes[checks.id] = size
-  return size ?? { width: NODE_W, height: NODE_H }
+  const data = checks.data as ChecksData
+  const size = checksSize(data) ?? { width: NODE_W, height: linesH(data.lines.length + (data.running ? 1 : 0)) }
+  if (size.height > NODE_H || data.loop) sizes[checks.id] = size
+  return size
 }
 
 /**
