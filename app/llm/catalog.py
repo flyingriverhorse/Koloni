@@ -685,6 +685,8 @@ def fill(
     }
     kept = []
     for row in saved:
+        if dashed(row["name"]):
+            continue  # (an old row is not brought back)
         entry = known.get(row["name"], {})
         kept.append(
             {

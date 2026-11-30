@@ -330,29 +330,34 @@ def _line(value: object, limit: int, what: str, even: bool = True) -> str | None
     return text or None
 
 
-def _listed_name(model: dict) -> str:
+def _listed_name(model: dict, kept: frozenset[str] = frozenset()) -> str:
     """The name of a row of a provider's list: one line, kept as typed, not starting with "-"."""
     name = _line(model.get("name"), MAX_MODEL_NAME, "a model name", even=False)
     if name is None:
         raise ValueError("a model in the list needs a name")
-    if dashed(name):
+    if dashed(name) and name not in kept:  # (`kept`: stored rows a request does not send)
         raise ValueError(DASHED)
     return name
 
 
 def check_guide(
-    note: str | None, models: list[dict] | None, tiered: bool = False
+    note: str | None,
+    models: list[dict] | None,
+    tiered: bool = False,
+    kept: frozenset[str] = frozenset(),
 ) -> tuple[str | None, list[dict]]:
     """What the user tells agents about a provider, tidied and checked: (note, models).
     The models are those that can be chosen on the provider. `tiered` is for a Copilot provider on
     the user's GitHub account, the only one whose models take a context tier, and whose auto and
-    fusion take a routing. ValueError says what is wrong."""
+    fusion take a routing. `kept`: names already stored that start with "-" and are not sent again
+    (a request that leaves the list alone is not refused for an old row). ValueError says what is
+    wrong."""
     if len(models or []) > MAX_MODELS:
         raise ValueError(f"a provider's list has at most {MAX_MODELS} models")
     listed: list[dict] = []
     for model in models or []:
         # A name is kept as typed: it has to be the name the provider knows.
-        name = _listed_name(model)
+        name = _listed_name(model, kept)
         if any(name == other["name"] for other in listed):
             raise ValueError(f"the model {name} is in the list twice")
         tier = model.get("tier")

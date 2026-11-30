@@ -6,10 +6,20 @@ import asyncio
 
 import pytest
 
-from app.db.models import Provider
+from app.config import load_settings
+from app.db.models import Provider, Role
 from app.llm import catalog, models_dev
-from app.llm.providers import NotListed, Providers, allowed
-from tests.test_compare_scenarios import ORIGIN, two  # noqa: F401  (the fixture)
+from app.llm.providers import NotListed, Providers, Refused, allowed
+from app.teams.team import choose, describe, guide
+from tests.test_claude_native import (  # noqa: F401  (claude_app: a fixture)
+    CHECKER,
+    MEASURED,
+    ORIGIN,
+    agents_given,
+    claude_app,
+    turn,
+)
+from tests.test_compare_scenarios import two  # noqa: F401  (the fixture)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 BAD = ["-x", "  --flag", "-"]
@@ -141,18 +151,165 @@ def test_a_name_a_server_lists_or_models_dev_carries_is_not_stored():
     assert list(models_dev.clean(told)["svc"]["models"]) == ["good-1"]
 
 
-@pytest.mark.parametrize("kind", ["claude_cli", "codex_cli", "copilot_cli", "agy_cli"])
-def test_a_row_from_before_the_rule_starts_no_cli(kind, tmp_path):
-    provider = Provider(name="Old", kind=kind, executable="/nonexistent/never-started")
+def test_a_row_from_before_the_rule_starts_no_cli(settings_env, monkeypatch):
+    ours = Providers(load_settings(settings_env))
+
+    def reached(*_a, **_k):
+        raise AssertionError("a client was built for a name starting with '-'")
+
+    monkeypatch.setattr(ours, "_build", reached)
+    for kind in ("claude_cli", "codex_cli", "copilot_cli", "agy_cli"):
+        provider = Provider(name="Old", kind=kind, executable="/nonexistent/never-started")
+        with pytest.raises(NotListed, match=SAYS):
+            allowed(provider, "--old")
+        assert allowed(provider, "good-1") is None
+        assert isinstance(ours.client(provider, "--old"), Refused)
+        provider.default_model = "-dflt"  # (the provider's own default is the name)
+        assert isinstance(ours.client(provider, None), Refused)
     with pytest.raises(NotListed, match=SAYS):
-        allowed(provider, "--old")
-    assert allowed(provider, "good-1") is None
-    # Also where the provider's own default is the name, and through the registry.
-    provider.default_model = "-dflt"
-    with pytest.raises(NotListed, match=SAYS):
-        allowed(provider, None)
-    ours = Providers.__new__(Providers)
-    ours.named, ours.override, ours._cache = {}, None, {}
-    refused = ours.client(provider, "--old")
-    with pytest.raises(NotListed, match=SAYS):
-        asyncio.run(refused.info())
+        asyncio.run(ours.client(provider, "--old").info())
+
+
+# --- the review's second round: the --agents channel, old rows, and the routes around them ---
+
+
+def _inside(client, provider, wait_run, project_dir, claude_app, model, listed=None, row=None):
+    if listed is not None:
+        patched = client.patch(
+            f"/api/providers/{provider['id']}",
+            headers=OWN,
+            json={"default_model": "claude-sonnet-5", "models": listed, "only_listed": True},
+        )
+        assert patched.status_code == 200, patched.text
+    made = client.post(
+        "/api/roles",
+        json={**CHECKER, "provider_id": provider["id"], "model_id": model},
+        headers={"Origin": ORIGIN},
+    )
+    assert made.status_code == 201, made.text
+    if row:  # (an old row, written before the rule)
+        with client.app.state.session_factory() as session:
+            session.get(Role, made.json()["id"]).model_id = row
+            session.commit()
+    turn(client, project_dir, provider, wait_run)
+    return agents_given(claude_app.record()["argv"])["koloni-checker"]
+
+
+@pytest.mark.parametrize(
+    ("model", "listed", "row", "kept"),
+    [
+        ("claude-haiku-5", None, "-x", False),  # an old row
+        ("claude-haiku-5", [{"name": "claude-sonnet-5"}, {"name": "claude-haiku-5"}], None, True),
+        ("claude-haiku-5", [{"name": "claude-sonnet-5"}], None, False),  # not in "Only these"
+    ],
+)
+def test_a_role_inside_claude_code_is_given_its_model_only_where_it_may_run(
+    claude_app, wait_run, project_dir, model, listed, row, kept
+):
+    client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
+    given = _inside(client, provider, wait_run, project_dir, claude_app, model, listed, row)
+    assert ("model" in given) is kept, given
+    assert not kept or given["model"] == model
+
+
+def test_a_patch_that_leaves_the_models_alone_is_not_refused_for_an_old_row(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    with client.app.state.session_factory() as session:
+        session.get(Provider, one["id"]).models = [{"name": "-old", "agents": True}]
+        session.commit()
+    ok = client.patch(f"/api/providers/{one['id']}", headers=OWN, json={"note": "hello"})
+    assert ok.status_code == 200, ok.text
+    sent = client.patch(
+        f"/api/providers/{one['id']}", headers=OWN, json={"models": [{"name": "-old"}]}
+    )
+    assert sent.status_code == 422 and SAYS in sent.json()["detail"]
+    with client.app.state.session_factory() as session:
+        session.get(Provider, one["id"]).default_model = "-old"
+        session.commit()
+    again = client.patch(f"/api/providers/{one['id']}", headers=OWN, json={"default_model": "-old"})
+    assert again.status_code == 422 and "change the default model" in again.json()["detail"]
+
+
+def test_an_old_name_can_still_be_forgotten(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    gone = client.delete(
+        f"/api/providers/{one['id']}/tried-inputs", headers=OWN, params={"model": "-old"}
+    )
+    assert gone.status_code == 204, gone.text
+
+
+def test_fill_does_not_bring_an_old_row_back_nor_offer_a_dashed_name():
+    rows, _ = catalog.fill("openai_compat", [{"name": "-x"}], ["fine-1", "-y"], {})
+    assert {row["name"] for row in rows} == {"fine-1"}
+    named, _ = catalog.fill("anthropic", [], [], {})
+    assert not any(row["name"].startswith("-") for row in named)
+
+
+def test_fill_all_save_is_not_failed_by_an_old_row(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    with client.app.state.session_factory() as session:
+        session.get(Provider, one["id"]).models = [{"name": "-old", "agents": True}]
+        session.commit()
+    bad = client.post(
+        "/api/providers/fill-all/save",
+        headers=OWN,
+        json={"providers": [{"id": one["id"], "for_agents": True, "models": [{"name": "-x"}]}]},
+    )
+    assert bad.status_code == 422 and SAYS in bad.json()["detail"], bad.text
+    ok = client.post(
+        "/api/providers/fill-all/save",
+        headers=OWN,
+        json={"providers": [{"id": one["id"], "for_agents": True, "models": [{"name": "fine-1"}]}]},
+    )
+    assert ok.status_code == 200, ok.text
+
+
+def test_a_role_post_refuses_a_dashed_model(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    made = client.post(
+        "/api/roles",
+        headers=OWN,
+        json={**CHECKER, "provider_id": one["id"], "model_id": "-x", "inside_cli": False},
+    )
+    assert made.status_code == 422 and SAYS in made.json()["detail"], made.text
+
+
+def test_the_guide_passes_over_an_old_dashed_row(make_client):
+    client, _ = make_client([])
+    one = local(client)
+    with client.app.state.session_factory() as session:
+        row = session.get(Provider, one["id"])
+        row.for_agents = True
+        row.default_model = "-dflt"
+        row.models = [
+            {"name": "-x", "agents": True, "tier": "strongest", "order": 0},
+            {"name": "next-1", "agents": True, "tier": "strongest", "order": 1},
+        ]
+        session.commit()
+        entries = guide([row])
+        assert [name for name, _note in entries[0].models] == ["next-1"]
+        assert entries[0].default is None and entries[0].must_name
+        assert "-x" not in describe(entries) and "-dflt" not in describe(entries)
+        assert [name for name, _tier in entries[0].tiers] == ["next-1"]
+        with pytest.raises(ValueError):
+            choose(entries, entries[0].name, "-x")
+
+
+def test_knowledge_learn_with_refuses_a_dashed_model(make_client, project_dir):
+    client, _ = make_client([])
+    one = local(client)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    bad = client.post(
+        f"/api/projects/{pid}/knowledge",
+        headers=OWN,
+        json={
+            "topic": "x",
+            "sources": ["research: x"],
+            "learn_with": {"provider_id": one["id"], "model_id": "-x"},
+        },
+    )
+    assert bad.status_code == 422 and SAYS in bad.json()["detail"], bad.text

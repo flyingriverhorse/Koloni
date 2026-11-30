@@ -21,7 +21,16 @@ from app.config import is_local
 from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
-from app.llm.providers import CLI_KINDS, NotListed, allowed, ask_own, mode_of, resolved
+from app.llm.providers import (
+    CLI_KINDS,
+    DASHED,
+    NotListed,
+    allowed,
+    ask_own,
+    dashed,
+    mode_of,
+    resolved,
+)
 from app.memory import code_map, knowledge, knows, project_notes
 from app.shapes.schemas import (
     Knowledge,
@@ -142,6 +151,8 @@ def checked(session: Session, sent: Knowledge, root: str) -> dict:
     `root` (a folder on this machine is theirs alone to add); HTTPException 422 says why not."""
     if sent.learn_with is not None and session.get(Provider, sent.learn_with.provider_id) is None:
         raise HTTPException(422, "unknown provider")
+    if sent.learn_with is not None and dashed(sent.learn_with.model_id):
+        raise HTTPException(422, DASHED)
     try:
         return knowledge.checked(sent.model_dump(), by_user=True, root=root)
     except ValueError as exc:
