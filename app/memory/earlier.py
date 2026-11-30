@@ -1,10 +1,10 @@
 """What was said in a project's earlier turns, for `recall` and the Memory page to look in.
 
 Of every turn that is over, three things go into the index: what the user wrote, the
-lead's last answer, and each sub-agent's report. Never what a tool returned, a command
+Orchestrator's last answer, and each sub-agent's report. Never what a tool returned, a command
 printed or a web page said - that is nobody's word here, and most of it is large - and
-never what was said in a discussion: what came of one is in the lead's answer. A backlog
-task the user closed goes in too (G8.1): its title and detail, as the user's words of the
+never what was said in a discussion: what came of one is in the Orchestrator's answer. A
+backlog task the user closed goes in too: its title and detail, as the user's words of the
 moment it was closed, under the key `task:<id>` where a turn's id stands.
 
 The index is SQLite's own full-text search (the table `said_in_turns`, migration 0040).
@@ -12,7 +12,7 @@ What it searches is the words as KOLONİ evened them out (`evened`): its tokeniz
 not read the Turkish dotless ı as i. What it gives back is the words as they were said.
 
 Whatever is found is somebody's words of that moment, not a finding about the project as
-it is now: an agent reads it in quotes on one line (app.team.quoted), with whose words
+it is now: an agent reads it in quotes on one line (`app.teams.team.quoted`), with whose words
 they are, in which conversation and when.
 """
 
@@ -85,6 +85,7 @@ def evened(text_: str) -> str:
 
 
 def _words(text_: str) -> list[str]:
+    """The words of a text, evened out (`evened`)."""
     return re.findall(r"\w+", evened(text_))
 
 
@@ -109,10 +110,12 @@ class Said:
 
     @property
     def who(self) -> str:
+        """Who said it, as shown: "You" for the user, else the agent's shown name."""
         return YOU if self.agent is None else shown_name(self.agent)
 
     @property
     def kind(self) -> str:
+        """What it is from: "task" for a closed backlog task, "turn" for a turn."""
         return "task" if self.run_id.startswith(TASK) else "turn"
 
 
@@ -121,8 +124,11 @@ class Said:
 
 def said_in(session: Session, run_id: str) -> list[tuple[str | None, datetime, str]]:
     """What was said in a turn: who (an agent's name; None for the user), when, the words.
-    A trigger's message is not the user's word of that moment and is not among them.
-    (Also what a fast model is given of a turn: `AgentRunner._note_what_it_found`.)"""
+    That is the user's messages, the Orchestrator's last answer outside a discussion, and the
+    report of each sub-agent not opened for a discussion. A trigger's message is not the user's
+    word of that moment and is not among them; a To-do task's notebook is taken out of the
+    user's message. Also what a fast model is given of a turn
+    (`AgentRunner._note_what_it_found`)."""
     said: list[tuple[str | None, datetime, str]] = [
         # (0.1.10: a To-do task's message carries its job's notebook - KOLONİ's record of what
         # agents and the user noted, never the user's words: left out)
@@ -170,9 +176,9 @@ def index_run(session: Session, run_id: str) -> None:
     """Put what was said in a turn into the index. Once for a turn: nothing of it is there
     yet. A turn nothing was said in gets one empty row, which no search finds: it is on
     record as looked at, and not looked at again. The caller commits.
-    shortcut: a turn is kept under the folder its chat had then (none for a plain chat's,
-    slice 86a); one moved later is not found from its new folder - re-key it on a move if
-    that is missed."""
+    shortcut: a turn is kept under the folder its chat had then (none for a plain chat's);
+    one moved later is not found from its new folder - re-key it on a move if that is
+    missed."""
     where = session.execute(
         select(Run.conversation_id, Conversation.project_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -357,9 +363,10 @@ def _tried(session: Session, rows) -> set[tuple[str, str]]:
 def found(
     session: Session, project_id: str, query: str, also: "kept.Also | None" = None
 ) -> list[Said]:
-    """What was said in the project's earlier turns that speaks to the query: the best
-    matched first (bm25), at most MAX_FOUND. With `also` (22c): the linked projects' turns
-    too, each tagged with its project.
+    """What was said in the project's earlier turns that speaks to the query, at most MAX_FOUND.
+    The best matched come first (bm25); a sub-agent's report of work that did not work ranks
+    higher (`TRIED_WEIGHT`), and of the same rank a turn nobody watched comes after. With
+    `also`: the linked projects' turns too, each tagged with its project.
 
     The words that count are the query's, evened out, less the ones that say nothing
     (`memory._STOP`, evened out too: "icin" is "için"); a word of what was said has one of
@@ -483,7 +490,7 @@ def how_hard_facts(
     message: str,
     parts_map: dict | None,
 ) -> str:
-    """K-zor-ipucu: a "Facts:" block for the "how hard" question, from what KOLONİ knows and no
+    """A "Facts:" block for the Orchestrator's "how hard" question, from what KOLONİ knows and no
     model: how many files the message names are in the project, the parts of the map
     (`project_map.scan`; None: not made) they or the message name, with their size, and the
     median steps of the Orchestrator on the last SIMILAR_JOBS finished turns `found` matches

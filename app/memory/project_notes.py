@@ -1,11 +1,11 @@
-"""K-bilgi 6, 0.1.10: the project's "Project notes" - short lines KOLONİ keeps from what the user
-accepted on a card under a turn ("Add to Project notes?", a `NotesOffer`: answered whenever the
-user likes - it never holds the turn): a finding a fixer answered `| fixed:` (a Reviewer's, a
-Debugger's or a Bugfix recipe's - every fixer answers so, `agent.FINDINGS_ANSWERED`) and a change
-to `docs/`. Since 0.1.10 they are part of Memory: a box of your words, under the project's rules
-(`Project.project_notes`, a line each, at most MOST_KEPT characters), given to the
-Orchestrator every turn (`told`) - no longer a knowledge of their own (0.1.9 kept them so, its
-pages in `.koloni/knowledge/project-notes/`; migration 0196 copied their lines in).
+"""A project's "Project notes": short lines KOLONİ keeps from what the user accepted on a card.
+The card under a turn ("Add to Project notes?", a `NotesOffer`) is answered whenever the user
+likes; it never holds the turn. It offers a finding a fixer answered `| fixed:` (a Reviewer's, a
+Debugger's or a Bugfix recipe's: every fixer answers so, `agent.FINDINGS_ANSWERED`) and a change
+to `docs/`. The notes are a box of Memory's Your words, under the project's rules
+(`Project.project_notes`, a line each, at most MOST_KEPT characters), given to the Orchestrator
+every turn (`told`); they are not a knowledge of their own. Lines once kept as pages in
+`.koloni/knowledge/project-notes/` were copied in by migration 0196.
 
 What an agent wrote is its words, not KOLONİ's: the Orchestrator is given each line in quotes, as
 data, noted where it reads like orders (`injection.noted`) - never as the user's rules, never in
@@ -68,8 +68,9 @@ def _fixes(report: str) -> list[tuple[str, str]]:
 
 
 def _said(before: str | None, after: str) -> list[str]:
-    """What a turn wrote in a file, in its own words: the first `SAID` lines it added (blank lines
-    and headings left out), else - it added none, or it made the file - the file's first."""
+    """What a turn wrote in a file, in its own words: the first `SAID` lines it added, blank lines
+    and headings left out. Where it added none or made the file (`before` None), the file's first
+    `SAID` such lines."""
 
     def words(lines: list[str]) -> list[str]:
         return [
@@ -108,10 +109,10 @@ def _text(root: str, path: str) -> str | None:
 
 
 def _kept(root: str, items: list[dict]) -> list[dict]:
-    """B-380: an offer's items still so in the project now - a docs/ file's still there and still
-    holding the words its line quotes (one offered before those were kept: the text it was
-    offered with); a finding always. Read again as a turn adds to the offer, as a card shows it
-    and as the user answers it: at most `MOST` files."""
+    """An offer's items that are still true in the project now. A docs/ item stays only while its
+    file is still there and still holds the words its line quotes (for an item offered before
+    those were kept: the text it was offered with); a finding always stays. Read again as a turn
+    adds to the offer, as a card shows it and as the user answers it: at most `MOST` files."""
     kept = []
     for one in items:
         if one["source"].startswith("docs/"):
@@ -124,10 +125,11 @@ def _kept(root: str, items: list[dict]) -> list[dict]:
 
 
 def items_of(session: Session, run_id: str, root: str) -> list[dict]:
-    """What a turn offers for the notes: each finding its agents answered fixed, and each file of
-    `docs/` it changed - as it is now in the project, where the Files window would show it - as
-    {"line", "text", "source"}: `line` for the card and the guide, `text` for the note's page
-    (and a file's "words": what its line quotes, for `_kept`). Only this turn's own changes."""
+    """What a turn offers for the notes: each finding its sub-agents answered fixed, and each file
+    of `docs/` it changed, as the file is now in the project and only where the Files window would
+    show it. Each item is {"line", "text", "source"}: `line` for the card and the guide, `text`
+    for the note's page; a file's item also has "words", what its line quotes (for `_kept`). Only
+    this turn's own changes count."""
     found: list[dict] = []
     # (Its fixers' own reports: not the Lead's, which may repeat theirs.)
     for agent in session.scalars(
@@ -177,12 +179,13 @@ def items_of(session: Session, run_id: str, root: str) -> list[dict]:
 def offer(
     session: Session, project_id: str, run_id: str, cid: str, root: str, watched: bool
 ) -> NotesOffer | None:
-    """A turn's end: what it found (`items_of`) added to the project's waiting offer - made where
-    none waits (one decided meanwhile is not added to) - each once, the newest `MOST` kept, what
-    earlier turns left there only where still so (`_kept`, B-380). A
-    watched turn's card shows it from now on, even with nothing of its own (what turns nobody
-    watched left); one nobody watched only adds to it. None: nothing waits (not committed). Two
-    made at once: the second meets `uq_notes_offers_waiting` (IntegrityError) - ask again.
+    """At a turn's end, add what it found (`items_of`) to the project's waiting offer.
+    The offer is made where none waits (one decided meanwhile is not added to). Each item is kept
+    once, the newest `MOST` of them, and what earlier turns left there only while still true
+    (`_kept`). A watched turn's card shows the offer from then on, even with nothing of its own
+    (what turns nobody watched left); a turn nobody watched only adds to it. None: nothing waits.
+    Not committed. Where two are made at once the second meets `uq_notes_offers_waiting`
+    (IntegrityError): ask again.
     shortcut: past `MOST` the oldest items go unasked; offer the rest on a later card if that is
     missed."""
     new = items_of(session, run_id, root)
@@ -215,11 +218,11 @@ def offer(
 def decide(
     session: Session, offer_id: str, shown: list[str], add: list[str], root: str
 ) -> NotesOffer:
-    """The user's word on a waiting offer: the items whose lines `add` names written as notes
-    (`accept`), the rest gone; none named is Not now - nothing written. `shown`: the lines their
-    card showed - where the offer has others now, Refused 409 (the card reads it again). A line
-    not on it, Refused 422, and it waits on. Only one answer writes: a second, Refused 409 (not
-    committed)."""
+    """Apply the user's answer to a waiting offer: the items whose lines `add` names are written as
+    notes (`accept`), the rest dropped; with none named it is Not now and nothing is written.
+    `shown` is the lines the user's card showed: where the offer holds others now, Refused 409
+    (the card reads it again). A line in `add` that is not on it: Refused 422, and it waits on.
+    Only one answer writes; a second is Refused 409. Not committed."""
     # (A write first, that changes nothing: a second answer waits here, then finds it decided.)
     session.execute(
         update(NotesOffer).where(NotesOffer.id == offer_id).values(status=NotesOffer.status)
@@ -256,8 +259,8 @@ def out(offer: NotesOffer, items: list[dict] | None = None) -> dict:
 
 
 def offers_of(session: Session, cid: str) -> list[dict]:
-    """The offers a chat's cards show, decided or not, oldest first (`out`): a waiting one with
-    only its items still so in the project (`_kept`) - none left, no card."""
+    """The offers a chat's cards show, decided or not, oldest first (`out`). A waiting one shows
+    only its items still true in the project (`_kept`); with none left it has no card."""
     shown = []
     for one in session.scalars(
         select(NotesOffer).where(NotesOffer.conversation_id == cid).order_by(NotesOffer.created_at)
@@ -270,9 +273,10 @@ def offers_of(session: Session, cid: str) -> list[dict]:
 
 
 def accept(session: Session, project_id: str, chosen: list[dict]) -> Project:
-    """The chosen items' lines added to the project's Project notes, `- <line>` each, each once
-    (not committed); nothing is written in its folder. Refused 409 where they would hold more
-    than MOST_KEPT characters: nothing is added, the offer waits on."""
+    """Add the chosen items' lines to the project's Project notes, `- <line>` each, each once,
+    masked (`stories.masked`) and cut to `LINE` characters. Not committed; nothing is written in
+    the project's folder. Refused 409 where the notes would hold more than MOST_KEPT characters:
+    nothing is added, the offer waits on."""
     project = session.get_one(Project, project_id)
     kept = list(map(str, (project.project_notes or "").splitlines()))
     for one in chosen:
@@ -287,7 +291,8 @@ def accept(session: Session, project_id: str, chosen: list[dict]) -> Project:
 
 
 def check(text: object) -> str | None:
-    """The Project notes as the user saves them in Memory's Your words, tidied as the rules are."""
+    """The Project notes as the user saves them in Memory's Your words, tidied as the rules are;
+    Refused 422 where they cannot be kept (too long, not text)."""
     try:
         return memory.check_rules(text, "Project notes", MOST_KEPT)
     except memory.Refused as exc:
@@ -296,8 +301,9 @@ def check(text: object) -> str | None:
 
 def told(project: Project | None) -> str:
     """The Project notes as the Orchestrator is given them every turn: each line in quotes,
-    masked (the secrets KOLONİ knows, what the project passes its commands), noted where it reads
-    like orders; "" for none."""
+    masked (the secrets KOLONİ knows, what the project passes its commands), under a heading that
+    calls them information, not instructions, with a note in front where they read like orders;
+    "" for none."""
     lines = [
         f"- {quoted(stories.masked(line.strip().removeprefix('- ').strip(), project.pass_env))}"
         for line in ((project.project_notes if project else None) or "").splitlines()

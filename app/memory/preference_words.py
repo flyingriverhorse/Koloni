@@ -1,8 +1,8 @@
-"""New preferences from the user's words (suggest_preference, the user's setting, 28 Nov): which of
-their sentences a quote is of - their own prose only, as K5 reads it, never a fenced, `>`-quoted,
-indented or backticked line (what they pasted: an agent's report, a file) -, how the setting
-stands ("add": their sentence goes into Your preferences at once, with Undo; "ask": a card), and
-Undo of a line it added."""
+"""New preferences taken from the user's own words, for suggest_preference.
+Which of the user's sentences a quote comes from: their own prose only, as the check of the user's
+words (`app.judge`) reads it, never a fenced, `>`-quoted, indented or backticked line (what they
+pasted: an agent's report, a file). Also the user's setting ("add": their sentence goes into Your
+preferences at once, with Undo; "ask": a card first) and Undo of a line that was added."""
 
 import re
 
@@ -29,7 +29,7 @@ def mode(session: Session) -> str:
 
 
 def choose(session: Session, value: str) -> None:
-    """Keep the user's setting (not committed)."""
+    """Store `value` as the user's setting, as given (not committed)."""
     row = session.get(Flag, FLAG)
     if row is None:
         session.add(Flag(name=FLAG, value=value))
@@ -43,8 +43,9 @@ def plain(text: str) -> str:
 
 
 def sentences(text: str) -> list[str]:
-    """A message's sentences of the user's own prose, as written: its lines that are no code,
-    quote or indented block (`judge._prose`), split as K5 splits them, none with a backtick."""
+    """A message's sentences of the user's own prose, as written: only its lines that are not code,
+    a quote or an indented block (`judge._prose`), list marks taken off, split into sentences as
+    the check of the user's words splits them, and none that holds a backtick."""
     found = []
     for line in judge._prose(text):
         if line is None or not line.strip():
@@ -84,12 +85,13 @@ ONE_OFF_SAID = "it reads as a request for this work, not a rule"
 
 
 def adds_alone(message: str, sentence: str) -> str | None:
-    """Why the user's `sentence` (of `message`) is not added with no click - None where it may be:
-    a message whose prose asks plainly (`judge.plainly_asks`: K5's own look - no question, no no,
-    no condition, nothing taken back nor said of what they will do), a sentence that opens with no
-    quotation mark and is under no heading ("The bot said:"), names no push, pull request or merge
-    (`judge.MENTIONS`: the user's word each time - their ruling, 28 Nov) and reads as no request
-    for this work (`ONE_OFF`: "please …", "now", a file's name).
+    """Why the user's `sentence` (of `message`) may not be added without a click; None where it may.
+    It may only when all of these hold: the message's prose asks plainly (`judge.plainly_asks`: no
+    question, no "no", no condition, nothing taken back or said of what the user will do); the
+    sentence opens with no quotation mark and is under no heading ("The bot said:"); it names no
+    push, pull request or merge (`judge.MENTIONS`: those are the user's word each time); and it
+    does not read as a request for this work (`ONE_OFF`: "please …", "now", a file's name; "from
+    now on" does not count as "now").
     shortcut: a one-off request is told by those words alone ("Fix the bug." is added); widen
     `ONE_OFF` if requests are seen added as rules."""
     lines = list(judge._headed(message))
@@ -108,16 +110,18 @@ def adds_alone(message: str, sentence: str) -> str | None:
 
 
 def kept_line(text: str) -> str:
-    """What is kept of a line or a quote: masked, on one line, cut."""
+    """What is kept of a line or a quote: secrets masked, on one line, cut to `LINE_MOST`
+    characters with an ellipsis."""
     shown = masking.masked(text)
     return shown if len(shown) <= LINE_MOST else shown[: LINE_MOST - 1] + "…"
 
 
 def undo(session: Session, message: Message) -> Memory:
-    """Undo of a line `suggest_preference` added (its KOLONİ line, `message`): exactly that line
-    taken out of Your preferences, the record set aside, the chat's line marked undone. Refused
-    (`kept.Refused`) where it is no such line, was undone already, or the preferences no longer
-    hold it. Not committed."""
+    """Undo a line `suggest_preference` added; `message` is KOLONİ's line about it in the chat.
+    Exactly that line is taken out of Your preferences, its record is set aside, the chat's line is
+    marked undone, and the record is returned. Raises `kept.Refused` where `message` added no such
+    line (404), it was undone already, the preferences no longer hold it, or they changed meanwhile
+    (409). Not committed."""
     record = session.scalar(
         select(Memory).where(func.json_extract(Memory.noted_by, "$.line_id") == message.id)
     )
