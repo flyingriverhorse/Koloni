@@ -1149,8 +1149,8 @@ def test_the_offer_holds_only_the_tasks_its_orchestrator_added_in_that_turn(
 def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_dir):
     """Settings in one place, slice 4: a night's job is the chat gone from's in its level, model,
     Orchestrator model: automatic and Plan first - none of Settings' A new chat starts with, set
-    after the evening's chat was made. (Automatic on would ask the fake model one step more; a
-    plan turn would wait for the user's OK.)"""
+    after the evening's chat was made: each of the four unlike Settings' (and a job's turn never
+    plans: only a message of the user's does)."""
     client, _model, pid, cid, run_id = evening(
         make_client,
         project_dir,
@@ -1159,17 +1159,24 @@ def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_d
         plan={"jobs": [{"title": "one"}], "kept_out": ["secret/"]},
     )
     wait_run(client, cid, run_id)
-    second = client.post(
-        "/api/providers",
-        json={"name": "Second", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"},
-    )
+
+    def provider(name: str) -> str:
+        url = "http://127.0.0.1:9/v1"
+        made = client.post(
+            "/api/providers", json={"name": name, "kind": "openai_compat", "base_url": url}
+        )
+        return made.json()["id"]
+
+    mine, second = provider("Mine"), provider("Second")
+    chose = {"plan_first": True, "lead_auto": True, "provider_id": mine, "model_id": "mine"}
+    assert client.patch(f"/api/conversations/{cid}", json=chose).status_code == 200
     set_settings(
         client,
         new_chat_mode="full_auto",
-        new_chat_plan_first=True,
-        new_chat_provider_id=second.json()["id"],
+        new_chat_plan_first=False,
+        new_chat_provider_id=second,
         new_chat_model_id="big",
-        new_chat_lead_auto=True,
+        new_chat_lead_auto=False,
     )
     assert go_away(client, cid).status_code == 200
     (job,) = ended(client, pid)["jobs"]
@@ -1181,4 +1188,4 @@ def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_d
         chat["provider_id"],
         chat["model_id"],
         chat["lead_auto"],
-    ) == ("auto_edit", False, None, None, False)
+    ) == ("auto_edit", True, mine, "mine", True)

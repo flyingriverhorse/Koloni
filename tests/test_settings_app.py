@@ -142,6 +142,24 @@ def test_only_the_apps_own_page_changes_a_setting(client, desktop, name, value):
     assert client.get("/api/settings").json() == {**before, name: value}
 
 
+def test_only_the_apps_own_page_changes_the_new_chats_model(client):
+    """ONE_EACH's rule for the two it cannot hold: a new chat's provider and model are saved only
+    with a provider that is there, which this test makes first."""
+    from tests.test_new_chat_start import _provider
+
+    prov = _provider(client)
+    before = client.get("/api/settings").json()
+    for body in ({"new_chat_provider_id": prov}, {"new_chat_model_id": "big"}):
+        for headers in (None, NO_ORIGIN, {"Origin": "http://evil.example"}):
+            refused = client.patch("/api/settings", json=body, headers=headers)
+            assert refused.status_code == 403, (body, headers, refused.text)
+        assert client.get("/api/settings").json() == before
+        saved = client.patch("/api/settings", json=body, headers=OWN)
+        assert saved.status_code == 200, saved.text
+        before = {**before, **body}
+        assert client.get("/api/settings").json() == before
+
+
 @pytest.mark.parametrize(
     "body",
     [
