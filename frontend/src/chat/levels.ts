@@ -69,3 +69,23 @@ export const wordsMeasured = (settings: Pick<AppSettings, 'full_auto_check'>) =>
 export type JudgeWords = 'off' | 'on' | 'unmeasured'
 export const judgeWordsOf = (settings: AppSettings | null | undefined): JudgeWords =>
   !settings?.judge_words ? 'off' : wordsMeasured(settings) ? 'on' : 'unmeasured'
+
+export type Start = Pick<Conversation, 'permission_mode' | 'plan_first' | 'provider_id' | 'model_id' | 'lead_auto'>
+
+/**
+ * A chat's own level, Plan first and model - or, before there is a chat (the first start), what Settings › How agents
+ * work › A new chat starts with says, as the server will make it from this page (`app.db.models.new_chat`): the chat a
+ * first message or a pick here opens starts so, and a pick unlike it is sent.
+ * shortcut: a chosen model that cannot be used now is shown before the chat exists, which then starts on the Models
+ * page's first (Settings' row says so); look it up here (`NewChatStart.usable`) if that confuses.
+ */
+export function startOf(chat: Conversation | undefined, app: AppSettings | null): Start {
+  if (chat) return chat
+  return {
+    permission_mode: app?.new_chat_mode ?? 'ask',
+    plan_first: app?.new_chat_plan_first ?? false,
+    provider_id: app?.new_chat_provider_id ?? null,
+    model_id: app?.new_chat_model_id ?? null,
+    lead_auto: app?.new_chat_lead_auto ?? false,
+  }
+}
