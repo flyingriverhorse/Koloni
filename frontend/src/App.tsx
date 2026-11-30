@@ -92,6 +92,16 @@ async function builtAnew(): Promise<boolean> {
 const BOARD_POLL_MS = 5000
 /** The clicks on a Project page button on Chats: only the last one's page opens, once its chat is open. */
 let pageAsks = 0
+/** The chats those clicks are opening: a later open drops an earlier one's late answer (`openConversation`). */
+let pageOpens = 0
+async function pageOpen(id: string) {
+  pageOpens += 1
+  try {
+    await useApp.getState().openConversation(id)
+  } finally {
+    pageOpens -= 1
+  }
+}
 // The Agents page reads what each role would run on in a new conversation, with the levels each model takes: one function, read once per change of roles.
 const roleModelsNow = () => useApp.getState().roleModels(null, true)
 // The Models page reads what was used in every project: an API key's spend today, a model's last 30 days.
@@ -999,7 +1009,8 @@ export function App() {
       // open or click came after.)
       onProjectPage={async id => {
         const mine = ++pageAsks
-        if (id !== useApp.getState().conv?.conversation.id) await useApp.getState().openConversation(id)
+        // (its chat open while an earlier click's open is on its way: opened again, so that one lands on nothing)
+        if (id !== useApp.getState().conv?.conversation.id || pageOpens > 0) await pageOpen(id)
         if (mine === pageAsks && useApp.getState().conv?.conversation.id === id)
           useApp.getState().askSettings('project')
       }}

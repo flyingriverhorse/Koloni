@@ -494,15 +494,16 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   expect(opened()).toBe(before)
 })
 
-test('two Project page clicks on Chats: only the last one’s page is asked for - not the first one’s, whose chat opened late', async () => {
+test('two Project page clicks on Chats: only the last one’s page opens, and what is typed in it stays - the first one’s chat, opened late, is not opened', async () => {
   const other = { ...project, id: 'q', name: 'other', root_path: 'C:/other' }
   const last = { ...chat, id: 'd', project_id: 'q', title: 'Other work', updated_at: '2026-10-04T10:00:00Z' }
   let land = () => {}
   const late = new Promise<void>(go => (land = go))
+  const landed = vi.fn()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (url.startsWith('/api/conversations/d?')) await late
+      if (url.startsWith('/api/conversations/d?')) await late.then(landed)
       return url.split('?')[0].endsWith('/map')
         ? new Response('{"detail": "no map"}', { status: 404 })
         : answer(url, {
@@ -518,11 +519,19 @@ test('two Project page clicks on Chats: only the last one’s page is asked for 
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
   await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
-  expect(await screen.findByRole('region', { name: 'Project · demo' })).toBeVisible()
+  const page = await screen.findByRole('region', { name: 'Project · demo' })
+  const field = within(page).getAllByRole('textbox')[0]
+  await userEvent.type(field, 'kept')
   const asked = useApp.getState().settingsAsked
-  land()
-  await vi.waitFor(() => expect(useApp.getState().conv?.conversation.id).toBe('d'))
+  await act(async () => {
+    land()
+    await vi.waitFor(() => expect(landed).toHaveBeenCalled())
+  })
+  await act(async () => {}) // (what the late open does with its answer, done)
+  expect(useApp.getState().conv?.conversation.id).toBe('c')
   expect(useApp.getState().settingsAsked).toBe(asked)
+  expect(screen.getByRole('region', { name: 'Project · demo' })).toBeVisible()
+  expect(within(screen.getByRole('region', { name: 'Project · demo' })).getAllByRole('textbox')[0]).toHaveValue('kept')
 })
 
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {
