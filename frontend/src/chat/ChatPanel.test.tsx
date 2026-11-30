@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -685,21 +685,20 @@ const made = (level: PermissionMode) =>
   convState({ conversation: { ...conversation, id: 'c9', permission_mode: level } })
 const levelButton = () => screen.getByRole('button', { name: /^Permission level: / })
 
-/** The server, as these tests need it: Settings' GET as `settings` says (null: it fails), a PATCH as `patched` says. */
-function server(settings: AppSettings | null, patched = 200) {
-  const asked: string[] = []
+/** The server, as these tests need it: Settings' GET as `settings` says (null: it fails); each PATCH answered with the
+ *  next of `patched`, then 200. */
+function server(settings: AppSettings | null, patched: number[] = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      asked.push(`${init?.method ?? 'GET'} ${url}`)
       if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
       if (url === '/api/settings')
         return settings ? new Response(JSON.stringify(settings)) : new Response('{"detail":"down"}', { status: 500 })
-      if (init?.method === 'PATCH') return new Response('{"detail":"the level was not saved"}', { status: patched })
+      if (init?.method === 'PATCH')
+        return new Response('{"detail":"the level was not saved"}', { status: patched.shift() ?? 200 })
       return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
     }),
   )
-  return asked
 }
 
 for (const how of ['not read yet', 'failed'] as const)
@@ -739,8 +738,9 @@ test('after the first chat is made the box shows the level the server gave it, A
   expect(levelButton()).toHaveAccessibleName('Permission level: Ask before changes')
 })
 
-test('a level picked before the first chat that could not be set: the next message is not sent, stays in the box, and the box says why', async () => {
-  server(null, 500)
+/** Before the first chat (Settings at Full auto), Ask picked in the box and not set: the chat is made, its PATCH fails. */
+async function pickThatFails() {
+  server(null, [500])
   const newConversation = vi.fn(async () => useApp.setState({ conv: made('full_auto') }))
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], newConversation })
   useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto' } })
@@ -748,10 +748,27 @@ test('a level picked before the first chat that could not be set: the next messa
   await userEvent.click(levelButton())
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
   expect(await screen.findByText('the level was not saved')).toBeVisible()
+}
+
+test('a level picked before the first chat that could not be set: the next message is not sent, stays in the box, and the box says why', async () => {
+  await pickThatFails()
   // (the chat is made at Settings' level, and the box says so)
   expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
   await write('do it')
   expect(await screen.findByText(/^Not sent: the level you picked could not be set/)).toBeVisible()
   expect(sent).toEqual([])
   expect(screen.getByLabelText('Message')).toHaveValue('do it')
+})
+
+test('after a pick that was not set, the level picked again and set - or a message in another chat - goes', async () => {
+  await pickThatFails()
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' })) // (set this time)
+  await write('do it')
+  await waitFor(() => expect(sent).toEqual([{ content: 'do it' }]))
+  cleanup()
+  sent = []
+  await pickThatFails()
+  act(() => useApp.setState({ conv: convState({ conversation: { ...conversation, id: 'other' } }) }))
+  await write('and this')
+  await waitFor(() => expect(sent).toEqual([{ content: 'and this' }]))
 })

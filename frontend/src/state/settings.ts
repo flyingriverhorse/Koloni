@@ -34,31 +34,36 @@ export async function saveSettings(values: AppSettingsPatch) {
 /** A chat's page was told they changed (`settings.changed`), as they are now. */
 export const settingsTold = (payload: unknown) => take(payload as AppSettings)
 
-/** A level picked in the message box before there was a chat, while its chat is made and set to it. */
-let picking: Promise<unknown> | null = null
+/** A level picked in the message box, while it is set: a message waits for it. */
+let setting: Promise<unknown> | null = null
+/** A level picked before there was a chat that could not be set: the chat made meanwhile (none: undefined) and why. */
+let unset: { chat: string | undefined; why: string } | null = null
 
-/** Remember a level picked before there is a chat (`store.setPermissionMode`): the first message waits for it. */
-export async function picked(setting: Promise<unknown>): Promise<void> {
-  picking = setting
-  await setting
+/** A level picked in the box (`store.setPermissionMode`) - `first`: before there was a chat, which it makes. Set, it
+ *  holds nothing back; a first one that failed holds back that chat's next message. */
+export async function levelPicked(picked: Promise<unknown>, first: boolean): Promise<void> {
+  setting = picked
+  try {
+    await picked
+    unset = null
+  } catch (err) {
+    if (first) unset = { chat: useApp.getState().conv?.conversation.id, why: errorText(err) }
+    throw err
+  }
 }
 
 /**
- * Before a message (or a comparison) is sent: what the box showed is what the chat gets. A level picked before there
- * was a chat is set first - where that failed, this message is not sent, and the box shows the level there is. With no
- * chat and Settings not read (not yet, or the read failed), no chat is made: they are read again, and the message waits
- * for the user's Send - the box shows the level by then.
+ * Before a message (or a comparison) is sent: what the box showed is what the chat gets. A level being picked is set
+ * first; where one picked before there was a chat could not be set, that chat's next message is not sent, and the box
+ * shows the level there is. With no chat and Settings not read (not yet, or the read failed), no chat is made: they are
+ * read again, and the message waits for the user's Send - the box shows the level by then.
  */
 export async function readyToSend(): Promise<void> {
-  const pick = picking
-  picking = null
-  try {
-    await pick
-  } catch (err) {
-    throw new Error(
-      `Not sent: the level you picked could not be set (${errorText(err)}). See the level, then send again.`,
-    )
-  }
+  await setting?.catch(() => {}) // (what failed is in `unset`, or said over the box already)
+  const held = unset
+  setting = unset = null
+  if (held && held.chat === useApp.getState().conv?.conversation.id)
+    throw new Error(`Not sent: the level you picked could not be set (${held.why}). See the level, then send again.`)
   if (useApp.getState().conv || useSettings.getState().settings) return
   try {
     await loadSettings()
