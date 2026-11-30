@@ -339,6 +339,9 @@ What is not framed:
   network. The agents' browser opens previews on this machine and the sites you allowed.
 - **KOLONİ's own calls**: a model's tool call never passes for one of KOLONİ's own - one named as
   KOLONİ names its own (`koloni_…`, `cli_…`) gets an id of its own when it is recorded.
+- **KOLONİ's record under a report** ("What it did · from KOLONİ's record") is drawn only where KOLONİ
+  counted one and kept it apart from the report's text: a line in a report that only reads like it is
+  shown as the agent's own words, never as KOLONİ's record.
 - **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,
   outside KOLONİ's cards.
 - **A word sent into a turn at work** (Send now) is taken only from the app's own page: from anywhere
