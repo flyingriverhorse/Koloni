@@ -7,20 +7,20 @@ const HEAD = "What it did, from KOLONİ's record: "
 test('the line the user saw reads into its parts, the names and command unquoted', () => {
   const line =
     HEAD +
-    'read 4 files, wrote 3 ("docs/user_guide/hyperparameter_tuning.md", "docs/guides/sklearn_migration.md", "changelog/0.9.x.md"), ran 1 command, last test run passed ("C:\\\\Users\\\\Murat\\\\Desktop\\\\Skyulf\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
+    'read 4 files, wrote 3 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md"), ran 1 command, last test run passed ("C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
   expect(parseDid(line)).toEqual({
     under: null,
     read: 4,
     wrote: {
       count: 3,
-      names: ['docs/user_guide/hyperparameter_tuning.md', 'docs/guides/sklearn_migration.md', 'changelog/0.9.x.md'],
+      names: ['docs/guide/setup.md', 'docs/guide/upgrade.md', 'CHANGELOG.md'],
       more: 0,
     },
     ran: { count: 1, failed: 0 },
     test: {
       verdict: 'passed',
       how: null,
-      command: 'C:\\Users\\Murat\\Desktop\\Skyulf\\.venv\\Scripts\\python.exe -m p…',
+      command: 'C:\\Users\\dev\\Desktop\\shop\\.venv\\Scripts\\python.exe -m p…',
       note: 'exit 0: checked already - no need to run it again',
     },
     web: 0,

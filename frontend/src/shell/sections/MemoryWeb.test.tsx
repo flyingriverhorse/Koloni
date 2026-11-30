@@ -6,7 +6,7 @@ import { useApp } from '../../state/store'
 import { useMemoryLinks } from './MemoryWeb'
 
 const project = { id: 'p', name: 'demo', root_path: 'C:/demo', memory_links: [] } as unknown as Project
-const LONG = 'C:\\Users\\Murat\\Desktop\\work\\clients\\a-rather-long-client-name\\2026\\projects\\Skyulf'
+const LONG = 'C:\\Users\\dev\\Desktop\\work\\clients\\a-rather-long-client-name\\2026\\projects\\shop'
 
 function Links({ of }: { of: Project }) {
   return <>{useMemoryLinks(of).view}</>
@@ -27,7 +27,7 @@ test('each other project is one row: its name is the tick’s label, its whole f
   render(<Links of={project} />)
   const row = screen.getByLabelText('Also look in the memory of Project I').closest('label')!
   expect(within(row).getByTitle(LONG)).toHaveTextContent(LONG)
-  expect(within(row).getByTitle(LONG).lastElementChild).toHaveTextContent(/^Skyulf$/)
+  expect(within(row).getByTitle(LONG).lastElementChild).toHaveTextContent(/^shop$/)
   await userEvent.click(within(row).getByText('Project I'))
   expect(screen.getByLabelText('Also look in the memory of Project I')).toBeChecked()
   // A few: no box of their own, no count.

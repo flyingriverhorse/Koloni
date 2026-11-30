@@ -13,7 +13,7 @@ const report = (did: string): Message => ({
   from_agent_id: 'kid',
 })
 const SAW =
-  'What it did, from KOLONİ\'s record: read 4 files, wrote 5 ("docs/user_guide/hyperparameter_tuning.md", "docs/guides/sklearn_migration.md", "changelog/0.9.x.md", +2 more), ran 1 command, last test run passed ("C:\\\\Users\\\\Murat\\\\Desktop\\\\Skyulf\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
+  'What it did, from KOLONİ\'s record: read 4 files, wrote 5 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md", +2 more), ran 1 command, last test run passed ("C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
 
 test('KOLONİ’s record under a folded report is a list: its counts, the files it wrote and its test command, unquoted', () => {
   render(<AgentSaid message={report(SAW)} from="Coder" agent={coder} />)
@@ -27,9 +27,9 @@ test('KOLONİ’s record under a folded report is a list: its counts, the files 
     '0 web',
   ])
   expect(within(did).getByText('tests passed', { exact: false })).toHaveClass('did-ok')
-  expect(within(did).getByTitle('docs/guides/sklearn_migration.md')).toHaveClass('mono')
+  expect(within(did).getByTitle('docs/guide/upgrade.md')).toHaveClass('mono')
   expect(within(did).getByText('+2 more')).toBeInTheDocument()
-  expect(within(did).getByText('C:\\Users\\Murat\\Desktop\\Skyulf\\.venv\\Scripts\\python.exe -m p…')).toHaveClass(
+  expect(within(did).getByText('C:\\Users\\dev\\Desktop\\shop\\.venv\\Scripts\\python.exe -m p…')).toHaveClass(
     'did-command',
   )
   expect(

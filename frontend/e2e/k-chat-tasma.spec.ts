@@ -10,7 +10,7 @@ const TASK =
   'Project: ./ is the project folder (the notes app; standard library only). Make the docs match the server and add a test.'
 const WRITTEN = 'tests/integration/server/routes/test_server_routes_with_a_rather_long_name_that_runs_on.py'
 // (JSON-quoted, as ledger._quoted sends it: each backslash doubled.)
-const RAN = 'C:\\\\Users\\\\Murat\\\\Desktop\\\\notes\\\\.venv\\\\Scripts\\\\python.exe -m unittest discover -s tests'
+const RAN = 'C:\\\\Users\\\\dev\\\\Desktop\\\\notes\\\\.venv\\\\Scripts\\\\python.exe -m unittest discover -s tests'
 const REPORTS = [
   [
     'dbg',
