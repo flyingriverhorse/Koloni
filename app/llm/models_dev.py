@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 
-from app.llm.providers import MAX_MODEL_NAME
+from app.llm.providers import MAX_MODEL_NAME, dashed
 
 URL = "https://models.dev/api.json"
 SHIPPED = Path(__file__).with_name("models_dev.json")
@@ -146,6 +146,7 @@ def clean(told: object, only: tuple[str, ...] | None = None) -> dict:
                 if isinstance(model, dict)
                 and name == name.strip()
                 and name.isprintable()
+                and not dashed(name)
                 and 0 < len(name) <= MAX_MODEL_NAME
             },
         }

@@ -296,6 +296,16 @@ MAX_MODELS = 30
 # The Models page's name of `only_listed`, as the messages that point to it say it.
 ONLY = "Never run a model that is not on this list"
 MAX_MODEL_NAME = 200
+# A model's name reaches a CLI as the value after --model: one that starts with "-" could be read
+# as an option of its own (not measured for any CLI; no real model is named so), so it is refused.
+DASHED = 'a model name cannot start with "-"'
+
+
+def dashed(name: object) -> bool:
+    """Whether a model name starts with "-" (after the spaces are stripped)."""
+    return isinstance(name, str) and name.strip().startswith("-")
+
+
 MAX_MODEL_NOTE = 120
 # How strong the user says a model is, weakest first. A model with no tier is in no
 # automatic choice: it is only ever named.
@@ -320,6 +330,16 @@ def _line(value: object, limit: int, what: str, even: bool = True) -> str | None
     return text or None
 
 
+def _listed_name(model: dict) -> str:
+    """The name of a row of a provider's list: one line, kept as typed, not starting with "-"."""
+    name = _line(model.get("name"), MAX_MODEL_NAME, "a model name", even=False)
+    if name is None:
+        raise ValueError("a model in the list needs a name")
+    if dashed(name):
+        raise ValueError(DASHED)
+    return name
+
+
 def check_guide(
     note: str | None, models: list[dict] | None, tiered: bool = False
 ) -> tuple[str | None, list[dict]]:
@@ -332,9 +352,7 @@ def check_guide(
     listed: list[dict] = []
     for model in models or []:
         # A name is kept as typed: it has to be the name the provider knows.
-        name = _line(model.get("name"), MAX_MODEL_NAME, "a model name", even=False)
-        if name is None:
-            raise ValueError("a model in the list needs a name")
+        name = _listed_name(model)
         if any(name == other["name"] for other in listed):
             raise ValueError(f"the model {name} is in the list twice")
         tier = model.get("tier")
@@ -433,6 +451,14 @@ def allowed(provider: Provider, model: str | None) -> None:
             f"{shown_name(provider.name)} can no longer be used: choose another model.",
         )
     model_or_default = model or provider.default_model
+    # Where every client is made (`Providers.client`): a name from before the rule (an old row)
+    # starts no CLI, whichever builder would have passed it after --model.
+    if dashed(model_or_default):
+        raise NotListed(
+            f"{DASHED}: change the model on the Models page, or pick another model.",
+            f'{shown_name(provider.name)} cannot run with a model whose name starts with "-": '
+            "choose another model.",
+        )
     if not is_on(provider, model_or_default):
         whole = provider.enabled is False
         what = (

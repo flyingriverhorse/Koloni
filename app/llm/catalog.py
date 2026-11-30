@@ -26,6 +26,7 @@ from app.llm.providers import (
     MAX_MODEL_NOTE,
     MAX_MODELS,
     SERVER_CLIS,
+    dashed,
 )
 
 _CATALOGUE = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
@@ -677,7 +678,11 @@ def fill(
     cannot chat."""
     copy = _copy(copy)
     said = set(listed)
-    known = {entry["name"]: entry for entry in models_for(kind, copy, provider)}
+    known = {
+        entry["name"]: entry
+        for entry in models_for(kind, copy, provider)
+        if not dashed(entry["name"])
+    }
     kept = []
     for row in saved:
         entry = known.get(row["name"], {})
@@ -712,6 +717,7 @@ def fill(
             and name not in known
             and name == name.strip()
             and name.isprintable()
+            and not dashed(name)
             and 0 < len(name) <= MAX_MODEL_NAME
         ):
             tier = _tier(_rules(kind), name, {}, [])[0]

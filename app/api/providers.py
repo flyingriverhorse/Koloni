@@ -31,6 +31,7 @@ from app.llm.providers import (
     CLAUDE_MODELS,
     CLI_COMMANDS,
     CLI_NAMES,
+    DASHED,
     HTTP_KINDS,
     KINDS,
     LIST_DOWN_SECONDS,
@@ -42,6 +43,7 @@ from app.llm.providers import (
     ask_own,
     check_guide,
     check_options,
+    dashed,
     find_provider,
     list_providers,
     looked_down,
@@ -119,6 +121,8 @@ def _model(value: str | None) -> str | None:
     name = _text(value)
     if name and not name.isprintable():
         raise HTTPException(422, "a model name cannot contain line breaks or control characters")
+    if dashed(name):
+        raise HTTPException(422, DASHED)
     return name
 
 

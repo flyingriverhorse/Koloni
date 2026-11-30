@@ -28,9 +28,11 @@ from app.db.models import (
 )
 from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
 from app.llm.providers import (
+    DASHED,
     TIERS,
     NotListed,
     allowed,
+    dashed,
     list_providers,
 )
 from app.memory import knows
@@ -118,6 +120,8 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
                 (one.provider_id, one.model_id.strip()) for one in body.models or []
             )
         ]
+        if any(dashed(one["model_id"]) for one in listed):
+            raise HTTPException(422, DASHED)
         providers = {
             pid: session.get(Provider, pid) for pid in {one["provider_id"] for one in listed}
         }

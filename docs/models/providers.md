@@ -88,7 +88,7 @@ The **Models** tab lists the models that agents and you can pick, at most 30. Ea
 Open a row for more, such as **Its note for agents** (what the model is for, up to 120 characters)
 and **Used in 30 days**. Each change saves at once.
 
-**Add a model** adds one by name. **Fill from the catalogue** proposes a list: your rows first, then
+**Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused everywhere a name is saved, and a catalogue or server list skips it). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their
 details; nothing changes until you press **Save these models**. At the top of
 the page, **Update catalogue** downloads a newer catalogue, and **Keep the catalogue fresh** lets
