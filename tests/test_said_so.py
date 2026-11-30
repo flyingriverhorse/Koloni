@@ -18,7 +18,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git_run
 from tests.test_judge_scenarios import begin, carded
@@ -543,9 +543,7 @@ def test_a_turn_the_user_did_not_start_from_the_page_quotes_no_earlier_message(
     client, _ = make_client([text("ok"), cmd("git push"), text("left it")])
     _, cid, first = begin(client, repo, "Push it.", check="ask")
     wait_run(client, cid, first)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers={"Origin": ""}
-    ).json()["run"]["id"]
+    run_id = not_the_users(client, cid, "go on")
     asked = carded(client, cid, run_id, wait_run)
     assert asked["command"] == "git push" and asked["judged"] is None
 

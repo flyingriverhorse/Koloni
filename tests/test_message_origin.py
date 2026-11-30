@@ -12,7 +12,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 
 NO_PAGE = [NO_ORIGIN, {"Origin": ""}]
 
@@ -69,6 +69,35 @@ def test_a_chat_at_ask_takes_a_message_from_no_page_as_before(
     assert sent.status_code == 201, sent.text
     run = wait_run(client, cid, sent.json()["run"]["id"])["runs"][0]
     assert (run["status"], run["by_user"]) == ("completed", False)  # (never taken for the user's)
+
+
+def test_the_tests_turn_that_is_not_the_users_is_the_one_a_message_from_no_page_made(
+    make_client, wait_run, project_dir
+):
+    # (`not_the_users` stands in for a message from no page in the tests of a chat above Ask:
+    # the same turn, made with no request.)
+    client, model = make_client([text("one"), text("two")])
+    cid = chat_at(client, project_dir, "ask")
+    posted = post(client, cid, "go on", NO_ORIGIN).json()["run"]["id"]
+    wait_run(client, cid, posted)
+    made = not_the_users(client, cid, "go on")
+    snap = wait_run(client, cid, made)
+    keys = ("status", "by_user", "unattended", "trigger_id", "task_id", "compare_id", "plan_turn")
+    a, b = ({key: run[key] for key in keys} for run in snap["runs"])
+    assert (
+        a
+        == b
+        == {**dict.fromkeys(keys, None), "status": "completed"}
+        | {
+            "by_user": False,
+            "unattended": False,
+            "plan_turn": False,
+        }
+    )
+    said = [(m["role"], m["content"], m["run_id"]) for m in snap["messages"] if m["role"] == "user"]
+    assert said == [("user", "go on", posted), ("user", "go on", made)]
+    assert snap["runs"][0]["topic_id"] == snap["runs"][1]["topic_id"]  # (the topic it goes on)
+    assert len(model.calls) == 2
 
 
 @pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
