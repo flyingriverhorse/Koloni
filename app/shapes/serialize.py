@@ -120,13 +120,16 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "timeout_seconds": command.timeout_seconds,
             # (Y2: none where an agent wrote its program, or a file it reads (N9) - it would not
             # cover it, and runs once; nor on Full auto's judge's card: a rule would not let it by
-            # the judge; nor on a "Use it?" card: Use it makes the line the user's, no chat rule)
+            # the judge; nor on a "Use it?" card: Use it makes the line the user's, no chat rule;
+            # nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a night's, an
+            # install's: asked at every level, no rule lets it by - but "no rule covers it"'s)
             "suggested_prefix": ""
             if command.keep_running
             or command.web_off
             or command.asked_reason in ("judge", USE_IT)
             or _why_asked(command).startswith(PLANTED_SAYS)
             or _why_asked(command) == CHECK_ON_CARD
+            or (bool(_why_asked(command)) and command.asked_reason != "rule")
             else suggest_prefix(command.command),
             "web_off": command.web_off,
             # The card's reason, a send-off's too (R118: `danger` alone left a push's empty), and

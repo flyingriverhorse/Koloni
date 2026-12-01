@@ -325,7 +325,9 @@ What is not framed:
   place above its copy, writes in or installs into the linked dependency folders, or stops programs
   by their name is asked at every level - inside a group too (`(cd web && npm ci)`, a script
   block); KOLONİ's worktrees are locked while their agents work
-  ([Working copies](../use/workspace.md#working-copies)).
+  ([Working copies](../use/workspace.md#working-copies)). In a copy that has the project's dependency
+  folders linked in, the project's own location can be worked out from the link: KOLONİ asks about
+  your project's path where a line writes it out, not where a line computes it.
 - **An agent's git on a branch** runs none of your repository's hooks (pre-commit, commit-msg, a
   `core.hooksPath` such as husky's), nor your fsmonitor, and signs nothing; a command that clears or
   sets git's own environment, finds your repository's own path (`git rev-parse --git-dir`), or

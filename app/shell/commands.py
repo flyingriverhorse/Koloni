@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import read_edges
+from app.shell import copy_venv, read_edges
 from app.shell.read_edges import (
     NET_PATH,
     SEARCH_DOES,
@@ -3352,18 +3352,18 @@ def _copy_reason(
     (`_names_elsewhere`: `own`, the copy's tree, None before it is made; `cwd`, where in it the
     command runs, None not known; `worktrees`, the project's). It stops programs by their name
     (`KILLS_BY_NAME`), in any part. Or `linked`: the copy has the project's dependency folders
-    linked in, and a delete there (or what empties such a folder to make it anew, `_REBUILDERS`,
-    or writes there, `_writes_links`) may go through a link into the project's own, in a shell
-    too (`cmd /c rd /s x`).
+    linked in - the project's venv Python by its full path is the copy's (`copy_venv`) - and a
+    delete there (or what empties such a folder to make it anew, `_REBUILDERS`, or writes there,
+    `_writes_links`) may go through a link into the project's own, in a shell too (`cmd /c rd`).
     shortcut: by the path as written, either slash, in any case on Windows; a short name
     (`PROJ~1`), a variable KOLONİ has no folder in (`_variable_folder`) or a script that names
     it is not seen - nor a delete in a script, or by a program `_through_links` does not list.
     shortcut: a line PowerShell is handed encoded (`-EncodedCommand`), a name spliced by
     backticks (`ki`ll`), and what code handed to `python -c` / `node -e` does are not read;
     `runs_another` asks of a shell or a wrapper where a night's rules hold."""
+    command = copy_venv.as_the_copys(command, project) if linked else command
     own = str(own) if own is not None else None
-    # (K-koloni-alan: the copy's own tree is taken out first too - it is in the project's
-    # `.koloni/` where that has no git, and a worktree always is: `copies.in_project`)
+    # (K-koloni-alan: its own tree out first - a worktree, or a copy with no git, is in the project)
     if any(
         _spellings(project).search(
             _spellings(str(runtime)).sub("", _spellings(own).sub("", line) if own else line)
@@ -4587,8 +4587,8 @@ Scope = tuple[list[str], list[str]] | None
 # compared as written (grep's `-T` is not `-t`); PowerShell's (`ps`) in any case, by the full name
 # or a listed alias only - an abbreviation is not read. Left out on purpose, so they ask: an option
 # whose value is a file read or a program run (`-f`, `--pre`, `--ignore-file`, `-O`), one that
-# follows links (`-L`, `-R`, `-FollowSymlink`), git's `--no-index`, and gci's `-Filter` (it matches
-# 8.3 short names: `env*` is `.env`'s ENV~1).
+# follows links (`-L`, `-R`, `-FollowSymlink`), git's `--no-index`. gci's `-Filter` narrows nothing
+# (8.3 names: `env*` is `.env`'s ENV~1) - its folders are searched whole; one not a name: no scope.
 _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
     "rg": (
         frozenset(
@@ -4928,7 +4928,7 @@ _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
                 "-ah",
             }
         ),
-        frozenset({"-path", "-literalpath", "-lp", "-include", "-exclude", "-depth"}),
+        frozenset({"-path", "-literalpath", "-lp", "-include", "-exclude", "-depth", "-filter"}),
         True,
     ),
 }
@@ -5090,7 +5090,8 @@ def _scope(  # noqa: C901
         return None
     if kind == "lister":
         paths = [value for name, value in values if name in ("-path", "-literalpath", "-lp")]
-        if len(plain) > 1:  # (its second plain word is a -Filter)
+        filters = " ".join(_unquoted(value) for name, value in values if name == "-filter")
+        if len(plain) > 1 or re.search(r"[\\/$`\[\](){}%@]|\.\.", filters):  # (2nd: a -Filter)
             return None
         paths += plain
         globs = [_unquoted(v) for name, v in values if name == "-include"]
@@ -5142,8 +5143,7 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
     base, lost = (root / cwd if root is not None else None), far_or_device(cwd)  # (a share)
     pieces = re.split(f"({_PARTS.pattern})", seen)
     raws = re.split(f"({_PARTS.pattern})", raw)
-    # (A `cd` anywhere but at the start of a part of the line - in a block, a loop - is not
-    # followed: then no scope is read.)
+    # (A `cd` not at a part's start - in a block, a loop - is not followed: then no scope is read.)
     lost = lost or any(
         _program(word.strip("{(")) in _CD for part in raws[::2] for word in _words(part.strip())[1:]
     )
@@ -5236,10 +5236,10 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
             # Get-Item to the listers if it is met.
             found.append(handed_list)
         if names or _lists_all(program, rest):
-            listed = True
-            lists = scope("lister") if program in _LISTERS else None
+            listed = True  # (a lister a pipe feeds may be handed its folder, `'..' | gci`: none)
+            lists = scope("lister") if program in _LISTERS and before != "|" else None
         elif program in _LISTERS:
-            lister, lists = True, scope("lister")
+            lister, lists = True, scope("lister") if before != "|" else None
         elif handed_names and (_sink(part) or program in _SHAPERS):
             # (a stage that only shapes the names - `gci | select -first 3 | gc` - hands them on)
             lister, lists = True, handed_list
