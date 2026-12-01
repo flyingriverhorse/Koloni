@@ -537,7 +537,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
     phase = {"item/started": "started", "item/completed": "completed"}.get(method)
     item = _dict(params.get("item"))
     if item.get("type") == "imageView" and phase == "completed":
-        # An image it looked at with its own tool ({"type":"imageView","path":…}),
+        # An image it looked at with its own tool (seen: {"type":"imageView","path":…}),
         # on record as a tool of its own (`AgentRunner._own_look`). shortcut: only its end is
         # read, and its id as any item's - neither was seen; read its start if one comes.
         return [
@@ -633,7 +633,7 @@ def _not_as_asked(
     if reviewer != "user":
         return f"its requests would go to {json.dumps(reviewer)}, not to KOLONİ"
     # shortcut: "readOnly" is the app-server's tag as its protocol names it, not seen from the
-    # real CLI; measure thread/start's answer with "read-only" (K-cli-surface) before relying on it.
+    # real CLI; measure thread/start's answer with "read-only" before relying on it.
     wanted, said = ("readOnly", "read-only") if read_only else ("workspaceWrite", "workspace-write")
     if sandbox.get("type") != wanted:
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {said}"
@@ -963,7 +963,7 @@ class CodexNativeClient(CliStepClient):
             # The user's own skills are not an agent of KOLONİ's to use - nor its plugins'
             # (a Debugger read a plugin's SKILL.md), as Claude Code's `--setting-sources` and
             # step by step (`DISABLED`). shortcut: `plugins` among Codex 0.164's feature names,
-            # not measured natively; measure it (K-cli-surface).
+            # not measured natively; measure it.
             *codex_skills_off(self._env),
             "-c",
             "features.plugins=false",
@@ -973,13 +973,13 @@ class CodexNativeClient(CliStepClient):
             "features.memories=false",
             # web_search switched off on the Tools page, its own search is too.
             # shortcut: the config key as Codex documents it, not measured with the real CLI;
-            # measure it (K-cli-surface) before relying on it.
+            # measure it before relying on it.
             *(("-c", "web_search='disabled'") if "search" in withheld else ()),
             # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no
             # card) with either of KOLONİ's web tools off.
             # shortcut: the `apps` feature key only seen among Codex 0.164's feature names (its
             # binary's strings), not in --help nor measured live; an unknown key could refuse
-            # to start or be ignored - measure it (K-cli-surface) before relying on it.
+            # to start or be ignored - measure it before relying on it.
             *(("-c", "features.apps=false") if {"search", "fetch"} & set(withheld) else ()),
             # Read-only for a role that may not run commands, no shell of its own at all:
             # its read-only sandbox keeps writes, not reads, and a command its own allow rules cover
@@ -1101,7 +1101,7 @@ class CodexNativeClient(CliStepClient):
             arguments = await asyncio.to_thread(
                 self._native_arguments, Path(root), bridge_config, withheld, linked, also
             )
-            # (Kept, in KOLONİ's own sign-in folder, where its next turn resumes it; Copilot's
+            # (Its session, kept in KOLONİ's sign-in folder for its next turn to resume; Copilot's
             # in a home of its own, `CopilotNativeClient._kept_turn`)
             if under and not conversing:
                 arguments.remove("--no-session-persistence")
@@ -1166,7 +1166,7 @@ class CodexNativeClient(CliStepClient):
                 # (made by `AgentRunner` before it looks at the folder) is there, and no look
                 # reads it. (A TEMP of the user's own for Codex comes after this: `_start`.)
                 # shortcut: that its commands are given these and its sandbox lets them write
-                # there is not measured live; measure it (K-cli-surface).
+                # there is not measured live; measure it.
                 env = {**env, "TMP": str(temp), "TEMP": str(temp), "TMPDIR": str(temp)}
             instructions = (
                 "\n\n".join(m["content"] for m in messages if m["role"] == "system") + skills_told
@@ -1869,7 +1869,7 @@ class CodexNativeClient(CliStepClient):
                         break  # (said as it ended, `_turn_outcome`)
                     # (Not a card: the user may take hours over it.)
                     # shortcut: nor the wait after the user's yes for the agent's place
-                    # (`AgentRunner._users_word`) - B-357's 26 minutes were a lock there, fixed;
+                    # (`AgentRunner._users_word`) - a 26-minute wait there was a lock, fixed;
                     # bound that wait too if one is seen to last again.
                     late, over, why = _overdue(
                         busy, asking, since, allowed, at, self.command_most, commands
@@ -3043,7 +3043,6 @@ class ClaudeNativeClient(CodexNativeClient):
             assert report_schema is not None  # (asked only where one was given)
             errors = None if handed is None else schema_errors(handed, report_schema)[:5]
             if errors and may_ask and not asked_again:
-                # (Its Stop hook ends that turn too: MAX_SENT_BACK counts across both turns.)
                 asked_again = True
                 with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                     await send(prompt_line(REPORT_AGAIN.format(errors="; ".join(errors))))
@@ -3877,7 +3876,7 @@ STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)
 # Seen live: its sandbox kept a uv-made venv's python.exe from starting the real one
 # (under AppData\Roaming\uv), and Copilot gave no exit code: the tests never ran. Blocked, as
 # a refused write is (`WRITE_REFUSED`), test runs too - here the failure is the test run's.
-# shortcut: this one message, measured once on Windows (REA, Copilot as Orchestrator); a
+# shortcut: this one message, measured once on Windows (Copilot as Orchestrator); a
 # command that only prints it is blocked too, and other sandboxes' words are not known.
 NO_PYTHON = re.compile(r"uv trampoline failed to spawn Python child process")
 NO_PYTHON_BLOCKED = (
@@ -4037,7 +4036,7 @@ SHELL_STATE = re.compile(
 # shortcut: 1.0.105's code is not read (measured only), nor its native shell schema (another
 # spelling of shellId is a key not here: not known) or JSON-RPC writer (a start out of order: a
 # card); bash on Linux and macOS not seen. Each Copilot update turns this off until its version is
-# read or measured. Add a version to SHELL_READ only once read or measured (K-cli-surface): the
+# read or measured. Add a version to SHELL_READ only once read or measured: the
 # one its own `status.get` answers when KOLONİ runs it natively - HEADLESS has --no-auto-update,
 # so copilot.exe runs its own built-in package, which may not be what a plain `copilot
 # --version` says - and the code read must be that version's.
@@ -4105,7 +4104,7 @@ HEADLESS = ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
 # web_fetch or web_search, sql, skill, its workflow tools or its agent tools; task only where
 # roles are given it as agents of its own (`OwnAgents.given`).
 # shortcut: the tools Copilot 1.0.91 reports (measured 24 Oct 2026; no write_powershell
-# then); check the list again after an update of Copilot's (K-cli-surface).
+# then); check the list again after an update of Copilot's.
 COPILOT_TOOLS = [
     "powershell",
     "read_powershell",
@@ -4706,7 +4705,7 @@ class CopilotNativeClient(CodexNativeClient):
                     # each command anew, `spawnChild`; kept for a version whose shell keeps it.)
                     heredocs.moved |= bool(SHELL_STATE.search(str(given.get("command") or "")))
                     code = _exit_code(said, data)
-                    # shortcut: REA saw toolTelemetry's sandboxApplied on 1.0.103; the MIT
+                    # shortcut: toolTelemetry's sandboxApplied was seen live on 1.0.103; the MIT
                     # SDK names a `sandboxed` - either counts, until one is seen live.
                     boxed = data.get("sandboxed") is True or _dict(data.get("toolTelemetry")).get(
                         "sandboxApplied"
@@ -5254,7 +5253,7 @@ class CopilotNativeClient(CodexNativeClient):
                     await asyncio.shield(asyncio.wait({reading}, timeout=2))
 
         # shortcut: from here on as Codex's `_converse`, line for line; merge the two into
-        # one loop when agy (89e) converses the same way.
+        # one loop when agy converses the same way.
         keeping = asyncio.ensure_future(keep())
         talking = asyncio.ensure_future(talk())
         try:
@@ -5325,7 +5324,7 @@ class CopilotNativeClient(CodexNativeClient):
         # Where it cannot (a Copilot older than 1.0.101 has no such method) it
         # runs all the same, and says so: the search card and the rule on secret files still hold.
         # shortcut: the answer's shape is the MIT SDK's (SandboxHostSupport), not
-        # seen here; REA saw denied_paths supported on 1.0.103.
+        # seen here; denied_paths was seen live as supported on 1.0.103.
         host, refused = await ask("sandbox.getHostSupport", {})
         able = host.get("capabilities")
         if (
@@ -5382,7 +5381,7 @@ class CopilotNativeClient(CodexNativeClient):
             # A model its account does not have is refused as its session is made
             # ('Request session.create failed with message: Model "gpt-5.4-nano" is not
             # available.', seen live): the model, not the start.
-            # shortcut: R166 saw this come ~4 min after the start; KOLONİ stops as session.create
+            # shortcut: this was seen live ~4 min after the start; KOLONİ stops as session.create
             # answers (no retry, `test_a_model_not_on_the_account_is_named_as_the_cause`), so the
             # wait is taken to be Copilot's own before it answers - not measured. Time
             # session.create's request against its answer live; if it is the CLI, a check of the

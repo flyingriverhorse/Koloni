@@ -42,7 +42,7 @@ _SENT = tuple(level for level in EFFORTS if level != "off")
 # The vendor's own sign-in status command, where its docs say there is one; it reads what
 # is stored on this machine and calls no model. Others: whether they are signed in is unknown.
 # shortcut: read from the docs and Codex's source, not measured against the real CLIs;
-# run each by hand once (kalan-isler) and drop one that turns out to reach a model.
+# run each by hand once and drop one that turns out to reach a model.
 STATUS = {"claude_cli": ["auth", "status"], "codex_cli": ["login", "status"]}
 STATUS_SECONDS = 10.0
 FACTS = ("efforts", "context_window", "max_output", "price", "tier", "deprecated")

@@ -197,7 +197,7 @@ WRAPPER = "koloni-hook.cmd"
 # The first version KOLONİ's tools were measured to reach over MCP (`cli_surface`).
 BRIDGE_FROM = (1, 4, 9)
 # How its hook and its stream may name a tool of KOLONİ's server: one of these, then the tool.
-# shortcut: neither is measured (R103 called one reading only, with no hook and no stream kept):
+# shortcut: neither is measured (a live run called one reading only, no hook, no stream kept):
 # the hook's name of an MCP call, and its stream's step, are guessed - Gemini CLI's
 # mcp__<server>__<tool> and its permission rule's <server>/<tool>. A name not among them is a
 # card in words, and a step on record twice; measure it on a native run.
@@ -219,7 +219,7 @@ KEYS = {
 NO_ANSWER = "KOLONİ: agy ended its turn without an answer, after it was refused {steps}."
 BY_AGY = "refused by agy"  # (its own words are not repeated: they hold the command line)
 # How long its bridge is waited for before it is given its task (as its hook is: `loaded`).
-# shortcut: that agy starts its MCP servers before it reads its prompt is R103's reading of
+# shortcut: that agy starts its MCP servers before it reads its prompt is a reading of
 # one headless run, not measured on a turn; if it starts them only once it has its task, every
 # run waits this long and runs the old way - measure it first.
 BRIDGE_SECONDS = 10.0
@@ -641,14 +641,14 @@ class AgyClient(CodexNativeClient):
         skills: dict[str, str] | None = None,
         skills_told: str = "",
         on_live: object = None,  # (agy has no door into its turn: never called)
-        # shortcut: 89g's roles as sub-agents of its own (`--agent`) are Claude Code's and
+        # shortcut: roles as sub-agents of its own (`--agent`) are Claude Code's and
         # Copilot's only; offer them to agy once measured.
         inside: dict[str, dict] | None = None,
         report_schema: dict | None = None,  # (never given to agy: `_hands_back`)
-        # shortcut: Stop on one of agy's own commands does not end its turn (B-357 was Codex's);
+        # shortcut: Stop on one of agy's own commands does not end its turn (Codex's: `on_end`);
         # end its bridge then too if one is seen to hang.
         on_end: object = None,
-        # shortcut (27): agy goes on in no session of its own - its resuming is not measured;
+        # shortcut: agy goes on in no session of its own - its resuming is not measured;
         # every turn is sent the whole conversation. Resume it once measured, as Claude Code.
         session: dict | None = None,
         level: str | None = None,
@@ -658,7 +658,7 @@ class AgyClient(CodexNativeClient):
         Started reading only (`reads`), no hook: its reading tools (web too) run unasked."""
         # shortcut: agy is not given `also` - no folder option of its is known (not tried against
         # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
-        # sandbox cannot write to the project (K-agy-bypass). Nor `skills` as its own (nor
+        # sandbox cannot write to the project. Nor `skills` as its own (nor
         # `skills_told`): they are in its instructions.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
@@ -794,7 +794,7 @@ class AgyClient(CodexNativeClient):
                 door.last_reply = time.monotonic()
 
         # Its key serves one connection. shortcut: agy was seen to start it once, at its
-        # start (R103, reading); one that starts it again (a reconnect, a sub-agent of its own)
+        # start (reading only); one that starts it again (a reconnect, a sub-agent of its own)
         # ends the run, said why (`SECOND_BRIDGE`) - measure it on a long native run.
         bridge = ToolServer(tools or [], counted)
         if door is not None:
@@ -840,7 +840,7 @@ class AgyClient(CodexNativeClient):
             config.mkdir(parents=True)
             if bridged.offered:
                 # shortcut: the shape is Antigravity's documented mcpServers (as Claude Code's
-                # mcp.json), not the file `agy mcp add` wrote in R103, which was not kept; a
+                # mcp.json), not the file `agy mcp add` wrote in a live run, which was not kept; a
                 # wrong one is a run the old way (`ready`) - measure it live.
                 (config / "mcp_config.json").write_text(
                     json.dumps(
@@ -1221,10 +1221,10 @@ class AgyClient(CodexNativeClient):
                     }
                 ]
                 if self.reads and not failed:
-                    # agy 1.4.x put a command it refused reading only down as done.
+                    # Seen live: agy 1.4.x put a command it refused reading only down as done.
                     # Refused if its output begins with the measured words (what a command prints
                     # can hold them later), or its result's denied actions list it; else it ran.
-                    # shortcut: R110's stream was not kept, so this shape is a guess; capture
+                    # shortcut: that run's stream was not kept, so this shape is a guess; capture
                     # one and keep it in tests/agy_streams.
                     denied = {**closed("denied"), "error": {"message": output or NAMED_DENIED}}
                     if (

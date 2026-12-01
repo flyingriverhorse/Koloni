@@ -57,7 +57,7 @@ STEP_SCHEMA = {
     },
 }
 
-# A Codex step sent its patch as a command, it was refused, and it gave up.
+# Seen live: a Codex step sent its patch as a command, it was refused, and it gave up.
 # Told only to one given a write tool (`build_step_prompt`).
 PATCH_NOTE = (
     "To change a file, use KOLONİ's write_file / edit_file tools. A patch command "
@@ -722,7 +722,7 @@ class CliStepClient:
             output_tokens,
             self._used(stdout),
             *self._cache(stdout),
-            # shortcut: read in the last ERRORS_KEPT of its stderr only (~90 bytes a line,
+            # shortcut: read in the last ERRORS_KEPT of its stderr only (4 Nov: ~90 bytes a line,
             # 27 at most in a step); look at each line as `complaints` reads it if a step is
             # seen to write more than that after its last refusal.
             own_tools_refused=bool(self.REFUSED and self.REFUSED in stderr),

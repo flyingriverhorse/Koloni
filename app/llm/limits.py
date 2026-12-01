@@ -950,7 +950,7 @@ def plan_used(session: Session, provider: Provider) -> str | None:
         if w["used_percent"] is not None
         # Only the whole account's: a model's own week (Claude Code's `seven_day_opus`, ...)
         # holds back that model, not every pick on the plan. Copilot's premium requests are
-        # the whole account's too (its step-down share was never reached).
+        # the whole account's too (else its step-down share was never reached).
         and (w["name"] is None or w["name"] in CLAUDE_MINUTES or w["name"] == PREMIUM)
         # One read longer ago than the window lasts (a day where that is not known) says
         # nothing of now, reset time or none: a step down does not go on for ever on it.
