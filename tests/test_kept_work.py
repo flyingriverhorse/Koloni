@@ -1,6 +1,6 @@
 """k-bakis-yeri B1: the whole kept work a Fix it turn's look reads (`merge.kept_work`) is built as
-Take in shows it: what Take in leaves out is not in it, and a secret file, one whose secret was
-given on a card, one holding a secret of the turn's, one not text are named - never read into
+Take in shows it: what Take in leaves out, and a file it refuses for a secret given on a card
+(its name may hold it), is not in it; a secret file and one not text are named - never read into
 the diff a model is sent. In a child process (a 16 KB file of bytes; no diff of it may hang
 this run)."""
 
@@ -70,7 +70,9 @@ def test_the_kept_work_a_look_reads_is_what_take_in_brings_and_no_secret(tmp_pat
     assert SECRET not in shown and GIVEN not in shown and "TOKEN=abc" not in shown, shown
     assert chr(0xFFFD) not in shown  # (the bytes file: named, not decoded into the diff)
     assert "out/gen.txt" not in found  # (what Take in leaves out: git ignores it)
-    for path in ("config.py", "notes.py", ".env", "blob.bin"):
+    # (...and what it refuses for a secret given on a card, now or in the copy's turn: not named)
+    assert "config.py" not in found and "notes.py" not in found, found
+    for path in (".env", "blob.bin"):
         assert found[path][3] == f"{path}: changed, not shown\n", found[path]
     added, removed, here, diff = found["calc.py"]
     assert (added, removed, here) == (2, 1, True) and "+y = 3" in diff, found["calc.py"]

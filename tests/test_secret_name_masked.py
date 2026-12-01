@@ -1,15 +1,16 @@
-"""The name of a file of a working copy that holds a secret given in the turn - a file or a folder
-named with the value - is not told to a model: the review's brief (`_diff_for_review`) says that
-file with the value masked (`raw.hide`, the turn's spellings), and the end check's look of kept
-work (`merge.kept_work`) leaves it out, as Take in refuses it. A file whose content holds the value
-stays named there, its content unread."""
+"""No path of a file Take in refuses for a secret given on a card - one whose content holds the
+value, or whose name (a file's or a folder's) does - is told to a model: the review's brief
+(`_diff_for_review`) says such a file in one fixed sentence, no path, and masks the rest with the
+turn's spellings (`raw.hide`); the end check's look of kept work (`merge.kept_work`) leaves it
+out, as Take in does. In the turn the value was given in, and in a later one (Fix it), where the
+value is gone and the copy knows only which paths held it (`Copy.secret_held`)."""
 
 import asyncio
 
 import pytest
 
 from app.agent import AgentRunner, merge
-from app.llm import raw
+from app.agent.spawn_mixin import SECRET_NOT_SHOWN
 from app.shell.commands import spellings_of
 from app.workspace import copies
 
@@ -19,6 +20,7 @@ SECRET = "made up&turn-value-5150"
 GIVEN = spellings_of([SECRET])  # as a turn's secrets are looked for (`given_spellings`)
 QUOTED = "made%20up%26turn-value-5150"
 NAMED = (f"{SECRET}.txt", f"dir-{SECRET}/f.txt", f"url-{QUOTED}.txt")
+REFUSED = (*NAMED, "holds.txt")
 
 
 @pytest.fixture
@@ -40,20 +42,46 @@ def copy(tmp_path):
     return made
 
 
-def test_the_reviews_diff_says_no_name_that_holds_the_secret(copy):
-    assert QUOTED in GIVEN and SECRET in GIVEN
+@pytest.fixture
+def later(copy, tmp_path):
+    """The copy as a later turn has it: kept at its turn's end, with the paths that held the value
+    written down (as `AgentRunner` keeps one), loaded again - its turn's values gone."""
+    copy.secret_held = tuple(path for path, *_ in copy.changes() if merge._secret_in(copy, path))
+    copy.save()
+    loaded = copies.load(copy.project, tmp_path / "rt", "probe")
+    assert sorted(loaded.secret_held) == sorted(REFUSED) and not loaded.secrets()
+    return loaded
+
+
+def reviewed(copy) -> str:
     said = asyncio.run(AgentRunner._diff_for_review(copy))
     assert not [one for one in GIVEN if one in said], said
-    # (each file is still said to have changed: the named ones with the value hidden)
-    assert said.count("no diff shown") == len(NAMED) + 1, said
-    assert f"{raw.HIDDEN}.txt: new, no diff shown" in said, said
-    assert "holds.txt: new, no diff shown" in said and "+two" in said, said
+    assert not [path for path in REFUSED if path in said], said
+    # (each refused file is still said to have changed, in one sentence; the plain one's diff)
+    assert said.count(SECRET_NOT_SHOWN) == len(REFUSED) and "+two" in said, said
+    return said
 
 
-def test_kept_work_leaves_out_a_file_whose_name_holds_the_secret(copy):
+def kept(copy) -> dict[str, str]:
     found = {one.path: shown for one, shown in merge.kept_work(copy, "lead")}
-    assert not [path for path in found if any(one in path for one in GIVEN)], found
-    assert not [shown for shown in found.values() if any(one in shown for one in GIVEN)], found
-    # (one whose content holds it is named, unread; the rest is there with its diff)
-    assert found["holds.txt"] == "holds.txt: changed, not shown\n", found
+    assert not [path for path in REFUSED if path in found], found
+    assert not [one for one in GIVEN if one in "".join([*found, *found.values()])], found
     assert "+two" in found["plain.txt"], found
+    return found
+
+
+def test_the_reviews_diff_names_no_file_refused_for_the_secret(copy):
+    assert QUOTED in GIVEN and SECRET in GIVEN
+    reviewed(copy)
+
+
+def test_kept_work_leaves_out_every_file_refused_for_the_secret(copy):
+    kept(copy)
+
+
+def test_in_a_later_turn_the_review_names_none_of_them(later):
+    reviewed(later)
+
+
+def test_in_a_later_turn_kept_work_leaves_them_out(later):
+    kept(later)

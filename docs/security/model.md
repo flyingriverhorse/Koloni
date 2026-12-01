@@ -285,10 +285,10 @@ secret to its commands?** card. You type the value in a hidden field.
   own: a key file's `-----BEGIN PRIVATE KEY-----` line, or a JSON key's `"type": "service_account",`,
   makes Take in refuse any other file of the copy that holds that same line. A refused file stays in
   the copy and has no **Take in anyway**: make the file in your project yourself, or ask the agent to
-  read the key from its variable rather than write it into a file. While the turn runs, the name of
-  a file that holds the value is not told to a model either: a review step's brief says that file
-  with the value as `***`, and the end check's look leaves it out, as Take in does (under **Fix it**,
-  a later turn, a file named with the value is still named).
+  read the key from its variable rather than write it into a file. Nor is a refused file's path told
+  to a model, in that turn or a later one (**Fix it**) - its name may hold the value: a review step's
+  brief says "a file that holds a secret: not shown" in its place, and the end check's look leaves
+  it out, as Take in does.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and
   no pull request is opened, at any level, even on your click: take it off the branch, or **Discard**,
   which deletes the branch. If the agent stopped first, or nobody watched the turn, the branch is

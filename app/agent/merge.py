@@ -527,21 +527,19 @@ def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]
     """A kept copy's work as Take in would bring it - each file it changes against
     the project, as its card shows it (`_merge_file`) - for the end check of the turn that goes on
     in it (Fix it on a "Not taken in" row): its change, where the tests run, and its diff. What
-    Take in leaves out or refuses (`left_out`, a link out, a name holding a secret of the turn's -
-    never told to a model) is not in it; a secret file, one whose secret was given on a card
-    (`Copy.secret_held`), one holding a secret of the turn's (`_secret_in`), one not text or over
-    MAX_WRITE_BYTES is named, its content never read into the diff - a look's brief goes to a
-    model. Blocking: it reads the copy and the project."""
+    Take in leaves out or refuses is not in it - `left_out`, a link out, and a file refused for a
+    secret given on a card (`Copy.secret_held`, of an earlier turn too; `_secret_in`, the turn's),
+    whose very name may hold it: a look's brief goes to a model. A secret file of the project's
+    own, one not text or over MAX_WRITE_BYTES is named, its content never read into the diff.
+    Blocking: it reads the copy and the project."""
     found = []
     for path, kind, state in copy.changes():
-        if state in ("left_out", "refused") or any(one and one in path for one in copy.secrets()):
+        if state in ("left_out", "refused") or path in copy.secret_held or _secret_in(copy, path):
             continue
         card = (
             None
-            if path in copy.secret_held
-            or secret_in_project(path)
+            if secret_in_project(path)
             or not all(_fits(place) for place in (copy.here(path), copy.there(path)))
-            or _secret_in(copy, path)
             else _merge_file(copy, path)
         )
         diff = card["diff"] if card is not None and card["state"] != "refused" else None
