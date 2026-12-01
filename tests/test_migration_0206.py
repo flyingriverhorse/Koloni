@@ -1,4 +1,4 @@
-"""Migration 0207: `messages.record` and `channel_messages.record`, KOLONİ's record of what a
+"""Migration 0206: `messages.record` and `channel_messages.record`, KOLONİ's record of what a
 sub-agent did kept apart from a report's text, and `messages.by_koloni`, a message KOLONİ wrote in
 an agent's name - a message from before has neither; going back drops the columns and keeps the
 messages."""
@@ -27,7 +27,7 @@ def test_the_columns_are_added_empty_and_going_back_drops_them(tmp_path):
             "created_at) VALUES ('h1', 'r', 'a2', 'a1', 'report', ?, ?)",
             (f"Done.\n\n{line}", at),
         )
-    command.upgrade(cfg, "0207")
+    command.upgrade(cfg, "0206")
     with sqlite3.connect(db) as conn:  # (old rows: none, whatever their text says)
         assert conn.execute("SELECT id, record, by_koloni FROM messages").fetchall() == [
             ("m1", None, None)
