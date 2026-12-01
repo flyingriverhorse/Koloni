@@ -9,6 +9,7 @@ import pytest
 
 import app.workspace.copies
 from app.config import load_settings
+from app.main import serve as real_serve  # (before `no_real_server` replaces it)
 from tests.test_copy_later_scenarios import again, interrupted
 
 
@@ -226,6 +227,31 @@ def test_the_exit_signal_sets_closing_and_still_stops_the_server(settings_env):
     assert isinstance(server, uvicorn.Server)
     server.handle_exit(signal.SIGINT, None)
     assert app.state.closing.is_set() and server.should_exit
+
+
+class _Raising:
+    """A server whose `run` raises `error`, as uvicorn's does with the Ctrl+C it caught."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def run(self):
+        raise self.error
+
+
+def test_serve_ends_quietly_on_the_ctrl_c_the_server_raises_again(monkeypatch):
+    import app.main
+
+    monkeypatch.setattr(app.main, "closing_server", lambda _config: _Raising(KeyboardInterrupt()))
+    assert real_serve(object(), log_config=None) is None
+
+
+def test_serve_still_raises_any_other_error_of_the_server(monkeypatch):
+    import app.main
+
+    monkeypatch.setattr(app.main, "closing_server", lambda _config: _Raising(RuntimeError("bind")))
+    with pytest.raises(RuntimeError, match="bind"):
+        real_serve(object(), log_config=None)
 
 
 def test_the_pages_open_stream_ends_when_koloni_closes(make_client, project_dir):

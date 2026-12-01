@@ -785,10 +785,14 @@ def bind_allowed(host: str, environ: Mapping[str, str] = os.environ) -> bool:
 
 def serve(app: FastAPI, **options) -> None:
     """Run `app` with uvicorn (`options` are its `Config`'s), until the server exits.
-    The server is one whose exit signal also ends the page's open streams (`closing_server`)."""
+    The server is one whose exit signal also ends the page's open streams (`closing_server`).
+    After its shutdown the server raises that signal again, and a Ctrl+C (SIGINT) comes out as
+    `KeyboardInterrupt`: it ends here quietly, as uvicorn's own `run` ends it."""
     import uvicorn
 
-    closing_server(uvicorn.Config(app, **options)).run()
+    server = closing_server(uvicorn.Config(app, **options))
+    with contextlib.suppress(KeyboardInterrupt):
+        server.run()
 
 
 def closing_server(config):
