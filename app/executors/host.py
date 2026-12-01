@@ -79,7 +79,7 @@ _PS_EPILOGUE = (
 def _pwsh_found() -> tuple[str, ...]:
     """Every pwsh in sight, once per process: an install under Program Files first, then
     each on PATH - `which` gives only the first, and the Store alias may stand before an
-    install (or this process may have started before it was installed). None off Windows."""
+    install (or this process may have started before it was installed). Empty off Windows."""
     if sys.platform != "win32":
         return ()
     installed = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "PowerShell"
@@ -220,10 +220,10 @@ class ProcessCommand:
 
 def no_cwd_search(env: dict[str, str]) -> dict[str, str]:
     """`env` where cmd.exe finds a bare program name (an npm `.cmd` shim's `node`) on PATH
-    alone, never first in the folder it runs in - where an agent may have written a `node.cmd`
-    (as `app/git` has it) - over any spelling of it the user's own holds (Windows' names
-    ignore case: two would both go to the process). And no `CDPATH`: `cd src` is the
-    folder's own `src`, never one a CDPATH names."""
+    alone, never first in the folder it runs in - where an agent may have written a `node.cmd` -
+    over any spelling of it the user's own holds (Windows' names ignore case: two would both go
+    to the process); the git `app.git` starts is given the same variable. And no `CDPATH`:
+    `cd src` is the folder's own `src`, never one a CDPATH names."""
     return {
         **{
             k: v
@@ -277,8 +277,9 @@ class HostExecutor:
         copy's code is first on PYTHONPATH - not where `env` has `NO_COPY_PATH` - and git never
         answers with a repository the copies folder is in, nor runs a hook of the one it finds.
         `links` is for the Docker executor; it is not used here. Off Windows the command has a
-        process group of its own; on Windows it is started suspended and runs only once it is
-        in its job."""
+        process group of its own. On Windows it is started suspended and let run once it is put
+        in a job (`_job_for`); where Windows refuses a job it runs without one, and `kill` then
+        reaches its children only while the shell lives."""
         if not cwd.is_dir():
             raise StartError(f"{cwd} is not a folder")
         copy_first = NO_COPY_PATH not in (env or {})

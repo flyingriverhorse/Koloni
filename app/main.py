@@ -284,8 +284,8 @@ class OpenOut(BaseModel):
 @opening.post("/open", response_model=OpenOut, dependencies=[Depends(require_own_origin)])
 async def open_page(body: OpenIn, request: Request):
     """The page key, for the code the opened browser's address carries (`open_code`): once,
-    in time, from the app's own page. Anything else is told as a request without the key is
-    (401)."""
+    in time, from the app's own page. A request from another origin is refused (403); a wrong,
+    used or expired code is told as a request without the key is (401)."""
     state = request.app.state
     code, until = getattr(state, "open_code", None) or ("", 0.0)
     # (As bytes: a str holding other than ASCII cannot be compared in constant time.)
@@ -341,7 +341,7 @@ def known_secrets(factory, settings: Settings) -> list[str | None]:
 
 def loose_values(factory) -> list[str]:
     """What KOLONİ keeps that is masked where text is shown, but no secret a branch's look stops
-    on, nor one a kept reason is masked of (`raw.known`). These are an MCP server's value that
+    on, nor one a kept reason is masked of (`raw.known`). They are each MCP server's value that
     neither a secret's name nor a secret's shape holds (`secret_set.values`: `NODE_ENV=production`,
     `HOME`, a credentials file's path - not `GH=ghp_…`) - and a saved value that reads as a word
     (`raw.WORDISH`: a provider's key or `OPENAI_API_KEY` of `not-needed`)."""
@@ -629,7 +629,7 @@ def _serve_guide(app: FastAPI, site: Path) -> None:
     """The user guide `zensical build` made, at /guide/, without the page key: like the page, it
     is public, read-only and no API. Looked for at each request, so a build needs no restart;
     where there is none, a 404 page says how to build it. A path with a backslash or a colon is
-    refused as text (404) before the file system is touched, and every answer carries
+    refused as text (404) before the file system is touched, and every answer under /guide/ carries
     `GUIDE_HEADERS`."""
     files = StaticFiles(directory=site, html=True, check_dir=False)
     online = None
@@ -745,10 +745,10 @@ LOG_FILES = 5
 
 def log_config(runtime_root: Path) -> dict:
     """uvicorn's logging configuration, with a file that rotates by size added to it.
-    The file is `runtime/logs/koloni.log` (in `runtime_root`; the folder is made if need be), at
-    most `LOG_BYTES` bytes for each of `LOG_FILES` files; it is under the server's loggers
-    (which reach no other) and every other's. Everything but KOLONİ's own `app` loggers is at
-    WARNING; `app` is at INFO.
+    The file is `runtime/logs/koloni.log` (in `runtime_root`; the folder is made if need be): at
+    most `LOG_BYTES` bytes, with `LOG_FILES` older ones kept beside it. It is under the server's
+    loggers (which reach no other) and every other's. uvicorn's loggers stay at INFO and
+    KOLONİ's own `app` loggers are at INFO; every other logger is at the root's WARNING.
     Its keys are hidden as in the window: the filters sit on the loggers, before any handler."""
     import uvicorn.config
 
@@ -814,13 +814,13 @@ def closing_server(config):
 
 def run() -> None:
     """Start the server: the entry point.
-    It refuses to start (exits with a message) where `KOLONI_HOST` is not this machine and the
-    app does not run in its image (`bind_allowed`): KOLONİ serves the user's keys and files with
-    no TLS. Otherwise it closes /proc to the app's children (`not_dumpable`, first: before any
-    child is started), loads the settings, sets the logging up, builds the app, makes the day's
+    It first closes /proc to the app's children (`not_dumpable`: before any child is started)
+    and loads the settings. It refuses to start (exits with a message) where `KOLONI_HOST` is not
+    this machine and the app does not run in its image (`bind_allowed`): KOLONİ serves the user's
+    keys and files with no TLS. Otherwise it sets the logging up, builds the app, makes the day's
     copy of the database (only a start that serves does), prints the link that opens the page
-    with its key (and opens the page, where the start is from a terminal) and serves until the
-    exit signal. Open streams end on it; a connection that does not end is given 5 s."""
+    with its key (and opens the page, where `opens_browser` says so) and serves until the exit
+    signal. Open streams end on it; a connection that does not end is given 5 s."""
     not_dumpable()  # (first: before any child is started)
     settings = load_settings()
     if not bind_allowed(settings.host):

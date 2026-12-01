@@ -4,7 +4,8 @@ live file), the stores of the runtime folder KOLONİ keeps for the user, and a m
 What it holds of the user's secrets is left out unless asked for - in the copy only.
 Restore: a .zip is checked and staged in the runtime folder; it replaces the live data at
 the next start, before anything opens the database (`apply_staged`), the live data moved
-to a dated folder first. Never while turns run; never by an agent (no tool does either).
+to a dated folder first. A restore is never staged while a turn runs (`app.api.backup.restore`
+refuses it), and no agent's tool makes an export or a restore.
 Not in it: the projects (the user's own folders - their `.koloni/` knowledge too), working
 copies, the CLIs' homes, logs, previews, and the database's own migration backups."""
 
@@ -326,7 +327,9 @@ def _unpack(archive: zipfile.ZipFile, info: zipfile.ZipInfo, into: Path) -> None
 
 
 def _unpacked(upload: Path, into: Path) -> dict:
-    """Unpack the .zip `upload` into `into`; its manifest back, Refused where it is unreadable."""
+    """Unpack the .zip `upload` into `into`; its manifest back. Refused where the .zip or its
+    manifest cannot be read, where the manifest is not one KOLONİ writes, and as `_members` and
+    `_unpack` say."""
     try:
         with zipfile.ZipFile(upload) as archive:
             for info in _members(archive):

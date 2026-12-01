@@ -216,8 +216,9 @@ class DockerExecutor:
     location = "docker"
 
     def __init__(self, root: Path, image: str, network: bool, empty: Path | None = None):
-        """`empty`: where the empty file and folder put over its secrets are; None: the
-        app lets commands see them (`AppSettings.hide_secrets`)."""
+        """`empty`: where the empty file and folder put over its secrets are; None where the
+        app's Hide secret files from commands (`AppSettings.hide_secrets`) is off: commands see
+        them."""
         self._root, self._image, self._network, self._empty = root, image, network, empty
 
     async def start(
@@ -233,7 +234,8 @@ class DockerExecutor:
         """Start the command in a container; the running `DockerCommand` back.
         Nothing here falls back to the host: if Docker cannot run it, nothing runs, and
         StartError says why - Docker is not available, the image is not on this machine (the
-        message names `docker pull`), or `docker run` could not be started. The container gets
+        message names `docker pull`), `cwd` is not in the folder the container gets, or
+        `docker run` could not be started. The container gets
         `copy` in place of the project folder where there is one, with `links` mounted from where
         they really are. Where `empty` is set, each secret file and folder of that folder is
         covered by an empty one, read-only. The variables of `secrets` reach `docker` in its

@@ -1,10 +1,5 @@
-"""The `app` package; importing it makes macOS temp folders be made by their real path.
-macOS's temp folder (/var/folders/...) is a link into /private/var: a CLI started in a folder of
-KOLONİ's there reports its cwd by the real path, so `tempfile.tempdir` is set to the real path and
-every temp folder is made by it (`CLI_TEMP` finds it in what the CLI says). Not done on Windows:
-there realpath would turn a short name (RUNNER~1) long, and a child's cwd is as it was given.
-shortcut: macOS only - a Linux TMPDIR that is a link is met as before; widen it to all but
-Windows if one is seen."""
+"""The `app` package; importing it on macOS sets `tempfile.tempdir` to the temp folder's real
+path (the comment below says why)."""
 
 import os
 import sys
