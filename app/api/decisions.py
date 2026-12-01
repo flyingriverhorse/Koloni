@@ -47,7 +47,7 @@ def read(
     return decisions.of(session, project_id, since, until, unseen)
 
 
-# --- Task 10 (0.1.11): the user's OK and Change on a decision the Orchestrator noted ----------
+# --- the user's OK and Change on a decision the Orchestrator noted ----------
 
 noted_router = APIRouter(
     prefix="/api/decisions",

@@ -452,7 +452,7 @@ def start_learning(
                 write_in=write_in,
                 tree=tree,
             )
-            # K-bilgi 7: a click's learning asks its guide what it does not know yet. (Its guide
+            # A click's learning asks its guide what it does not know yet. (Its guide
             # stands whatever comes of that: nothing of it fails the learning, and `unknown` is
             # written only by a measure that ran to its end.)
             try:
@@ -531,7 +531,7 @@ async def try_it(
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     known = knows.knowledge_of(row)
-    if knowledge.is_code(known):  # (K-bilgi 8: answered from the scan itself - no model)
+    if knowledge.is_code(known):  # (answered from the scan itself - no model)
         if await asyncio.to_thread(code_map.graph, project.root_path) is None:
             raise HTTPException(409, "its code is not scanned in this project yet: Scan first")
         found = await asyncio.to_thread(code_map.lookup, project.root_path, body.question)

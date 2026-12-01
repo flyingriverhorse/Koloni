@@ -242,7 +242,7 @@ async def do_in_chat(
     if body.conversation_id is None:
         first = queued[0]
         story = stories.story_of(session, first.story_id, project.id)
-        # (Named by it whole, as a To-do chat was: K-backlog-sohbet.)
+        # (Named by it whole, as a To-do chat was.)
         chat.title = topics.one_line(story.title if story else first.title) or chat.title
     session.commit()
     request.app.state.bus.emit(chat.id, None, "conversation.updated", conversation_out(chat))

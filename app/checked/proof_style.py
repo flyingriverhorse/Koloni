@@ -34,7 +34,7 @@ STYLE_SECONDS = 120  # the kind's, every command of it
 MOST_SAID = 160  # characters of one problem
 MOST_FAILED = 20  # problems a tool fails the turn with, then counted
 MOST_CONFIG = 256 * 1024  # of a pyproject.toml or setup.cfg read
-# A line of a tool's output is read this far (B2: a regex over a long run of spaces held the GIL).
+# A line of a tool's output is read this far (else a regex over a long run of spaces held the GIL).
 MOST_LINE = 2048
 # A path put in a command line as it is - no quoting needed in PowerShell or sh; another is said.
 _PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./@+-]*")
@@ -419,7 +419,7 @@ def planted(work: Path, project: Path, run: Run, written: Iterable[str]) -> str 
 
 # The folders a tool's program is installed in: an agent's write under one is a program planted.
 INSTALLS = ("node_modules", ".venv", "site-packages")
-# W1: the names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
+# The names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
 # in the folder it runs in first (`host.no_cwd_search` stops that where KOLONİ starts it) -, and
 # the endings Windows runs a file by (PATHEXT's, and none).
 _BARE = ("node", "python", "python3", "pythonw", "py")
@@ -472,7 +472,7 @@ def planted_in(work: Path, places: Iterable[str], anywhere: Iterable[str], rel: 
     return None if at is None else PurePosixPath(*parts[: at + 1]).as_posix()
 
 
-# W6: what a Python imports from a folder on its path before any installed module - and the two
+# What a Python imports from a folder on its path before any installed module - and the two
 # its `site` imports before anything it runs (`sitecustomize`: measured through PYTHONPATH, under
 # `-P` too).
 MODULE_ENDINGS = (".py", ".pyc", ".pyd", ".so")
@@ -563,14 +563,14 @@ def _runs(words: list[str], tool: str) -> bool:
 # --- what a tool said ----------------------------------------------------------------------------
 
 # ruff (concise) and mypy: `path:line:col: said`, `path:line: said`; tsc: `path(line,col): said`;
-# eslint (stylish): the file on a line of its own, each problem under it, indented. (B2: no lazy
+# eslint (stylish): the file on a line of its own, each problem under it, indented. (No lazy
 # part before an optional one - mypy's `[code]` is read off the end by `_mypy`; each line is cut
 # at MOST_LINE first.)
 _COLON = re.compile(r"^(?P<path>[^\n]+?):(?P<line>\d+):(?:\d+:)?\s+(?P<said>\S.*)$")
 _TSC = re.compile(r"^(?P<path>[^\n(]+?)\((?P<line>\d+),\d+\):\s+(?P<said>\S.*)$")
 _ESLINT = re.compile(r"^\s+(?P<line>\d+):\d+\s+(?P<said>\S.*)$")
 _RUFF = re.compile(r"^(?P<code>[A-Z]+\d+)\s+(?:\[\*\]\s+)?(?P<message>.+)$")
-# (W3: a file it cannot parse - `invalid-syntax:` now, `SyntaxError:` before ruff 0.6)
+# (a file it cannot parse - `invalid-syntax:` now, `SyntaxError:` before ruff 0.6)
 _RUFF_SYNTAX = re.compile(r"^(?:invalid-syntax|SyntaxError):\s*(?P<message>\S.*)$")
 _MYPY = re.compile(r"^error:\s+(?P<message>\S.*)$")
 _MYPY_CODE = re.compile(r"[\w-]+")
@@ -746,7 +746,7 @@ def rows_of(
     return rows or [row(STYLE, "passed", CLEAN.format(tool=run.tool, n=len(run.files)))]
 
 
-# W5: a tool's settings files - one the turn changed where the run is or above it (or above a
+# A tool's settings files - one the turn changed where the run is or above it (or above a
 # file it checks) changes what it checks: said beside what it found. In a file other tools
 # share, its own part: pyproject's [tool.ruff] and [tool.ruff.*] tables, setup.cfg's [mypy].
 # shortcut: by its tables' lines - a dotted key outside them (`tool.ruff.x = 1` under [tool])

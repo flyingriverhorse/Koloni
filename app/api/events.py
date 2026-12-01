@@ -117,7 +117,7 @@ async def stream_events(
                 yield frame(None, "message.sync", {"message_id": message_id, "content": content})
             for command_id, output in outputs.items():
                 yield frame(None, "command.sync", {"command_id": command_id, "output": output})
-            for one in shown:  # (89j: what agents' CLIs last said of their context and plan)
+            for one in shown:  # (what agents' CLIs last said of their context and plan)
                 yield frame(None, "agent.live", one)
             if once:
                 return

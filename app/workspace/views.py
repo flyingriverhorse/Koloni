@@ -43,19 +43,19 @@ KINDS = {
     ".gif": "image",
     ".webp": "image",
     ".pdf": "pdf",
-    # K-belge-ciktilari: an agent's outputs, listed and checked (`proof_kinds`); not previewed.
+    # An agent's outputs, listed and checked (`proof_kinds`); not previewed.
     ".docx": "docx",
     ".xlsx": "xlsx",
     ".pptx": "pptx",
 }
-# R161: the kinds that read as something an agent made, as the canvas's output card counts them
+# The kinds that read as something an agent made, as the canvas's output card counts them
 # (`frontend/src/canvas/outputs.ts`): not a note (.md), written all the time.
 MADE = frozenset({"html", "svg", "image", "pdf", "docx", "xlsx", "pptx", "drawio"})
-# R161: the most of them found after one command, and kept for one agent (`_record_made`); and
+# The most of them found after one command, and kept for one agent (`_record_made`); and
 # the most entries a look after a command walks (as many as a copy holds: `copies.MAX_FILES`).
 MOST_MADE = 200
 MOST_WALKED = 20_000
-# K-drawio: a draw.io diagram, drawn in a frame of the vendored viewer (`diagram`); by the
+# A draw.io diagram, drawn in a frame of the vendored viewer (`diagram`); by the
 # end of its name, one of them two suffixes long.
 DIAGRAMS = (".drawio.xml", ".drawio", ".dio")
 # What a file is served as - said here, not guessed: Windows' registry can name .js and .css
@@ -110,7 +110,7 @@ HEADERS = {
     # Wherever it goes, it does not say where it was.
     "Referrer-Policy": "no-referrer",
 }
-# K-drawio: the draw.io viewer's own page (`frontend/public/drawio/`), framed by the app. Sandboxed
+# The draw.io viewer's own page (`frontend/public/drawio/`), framed by the app. Sandboxed
 # as a view is, but stricter: its scripts are its own files alone - no inline script, no eval -
 # and it reaches nothing; what a diagram names elsewhere (a picture, a font) is not loaded.
 VIEWER_HEADERS = {
@@ -131,14 +131,14 @@ VIEWER_HEADERS = {
         ]
     ),
 }
-# K-belge-ciktilari: a pdf, drawn by the browser's own viewer - which a sandbox keeps out (Chrome
+# A pdf, drawn by the browser's own viewer - which a sandbox keeps out (Chrome
 # draws no pdf in a sandboxed frame), as `default-src` / `object-src` may its embed. Its type,
 # `application/pdf` with nosniff, is only ever the viewer's; the Workspace loads one only on the
 # user's click. No script, form or base of the page's own.
 # shortcut: the frame is KOLONİ's own origin, where the page key is - a flaw in the browser's pdf
 # viewer (PDFium, pdf.js) would run there. Upgrade: serve pdfs from a loopback origin of their own,
 # or draw them with pdf.js in a frame of no origin. And the policy is not seen in a real browser
-# here (headless has no pdf viewer): REA's live check decides whether Chrome still draws under it.
+# here (headless has no pdf viewer): a live check decides whether Chrome still draws under it.
 PDF_HEADERS = {
     **{name: value for name, value in HEADERS.items() if name != "Content-Security-Policy"},
     "Content-Security-Policy": "script-src 'none'; form-action 'none'; base-uri 'none'; "
@@ -146,7 +146,7 @@ PDF_HEADERS = {
 }
 
 
-# K-belge-ciktilari: the documents no frame loads: on a keyless door, served only with the page's
+# The documents no frame loads: on a keyless door, served only with the page's
 # key (`api.deps.keyed_if_read_by_the_app`).
 KEYED = frozenset(TYPES[end] for end in (".docx", ".xlsx", ".pptx"))
 # (A document's or a pdf's answer is the app's own page's to read, no other site's.)
@@ -439,7 +439,7 @@ def serve(
     ):
         row = session.get_one(FileChange, change.id)
         if row.after_from:
-            # An attached file saved into the project (85b): its text is a line saying what it is,
+            # An attached file saved into the project: its text is a line saying what it is,
             # its bytes KOLONİ's own copy - found again by its id in KOLONİ's store, never where
             # the record says (a record restored from elsewhere could name any file).
             kept = attachments.path_of(runtime_root, cid, PurePath(row.after_from).name)

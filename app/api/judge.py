@@ -28,7 +28,7 @@ class JudgeModel(BaseModel):
     model_id: str
     # Whether it is a CLI: its one-shot start makes each judged command wait for it.
     cli: bool
-    # §8: whether it runs as its measurement of Check what I said first passed (`judge.measured`) -
+    # Whether it runs as its measurement of Check what I said first passed (`judge.measured`) -
     # the judge's box for the user's words works on it; never for `now` asked in the chosen one's
     # place (the gate's `fallback`).
     measured: bool
@@ -116,7 +116,7 @@ def put_judge(body: JudgeIn, request: Request, session: Session = Depends(get_se
     return _judge(session, request)
 
 
-# --- ask_advisor (0.1.11): the Advisor model, beside the Judge model ---------------------------
+# --- ask_advisor: the Advisor model, beside the Judge model ---------------------------
 
 advisor_router = APIRouter(
     prefix="/api/advisor", tags=["judge"], dependencies=[Depends(require_origin)]

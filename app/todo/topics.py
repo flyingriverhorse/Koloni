@@ -94,7 +94,7 @@ def title_from(text: str, limit: int = MAX_CONVERSATION_TITLE) -> str:
         return line
     room = line[:limit]
     head = room.rsplit(" ", 1)[0].rstrip(OPENERS) if " " in room else ""
-    # Nor on a word that opens a quote or a bracket it does not close (B-57: `from "two`).
+    # Nor on a word that opens a quote or a bracket it does not close (`from "two`).
     words = head.rsplit(" ", 1)
     if len(words) == 2 and (mark := words[1][:1]) in PAIRS and PAIRS[mark] not in words[1][1:]:
         head = words[0].rstrip(OPENERS)

@@ -37,7 +37,7 @@ def _attachment(session: Session, attachment_id: str) -> Attachment:
     response_model=AttachmentOut,
     status_code=201,
     # Only from the app's own page, at every level: the page sends each file waiting in the box
-    # with the user's own next message - maybe after the chat was raised (0.1.11).
+    # with the user's own next message - maybe after the chat was raised.
     dependencies=[Depends(require_own_origin)],
 )
 async def add_attachment(

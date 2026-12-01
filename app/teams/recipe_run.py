@@ -34,7 +34,7 @@ from app.shapes.schemas import (
 from app.teams.recipes import START
 
 RUNNING = "running"  # its step's roles are opened, or are to be
-# At an "in" end - or a loop's rounds over with findings left (G1.2): waits for the user's word
+# At an "in" end - or a loop's rounds over with findings left: waits for the user's word
 # (Ready for you).
 READY = "ready"
 DONE = "done"  # at a "report" end: nothing to take in
@@ -42,7 +42,7 @@ IN = "in"  # the user took it in
 FAILED = "failed"
 STOPPED = "stopped"
 INTERRUPTED = "interrupted"
-# Picked, and not started in a turn another row of its chat started in (B-84): kept only to be
+# Picked, and not started in a turn another row of its chat started in: kept only to be
 # shown - a run of its own begins over it (`begin`).
 WAITING = "waiting"
 # Its turn's agents still work on it.
@@ -52,7 +52,7 @@ RESTARTED = "Interrupted by a server restart"
 # where the user skipped the check before it (Skip, on its failure card), that none was made.
 NO_PROBLEM = "no problem found"
 NOT_CHECKED = "nothing was checked"
-# K-evolve-tek: why a candidate has no score where the project has no measure command - and so a
+# Why a candidate has no score where the project has no measure command - and so a
 # step of candidates runs one round: nothing reaches a target, and no later round beats the first
 # pick with no score to compare (`advance`), up to its loop's rounds of agents spent for nothing.
 NO_MEASURE = "no measure command"
@@ -596,7 +596,7 @@ def own_checks(graph: RecipeGraph) -> list[tuple[str, str]]:
     found = []
     for part in strip(graph):
         before = [step for one in _before(graph, part) for step in steps_of(graph, one)]
-        # K-tarif-kol: and the steps before it in its branch.
+        # And the steps before it in its branch.
         # shortcut: at work (`_kept_off`) only the parts before are kept off its check - a step
         # the Lead or a team fills there is not; count a branch's writers there if that is met.
         earlier = {line[i]: line[:i] for line in branches(graph, part) for i in range(len(line))}
@@ -804,7 +804,7 @@ def opened(state: dict, agent_id: str, role: str) -> dict:
         }
     )
     # The canvas draws its work line by these: each time the run came to a part, who it opened -
-    # a round of a loop to itself (K-evrim's candidates) a pass of its own, to fold (B-391).
+    # a round of a loop to itself (a step of candidates) a pass of its own, to fold.
     # shortcut: a part run again right after itself (Ask for changes) adds to its last pass - but
     # after a loop went round (`back_to` resets `rounds`) it opens a new one, drawn as a round;
     # KOLONİ's fix round keeps them, so a loop to itself run again adds to its last pass - give
@@ -842,7 +842,7 @@ def complete(state: dict) -> bool:
     finished, and none of its agents still works."""
     graph, held, here = graph_of(state), state["slots"][state["at"]], at_work(state)
     out = state.get("left_out", {}).get(state["at"], ())
-    # K-tarif-kol: a "first" group, by its branch done first - once the others stopped; and not
+    # A "first" group, by its branch done first - once the others stopped; and not
     # while its candidates wait for their pick.
     raced = {
         s.id
@@ -895,7 +895,7 @@ def _reached(state: dict) -> None:
     state["reached"] = datetime.now(UTC).isoformat()
     state.get("left_out", {}).pop(state["at"], None)
     state.get("unmet", {}).pop(state["at"], None)  # (passed before, it runs now)
-    for race in races(graph_of(state), state["at"]):  # (K-tarif-kol: a "first" group races anew)
+    for race in races(graph_of(state), state["at"]):  # (a "first" group races anew)
         state.get("won", {}).pop(race, None)
 
 
@@ -907,10 +907,10 @@ def advance(state: dict) -> str:
     shortcut: rounds are counted for the run - a loop round an outer one does not give a
     loop its rounds again (Ask for changes does: `back_to`)."""
     graph, at = graph_of(state), state["at"]
-    # K-tarif-kol: what a "first" group's stopped branches did or found counts for nothing.
+    # What a "first" group's stopped branches did or found counts for nothing.
     gone = lost(state)
     reviews = _reviews(graph, at) - gone
-    # (B-387: a review that failed found nothing - its slot filled by another, it sends none back.)
+    # (A review that failed found nothing - its slot filled by another, it sends none back.)
     found = any(e["found"] and e["ok"] is not False for e in state["here"] if e["step"] in reviews)
     # (`ended`: a report with findings to hand on; Skip on a failed check's card: none was made.)
     handed = any(e.get("findings") for e in state["here"] if e["step"] in reviews)
@@ -918,9 +918,9 @@ def advance(state: dict) -> str:
     if gone or at in state.get("outrun", {}):  # (the strip says them stopped)
         state.setdefault("outrun", {})[at] = sorted(s for s in gone if not _done(state, graph, s))
     loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
-    # K-evrim: a step of candidates goes round again from its pick (its loop to itself) while
+    # A step of candidates goes round again from its pick (its loop to itself) while
     # the picked one's score is below the step's target - every round its loop has, with none;
-    # but one round where there is no measure command (`ONE_ROUND`, K-evolve-tek).
+    # but one round where there is no measure command (`ONE_ROUND`).
     who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
     picked = state.get("scores", {}).get(state.pop("picked", None) or "") or {}
     won, unmeasured = picked.get("score"), picked.get("why") == NO_MEASURE
@@ -937,7 +937,7 @@ def advance(state: dict) -> str:
             if e["ok"] and e.get("role") and e["step"] not in reviews and e["step"] not in experts
         }
     )
-    # B-190: a step's agent changed a file (`AgentRunner._after_step`): the end is Take in.
+    # A step's agent changed a file (`AgentRunner._after_step`): the end is Take in.
     state["changed"] = state.get("changed", False) or any(e.get("changed") for e in at_work(state))
     state["here"] = []
     # A step that ran as the part before found a problem fixed it: its loop goes back to check.
@@ -974,7 +974,7 @@ def advance(state: dict) -> str:
                 f"{who.candidates} ×{who.most} again - they start from the picked one's "
                 "copy and read KOLONİ's round note."
             )
-        # (B-117: a role the step does not name, one a finding names, is refused there.)
+        # (A role the step does not name, one a finding names, is refused there.)
         return (
             f"Findings are left: back to {name_of(graph, back)}, round "
             f"{state['rounds'][at]} of {loop.rounds}. Hand them to "
@@ -984,7 +984,7 @@ def advance(state: dict) -> str:
     passed, to = _ahead(graph, state["slots"], at, found)
     end = next((e for e in graph.ends if e.id == to), None)
     # Findings left, and the next part is one that runs on them: it does - but not once its own
-    # loop's rounds are spent, so that what it fixed last is checked (G1.2's end, below).
+    # loop's rounds are spent, so that what it fixed last is checked ("No round left", below).
     spent = (
         next(
             (
@@ -1007,7 +1007,7 @@ def advance(state: dict) -> str:
         else f"findings are left after {name_of(graph, at)}"
     )
     if found and end is None and not fixes:
-        # G1.2: no round left (or no loop) with findings left - the work does not go on.
+        # No round left (or no loop) with findings left - the work does not go on.
         state["status"] = READY
         state["why"] = left_why
         return (
@@ -1016,7 +1016,7 @@ def advance(state: dict) -> str:
         )
     state["done"] += [at, *passed]
     why = NOT_CHECKED if unchecked else NO_PROBLEM
-    # B-177: one that ran in a round of this pass (its loop came back from it) is done, not
+    # One that ran in a round of this pass (its loop came back from it) is done, not
     # skipped - the Debugger that fixed the tests is not "no problem found" once they pass.
     skipped = {
         part: _skipped(graph, state["slots"], part, why)
@@ -1030,7 +1030,7 @@ def advance(state: dict) -> str:
     left = (
         (" Findings are left: the user sees them." if found and not fixes else "")
         + (
-            # (K-evrim: its rounds over, the target not reached - the picked one's work goes on.)
+            # (Its rounds over, the target not reached - the picked one's work goes on.)
             f" Target {who.target} not reached ({won:g}): the picked one's work goes on."
             if who is not None and who.target is not None and won is not None and won < who.target
             else ""
@@ -1052,7 +1052,7 @@ def advance(state: dict) -> str:
         )
         return f"Next: {name_of(graph, to)}, as {name_of(graph, at)} found a problem. {hand}{left}"
     if end is None:
-        # (B-191: by its roles - the Lead guessed the Coder, then asked the user.)
+        # (By its roles - else the Lead guessed the Coder, then asked the user.)
         # (An "all at once" group opens each of its roles. shortcut: one of its steps that
         # takes a choice of roles is said with "and" too.)
         roles = (" and " if is_group(graph, state["at"]) else " or ").join(open_to(state))
@@ -1061,9 +1061,9 @@ def advance(state: dict) -> str:
             + (f" - open {roles}" if roles else "")
             + f".{left}"
         )
-    # B-178: at a "report" end too, where a step that runs on a problem (Quality check's
+    # At a "report" end too, where a step that runs on a problem (Quality check's
     # Debugger) did work: its fix is the user's to take in, not a copy kept at the turn's end.
-    # B-190: and where any step's agent changed a file (a Spec writer's docs/spec.md).
+    # And where any step's agent changed a file (a Spec writer's docs/spec.md).
     # shortcut: a fix that changed no file is asked about all the same.
     ready = (
         end.then == "in"
@@ -1072,7 +1072,7 @@ def advance(state: dict) -> str:
     )
     state["status"] = READY if ready else DONE
     if ready and found:
-        # (T3: a last review's findings with no round left are said as G1.2's are - its card names
+        # (a last review's findings with no round left are said as above - its card names
         # them and offers Fix the findings.)
         state["why"] = left_why
     return (

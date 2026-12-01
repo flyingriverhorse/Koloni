@@ -36,7 +36,7 @@ class ApproveIn(BaseModel):
     rule."""
 
     remember: bool = False
-    # Coordination §4: also allow such deletes in every project from now on (the app's, 0.1.11) -
+    # Also allow such deletes in every project from now on (the app's) -
     # only on a delete KOLONİ found disposable, and with no rule.
     disposable: bool = False
     # Full auto's judge: also never ask about this line again in this project ("Don't ask about
@@ -64,7 +64,7 @@ async def _decide(
         raise HTTPException(409, "this command is no longer waiting for a decision")
     if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
         runner._risk_approved(command_id, line)
-    # (Cards measured: the user's answer from the app's own page - a turn that ends with the card
+    # (What is measured: the user's answer from the app's own page - a turn that ends with the card
     # open, or KOLONİ's own no, is none.)
     command.decided_at = now()
     session.commit()
@@ -108,7 +108,7 @@ async def approve(
         raise HTTPException(
             422, "only a card of Full auto's judge keeps its line, and with no rule"
         )
-    # (slice 3a: Always there would make a line the judge found risky yours - on the map, unjudged)
+    # (Always there would make a line the judge found risky yours - on the map, unjudged)
     if (
         body.remember
         and (command := session.get(Command, command_id)) is not None

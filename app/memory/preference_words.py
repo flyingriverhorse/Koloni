@@ -68,7 +68,7 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     return None
 
 
-# The user's ruling (28 Nov): what is added with no click is a plain rule of theirs; anything else
+# What is added with no click is a plain rule of the user's; anything else
 # waits on the card (`adds_alone`). One-off words: a request for this work, not a rule.
 QUOTE_MARKS = "\"'“”‘’«»„"
 ONE_OFF = re.compile(

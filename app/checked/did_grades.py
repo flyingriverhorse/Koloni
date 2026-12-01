@@ -24,7 +24,7 @@ from app.checked.ledger import (
 from app.db.models import Command
 from app.shell.commands import OutputMask, secret_values
 
-# B-382: a passing run said plainly, so that its opener spends no steps running it again.
+# A passing run said plainly, so that its opener spends no steps running it again.
 PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
 # ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
 # pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that ran the whole suite

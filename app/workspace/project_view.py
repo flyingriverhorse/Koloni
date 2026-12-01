@@ -173,7 +173,7 @@ def standing(root: str | Path) -> dict[str, bytes]:
     found: dict[str, bytes] = {}
     # KOLONİ's own runtime inside the project (KOLONİ on its own repository): the copies it
     # holds carry the project's standing files - its, not the project's; not walked, as
-    # `copies._scan` avoids it. (Seen with K-koloni-klasor: every copy's .koloni/.gitignore
+    # `copies._scan` avoids it. (Else every copy's .koloni/.gitignore
     # was "taken back".)
     own = _runtime_in(root)
     for folder, folders, files in os.walk(root):
@@ -231,7 +231,7 @@ class ProjectView:
         # Files that appeared or changed at the last look but may not be opened (a CLI's
         # sandbox can create files the user's own account cannot read).
         self.blocked: list[str] = []
-        # R161: files that appeared or changed but are not kept as text (a docx, a pdf, a
+        # Files that appeared or changed but are not kept as text (a docx, a pdf, a
         # picture a command made): gathered over the looks until the caller takes them.
         self.made: set[str] = set()
         self.changes()  # the first look takes everything in and reports nothing

@@ -95,7 +95,7 @@ def lessons(
         return f"{score:g}" if score is not None else f"no score: {why.get(name) or 'none'}"
 
     def first(name: str) -> str:
-        # (B-369: not a heading - "## Done" says nothing.)
+        # (Not a heading - "## Done" says nothing.)
         line = next(
             (
                 _SENTENCE.split(one.strip(), maxsplit=1)[0]

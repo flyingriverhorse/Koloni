@@ -56,7 +56,7 @@ MAX_RULES = 1500
 MAX_QUERY = 300
 MAX_FOUND = 8
 MAX_PAST = 100  # records no longer in effect that the Memory page lists
-# The subject of a fact made of the user's words at a card (K-devir-2): what the words
+# The subject of a fact made of the user's words at a card: what the words
 # were said of - the first file the work changed, else the role asked about.
 FEEDBACK = "feedback: "
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
@@ -106,10 +106,10 @@ SOURCE_SAYS = {
     "changed": "source changed since noted: check again",
     "moved": "source moved since noted: check again",
     "none": "no source",
-    # 22c: a linked project's record - its file is not in this project, so nobody looked.
+    # A linked project's record - its file is not in this project, so nobody looked.
     "elsewhere": "not checked here: the file is in another project",
 }
-# 22c: how a record of a linked project is tagged, with that project's name.
+# How a record of a linked project is tagged, with that project's name.
 ELSEWHERE = (
     "from the project {name} - its files are not in this project: it could not be checked here"
 )
@@ -138,7 +138,7 @@ CORE_HEAD = (
     "it against its source; if you cannot find the source, say that you do not know."
 )
 RULES_HEAD = "The user's standing rules for this project, written by the user:"
-# 22b: one text for every project, before the project's rules.
+# One text for every project, before the project's rules.
 PREFERENCES_HEAD = "The user's own preferences, written by the user:"
 # (Not "written by the user": a pull may have brought them, from whoever wrote them - and as
 # one quoted string, so that no heading in the file passes for the user's.)
@@ -235,7 +235,7 @@ def preferences(session: Session) -> str | None:
     return row.text if row else None
 
 
-# K-cevap-dili: "Answer in", the language every agent writes in - a `Flag` of the whole app; no
+# "Answer in", the language every agent writes in - a `Flag` of the whole app; no
 # row is Auto (the Lead answers in the user's language, `agent.LANGUAGE_PROMPT`). It goes into
 # every brief, so it is a language's name and nothing that could carry an instruction.
 ANSWER_IN = "answer_in"
@@ -1020,7 +1020,7 @@ def note_by_itself(
             if not isinstance(said, dict):
                 raise Refused("not a note")
             if "preference" in said:
-                # 22b: a line for the user's preferences, waiting; never added by itself.
+                # A line for the user's preferences, waiting; never added by itself.
                 suggest_preference(
                     session,
                     project.id,
@@ -1532,7 +1532,7 @@ def briefing(
     core = core_block(lines) or (look_up_line(rest) if rest else "")
     rules = rules_in_effect(project)
     mine = rules == project.rules
-    # 22b: the user's preferences first - theirs in every project - then this project's rules.
+    # The user's preferences first - theirs in every project - then this project's rules.
     parts = [
         rules_block(preferences(session), PREFERENCES_HEAD),
         rules_block(
@@ -1999,7 +1999,7 @@ def overview(session: Session, project: Project) -> dict:
         "preferences": preferences(session),
         "rules": rules_in_effect(project),
         "rules_kept": folder is not None,
-        # K-yargic: Full auto's check reads the saved ones, never the folder's file.
+        # Full auto's check reads the saved ones, never the folder's file.
         "rules_differ": folder is not None and (folder or None) != project.rules,
         "rules_saved": project.rules,
         "project_notes": project.project_notes,
