@@ -98,7 +98,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Enter')
     await expect(box).toHaveValue('')
     await expect(page.getByText('STOPPED', { exact: true })).toBeVisible()
-    await expect(chat.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+    await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
 
     // /coder: the chip, then the task; the Lead is asked to hand it on, and the sub-agent is asked for as before
     await box.fill('/cod')
