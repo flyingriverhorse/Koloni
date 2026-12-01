@@ -78,7 +78,7 @@ RUNNERS = {
     ".sh": "bash",
     ".ps1": "powershell -NoProfile -File",
 }
-# Slice 92's card: files that run as programs though KOLONİ does not run them as a skill's
+# What the card lists: files that run as programs though KOLONİ does not run them as a skill's
 # scripts (by their ending, a #! line, or a Windows or ELF program's header), so an agent's
 # command would. shortcut: package.json scripts, a Makefile and an archive's insides are not
 # looked into; name them on the card when a skill is seen to bring one.
@@ -117,7 +117,7 @@ SHELL_BLOCK = re.compile(
 )
 # One tool of an `allowed-tools` line, with its rule in brackets if it has one.
 TOOL_WORD = re.compile(r"[^\s,\[\]'\"()]+(?:\([^)]*\))?")
-# K-skill-uyum: the tools a SKILL.md names (Claude Code's, which the Agent Skills form uses),
+# The tools a SKILL.md names (Claude Code's, which the Agent Skills form uses),
 # as the groups of KOLONİ's tools a role must have; an agent holding none of a group's lacks it.
 GROUPS = {
     "shell": ("run_command",),
@@ -258,10 +258,10 @@ class Found:
             "source": self.source,
             # (Its scripts only: from GitHub nothing else is downloaded before the yes.)
             "seen": package_look.scan({rel: self.contents[rel] for rel in self.scripts}),
-            # What of its SKILL.md reads like orders to keep from the user (93-A4): a skill
+            # What of its SKILL.md reads like orders to keep from the user: a skill
             # is instructions, so only these phrases, never that it gives any.
             "injection_rules": injection.scan(self.text),
-            # Slice 92: what it says it may use and run, beside what it holds.
+            # What it says it may use and run, beside what it holds.
             "allowed_tools": declared(self.text),
             "programs": list(map(visible, self.programs)),
             "read_whole": len(self.contents) == len(self.listed),

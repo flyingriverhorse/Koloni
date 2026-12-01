@@ -54,7 +54,7 @@ MAX_ASSESSMENT = 1500
 LISTED, CRITERIA_SHOWN = 60, 300
 # What an agent may propose a task's status to be: doing and review are the Work flow's.
 PROPOSED_STATUSES = ("todo", "blocked", "done")
-# What a job of a night's run is told under its task (slice 106, `away`) - and the line it
+# What a job of a night's run is told under its task (`away`) - and the line it
 # ends with where the job is not one for its copy (`away.turn_ended`).
 NEEDS_PROJECT = "Needs the project itself:"
 AWAY_JOB = (
@@ -63,7 +63,7 @@ AWAY_JOB = (
     "back - nothing of it goes into the project meanwhile. What needs the user's word waits for "
     "them, and this job waits with it while the next one goes on: decide what you can "
     "yourself, and end with a short report. "
-    # B-122 (live): "delete build/" found no build/ in the copy and was counted done.
+    # Seen live: "delete build/" found no build/ in the copy and was counted done.
     "The copy leaves out "
     + ", ".join(f"{name}/" for name in sorted(copies.NOT_COPIED))
     + " and shares "
@@ -361,7 +361,7 @@ def start(
     # (the word masked as its story's notes are: KOLONİ's secrets, token shapes, pass_env's values)
     said = stories.masked(word, project.pass_env) if word else None
     content = first_message(task, night, notes=notes, word=said)
-    # Named by the task, whole (K-backlog-sohbet): the chat list marks it as the To-do list's.
+    # Named by the task, whole: the chat list marks it as the To-do list's.
     conversation.title = topics.one_line(task.title) or conversation.title
     task.status, task.conversation_id = "doing", conversation.id
     # (A new conversation is a new start: its fix round is still to have.)
@@ -425,7 +425,7 @@ def away(session: Session, project_id: str) -> bool:
 
 HOW = {"failed": "failed", "cancelled": "was stopped", "interrupted": "was cut short by a restart"}
 
-# --- the chat's queue of To-do tasks (0.1.8, To-do in a chat) ---------------------------------
+# --- the chat's queue of To-do tasks ---------------------------------
 # The line KOLONİ writes in a chat whose queue stopped (`stop_queue`).
 QUEUE_STOPPED = "The To-do queue stopped: {why}. {n} {tasks} went back to To-do."
 NOT_STARTED_WHY = "the next task did not start"
@@ -826,7 +826,7 @@ def turn_ended(session: Session, run: Run, status: str) -> list[str]:
             set_flow(task, fix=why)  # (still doing: its fix round comes next)
         else:
             task.status = "review" if status == "completed" else "todo"
-        # (0.1.10: a task of no story keeps its own notebook - `stories.notebook_of`)
+        # (a task of no story keeps its own notebook - `stories.notebook_of`)
         stories.turn_notes(session, run, task, last_word(session, run))
     if task.away_run_id is not None or not (stopped or limited):
         return [task.id]
@@ -858,7 +858,7 @@ ASSESS = (
 
 # "Write it with the Hive keeper": the user's rough note as stories and their tasks, the way that
 # role breaks work down (`roles.py`), asked once with no tools. Nothing is saved: the page shows
-# them to add (`add_tree`). 0.1.10: no goal - To-do's goal level is hidden (its rows are kept).
+# them to add (`add_tree`). No goal: To-do's goal level is hidden (its rows are kept).
 DRAFT_MOST, DRAFT_STORIES = 12, 4
 DRAFT = (
     "You are asked one thing: to write the user's note as To-do tasks of a software project, "
@@ -1016,7 +1016,7 @@ def add_tree(session: Session, project_id: str, tree: dict, created_by: str) -> 
     return {"goal_id": goal_id, "story_ids": story_ids, "task_ids": task_ids}
 
 
-# The Scout at a turn's end (the user, 6 Nov; `AgentRunner._propose_tasks`): at most
+# The Scout at a turn's end (`AgentRunner._propose_tasks`): at most
 # PROPOSE_MOST follow-up tasks from the turn's record, each with the words of the record it
 # came from - one whose words are not there is dropped (`proposed`). Asked once, with no tools.
 PROPOSE_MOST = 3
@@ -1102,7 +1102,7 @@ def propose_question(record: str, titles: list[str], turned_down: list[str]) -> 
 
 
 # Markdown's marks, and curly quotes as straight: a model copies `CHANGELOG.md` as
-# CHANGELOG.md, or the other way (B-403). Taken out of both sides, the words still have to
+# CHANGELOG.md, or the other way. Taken out of both sides, the words still have to
 # be there, in their order.
 _MARKS = str.maketrans({"`": None, "*": None, "_": None, "“": '"', "”": '"', "‘": "'", "’": "'"})
 
@@ -1250,7 +1250,7 @@ def lead_decided(said: str, count: int) -> dict[int, tuple[bool, str]]:
     return decided
 
 
-# B-123: a job's while the user was away, which is no change of the project yet.
+# A job's changes made while the user was away: not a change of the project yet.
 KEPT_CHANGES = (
     "Its changes, made in its own copy of the project while the user was away and "
     "kept there for their Take in (not in the project yet):"
@@ -1296,7 +1296,7 @@ def _text(args: dict, key: str, required: bool = False) -> str | None:
     if not isinstance(value, str) or (required and not value.strip()):
         raise Refused(f"{key} must be {'a non-empty' if required else 'a'} string")
     if key == "criteria":
-        # (A model's list sent as "a\n- b" with the backslash written out: B-91.)
+        # (A model's list sent as "a\n- b" with the backslash written out.)
         value = value.replace("\\n", "\n")
     value = value.strip()
     limit = SIZES.get(key) or NAMES.get(key) or MAX_ASSESSMENT
