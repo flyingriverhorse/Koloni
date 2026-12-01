@@ -340,6 +340,10 @@ class Message(Base):
     # opener that went on (`_comes_later`): set by KOLONİ alone, never from an agent's words or a
     # request. None for every other message.
     record: Mapped[str | None] = mapped_column(Text, default=None)
+    # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
+    # as data (`team_requests` TO_LEAD, LATE): the page draws KOLONİ's frame of it only so. Set by
+    # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
+    by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
     # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)

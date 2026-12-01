@@ -9982,6 +9982,8 @@ export interface components {
             agent_id: string | null;
             /** Board Post Id */
             board_post_id: string | null;
+            /** By Koloni */
+            by_koloni?: boolean | null;
             /** Checked */
             checked?: components["schemas"]["CheckedRow"][] | null;
             /** Content */

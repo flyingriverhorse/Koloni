@@ -758,6 +758,7 @@ test('B-362: an answer KOLONİ hands on as data is folded, with its real line br
     role: 'agent',
     agent_id: 'r',
     from_agent_id: 'c',
+    by_koloni: true, // (the server's mark: KOLONİ wrote it - team_requests `by_koloni`)
   })
   const state = convState({
     runs: [run('r', 'running')],

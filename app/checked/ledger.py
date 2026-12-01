@@ -229,7 +229,9 @@ WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
 # B-382: a passing run said plainly, so that its opener spends no steps running it again.
 PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
 # ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
-# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`).
+# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that picked none of its
+# tests (`_picked`); one that picked some (`-k`, a name, a path) passed on those alone.
+PICKED = "last test run passed ({command}, on the tests it picked)"
 # Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
@@ -1197,11 +1199,12 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         )
         for one in commands
     )
-    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of.)
+    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of. Nor one
+    # that only names a test tool - `echo pytest`, `cat pytest.ini`: an ordinary command here.)
     tests = [
         one
         for one in commands
-        if one.status == "exited" and TESTS.search(one.command) and not _ran_no_test(one)
+        if one.status == "exited" and read_test(one.command) and not _ran_no_test(one)
     ]
     parts = []
     if seen or read:
@@ -1218,8 +1221,6 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         )
     if tests:
         # Exit 0 is no pass where its output counts a failure: `pytest | tail`, `|| true`.
-        # shortcut: TESTS also matches a command that only names a test tool (`cat pytest.ini`);
-        # match the tool as the command's first word if that is seen to mislead.
         last = tests[-1]
         # (Not "no need" where a file changed after it: that run did not see the change.)
         since = session.scalar(
@@ -1331,9 +1332,10 @@ def _plain_path(path: str | None) -> str:
 
 
 def _last_test(last: Command, since: bool) -> str:
-    """`did`'s word on the last test run: failed; passed; or no verdict, where its exit is masked
-    (`read_test`) or none was reported. `since`: a file changed after it - its pass is no "no need
-    to run it again"."""
+    """`did`'s word on the last test run: failed; passed - on the tests it picked, where it picked
+    some (`PICKED`); or no verdict, where its exit is masked (`read_test`) or none was reported.
+    `since`: a file changed after it - its pass is no "no need to run it again". Its command is
+    said with its keys hidden and a trailing comment off (`_uncommented`)."""
     read = read_test(last.command)
     masked = read is not None and read[1]
     if FAILED.search(tail(last.output)) or (last.exit_code not in (0, None) and not masked):
@@ -1342,11 +1344,28 @@ def _last_test(last: Command, since: bool) -> str:
         return "last test run: no verdict (its exit was masked)"
     if last.exit_code is None:
         return f"last test run: {_exit(last)}"
-    return (
-        "last test run passed"
-        if since or read is None
-        else PASSED.format(command=_quoted(last.command))
-    )
+    command = _quoted(OutputMask(secret_values(os.environ)).hide(_uncommented(last.command)))
+    if (test := _test_of(last.command)) is not None and _picked(test) != []:
+        return PICKED.format(command=command)
+    return "last test run passed" if since or read is None else PASSED.format(command=command)
+
+
+def _uncommented(line: str) -> str:
+    """`line` without a trailing shell comment: a `#` that starts a word, outside quotes and not
+    escaped. Quotes that do not pair leave what follows them as it is."""
+    quote, escaped = "", False
+    for at, char in enumerate(line):
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (at == 0 or line[at - 1].isspace()):
+            return line[:at].rstrip()
+    return line
 
 
 def argument(arguments: str, key: str) -> str | None:

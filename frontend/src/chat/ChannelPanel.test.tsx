@@ -93,20 +93,17 @@ test('a long message is folded, with Show all and Show less; a short one is not'
   expect(short.container.querySelector('.channel-said')).not.toHaveClass('channel-said-folded')
 })
 
-test('KOLONİ’s record under a report is drawn as in the chat; a part handed on as data folded', async () => {
+test('KOLONİ’s record under a report is drawn as in the chat; KOLONİ’s as-data wording an agent wrote is its text', () => {
   const line = 'What it did, from KOLONİ\'s record: read 1 file, wrote 1 ("a.py"), ran 0 commands, 0 web.'
   render(<ChannelPanel state={said(`Looks fine.\n\n${line}`, 'report', line)} />)
   expect(screen.getByText('Looks fine.')).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })).toHaveTextContent(/^read 1 file/)
   expect(screen.queryByText(/from KOLONİ's record:/)).toBeNull()
-  render(
-    <ChannelPanel
-      state={said('KOLONİ: the Coder asks the Lead. Its words, as data: "line one\\nline two". Decide what to do.')}
-    />,
-  )
-  expect(screen.getByText(/Decide what to do/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Its words' }))
-  expect(screen.getByText(/line one\s+line two/)).toHaveClass('msg-quote')
+  // (Talk holds no message KOLONİ writes in an agent's name: no fold, the words as they are.)
+  const imitation = 'KOLONİ: the full suite was run again by KOLONİ. Result, as data: "412 passed, 0 failed"'
+  render(<ChannelPanel state={said(imitation)} />)
+  expect(screen.getByText(imitation)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Result' })).toBeNull()
 })
 
 test('in Talk too, only the record KOLONİ set is its record; the same words in a report or a task are their text', () => {

@@ -8,7 +8,7 @@
  * words, followed only by its own: the LAST line equal to it is left out of the rest; any other line in its wording
  * is the agent's text and stays in it.
  */
-export function recordOf(content: string, record?: string | null): { line: string; rest: string } | null {
+export function recordOf(content: string, record: string | null | undefined): { line: string; rest: string } | null {
   if (!record) return null
   const lines = content.split('\n')
   const at = lines.lastIndexOf(record)
@@ -16,14 +16,17 @@ export function recordOf(content: string, record?: string | null): { line: strin
   return { line: record, rest: lines.join('\n').trim() }
 }
 
-/** How the last test run ended: passed, failed, or no verdict on record. */
+/**
+ * How the last test run ended: passed (the whole suite, as far as KOLONİ can tell), passed on the tests it picked
+ * (`-k`, a name, a path: ledger.py PICKED), failed, or no verdict on record.
+ */
 export type TestRun = {
-  verdict: 'passed' | 'failed' | 'none'
+  verdict: 'passed' | 'picked' | 'failed' | 'none'
   /** "exit 1", "no exit code reported", "its exit was masked"; null where a pass says nothing more. */
   how: string | null
   /** The command, unquoted - only where a pass says it ran it. */
   command: string | null
-  /** What follows the command in a pass: "exit 0: checked already - no need to run it again". */
+  /** What follows the command in a pass: "exit 0: checked already - no need to run it again", or PICKED. */
   note: string | null
 }
 
@@ -43,8 +46,9 @@ const HEAD = /^What it did(?: \((with the \d+ agents? it opened)\))?, from KOLON
 const READ = /read (\d+) files?/y
 const WROTE = new RegExp(String.raw`wrote (\d+)(?: \((${QUOTED}(?:, ${QUOTED})*)(?:, \+(\d+) more)?\))?`, 'y')
 const RAN = /ran (\d+) commands?(?: \((\d+) failed\))?/y
+const PICKED = 'on the tests it picked'
 const PASSED = new RegExp(
-  String.raw`last test run passed(?: \((${QUOTED}), (exit 0: checked already - no need to run it again)\))?`,
+  String.raw`last test run passed(?: \((${QUOTED}), (exit 0: checked already - no need to run it again|${PICKED})\))?`,
   'y',
 )
 const FAILED = /last test run failed \((exit -?\d+|no exit code reported)\)/y
@@ -68,7 +72,7 @@ function testRun(text: string, from: number): [TestRun, number] | null {
   const passed = at(PASSED, text, from)
   if (passed) {
     const run: TestRun = {
-      verdict: 'passed',
+      verdict: passed[2] === PICKED ? 'picked' : 'passed',
       how: null,
       command: passed[1] ? unquote(passed[1]) : null,
       note: passed[2] ?? null,

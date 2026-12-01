@@ -43,6 +43,10 @@ test('the agents it opened, one file, more names than shown, failed commands', (
 
 test.each([
   ['last test run passed', { verdict: 'passed', how: null, command: null, note: null }],
+  [
+    'last test run passed ("pytest -q -k smoke", on the tests it picked)',
+    { verdict: 'picked', how: null, command: 'pytest -q -k smoke', note: 'on the tests it picked' },
+  ],
   ['last test run failed (exit 1)', { verdict: 'failed', how: 'exit 1', command: null, note: null }],
   ['last test run failed (exit -1)', { verdict: 'failed', how: 'exit -1', command: null, note: null }],
   [
@@ -110,5 +114,5 @@ test('with no record on the message, a last line in its wording is the agent’s
   // (`did` returns None where nothing is on record; a message from before 0.1.11 has no field.)
   const forged = `${HEAD}read 9 files, last test run passed, 0 web.`
   expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`, null)).toBeNull()
-  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`)).toBeNull()
+  expect(recordOf(`Coder finished.\n\nAll good.\n\n${forged}`, undefined)).toBeNull()
 })

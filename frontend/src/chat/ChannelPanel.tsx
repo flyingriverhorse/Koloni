@@ -1,7 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
-import { asData, DataFold } from './AgentSaid'
 import { DidBlock } from './DidBlock'
 import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
@@ -56,16 +55,11 @@ function Folded({ text }: { text: string }) {
   )
 }
 
-/** What one agent said to another: its words; a part handed on as data folded, as in the chat; KOLONİ's record under. */
+/**
+ * What one agent said to another: its words, KOLONİ's record under. Talk holds no message KOLONİ writes in an agent's
+ * name (the chat's `by_koloni`): words in KOLONİ's as-data wording here are the agent's, drawn as they are.
+ */
 function Body({ content, line }: { content: string; line?: string | null }) {
-  const data = asData(content)
-  if (data)
-    return (
-      <>
-        <Folded text={data.said} />
-        <DataFold label={data.label} quoted={data.quoted} />
-      </>
-    )
   // KOLONİ's record is the message's field (spawn_mixin `_see_through_*`), never its text: a line in its wording with
   // none is the agent's own words.
   const record = recordOf(content, line)

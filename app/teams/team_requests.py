@@ -648,6 +648,7 @@ def _not_reached(
             top,
             TO_LEAD.format(who=ctx.role, team=mine[1], to=to, why=why, what=quoted(what)),
             delivered=False,
+            by_koloni=True,  # (KOLONİ's frame round the asker's words: `Message.by_koloni`)
         )
     return "failed", NOT_DELIVERED.format(to=to, why=why), None
 
@@ -716,6 +717,7 @@ def _to_lead(
                 answer=quoted(answer),
             ),
             delivered=False,
+            by_koloni=True,
         )
 
 

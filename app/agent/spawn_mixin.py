@@ -2701,11 +2701,13 @@ class SpawnMixin:
         with self._factory() as session:
             did = ledger.did(session, child.agent_id, handoff.counted_on(child.model))
         counted += f"\n\n{did}" if did else ""
-        self._did[child.agent_id] = did  # (and as data: `ChannelMessage.record`, `_comes_later`)
+        self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)
         if status == "completed":
             report = self._said_unchanged(ctx, child, report, left_out)
-            return self._see_through_finished(ctx, child, report, counted, left_out, found, looked)
-        return self._see_through_failed(ctx, child, error, report, counted, left_out, looked)
+            return self._see_through_finished(
+                ctx, child, report, counted, left_out, found, looked, did
+            )
+        return self._see_through_failed(ctx, child, error, report, counted, left_out, looked, did)
 
     def _said_unchanged(
         self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None
@@ -2767,13 +2769,13 @@ class SpawnMixin:
         left_out: str | None,
         found: list[dict] | None,
         looked: str,
+        did: str | None,
     ) -> tuple[str, str]:
         """`_see_through`'s result for a sub-agent that finished: its report, to its opener."""
         said = (report or "(it ended without a report)") + counted
         if left_out:
             said += f"\n\n{left_out}"
-        record = self._did.get(child.agent_id)
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, record)
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did)
         if ANSWERED.search(report or ""):  # (a fixer's answers: its disputes, none too)
             self._disputed[ctx.run_id] = [
                 f"- {line.strip()[:MAX_WHAT]}" for line in DISPUTED.findall(report or "")
@@ -2791,6 +2793,7 @@ class SpawnMixin:
         counted: str,
         left_out: str | None,
         looked: str,
+        did: str | None,
     ) -> tuple[str, str]:
         """`_see_through`'s result for a sub-agent that did not finish: why, to its opener."""
         # B-373: a halt of KOLONİ's own (`_halt`) is no failure: no try-again advice follows.
@@ -2815,8 +2818,7 @@ class SpawnMixin:
         if left_out:
             result += f"\n\n{left_out}"
         result += ("" if halted else self._room(child) + self._one_tier_up(child)) + looked
-        record = self._did.get(child.agent_id)
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, record)
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
     async def _spawn_word(

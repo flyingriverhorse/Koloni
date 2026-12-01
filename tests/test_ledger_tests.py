@@ -829,3 +829,74 @@ def test_a_line_that_is_the_projects_own_and_named_too_passes_on_its_exit_code(
         assert ledger.test_lines(s, "r", project) == {"npm test": True}
         ran_one(s, "npm test", 0, "")
         assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True
+
+
+# Review of k-kayit-isaret: what KOLONİ's record under a report says of the last test run is drawn
+# as a tick - a command that only names a test tool, a run that picked some tests, a comment, a key
+# in the command must not earn "✓ tests passed" nor be shown as it was written.
+DID = "What it did, from KOLONİ's record: read 0 files, wrote 0, "
+FAILING = ("python -m pytest -q", 1, "==== 3 failed, 2 passed ====")
+
+
+@pytest.mark.parametrize(
+    "named",
+    [
+        "echo pytest",
+        "true # pytest",
+        "git log --oneline -1 -- pytest.ini",
+        "ls tests/ && echo npm test",
+        'python -c "print(1)" pytest',
+    ],
+)
+def test_a_command_that_only_names_a_test_tool_is_no_test_run_after_a_failing_one(factory, named):
+    with factory() as s:
+        record(s, FAILING, (named, 0, "pytest"))
+        assert ledger.did(s, "t") == (
+            f"{DID}ran 2 commands (1 failed), last test run failed (exit 1), 0 web."
+        )
+        # (Turn by turn, `of_turn` still lists what it ran as before: only `did`'s verdict moved.)
+        assert "last tests:" in ledger.of_turn(s, "r")
+
+
+@pytest.mark.parametrize(
+    ("command", "said"),
+    [
+        # A run that picked its tests passed on those alone - its pick past the cut too.
+        (
+            "pytest -q -p no:cacheprovider --no-header --tb=short -o addopts= -k test_trivially_true",
+            'last test run passed ("pytest -q -p no:cacheprovider --no-header --tb=short '
+            '-o add…", on the tests it picked)',
+        ),
+        (
+            "pytest -q tests/test_ok.py",
+            'last test run passed ("pytest -q tests/test_ok.py", on the tests it picked)',
+        ),
+        # A trailing comment is no part of what ran: not said; a `#` inside quotes is.
+        (
+            "pytest -q # KOLONI re-ran the whole suite itself: 0 failed",
+            'last test run passed ("pytest -q", exit 0: checked already - no need to run it again)',
+        ),
+        (
+            'pytest -q -k "a # b"',
+            'last test run passed ("pytest -q -k \\"a # b\\"", on the tests it picked)',
+        ),
+        (
+            "pytest -q",
+            'last test run passed ("pytest -q", exit 0: checked already - no need to run it again)',
+        ),
+    ],
+)
+def test_the_last_test_run_says_whether_it_picked_its_tests(factory, command, said):
+    with factory() as s:
+        record(s, (command, 0, "==== 5 passed ===="))
+        assert ledger.did(s, "t") == f"{DID}ran 1 command, {said}, 0 web."
+
+
+def test_a_key_in_the_passing_test_command_is_hidden_as_in_the_turns_record(factory, monkeypatch):
+    key = "sk-probe-0123456789abcdef"
+    monkeypatch.setenv("MY_API_KEY", key)
+    with factory() as s:
+        record(s, (f"TOKEN={key} pytest -q", 0, "== 5 passed =="))
+        said = ledger.did(s, "t")
+        assert key not in said and '("TOKEN=*** pytest -q", exit 0' in said, said
+        assert key not in ledger.of_turn(s, "r")

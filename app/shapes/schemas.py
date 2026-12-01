@@ -852,6 +852,9 @@ class MessageOut(Out):
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) where KOLONİ appended it to
     # this report; set by KOLONİ alone, never taken in. None for every other message.
     record: str | None = None
+    # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
+    # by KOLONİ alone, never taken in. None for every other message.
+    by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
     # A "checked" message's rows; None for every other message.
