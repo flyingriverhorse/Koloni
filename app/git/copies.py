@@ -15,7 +15,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from app import git as core
 from app.workspace import secret_in_branch
@@ -716,15 +716,21 @@ def _merge_without(
 
 
 def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
-    """Of `paths`, those `git add` can be given: in the worktree's folder or in its index. One in
-    neither is staged as gone already (an agent's own `git rm` or `git mv`: in HEAD alone), or
-    is nowhere (an agent committed it gone itself) - `add` refuses such a pathspec. Refused
-    where git does not list the index."""
+    """Of `paths`, those `git add` is given: in the worktree's folder or in its index - there
+    also spelled as the file system takes it (another case on Windows and macOS, NFD for NFC),
+    which `add` then refuses, as it does not match: said, never passed over. One the index
+    lacks in any spelling, and the folder too, is staged as gone already (an agent's own `git
+    rm` or `git mv`: in HEAD alone) or is nowhere (an agent committed it gone itself) - `add`
+    would refuse it. Refused where git does not list the index."""
     code, out, said = core._in(tree, git, "ls-files", "-z", seconds=core.SHORT_SECONDS)
     if code != 0:
         raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
-    indexed = set(out.split(b"\0"))
-    return [one for one in paths if os.path.lexists(tree / one) or one.encode() in indexed]
+    if sys.platform in ("win32", "darwin"):
+        fold = lambda name: unicodedata.normalize("NFC", name).casefold()  # noqa: E731
+    else:
+        fold = lambda name: name  # noqa: E731
+    indexed = {fold(one.decode("utf-8", "surrogateescape")) for one in out.split(b"\0") if one}
+    return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
 
 
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
@@ -782,7 +788,11 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         if under_way == "a merge":
             going, only = core._merge_without(tree, git, staged, set(mine), hooks, listed), ()
         else:
-            listed.write_bytes(core._nul(mine))  # (as the index spells them)
+            # (As the index spells them; not a file a folder took the place of - `--only` reads
+            # the folder as a submodule, and the files under it, committed, take its place.)
+            folders = {str(up) for one in staged for up in PurePosixPath(one).parents}
+            kept = [one for one in mine if one not in folders or not (tree / one).is_dir()]
+            listed.write_bytes(core._nul(kept))
         if not going:
             return False
         code, out, said = core._in(

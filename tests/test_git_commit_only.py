@@ -385,3 +385,73 @@ def test_a_git_mv_to_a_name_not_the_job_s_while_a_merge_is_concluded_leaves_it_i
     tracked = names(copy, "ls-tree", "-r", "--name-only", "HEAD")
     assert "gone.txt" not in tracked and "moved.txt" not in tracked
     assert (copy.root / "moved.txt").exists() and staged(copy) == set()
+
+
+def test_a_deletion_named_in_another_case_than_the_index_is_refused_never_passed_over(
+    copy, no_hooks
+):
+    """The index holds Docs/a.md and docs/b.md, one folder on a file system that folds case; the
+    job deletes Docs/b.md, as its copy names it. `add` cannot match that: said, not False."""
+    (copy.root / "Docs").mkdir()
+    (copy.root / "Docs" / "a.md").write_text("a\n")
+    run(copy.root, "add", "--", "Docs/a.md")
+    blob = (
+        subprocess.run(
+            ["git", "hash-object", "-w", "--stdin"],
+            cwd=copy.root,
+            input=b"b\n",
+            capture_output=True,
+        )
+        .stdout.decode()
+        .strip()
+    )
+    run(copy.root, "update-index", "--add", "--cacheinfo", f"100644,{blob},docs/b.md")
+    run(copy.root, "commit", "-qm", "own")
+    run(copy.root, "checkout", "-q", "--", ".")
+    if not (copy.root / "Docs" / "b.md").exists():
+        pytest.skip("this file system keeps Docs and docs apart")
+    (copy.root / "Docs" / "b.md").unlink()
+    tip = run(copy.root, "rev-parse", "HEAD")
+    with pytest.raises(git.Refused, match="did not match"):
+        git.commit_branch(copy.root, copy.branch, ["Docs/b.md"], "m", no_hooks)
+    assert run(copy.root, "rev-parse", "HEAD") == tip
+
+
+def test_a_file_a_folder_of_its_name_took_the_place_of_is_committed_gone_and_the_folder_in(
+    copy, no_hooks
+):
+    (copy.root / "gone.txt").unlink()
+    (copy.root / "gone.txt").mkdir()
+    (copy.root / "gone.txt" / "x").write_text("x\n")
+    assert git.commit_branch(copy.root, copy.branch, ["gone.txt", "gone.txt/x"], "m", no_hooks)
+    assert gone_in_head(copy) == {"gone.txt"} and made_in_head(copy) == {"gone.txt/x"}
+    assert staged(copy) == set()
+
+
+def test_a_folder_a_file_of_its_name_took_the_place_of_is_committed_gone_and_the_file_in(
+    copy, no_hooks
+):
+    (copy.root / "d").mkdir()
+    (copy.root / "d" / "x").write_text("x\n")
+    run(copy.root, "add", "--", "d/x")
+    run(copy.root, "commit", "-qm", "own")
+    (copy.root / "d" / "x").unlink()
+    (copy.root / "d").rmdir()
+    (copy.root / "d").write_text("a file now\n")
+    assert git.commit_branch(copy.root, copy.branch, ["d/x", "d"], "m", no_hooks)
+    assert gone_in_head(copy) == {"d/x"} and made_in_head(copy) == {"d"}
+    assert staged(copy) == set()
+
+
+def test_a_file_a_folder_took_the_place_of_while_a_merge_is_concluded_goes_into_the_merge(
+    copy, no_hooks
+):
+    tip = merging(copy)
+    (copy.root / "gone.txt").unlink()
+    (copy.root / "gone.txt").mkdir()
+    (copy.root / "gone.txt" / "x").write_text("x\n")
+    paths = ["a.txt", "gone.txt", "gone.txt/x"]
+    assert git.commit_branch(copy.root, copy.branch, paths, "m", no_hooks)
+    concluded(copy, tip)
+    tracked = names(copy, "ls-tree", "-r", "--name-only", "HEAD")
+    assert "gone.txt/x" in tracked and "gone.txt" not in tracked and staged(copy) == set()
