@@ -163,7 +163,7 @@ class LocalServer:
                 f"{''.join(sorted(CMD_SPECIAL))} in an argument as its own; "
                 "take it out or start a .exe"
             )
-        # As a command's (slice 103). shortcut: a secret variable such as HF_TOKEN is withheld,
+        # As a command's. shortcut: a secret variable such as HF_TOKEN is withheld,
         # so a gated `-hf` download fails; pass one through if that is asked for.
         try:
             process = await asyncio.create_subprocess_exec(

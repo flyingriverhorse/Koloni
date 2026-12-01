@@ -51,11 +51,11 @@ _feeding: contextvars.ContextVar[str | None] = contextvars.ContextVar("raw_agent
 _source: Callable[[], Iterable[str | None]] = tuple  # none, until `use` says where from
 _secrets: list[str] = []
 _read_at = 0.0
-# ...and of those, the values only what is shown is masked of (`known`, HIGH-1)
+# ...and of those, the values only what is shown is masked of (`known`)
 _loose_source: Callable[[], Iterable[str | None]] = tuple
 _loose: frozenset[str] = frozenset()
 _loose_at = 0.0
-# HIGH-1: a value KOLONİ keeps that reads as a word - a provider's key "not-needed" - is no secret a
+# A value KOLONİ keeps that reads as a word - a provider's key "not-needed" - is no secret a
 # look at a branch may stop work on (`app.main.loose_values`).
 # shortcut: a real saved key of lowercase words alone ("correcthorse") is not looked for there - it
 # is still masked where text is shown (`hidden`); look for one if such a key is met.

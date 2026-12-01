@@ -45,8 +45,8 @@ from app.llm.model_session import COPILOT_PREFIX, CallTool, SessionResult, _sum
 OnItem = Callable[[str, dict], Awaitable[None]]
 
 # A role's tools (KOLONİ's names) as Copilot's own: only those its Lead is given (`COPILOT_TOOLS`),
-# never its task nor KOLONİ's tools. apply_patch, the one file tool of models other than Claude
-# (B-393), goes with either file tool: each file of a patch is asked as its Write or Edit, held to
+# never its task nor KOLONİ's tools. apply_patch, the one file tool of models other than Claude,
+# goes with either file tool: each file of a patch is asked as its Write or Edit, held to
 # the role there (`_approve`). Not its grep or glob (as its Lead: a search reads secrets uncarded);
 # nor list_dir's: its view reads a file's lines as it lists a folder - a role that may list but not
 # read would be let read.
@@ -67,10 +67,10 @@ ASKED_AS = {
 # KOLONİ's answer to a permission request it lets through: this once, never for the session.
 APPROVE_ONCE = {"kind": "approve-once"}
 TASK = "task"
-# What its task is called with (measured, C5): any other key - a model, a level, a context tier -
+# What its task is called with (measured): any other key - a model, a level, a context tier -
 # would choose past KOLONİ's own pick of a model and its cards.
 TASK_KEYS = frozenset({"description", "prompt", "agent_type", "name", "mode"})
-# A model call's own usage (`assistant.usage`, a sub-agent's too: C6), as its run's counts name it.
+# A model call's own usage (`assistant.usage`, a sub-agent's too), as its run's counts name it.
 CALL_COUNTS = {
     "input_tokens": "inputTokens",
     "output_tokens": "outputTokens",
