@@ -6,10 +6,12 @@ const many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 /**
  * The last test run in a few words: a ✓ or ✗ in the success or danger colour, the words saying it too. "✓ tests
- * passed" only of a run that picked none of its tests; one that picked some says so, with no tick.
+ * passed" only of a run KOLONİ read as the whole suite; one that picked particular tests says so, and a test command
+ * it could not read "a test command passed", muted - neither with a tick.
  */
 function TestPart({ test }: { test: TestRun }) {
   if (test.verdict === 'picked') return <li>picked tests passed</li>
+  if (test.verdict === 'plain') return <li className="muted">a test command passed</li>
   if (test.verdict === 'passed')
     return (
       <li className="did-ok">

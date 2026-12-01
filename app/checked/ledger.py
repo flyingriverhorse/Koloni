@@ -226,12 +226,6 @@ NAMED = 3  # files named in that line; the rest counted
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
 WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
-# B-382: a passing run said plainly, so that its opener spends no steps running it again.
-PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
-# ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
-# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that ran the whole suite
-# (`_narrows`); one that picked particular tests (`-k`, a name, a file) passed on those alone.
-PICKED = "last test run passed ({command}, on the tests it picked)"
 # Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
@@ -703,55 +697,6 @@ def _picked(test: _Test) -> list[str] | None:
             paths += [] if word in _WHOLE else [word]
             at += 1
     return None if test.addopts else paths
-
-
-# The record's own reading (`_narrows`, `PICKED`): the words that narrow a run to particular tests -
-# not `_picked`'s, which asks whether a pass covers a failed run (there a path picks too).
-_NARROWS = (_PICKS - {"-t", "-p", "--package", "--dir"}) | {"-Dtest"}
-# ...by tool: what more narrows, and what takes a value that narrows nothing (unittest's start
-# folder, pytest's plugin, vitest's root).
-_NARROWS_OF = {"unittest": {"-p", "--pattern", "-k"}, "cargo test": {"-p", "--package"}}
-_VALUE_OF = {
-    "unittest": {"-s", "-t", "--start-directory", "--top-level-directory"},
-    "pytest": {"-p"},
-    "vitest": {"--dir"},
-}
-# ...the tools whose every word past the options is a name or a pattern of tests (and `-t` one):
-# a bare run is the suite. The rest take paths: there only a file narrows.
-_BY_NAME = frozenset({"cargo test", "jest", "vitest", *(f"{one} test" for one in _PACKAGERS)})
-_A_FILE = re.compile(r"\.(?:py|[cm]?[jt]sx?|go|rb|php|rs|java|cs)$")
-
-
-def _narrows(test: _Test) -> bool:
-    """Whether a test run narrowed to particular tests - `-k`, a node id, a file, a test's name -
-    so that its pass says nothing of the whole suite (`PICKED`); `*_ADDOPTS` set before it too.
-    shortcut: a directory given to the runner is taken for the suite; read the project's own test
-    paths if that is seen to mislead."""
-    names = test.tool in _BY_NAME
-    narrows = _NARROWS | _NARROWS_OF.get(test.tool, set()) | ({"-t"} if names else set())
-    values = _VALUES | _VALUE_OF.get(test.tool, set())
-    words, positional, at = [word for word in test.args if word != "--"], [], 0
-    while at < len(words):
-        key, said, _value = words[at].partition("=")
-        if key in narrows or "::" in words[at]:
-            return True
-        if words[at].startswith("-"):
-            at += 2 if key in values and not said else 1
-            continue
-        positional.append(words[at].strip("'\""))
-        at += 1
-    return test.addopts or _names_some(test.tool, names, positional)
-
-
-def _names_some(tool: str, names: bool, positional: list[str]) -> bool:
-    """Whether a test run's words past its options name particular tests: unittest's module or
-    file, or `discover`'s pattern (not its start or top folder); a name-taking tool's any word; a
-    path-taking tool's file."""
-    if tool == "unittest":
-        return len(positional) > 2 if positional[:1] == ["discover"] else bool(positional)
-    if names:
-        return any(word not in _WHOLE for word in positional)
-    return any(_A_FILE.search(word) for word in positional)
 
 
 def _place(cwd: str | None) -> str:
@@ -1248,12 +1193,16 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         )
         for one in commands
     )
-    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of. Nor one
-    # that only names a test tool - `echo pytest`, `cat pytest.ini`: an ordinary command here.)
+    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of. A
+    # command that names a test tool - `echo pytest`, `coverage run -m pytest` - is one, and one
+    # KOLONİ reads as a test run (`mvn -Dtest=X test`): a failure is always said, a pass KOLONİ
+    # cannot read is a plain one, `did_grades.last_test`.)
     tests = [
         one
         for one in commands
-        if one.status == "exited" and read_test(one.command) and not _ran_no_test(one)
+        if one.status == "exited"
+        and (TESTS.search(one.command) or read_test(one.command))
+        and not _ran_no_test(one)
     ]
     parts = []
     if seen or read:
@@ -1269,8 +1218,10 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             "ran " + _many(len(commands), "command") + (f" ({failed} failed)" if failed else "")
         )
     if tests:
+        from app.checked import did_grades as grades  # (it imports this module)
+
         # Exit 0 is no pass where its output counts a failure: `pytest | tail`, `|| true`.
-        last = tests[-1]
+        last = grades.deciding(tests)
         # (Not "no need" where a file changed after it: that run did not see the change.)
         since = session.scalar(
             select(FileChange.id)
@@ -1281,7 +1232,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             )
             .limit(1)
         )
-        parts.append(_last_test(last, since is not None))
+        parts.append(grades.last_test(last, since is not None))
     if seen or web:
         parts.append(f"{web} web")
     under = "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
@@ -1378,43 +1329,6 @@ def _called(session: Session, run_id: str, ids: Collection[str]) -> bool:
 def _plain_path(path: str | None) -> str:
     """`path` with forward slashes and no leading "./"; "" for None."""
     return (path or "").replace("\\", "/").removeprefix("./")
-
-
-def _last_test(last: Command, since: bool) -> str:
-    """`did`'s word on the last test run: failed; passed - on the tests it picked, where it picked
-    some (`PICKED`); or no verdict, where its exit is masked (`read_test`) or none was reported.
-    `since`: a file changed after it - its pass is no "no need to run it again". Its command is
-    said with its keys hidden and a trailing comment off (`_uncommented`)."""
-    read = read_test(last.command)
-    masked = read is not None and read[1]
-    if FAILED.search(tail(last.output)) or (last.exit_code not in (0, None) and not masked):
-        return f"last test run failed ({_exit(last)})"
-    if masked:
-        return "last test run: no verdict (its exit was masked)"
-    if last.exit_code is None:
-        return f"last test run: {_exit(last)}"
-    command = _quoted(OutputMask(secret_values(os.environ)).hide(_uncommented(last.command)))
-    if (test := _test_of(last.command)) is not None and _narrows(test):
-        return PICKED.format(command=command)
-    return "last test run passed" if since or read is None else PASSED.format(command=command)
-
-
-def _uncommented(line: str) -> str:
-    """`line` without a trailing shell comment: a `#` that starts a word, outside quotes and not
-    escaped. Quotes that do not pair leave what follows them as it is."""
-    quote, escaped = "", False
-    for at, char in enumerate(line):
-        if escaped:
-            escaped = False
-        elif char == "\\" and quote != "'":
-            escaped = True
-        elif quote:
-            quote = "" if char == quote else quote
-        elif char in "'\"":
-            quote = char
-        elif char == "#" and (at == 0 or line[at - 1].isspace()):
-            return line[:at].rstrip()
-    return line
 
 
 def argument(arguments: str, key: str) -> str | None:

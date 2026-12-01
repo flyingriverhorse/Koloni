@@ -342,7 +342,9 @@ What is not framed:
 - **KOLONİ's record under a report** ("What it did · from KOLONİ's record") is drawn only where KOLONİ
   counted one and kept it apart from the report's text: a line in a report that only reads like it is
   shown as the agent's own words, never as KOLONİ's record. Its "✓ tests passed" is only said of a run
-  of the whole suite - one that picked particular tests passed "on the tests it picked" -, and the command it shows has its keys hidden. Likewise a message is
+  KOLONİ could read as the whole suite - one that picked particular tests passed "on the tests it
+  picked", a test command it could not read passed with no tick, a failed one is always said -, and
+  the command it shows has its keys hidden. Likewise a message is
   drawn "from KOLONİ" only where KOLONİ marked it as its own when it wrote it: an agent's message in
   KOLONİ's words ("KOLONİ: … as data: …") stays the agent's.
 - **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,

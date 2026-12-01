@@ -1,4 +1,4 @@
-// K-kanit's line under a sub-agent's report (app/checked/ledger.py DID, `did`, `_last_test`), read into its parts.
+// K-kanit's line under a sub-agent's report (app/checked/ledger.py DID, `did`; did_grades.py `last_test`), read into its parts.
 // shortcut: reads the server's sentence (ledger.DID) by its wording; send the parts as data if that wording is seen to drift
 
 /**
@@ -17,11 +17,12 @@ export function recordOf(content: string, record: string | null | undefined): { 
 }
 
 /**
- * How the last test run ended: passed (the whole suite, as far as KOLONİ can tell), passed on the tests it picked
- * (`-k`, a name, a path: ledger.py PICKED), failed, or no verdict on record.
+ * How the last test run ended: passed - the whole suite, in a run KOLONİ read (did_grades.py PASSED: its command and "no
+ * need to run it again"); on the tests it picked (`-k`, a name, a file: PICKED); or plain, a test command passed that
+ * KOLONİ could not read as either ("last test run passed", nothing more) -, failed, or no verdict on record.
  */
 export type TestRun = {
-  verdict: 'passed' | 'picked' | 'failed' | 'none'
+  verdict: 'passed' | 'picked' | 'plain' | 'failed' | 'none'
   /** "exit 1", "no exit code reported", "its exit was masked"; null where a pass says nothing more. */
   how: string | null
   /** The command, unquoted - only where a pass says it ran it. */
@@ -68,11 +69,15 @@ function at(re: RegExp, text: string, from: number): RegExpExecArray | null {
   return re.exec(text)
 }
 
+/** A pass's grade by what follows its command: none - plain; PICKED; else the whole suite. */
+const gradeOf = (note: string | undefined): TestRun['verdict'] =>
+  note === undefined ? 'plain' : note === PICKED ? 'picked' : 'passed'
+
 function testRun(text: string, from: number): [TestRun, number] | null {
   const passed = at(PASSED, text, from)
   if (passed) {
     const run: TestRun = {
-      verdict: passed[2] === PICKED ? 'picked' : 'passed',
+      verdict: gradeOf(passed[2]),
       how: null,
       command: passed[1] ? unquote(passed[1]) : null,
       note: passed[2] ?? null,

@@ -3,7 +3,7 @@ import { parseDid, recordOf } from './didLine'
 
 const HEAD = "What it did, from KOLONİ's record: "
 
-// Every form ledger.did writes (app/checked/ledger.py `did`, `_last_test`, `_quoted`).
+// Every form ledger.did writes (app/checked/ledger.py `did`, `_quoted`; did_grades.py `last_test`).
 test('the line the user saw reads into its parts, the names and command unquoted', () => {
   const line =
     HEAD +
@@ -42,7 +42,8 @@ test('the agents it opened, one file, more names than shown, failed commands', (
 })
 
 test.each([
-  ['last test run passed', { verdict: 'passed', how: null, command: null, note: null }],
+  // (A test command KOLONİ could not read, or a whole run a file changed after: a plain pass.)
+  ['last test run passed', { verdict: 'plain', how: null, command: null, note: null }],
   [
     'last test run passed ("pytest -q -k smoke", on the tests it picked)',
     { verdict: 'picked', how: null, command: 'pytest -q -k smoke', note: 'on the tests it picked' },

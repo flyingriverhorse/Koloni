@@ -110,6 +110,16 @@ test('a run of a tests folder is the whole suite: its pass has the tick', () => 
   expect(within(did).queryByText('picked tests passed')).toBeNull()
 })
 
+test('a test command KOLONİ could not read passed plainly: muted words, no tick', () => {
+  // (`echo pytest`, `coverage run -m pytest`, a command with a comment: ledger.py's plain pass.)
+  const line = "What it did, from KOLONİ's record: read 0 files, wrote 0, ran 1 command, last test run passed, 0 web."
+  render(<AgentSaid message={report(line)} from="Coder" agent={coder} />)
+  const did = screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })
+  expect(within(did).getByText('a test command passed')).toHaveClass('muted')
+  expect(did.querySelector('.did-ok')).toBeNull()
+  expect(did).not.toHaveTextContent('✓')
+})
+
 const AS_DATA =
   'KOLONİ: the full test suite was run again by KOLONİ and passed. Result, as data: "412 passed, 0 failed"'
 const sent = (byKoloni: boolean | null): Message => ({
