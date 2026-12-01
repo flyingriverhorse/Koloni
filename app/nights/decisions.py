@@ -1,17 +1,17 @@
-"""The decision log (karar defteri, Part A): what was decided for the user in one project, by whom
-and why - by the Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's
-To-do proposals it took or turned down), by KOLONİ's judge (a command it refused, the agent going
-on) and by the user's own words (Check what I said first) - and the decisions the Orchestrator
-noted itself (note_decision, 0.1.11: `NotedDecision`, the one table of the log's own, which that
-tool only adds to). Read from the records that keep each of them: no model asked, and nothing
-writes here - no row is changed or hidden by an agent. The judge's "fine" is counted, not listed.
-Agents' and models' words are masked, cut and marked where they read like orders (`said`); they
-are shown, never given to an agent as orders.
+"""The decision log: what was decided for the user in one project, by whom and why - by the
+Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals
+it took or turned down), by KOLONİ's judge (a command it refused, the agent going on) and by the
+user's own words (Check what I said first) - and the decisions the Orchestrator noted itself with
+note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to).
+Read from the records that keep each of them: no model asked, and nothing writes here - no row is
+changed or hidden by an agent. The judge's "fine" is counted, not listed. Agents' and models'
+words are masked, cut and marked where they read like orders (`said`); they are shown, never
+given to an agent as orders.
 shortcut: read from the records, a row leaves the log where its record changes - the user's own
-Change, and Change and redo, clear the Orchestrator's why (`api.questions.change`, `app.redo`),
-and a task you turned down - one it added, by its row's Change; one it turned down, rejected on
-To-do - is deleted (`backlog.decide`); give decisions a table of their own (approach B) if the log
-must keep those."""
+Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.change`,
+`app.nights.redo`), and a task you turned down - one it added, by its row's Change; one it turned
+down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
+the log must keep those."""
 
 import unicodedata
 from collections.abc import Callable
@@ -105,8 +105,10 @@ def utc(at: datetime) -> datetime:
 
 
 def offered(question: Question) -> list[str]:
-    """The other answers Change - or Change and redo - can give a card, each as it is kept: only
-    one shown as it is, none masked, cut or marked (`api.questions.change` takes nothing else)."""
+    """The other answers a card's row offers for Change and for Change and redo, each as it is
+    kept: only one shown as it is, none masked, cut or marked. Change and redo takes nothing else
+    (`redo._allowed`); Change itself (`app.api.questions.change`) takes any other of its
+    options, or any words where it has none."""
     return [one for one in question.options or [] if one != question.answer and said(one) == one]
 
 
@@ -135,9 +137,10 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     given to it, reads as discarded (refused, never another's work); so does a morning's going-on
     turn put in another topic (`parked.begin`: the chat's last turn's). Keep the copy a turn went on
     in on its record if that is seen.
-    shortcut: an agent's own card is its own copy's alone - a Lead that works in the project, its
-    sub-agents each in a copy of their own, has none: a fresh turn, none of theirs taken for its
-    work; read the line down too if a Lead's own card is seen to want one of them."""
+    shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
+    project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
+    taken for its work; read the line down too if an Orchestrator's own card is seen to want one
+    of them."""
     turn = session.get_one(Run, question.run_id)
     agents = {
         one: (parent, (copy or {}).get("state"))
@@ -194,9 +197,12 @@ def card_undo(
     question: Question, at_work: bool, gone: Callable[[], str | None]
 ) -> tuple[Undo, str | None]:
     """What still undoes the Orchestrator's answer on a card, and why nothing does where nothing
-    does: today's Change while the agent that asked works (`api.questions.change`); once it has
-    finished, Change and redo (`app.redo`) - not where its work was taken in or discarded (`gone`:
-    why, asked only then). The row and Change and redo's own click go by this alone.
+    does: nothing for a card with `leave` set, one the user said OK to, one with no other answer,
+    or one whose other answers all hold words masked here (`offered`). Else today's Change while
+    the agent that asked works (`app.api.questions.change`); once it has finished, Change and redo
+    (`app.nights.redo`) - not where its work was taken in, discarded or waits for a Take in
+    (`gone`: why, asked only then). The row and Change and redo's own click go by this; that
+    click also checks the rest (`redo._allowed`).
     shortcut: Change not where its agent is a CLI that hears nothing more (`steer`) - known only
     to the runner at work; the Change says so when pressed."""
     if question.leave:
@@ -300,6 +306,7 @@ def _pushed(session: Session, cid: str) -> str | None:
 
 
 def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | None) -> Decision:
+    """A row of the card on opening a sub-agent: opened or not, linked to `child` where one was."""
     yes = question.answer == SPAWN[0]
     return Decision(
         id=f"spawn:{question.id}",
@@ -391,6 +398,7 @@ def _command(
     chat: tuple[str, str],
     said_of: tuple[Literal["judge", "your_words"], str, str],
 ) -> Decision:
+    """A row of a command a judge decided (`said_of`: who, what it did, why it cannot be undone)."""
     who, what, why_not = said_of
     cid, title = chat
     return Decision(
@@ -415,7 +423,7 @@ def _command(
 
 
 def _command_seen(judged: dict) -> bool:
-    """One it ran or did not run waits for your OK, as a card's answer."""
+    """Whether the user said OK to a command's row (its record's "seen"), as to a card's answer."""
     return bool(judged.get("seen"))
 
 
@@ -455,6 +463,7 @@ def _task_seen(task: BacklogTask) -> bool:
 
 
 def _task(task: BacklogTask) -> Decision:
+    """A row of the Orchestrator's word on a task the Scout proposed: Add or Reject."""
     po = task.po or {}
     added = po["lead"] == "add"
     why_not = _task_undo(task, added)
@@ -488,7 +497,7 @@ def as_shown(task: BacklogTask, expect: str) -> bool:
 
 def unseen_count(session: Session, project_id: str) -> int:
     """How many of the project's decisions wait for your OK, of any age and of every chat: Not
-    seen's rows, uncut - the one count the top bar's pill and a chat's line say too (K1).
+    seen's rows, uncut - the one count the top bar's pill and a chat's line say too.
     shortcut: reads all the project's judged commands, answers and tasks at each board read (every
     5 s; 86 ms at 3,000 judged commands, measured 26 Nov): count in SQL if a log grows past that."""
     return len(of(session, project_id, unseen=True, undo=False, every=True).rows)
@@ -507,7 +516,7 @@ def of(
     `until` (each where given; a time with no zone is UTC's), newest first - the newest `MOST`
     (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK. `undo`
     False: what still undoes an answer is not asked - "none", no reason (the night's report, which
-    shows no undo: `decisions.work` reads each chat's work)."""
+    shows no undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
 
     def window(at: When) -> list[ColumnElement[bool]]:
         return [
@@ -532,9 +541,8 @@ def of(
 
 
 def _noted(session: Session, project_id: str, window: Window) -> list[Later]:
-    """Task 10 (0.1.11): the decisions the Orchestrator noted for the user (note_decision): its
-    words, masked and cut as every row's; your OK on them, and Change - your own words to it
-    (`api.decisions`)."""
+    """The decisions the Orchestrator noted for the user (note_decision): its words, masked and
+    cut as every row's; your OK on them, and Change - your own words to it (`app.api.decisions`)."""
     found = session.execute(
         select(NotedDecision, Run.conversation_id, Conversation.title)
         .join(Run, Run.id == NotedDecision.run_id)
@@ -548,6 +556,7 @@ def _noted(session: Session, project_id: str, window: Window) -> list[Later]:
 
 
 def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
+    """A row of a decision the Orchestrator noted: Change is always open on it."""
     return Decision(
         id=f"noted:{one.id}",
         at=utc(one.created_at),
