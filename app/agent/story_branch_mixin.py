@@ -216,9 +216,10 @@ class StoryBranchMixin:
         return BRANCH_KEPT.format(name=ctx.name, branch=copy.branch or "", why=why)
 
     def _drop_branch(self: "AgentRunner", copy: copies.Copy, force: bool = False) -> None:
-        """A branch copy's folder is deleted - git's record of its worktree goes, and its branch
-        where its work is merged, or `force` (turned down: `git.drop_branch`); a branch the user
-        asked to keep is not deleted. Git's refusal is ignored: the branch stays.
+        """A branch copy's worktree is dropped in git, and so is its branch (`git.drop_branch`).
+        Git's record of the worktree goes once its folder is gone - this does not delete the
+        folder's files. The branch goes where its work is merged, or `force` (turned down); one
+        the user asked to keep is not deleted. Git's refusal is ignored: the branch stays.
         shortcut: on the event loop, as the folder's delete is; a thread if that is felt."""
         if copy.branch:
             with contextlib.suppress(git.Refused):

@@ -1,4 +1,4 @@
-"""The agent's own browser (`app.browser`): the browser_* tools, which sites it may open and
+"""The agent's own browser (`app.toolbox.browser`): the browser_* tools, which sites it may open and
 what a page may do unwatched, its screenshots, and view_image's copies of pictures (and a CLI's
 own look at one) - `BrowserMixin`.
 """
