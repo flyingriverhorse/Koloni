@@ -19,6 +19,7 @@ from app.agent.ctx import Ctx
 from app.db.away_models import Parked
 from app.db.judge_models import JudgeAllowed
 from app.db.models import Command
+from app.judge import risk_judge
 from app.nights import parked
 from app.shell.commands import DELETES_THROUGH_LINKS, KILLS_BY_NAME, SHARED_GIT
 from tests.conftest import scaled
@@ -513,8 +514,9 @@ def back_mid_job(judging, wait_run, project_dir, gate, verdicts, scripts=(), **m
     """A chat at `mode` (Full auto) puts one job on To-do and the user goes away; the job writes
     gen.py, and its next step - `line` (`GEN`) - is held while the user comes back (`by`: "back",
     I'm back; "message", a message of theirs in the chat they went away from), then let go: its
-    command comes after the night. `off`: Full auto's judge switched off first.
-    (client, judge, executor, pid, the job's chat)."""
+    command comes after the night. `off`: Full auto's judge switched off first; `risky`: what
+    the judge's "risky" does ("refuse": Refuse and go on). (client, judge, executor, pid, the
+    job's chat)."""
     line, by = more.get("line", GEN), more.get("by", "back")
     steps = [to_do(ONE), text("on your To-do"), write("gen.py", "print(1)\n")]
     steps += [gate.step(cmd(line, id="k1")), *([text("welcome back")] if by == "message" else [])]
@@ -523,7 +525,8 @@ def back_mid_job(judging, wait_run, project_dir, gate, verdicts, scripts=(), **m
         assert client.patch(
             "/api/settings", json={"full_auto_judge": False}, headers=OWN
         ).is_success
-    pid, cid, run_id = go(client, project_dir, GONE_WORDS, mode=more.get("mode", "full_auto"))
+    mode, risky = more.get("mode", "full_auto"), more.get("risky")
+    pid, cid, run_id = go(client, project_dir, GONE_WORDS, mode=mode, risky=risky)
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
@@ -579,6 +582,22 @@ def test_a_jobs_line_after_the_night_is_judged_and_its_risky_is_the_users_card(
     assert parked_rows(client) == [] and executor.started == []  # (a live card: not parked)
     assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
     until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    assert executor.started == [] and len(asked_about(judge, GEN)) == 1
+
+
+def test_a_jobs_risky_after_the_night_is_never_refused(judging, wait_run, project_dir, gate):
+    # (Refuse and go on is for a turn the user watches: a job's risky is the user's card)
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("risky", RUNS_IT)] * 6, risky="refuse"
+    )
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
+    row = row_of(client, job_cid, GEN)
+    assert (row["status"], (row["judged"] or {}).get("verdict")) == ("proposed", "risky"), row
+    assert parked_rows(client) == [] and executor.started == []
+    assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    told = call_result(client, job_cid, "k1")
+    assert risk_judge.REFUSED not in told and not told.startswith(parked.said(GEN, ".")), told
     assert executor.started == [] and len(asked_about(judge, GEN)) == 1
 
 

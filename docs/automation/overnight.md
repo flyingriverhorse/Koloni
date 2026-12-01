@@ -336,7 +336,8 @@ agents or are secret, the web, secrets, folders, another model that may cost mon
 skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
-card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are not
+card of a job still at work waits for you as before - the judge's card too. KOLONİ's own commands
+(its checks) are not
 parked - but its test line that is not your own (one the Orchestrator named) is, since 0.1.11, as
 an agent's command: where it asks at every level (it deletes, sends
 something off the machine, hands a command to a shell), at Full auto where the judge finds it
