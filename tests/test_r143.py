@@ -401,3 +401,14 @@ def test_a_recipes_take_in_at_auto_edit_runs_the_check_first_and_a_failing_one_i
     assert client.post(f"/api/merges/{merge['id']}/reject", headers=OWN).status_code == 200
     wait_run(client, cid, run_id)
     assert not (project_dir / "a.py").exists()
+
+
+def test_with_no_limit_a_command_of_codexs_has_no_bound_and_a_patch_keeps_its_own():
+    # (0.1.11: a command by the Longest command - none where none is set -, a patch as before)
+    at = 1e6
+    assert model_native._overdue({"c1"}, set(), {"c1": 0.0}, {}, at, None, {"c1"})[1] is None
+    _late, over, why = model_native._overdue({"p1"}, set(), {"p1": 0.0}, {}, at, None, set())
+    assert over == "p1" and f"after {model_native.CALL_SECONDS:g} seconds" in why
+    _late, over, why = model_native._overdue({"c1"}, set(), {"c1": 0.0}, {}, 100.0, 60.0, {"c1"})
+    assert over == "c1" and "after 60 seconds" in why
+    assert model_native._overdue({"p1"}, set(), {"p1": 0.0}, {}, 100.0, 60.0, set())[1] is None
