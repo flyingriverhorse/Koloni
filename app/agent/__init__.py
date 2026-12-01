@@ -6864,8 +6864,8 @@ class AgentRunner(
             state = self._live_state(row, ctx.run_id)
             if state is None:
                 found = self._recipe_of(session, row, team)
-                # shortcut: a row with no recipe (nor a team default) keeps its team's roles;
-                # the design has the Orchestrator run the team's stages in order then.
+                # shortcut: a row with no recipe (nor a team default) keeps its team's roles,
+                # in no order KOLONİ holds; hold them to its stages' order if that is missed.
                 if found is None:
                     allowed |= {name.casefold() for name in team_roles(session, team)}
                     continue
@@ -8350,7 +8350,7 @@ class AgentRunner(
                 top[state["at"]] = {"agent": picks[word], "name": word, "score": score}
             state["picked"] = top[state["at"]]["agent"]
         elif entry["ok"] is False and word == "Try again":
-            state.setdefault("retried", []).append(entry["step"])
+            state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
             state["here"].remove(entry)
         elif entry["ok"] is False and word == RUN_THERE and offer:
             # (The user's yes to that model: its next agent of the run is opened there.)
@@ -8980,7 +8980,7 @@ class AgentRunner(
                 "nobody)." + "".join(f"\n\n{one}" for one in (left, here, stays) if one)
             )
         if word == "Take in":
-            # (In a result only, the Orchestrator would read it as the Reviewer's, not confirmed.)
+            # (In a result only, the Orchestrator once took it for the Reviewer's - not confirmed.)
             self._users_card(ctx, READY_FOR_YOU, FIX_FINDINGS if fix else word)
             return (
                 "\n\nThe user took the work in."
@@ -9240,7 +9240,7 @@ class AgentRunner(
             if child.agent_id in self._candidates
             else None
         )
-        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`)
+        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`, `_reproduce_held`)
 
         def ended(state: dict, entry: dict) -> None:
             # (A suggestion sends no work back - it is the user's, on the card.)
@@ -9579,7 +9579,7 @@ class AgentRunner(
         # Not written over what another agent left: the agent looks first. After a wait
         # that goes for every change; without one, for a whole write of a file the agent
         # has read - `edit_file` is made on what the file holds now, or fails for not
-        # finding its piece, and a file never read is written as it always was.
+        # finding its piece, and a file never read is written with no such look.
         if (waited or (read and name == "write_file")) and not self._as_last_seen(
             ctx, ws, planned.path
         ):
