@@ -2918,9 +2918,9 @@ class AgentRunner(
             copies.unlink(self.settings.runtime_root, copy.name)
         if copy.secrets():  # (refused after the turn too: `copies.load`, `_merge_file`)
             with contextlib.suppress(OSError, ValueError):
-                copy.secret_held = tuple(
-                    path for path, *_ in copy.changes() if _secret_in(copy, path)
-                )
+                found = [path for path, *_ in copy.changes() if _secret_in(copy, path)]
+                # (an earlier turn's stay held: its value is gone from memory, nothing can look)
+                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *found)))
         with contextlib.suppress(OSError):
             copy.save()  # what it was made from as it is known here, not as its folder has it
         with contextlib.suppress(Exception), self._factory() as session:
@@ -4400,6 +4400,8 @@ class AgentRunner(
             root = Path(project.root_path)
         runs = [run for run in runs if not run.ci or ledger.test_line(run.command)]
         paths = [path for path in listed if (copy.root / path).is_file()]
+        # (a file Take in refuses for a secret is neither run nor named: its name may hold it)
+        paths = [p for p in paths if p not in copy.secret_held and not _secret_in(copy, p)]
         return proof_related.own_tests(runs, paths, copy.root, root)
 
     async def _own_check(

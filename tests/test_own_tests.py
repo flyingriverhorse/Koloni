@@ -509,7 +509,9 @@ def _own_runs_of(client, project_dir, found, mine, paths):
         project = session.get_one(Project, pid)
         project.tests_found, project.test_commands = found, mine
         session.commit()
-    copy = SimpleNamespace(root=project_dir)
+    copy = SimpleNamespace(
+        root=project_dir, secret_held=(), secrets=tuple, here=project_dir.joinpath
+    )
     return client.app.state.runner._own_runs(SimpleNamespace(cid=cid), copy, {}, {}, paths)
 
 
