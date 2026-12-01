@@ -538,6 +538,8 @@ from app.git.copies import (  # noqa: E402, F401
     _cut,
     _gone_under,
     _left_staged,
+    _merge_without,
+    _names_said,
     _on_a_branch,
     _ours,
     _over,
