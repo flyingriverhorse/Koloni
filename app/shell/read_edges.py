@@ -29,7 +29,7 @@ NET_PATH = re.compile(
 # What sh expands in a word: a wildcard, and a brace (`{a,-}*`).
 _EXPANDS = frozenset("*?[{")
 # git's own commands that rewrite `.git/config` in their ordinary work: a remote, a branch's
-# upstream, a new repository (the project's watch lets that stand: `git_writes`).
+# upstream, a new repository (the write audit lets that stand: `git_writes`).
 _CONFIG_WRITERS = frozenset({"init", "remote", "branch", "checkout", "switch"})
 # `git submodule`'s verbs that rewrite `.git/config` as they work (`update` with `--init`), and
 # of them those that write `.gitmodules` too. Never `foreach` (it runs any command), `status`,

@@ -148,7 +148,7 @@ def _offer(command: str) -> str:  # noqa: C901
     where it deletes, cannot be undone or sends something off this machine (`harms`: asked at every
     level, a rule would be a lie)."""
     # shortcut: such a rule can still be written by hand (`tidy_rule`) and serves a trigger's
-    # exact match (`is_exactly`) - unwatched turns; refuse it there too if asked.
+    # exact match (`is_exactly`) - in unwatched turns; refuse it there too if asked.
     # (Nor for any delete at all, whatever it deletes: a rule names a program, not its paths.)
     if (
         not is_plain(command)
@@ -2160,10 +2160,10 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
     return SHARED_GIT if len(_GIT_WORD.findall(command.replace("`", ""))) > read else ""
 
 
-# In a branch's worktree `$(git rev-parse --git-dir)` leads into
-# the user's own repository - one unasked `echo "$PWD/x" > "$(dirname "$(git rev-parse
-# --git-dir)")/<id>/gitdir"` could take the user's other worktree for KOLONİ's, a ref written under
-# refs/remotes/origin hide their commit, and their unpushed work go out in a pull request.
+# In a branch's worktree `$(git rev-parse --git-dir)` leads into the user's own repository - one
+# unasked `echo "$PWD/x" > "$(dirname "$(git rev-parse --git-dir)")/<id>/gitdir"` could take the
+# user's other worktree for KOLONİ's, a ref written under refs/remotes/origin could hide their
+# commit, and their unpushed work could go out in a pull request.
 BUILT_TARGET = (
     "it writes to a place built at run time ($(...), a variable, Join-Path, git "
     "rev-parse), which may be the project's shared git - another worktree's link, HEAD "
@@ -3477,7 +3477,7 @@ _MEMBER = re.compile(r"\$\w+(?:\.[A-Z]\w*)+")
 # A CLI's sign-in folder by the variable it is started with, named anywhere on the line
 # (`$CLAUDE_CONFIG_DIR`, `${CODEX_HOME}`, `%COPILOT_HOME%`, `!...!`, `$env:...`, `printenv ...`,
 # a script's `os.environ['...']`): `cli-homes`, with its kept sessions' transcripts - asked at
-# every level as the folder is (`SECRET_NAMES`). A search for the name is asked too (taken).
+# every level as the folder is (`SECRET_NAMES`). A search for the name is asked too.
 # shortcut: a listing of every variable (`env`, `gci env:`) is not seen.
 _HOME_VARIABLE = re.compile(r"(?i)(?<![\w-])(?:CLAUDE_CONFIG_DIR|CODEX_HOME|COPILOT_HOME)(?!\w)")
 _POSIX_SHELL = re.compile(r"(?i)(?<![\w.-])(?:sh|bash|zsh|wsl)(?:\.exe)?(?![\w.-])")
@@ -3593,7 +3593,7 @@ def _as_word(text: str) -> str:
 # where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
 # shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as the
 # rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path built
-# from pieces is not from the project's folder either: `names_standing`); the watch ends it.
+# from pieces is not from the project's folder either: `names_standing`); the write audit ends it.
 # (`parents` not after a `-`: pathlib's `.parents[0]`, not `mkdir --parents`.)
 _WHERE = re.compile(
     r"\.[?*\[]|(?<!\w)(?i:pwd|oldpwd|cwd|getcwd|dirname|parent|location|gl"
@@ -6008,7 +6008,7 @@ def _reasons(command: str, instructions: bool) -> Iterator[str]:
 
 HarmClass = Literal["", "soft", "always"]
 # What a check of the user's own words may let run - any other sentence (one added
-# later too, and a git remote's branches overwritten or deleted) is asked.
+# later too, and a git remote's branches overwritten or deleted) is asked at every level.
 _SOFT = re.compile(
     r"(?:Deletes(?! a git worktree)|Empties|Throws away|Stops programs by their"
     r" name|It reaches beyond this machine|It sends work off this machine)\b"
@@ -6320,8 +6320,8 @@ def _installs_part(words: list[str]) -> bool:
 # `-p` / `--package` before what it runs, `npm exec` given `--package` anywhere before `--`, `uv
 # run` given `--with` / `-w`; `deno run npm:x` / `jsr:x`; `go run <module>@<version>`.
 # shortcut: a bare `npx <bin>` / `npx -y <bin>` / `npm exec <bin>` runs the project's own bin
-# where it has one, and is not carded - one not installed it downloads all the same; card it
-# if agents fetch so.
+# where it has one, and is not read as a fetch - one not installed it downloads all the same;
+# card it if agents fetch so.
 _FETCH_RUNNERS = frozenset({"uvx", "bunx", "pnpx"})
 _FETCH_VERBS = frozenset(
     {

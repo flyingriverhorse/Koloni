@@ -486,7 +486,7 @@ def where(project: Path) -> dict | None:
         return None
 
 
-RECENT = 5  # commits a new conversation's opener is told of
+RECENT = 5  # commits a new conversation's Orchestrator is told of
 
 
 def recent(project: Path) -> list[tuple[str, str, str]] | None:
