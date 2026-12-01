@@ -215,10 +215,11 @@ class FoundMixin:
     def _named_unplain(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
         """Whether `run` is the very line the Orchestrator named for its folder (the project's
         kept entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary`, as
-        `_risk_line` reads it): while the user is away such a line is asked as an agent's own
-        command is - parked in a job, held for them in the chat they went away from -, never run
-        unasked (`ProofMixin._runs_unasked`). The user's, CI's, one an earlier KOLONİ kept
-        itself: no."""
+        `_risk_line` reads it). The user's absence gives such a line no leave
+        (`ProofMixin._runs_unasked`): it is asked as an agent's own command is - parked in a
+        job, on a card below Full auto, and at Full auto judged as any command of an agent's,
+        so it runs with no card where neither the list nor the judge finds harm. The user's,
+        CI's, one an earlier KOLONİ kept itself: no."""
         if run.yours or run.ci or risk_judge.ordinary(run.command, npm_run=True):
             return False
         with self._factory() as session:
