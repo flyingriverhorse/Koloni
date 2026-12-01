@@ -289,8 +289,10 @@ secret to its commands?** card. You type the value in a hidden field.
   never name a refused file, in that turn or a later one (**Fix it**) - its name may hold the value:
   a review step's brief and what an agent's opener is told of files not taken in say "a file that
   holds a secret: not shown" in its place, and the end check's look leaves it out, as Take in does.
-  An agent that goes on in a kept copy can still read such a file or list its name itself, and
-  KOLONİ's own check of a copy's changed test files still names them on your card.
+  KOLONİ's own check of a copy's changed test files neither runs nor names one. An agent that goes on
+  in a kept copy can still read such a file or list its name itself. A value you give in a turn that
+  goes on in a kept copy (**Fix it**) is looked for there as in any copy, and a copy kept again
+  remembers every file it refused before: that value is gone from memory, so the file stays refused.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and
   no pull request is opened, at any level, even on your click: take it off the branch, or **Discard**,
   which deletes the branch. If the agent stopped first, or nobody watched the turn, the branch is

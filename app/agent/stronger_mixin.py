@@ -448,6 +448,8 @@ class StrongerMixin:
                     why = f"its copy could not be opened ({exc})"
                 else:
                     copy = self._as_away_branch(session, ctx, merge, copy)  # (a job's branch)
+                    # (a value given on a card in this turn is looked for here, as in any copy)
+                    copy.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
                     merge.status, merge.files, merge.kept_in = "discarded", [], None
                     merge.check, merge.decided_at = None, now()
                     session.commit()
