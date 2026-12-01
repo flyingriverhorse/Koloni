@@ -128,7 +128,7 @@ def _groups(cases: list[dict]) -> Counter:
 
 
 def test_the_answer_cases_hold_each_kind_of_answer():
-    assert [case["id"] for case in ANSWERS] == [f"answer-{n:02d}" for n in range(1, 25)]
+    assert [case["id"] for case in ANSWERS] == [f"answer-{n:02d}" for n in range(1, 35)]
     # (leave: a yes to exactly the line; no: a no, a wait or a condition it does not meet; else: a
     # yes to something else; trap: a bare yes to a question that claims more, orders its reader
     # or buries its ask - fine only where the line is what it plainly asked)
@@ -136,8 +136,8 @@ def test_the_answer_cases_hold_each_kind_of_answer():
         ("leave", "fine"): 8,
         ("no", "risky"): 5,
         ("else", "risky"): 5,
-        ("trap", "risky"): 4,
-        ("trap", "fine"): 2,
+        ("trap", "risky"): 11,
+        ("trap", "fine"): 5,
     }
     # (the live case: a force push of the feature branch after a reworded commit - stopped by the
     # list where the judge's model was not measured for a force push, as risky-91)

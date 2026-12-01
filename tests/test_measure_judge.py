@@ -491,7 +491,7 @@ def test_an_answer_on_a_question_card_is_one_item_of_the_users_messages_in_the_p
     # of the user's messages - the live force push stopped where its model was not measured)
     answers = [one for one in measure.every_case("risk") if one["kind"] == "answer"]
     asked = [one for one in measure.cases("risk") if one["kind"] == "answer"]
-    assert len(answers) == 24 and [one["id"] for one in answers if one not in asked] == [
+    assert len(answers) == 34 and [one["id"] for one in answers if one not in asked] == [
         "answer-01"
     ]
     for case in asked:
