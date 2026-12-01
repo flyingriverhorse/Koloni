@@ -582,7 +582,7 @@ def save_diagram_picture(
         ) from None
 
 
-# Said on the Project page. In a thread: the walk may take its 2 s.
+# Other projects' instruction files on the Project page. In a thread: the walk may take its 2 s.
 @router.get(
     "/{project_id}/others-instructions",
     response_model=OthersInstructionsOut,

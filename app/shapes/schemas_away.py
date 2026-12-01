@@ -96,7 +96,7 @@ class AwayJobOut(BaseModel):
     mode: Literal["copy", "branch", "push"] | None = None
     mode_why: str | None = None
     branch: AwayBranchOut | None = None
-    # Part B (karar defteri), of a night that ended (`away_night`): when its turns of the night
+    # Of a night that ended (`away_night`): when its turns of the night
     # began and ended (None: not known - one not started, or still open), what was decided for
     # the user in its chat that night, newest first, and what KOLONİ's checks did not do (None:
     # no record says; [] nothing).

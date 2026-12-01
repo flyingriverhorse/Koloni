@@ -105,7 +105,7 @@ class Project(Base):
     # The teams a new chat in it starts with: its mode, and its rows as
     # [{"team_id", "recipe_id", "no_recipe"}]; a team or recipe gone since is left out as it
     # is copied.
-    # shortcut: kept in the database, not .koloni/settings.json (its four keys); move it
+    # shortcut: kept in the database, not .koloni/settings.json; move it
     # there when a folder's teams should travel with it in git.
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
@@ -502,8 +502,8 @@ class Command(Base):
     # What of it KOLONİ found disposable, {"what", "unasked"} (`schemas.
     # DisposableOut`); None: nothing. Set by KOLONİ, never from a CLI's own words.
     disposable: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 0173 (cards measured): the family of why its card was asked, as the gate saw it then
-    # (`app.shell.cards.card_reason`); None: no card. Set by KOLONİ, never from an agent's words.
+    # The family of why its card was asked, as the gate saw it then (`app.shell.cards.card_reason`),
+    # measured since 0173; None: no card, or older. Set by KOLONİ, never from an agent's words.
     asked_reason: Mapped[str | None] = mapped_column(String(16), default=None)
     # When the user answered its card from the app's own page; None: no answer (none asked, or the
     # turn ended with it open).
@@ -715,7 +715,7 @@ class Agent(Base):
     # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
     # The skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before.
+    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before this.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
@@ -1221,8 +1221,8 @@ class Role(Base):
     models: Mapped[list | None] = mapped_column(JSON, default=None)
     # Where the role has no model of its own: always the first model the user gave this tier
     # ("fast" | "balanced" | "strongest") among what may be picked for the role - the user's
-    # rule, the Lead cannot change it; "conversation": the conversation's model, as before
-    # tiers. None: the Lead picks one for each job, from `tier_min` to `tier_max`
+    # rule, the Lead cannot change it; "conversation": the conversation's model.
+    # None: the Lead picks one for each job, from `tier_min` to `tier_max`
     # (None: fast, strongest), balanced where it says none.
     tier: Mapped[str | None] = mapped_column(String(16), default=None)
     tier_min: Mapped[str | None] = mapped_column(String(10), default=None)
@@ -1351,8 +1351,8 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
     # Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
-    # it, in no list of roles; it is to run the team beside another one, and runs nothing
-    # yet. Off: the Lead always runs the team itself.
+    # it, in no list of roles; it runs the team where the chat has another team too.
+    # Off: the Lead always runs the team itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
     lead_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether the Lead may pick this team itself, where it decides a chat's teams.
@@ -1493,9 +1493,9 @@ class McpServer(Base):
     # they were when the user said to start it anyway: changed, it is asked about again.
     trusted_files: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # Until the user trusts it every call of it is asked about, at every level and
-    # whatever its tools' marks. One added before is trusted (migration 0113).
+    # whatever its tools' marks. One added before trust was asked is trusted (migration 0113).
     trusted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=true())
-    # Switched off on the Tools page: given to no agent; its marks and trust stay (0145).
+    # Switched off on the Tools page: given to no agent; its marks and trust stay. Before 0145: on.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=now)
 

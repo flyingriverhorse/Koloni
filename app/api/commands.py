@@ -64,7 +64,7 @@ async def _decide(
         raise HTTPException(409, "this command is no longer waiting for a decision")
     if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
         runner._risk_approved(command_id, line)
-    # (Cards measured: the user's answer from the app's own page - a turn that ends with the card
+    # (What is measured: the user's answer from the app's own page - a turn that ends with the card
     # open, or KOLONİ's own no, is none.)
     command.decided_at = now()
     session.commit()

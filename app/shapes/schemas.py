@@ -78,7 +78,7 @@ class KoloniOut(BaseModel):
 
 
 # Who picks a chat's teams: the Lead, the user ("manual"), or nobody ("none": any
-# role, as before).
+# role).
 TeamsMode = Literal["lead", "manual", "none"]
 # Who changes the files in a chat: sub-agents, the Lead for a small change
 # and sub-agents for bigger work, or the Lead itself.
@@ -183,7 +183,7 @@ class ChatTeamState(BaseModel):
     # Every agent of its run: its lead's too, beside another team.
     agents: list[str] = []
     # Stopped as its turn ended at Ready for you - not a team that ended before its end; None: a
-    # row of before batch-16, not known.
+    # row from before this was kept, not known.
     ended_ready: bool | None = None
     # Its parts as they ran, in that order (`recipe_run.opened`); empty for a row from before.
     passes: list[RecipePass] = []
@@ -608,7 +608,7 @@ class RunOut(Out):
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
-    # The chat's teams as this turn left them; None for a turn without, or from before.
+    # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
     teams: list[ChatTeamOut] | None = None
     # The Scout's request after the turn; None where it was not asked.
     po: PoOut | None = None
@@ -1653,7 +1653,7 @@ class FindingOut(BaseModel):
     kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
     # An existing role's name, as the role spells it; None where none was named or known.
     role: str | None
-    # False for a suggestion, which sends no work back (one from before is blocking).
+    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
     blocking: bool = True
 
 
@@ -2641,7 +2641,7 @@ class RoleOut(Out):
     models: list[PreferredModel] | None
     # Where the role has no model of its own: always the first model of this tier in the
     # team guide that may be picked for the role (the user's rule); "conversation": the
-    # conversation's model, as before tiers. None: the Lead picks one for each job from
+    # conversation's model. None: the Lead picks one for each job from
     # `tier_min` to `tier_max` (None: fast, strongest).
     tier: TierRule | None
     tier_min: Tier | None
@@ -2697,8 +2697,7 @@ class TeamOut(BaseModel):
     # Its roles, by name, in the Agents page's order.
     roles: list[str]
     # Its stages in order, its lead (a role of kind "lead", in no list of roles), the
-    # lead on or off, and whether the Lead may pick the team itself. The last two act
-    # when teams run beside each other.
+    # lead on or off, and whether the Lead may pick the team itself.
     stages: list[StageOut]
     lead: RoleOut
     lead_on: bool
@@ -2853,7 +2852,7 @@ class RecipeChecks(Shut):
     slides: bool = False
     ui: bool = False  # (pages in KOLONİ's own browser - Settings calls them Pages)
     # JSON, YAML and TOML files parse, well-known ones keep their shape - model-free and
-    # cheap, so on unless the user unticked it: a recipe's choice from before reads as on.
+    # cheap, so on unless the user unticked it: a recipe's choice from before 0.1.7 reads as on.
     config: bool = True
     scripts: bool = True  # (a shell script parses, read by its own shell - never run)
     # The project's own ruff, eslint, tsc, mypy - asked before one is run unasked
