@@ -535,6 +535,7 @@ from app.git.copies import (  # noqa: E402, F401
     TOO_LONG,
     TOO_MANY,
     WHY_CHARS,
+    _addable,
     _cut,
     _gone_under,
     _left_staged,
