@@ -87,7 +87,7 @@ class MemoryMixin:
             if project is None:
                 return "", []
             work = self._work_of(session, ctx)
-            # (K-devir-2: a sub-agent's role names the work too, so that the user's words at
+            # (a sub-agent's role names the work too, so that the user's words at
             # a card on a role's work reach its next agent - "feedback: Reviewer".)
             said, given = kept.briefing(
                 session,
@@ -110,10 +110,10 @@ class MemoryMixin:
                     is None
                 )
             ):
-                # K-devir-1: what the project's last agents on this work did and left, after
-                # the user's rules and the memory's facts (data after instructions); a new
-                # conversation's lead gets the last of them whatever they did. Not to an agent
-                # that goes on from itself: its chain has it.
+                # What the project's last agents on this work did and left, after the user's
+                # rules and the memory's facts (data after instructions); a new conversation's
+                # Orchestrator gets the last of them whatever they did. Not to an agent that
+                # goes on from itself: its chain has it.
                 handed, from_ids = handoff.earlier_on(
                     session,
                     project,
@@ -123,7 +123,7 @@ class MemoryMixin:
                     ctx.cid,
                 )
                 if ctx.depth == 0:
-                    # K-devir-3: and the project's last commits, read off git (no git: nothing).
+                    # ...and the project's last commits, read off git (no git: nothing).
                     handed = "\n\n".join(
                         p for p in (handed, handoff.commits(project.root_path)) if p
                     )
@@ -136,7 +136,7 @@ class MemoryMixin:
                 and (team := self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id))
                 and self._leads_teams(session, ctx)
             ):
-                # K-devir-5: a team's new lead is given what the leads noted for its team in
+                # A team's new lead is given what the leads noted for its team in
                 # the turn before (and what a room between teams decided, before 0.1.10). Once: the
                 # briefing is built once an agent (`_briefed`); a new turn's lead is a new agent.
                 # shortcut: not in a plain chat (no project: nothing is briefed there at all);
@@ -144,14 +144,14 @@ class MemoryMixin:
                 noted = self._noted_for_team(session, ctx, team[0])
             said = "\n\n".join(p for p in (said, handed, noted) if p)
             if ctx.depth == 0 or ctx.part:
-                # The lead is given the folder's AGENTS.md or CLAUDE.md, read only (slice 86c);
-                # an agent in a part (K-buyuk-proje) that too, then the part's, and where it is.
+                # The Orchestrator is given the folder's AGENTS.md or CLAUDE.md, read only;
+                # an agent in a part of the project map that too, then the part's, and where it is.
                 # shortcut: a CLI that reads the file itself is given it twice; leave it out
                 # for that CLI if the doubled size is met.
                 # shortcut: a part's test command is the map's only once the turn's map is made
                 # (a Lead's first step does not wait for it), else "none known"; wait for it
                 # if Leads in a part miss it.
-                # K-belge-haritasi: the Lead is told which documents there are, to read on need;
+                # The Orchestrator is told which documents there are, to read on need;
                 # a sub-agent has its task's context. (Their headings are the repository's.)
                 docs = (
                     project_map.documents(project.root_path)
@@ -353,9 +353,9 @@ class MemoryMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return kept.NOTHING
-            # 22c: the linked projects too.
+            # The linked projects too.
             also = kept.also(session, project)
-            # (93-C5: the agent's work orders what is found, among equals; it never matches.)
+            # (the agent's work orders what is found, among equals; it never matches.)
             found, shown = kept.looked_up(
                 session, project, query, self._work_of(session, ctx) or "", also
             )
@@ -429,7 +429,7 @@ class MemoryMixin:
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous, limited = record.status, _at_a_step_limit(record.error)
-            # (K-uzman: an expert's web search is for answering - its only work.)
+            # (an expert's web search is for answering - its only work.)
             searches = bool(
                 (
                     knows.known_here(
@@ -488,7 +488,7 @@ class MemoryMixin:
         # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
         try:
-            if gives == "once":  # (B-397: it runs on a fresh app's limit, `_loop`)
+            if gives == "once":  # (it runs on a fresh app's limit, `_loop`)
                 steps = self._app_steps()
                 if now_on.role_steps is not None:  # (what its role still lets it take)
                     steps = min(steps, now_on.role_steps - self._role_before(now_on))
@@ -543,7 +543,7 @@ class MemoryMixin:
         app's step limit as Settings has it now, its role's still holding - or ""."""
         key = (ctx.run_id, target.name.casefold())
         if key in self._stopped_here:
-            return NO_GO_ON.format(name=target.name), ""  # (B-397: the user's Stop here)
+            return NO_GO_ON.format(name=target.name), ""  # (the user's Stop here)
         once = self._budgeted.get(key)
         if now_on.role_steps is not None and self._role_before(now_on) >= now_on.role_steps:
             with self._factory() as session:
@@ -586,7 +586,7 @@ class MemoryMixin:
                     session.commit()
                 self._left.get(ctx.run_id, set()).discard(left)  # (its turn's row: counted now)
             self._channel(ctx, ctx.agent_id, target.agent_id, "message", body)
-            # Read by it in its turn, with the note (`_from`): the user is told here (93-A4) -
+            # Read by it in its turn, with the note (`_from`): the user is told here -
             # but not of the word of the agent it works for.
             if not self._is_above(ctx.agent_id, target):
                 self._orders(target, "agent", f"a message from {ctx.name}", body)
@@ -597,14 +597,14 @@ class MemoryMixin:
         first where one is kept for it."""
         if kind == "continue":
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
-            # (Only its own: a recipe's agent leaves its lead's be.)
+            # (Only its own: a recipe's agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id
             if owner == target.agent_id and owner not in self._copies:
                 if back := self._give_back(owner):
-                    self._copies[owner] = back  # (B-322: before it reads anything)
+                    self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:
-                    self._branch_again(target, owner)  # (K-dal-takim: its branch, if on one)
+                    self._branch_again(target, owner)  # (its branch, if on one)
         else:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 
