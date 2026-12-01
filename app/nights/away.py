@@ -52,11 +52,11 @@ from app.todo import backlog
 from app.toolbox import web
 
 log = logging.getLogger(__name__)
-# No stop time unless the Lead or the user sets one (the user, 6 Nov): the jobs, each held to
-# their ceiling, run until done, the money the user set or a provider's limit stops them. No
-# spend limit either unless one is set (the user, 6 Nov: a plan counts no dollars) - but the
-# month's budget, where one is set, still holds.
-# B-413 (the user, 8 Nov: an honest job may take hours): a turn nobody watches - a night's
+# No stop time unless the Lead or the user sets one: the jobs, each held to their ceiling,
+# run until done, the money the user set or a provider's limit stops them. No spend limit
+# either unless one is set (a plan counts no dollars) - but the month's budget, where one is
+# set, still holds.
+# An honest job may take hours: a turn nobody watches - a night's
 # job, a To-do task's, a trigger's - ends where nothing real moved for STUCK_FLAG's minutes
 # (`AgentRunner._progress`), and, a last resort, a night's job or a To-do task's after
 # CEILING_FLAG's hours, its copy kept, as at the night's end. Settings › Limits and money; a
@@ -82,7 +82,7 @@ JOB_TOO_LONG = (
     "Stopped after {hours} hour{s}, the most one job works: what it did is kept in its copy."
 )
 CLOSED = "Stopped: KOLONİ was closed while you were away."
-# §10: ...while what the user said Run ran - or in the turn that went on after it: the job
+# ...while what the user said Run ran - or in the turn that went on after it: the job
 # stopped, Try again open.
 CLOSED_MEANWHILE = "Stopped: KOLONİ was closed while what you said Run ran."
 CLOSED_GOING_ON = "Stopped: KOLONİ was closed in the turn that went on after your decisions."
@@ -718,7 +718,7 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
                 for one in evening.teams
             ]
 
-    # (0.1.9: on its branch, where Go away found a git repository - `AwayBranchMixin`)
+    # (on its branch, where Go away found a git repository - `AwayBranchMixin`)
     branch = git.BRANCH_PREFIX + git.task_branch(task.title, task.id)
     on_branch = job.get("mode") in ("branch", "push")
     night = away_branch.AWAY_BRANCH_JOB.format(branch=branch) if on_branch else True
@@ -778,9 +778,9 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
     # (Gone with the chat its card was in: as a night that is over.)
     away = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
     if status == "completed":
-        # B-122: one its Lead says needs the project itself (what its copy leaves out) waits.
+        # One its Lead says needs the project itself (what its copy leaves out) waits.
         needs = needs_project(backlog.last_word(session, run))
-        # §10: ...and so does one that parked something for the user, "{n} parked".
+        # ...and so does one that parked something for the user, "{n} parked".
         why = "; ".join(
             ([f"{n} parked"] if (n := parked_left(session, task.id)) else [])
             + ([f"{backlog.NEEDS_PROJECT} {needs}"] if needs else [])
@@ -816,7 +816,7 @@ def after_the_night(session: Session, run: Run) -> Message | None:
     turn counts. The line changed, or None. Not committed."""
     task = job_of(session, run.conversation_id)
     away = session.get(AwayRun, task.away_run_id) if task and task.away_run_id else None
-    # (Only the night's own turn, gone on after it - or its going-on turn, §10: a later message in
+    # (Only the night's own turn, gone on after it - or its going-on turn: a later message in
     # the job's chat is not its.)
     if (
         away is None
@@ -1200,7 +1200,7 @@ def settle(session: Session, notes: list | None = None) -> None:
         for task in tasks_of(session, away):
             if task.conversation_id is not None and task.away_state in (None, "waits"):
                 if task.away_state == "waits" and _waits_parked(session, task):
-                    continue  # (§10: its turn was over - what it parked waits for the morning)
+                    continue  # (its turn was over - what it parked waits for the morning)
                 task.away_state, task.away_why = "failed", CLOSED
         _message, note = _close(session, away, CLOSED)
         if note and notes is not None:
@@ -1321,7 +1321,7 @@ def checks(session: Session, cid: str) -> list[str]:
             [counted(len(found) - left, "suggestion")] if len(found) > left else []
         )
         lines.append(f"{role}: {', '.join(parts) or 'no findings'}")
-    # S11 (decision 18): a job whose tests still fail is not taken in - its Checked line says so.
+    # A job whose tests still fail is not taken in - its Checked line says so.
     note = session.scalar(
         select(Message.blocks)
         .where(Message.conversation_id == cid, Message.role == "checked")

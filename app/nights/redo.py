@@ -30,7 +30,7 @@ CHANGED = "you changed this decision already"
 AGENT_AT_WORK = "the agent that asked is at work: Change it instead"
 CHAT_AT_WORK = "a turn of its chat is at work: try again once it is over"
 NOT_AN_OPTION = "change it to another of its options"
-# (§10: a going-on turn now would be its job's second one - what it parked waits for it, then the
+# (a going-on turn now would be its job's second one - what it parked waits for it, then the
 # rows' own turn; once decided, Change and redo goes on after it.)
 PARKED_FIRST = "decide what its job parked first"
 
@@ -143,7 +143,7 @@ def redo(session: Session, project_id: str, question_id: str, answer: str, runne
     chat.archived_at = (
         None  # (written in again, by the user's own click: it is back, as on a message)
     )
-    if task is not None and task.away_run_id is not None:  # (a job's chat: a job's turn, §10)
+    if task is not None and task.away_run_id is not None:  # (a job's chat: a job's turn)
         seq = session.scalar(
             select(func.max(Parked.seq)).where(Parked.away_run_id == task.away_run_id)
         )

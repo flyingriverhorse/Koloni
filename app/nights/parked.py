@@ -121,7 +121,7 @@ LAST = "Waits for this task's other decisions and its going-on turn"
 # ...and a command's Run (its Reject stays open).
 GONE = "Its copy is gone: there is nothing to run it in"
 NEEDS = "Needs the project itself: Take in first"
-# (L7: a line of a job on its branch, its work taken in since: it would run on your checkout - a git
+# (a line of a job on its branch, its work taken in since: it would run on your checkout - a git
 # line in a wrapper or a variable too, which no reading of it finds)
 BRANCH_GIT = "A line of its branch's worktree: it never runs in your project - run it yourself"
 NOWHERE = "Where it would run is not known: Reject it, or run it yourself"
@@ -130,7 +130,7 @@ ELSEWHERE = "The project runs commands elsewhere now: Reject it, or set that bac
 CLI_SHELL = "Its CLI's own shell would run it: Reject it, or run it yourself"
 SERVER = "A server line: run it yourself"
 # Why a line you said Run did not run in the morning, though: where it would run moved since you
-# decided (H2) - or anything of its job's copy changed after it was parked (H3: an agent's write, a
+# decided - or anything of its job's copy changed after it was parked (an agent's write, a
 # command's, a line of this morning's; not for a line that runs none of the project's code).
 MOVED = "its copy was taken in after your Run - run it yourself"
 WROTE_SINCE = "the job changed files after this was parked: run it yourself"
@@ -138,7 +138,7 @@ WROTE_SINCE = "the job changed files after this was parked: run it yourself"
 TAKEN_IN = "its work was taken in after this was parked: run it yourself"
 STOPPED = "Stopped by you."
 CLOSED_MEANWHILE = away.CLOSED_MEANWHILE
-# What the list's "Runs a file an agent wrote: ..." says of a line not read whole (F411 P1).
+# What the list's "Runs a file an agent wrote: ..." says of a line not read whole.
 UNREAD_FILES = "maybe - KOLONİ could not read all of this line"
 
 
@@ -238,10 +238,10 @@ def _command_closed(session: Session, row: Parked, task: BacklogTask) -> str | N
     return None
 
 
-# A job's push (0.1.9, `AwayBranchMixin._push_row`): KOLONİ's own row - why its Run is closed.
+# A job's push (`AwayBranchMixin._push_row`): KOLONİ's own row - why its Run is closed.
 PUSH_TAKEN = "Its work was taken in or discarded: nothing to push"
 NOTES_FIRST = "Look at what KOLONİ notes, then Run again"
-# (L9: a Run is of the commit the row showed - never a later one made since it was read)
+# (a Run is of the commit the row showed - never a later one made since it was read)
 SEEN_MOVED = "Its branch moved since you looked: look at the row again"
 
 
@@ -406,11 +406,11 @@ def waiting(session: Session, night: AwayRun) -> list[dict]:
                 # (no word of it is taken now - Reject too: away, its job at work, or a last kind's)
                 "held": not row.decision and _held(session, night, row, task) is not None,
                 "seq": row.seq,
-                # (a push's: the commit it pushes, sent back with its Run - L9)
+                # (a push's: the commit it pushes, sent back with its Run)
                 "tip": row.data.get("tip") if row.kind == "push" else None,
                 "opens_pr": opens_pr if row.kind == "push" else None,
                 "by": row.data.get("by") if row.kind == "push" else None,
-                # (L6: where it would run, the card's own sentence, a file an agent wrote it runs)
+                # (where it would run, the card's own sentence, a file an agent wrote it runs)
                 "place": where(session, row)[0] if row.kind == "command" else None,
                 "danger": row.data.get("danger") or None,
                 "wrote": (file or {}).get("rel")
@@ -466,7 +466,7 @@ async def decide(
         raise Refused(409, why)
     given = _answered(row, word, answer)
     row.decision, row.answer, row.decided_at = word, given or None, now()
-    if word == "run" and row.kind == "command":  # (where it would run as you said Run: H2)
+    if word == "run" and row.kind == "command":  # (where it would run as you said Run)
         row.data = {**row.data, "place": where(session, row)[0]}
     if row.kind == "question" and (question := session.get(Question, row.ref_id or "")):
         question.status, question.answer, question.answered_at = "answered", given, now()
@@ -506,7 +506,7 @@ GO_ON = "KOLONİ: the user decided: {decided}. Go on with the task."
 # How a line you said Run ended, as the going-on message says it (`AwayMixin._run_parked`).
 ENDED = {"ran": "ran {what} ({said})", "timed_out": "ran {what}, which timed out ({said})"}
 ENDED["stopped"] = "ran {what}, which was stopped ({said})"
-# ...and, once for all of them (F411 P4), the secrets held back from them (`AwayMixin._morning`).
+# ...and, once for all of them, the secrets held back from them (`AwayMixin._morning`).
 HELD = (
     "(secret variables held back from these commands: {names} - the user can pass one on "
     "the Project page, under Commands)"

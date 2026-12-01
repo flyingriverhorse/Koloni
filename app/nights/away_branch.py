@@ -69,7 +69,7 @@ NO_GIT_NOW = "the project is not a git repository now"
 # Why a job works in a copy where git is there (`mode_of`).
 SUBMODULE = "the project has a git submodule, which a worktree does not fill"
 LFS = "the project keeps files in Git LFS, whose filter a worktree is checked out without"
-# H2: what moved in the repository outside the job's branch while it worked.
+# What moved in the repository outside the job's branch while it worked.
 MOVED = "Changed outside its branch: {ref} {old} → {new}"
 MOVED_ALL = {
     "tags": "tags",
@@ -81,7 +81,7 @@ MOVED_ALL = {
 }
 CONFIG_MOVED = "git's config changed during the job"
 HOOKS_MOVED = "git's hooks changed during the job"
-# What of git's folder changes how the repository is read, beside its config and hooks (H2).
+# What of git's folder changes how the repository is read, beside its config and hooks.
 GIT_FILES = ("info/attributes", "info/exclude", "info/grafts", "objects/info/alternates")
 MOST_MOVED = 10
 # The morning's row of a job's push (Waiting for you, `parked.KINDS["push"]`).
@@ -94,7 +94,7 @@ PUSH_LEFT = (
     " · left out: {files} (a secret KOLONİ knows, not readable, or named as one)"  # (HIGH-1, W-1)
 )
 PUSH_WHY = "A push leaves this machine: nothing goes up before you say so"
-# ...and of one KOLONİ did itself as the job ended (0.1.11, `Parked.data["by"]` "koloni").
+# ...and of one KOLONİ did itself as the job ended (`Parked.data["by"]` "koloni").
 PUSHED_WHY = "KOLONİ pushed it as the job ended: your own words asked for it"
 MARKS = {"green": "✓", "red": "✗"}
 # What the user said in the turn they went away on is read for a job's push only where that turn
@@ -313,7 +313,7 @@ def refs(project: Path) -> dict[str, str] | None:
     for name in GIT_FILES:
         with contextlib.suppress(OSError):
             data = (folder / name).read_bytes()
-            if name == "info/exclude":  # (K-koloni-alan: KOLONİ's own lines, `copy_git.exclude`)
+            if name == "info/exclude":  # (KOLONİ's own lines, `copy_git.exclude`)
                 data = b"".join(
                     line
                     for line in data.splitlines(keepends=True)
@@ -340,7 +340,7 @@ def origin_checked(project: Path) -> None:
     git._origin_holds(project, exe, url)
 
 
-# R2: an @ that would mention someone on GitHub (`@octocat`, `@org/team`).
+# An @ that would mention someone on GitHub (`@octocat`, `@org/team`).
 _MENTION = re.compile(r"@(?=[\w-])")
 
 
@@ -359,15 +359,15 @@ def titled(text: str, secrets: Iterable[str] = ()) -> str:
     return _MENTION.sub("@\u200d", _CLOSES.sub("\\1\u200d", shown))
 
 
-# L-3: a closing keyword before an issue's number (`Fixes #12`, `closes owner/repo#3`, `Fixes GH-9`,
+# A closing keyword before an issue's number (`Fixes #12`, `closes owner/repo#3`, `Fixes GH-9`,
 # `fixes https://github.com/o/r/issues/8`), which GitHub acts on from a commit's message or a pull
 # request's words - after no letter or digit (`_fixes #10`), its space perhaps gone (a tab dropped).
 _CLOSES = re.compile(
     r"(?i)(?<![^\W_])((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[\s:]*"
     r"(?:(?:[\w.-]+/[\w.-]+)?#|gh-|https?://\S+?/issues/))(?=\d)"
 )
-# D2's team pull request: its body (`AgentRunner._pull_request`). What an agent wrote - its task's
-# name, the files' names, the check, its notes, the role's name - goes in fenced (`fenced`, L-3): no
+# A team's pull request: its body (`AgentRunner._pull_request`). What an agent wrote - its task's
+# name, the files' names, the check, its notes, the role's name - goes in fenced (`fenced`): no
 # @mention, closing keyword or link of it is read by GitHub.
 TEAM_PR_BODY = (
     "{task}\n\nMade by KOLONİ's agents ({name}) on the branch `{branch}`, pushed as one "
@@ -407,7 +407,7 @@ def team_pr_body(
     )
 
 
-# D2: an address on github.com as git writes one - https, ssh, scp-like (`git@github.com:o/r`).
+# An address on github.com as git writes one - https, ssh, scp-like (`git@github.com:o/r`).
 _GITHUB = re.compile(
     r"(?:(?:https?|ssh|git)://(?:[^/@]+@)?|[^/@:]+@)github\.com(?::\d+)?[:/]", re.I
 )
@@ -557,5 +557,5 @@ def row(session: Session, cid: str) -> dict | None:
             *([CONFIG_MOVED] if away.get("config_moved") else []),
             *([HOOKS_MOVED] if away.get("hooks_moved") else []),
         ],
-        "gone": bool(away.get("gone")),  # (N12: git deleted it at its Take in or Discard)
+        "gone": bool(away.get("gone")),  # (git deleted it at its Take in or Discard)
     }
